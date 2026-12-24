@@ -109,9 +109,10 @@ public sealed partial class SetupPage
             }
             ui.Choice("Starting from", ref _first, [.. view.Setups.Where(HasValues).Select(entry => (entry.Setup.Print, entry.Title))]);
             if (ui.Choice("What bothers you?", ref _complaint, Complaints)) _wanted.Clear();
-            if (HasPlace && ui.Segments("Where?", ref _where, [(FeelingPhase.Everywhere, "All over"), (FeelingPhase.Entry, "Entry"), (FeelingPhase.Middle, "Middle"), (FeelingPhase.Exit, "Exit")])) _wanted.Clear();
+            if (HasPlace && ui.Segments("Where?", ref _where, [(FeelingPhase.Everywhere, "All"), (FeelingPhase.Entry, "Entry"), (FeelingPhase.Middle, "Middle"), (FeelingPhase.Exit, "Exit")])) _wanted.Clear();
             ui.Divider();
             if (_plan.Offers.Count == 0) ui.Paragraph(view.Facts is null ? "Nothing is known about this car, and without that nobody can say which way to turn. Choose a change yourself." : "No idea for this one. Choose a change yourself.", UiTheme.Soft);
+            if (_complaint == Feeling.Good && view.Facts?.ManualOrder is [var first, ..] && _plan.Offers.Count > 0 && _plan.Offers[0].SettingId != first) ui.Paragraph($"The manual of this car would begin with the {SettingNames.InSentence(SettingNames.NameOf(first))}.", UiTheme.Soft);
             foreach (var idea in _plan.Offers.Take(MostOffers)) DrawOffer(ui, idea, string.Join(".  ", idea.Changes.Select((change, i) => i == 0 ? WayOf(change) : $"{change.Name} {WayOf(change)}")));
             var next = ("", 0);
             if (ui.Choice("Your own idea", ref next, _plan.Ideas))
@@ -211,15 +212,11 @@ public sealed partial class SetupPage
 
     private static string ControlName(InCarControl control) => control switch
     {
-        InCarControl.BrakeBias => "brake bias",
-        InCarControl.TractionControl => "traction control",
         InCarControl.TractionControl2 => "second traction control",
         InCarControl.Abs => "ABS",
         InCarControl.AntiRollFront => "front anti-roll bar",
         InCarControl.AntiRollRear => "rear anti-roll bar",
-        InCarControl.EngineMap => "engine map",
-        InCarControl.ThrottleShape => "throttle shape",
-        _ => "knob",
+        _ => SettingNames.Words(control.ToString(), begins: false),
     };
 
     /// <summary>What he does now, so that he only has to say what he wants to try. NaN when it was not measured.</summary>

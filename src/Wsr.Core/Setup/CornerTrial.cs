@@ -34,25 +34,32 @@ public sealed class CornerTrial(TrialPlan plan)
     public const int Round = 8;
     private readonly List<(bool Second, float Time, int Lap)> _passes = [];
 
-    public TrialPlan Plan => plan;
+    public TrialPlan Plan { get; private set; } = plan;
     /// <summary>What to do on the next lap: the second way. Say it on the straight before.</summary>
     public bool WantsSecond => _passes.Count % Round is >= 2 and < 6;
     public int Done => _passes.Count;
+
+    /// <summary>The corners are counted anew, and this one has another number now. False when it is no corner any more.</summary>
+    public bool CallIt(int corner)
+    {
+        Plan = Plan with { Corner = corner };
+        return corner > 0;
+    }
 
     /// <param name="control">Value of the in-car control on that lap, for trials about one.</param>
     /// <returns>Whether the pass counts.</returns>
     public bool Take(CornerPass pass, float control = float.NaN)
     {
-        if (pass.Corner != plan.Corner || pass.Traffic || !(pass.Time > 0) || !IsDone(pass, control)) return false;
+        if (pass.Corner != Plan.Corner || pass.Traffic || !(pass.Time > 0) || !IsDone(pass, control)) return false;
         _passes.Add((WantsSecond, pass.Time, pass.Lap));
         return true;
     }
 
     private bool IsDone(CornerPass pass, float control)
     {
-        var wanted = WantsSecond ? plan.Second : plan.First;
+        var wanted = WantsSecond ? Plan.Second : Plan.First;
         // Nearer to what was asked for than to the other way.
-        return MathF.Abs(plan.Kind switch { TrialKind.Gear => pass.Gear, TrialKind.BrakePoint => pass.BrakePoint, _ => control } - wanted) < MathF.Abs(plan.First - plan.Second) / 2;
+        return MathF.Abs(Plan.Kind switch { TrialKind.Gear => pass.Gear, TrialKind.BrakePoint => pass.BrakePoint, _ => control } - wanted) < MathF.Abs(Plan.First - Plan.Second) / 2;
     }
 
     public TrialResult Result

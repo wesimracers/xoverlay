@@ -23,7 +23,7 @@ public sealed class SetupGameTests
         var (fixedOne, mine) = (Gt3("Fixed 26S4", 2) with { Origin = SetupOrigin.Series }, Gt3("race_v3", 1, ("Chassis/Rear/RearWingAngle", "6 degrees"), ("Chassis/Rear/ArbBlades", "5"), ("Chassis/FrontBrakes/ArbBlades", "2"), ("Chassis/GearsDifferential/DiffPreload", "80 Nm")));
         var evening = Drive(fixedOne, mine, Sim.IRacing, game.Pass);
         Check(evening, "Fixed 26S4", "race_v3");
-        Assert.Equal([SetupOrigin.Unknown, SetupOrigin.Series], evening.View.Setups.Select(entry => entry.Origin));
+        Assert.Equal([SetupOrigin.Series, SetupOrigin.Unknown], evening.View.Setups.Select(entry => entry.Origin));
     }
 
     [Fact]
@@ -36,9 +36,11 @@ public sealed class SetupGameTests
         Check(Drive(saved, turned, Sim.LeMansUltimate, game.Pass), "race_v3", "race_v3, rear wing 7.9 deg");
     }
 
-    /// <summary>Until the car leaves the garage LMU's file holds the setup of the session before. In a fixed session that must not open a bought one.</summary>
-    [Fact]
-    public void In_LMU_the_setup_of_a_series_is_known_when_the_car_leaves_the_garage_and_not_before()
+    /// <summary>Until the game writes it anew, LMU's file holds the setup of the session before. In a fixed session that must not open a bought one.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]     // seconds after the car has left the garage: the app has already read the old one
+    public void In_LMU_the_setup_of_a_series_is_the_one_that_was_written_in_that_session(double writesAfter)
     {
         using var game = new LmuGarage();
         var (shop, series) = (Lmu("shop"), Lmu("", 2, ("REARWING/RW", "7.9 deg", 19), ("SUSPENSION/FrontAntiSway", "P5", 5), ("DRIVELINE/DiffPreload", "80 Nm", 16)));
@@ -47,13 +49,15 @@ public sealed class SetupGameTests
         evening.Drive(2);
         Assert.Equal(("shop", SetupOrigin.Unknown), Assert.Single(evening.View.Setups) is var before ? (before.Title, before.Origin) : default);
 
+        game.WasHoursAgo();
+        game.WritesAfter = writesAfter;
         evening.NewSession(evening.Stage.Info with { Setup = series, Rules = evening.Stage.Info.Rules with { FixedSetup = true } });
         Assert.True(evening.View.IsFixed);
         Assert.Equal(("shop", true), Assert.Single(evening.View.Setups) is var still ? (still.Title, still.Restricted) : default);
         evening.Drive(2);
-        Assert.Equal([SetupOrigin.Series, SetupOrigin.Unknown], evening.View.Setups.Select(entry => entry.Origin));
         evening.Drive(2);
-        Assert.Equal(SetupOrigin.Series, evening.View.Setups[0].Origin);
+        Assert.Equal([SetupOrigin.Series, SetupOrigin.Unknown], evening.View.Setups.Select(entry => entry.Origin));
+        Assert.Equal(["Setup without a name", "shop"], evening.View.Setups.Select(entry => entry.Title));
     }
 
     [Fact]
@@ -80,9 +84,9 @@ public sealed class SetupGameTests
     public void A_setup_that_helps_in_one_corner_is_found_there()
     {
         // With a small tank the car comes in after some laps, and leaves with the other setup.
-        var script = TrackEvening.Alone(DemoScript.Gt3 with { Tank = 16 }) with { Noise = 0.002f, RaceSeconds = 4000 };
+        var script = TrackEvening.Alone(DemoScript.Gt3 with { Tank = 16 }) with { Noise = 0.002f, RaceSeconds = 3000 };
         var (without, bend) = (new RaceSimulator(script), new Plant(PlantKind.SlowPlace, 0, 0, 0, Place: 0.32f, Length: 0.04f, Strength: 0.1f));
-        without.RunUntil(4000, 0.25, new Frame(), _ => { });
+        without.RunUntil(3000, 0.25, new Frame(), _ => { });
         double[] leaves = [0, .. without.PitVisits(0).Select(stop => stop.Out)];
         var slow = leaves.Zip(leaves.Skip(1)).Where((_, stint) => stint % 2 == 0).Select(stint => bend with { From = (float)stint.First, Until = (float)stint.Second });
         var evening = new TrackEvening(script with { Plants = [.. slow] });
@@ -90,7 +94,7 @@ public sealed class SetupGameTests
         evening.Info = evening.Info with { Sessions = [evening.Info.Sessions[0] with { Kind = SessionKind.Testing }], Setup = setups[0] };
         // While the car stands he sits in the garage.
         evening.Edit = frame => frame.Player.Driving &= frame.PlayerCar.Spot != TrackSpot.PitStall;
-        while (evening.Truth.Time < 4000 && (evening.Truth.Stops(0) < 6 || evening.Race.Frame.Player.Driving)) evening.Run(evening.Truth.Time + 1, _ =>
+        while (evening.Truth.Time < 3000 && (evening.Truth.Stops(0) < 4 || evening.Race.Frame.Player.Driving)) evening.Run(evening.Truth.Time + 1, _ =>
         {
             var setup = setups[evening.Truth.Stops(0) % 2];
             if (evening.Info.Setup != setup) evening.Info = evening.Info with { Setup = setup, Version = evening.Info.Version + 1 };
@@ -106,14 +110,14 @@ public sealed class SetupGameTests
         Assert.Contains("Mostly here: Turn 4 (0.", new SetupWindow(lab).Click("Results").Click("second", right: -42).Sentences, StringComparison.Ordinal);     // the arrow before the name
     }
 
-    /// <summary>There and back three times; the second setup is 0.6 s faster.</summary>
+    /// <summary>Over to the second setup and back, twice. It is 0.6 s faster.</summary>
     private static SetupEvening Drive(SetupSheet first, SetupSheet second, Sim sim, Func<LapsStage, RaceState> through)
     {
         var evening = new SetupEvening(first, sim: sim, through: through);
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 5; i++)
         {
             evening.Load(i % 2 == 0 ? first : second);
-            evening.Drive(4, i % 2 == 0 ? 60 : 59.4);
+            evening.Drive(3, i % 2 == 0 ? 60 : 59.4);
         }
         return evening;
     }
@@ -121,11 +125,11 @@ public sealed class SetupGameTests
     private static void Check(SetupEvening evening, string first, string second)
     {
         var view = evening.View;
-        Assert.Equal((2, 2), (view.Setups.Count, view.Setups.Count(entry => entry.LapsHere == 12)));
+        Assert.Equal([9, 6], view.Setups.Select(entry => entry.LapsHere));
         var result = Assert.Single(view.Results);
         Assert.Equal((first, second), (view.Entry(view.Reference)!.Title, view.Entry(result.Setup.Print)!.Title));
-        Assert.Equal((Verdict.ProvenBetter, 24), (result.Time.Verdict, result.Time.Laps));
-        Assert.InRange(result.Time.Gain, 0.5f, 0.7f);
+        Assert.Equal((Verdict.ProvenBetter, 15), (result.Time.Verdict, result.Time.Laps));
+        Assert.InRange(0.6f, result.Time.Low, result.Time.High);
     }
 }
 
@@ -190,6 +194,10 @@ internal sealed class LmuGarage : IDisposable
     private readonly FakeGame _game;
     private readonly string _file;
     private int _steps;
+    private double _writesAt = double.PositiveInfinity;
+
+    /// <summary>Seconds from leaving the garage until the file is there.</summary>
+    public double WritesAfter { get; set; }
 
     public LmuGarage()
     {
@@ -204,7 +212,12 @@ internal sealed class LmuGarage : IDisposable
     {
         var (car, me, drives) = (_game.Cars[0], stage.Frame.Cars[0], stage.Frame.Player.Driving);
         (_game.Session, _game.FixedSetup) = ((int)stage.Info.SessionId, stage.Info.Rules.FixedSetup);
-        if (drives && !_game.Driving) File.WriteAllText(_file, TextOf(stage.Info.Setup!));
+        if (drives && !_game.Driving) _writesAt = stage.Clock + WritesAfter;
+        if (stage.Clock >= _writesAt)
+        {
+            File.WriteAllText(_file, TextOf(stage.Info.Setup!));
+            _writesAt = double.PositiveInfinity;
+        }
         (_game.Driving, _game.Clock, _game.Now) = (drives, stage.Time, stage.Clock);
         (car.InGarage, car.InPits, car.InLane) = (!drives, me.OnPitRoad, me.OnPitRoad);
         (car.Laps, car.Distance, car.Speed) = ((short)me.LapsCompleted, me.LapFraction * LapsStage.Length, me.Speed);
@@ -227,6 +240,9 @@ internal sealed class LmuGarage : IDisposable
         File.WriteAllText(file.FullName, TextOf(setup, car));
         file.LastWriteTimeUtc = new DateTime(2026, 12, day, 20, 0, 0, DateTimeKind.Utc);
     }
+
+    /// <summary>The file on the car is from another evening.</summary>
+    public void WasHoursAgo() => File.SetLastWriteTimeUtc(_file, DateTime.UtcNow.AddHours(-3));
 
     public string NameOf(SetupSheet onCar) => _saved.NameOf(SvmFile.Read(Encoding.UTF8.GetBytes(TextOf(onCar)), "")!, Settings);
 

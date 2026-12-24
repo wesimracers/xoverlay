@@ -291,6 +291,10 @@ public sealed class SetupLabTests
         var window = new SetupWindow(evening).Click("Changes");
         Assert.Contains("fixed setup", window.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("Start", window.Text, StringComparison.Ordinal);
+        // The rule can be known some moments after the session.
+        evening.Stage.Info = evening.Stage.Info with { Rules = evening.Stage.Info.Rules with { FixedSetup = false }, Version = evening.Stage.Info.Version + 1 };
+        evening.Load(Fixed);
+        Assert.NotNull(evening.Lab.Propose(setups: false, 60, thorough: false));
     }
 
     [Fact]
@@ -363,13 +367,13 @@ public sealed class SetupLabTests
     {
         var knowledge = new MemoryKnowledge();
         var book = new RunBook(knowledge, Sim.IRacing, "stage", "demogt3");
-        Assert.False(book.Know([At(1, 0.1f, 1), At(2, 0.5f), At(3, 0.99f)]));
+        Assert.Null(book.Know([At(1, 0.1f, 1), At(2, 0.5f), At(3, 0.99f)]));
         book.Take(new TestRun("", default, "", [], [], [.. Enumerable.Range(1, 3).Select(corner => new CornerPass { Corner = corner, Time = corner })], [.. Enumerable.Range(0, 4).Select(corner => new FeelingNote(default, corner, FeelingPhase.Entry, Feeling.Understeer, 2, 1, ""))]));
         book.Save();
 
         book = new RunBook(knowledge, Sim.IRacing, "stage", "demogt3");
-        Assert.False(book.Know([At(1, 0.102f, 1), At(2, 0.495f), At(3, 0.001f)]));      // the slowest point is not in the same place every evening
-        Assert.True(book.Know([At(1, 0.1f, 1), At(2, 0.3f, 2), At(3, 0.33f, 2), At(4, 0.5f)]));
+        Assert.Null(book.Know([At(1, 0.102f, 1), At(2, 0.495f), At(3, 0.001f)]));      // the slowest point is not in the same place every evening
+        Assert.Equal([(1, 1), (2, 4), (3, 0)], book.Know([At(1, 0.1f, 1), At(2, 0.3f, 2), At(3, 0.33f, 2), At(4, 0.5f)])!.Select(corner => (corner.Key, corner.Value)));
         var run = Assert.Single(book.Runs);
         Assert.Equal([(1, 1f), (4, 2f)], run.Passes.Select(pass => (pass.Corner, pass.Time)));
         Assert.Equal([0, 1, 4, 0], run.Feelings.Select(note => note.Corner));
@@ -392,7 +396,8 @@ public sealed class SetupLabTests
         }
         book.Save();
         var shelf = new SetupShelf(knowledge, NoCars.Instance);
-        for (var i = 0; i < 50; i++) shelf.Take(Sim.LeMansUltimate, Lmu($"a setup with a long name {i}", 1, [.. Enumerable.Range(0, 140).Select(line => ($"SUSPENSION/SomethingLong{line:000}", "123.4 N/mm (soft)", 1 + ((i + line) % 20)))]), null, "1.5.0.2", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i));
+        for (var i = 0; i < 50; i++) shelf.Take(Sim.LeMansUltimate, Lmu($"a setup with a long name {i}", 1, [("REARWING/RW", "6.7 deg", i + 1), .. Enumerable.Range(0, 140).Select(line => ($"SUSPENSION/SomethingLong{line:000}", "123.4 N/mm (soft)", 1 + ((i + line) % 20)))]), null, "1.5.0.2", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(i));
+        Assert.InRange(shelf.Of(Sim.LeMansUltimate, "demolmu").Count, 25, 40);
         Assert.All(knowledge.Files, file => Assert.InRange(file.Value.Length, 10_000, 800_000));
 
         var again = new RunBook(knowledge, Sim.IRacing, "long", "demogt3").Runs;

@@ -30,6 +30,7 @@ public sealed class SetupLab : ITestBench
     private bool _drives;
     private double _droveAt = double.NegativeInfinity;
     private string _car = "", _track = "";
+    private bool _fixedByRules;
     private SetupSheet? _setup;
 
     // ---- worker ----
@@ -49,7 +50,7 @@ public sealed class SetupLab : ITestBench
     private long _session, _chosen;
     private string _build = "";
     private float _lapFromGame = float.NaN;
-    private bool _isFixed, _trialCounted;
+    private bool _isFixed, _trialCounted, _trialOver;
     /// <summary>He is driving. Comparing all setups takes a moment, and nobody looks at them now.</summary>
     private bool _isOut;
     private (IReadOnlyList<string>, IReadOnlyList<string>) _news = ([], []);
@@ -117,6 +118,7 @@ public sealed class SetupLab : ITestBench
         var info = race.Info;
         if (info.PlayerCar.Path.Length > 0 && info.Track.Key.Length > 0 && (race.Epoch != _epoch || info.PlayerCar.Path != _car || info.Track.Key != _track)) Enter(race);
         if (!ReferenceEquals(info.Setup, _setup)) TakeSetup(info);
+        if (info.Rules.FixedSetup != _fixedByRules) TakeRules(info.Rules);
         var drives = race.Frame.Player.Driving;
         if (_drives && !drives) Do(SaveRun);
         _drives = drives;
@@ -139,12 +141,12 @@ public sealed class SetupLab : ITestBench
         (_epoch, _car, _track, _setup) = (race.Epoch, info.PlayerCar.Path, info.Track.Key, null);
         var track = info.Track.Layout.Length > 0 ? $"{info.Track.Name}, {info.Track.Layout}" : info.Track.Name;
         var place = new LabPlace(info.Sim, info.PlayerCar.Path, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : info.PlayerCar.Path, info.Track.Key, track.Length > 0 ? track : info.Track.Key);
-        var (build, isFixed, lap, corners) = (info.GameBuild, info.Rules.FixedSetup, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners);
+        var (build, lap, corners) = (info.GameBuild, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners);
         Do(() =>
         {
             CloseRun();
             _clicks.Clear();
-            (_game, _build, _isFixed, _lapFromGame, _onCar, _isOut, _session) = (place, build, isFixed, lap, null, false, _time.GetUtcNow().ToUnixTimeSeconds());
+            (_game, _build, _lapFromGame, _onCar, _isOut, _session) = (place, build, lap, null, false, _time.GetUtcNow().ToUnixTimeSeconds());
             // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
             _shelf.Load(place.Sim, place.Car);
             _feelings.Load();
@@ -157,9 +159,10 @@ public sealed class SetupLab : ITestBench
 
     private void Know(IReadOnlyList<Corner> corners)
     {
-        if (_place != _game || _book is not { } book || !book.Know(corners)) return;
-        // The corners have other numbers now: also in the run that goes on. A test of one of them is over.
-        (_run, _trial) = (book.Runs.FirstOrDefault(run => run.At == _run?.At), null);
+        if (_place != _game || _book is not { } book || book.Know(corners) is not { } numbers) return;
+        // The corners have other numbers now: also in the run that goes on and in the test of one of them, unless it is no corner any more.
+        _run = book.Runs.FirstOrDefault(run => run.At == _run?.At);
+        if (_trial is { } trial && !trial.CallIt(numbers.GetValueOrDefault(trial.Plan.Corner))) _trial = null;
     }
 
     private void TakeSetup(RaceInfo info)
@@ -168,6 +171,13 @@ public sealed class SetupLab : ITestBench
         if (info.Setup is not { } sheet || info.PlayerCar.Path.Length == 0) return;
         sheet = sheet with { CarPath = info.PlayerCar.Path };
         Do(() => SetupIs(sheet));
+    }
+
+    private void TakeRules(EventRules rules)
+    {
+        _fixedByRules = rules.FixedSetup;
+        var isFixed = _fixedByRules;
+        Do(() => _isFixed = isFixed);
     }
 
     private void TakeLap(RaceState race)
@@ -257,7 +267,7 @@ public sealed class SetupLab : ITestBench
     public void Start(PlanForAi plan) => Start(plan.Route, plan.Minutes, plan.Complaint, plan.Where);
 
     /// <summary>"Second or third gear in turn five?"</summary>
-    public void Start(TrialPlan plan) => DoHere(_ => (_test, _trial, _trialCounted) = (null, new CornerTrial(plan), true));
+    public void Start(TrialPlan plan) => DoHere(_ => (_test, _trial, _trialCounted, _trialOver) = (null, new CornerTrial(plan), true, false));
 
     /// <summary>Ends the running test. What was driven counts all the same.</summary>
     public void Stop() => Do(() => (_test, _trial) = (null, null));
@@ -367,7 +377,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>The corners of a lap come some seconds after it. By then its run may be over.</summary>
     private void PassesDone(IReadOnlyList<CornerPass> passes, float[] controls)
     {
-        if (_trial is { } trial)
+        if (_trial is { } trial && !_trialOver)
             foreach (var pass in passes)
                 if (pass.Corner == trial.Plan.Corner) _trialCounted = trial.Take(pass, trial.Plan.Control < InCarControl.Count ? controls[(int)trial.Plan.Control] : float.NaN);
         if (passes.Count > 0 && _book?.Runs.LastOrDefault(run => run.Session == _session && run.Laps.Any(lap => lap.Number == passes[0].Lap)) is { } owner) Update(owner with { Passes = [.. owner.Passes, .. passes] });
@@ -399,9 +409,11 @@ public sealed class SetupLab : ITestBench
     private void Press(CommandKind command)
     {
         var isNext = command == CommandKind.NextTestStep;
-        if (_trial is not null)
+        if (_trial is { } trial)
         {
-            if (isNext) _trial = null;
+            // What came out of it stays on the screen until he presses again.
+            if (isNext && (_trialOver || trial.Done == 0)) _trial = null;
+            else _trialOver |= isNext;
         }
         else if (_test is { IsDone: false } test) test.Press(command);
         else if (isNext) _test = null;
@@ -474,7 +486,7 @@ public sealed class SetupLab : ITestBench
         {
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(),
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)]) : null!)],
-            Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted) : null,
+            Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted, _trialOver) : null,
             Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [], Clicks = clicks, ClicksDoNotHelp = ClickBook.NothingHelps(clicks),
             Feelings = IsAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],

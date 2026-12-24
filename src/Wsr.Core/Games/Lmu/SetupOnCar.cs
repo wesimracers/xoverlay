@@ -7,16 +7,20 @@ namespace Wsr.Core.Games.Lmu;
 
 /// <summary>
 /// The setup that is on the player's car now. LMU keeps it in a small text file of its own and writes that anew when the car
-/// leaves the garage; it is read on the background thread, some seconds after every change between garage and car.
+/// leaves the garage; it is read on the background thread, some seconds after every change between garage and car. Until it
+/// is written it can hold the setup of an earlier session: a bought one must not pass for the setup of a series.
 /// </summary>
 internal sealed class SetupOnCar(IWorker worker, Func<double> now)
 {
-    private const double WriteSeconds = 3;
+    /// <summary>How long the game may take to write the file, and how far the time of a file may be off.</summary>
+    private const double WriteSeconds = 3, ClockSeconds = 2;
     private static readonly string[] Kinds = ["Evo", "LMP2", "LMP3", "LMDh", "LMH"];
     private readonly SavedSetups _saved = new();
     private volatile SetupSheet? _read;
     private double _due = double.NegativeInfinity;
     private bool _driving;
+    /// <summary>When this session with one setup for everybody began, by the clock of the PC. Null in any other session.</summary>
+    private DateTime? _fixedSince;
     private int _changes;
 
     /// <summary>Null until it is known. <see cref="SetupSheet.UpdateCount"/> counts the setups seen on this car.</summary>
@@ -31,11 +35,11 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     public bool Look(bool driving, bool isFixed, ReadOnlySpan<byte> userData, string car)
     {
         if (driving != _driving) (_driving, _due) = (driving, now() + WriteSeconds);
+        if (isFixed != _fixedSince.HasValue) _fixedSince = isFixed ? DateTime.UtcNow : null;
         if (now() > _due && car.Length > 0 && !userData.IsEmpty)
         {
             _due = double.NaN;
-            // As long as he sits in the garage the file can be from an earlier session, with a setup that is not the one of the series.
-            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car, driving && isFixed ? SetupOrigin.Series : SetupOrigin.Unknown);
+            ReadLater(Path.Combine(Raw.Decode(userData), "player", "TempModFile.svm"), car, _fixedSince);
         }
         if (_read is not { } read) return false;
         _read = null;
@@ -48,14 +52,15 @@ internal sealed class SetupOnCar(IWorker worker, Func<double> now)
     }
 
     /// <summary>A method of its own: a lambda in <see cref="Look"/> would cost memory on every call.</summary>
-    private void ReadLater(string path, string car, SetupOrigin origin) => worker.Run(() => Read(path, car, origin));
+    private void ReadLater(string path, string car, DateTime? fixedSince) => worker.Run(() => Read(path, car, fixedSince));
 
-    private void Read(string path, string car, SetupOrigin origin)
+    private void Read(string path, string car, DateTime? fixedSince)
     {
         try
         {
             var file = new FileInfo(path);
             if (!file.Exists || SavedSetups.SheetIn(file) is not { } sheet || !Fits(sheet.CarPath, car)) return;
+            var origin = file.LastWriteTimeUtc.AddSeconds(ClockSeconds) >= fixedSince ? SetupOrigin.Series : SetupOrigin.Unknown;
             _read = sheet with { CarPath = car, Origin = origin, Name = _saved.NameOf(sheet, new DirectoryInfo(Path.Combine(file.DirectoryName!, "Settings"))) };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

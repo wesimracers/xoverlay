@@ -25,6 +25,7 @@ public sealed partial class SetupPage : Page
         if (ui.Filter.Length > 0)
         {
             DrawBought(ui, app, lab);
+            DrawKept(ui, app);
             return;
         }
         ui.PageTitle("Setup");
@@ -33,6 +34,7 @@ public sealed partial class SetupPage : Page
             ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
             ui.Space();
             DrawBought(ui, app, lab);
+            DrawKept(ui, app);
             return;
         }
         DrawPlace(ui, lab, view, place);
@@ -126,7 +128,7 @@ public sealed partial class SetupPage : Page
     /// <summary>"About 0.12 s a lap faster. In 9 of 10 cases it is between 0.05 slower and 0.31 faster."</summary>
     private static string SizeOf(Evidence found, bool isCorner = false)
     {
-        if (float.IsNaN(found.Gain)) return "There is no number yet: drive both on the same evening.";
+        if (float.IsNaN(found.Gain)) return "There is no number yet: drive both in the same session.";
         return $"About {Seconds(found.Gain)}{(isCorner ? "" : " a lap")} {(found.Gain > 0 ? "faster" : "slower")}{(isCorner ? " in this corner" : "")}. In 9 of 10 cases it is between {Side(found.Low)} and {Side(found.High)}.";
 
         static string Side(float seconds) => $"{MathF.Abs(seconds):0.00} {(seconds < 0 ? "slower" : "faster")}";

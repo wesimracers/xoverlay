@@ -35,6 +35,9 @@ public sealed record SettingChange(string Path, string Name, string SettingId, s
 /// </summary>
 public sealed class SetupForAi
 {
+    /// <summary>One that nobody has said anything about.</summary>
+    internal static readonly SetupForAi Unknown = new("a setup of unknown origin", SetupOrigin.Unknown, null);
+
     /// <param name="settings">Null = restricted.</param>
     internal SetupForAi(string label, SetupOrigin origin, IReadOnlyList<SettingForAi>? settings) => (Label, Origin, Settings, IsRestricted) = (label, origin, settings ?? [], settings is null);
 
@@ -59,9 +62,9 @@ public interface ISetupShelf
     /// <summary>Where a setup came from. A changed copy keeps the origin it was made from. Unknown is treated like bought: nothing of it leaves this PC until the driver has said otherwise.</summary>
     SetupOrigin OriginOf(SetupSheet sheet);
 
-    /// <summary>What may be told about it.</summary>
-    SetupForAi ForAi(SetupSheet sheet);
+    /// <summary>What may be told about it. Nothing, unless the shelf knows better.</summary>
+    SetupForAi ForAi(SetupSheet sheet) => SetupForAi.Unknown;
 
     /// <summary>What may be told about the way from one setup to another. Null when one of them is restricted: the difference to a known setup would give it away.</summary>
-    IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to);
+    IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to) => null;
 }

@@ -200,7 +200,7 @@ internal static class SettingNames
     }
 
     /// <summary>"TrackBarHeight" becomes "Track bar height", "CGHeight" becomes "CG height".</summary>
-    private static string Words(string leaf, bool begins = true)
+    public static string Words(string leaf, bool begins = true)
     {
         var words = new System.Text.StringBuilder();
         for (var i = 0; i < leaf.Length; i++)

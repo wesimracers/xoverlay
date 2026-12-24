@@ -25,7 +25,8 @@ internal sealed record ShelfDocument : KnowledgeDocument
 /// </summary>
 internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetupShelf
 {
-    private const int Most = 40;
+    /// <summary>The store does not read files above a megabyte, and LMU writes 160 lines for a setup, twice as many as iRacing.</summary>
+    private const int Most = 40, MostLines = 4500;
     private readonly ConcurrentDictionary<(Sim Sim, string Car), IReadOnlyList<ShelfSetup>> _cars = new();
     private volatile bool _boughtAllowed;
     private volatile Labels? _labels;
@@ -79,7 +80,7 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
     /// <summary>The oldest go when there are too many, first those that were never driven. The one on the car stays.</summary>
     private void Keep(Sim sim, string car, IReadOnlyList<ShelfSetup> setups)
     {
-        if (setups.Count > Most)
+        while (setups.Count > Most || (setups.Count > 1 && setups.Sum(setup => setup.Sheet.Values.Count) > MostLines))
         {
             var last = setups.Skip(1).OrderBy(setup => setup.Laps > 0).ThenBy(setup => setup.Last).First();
             setups = Without(setups, setup => setup == last);
@@ -163,7 +164,7 @@ internal sealed class SetupShelf(IKnowledge knowledge, ICarLibrary cars) : ISetu
 
     public SetupForAi ForAi(SetupSheet sheet)
     {
-        if (Entry(sheet) is not var (setups, setup)) return new SetupForAi("a setup of unknown origin", SetupOrigin.Unknown, null);
+        if (Entry(sheet) is not var (setups, setup)) return SetupForAi.Unknown;
         var origin = OriginOf(setups, setup);
         // Tyre pressures are left out everywhere: nobody shall give advice on them.
         return new SetupForAi(LabelOf(setups, setup), origin, IsRestricted(origin) ? null :

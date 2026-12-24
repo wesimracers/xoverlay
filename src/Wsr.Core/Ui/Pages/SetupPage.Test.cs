@@ -177,7 +177,7 @@ public sealed partial class SetupPage
 
     private static void DrawEvening(Ui ui, SetupLab lab, TestView test)
     {
-        using (ui.Card("This evening")) DrawRuns(ui, test.Runs, test.First, test.Phase == TestPhase.Done ? test.Runs.Count : test.At);
+        using (ui.Card("This evening", $"{Count(test.Wanted, "clean lap")} in every run.")) DrawRuns(ui, test.Runs, test.First, test.Phase == TestPhase.Done ? test.Runs.Count : test.At);
         if (test.Phase != TestPhase.Done && ui.Button("End the test", ButtonLook.Quiet)) Ask(ui, lab.Stop);
     }
 
@@ -202,24 +202,29 @@ public sealed partial class SetupPage
 
     private static void DrawTrial(Ui ui, SetupLab lab, LabView view, TrialView trial)
     {
-        var plan = trial.Plan;
+        var (plan, result) = (trial.Plan, trial.Result);
+        // Once it is clear there is no reason to go on, but he may.
+        var isClear = result.Verdict is Verdict.ProvenBetter or Verdict.ProvenWorse or Verdict.NoRealDifference;
         using (ui.Card())
         {
             ui.List.Text(ui.Take(ui.Px(24)), view.Corners.GetValueOrDefault(plan.Corner, ""), ui.Body, UiTheme.Soft);
-            Headline(ui, $"Next lap: {WayOf(plan, trial.WantsSecond)}");
-            var line = ui.Take(ui.Px(40));
-            for (var i = 0; i < CornerTrial.Round; i++) Circle(ui, line, i, 18, i < trial.Done % CornerTrial.Round, i is >= 2 and < 6 ? UiTheme.Accent : UiTheme.Text);
-            if (!trial.LastCounted) ui.List.Text(Box.FromEdges(line.X + (CornerTrial.Round * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), "The last one did not count: another car, or not as planned.", ui.Body, UiTheme.Warn);
-            var result = trial.Result;
+            Headline(ui, isClear ? result.Verdict switch { Verdict.ProvenBetter => $"From now on: {WayOf(plan, second: true)}", Verdict.ProvenWorse => $"Stay with {WayOf(plan, second: false)}", _ => "No real difference" }
+                : trial.IsOver ? WordsOf(result.Verdict) : $"Next lap: {WayOf(plan, trial.WantsSecond)}");
+            if (!trial.IsOver)
+            {
+                var line = ui.Take(ui.Px(40));
+                for (var i = 0; i < CornerTrial.Round; i++) Circle(ui, line, i, 18, i < trial.Done % CornerTrial.Round, i is >= 2 and < 6 ? UiTheme.Accent : UiTheme.Text);
+                if (!trial.LastCounted) ui.List.Text(Box.FromEdges(line.X + (CornerTrial.Round * ui.Px(26)) + ui.Px(8), line.Y, line.Right, line.Bottom), "The last one did not count: another car, or not as planned.", ui.Body, UiTheme.Warn);
+            }
             if (!float.IsNaN(result.Gain))
             {
                 ui.Space(6);
                 ui.List.Text(ui.Take(ui.Px(28)), $"{Sentence(WayOf(plan, second: true))}: {WordsOf(result.Verdict).ToLowerInvariant()}", ui.Heading, UiTheme.Strong);
-                DrawFinding(ui, Evidence.Nothing(Measure.LapTime) with { Verdict = result.Verdict, Gain = result.Gain, Low = result.Low, High = result.High, LapsMissing = result.LapsMissing, Doubt = result.LapsMissing == 0 ? Doubt.None : Doubt.TooFewLaps }, isCorner: true);
+                DrawFinding(ui, Evidence.Nothing(Measure.LapTime) with { Verdict = result.Verdict, Gain = result.Gain, Low = result.Low, High = result.High, LapsMissing = result.LapsMissing, Doubt = isClear ? Doubt.None : Doubt.TooFewLaps }, isCorner: true);
                 if (result.FirstMistakes + result.SecondMistakes > 0) ui.Paragraph($"Mistakes, not in these times: {result.FirstMistakes} the old way, {result.SecondMistakes} the new way.", UiTheme.Soft);
             }
         }
-        if (ui.Button("End the test", ButtonLook.Quiet)) Ask(ui, lab.Stop);
+        if (ui.Button(trial.IsOver ? "Plan the next test" : "End the test", trial.IsOver ? ButtonLook.Primary : ButtonLook.Quiet)) Ask(ui, () => lab.Handle(new AppCommand(CommandKind.NextTestStep)));
     }
 
     private static string WayOf(TrialPlan plan, bool second)

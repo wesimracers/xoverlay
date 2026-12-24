@@ -32,8 +32,9 @@ internal sealed record SetupResult(ShelfSetup Setup, Evidence Time, RaceLap Race
     public float RaceGain => Other.Total - Race.Total;
 }
 
-/// <summary>A running test of one corner.</summary>
-internal sealed record TrialView(TrialPlan Plan, bool WantsSecond, int Done, TrialResult Result, bool LastCounted);
+/// <summary>A test of one corner.</summary>
+/// <param name="IsOver">He has ended it, and only looks at what came out.</param>
+internal sealed record TrialView(TrialPlan Plan, bool WantsSecond, int Done, TrialResult Result, bool LastCounted, bool IsOver);
 
 /// <summary>Everything the page shows. Made on the worker and replaced as a whole.</summary>
 internal sealed record LabView

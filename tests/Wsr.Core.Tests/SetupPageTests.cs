@@ -107,6 +107,17 @@ public sealed class SetupPageTests
     }
 
     [Fact]
+    public void Where_the_manual_of_the_car_begins_with_something_else_the_page_says_so()
+    {
+        var known = new SetupEvening(Fixed).Knowledge;
+        Assert.DoesNotContain("manual", Changes([]), StringComparison.Ordinal);
+        Assert.DoesNotContain("manual", Changes(["rear-wing", "rear-ride-height"]), StringComparison.Ordinal);
+        Assert.Contains("The manual of this car would begin with the rear ride height.", Changes(["rear-ride-height", "rear-wing"]), StringComparison.Ordinal);
+
+        string Changes(string[] order) => new SetupWindow(new SetupLab(known, new StageCars(Facts with { ManualOrder = order }), RunAtOnce.Instance)).Click("Changes").Sentences;
+    }
+
+    [Fact]
     public void Nobody_is_ever_told_to_change_a_tyre_pressure()
     {
         var window = new SetupWindow(Two(), height: 2400).Click("Changes");
@@ -138,6 +149,49 @@ public sealed class SetupPageTests
     }
 
     [Fact]
+    public void What_the_app_keeps_after_a_drive_is_chosen_here()
+    {
+        var window = new SetupWindow(Two(), height: 1500).Click("Setups").Click("In testing and practice").Click("Never").Click("The numbers of every session");
+        Assert.Equal((RecordWhen.Never, false, 2), (window.Settings.SetupLab.Telemetry, window.Settings.SetupLab.Summaries, window.Saves));
+    }
+
+    [Fact]
+    public void Another_balance_is_told_beside_the_times_once_it_is_likely()
+    {
+        var (evening, random) = (Two(), new Random(5));
+        foreach (var side in SetupStage.Drive(random, "ABABA", new Truth()))
+        {
+            var (balance, slides) = side.Other ? (0.5, 1.1) : (1.0, 0.2);
+            var run = side.Run with { Passes = [.. side.Run.Laps.Select(lap => (lap.Number, Balance: (float)(balance + (0.05 * Bell(random))))).Select(lap => new CornerPass { Corner = 1, Lap = lap.Number, Time = 9, BalanceEntry = lap.Balance, BalanceMiddle = lap.Balance, BalanceExit = lap.Balance, SlideSeconds = (float)(slides + (0.05 * Bell(random))) })] };
+            evening.Lab.Learn(Sim.IRacing, "demogt3", "stage", run, side.Other ? Race : Fixed);
+        }
+        var window = new SetupWindow(evening).Click("Results");
+        Assert.DoesNotContain("understeer", window.Text, StringComparison.Ordinal);
+        window.Click("race_v3", right: -42);                              // the arrow before the name
+        Assert.Contains("It has less understeer (proven). It slides more, by 0.", window.Sentences, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_the_clicks_in_the_cockpit_brought_is_listed_afterwards()
+    {
+        var evening = Two();
+        var knob = 4f;
+        evening.Stage.Cockpit = player =>
+        {
+            evening.Sit(player);
+            player.Controls[(int)InCarControl.TractionControl] = knob;
+        };
+        evening.Drive(16, each: lap =>
+        {
+            knob = lap >= 10 ? 3 : 4;
+            evening.Stage.Cars[0].LapTime = lap > 10 ? 59 : 60;
+        });
+        var window = new SetupWindow(evening).Click("Results");
+        Assert.Contains("Traction control 4 \u2192 3", window.Text, StringComparison.Ordinal);
+        Assert.Contains("Leaning better, 0.", window.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_driver_says_where_a_setup_is_from_and_a_slip_with_the_bin_can_be_undone()
     {
         var evening = new SetupEvening(Fixed);
@@ -161,9 +215,17 @@ public sealed class SetupPageTests
         var window = new SetupWindow(evening).Click("One corner").Click("Turn 1").Click("The Loop").Click("Start");
         Assert.Contains("Next lap: gear 2", window.Text, StringComparison.Ordinal);
         for (var lap = 1; lap <= 8; lap++) Pass(evening, lap, lap is > 2 and < 7);
-        Assert.Contains("Gear 3: proven better", window.Wait().Text, StringComparison.Ordinal);
+        Assert.Contains("From now on: gear 3", window.Wait().Text, StringComparison.Ordinal);
+        Assert.Contains("Gear 3: proven better", window.Text, StringComparison.Ordinal);
         Assert.Contains("faster in this corner", window.Text, StringComparison.Ordinal);
+        // The app finds one more corner before this one: the test goes on, under another number.
+        KnowCorners(evening, isNew: true);
+        Assert.Equal((3, 8), (evening.View.Trial!.Plan.Corner, evening.View.Trial.Done));
+        Assert.Contains("The Loop", window.Wait().Text, StringComparison.Ordinal);
+        // What came out of it does not vanish with the end of the test.
         window.Click("End the test");
+        Assert.Contains("Gear 3: proven better", window.Text, StringComparison.Ordinal);
+        window.Click("Plan the next test");
         Assert.Null(evening.View.Trial);
 
         static void Pass(SetupEvening evening, int lap, bool second) => Analysed(evening, new CornerPass { Corner = 2, Lap = lap, Time = second ? 7.2f + (lap * 0.01f) : 7.5f - (lap * 0.01f), Gear = (sbyte)(second ? 3 : 2) });
@@ -198,13 +260,15 @@ public sealed class SetupPageTests
         Assert.Equal((4, 83f), tomorrow.Habits[1]);
     }
 
-    private static void KnowCorners(SetupEvening evening)
+    /// <param name="isNew">With one more corner between the first and the second.</param>
+    private static void KnowCorners(SetupEvening evening, bool isNew = false)
     {
-        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, new[]
-        {
-            new Corner { Number = 1, Official = 1, BrakingStart = 0.17f, Entry = 0.18f, Apex = 0.2f, Exit = 0.23f }, new Corner { Number = 2, Official = 2, Name = "The Loop", HasOwnName = true, BrakingStart = 0.57f, Entry = 0.58f, Apex = 0.6f, Exit = 0.64f },
-            new Corner { Number = 3, BrakingStart = 0.84f, Entry = 0.85f, Apex = 0.87f, Exit = 0.9f },
-        });
+        Corner[] corners =
+        [
+            new() { Official = 1, BrakingStart = 0.17f, Entry = 0.18f, Apex = 0.2f, Exit = 0.23f }, .. isNew ? new[] { new Corner { BrakingStart = 0.37f, Entry = 0.38f, Apex = 0.4f, Exit = 0.42f } } : [],
+            new() { Official = 2, Name = "The Loop", HasOwnName = true, BrakingStart = 0.57f, Entry = 0.58f, Apex = 0.6f, Exit = 0.64f }, new() { BrakingStart = 0.84f, Entry = 0.85f, Apex = 0.87f, Exit = 0.9f },
+        ];
+        typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, corners.Select((corner, i) => corner with { Number = i + 1 }).ToArray());
         Analysed(evening, new CornerPass { Corner = 1, Time = 5 });
     }
 

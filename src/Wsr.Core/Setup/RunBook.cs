@@ -46,22 +46,22 @@ internal sealed class RunBook
 
     /// <summary>
     /// The corners as they are counted now. After more laps the app may know one more or one less than on the evening before:
-    /// then the older runs get the numbers of today. True when it was so.
+    /// then the older runs get the numbers of today. Gives back the new number of every old one, 0 = it is gone, or null when nothing has changed.
     /// </summary>
-    public bool Know(IReadOnlyList<Corner> today)
+    public IReadOnlyDictionary<int, int>? Know(IReadOnlyList<Corner> today)
     {
-        if (today.Count == 0 || ReferenceEquals(today, _today)) return false;
+        if (today.Count == 0 || ReferenceEquals(today, _today)) return null;
         _today = today;
         var before = Corners;
         Corners = Named(today);
         var numbers = before.ToDictionary(old => old.Key, old => today.Where(corner => Apart(corner, old.Value) < SamePlace).MinBy(corner => Apart(corner, old.Value))?.Number ?? 0);
-        if (numbers.All(corner => corner.Key == corner.Value)) return false;
+        if (numbers.All(corner => corner.Key == corner.Value)) return null;
         Runs = [.. Runs.Select(run => run with
         {
             Passes = [.. run.Passes.Where(pass => numbers.GetValueOrDefault(pass.Corner) > 0).Select(pass => pass with { Corner = numbers[pass.Corner] })],
             Feelings = [.. run.Feelings.Select(note => note with { Corner = numbers.GetValueOrDefault(note.Corner) })],
         })];
-        return true;
+        return numbers;
 
         static float Apart(Corner corner, KnownCorner old) => MathF.Abs(corner.Apex - old.Place) is var apart && apart > 0.5f ? 1 - apart : apart;
     }

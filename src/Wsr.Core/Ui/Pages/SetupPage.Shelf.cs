@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 
 namespace Wsr.Core.Ui.Pages;
@@ -11,8 +12,10 @@ public sealed partial class SetupPage
     private static readonly (SetupOrigin, string)[] Origins =
         [(SetupOrigin.Unknown, "Not said yet"), (SetupOrigin.Own, "My own"), (SetupOrigin.Game, "From the game"), (SetupOrigin.Series, "Fixed setup of a series"), (SetupOrigin.Bought, "Bought")];
 
+    private const int MostEntries = 8;
+
     private long _one, _two, _open;
-    private bool _isAskingBought;
+    private bool _isAskingBought, _showsAll;
 
     // ---- shelf ----
 
@@ -22,10 +25,12 @@ public sealed partial class SetupPage
         using (ui.Card("Setups of this car"))
         {
             if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
-            foreach (var entry in view.Setups) DrawEntry(ui, lab, view, entry);
+            foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, lab, view, entry);
+            if (view.Setups.Count > MostEntries && !_showsAll && ui.Button($"Show all {view.Setups.Count}", ButtonLook.Quiet)) _showsAll = ui.Changed();
         }
         if (view.Setups.Count > 1) DrawComparison(ui, view);
         DrawBought(ui, app, lab);
+        DrawKept(ui, app);
     }
 
     private static void DrawEntry(Ui ui, SetupLab lab, LabView view, ShelfEntry entry)
@@ -85,6 +90,17 @@ public sealed partial class SetupPage
         }
     }
 
+    /// <summary>What the app writes down about a drive besides the laps.</summary>
+    private static void DrawKept(Ui ui, IAppModel app)
+    {
+        var settings = app.Settings.SetupLab;
+        using var card = ui.Card("Kept after a drive");
+        var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
+            $"They hold the ride heights and pressures that iRacing shows nowhere else.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Count(settings.KeepTelemetryDays, "day")}." : "")}");
+        changed |= ui.Toggle("The numbers of every session", ref settings.Summaries, "After more than ten laps, by track and car in a folder of their own.");
+        if (changed) app.Save();
+    }
+
     // ---- two side by side ----
 
     private void DrawComparison(Ui ui, LabView view)
@@ -136,7 +152,18 @@ public sealed partial class SetupPage
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
         }
+        DrawClicks(ui, view);
         DrawScores(ui, view);
+    }
+
+    /// <summary>Every change in the cockpit that was followed by enough laps, the newest first.</summary>
+    private static void DrawClicks(Ui ui, LabView view)
+    {
+        var known = view.Clicks.Where(click => !float.IsNaN(click.Gain)).Reverse().Take(6).ToList();
+        if (known.Count == 0) return;
+        using var card = ui.Card("Did that click help?", "Up to eight clean laps before it and after it.");
+        foreach (var click in known) ui.Value($"{Sentence(ControlName(click.Control))} {click.From:0.##} \u2192 {click.To:0.##}", $"{WordsOf(click.Verdict)}, {Seconds(click.Gain)} {(click.Gain >= 0 ? "faster" : "slower")}", help: $"Lap {click.Lap}");
+        if (view.ClicksDoNotHelp) ui.Paragraph("The last four brought nothing. Go back to the settings of your best laps.", UiTheme.Soft);
     }
 
     private void DrawStandings(Ui ui, LabView view)
@@ -149,23 +176,24 @@ public sealed partial class SetupPage
         foreach (var result in view.Results)
         {
             var name = view.Entry(result.Setup.Print)?.Title ?? result.Setup.Name;
-            var line = Parts(ui, ui.Take(ui.Px(52)));
+            var line = ui.Take(ui.Px(58));
+            var (above, below) = (Parts(ui, line with { Y = line.Y + ui.Px(6), Height = ui.Px(22) }), Parts(ui, line with { Y = line.Y + ui.Px(28), Height = ui.Px(22) }));
             var isOpen = _open == result.Setup.Print;
-            if (ui.IconAt(new Box(line.Name.X, line.Name.Y + ui.Px(12), ui.Px(28), ui.Px(28)), $"More about {name}", isOpen ? Shapes.ChevronDown : Shapes.ChevronRight, UiTheme.Soft)) (_open, _) = (isOpen ? 0 : result.Setup.Print, ui.Changed());
-            var words = Box.FromEdges(line.Name.X + ui.Px(36), line.Name.Y, line.Name.Right, line.Name.Bottom);
-            ui.List.Text(words with { Y = words.Y + ui.Px(5), Height = ui.Px(22) }, name, ui.BodyBold, UiTheme.Strong);
-            ui.List.Text(words with { Y = words.Y + ui.Px(26), Height = ui.Px(20) }, WordsOf(result.Time.Verdict), ui.Body, UiTheme.Text);
-            DrawRange(ui, line.Range, result.Time, most);
+            if (ui.IconAt(new Box(line.X, line.Y + ui.Px(15), ui.Px(28), ui.Px(28)), $"More about {name}", isOpen ? Shapes.ChevronDown : Shapes.ChevronRight, UiTheme.Soft)) (_open, _) = (isOpen ? 0 : result.Setup.Print, ui.Changed());
+            // A name can say what was changed, and then it is long.
+            ui.List.Text(Box.FromEdges(above.Name.X, above.Name.Y, above.Range.Right, above.Name.Bottom), name, ui.BodyBold, UiTheme.Strong);
+            ui.List.Text(below.Name, WordsOf(result.Time.Verdict), ui.Body, UiTheme.Text);
+            DrawRange(ui, below.Range, result.Time, most);
             var isKnown = !float.IsNaN(result.Time.Gain);
-            ui.List.Text(line.Race with { Y = words.Y + ui.Px(5), Height = ui.Px(22) }, isKnown ? $"{Seconds(result.RaceGain)} {(result.RaceGain >= 0 ? "faster" : "slower")}" : "--", ui.Body, isKnown ? UiTheme.Strong : UiTheme.Off, TextAlign.Right);
-            if (isKnown) ui.List.Text(line.Race with { Y = words.Y + ui.Px(26), Height = ui.Px(20) }, WordsOf(result.Race.Verdict), ui.Body, UiTheme.Text, TextAlign.Right);
+            ui.List.Text(above.Race, isKnown ? $"{Seconds(result.RaceGain)} {(result.RaceGain >= 0 ? "faster" : "slower")}" : "--", ui.Body, isKnown ? UiTheme.Strong : UiTheme.Off, TextAlign.Right);
+            if (isKnown) ui.List.Text(below.Race, WordsOf(result.Race.Verdict), ui.Body, UiTheme.Text, TextAlign.Right);
             if (isOpen) DrawDetails(ui, view, result);
         }
 
         static (Box Name, Box Range, Box Race) Parts(Ui ui, Box line)
         {
-            var (name, race) = (line.Width * 34 / 100, ui.Px(150));
-            return (line with { Width = name }, Box.FromEdges(line.X + name + ui.Px(8), line.Y, line.Right - race - ui.Px(8), line.Bottom), line with { X = line.Right - race, Width = race });
+            var (name, race) = (line.Width * 32 / 100, ui.Px(150));
+            return (Box.FromEdges(line.X + ui.Px(36), line.Y, line.X + name, line.Bottom), Box.FromEdges(line.X + name + ui.Px(8), line.Y, line.Right - race - ui.Px(8), line.Bottom), line with { X = line.Right - race, Width = race });
         }
     }
 
@@ -174,6 +202,9 @@ public sealed partial class SetupPage
         var time = result.Time;
         ui.Paragraph(SizeOf(time));
         if (WhyOf(time) is { Length: > 0 } why) ui.Paragraph(why, UiTheme.Soft);
+        // Another balance shows long before another lap time does. What only leans is left out.
+        var signs = new[] { SureOf(result.Balance) is { Length: > 0 } balance ? $"It has {(result.Balance.Gain > 0 ? "less" : "more")} understeer ({balance})." : "", SureOf(result.Slides) is { Length: > 0 } slides ? $"It slides {(result.Slides.Gain > 0 ? "less" : "more")}, by {Seconds(result.Slides.Gain)} a lap ({slides})." : "" }.Where(sign => sign.Length > 0).ToList();
+        if (signs.Count > 0) ui.Paragraph(string.Join(" ", signs));
         // Only what stands out of its own noise and matters beside the largest.
         var most = time.Corners.Select(corner => MathF.Abs(corner.Gain)).DefaultIfEmpty(0).Max();
         var corners = time.Corners.Where(corner => view.Corners.ContainsKey(corner.Corner) && MathF.Abs(corner.Gain) > Math.Max(corner.Noise, Math.Max(0.02f, most / 4))).OrderByDescending(corner => MathF.Abs(corner.Gain)).Take(4).ToList();
@@ -183,6 +214,9 @@ public sealed partial class SetupPage
         ui.Paragraph($"From {Count(time.Laps, "lap")} on {Count(time.Sessions, "evening")}, changed over {Count(time.Switches, "time")}.", UiTheme.Soft);
         ui.Space(12);
     }
+
+    /// <summary>"likely" or "proven", empty for anything weaker.</summary>
+    private static string SureOf(Evidence found) => found.IsProven ? "proven" : found.Verdict is Verdict.LikelyBetter or Verdict.LikelyWorse ? "likely" : "";
 
     /// <summary>His own words beside the numbers.</summary>
     private static void DrawSaid(Ui ui, LabView view, ShelfEntry? entry)
@@ -194,7 +228,7 @@ public sealed partial class SetupPage
     {
         var known = view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked).ToList();
         if (known.Count == 0) return;
-        using var card = ui.Card("Your feeling", "How often it was right, before you had seen the numbers.");
+        using var card = ui.Card("Your feeling", "How often it and the numbers said the same, before you had seen them.");
         foreach (var score in known) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
     }
 
