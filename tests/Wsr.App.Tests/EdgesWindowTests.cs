@@ -117,14 +117,14 @@ public sealed unsafe partial class EdgesWindowTests
             User32.GetClientRect(field.Handle, out var whole);
             Rect32 allowed;
             var dc = User32.GetDC(field.Handle);
-            GetClipBox(dc, &allowed);
-            User32.ReleaseDC(field.Handle, dc);
+            Assert.NotEqual(0, GetClipBox(dc, &allowed));
+            _ = User32.ReleaseDC(field.Handle, dc);
             var expected = new Box(corner.X, corner.Y, whole.Width, whole.Height).Intersect(view);
             Assert.Equal(expected, expected.IsEmpty && allowed.Width == 0 ? default : new Box(corner.X + allowed.Left, corner.Y + allowed.Top, allowed.Width, allowed.Height));
         }
     });
 
-    /// <summary>What Windows lets somebody draw on.</summary>
+    /// <summary>What Windows lets somebody draw on. 0 = it did not answer.</summary>
     [LibraryImport("gdi32")]
     private static partial int GetClipBox(nint dc, Rect32* allowed);
 
