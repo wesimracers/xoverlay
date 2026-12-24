@@ -136,17 +136,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         }
     }
 
-    private static bool Runs(IGameReader reader)
-    {
-        if (reader.ProcessNames.Count == 0) return true;
-        foreach (var name in reader.ProcessNames)
-        {
-            var found = Process.GetProcessesByName(name);
-            foreach (var process in found) process.Dispose();
-            if (found.Length > 0) return true;
-        }
-        return false;
-    }
+    private static bool Runs(IGameReader reader) => reader.ProcessNames.Count == 0 || Programs.Runs(reader.ProcessNames);
 
     private void Step()
     {
