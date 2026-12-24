@@ -254,9 +254,8 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
         if (d.Number("type") is not (ordinary or reply or command)) return;
         var channel = d.Text("channel_id");
         var (room, parent) = await NameAsync(channel, stop).ConfigureAwait(false);
-        var text = Readable(d);
-        if (text.Length == 0 || !(Reads(channel) || Reads(parent))) return;
-        var author = d.Get("author");
+        if (!(Reads(channel) || Reads(parent))) return;
+        var (text, author) = (Readable(d), d.Get("author"));
         to.Add(new ChatMessage(ChatPlatform.Discord, d.Text("id"), channel)
         {
             AuthorId = author.Text("id"), Author = FirstOf(d.Get("member").Text("nick"), author.Text("global_name"), author.Text("username")), Text = text, Spoken = text, Room = room,
@@ -284,10 +283,11 @@ internal sealed class DiscordChat(IWeb web, string token, IReadOnlyList<string> 
                 text.Append("(spoiler)");
                 at = hidden + 1;
             }
-            else if (raw[at] == '<' && raw.IndexOf('>', at) is > 0 and var end && Named(raw[(at + 1)..end], d) is { } name)
+            // No mark holds a second '<'. Without this a text full of them would be copied thousands of times.
+            else if (raw[at] == '<' && raw.AsSpan(at + 1).IndexOfAny('<', '>') is >= 0 and var length && raw[at + 1 + length] == '>' && Named(raw.Substring(at + 1, length), d) is { } name)
             {
                 text.Append(name);
-                at = end;
+                at += length + 1;
             }
             // Underlined and struck out. A single one means something: "~5 laps".
             else if (raw[at] is '_' or '~' && at + 1 < raw.Length && raw[at + 1] == raw[at]) at++;
