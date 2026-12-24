@@ -26,7 +26,6 @@ internal sealed class TrafficNotice() : Notice("traffic")
             Drop();
             return;
         }
-        if (Waits is { Call: "traffic.group" } waits && race.Now > waits.Until) Drop();
         if (race.Now - _groupAt > Between)
             foreach (ref readonly var item in race.Traffic.FasterBehind)
             {
@@ -108,6 +107,7 @@ internal sealed class GripNotice() : Notice("slippery-places")
 internal sealed class TrapNotice() : Notice("traps")
 {
     private const float Farthest = 22, Nearest = 9, SamePlace = 0.02f;
+    /// <summary>Of each of the two kinds in one session.</summary>
     private const int Most = 3;
     private readonly float[] _told = new float[Most * 2];
     private int _count;

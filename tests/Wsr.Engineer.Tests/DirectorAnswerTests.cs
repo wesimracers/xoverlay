@@ -271,6 +271,17 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
+    public void An_order_and_the_news_about_the_same_car_are_one_sentence()
+    {
+        var race = OnTrack();
+        var rival = race.Race.Standings.Mine!.Rows.ToArray().SkipWhile(row => row.Car != race.Race.Me).Skip(1).First().Car;
+        Assert.True(race.Race.Orders.Add(new Order(OrderWhen.RivalPits, Side: Side.Behind)));
+        race.Game = frame => (frame.Cars[rival].OnPitRoad, frame.Cars[rival].Spot) = (true, TrackSpot.PitLane);
+        race.Run(60);
+        Assert.Equal("Car behind is in the pits.", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "rival.pits").Text);
+    }
+
+    [Fact]
     public void An_order_about_the_gap_without_a_side_is_asked_back()
     {
         var race = OnTrack();
