@@ -16,6 +16,7 @@ internal sealed partial class FakeIRacing
         text.Append("---\n");
         Line(0, "WeekendInfo");
         Line(1, "Encoding", utf8 ? "UTF8" : "ISO_8859_1");
+        Line(1, "TrackName", info.Track.Path);
         Line(1, "TrackID", 900);
         Line(1, "TrackLength", $"{info.Track.LengthMetres / 1000:F4} km");
         Line(1, "TrackDisplayName", Quote(info.Track.Name));
