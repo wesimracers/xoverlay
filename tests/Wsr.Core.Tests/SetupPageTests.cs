@@ -309,7 +309,7 @@ public sealed class SetupPageTests
     [InlineData(860, 560, 1f)]
     [InlineData(1180, 820, 1.5f)]
     [InlineData(1600, 1000, 1f)]
-    public void Nothing_is_cut_off_in_any_window(int width, int height, float scale)
+    public void Nothing_is_cut_off_or_covered_in_any_window(int width, int height, float scale)
     {
         var evening = Two();
         KnowCorners(evening);
@@ -342,7 +342,7 @@ public sealed class SetupPageTests
             window.Wait();
             for (var i = 0; i < 6; i++)
             {
-                Assert.Empty(window.CutOff());
+                Assert.Empty(window.CutOff().Concat(window.OnTopOfEachOther()));
                 window.ScrollDown();
             }
         }

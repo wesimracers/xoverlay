@@ -126,6 +126,23 @@ internal sealed class SetupWindow : IAppModel, IUiHost
         return cut;
     }
 
+    /// <summary>Texts that are written over each other.</summary>
+    public List<string> OnTopOfEachOther()
+    {
+        var (seen, found) = (new List<(Box Box, string Text)>(), new List<string>());
+        foreach (ref readonly var command in _list.Commands)
+        {
+            if (command.Kind != DrawKind.Text || !command.Box.Overlaps(command.Clip)) continue;
+            var (font, text) = (_fonts.ById(command.Resource), _list.TextOf(command).ToString());
+            var (width, height) = (Math.Min((int)font.Measure(text), command.Box.Width), (int)(font.Size * 0.7f));
+            var left = command.Box.X + (command.Align switch { TextAlign.Left => 0, TextAlign.Right => command.Box.Width - width, _ => (command.Box.Width - width) / 2 });
+            var box = new Box(left, command.Box.Y + ((command.Box.Height - height) / 2), width, height);
+            found.AddRange(seen.Where(other => other.Box.Overlaps(box)).Select(other => $"{other.Text} / {text}"));
+            seen.Add((box, text));
+        }
+        return found;
+    }
+
     public void SaveAs(string file)
     {
         using var surface = new Surface(_width, _height);
