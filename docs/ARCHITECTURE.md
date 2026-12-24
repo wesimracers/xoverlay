@@ -111,6 +111,14 @@ A hitch of the game is noted together with what this app did in that second. A s
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
 
+## Settings pages
+
+- One way for one thing: `RowButton` and `RowRemove` for a row with a button or a bin, `Chips` for several answers, `PageSwitch` for a page that can be switched off, `WhenRows` for "when it comes by itself".
+- What can be taken back happens at once and offers "Undo". Red, and asked a second time, is only what is lost for good.
+- Everything works with the keyboard alone. Things of one kind are one stop for Tab and have the arrow keys inside (`OneStop`), and what is scrolled away stays reachable.
+- Two controls with the same name in one place would be one control: give each part a `Scope`.
+- A new page also goes into `WholeApp` of the tests. They walk through it in every size and with the keyboard, and `wsr-lab pages` takes its picture.
+
 ## The engineer
 
 - Code calculates and notices; the AI explains and chooses words.

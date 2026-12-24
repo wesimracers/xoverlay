@@ -50,7 +50,8 @@ public sealed class AfterRacePage : Page
         // It may have been erased meanwhile.
         if (!races.Exists(race => race.Id == _chosen)) (_chosen, _against) = (races[0].Id, default);
         var listed = races.Where((race, i) => i < Listed || race.Id == _chosen).Select(race => (race.Id, $"{race.Track}, {When(race.At)}")).ToList();
-        if (listed.Count > 1 && ui.ChoiceAt(new Box(top.Right - ui.Px(300), top.Y + ui.Px(4), ui.Px(300), ui.Px(32)), "Race", ref _chosen, listed)) _against = default;
+        var width = Math.Clamp((int)listed.Max(race => ui.Body.Measure(race.Item2)) + ui.Px(48), ui.Px(200), ui.Width - ui.Px(180));
+        if (listed.Count > 1 && ui.ChoiceAt(new Box(top.Right - width, top.Y + ui.Px(4), width, ui.Px(32)), "Race", ref _chosen, listed)) _against = default;
         if (memory.Open(_chosen) is not { } opened)
         {
             _waiting = true;

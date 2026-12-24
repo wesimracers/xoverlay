@@ -98,4 +98,12 @@ internal static unsafe class WindowsDesktop
         var web = Uri.TryCreate(address, UriKind.Absolute, out var link) && link.Scheme is "https" or "http" or "ms-settings";
         if (web || Directory.Exists(address)) Shell32.ShellExecute(0, "open", address, null, null, 1);
     }
+
+    /// <summary>Never by the ending alone: a file of the user could be a program. Only a PDF goes to whatever Windows has for it, the rest is text.</summary>
+    public static void OpenFile(string path)
+    {
+        if (!File.Exists(path)) return;
+        if (path.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)) Shell32.ShellExecute(0, "open", path, null, null, 1);
+        else Shell32.ShellExecute(0, "open", "notepad.exe", $"\"{path}\"", null, 1);
+    }
 }
