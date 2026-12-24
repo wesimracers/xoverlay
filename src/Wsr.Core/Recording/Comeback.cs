@@ -65,7 +65,11 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The race state is where it was. The time says when the session was first seen.</summary>
     public Action<RaceState, DateTimeOffset>? Done { get; set; }
 
+    /// <summary>The app is being closed, and the session may go on.</summary>
+    public bool IsEnding { get; private set; }
+
     private string Tried => Path.Combine(recorder.Folder, "taken-up.txt");
+    private string LeftOver => Path.Combine(recorder.Folder, "left-over.txt");
 
     // ---- race thread ----
 
@@ -81,9 +85,20 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The app ends, perhaps in the middle of it. A race state that has only half of the past must not teach anybody anything.</summary>
     public void End(RaceState race)
     {
+        IsEnding = true;
         if (_stage == Stage.Feeding) Stop(race, "");
         AllIsWell();
     }
+
+    /// <summary>
+    /// The recording of a session that is worth no entry: he has hardly driven, or his teammate still sits in the car. It is
+    /// kept until the next session begins, in case that is the same one.
+    /// </summary>
+    public void Leave(long session) => worker.Run(() =>
+    {
+        var files = string.Join('\n', recorder.FilesOf(session));
+        if (files.Length > 0) SafeFile.Write(LeftOver, Encoding.UTF8.GetBytes(files), keepOld: false);
+    });
 
     /// <summary>Every frame of the game goes through here first. True = it is kept back, and nobody else may see it.</summary>
     public bool Holds(RaceState race, IGameReader reader, Frame live)
@@ -126,7 +141,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         if (_search is null && reader.Info.SessionId == live.SessionId)
         {
             var now = SessionMoment.Of(live, reader.Info, recorder.Now);
-            _search = worker.RunAsync(() => FindPart(now), CancellationToken.None);
+            _search = worker.RunAsync(() => TidyUp(FindPart(now)), CancellationToken.None);
         }
         if (_search is not { IsCompleted: true } search)
         {
@@ -241,6 +256,14 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
             }
         }
         return Find.Nothing;
+    }
+
+    private Find TidyUp(Find found)
+    {
+        if (!File.Exists(LeftOver)) return found;
+        foreach (var file in File.ReadAllLines(LeftOver).Where(file => file != found.File && Path.GetFileName(file) == file)) RecordingFolder.TryDelete(Path.Combine(recorder.Folder, file));
+        RecordingFolder.TryDelete(LeftOver);
+        return found;
     }
 
     /// <summary>Null when it is no recording, about something else, or closed to us.</summary>

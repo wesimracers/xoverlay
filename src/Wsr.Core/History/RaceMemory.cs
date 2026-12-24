@@ -210,6 +210,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         var session = race.Info.SessionId;
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
+        else if (Comeback.IsEnding) Comeback.Leave(session);
         else Recorder.Drop(session);
         Comeback.AllIsWell();
     }

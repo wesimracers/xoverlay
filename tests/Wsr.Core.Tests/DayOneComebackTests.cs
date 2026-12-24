@@ -1,5 +1,6 @@
 using System.Text;
 using Wsr.Core.Demo;
+using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -88,32 +89,104 @@ public sealed class DayOneComebackTests : IDisposable
         AssertHonest(game.Race, second.Race);
     }
 
+    /// <summary>Too short for an entry in the history, but whoever opens the app again at once has seen the start.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Closed_in_the_first_minute_of_a_race_and_opened_again_it_has_seen_the_start(Sim sim)
+    {
+        var game = Game(sim);
+        var first = Start(game);
+        game.Run(50, 0.25, first);
+        first.Dispose();
+        game.Run(65, 0.25);
+        using var second = Start(game);
+        game.Run(300, 0.25, second);
+        Assert.True(second.Race.Session.SawStart);
+        Assert.All(Enumerable.Range(0, game.Race.CarCount), car => Assert.True(second.Race.Pits[car].Complete, $"car {car}"));
+        AssertHonest(game.Race, second.Race);
+    }
+
+    /// <summary>His teammate drives first. Windows closes the game before it closes the app, and nothing of it is worth an entry.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Who_only_watched_so_far_gets_his_race_back_too(bool goesOn)
+    {
+        var game = Game();
+        game.Twist = frame => frame.Player.Driving = false;
+        var first = Start(game);
+        game.Run(400, 0.25, first);
+        first.Race.GoSilent();
+        first.Dispose();
+        Assert.Empty(first.Memory.History.All);
+        var left = Assert.Single(Recordings).Name;
+        game.Run(425, 0.25);
+        if (!goesOn) game = new RunningGame(Small with { Seed = 99 }, "iracing-72-0") { Clock = game.Clock };
+        var second = Start(game);
+        game.Run(game.Race.Time + 60, 0.25, second);
+        Assert.Equal(goesOn, second.Comeback!.Note.StartsWith("Back after a restart: 4 laps", StringComparison.Ordinal));
+        Assert.Equal(goesOn, Recordings.Any(file => file.Name == left));
+        second.Dispose();
+        Assert.Single(Recordings);
+        Assert.Single(Directory.GetFiles(Path.Combine(_folder, "recordings"), "*.txt"));
+    }
+
+    /// <summary>In the own car and in another one, while the app was away.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void After_a_driver_change_that_nobody_saw_the_cars_keep_their_laps(Sim sim)
+    {
+        var (game, first) = (Game(sim), default(AppRun));
+        first = Start(game);
+        game.Run(400, 0.25, first);
+        first.Crash();
+        var laps = first.Race.Laps[1].All.Length;
+        game.Facts = game.Facts with { Version = 2, Drivers = [.. game.Facts.Drivers.Select((driver, car) => car is 1 or 6 ? driver! with { Name = $"The other one {car}", EntryId = 9000 + car } : driver)] };
+        game.Twist = frame => frame.Player.Driving = false;
+        game.Run(425, 0.25);
+        using var second = Start(game);
+        game.Run(426, 0.25, second);
+        Assert.StartsWith($"Back after a restart: {laps} laps are known again", second.Comeback!.Note, StringComparison.Ordinal);
+        Assert.Equal("The other one 1", second.Race.Info.Driver(1)!.Name);
+        game.Run(800, 0.25, second);
+        AssertHonest(game.Race, second.Race);
+    }
+
     /// <summary>In the pit stop, on the grid, in the last lap, behind the flag, again and again.</summary>
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
+    [InlineData(157)]
+    [InlineData(187)]
+    [InlineData(212)]
+    [InlineData(440)]
+    [InlineData(2411)]
     public void Wherever_the_app_falls_over_the_race_state_stays_honest(int evening)
     {
         var random = new Random(evening);
         var script = Small with { Seed = evening, RaceSeconds = 900, FuelAtStart = 0.12f + (0.1f * random.NextSingle()), Noise = 0.004f };
         var game = Game(evening % 2 == 0 ? Sim.IRacing : evening % 4 == 1 ? Sim.LeMansUltimate : Sim.RFactor2, script);
+        double Steady() => game.Clock + game.Wall;
+        using var whole = new AppRun(_folder + "-whole", new GameWindow(game, 1), Steady, time: new WallClock(Steady));
         var app = Start(game);
         for (var crashes = 0; crashes < 5; crashes++)
         {
-            game.Run(Math.Min(1150, game.Race.Time + random.Next(crashes == 0 ? 8 : 62, 260)), 0.25, app);
+            game.Run(Math.Min(1150, game.Race.Time + random.Next(crashes == 0 ? 8 : 62, 260)), 0.25, whole, app);
             if (random.Next(2) == 0) app.Crash();
             else app.Dispose();
             if (random.Next(2) == 0) game.Reboot();
-            game.Run(game.Race.Time + random.Next(1, 90), 0.25);
+            game.Run(game.Race.Time + random.Next(1, 90), 0.25, whole);
             app = Start(game);
+            game.Run(game.Race.Time + 5, 0.25, whole, app);
+            AssertNothingInvented(whole.Race, app.Race);
         }
-        game.Run(1200, 0.25, app);
+        game.Run(1300, 0.25, whole, app);
         AssertHonest(game.Race, app.Race);
+        AssertNothingInvented(whole.Race, app.Race);
         app.Dispose();
         Assert.Single(Recordings);
         Assert.Single(app.Memory.History.All);
+        Directory.Delete(_folder + "-whole", recursive: true);
     }
 
     // ---- is it the same session? ----
@@ -277,6 +350,51 @@ public sealed class DayOneComebackTests : IDisposable
         game.Run(500, 0.25, third);
         AssertEmpty(third, from: 401);
         Assert.Equal("This session starts empty: reading its first part failed last time.", third.Comeback!.Note);
+    }
+
+    /// <summary>What cannot be noted is not tried: nobody would know that this start fell over it.</summary>
+    [Fact]
+    public void A_disk_that_takes_no_note_means_an_empty_start()
+    {
+        var (game, first) = Crashed(400);
+        first.Crash();
+        Directory.CreateDirectory(Path.Combine(_folder, "recordings", "taken-up.txt"));
+        using var second = Start(game);
+        game.Run(500, 0.25, second);
+        AssertEmpty(second, from: 400);
+        Assert.Equal("This session starts empty: the recording of its first part could not be read.", second.Comeback!.Note);
+    }
+
+    [Fact]
+    public void A_marked_moment_is_not_taken_for_the_race()
+    {
+        var (game, first) = Crashed(400);
+        first.Race.Events.Add(RaceEventKind.DriverMark, 1);
+        game.Run(405, 0.25, first);
+        first.Crash();
+        Assert.Single(Directory.GetFiles(Path.Combine(_folder, "recordings"), "*.wsr"), file => RecordingFolder.IsClip(Path.GetFileName(file)));
+        using var second = Start(game);
+        game.Run(420, 0.25, second);
+        Assert.StartsWith("Back after a restart: 4 laps", second.Comeback!.Note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Frames_that_only_pass_through_leave_no_garbage()
+    {
+        var game = Game();
+        using var app = Start(game);
+        game.Run(30, 0.25, app);
+        var frame = new Frame();
+        app.Reader.Read(frame);
+        var replay = new ReplayRace(app.Memory.Recorder, RunAtOnce.Instance, new WallClock(game));
+        Garbage.AssertNone(() => Garbage.Of(() =>
+        {
+            for (var i = 0; i < 1000; i++)
+            {
+                Assert.False(app.Comeback!.Holds(app.Race, app.Reader, frame));
+                replay.Follow(ReplayMoment.None);
+            }
+        }));
     }
 
     [Fact]
@@ -534,7 +652,7 @@ public sealed class DayOneComebackTests : IDisposable
             {
                 Assert.True(lap.Number > before, $"car {car}: lap {lap.Number} after lap {before}");
                 before = lap.Number;
-                if ((lap.Marks & LapMarks.Incomplete) != 0) missed++;
+                if ((lap.Marks & LapMarks.Incomplete) != 0 || float.IsNaN(lap.Time)) missed++;
                 else Assert.Equal(lines[lap.Number] - lines[lap.Number - 1], lap.Time, 0.02);
             }
             Assert.InRange(before, Math.Min(truth.LapsCompleted(car), race.Laps[car].Finished ? 0 : 999) - 1, truth.LapsCompleted(car));
@@ -542,9 +660,45 @@ public sealed class DayOneComebackTests : IDisposable
             if (pits.InLane || pits.Unsure || truth.Stops(car) != stops.Count) continue;
             if (pits.Count >= 0) Assert.Equal(stops.Count, pits.Count);
             if (pits.StintLaps >= 0 && !race.Laps[car].Finished) Assert.Equal(truth.LapsCompleted(car) - (stops.Count == 0 ? 0 : stops[^1].Lap), pits.StintLaps);
-            foreach (var stop in pits.Stops) Assert.Contains(stops, real => real.Lap == stop.Lap && (float.IsNaN(stop.StandSeconds) || stop.StandSeconds <= real.Stood + 1));
+            foreach (var stop in pits.Stops)
+            {
+                var real = Assert.Single(stops, real => real.Lap == stop.Lap);
+                if (!float.IsNaN(stop.StandSeconds)) Assert.Equal(real.Stood, (double)stop.StandSeconds, 1.0);
+                if (!float.IsNaN(stop.LaneSeconds)) Assert.Equal(real.Out - real.In, (double)stop.LaneSeconds, 1.0);
+            }
         }
-        Assert.True(missed > 0, "The hole is not marked.");
+        Assert.True(missed > 0 || race.Laps[1].All.Length == 0, "The hole is not marked.");
+    }
+
+    /// <summary>Whatever it claims to know is what somebody knows who has seen everything.</summary>
+    private static void AssertNothingInvented(RaceState whole, RaceState again)
+    {
+        for (var car = 0; car < whole.Frame.CarCount; car++)
+        {
+            var (laps, seen, known) = (whole.Laps[car].All.ToArray(), whole.Pits[car], again.Pits[car]);
+            foreach (var lap in again.Laps[car].All)
+                if ((lap.Marks & LapMarks.Incomplete) == 0 && lap.Time > 0) Assert.Equal(laps.Single(other => other.Number == lap.Number).Time, lap.Time, 0.02f);
+            Assert.Equal(seen.InLane, known.InLane);
+            Assert.True(whole.Laps[car].Finished || !again.Laps[car].Finished, $"car {car} has not finished");
+            if (seen.Unsure || seen.Visiting || known.Unsure || known.Visiting) continue;
+            Same("stops", seen.Count, known.Count);
+            Same("last stop", seen.LastStopLap, known.LastStopLap);
+            Same("stint", seen.StintFrom, known.StintFrom);
+            Same("tyres", seen.TyresFrom, known.TyresFrom);
+            foreach (var stop in known.Stops)
+            {
+                var real = Assert.Single(seen.Stops.ToArray(), real => real.Lap == stop.Lap);
+                Assert.True(real.NewTyres || !stop.NewTyres, $"car {car} got no tyres on lap {stop.Lap}");
+                foreach (var (was, @is) in (ReadOnlySpan<(float, float)>)[(real.LaneSeconds, stop.LaneSeconds), (real.StandSeconds, stop.StandSeconds), (real.FuelAdded, stop.FuelAdded), (real.EnergyAdded, stop.EnergyAdded),
+                    (real.ApproachSeconds, stop.ApproachSeconds), (real.WaitSeconds, stop.WaitSeconds)])
+                    if (!float.IsNaN(@is)) Assert.Equal(was, @is, 1f);
+            }
+
+            void Same(string what, int was, int @is) => Assert.True(@is == -1 || @is == was, $"at {whole.Frame.SessionTime} car {car}: {what} {was} became {@is}");
+        }
+        // The first lap alone, from the start line on, says little.
+        if (again.Fuel.LapsKnown > 2) Assert.Equal(whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
+        if (!float.IsNaN(again.Fuel.Level)) Assert.Equal(whole.Fuel.Level, again.Fuel.Level, 0.01f);
     }
 
     private static void AssertSame(RaceState whole, RaceState again)
