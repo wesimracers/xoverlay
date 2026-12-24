@@ -188,7 +188,7 @@ opens = como pronto | lo mas temprano | lo mas pronto | ventana abre | ventana *
 closes = cierra | lo mas tarde | como muy tarde | como tarde | como mucho | lluvia para en #min | lluvia * parar~ | lluvia * termin~ | lluvia * acab~ | lluvia * dur~ | lluvia * pasa~ | lluvia * sigue
   | lluvia * seguira | lluvia * continu~ | deja~ de llover | deje de llover | para~ de llover | seguira lloviendo | sigue lloviendo | lloviendo #min | llovera hasta | llueve hasta | escampa~ | hasta cuando * llover
   | hasta cuando * lluvia | hasta cuando * llueve | cuanto * llover | cuanto * lluvia | #min de lluvia | #min mas de lluvia
-later = mas tarde | despues | mas profundo | tarde
+later = mas tarde | despues | mas profundo | tarde | para entonces | en #laps | dentro de #laps
 ago = hace | desde
 earlier = antes | mas pronto | demasiado pronto | pronto
 

@@ -114,7 +114,7 @@ internal static class Meaning
         ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
-        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["ends"] = Subject.Closes, ["least"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier, ["ago"] = Subject.Ago,
+        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["ends"] = Subject.Closes, ["least"] = Subject.Closes, ["later"] = Subject.Later, ["then"] = Subject.Later, ["earlier"] = Subject.Earlier, ["ago"] = Subject.Ago,
     }.ToFrozenDictionary();
 
     /// <summary>Words of a path that add nothing: units, and what the kind already says.</summary>

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -103,11 +102,19 @@ internal sealed class FactsRace
 
     public FactSheet For(string call, CallSubject? subject = null) => RacePicture.For(call, Race, Rules, subject);
 
+    /// <summary>The strategist says only what the test plants.</summary>
+    public FactsRace WithoutStrategist()
+    {
+        Planted.Silence(Race);
+        return this;
+    }
+
     /// <summary>Puts a result into a module that nobody can bring about by playing.</summary>
     public static void Plant(object module, string property, object? value)
     {
-        var found = module.GetType().GetProperty(property, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) ?? throw new ArgumentException($"{module.GetType().Name} has no {property}.");
-        found.SetValue(module, value);
+        // A stop now is the first of the stops on the next laps.
+        if (module is StrategyDesk && value is RejoinForecast now && typeof(StrategyDesk).GetProperty(property)!.SetMethod is null) (property, value) = (nameof(StrategyDesk.Rejoin), new[] { now });
+        Planted.Set(module, property, value);
     }
 }
 

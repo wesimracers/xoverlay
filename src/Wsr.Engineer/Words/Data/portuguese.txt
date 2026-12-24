@@ -194,7 +194,7 @@ opens = no minimo | o mais cedo | mais cedo na | janela abre | janela * abre | j
 closes = fecha~ | o mais tardar | no maximo | chuva para em #min | chuva * parar~ | chuva * acab~ | chuva * termin~ | chuva * dura~ | chuva * passa~ | chuva * vai ate | chuva * continua~ | chuva * segue
   | para~ de chover | deixa~ de chover | ainda chove~ | chove~ por | chove~ durante | chove~ mais | chove~ ate | chover por | chover durante | chover mais | chover ate | continua~ chovendo | continua~ a chover
   | segue chovendo | ate quando * chover | ate quando * chuva | quanto tempo * chover | quanto tempo * chuva | #min de chuva
-later = mais tarde | depois | mais fundo | tarde
+later = mais tarde | depois | mais fundo | tarde | ate la | em #laps | dentro de #laps | daqui a #laps
 ago = ha | faz | desde
 earlier = mais cedo | antes | cedo demais | cedo
 

@@ -176,7 +176,7 @@ chance = chance~ | odds | likely | probability | percent sure | percent likely |
 opens = no earlier | open~ | from #lap | from lap # | earliest | starts
 closes = window * clos~ | closes | latest | rain * stop~ | rain * end | rain * ends | rain * goes on | rain * go on | rain * last | rain * lasts | rain * until | rain * clear~ | rain * eases
   | rain~ for another | rain~ for the next | rain~ for at least | rain~ for #min | stop~ raining | keep~ raining | how long * rain~ | until when * rain | #min of rain | #min more rain | more rain for
-later = later | deeper
+later = later | deeper | by then | in #laps | after #laps
 ago = ago | # earlier | since
 earlier = earlier | sooner | too early | early
 

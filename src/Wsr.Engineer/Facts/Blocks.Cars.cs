@@ -61,7 +61,8 @@ internal sealed partial class Blocks
     private void ToMe(int car, bool withTrend)
     {
         var (front, back) = _order.PlaceOf(car) < _order.PlaceOf(race.Me) ? (car, race.Me) : (race.Me, car);
-        if (InRace) Gap(front, back, withTrend);
+        var isClosing = false;
+        if (InRace) isClosing = Gap(front, back, withTrend);
         // Outside of races it is how much quicker the best lap is.
         else if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second)) Put("gap", second.GapToLeader - OrZero(first.GapToLeader), FactKind.Seconds, 1);
         if (!withTrend) return;
@@ -70,7 +71,7 @@ internal sealed partial class Blocks
             Sheet.Word("faster", quicker == 0 ? "equal" : quicker > 0 ? "me" : "him");
             if (quicker != 0) Sheet.Add("faster_by", MathF.Abs(quicker), FactKind.SecondsPerLap, 1);
         }
-        if (IsOn) Catch(front, back);
+        if (IsOn && isClosing) Catch(front, back);
     }
 
     /// <summary>
@@ -78,20 +79,22 @@ internal sealed partial class Blocks
     /// two has just lost much more than that in one go, and after the flag.
     /// </summary>
     /// <param name="of">Whose gap it is, when it is not measured from the driver: "back_".</param>
-    private void Gap(int front, int back, bool withTrend, string of = "")
+    /// <returns>Whether it is told to get smaller.</returns>
+    private bool Gap(int front, int back, bool withTrend, string of = "")
     {
         var (seconds, laps, trust) = _order.Gap(front, back);
         if (laps > 0) Sheet.Add(of + "apart", laps, FactKind.Laps);
         else Put(of + "gap", seconds, FactKind.Seconds, 1, trust);
         // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
-        if (!withTrend || !(seconds >= 0) || race.Laps[front].Finished || race.Laps[back].Finished) return;
+        if (!withTrend || !(seconds >= 0) || race.Laps[front].Finished || race.Laps[back].Finished) return false;
         const float jump = 1;
         var change = GapHistory.PerLap(race, front, back);
         Span<LapGap> last = stackalloc LapGap[1];
-        if (float.IsNaN(change) || (GapHistory.Read(race, front, back, last) > 0 && MathF.Abs(seconds - last[0].Seconds) > jump + MathF.Abs(change))) return;
+        if (float.IsNaN(change) || (GapHistory.Read(race, front, back, last) > 0 && MathF.Abs(seconds - last[0].Seconds) > jump + MathF.Abs(change))) return false;
         var rounded = MathF.Round(MathF.Abs(change), 1);
         Sheet.Word(of + "gap_trend", rounded == 0 ? "steady" : change < 0 ? "closing" : "growing");
         if (rounded > 0) Sheet.Add(of + "gap_change", rounded, FactKind.SecondsPerLap, 1);
+        return rounded > 0 && change < 0;
     }
 
     private static float OrZero(float gap) => float.IsNaN(gap) ? 0 : gap;
@@ -106,7 +109,7 @@ internal sealed partial class Blocks
         static float Doubt(CarPace pace) => pace.Noise * pace.Noise / Math.Clamp(pace.CleanLaps, 1, 5);
     }
 
-    /// <summary>When the one behind reaches the one in front. Only when it is likely to happen at all, and never "in one to thirty laps".</summary>
+    /// <summary>When the one behind reaches the one in front, once he comes closer. Never "in one to thirty laps".</summary>
     private void Catch(int front, int back)
     {
         const float wide = 5;

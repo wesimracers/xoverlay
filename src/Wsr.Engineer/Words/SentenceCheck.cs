@@ -56,8 +56,9 @@ public sealed partial class SentenceCheck
     /// <param name="WrongEdge">The edges of the window a lap after "until" cannot be.</param>
     /// <param name="FuelSaid">The laps in the tank have been said: in "good for twelve laps, and fifteen left" the second number is of the race.</param>
     /// <param name="PerLap">The words next to a number make it a rate: "three tenths faster".</param>
+    /// <param name="Answers">It is the first thing said after a question: a bare number is about what was asked.</param>
     private readonly record struct View(Subject Own, Subject About, Subject OwnCars, bool Named, Subject Names, bool Me, bool If, bool Not, bool Apart, bool PerLap,
-        Subject WrongEdge = Subject.None, bool FuelSaid = false)
+        Subject WrongEdge = Subject.None, bool FuelSaid = false, bool Answers = false)
     {
         public Subject Cars => About & Meaning.Who;
     }
@@ -188,7 +189,7 @@ public sealed partial class SentenceCheck
         if (clause.Exists(item => item.Number?.Counts == Counted.Stops || (item.Fact is { } count && Meaning.CountedBy(count.Fact.Path) == Counted.Stops))) own |= Subject.Stop;
         var names = CarsIn(clause);
         return new View(own, before | own, ownCars, names != 0 || clause.Exists(item => _lexicon["gaps"].Contains(item.Word)), names, Find(clause, "me") is not null, IsCondition(clause),
-            Find(clause, "not") is not null, !_isOurs && Find(clause, "a-lap-away") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster));
+            Find(clause, "not") is not null, !_isOurs && Find(clause, "a-lap-away") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster), Answers: answers);
     }
 
     /// <summary>
@@ -355,7 +356,8 @@ public sealed partial class SentenceCheck
         var isUnread = entry.Subject.HasFlag(Subject.Unknown);
         var conflicts = isUnread ? IsTurnedRound(entry, view) : Conflicts(entry, view);
         if (isUnread ? conflicts || entry.Fact.Kind == FactKind.LapNumber : !conflicts && Missing(entry, entry.Fact.Kind, view, said) == 0) return conflicts;
-        var own = (view.Own.HasFlag(Subject.Lacking) ? view.Own | Subject.ToGo | Subject.Short : view.Own) & ~(entry.Subject | _facts.Same(entry.Cars));
+        var own = view.Answers ? view.About : view.Own;
+        own = (own.HasFlag(Subject.Lacking) ? own | Subject.ToGo | Subject.Short : own) & ~(entry.Subject | _facts.Same(entry.Cars));
         var meant = _facts.Entries.FindAll(other => other.Fact.Kind == entry.Fact.Kind && !float.IsNaN(other.Fact.Value)
             && (entry.Fact.Kind != FactKind.Count || Meaning.CountedBy(other.Fact.Path) == Meaning.CountedBy(entry.Fact.Path))
             && (isUnread ? (own & other.Subject) != 0 : other.Subject != 0 && (other.Subject & ~Meaning.Rate) != (entry.Subject & ~Meaning.Rate))

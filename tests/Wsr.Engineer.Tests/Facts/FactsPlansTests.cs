@@ -13,7 +13,7 @@ namespace Wsr.Engineer.Tests.FactTests;
 public sealed class FactsPlansTests : IDisposable
 {
     /// <summary>Lap 10 of a race of 40 minutes, the player third of five in his class.</summary>
-    private static readonly Lazy<FactsRace> Shared = new(() => new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 6)], Player = 2, RaceSeconds = 2400 }).To(900).To(960, 0.1));
+    private static readonly Lazy<FactsRace> Shared = new(() => new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 6)], Player = 2, RaceSeconds = 2400 }).WithoutStrategist().To(900).To(960, 0.1));
     private readonly List<Action> _undo = [];
 
     private static FactsRace Play => Shared.Value;
@@ -119,7 +119,7 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public async Task The_letter_of_a_plan_stays_right_after_a_stop()
     {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 });
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 }).WithoutStrategist();
         PlannedStop At(int lap) => new(lap, 40, float.NaN, 'D');
         void Plan(params PlannedStop[] left)
         {
@@ -148,7 +148,7 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public void An_empty_tank_comes_before_the_plan()
     {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 3600 }) { Twist = frame => frame.Player.FuelLitres = frame.SessionTime < 900 ? frame.Player.FuelLitres : 3.4f };
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 3600 }) { Twist = frame => frame.Player.FuelLitres = frame.SessionTime < 900 ? frame.Player.FuelLitres : 3.4f }.WithoutStrategist();
         play.To(900).To(905, 0.1);
         var lap = play.Race.Frame.PlayerCar.Lap;
         FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(lap + 1, 60, float.NaN, 'D')] });
@@ -192,7 +192,7 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public async Task Before_the_start_he_hears_the_plan_but_no_order()
     {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 });
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 }).WithoutStrategist();
         Assert.True(play.Until(() => play.Race.Session is { IsRace: true, Racing: false } && play.Race.Me >= 0, 5));
         var plan = new StopOption { Stops = [new PlannedStop(24, 60, float.NaN, 'D')] };
         FactsRace.Plant(play.Race.Strategy, "Plan", plan);
