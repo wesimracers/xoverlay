@@ -13,11 +13,9 @@ public sealed class SettingsStore
     private const int UndoSteps = 50;
     private readonly string _path;
     private readonly LinkedList<byte[]> _undo = new();
-    private readonly string _notRead = "";
     private byte[] _saved;
     private bool _unwritten;
-    private string _notSaved = "";
-    private DateTime _written, _nextTry;
+    private DateTime _written;
     private volatile AppSettings _current;
 
     public SettingsStore(string folder)
@@ -28,7 +26,7 @@ public sealed class SettingsStore
         {
             var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
             File.Copy(_path, kept, overwrite: true);
-            _notRead = $"Your settings could not be read, so the start values are used. The old file is kept as {Path.GetFileName(kept)}.";
+            Problem = $"Your settings could not be read, so the start values are used. The old file is kept as {Path.GetFileName(kept)}.";
         }
         Master = read ?? new AppSettings();
         _written = File.GetLastWriteTimeUtc(_path);
@@ -38,8 +36,8 @@ public sealed class SettingsStore
 
     public AppSettings Master { get; private set; }
     public AppSettings Current => _current;
-    /// <summary>Shown on the Home page. Empty = all is well.</summary>
-    public string Problem => _notSaved.Length > 0 ? _notSaved : _notRead;
+    /// <summary>Shown on the Home page until the user has seen it. Empty = all is well.</summary>
+    public string Problem { get; } = "";
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>Raised on the calling thread with the new copy.</summary>
@@ -55,8 +53,6 @@ public sealed class SettingsStore
             _undo.AddLast(_saved);
             if (_undo.Count > UndoSteps) _undo.RemoveFirst();
         }
-        // One step back must not ask the questions of the first start again.
-        if (Master.General.FirstRunDone && !_current.General.FirstRunDone) ForgetSteps();
         Publish(now);
     }
 
@@ -79,21 +75,18 @@ public sealed class SettingsStore
     }
 
     /// <summary>Writes the file when something changed. Called about once per second and at the end.</summary>
-    /// <param name="last">There is no later: do not wait for the next try.</param>
-    public void Flush(bool last = false)
+    public void Flush()
     {
-        if (!_unwritten || (!last && DateTime.UtcNow < _nextTry)) return;
+        if (!_unwritten) return;
+        _unwritten = false;
         try
         {
             SafeFile.Write(_path, _saved);
             _written = File.GetLastWriteTimeUtc(_path);
-            (_unwritten, _notSaved) = (false, "");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             Log.Error("saving settings", error);
-            _notSaved = "Windows does not let this app save your settings, so they will be lost when you close it. Is the drive full, or another program using the file?";
-            _nextTry = DateTime.UtcNow.AddSeconds(10);
         }
     }
 
