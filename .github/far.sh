@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u; dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error" | sort -u; powershell -NoProfile -ExecutionPolicy Bypass -File tools/_try.ps1; rm -rf out/app
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter 'FullyQualifiedName!~DayOneSearch' 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | tail -60
+EVENINGS=1-700 dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'bad, \|BAD\|error' | cut -c1-300 | head -60

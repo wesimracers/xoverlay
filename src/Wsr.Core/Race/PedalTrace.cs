@@ -23,5 +23,5 @@ public sealed class PedalTrace(RaceState race) : RaceModule(race)
         for (var player = Frame.Player; _next <= Race.Now; _next += 1.0 / PerSecond) _ring[(int)(Taken++ % Length)] = (Share(player.Throttle), Share(player.Brake), player.AbsActive);
     }
 
-    internal static byte Share(float value) => float.IsNaN(value) ? (byte)0 : (byte)(Math.Clamp(value, 0, 1) * 255);
+    private static byte Share(float value) => float.IsNaN(value) ? (byte)0 : (byte)(Math.Clamp(value, 0, 1) * 255);
 }
