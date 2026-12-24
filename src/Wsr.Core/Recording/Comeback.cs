@@ -187,7 +187,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         recorder.GoOn(race, _session, _found.File, replay.GoodBytes, replay.NextNumber);
         Done?.Invoke(race, replay.About.At);
         var laps = race.Me >= 0 ? race.Laps[race.Me].All.Length : 0;
-        _note = $"Back after a restart: {(laps == 1 ? "1 lap is" : $"{laps} laps are")} known again{(hole < 2 ? "" : hole < 90 ? $", {hole:F0} seconds are missing" : $", {hole / 60:F0} minutes are missing")}.";
+        _note = $"Back after a restart: {(laps == 0 ? "the session is" : laps == 1 ? "1 lap is" : $"{laps} laps are")} known again{(hole < 2 ? "" : hole < 90 ? $", {hole:F0} seconds are missing" : $", {hole / 60:F0} minutes are missing")}.";
         LetGo();
         _stage = Stage.Decided;
     }
