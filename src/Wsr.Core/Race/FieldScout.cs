@@ -105,6 +105,9 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     /// <summary>What was finished in this frame, for modules that come later.</summary>
     internal ReadOnlySpan<PartPass> Finished => _finished.AsSpan(0, _finishedCount);
 
+    /// <summary>The part a car is in, since when (session time), and whether it is clean so far. Since is NaN when the car is not on its way or the beginning was not seen.</summary>
+    internal (int Part, double Since, bool Clean) PartOf(int car) => _runners[car] is { } runner ? (runner.Part, runner.Since, runner.Clean) : (-1, double.NaN, false);
+
     /// <summary>How much slower than usual everybody is in this part now: what they lose everywhere at this moment, and what is special here. 0 while nobody knows.</summary>
     internal float SlowerThanUsual(int part)
     {
@@ -238,8 +241,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     /// <summary>A local yellow means danger somewhere close, so a good distance ahead of the player nothing is said about grip.</summary>
     private void MarkYellow()
     {
-        if (Race.Me < 0 || _runners[Race.Me] is not { Part: >= 0 and var part }) return;
-        for (var ahead = 0; ahead <= Parts / 5; ahead++) _hazard[(part + ahead) % Parts] = Frame.SessionTime;
+        var part = Race.Me < 0 ? -1 : PartOf(Race.Me).Part;
+        for (var ahead = 0; part >= 0 && ahead <= Parts / 5; ahead++) _hazard[(part + ahead) % Parts] = Frame.SessionTime;
     }
 
     // ---- slippery ----

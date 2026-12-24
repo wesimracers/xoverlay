@@ -107,11 +107,7 @@ internal sealed partial class Blocks
     public void CarNow(string asked)
     {
         if (!Several(asked, out var cars)) return;
-        if (cars.Count > 1)
-        {
-            Problem("which_car", "There are several cars like this. Ask the driver which one, or name them all.");
-            Sheet.Add("cars", cars.Count, FactKind.Count);
-        }
+        if (cars.Count > 1) Problem("which_car", "There are several cars like this. Ask the driver which one, or name them all.");
         var block = Token.Fold(asked).Trim();
         foreach (var car in cars.Take(MostCars))
         {
@@ -368,7 +364,6 @@ internal sealed partial class Blocks
         var count = GapHistory.Read(race, front, back, gaps);
         for (var i = 0; i < count; i++)
             if (gaps[i].Seconds > 0) Sheet.Add($"gap_after_lap_{gaps[i].Lap}", gaps[i].Seconds, FactKind.Seconds, 1);
-            else Sheet.Word($"after_lap_{gaps[i].Lap}", "the other way round");
     }
 
     /// <param name="inFront">Who is in front when the pass happens.</param>
