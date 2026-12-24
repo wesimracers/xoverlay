@@ -60,7 +60,6 @@ public static class RacePicture
         blocks.Orders();
         var (me, ahead, behind) = (race.Me, race.Me < 0 ? -1 : blocks.NextInClass(race.Me, -1), race.Me < 0 ? -1 : blocks.NextInClass(race.Me, 1));
         blocks.News(NewsInPicture, NewsSeconds, car => car < 0 || car == me || car == ahead || car == behind || (race.Standings.Mine is { Count: > 0 } table && car == table.Rows[0].Car));
-        if (race.Session is { IsRace: false } && !race.Frame.Player.Driving) blocks.StillToLearn();
         blocks.NotYet();
         blocks.NotReported();
         return blocks.Sheet;

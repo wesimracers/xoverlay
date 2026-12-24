@@ -1,4 +1,5 @@
 using System.Reflection;
+using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Talk;
@@ -80,6 +81,18 @@ internal sealed class StageDesk : IPitDesk
 /// <summary>Puts conclusions into the race state that a test wants to be there. The race state itself lets nobody do that.</summary>
 internal static class Planted
 {
+    /// <summary>An hour with one of everything: contacts, two places where many go off, a slippery stretch, a slow way to the box, a late launch, a penalty, a rival with a repair flag.</summary>
+    public static readonly DemoScript Trouble = DemoScript.Busy with
+    {
+        Player = 9, Seed = 41, Incidents = [new(500, 4, IncidentCause.CarContact), new(900, 4, IncidentCause.LossOfControl), new(1500, 4, IncidentCause.CarContact), new(2300, 2, IncidentCause.OffTrack)],
+        Plants =
+        [
+            new(PlantKind.SlowPlace, 1300, 1900, Place: 0.55f, Length: 0.08f, Strength: 0.12f), new(PlantKind.OffTrack, 100, 3600, Place: 0.33f, Strength: 0.03f), new(PlantKind.OffTrack, 100, 3600, Place: 0.88f, Strength: 0.03f),
+            new(PlantKind.LateLaunch, 0, 3600, Car: 9, Strength: 8), new(PlantKind.SlowApproach, 0, 3600, Car: 9, Strength: 5), new(PlantKind.Penalty, 2900, 2960, Car: 9, Place: (float)PenaltyReason.PitSpeeding),
+            new(PlantKind.RepairFlag, 2000, 2300, Car: 10, Strength: 20),
+        ],
+    };
+
     public static void Set<T>(RaceModule module, string name, T value) => module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!.SetValue(module, value);
 
     /// <summary>A plan like the one a simulated driver follows: he comes in on the last lap his fuel allows.</summary>

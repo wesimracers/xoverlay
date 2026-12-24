@@ -146,7 +146,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = After(ReviewStage.Race() with { Bills = [], Calls = [], Smoothness = null });
         Assert.True(stage.Shows("P4"));
-        Assert.True(stage.Shows("Too short to say where the time went."));
+        Assert.True(stage.Shows("I have seen too little of this race."));
         Assert.False(stage.Shows("Your engineer"));
         Assert.False(stage.Shows("Did the game run smoothly?"));
     }
@@ -230,6 +230,17 @@ public sealed class ReviewPageTests : IDisposable
     }
 
     [Fact]
+    public void After_the_flag_it_is_one_click_to_the_bill()
+    {
+        _memory.History.Add(ReviewStage.Race());
+        var stage = Before(ReviewStage.Grid() with { Stage = RaceStage.Over });
+        Assert.True(stage.Shows("The race is over."));
+        Assert.False(stage.Shows("Your plans"));
+        stage.Click("Where every second went").Send(default);
+        Assert.True(stage.Shows("96.4 s behind the winner."));
+    }
+
+    [Fact]
     public void Every_plan_is_one_line_with_its_price()
     {
         var stage = Before(ReviewStage.Grid());
@@ -299,7 +310,7 @@ public sealed class ReviewPageTests : IDisposable
         Assert.Null(watch.Now);         // the first look only says that somebody is there
         Drive(7);
         var first = watch.Now;
-        Assert.Equal((RaceStage.BeforeStart, simulator.Info.Track.Name), (first!.Stage, first.Track));
+        Assert.Equal((RaceStage.BeforeStart, "Demo Park Full"), (first!.Stage, first.Track));
         Drive(DemoScript.Dry.Formation + 60);
         var second = watch.Now;
         Assert.NotSame(first, second);
