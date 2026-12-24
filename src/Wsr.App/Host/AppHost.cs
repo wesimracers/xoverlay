@@ -4,6 +4,7 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
@@ -86,6 +87,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     {
         _posts.Enqueue(action);
         User32.PostMessage(_window, PostMessageId, 0, 0);
+    }
+
+    /// <summary>For a driver who has no window of ours before him: a notification of Windows, and a click on it opens the settings. Never while a game has a session.</summary>
+    public void Tell(string title, string text)
+    {
+        if (!_parts.Loop.Status.Connected && !MainWindow.IsInFront) _tray.Notify(title, text);
     }
 
     public int Run(bool openWindow)
@@ -282,6 +289,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
+                OpenSettings();
+                return true;
+            case TrayMessage when (uint)l is Tray.NotificationClicked:
+                // Notifications tell about setups only.
+                Service<ShopDesk>().OpensPage = true;
+                _shell.Open("Setup");
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is User32.WM_RBUTTONUP:

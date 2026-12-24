@@ -1,0 +1,395 @@
+using System.Text;
+using Wsr.Core.Shops;
+using Wsr.Tests;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>Downloads find their folder, or they are asked about: never a guess, and nothing of the driver's is ever lost.</summary>
+public sealed class ShopsSorterTests : IDisposable
+{
+    private readonly ShopStage _stage = new();
+
+    public void Dispose() => _stage.Dispose();
+
+    // ---- the right place ----
+
+    public static TheoryData<string, string> Clear()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var line in """
+            VRS_26S4AB_NSXGT3_Monza_R1_112L.sto > acuransxevo22gt3/MON
+            VRS_26S4CD_M4GT3_Suzuka_GTSprint_R1_Full.sto > bmwm4gt3/SUZ
+            VRS_Porsche_911_GT3_R_Monza_Q.sto > porsche992rgt3/MON
+            VRS_26S4AB_992GT3R_NECw9_Q_1Lap.sto > porsche992rgt3/NORD
+            GO 26S1 IMSA 720S GT3 Daytona R Esport Alternative.sto > mclaren720sgt3/DAY
+            GO 26S2 GTS 296GT3 Spa Q Safe.sto > ferrari296gt3/SPA
+            24S4 IMSA M4GT3 RBR E01.sto > bmwm4gt3/RBR
+            CDA 26S3 GT3E 296GT3 ROA E01.sto > ferrari296gt3/ATL
+            26S4-W01-GnG-Oulten-Caterham420R-Q-Safe.sto > caterham caterham420r/OUT
+            HYMO_26S4_GTE_C8_Nords_cQ.sto > c8rvettegte/NORD
+            P1Doks_Cup9922_Bathurst_PorscheCup_Esafe_26S3W4.sto > porsche9922cup/BAT
+            ARA_26S3_FORDGT3_NECW6_Q1_RT.sto > fordmustanggt3/NORD
+            SRS_26S4_BMW M4 GT3_Red Bull Ring_E2.sto > bmwm4gt3/RBR
+            BMW M4 GT3 EVO - Nürburgring GP (wet).sto > bmwm4gt3/NURB
+            MERCEDES-AMG GT3 at Circuit de Spa-Francorchamps.STO > mercedesamgevogt3/SPA
+            """.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            if (line.Split(" > ") is [var name, var folder]) data.Add(name, folder);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Clear))]
+    public void A_name_that_tells_car_and_track_leads_to_the_folder(string name, string folder)
+    {
+        _stage.Download(name, ShopStage.Sto(1), ShopStage.Unknown).Pass();
+        Assert.Equal([$"{folder}/{Path.ChangeExtension(name, name[^4..].ToLowerInvariant())}"], _stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+        Assert.True(File.Exists(Path.Combine(_stage.Downloads, name)), "The download stays where it is.");
+        Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(_stage.Setups, _stage.InPlace[0])));
+    }
+
+    /// <summary>Everything at once, as after an evening in which the app was closed.</summary>
+    [Fact]
+    public void Sixty_downloads_of_one_evening_are_where_they_belong_and_none_was_guessed()
+    {
+        Assert.Equal(60, ShopEvening.Items.Count);
+        foreach (var item in ShopEvening.Items) _stage.Download(item.Name, item.Content, item.Page);
+        _stage.Pass();
+        Assert.Equal(ShopEvening.Items.SelectMany(item => item.Places).Order(StringComparer.Ordinal), _stage.InPlace);
+        Assert.Equal(16, _stage.View.Waiting.Sum(question => question.Files.Count));
+        Assert.Equal("3 downloads are damaged or no setup at all. Download them again.", _stage.View.Problem);
+        // One file after the other gives the same.
+        while (_stage.View.Placed.Count > 0) _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        while (_stage.View.Waiting.Count > 0) _stage.Desk.Leave(_stage.View.Waiting[0].Id);
+        Assert.Empty(_stage.InPlace);
+        foreach (var item in ShopEvening.Items)
+        {
+            File.Delete(Path.Combine(_stage.Downloads, item.Name));
+            _stage.Pass().Download(item.Name, item.Content, item.Page).Pass(200);
+        }
+        Assert.Equal(ShopEvening.Items.SelectMany(item => item.Places).Order(StringComparer.Ordinal), _stage.InPlace);
+    }
+
+    [Theory]
+    [InlineData("Q.sto")]
+    [InlineData("VRS_26S4AB_LGT3_Monza_R1_Full.sto")]                      // two Lamborghinis have this short name
+    [InlineData("GO 26S1 IMSA 992GT3 MONZA E R.sto")]                      // GT3 R or GT3 Cup
+    [InlineData("25S1W08-GnG-PCUP-Sebring-RaceSAFE.sto")]                  // the old or the new Cup
+    [InlineData("26S3-W12-GnG-LeMans-Ferrari-Q.sto")]
+    [InlineData("26S3-GnG-DTM-Q.sto")]
+    [InlineData("HYMO_GTS_26S2_F296_CQ.sto")]                              // no track
+    [InlineData("296GT3 ROA E01.sto")]                                     // Road America or Road Atlanta, nobody says whose name it is
+    [InlineData("VRS_296GT3_Spa_or_Monza_R.sto")]
+    [InlineData("VRS_296GT3_Quali_Lonng_Beech.sto")]
+    public void What_is_not_certain_is_asked_and_never_guessed(string name)
+    {
+        _stage.Download(name, ShopStage.Sto(1)).Pass();
+        Assert.Empty(_stage.InPlace);
+        Assert.Equal([name], Assert.Single(_stage.View.Waiting).Files);
+        Assert.Contains("1 new file does not say where it belongs", Assert.Single(_stage.Told));
+    }
+
+    /// <summary>The driver has a lap of Road America in his folder MON: the file is right, the name of the folder is not.</summary>
+    [Fact]
+    public void A_lap_file_knows_itself_where_it_belongs()
+    {
+        _stage.Download("383318_lamborghinitemerariogt3.blap", ShopStage.Lap("lamborghinitemerariogt3", @"roadamerica\full")).Pass();
+        _stage.Download("Monza.olap", ShopStage.Lap(@"stockcars\toyotacamry2022", @"daytona\2011\road", isOptimal: true)).Pass();
+        Assert.Equal(["lamborghinitemerariogt3/ROA/383318_lamborghinitemerariogt3.blap", "stockcars toyotacamry2022/DAY/Monza.olap"], _stage.InPlace);
+        Assert.Equal("A lap file for the Lamborghini Temerario GT3 at Road America", _stage.View.Placed[1].Text);
+    }
+
+    [Fact]
+    public void A_lap_on_a_track_that_is_newer_than_the_app_gets_a_code_from_its_name()
+    {
+        _stage.Download("x.blap", ShopStage.Lap("bmwm4gt3", @"kyalami\gp")).Pass();
+        Assert.Equal(["bmwm4gt3/KYA/x.blap"], _stage.InPlace);
+    }
+
+    [Fact]
+    public void A_zip_tells_by_its_folders_its_name_and_what_else_is_in_it()
+    {
+        _stage.Download("weekly pack.zip", ShopStage.Zip(("setups/bmwm4gt3/Spa/Race/R1.sto", ShopStage.Sto(1)), ("setups/bmwm4gt3/Spa/Quali/Q1.sto", ShopStage.Sto(2)), ("readme.txt", [65]), ("__MACOSX/setups/bmwm4gt3/Spa/._R1.sto", [1]))).Pass(200);
+        _stage.Download("25S1W08-GnG-296GT3-Hungaroring.zip", ShopStage.Zip(("Q.sto", ShopStage.Sto(3)), ("wet/Q WET.sto", ShopStage.Sto(4))), ShopStage.Unknown).Pass(200);
+        _stage.Download("data pack.zip", ShopStage.Zip(("R1.sto", ShopStage.Sto(5)), ("ghost/123_porsche992rgt3.blap", ShopStage.Lap("porsche992rgt3", @"suzuka\grandprix")))).Pass();
+        Assert.Equal(["bmwm4gt3/SPA/Q1.sto", "bmwm4gt3/SPA/R1.sto", "ferrari296gt3/HUN/Q WET.sto", "ferrari296gt3/HUN/Q.sto", "porsche992rgt3/SUZ/123_porsche992rgt3.blap", "porsche992rgt3/SUZ/R1.sto"], _stage.InPlace);
+        Assert.Equal("A setup and a lap file for the Porsche 911 GT3 R (992) at Suzuka", _stage.View.Placed[0].Text);
+        Assert.Equal(["VRS", "Grid-and-Go", "VRS"], _stage.View.Placed.Select(placed => placed.From));
+    }
+
+    [Fact]
+    public void A_setup_of_lmu_goes_into_the_folder_that_the_game_has_made_for_the_track()
+    {
+        _stage.Download("GO4 720S LMGT3 MON ENDU R01.svm", ShopStage.Svm("McLaren_720S_LMGT3_Evo"), ShopStage.Go).Pass(200);
+        _stage.Download("Jlopez_Q_COTA_Nat_V2_296_GT3.svm", ShopStage.Svm("Ferrari_296_LMGT3"), ShopStage.Unknown).Pass(200);
+        _stage.Download("Silverstone race.svm", ShopStage.Svm("Ferrari_296_LMGT3"), ShopStage.Unknown).Pass(200);
+        _stage.Download("Silverstone International race.svm", ShopStage.Svm("Ferrari_296_LMGT3"), ShopStage.Unknown).Pass(200);
+        Assert.Equal(["LMU/Circuit Of The Americas/Jlopez_Q_COTA_Nat_V2_296_GT3.svm", "LMU/Monza/GO4 720S LMGT3 MON ENDU R01.svm", "LMU/Silverstone/Silverstone race.svm", "LMU/Silverstone_International/Silverstone International race.svm"], _stage.InPlace);
+        Assert.Equal("A setup for the McLaren 720S LMGT3 Evo at Monza", _stage.View.Placed[^1].Text);
+    }
+
+    [Fact]
+    public void A_folder_that_only_the_game_makes_is_waited_for()
+    {
+        _stage.Download("GO3 963 LMDh SPA Q01.svm", ShopStage.Svm("Porsche_963"), ShopStage.Go).Pass();
+        _stage.Download("VRS_570S_GT4_Monza_R1.sto", ShopStage.Sto(1)).Pass();
+        Assert.Equal(["iRacing has no folder for the McLaren 570S GT4 yet. It makes one when you start it.", "Le Mans Ultimate has no folder for Spa yet. It makes one when you have been there."], _stage.View.Waiting.Select(waiting => waiting.Missing));
+        Directory.CreateDirectory(Path.Combine(_stage.Lmu, "Spa"));
+        Directory.CreateDirectory(Path.Combine(_stage.Setups, "mclaren570sgt4"));
+        _stage.Download("notes.zip", ShopStage.Zip(("a.txt", [65]))).Pass();
+        Assert.Equal(["LMU/Spa/GO3 963 LMDh SPA Q01.svm", "mclaren570sgt4/MON/VRS_570S_GT4_Monza_R1.sto"], _stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+    }
+
+    // ---- his folders ----
+
+    [Theory]
+    [InlineData("MON", "MON")]
+    [InlineData("mon", "mon")]
+    [InlineData("Autodromo Nazionale Monza", "Autodromo Nazionale Monza")]
+    [InlineData("monza full", "monza full")]
+    [InlineData("26S4 Monza", "MON")]                 // of a shop, for one season
+    [InlineData("Garage 61 - Monza Team", "MON")]     // everything in there is sent to his team
+    [InlineData("P1Doks", "MON")]
+    [InlineData("SPA", "MON")]
+    public void A_folder_that_he_has_for_the_track_is_used_and_those_of_other_programs_are_left_alone(string there, string expected)
+    {
+        Directory.CreateDirectory(Path.Combine(_stage.Setups, "fordmustanggt3", there));
+        _stage.Download("VRS_FordGT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
+        Assert.Equal([$"fordmustanggt3/{expected}/VRS_FordGT3_Monza_R1.sto"], _stage.InPlace);
+    }
+
+    [Fact]
+    public void A_code_of_his_own_is_known_by_the_laps_that_lie_there()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_stage.Setups, "fordmustanggt3", "MZA")).FullName;
+        File.WriteAllBytes(Path.Combine(folder, "lap.blap"), ShopStage.Lap("fordmustanggt3", @"monza\full"));
+        _stage.Download("VRS_FordGT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
+        Assert.Contains("fordmustanggt3/MZA/VRS_FordGT3_Monza_R1.sto", _stage.InPlace);
+    }
+
+    [Fact]
+    public void Nothing_is_put_behind_a_link_that_leads_out_of_the_setups()
+    {
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_stage.Root, "elsewhere")).FullName;
+        Directory.CreateSymbolicLink(Path.Combine(_stage.Setups, "fordmustanggt3", "MON"), elsewhere);
+        Directory.CreateSymbolicLink(Path.Combine(_stage.Setups, "mclaren570sgt4"), elsewhere);
+        _stage.Download("VRS_570S_GT4_Monza_R1.sto", ShopStage.Sto(2)).Pass(200);
+        Assert.Single(_stage.View.Waiting);
+        _stage.Download("VRS_FordGT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
+        Assert.Equal("The folder MON of the Ford Mustang GT3 is a link to another place, so nothing is put there.", _stage.View.Waiting[0].Missing);
+        Assert.Empty(Directory.GetFiles(elsewhere));
+    }
+
+    // ---- nothing is lost ----
+
+    [Fact]
+    public void The_same_setup_again_is_not_put_there_twice_whatever_mark_the_shop_has_put_behind_it()
+    {
+        _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1, mark: 1)).Pass(200);
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(1, mark: 2, notes: "other notes")).Pass(200);
+        Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto"], _stage.InPlace);
+        Assert.Single(_stage.View.Placed);
+    }
+
+    [Fact]
+    public void A_newer_version_takes_the_place_of_ours_and_the_old_one_comes_back_with_undo()
+    {
+        const string place = "ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto";
+        _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass();
+        _stage.Now = _stage.Now.AddDays(3);
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(2)).Pass();
+        Assert.Equal([place], _stage.InPlace);
+        Assert.Equal(ShopStage.Sto(2), File.ReadAllBytes(Path.Combine(_stage.Setups, place)));
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.Equal(ShopStage.Sto(1), File.ReadAllBytes(Path.Combine(_stage.Setups, place)));
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.Empty(_stage.InPlace);
+        Assert.True(Directory.Exists(Path.Combine(_stage.Setups, "ferrari296gt3", "MON")), "The folder was his.");
+    }
+
+    [Fact]
+    public void Two_setups_of_one_name_on_one_evening_are_for_two_series_and_both_stay()
+    {
+        _stage.Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Pass(300);
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(2)).Pass();
+        Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto", "ferrari296gt3/MON/VRS_296GT3_Monza_R1_261224.sto"], _stage.InPlace);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_is_his_is_never_touched(bool wasOurs)
+    {
+        const string name = "VRS_296GT3_Monza_R1.sto";
+        var path = Path.Combine(_stage.Setups, "ferrari296gt3", "MON", name);
+        if (wasOurs) _stage.Download(name, ShopStage.Sto(1)).Pass();
+        // He has made it himself, or has changed ours in the garage.
+        File.WriteAllBytes(path, ShopStage.Sto(99));
+        _stage.Now = _stage.Now.AddDays(3);
+        _stage.Download("VRS_296GT3_Monza_R1 (2).sto", ShopStage.Sto(2)).Pass();
+        Assert.Equal(ShopStage.Sto(99), File.ReadAllBytes(path));
+        Assert.Contains("ferrari296gt3/MON/VRS_296GT3_Monza_R1_261227.sto", _stage.InPlace);
+        while (_stage.View.Placed.Count > 0) _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.Equal([$"ferrari296gt3/MON/{name}"], _stage.InPlace);
+        Assert.Equal(ShopStage.Sto(99), File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void Undo_takes_the_new_folder_away_again()
+    {
+        _stage.Download("VRS_296GT3_Suzuka_R1.sto", ShopStage.Sto(1)).Pass();
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Assert.False(Directory.Exists(Path.Combine(_stage.Setups, "ferrari296gt3", "SUZ")));
+        // And it does not come back by itself.
+        _stage.Start();
+        _stage.Pass(20);
+        Assert.Empty(_stage.InPlace);
+    }
+
+    // ---- several at once ----
+
+    [Fact]
+    public void Files_that_are_clicked_one_after_another_are_one_line()
+    {
+        foreach (var kind in (string[])["Q1", "R1", "R1_Full"]) _stage.Download($"VRS_26S4AB_296GT3_RoadAmerica_{kind}.sto", ShopStage.Sto(kind.Length)).Pass(20);
+        Assert.Equal("3 setups for the Ferrari 296 GT3 at Road America are in place (ROA).", Assert.Single(_stage.View.Placed).Sentence);
+        Assert.Equal("In place: 3 setups for the Ferrari 296 GT3 at Road America are in place (ROA).", _stage.Told[^1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_lap_file_from_the_same_visit_tells_where_the_nameless_ones_belong(bool lapFirst)
+    {
+        if (lapFirst) _stage.Download("1_ferrari296gt3.blap", ShopStage.Lap("ferrari296gt3", @"suzuka\grandprix")).Pass(10);
+        _stage.Download("Q.sto", ShopStage.Sto(1)).Pass(10).Download("R.sto", ShopStage.Sto(2)).Pass(10);
+        if (!lapFirst) _stage.Download("1_ferrari296gt3.blap", ShopStage.Lap("ferrari296gt3", @"suzuka\grandprix")).Pass(10);
+        Assert.Equal(["ferrari296gt3/SUZ/1_ferrari296gt3.blap", "ferrari296gt3/SUZ/Q.sto", "ferrari296gt3/SUZ/R.sto"], _stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+    }
+
+    [Fact]
+    public void A_second_visit_to_the_shop_is_not_mixed_up_with_the_first()
+    {
+        _stage.Download("1_ferrari296gt3.blap", ShopStage.Lap("ferrari296gt3", @"suzuka\grandprix")).Download("Q.sto", ShopStage.Sto(1)).Pass(10);
+        // The next car: the browser numbers the name, and nothing says where it belongs.
+        _stage.Download("Q (1).sto", ShopStage.Sto(2)).Pass(10);
+        Assert.Equal(["ferrari296gt3/SUZ/1_ferrari296gt3.blap", "ferrari296gt3/SUZ/Q.sto"], _stage.InPlace);
+        Assert.Single(_stage.View.Waiting);
+        // Two laps for two tracks: which one the others belong to, nobody knows.
+        _stage.Pass(300).Download("1_bmwm4gt3.blap", ShopStage.Lap("bmwm4gt3", @"spa\2024\up")).Download("2_bmwm4gt3.blap", ShopStage.Lap("bmwm4gt3", @"imola\gp")).Download("R.sto", ShopStage.Sto(3)).Pass(10);
+        Assert.Equal(2, _stage.View.Waiting.Count);
+    }
+
+    // ---- answers ----
+
+    [Fact]
+    public void One_answer_is_for_all_files_that_came_together_and_its_word_is_remembered_for_this_shop()
+    {
+        _stage.Download("25S1W10-GnG-PCUP-Hung-Race.sto", ShopStage.Sto(1), "https://app.grid-and-go.com/x").Download("25S1W10-GnG-PCUP-Hung-Q-Safe.sto", ShopStage.Sto(2), "https://app.grid-and-go.com/x").Pass();
+        var question = Assert.Single(_stage.View.Waiting);
+        Assert.Equal(["porsche9922cup", "porsche992cup"], question.Cars.Where(car => car.IsLikely).Select(car => car.Id).Order());
+        Assert.Equal(("Monza", "Road America"), (question.Tracks[1].Name, question.Tracks[0].Name));       // where he drives comes first
+        _stage.Desk.Answer(question.Id, "porsche9922cup", "HUN");
+        Assert.Equal(["porsche9922cup/HUN/25S1W10-GnG-PCUP-Hung-Q-Safe.sto", "porsche9922cup/HUN/25S1W10-GnG-PCUP-Hung-Race.sto"], _stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+
+        _stage.Pass(300).Download("25S1W11-GnG-PCUP-Hung-R.sto", ShopStage.Sto(3), ShopStage.Unknown).Pass(300);
+        Assert.Contains("porsche9922cup/HUN/25S1W11-GnG-PCUP-Hung-R.sto", _stage.InPlace);
+        // Another shop may mean something else by the same word.
+        _stage.Download("P1Doks_PCUP_Hung_R.sto", ShopStage.Sto(4), ShopStage.Unknown).Pass();
+        Assert.Single(_stage.View.Waiting);
+    }
+
+    [Fact]
+    public void An_answer_that_is_taken_back_is_forgotten()
+    {
+        _stage.Download("GO 26S4 GTS 992GT3 Suzuka R.sto", ShopStage.Sto(1), ShopStage.Go).Pass(300);
+        _stage.Desk.Answer(_stage.View.Waiting[0].Id, "porsche9922cup", "SUZ");
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        _stage.Download("GO 26S4 GTS 992GT3 Spa R.sto", ShopStage.Sto(2), ShopStage.Go).Pass();
+        Assert.Empty(_stage.InPlace);
+        Assert.Single(_stage.View.Waiting);
+    }
+
+    [Fact]
+    public void A_word_that_has_meant_two_cars_is_asked_about_every_time()
+    {
+        Next("Suzuka");
+        _stage.Desk.Answer(_stage.View.Waiting[0].Id, "porsche992rgt3", "SUZ");
+        Next("Spa");
+        Assert.Contains("porsche992rgt3/SPA/GO 26S4 GTS 992GT3 Spa R.sto", _stage.InPlace);
+        // He takes that back: it was for the Cup.
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Next("Imola");
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        _stage.Desk.TakeBack(_stage.View.Placed[0].Id);
+        Next("Fuji");
+        _stage.Desk.Answer(_stage.View.Waiting[0].Id, "porsche9922cup", "FUJ");
+        Next("Sebring");
+        Assert.Contains("porsche9922cup/SEB/GO 26S4 GTS 992GT3 Sebring R.sto", _stage.InPlace);
+
+        void Next(string track) => _stage.Download($"GO 26S4 GTS 992GT3 {track} R.sto", ShopStage.Sto(track.Length * 7), ShopStage.Go).Pass(300);
+    }
+
+    [Fact]
+    public void Files_can_be_left_where_they_are_and_questions_survive_a_restart()
+    {
+        _stage.Download("Q.sto", ShopStage.Sto(1)).Pass(300).Download("R.sto", ShopStage.Sto(2)).Pass();
+        _stage.Start();
+        Assert.Equal(["R.sto", "Q.sto"], _stage.View.Waiting.Select(waiting => waiting.Files[0]));
+        // The download itself may be gone by now.
+        File.Delete(Path.Combine(_stage.Downloads, "R.sto"));
+        _stage.Desk.Answer(_stage.View.Waiting[0].Id, "bmwm4gt3", "MON");
+        _stage.Desk.Leave(_stage.View.Waiting[0].Id);
+        Assert.Equal(["bmwm4gt3/MON/R.sto"], _stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(_stage.Own, "shops-files", "waiting")));
+    }
+
+    // ---- hostile and broken files ----
+
+    [Fact]
+    public void Nothing_leaves_the_setup_folder_whatever_a_zip_says()
+    {
+        _stage.Download("BMW M4 GT3 Monza.zip", ShopStage.Zip(("../../../../evil.sto", ShopStage.Sto(1)), (@"..\..\C:\Windows\con.sto", ShopStage.Sto(2)), ("/etc/cron.sto", ShopStage.Sto(3)), ("a/ .sto", ShopStage.Sto(4)), ($"{new string('x', 300)}.sto", ShopStage.Sto(5)), ("run.exe", [77, 90]), ("b.sto.exe", [77, 90]))).Pass();
+        Assert.Equal(["bmwm4gt3/MON/_con.sto", "bmwm4gt3/MON/cron.sto", "bmwm4gt3/MON/evil.sto", $"bmwm4gt3/MON/{new string('x', 100)}.sto"], _stage.InPlace);
+        Assert.Empty(Directory.GetFiles(_stage.Root, "*", SearchOption.TopDirectoryOnly));
+    }
+
+    [Theory]
+    [InlineData("name (1).sto", "name.sto")]
+    [InlineData("name(12).sto", "name.sto")]
+    [InlineData("name (wet).sto", "name (wet).sto")]
+    [InlineData("(1).sto", "(1).sto")]
+    [InlineData("COM1.sto", "_COM1.sto")]
+    [InlineData("nul.x.sto", "_nul.x.sto")]
+    [InlineData("a:b|c?.STO", "abc.sto")]
+    [InlineData("dots...sto", "dots.sto")]
+    [InlineData("  .sto", "")]
+    public void Names_are_made_safe(string raw, string clean) => Assert.Equal(clean, Parcel.CleanName(raw, fromBrowser: true));
+
+    [Fact]
+    public void Damaged_files_are_told_and_not_put_anywhere()
+    {
+        _stage.Download("VRS_296GT3_Monza_R1.sto", Encoding.UTF8.GetBytes("<!DOCTYPE html><html><body>Please sign in to download this setup. It is only for subscribers.</body></html>"));
+        _stage.Download("VRS_296GT3_Monza_Q1.sto", ShopStage.Sto(1)[..1200]);
+        _stage.Download("1_ferrari296gt3.blap", ShopStage.Lap("ferrari296gt3", @"monza\full")[..40_000]);
+        _stage.Download("broken.zip", [80, 75, 3, 4, 1, 2, 3]).Pass();
+        Assert.Empty(_stage.InPlace);
+        Assert.Empty(_stage.View.Waiting);
+        Assert.Equal("3 downloads are damaged or no setup at all. Download them again.", _stage.View.Problem);
+        // A good one makes it well again.
+        _stage.Download("VRS_296GT3_Monza_R1 (1).sto", ShopStage.Sto(1)).Pass();
+        Assert.Equal("", _stage.View.Problem);
+    }
+
+    [Fact]
+    public void A_zip_that_grows_without_end_is_left()
+    {
+        var room = new byte[40 << 20];
+        _stage.Download("BMW M4 GT3 Monza.zip", ShopStage.Zip(("bomb.sto", room), ("R.sto", ShopStage.Sto(1)))).Pass();
+        Assert.Equal(["bmwm4gt3/MON/R.sto"], _stage.InPlace);
+    }
+}
