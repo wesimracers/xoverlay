@@ -13,7 +13,7 @@ public sealed partial class LmuMemoryTests
     [Fact]
     public void The_alarm_rings_sixty_times_a_second_for_whoever_waits()
     {
-        var name = $"wsr-test-{Environment.ProcessId}";
+        var name = $"wsr-lmu-{Environment.ProcessId}";
         using var memory = new LmuMemory(name);
         Assert.False(memory.TryOpen());
         Assert.Equal(0, memory.NewsEvent);

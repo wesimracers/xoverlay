@@ -35,7 +35,7 @@ internal sealed class Parts : IDisposable
     private readonly WinHttpWeb _web = new();
 
     /// <param name="folder">Settings, recordings and everything learned: of this Windows user or shared.</param>
-    /// <param name="ownFolder">Logins: always of this Windows user.</param>
+    /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     /// <param name="replay">Play this recording instead, in real time.</param>
     /// <param name="noSound">Speak into nothing, for a trial run on a machine without a sound card.</param>
@@ -83,10 +83,10 @@ internal sealed class Parts : IDisposable
         memory.Calls = () => engineer.Calls;
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);
-        var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, folder);
+        var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
-        doctor.Add(() => [Checks.Logins(ownSecrets.Problem.Length > 0 ? ownSecrets.Problem : secrets.Problem)]);
+        doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
