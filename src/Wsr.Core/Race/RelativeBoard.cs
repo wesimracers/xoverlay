@@ -47,6 +47,25 @@ public sealed class RelativeBoard : RaceModule
     /// <summary>Closest first.</summary>
     public ReadOnlySpan<RelativeRow> Behind => _behind.AsSpan(0, _behindCount);
 
+    /// <summary>Row of a car, or false when it is not on the road.</summary>
+    public bool TryRow(int car, out RelativeRow row)
+    {
+        foreach (ref readonly var ahead in Ahead)
+            if (ahead.Car == car)
+            {
+                row = ahead;
+                return true;
+            }
+        foreach (ref readonly var behind in Behind)
+            if (behind.Car == car)
+            {
+                row = behind;
+                return true;
+            }
+        row = default;
+        return false;
+    }
+
     public override void Reset()
     {
         _aheadCount = _behindCount = 0;
