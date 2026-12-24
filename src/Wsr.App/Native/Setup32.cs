@@ -27,6 +27,13 @@ internal static unsafe partial class User32
     public static partial int MessageBox(nint window, string text, string title, uint kind);
 }
 
+internal static unsafe partial class Advapi32
+{
+    /// <summary>Gives a folder an owner and a list of people. Everything below follows and loses every list of its own.</summary>
+    [LibraryImport("advapi32", EntryPoint = "TreeResetNamedSecurityInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int TreeResetSecurity(string name, int kind, uint what, byte* owner, byte* group, byte* people, byte* audit, int keepOwnLists, nint progress, int callWhen, nint args);
+}
+
 /// <summary>Windows' own log.</summary>
 internal static unsafe partial class WindowsLog
 {

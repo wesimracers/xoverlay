@@ -80,12 +80,8 @@ internal sealed class Tape
             {
                 var dot = Where(car, now - late[car], ref at[car]);
                 if (float.IsNaN(dot.Place)) continue;
-                if (patch is { } slow && now > slow.At && i > 0 && !dot.Pits && (dot.Place - slow.From + 1) % 1 < slow.Length)
-                    late[car] += (now - Times[i - 1]) * slow.Longer / (1 + slow.Longer);
-                frame.Cars[car] = CarSample.Unknown with
-                {
-                    SeenAt = now, LapFraction = dot.Place, LapsCompleted = dot.Laps, Lap = dot.Laps + 1, Spot = dot.Spot, OnPitRoad = dot.Pits, Tyre = dot.Tyre,
-                };
+                if (patch is { } slow && now > slow.At && i > 0 && !dot.Pits && (dot.Place - slow.From + 1) % 1 < slow.Length) late[car] += (now - Times[i - 1]) * slow.Longer / (1 + slow.Longer);
+                frame.Cars[car] = CarSample.Unknown with { SeenAt = now, LapFraction = dot.Place, LapsCompleted = dot.Laps, Lap = dot.Laps + 1, Spot = dot.Spot, OnPitRoad = dot.Pits, Tyre = dot.Tyre };
             }
             race.Update(frame, _info);
             each(frame);
