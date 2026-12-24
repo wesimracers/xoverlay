@@ -17,34 +17,30 @@ public sealed class AlertsOverlay : Overlay
         ("red", "Red flag"), ("penalty", "Penalty or damage flag"), ("hazard", "Stopped or slow car ahead"), ("closing", "Closing in fast"), ("caution", "Caution over the whole track"),
         ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag"), ("last-lap", "Last lap"), ("fuel", "Little fuel or energy"),
     ];
+    private static readonly int Caution = IndexOf("caution");
+
     /// <summary>
     /// Seconds. What stays true for many laps, a penalty for example, is told when it begins and then makes room: it must not
     /// hide a stopped car. What the game or we see for a moment only is not shown at all, and what is shown stays long enough to be
     /// read. The side blocks flash during the first second, twice.
     /// </summary>
     private const double Fades = 8, Sure = 0.3, AtLeast = 2, Flashing = 1, FlashesPerSecond = 2;
-    /// <summary>Seconds: what is closer than InSight he sees himself. Whether a car leaves the pits just in front of him is only sure when he is near.</summary>
-    private const float InSight = 1.5f, PitExitFrom = 4, ClosingFrom = 0.8f, ClosingTo = 0.3f;
-    private const float FewLaps = 2, EnoughLaps = 2.3f;
-
-    /// <param name="Began">Our clock when it became true, NaN = it is not.</param>
-    /// <param name="Told">When it was on the screen for the first time, NaN = not yet.</param>
-    /// <param name="Subject">What it was about when it was true: another subject is news again.</param>
-    private readonly record struct Story(double Began, double Told, int Subject);
-
-    private readonly Story[] _stories = new Story[Kinds.Length];
+    /// <summary>Seconds: what happens closer than this in front of the driver he sees himself.</summary>
+    private const float InSight = 1.5f;
+    /// <summary>Our clock when each one became true and when it was first on the screen. NaN = not.</summary>
+    private readonly double[] _began = new double[Kinds.Length], _told = new double[Kinds.Length];
     private RaceState? _race;
     private int _epoch, _shown = -1;
     private double _since;
+    private bool _greenSoon;
     /// <summary>The danger and the gap that were seen last: a car may be gone before anybody can have read about it.</summary>
     private TrafficItem _hazard;
     private float _gap;
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false,
         // Little fuel is nothing for rivals who watch the stream.
-        Audience = Audience.NotRivals,
+        Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false, Audience = Audience.NotRivals,
         Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
     };
 
@@ -60,53 +56,40 @@ public sealed class AlertsOverlay : Overlay
         if (!ReferenceEquals(race, _race) || race.Epoch != _epoch)
         {
             (_race, _epoch, _shown) = (race, race.Epoch, -1);
-            Array.Fill(_stories, new Story(double.NaN, double.NaN, 0));
+            Array.Fill(_began, double.NaN);
+            Array.Fill(_told, double.NaN);
         }
-        Follow(race);
+        if (race.Traffic.Hazards is [var hazard, ..]) _hazard = hazard;
+        // Half seconds: a number that runs down cannot be read, and only its size matters.
+        if (race.Traffic.ClosingFast) _gap = MathF.Max(1, MathF.Round(race.Traffic.ClosingGap * 2)) / 2;
         var kind = Choose(race, style.Order("order"));
         if (kind != _shown)
         {
             (_shown, _since) = (kind, race.Now);
-            if (kind >= 0 && double.IsNaN(_stories[kind].Told)) _stories[kind] = _stories[kind] with { Told = race.Now };
+            if (kind >= 0 && double.IsNaN(_told[kind])) _told[kind] = race.Now;
         }
         var flash = style.Look.Blinking && race.Now - _since < Flashing && (race.Now - _since) * FlashesPerSecond % 1 >= 0.5;
-        if (kind >= 0) Draw(race, style, list, kind, !flash);
+        if (kind >= 0) Draw(race, style, list, Kinds[kind].Id, !flash);
         else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
     }
-
-    /// <summary>Keeps count of what is true and since when.</summary>
-    private void Follow(RaceState race)
-    {
-        for (var kind = 0; kind < Kinds.Length; kind++)
-        {
-            ref var story = ref _stories[kind];
-            var id = Kinds[kind].Id;
-            var subject = SubjectOf(race, id);
-            var goesOn = !double.IsNaN(story.Began) && story.Subject == subject;
-            // What is on the screen, and what lasts, ends later than it would begin: values that swing around a border must not flicker.
-            if (!IsTrue(race, id, kind == _shown || (goesOn && Lasts(id)))) story = story with { Began = double.NaN, Told = double.NaN };
-            else if (!goesOn)
-            {
-                story = new Story(double.IsNaN(story.Began) ? race.Now : story.Began, double.NaN, subject);
-                if (kind == _shown) _shown = -1;
-            }
-        }
-    }
-
-    /// <summary>The end of a caution, a repair flag after a penalty, and a last lap that has moved because the leader was quicker.</summary>
-    private static int SubjectOf(RaceState race, string id) => race.Me < 0 ? 0 : id switch
-    {
-        "penalty" => (int)race.Status[race.Me], "caution" => (int)(race.Frame.Flags & TrackFlags.OneToGreen), "last-lap" => race.Frame.PlayerCar.Lap, _ => 0,
-    };
 
     /// <summary>The first one of the driver's list that is true now.</summary>
     private int Choose(RaceState race, IReadOnlyList<string> order)
     {
+        for (var kind = 0; kind < Kinds.Length; kind++)
+        {
+            if (!IsTrue(race, Kinds[kind].Id, !double.IsNaN(_began[kind]))) _began[kind] = _told[kind] = double.NaN;
+            else if (double.IsNaN(_began[kind])) _began[kind] = race.Now;
+        }
+        // The end of a yellow is news again.
+        var greenSoon = (race.Frame.Flags & TrackFlags.OneToGreen) != 0;
+        if (greenSoon && !_greenSoon) (_told[Caution], _shown) = (double.NaN, _shown == Caution ? -1 : _shown);
+        _greenSoon = greenSoon;
         for (var i = 0; i < order.Count; i++)
         {
             var kind = IndexOf(order[i]);
             if (kind == _shown && race.Now - _since < AtLeast) return kind;
-            if (race.Now - _stories[kind].Began >= Sure && !(Lasts(order[i]) && race.Now - _stories[kind].Told >= Fades)) return kind;
+            if (race.Now - _began[kind] >= Sure && !(Lasts(order[i]) && race.Now - _told[kind] >= Fades)) return kind;
         }
         return -1;
     }
@@ -122,9 +105,8 @@ public sealed class AlertsOverlay : Overlay
 
     private static ResourcePlan Scarce(RaceState race) => race.Energy.Limiting ? race.Energy : race.Fuel;
 
-    /// <summary>Also notes what the card says about it.</summary>
-    /// <param name="isOn">He has just been told.</param>
-    private bool IsTrue(RaceState race, string id, bool isOn)
+    /// <param name="isOn">It was true a moment ago.</param>
+    private static bool IsTrue(RaceState race, string id, bool isOn)
     {
         if (race.Me < 0) return false;
         var flags = race.Frame.Flags;
@@ -132,53 +114,40 @@ public sealed class AlertsOverlay : Overlay
         {
             case "red": return (flags & TrackFlags.Red) != 0;
             case "penalty": return race.Status[race.Me] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning;
-            case "hazard":
-                foreach (ref readonly var item in race.Traffic.Hazards)
-                {
-                    var isSame = isOn && item.Car == _hazard.Car;
-                    if (!isSame && (!(item.Seconds >= InSight) || item is { Hazard: HazardKind.PitExit, Seconds: > PitExitFrom })) continue;
-                    _hazard = item;
-                    return true;
-                }
-                return false;
-            case "closing":
-                // Side by side it is too late to say so.
-                if (!(race.Traffic.ClosingFast && race.Traffic.ClosingGap >= (isOn ? ClosingTo : ClosingFrom))) return false;
-                // Half seconds: a number that runs down cannot be read, and only its size matters.
-                _gap = MathF.Max(1, MathF.Round(race.Traffic.ClosingGap * 2)) / 2;
-                return true;
+            case "hazard": return race.Traffic.Hazards is [var hazard, ..] && hazard.Seconds >= (isOn ? 0 : InSight);
+            // Side by side it is too late to say so.
+            case "closing": return race.Traffic.ClosingFast && race.Traffic.ClosingGap >= (isOn ? 0.3f : 0.8f);
             case "caution": return (flags & TrackFlags.Caution) != 0;
             case "yellow": return (flags & TrackFlags.Yellow) != 0;
             case "debris": return (flags & TrackFlags.Debris) != 0;
             // At the start iRacing takes a car that is not over the line yet for a lapping one.
             case "blue": return (flags & TrackFlags.Blue) != 0 && !(race.Session.TimeGone < 30);
-            case "last-lap": return race.Session.IsRace && (isOn || race.Finish.LastLap) && !race.Laps[race.Me].Finished;
-            default: return Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0) && !race.Pits[race.Me].InLane;
+            case "last-lap": return race.Session.IsRace && race.Finish.LastLap;
+            default: return Scarce(race) is { Available: true, LapsLeft: < 2 } scarce && !(scarce.Margin >= 0) && !race.Pits[race.Me].InLane;
         }
     }
 
-    private void Draw(RaceState race, OverlayStyle style, DisplayList list, int kind, bool lit)
+    private void Draw(RaceState race, OverlayStyle style, DisplayList list, string id, bool lit)
     {
         var theme = style.Theme;
-        var subject = _stories[kind].Subject;
         Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
         var amber = lit ? theme.Caution : theme.Panel;
-        switch (Kinds[kind].Id)
+        switch (id)
         {
             case "red": Card(style, list, theme.FlagRed, Rgba.White, lit ? Rgba.White : theme.FlagRed, "RED FLAG", ""); break;
             case "penalty":
-                var status = (CarStatus)subject;
+                var status = race.Status[race.Me];
                 var word = status switch { CarStatus.Disqualified => "DISQUALIFIED", CarStatus.MustRepair => "REPAIR", CarStatus.CutWarning => "SLOW DOWN", _ => "PENALTY" };
                 Card(style, list, Rgba.Black, Rgba.White, !lit ? Rgba.Black : status == CarStatus.MustRepair ? theme.Meatball : Rgba.White, word, "");
                 list.Stroke(new Box(0, 0, list.Width, CardHeight(style)), Rgba.White, Math.Max(1, style.Unit / 2));
                 break;
             case "hazard":
-                var danger = _hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" };
-                Card(style, list, theme.Panel, theme.Key, amber, danger, Format.Line(buffer, $"{Format.Number(number, Math.Max(1, _hazard.Seconds))} s"));
+                Card(style, list, theme.Panel, theme.Key, amber, _hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" },
+                    Format.Line(buffer, $"{Format.Number(number, Math.Max(1, _hazard.Seconds))} s"));
                 break;
             case "closing": Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", Format.Line(buffer, $"{Format.Number(number, _gap, 1)} s")); break;
             case "caution":
-                if (subject != 0) Card(style, list, theme.FlagGreen, theme.Panel, lit ? theme.Panel : theme.FlagGreen, "GREEN NEXT LAP", "");
+                if ((race.Frame.Flags & TrackFlags.OneToGreen) != 0) Card(style, list, theme.FlagGreen, theme.Panel, lit ? theme.Panel : theme.FlagGreen, "GREEN NEXT LAP", "");
                 else Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.Panel : theme.FlagYellow, "CAUTION", "");
                 break;
             case "yellow": Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.Panel : theme.FlagYellow, "YELLOW", ""); break;
@@ -188,8 +157,8 @@ public sealed class AlertsOverlay : Overlay
             case "blue": Blue(race, style, list, lit); break;
             case "last-lap": Card(style, list, theme.FlagWhite, theme.Panel, lit ? theme.Panel : theme.FlagWhite, "LAST LAP", ""); break;
             case "fuel":
-                var (what, laps) = (Scarce(race).Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Scarce(race).LapsLeft);
-                Card(style, list, theme.Panel, theme.Key, amber, what, Format.Line(buffer, $"{Format.Number(number, laps, 1)} laps"));
+                var scarce = Scarce(race);
+                Card(style, list, theme.Panel, theme.Key, amber, scarce.Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Format.Line(buffer, $"{Format.Number(number, scarce.LapsLeft, 1)} laps"));
                 break;
         }
     }

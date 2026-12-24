@@ -48,12 +48,10 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
-        // The invented race knows nothing of rubber, the text of the game does.
-        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, known);
+            direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         // Chat and pulse do not come from the game.
@@ -561,19 +559,17 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        Garbage.AssertNone(() =>
+        long used = 0;
+        for (var i = 0; i < 100; i++)
         {
-            var used = 0L;
-            for (var i = 0; i < 100; i++)
-            {
-                evening.Simulator.Step(1 / 60.0, evening.Truth);
-                evening.Game.Take(evening.Truth);
-                evening.Game.Publish();
-                var result = ReadResult.Nothing;
-                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
-                Assert.Equal(ReadResult.Fresh, result);
-            }
-            return used;
-        });
+            evening.Simulator.Step(1 / 60.0, evening.Truth);
+            evening.Game.Take(evening.Truth);
+            evening.Game.Publish();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var result = evening.Reader.Read(evening.Frame);
+            used += GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(ReadResult.Fresh, result);
+        }
+        Assert.Equal(0, used);
     }
 }
