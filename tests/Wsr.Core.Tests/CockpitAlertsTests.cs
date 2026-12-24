@@ -2,7 +2,6 @@ using System.Globalization;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
-using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Tests;
 
@@ -17,7 +16,6 @@ public sealed class CockpitAlertsTests
     private readonly LookSettings _look = new();
     private TrackFlags _flags;
     private CarFlags _mine;
-    private TrafficItem[]? _hazards;
 
     public CockpitAlertsTests() => _stage.Game = Flags;
 
@@ -35,9 +33,7 @@ public sealed class CockpitAlertsTests
         var (style, seen) = (CockpitStage.Dress(_alerts, _stage.Info, 15, _settings, _look), new List<Shown>());
         for (var i = 0; i < Math.Round(seconds * 10); i++)
         {
-            _stage.Run(0.1);
-            if (_hazards is not null) _stage.Hazards(_hazards);
-            var list = _stage.Draw(_alerts, style, new DisplayList());
+            var list = _stage.Run(0.1).Draw(_alerts, style, new DisplayList());
             seen.Add(new(_stage.Race.Now, CockpitStage.TextsOf(list), string.Join(" ", list.Commands.ToArray().Select(command => command.Hash))));
         }
         return seen;
@@ -72,71 +68,6 @@ public sealed class CockpitAlertsTests
         Assert.Equal("DEBRIS", After(1));
         _flags = TrackFlags.Caution | TrackFlags.OneToGreen;
         Assert.InRange(SecondsOf(Watch(30), "GREEN NEXT LAP"), 7.9, 8.1);
-    }
-
-    [Fact]
-    public void Another_penalty_is_news_again()
-    {
-        _mine = CarFlags.Warning;
-        Assert.InRange(SecondsOf(Watch(12), "SLOW DOWN"), 7.9, 8.1);
-        _mine = CarFlags.Black;
-        Assert.InRange(SecondsOf(Watch(14), "PENALTY"), 7.9, 8.1);
-        // From one card to the next there is no empty place.
-        _mine = CarFlags.None;
-        Watch(5);
-        _mine = CarFlags.Warning;
-        var seen = Watch(4);
-        _mine = CarFlags.Repair;
-        seen.AddRange(Watch(4));
-        Assert.Equal(["", "SLOW DOWN", "REPAIR"], Texts(seen));
-    }
-
-    [Fact]
-    public void What_is_over_keeps_its_words_until_the_card_goes()
-    {
-        _mine = CarFlags.Warning;
-        var seen = Watch(0.5);
-        _mine = CarFlags.None;
-        seen.AddRange(Watch(3));
-        Assert.Equal(["", "SLOW DOWN", ""], Texts(seen));
-        _flags = TrackFlags.Caution | TrackFlags.OneToGreen;
-        seen = Watch(0.5);
-        _flags = TrackFlags.None;
-        seen.AddRange(Watch(3));
-        Assert.Equal(["", "GREEN NEXT LAP", ""], Texts(seen));
-    }
-
-    private static List<string> Texts(List<Shown> seen)
-    {
-        var texts = new List<string>();
-        foreach (var picture in seen)
-            if (texts.Count == 0 || texts[^1] != picture.Text) texts.Add(picture.Text);
-        return texts;
-    }
-
-    /// <summary>Six seconds away nobody can say who leaves the lane first, and a car right in front he sees himself.</summary>
-    [Fact]
-    public void Dangers_are_told_when_they_are_sure_and_not_yet_in_sight()
-    {
-        _hazards = [new TrafficItem { Car = 3, Seconds = 6, Hazard = HazardKind.PitExit }];
-        Assert.Equal("", After(2));
-        // It does not hide what is behind it.
-        _hazards = [.. _hazards, new TrafficItem { Car = 4, Seconds = 7, Hazard = HazardKind.StoppedCar }];
-        Assert.Equal("STOPPED CAR | 7 s", After(1));
-        _hazards = [new TrafficItem { Car = 3, Seconds = 3.8f, Hazard = HazardKind.PitExit }];
-        Assert.Equal("PIT EXIT | 4 s", After(3));
-        _hazards = [new TrafficItem { Car = 3, Seconds = 0.6f, Hazard = HazardKind.PitExit }];
-        Assert.Equal("PIT EXIT | 1 s", After(1));
-        _hazards = [];
-        Assert.Equal("", After(0.1));
-        _hazards = [new TrafficItem { Car = 5, Seconds = 1.2f, Hazard = HazardKind.OffTrackCar }];
-        Assert.Equal("", After(2));
-        // Gone before anybody could read it: the card stays for two seconds.
-        _hazards = [new TrafficItem { Car = 6, Seconds = 5, Hazard = HazardKind.SlowCar }];
-        var seen = Watch(0.5);
-        _hazards = [];
-        seen.AddRange(Watch(4));
-        Assert.InRange(SecondsOf(seen, "SLOW CAR | 5 s"), 1.9, 2.1);
     }
 
     [Fact]

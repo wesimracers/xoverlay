@@ -162,6 +162,54 @@ public sealed class FactsCallsTests
         File.WriteAllText(Path.Combine(folder, name + ".txt"), text.ToString());
     }
 
+    /// <summary>
+    /// Somebody asks for any call at any moment, about any car or place, with names and without, in litres and in gallons: what
+    /// comes out is true or nothing. Nobody may get "box now" out of it because he has asked for it.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.IRacing, 3)]
+    [InlineData(Sim.LeMansUltimate, 9)]
+    [InlineData(Sim.RFactor2, 16)]
+    public void Whatever_is_asked_for_is_true_or_stays_unsaid(Sim sim, int player)
+    {
+        var play = new FactsRace(DemoScript.RainBegins with
+        {
+            Sim = sim, Field = Small.Field, Player = player, RaceSeconds = 2700, FuelAtStart = 0.7f,
+            Plants = [new(PlantKind.Penalty, 900, 1100, player), new(PlantKind.RepairFlag, 1500, 1520, player, Strength: 12), new(PlantKind.OffTrack, 200, 2600, -1, 0.4f, Strength: 0.05f)],
+        });
+        var (random, wrong, said) = (new Random(5), new List<string>(), new HashSet<string>());
+        RaceEvent happened = default;
+        foreach (var at in new double[] { 3, 58, 64, 180, 700, 1000, 1480, 1700, 2000, 2400, 2790, 3000 })
+        {
+            play.To(at, 0.5, news => happened = random.Next(4) == 0 ? news : happened);
+            foreach (var call in Phrases.Calls)
+            {
+                var rules = FactsRace.Rules with { Names = random.Next(2) == 0, Units = new Units(random.Next(4) > 0, random.Next(4) > 0) };
+                var subject = random.Next(3) == 0 ? new CallSubject(-1) : new CallSubject(random.Next(23), random.Next(2) == 0 ? default : play.Race.Track.PlaceAt(random.NextSingle()), random.Next(2) == 0 ? default : happened);
+                var sheet = RacePicture.For(call, play.Race, rules, subject);
+                var language = Languages[random.Next(Languages.Length)];
+                if (Voices[language].Say(call, sheet) is not { } line) continue;
+                said.Add(call);
+                var held = Phrases.Find(call).Cases.First(part => part.Conditions.All(condition => Phrases.Holds(condition, sheet)));
+                foreach (var wording in held.Wordings.Where(wording => Phrases.IsFor(wording, language, Character.CalmPro)))
+                    if (SampleFacts.Paths(wording.Long).All(path => Phrases.Holds(path, sheet)) && new SentenceCheck(language, sheet, isOurs: true).Check(Voices[language].Agree(wording.Long, sheet)) is { Ok: false } no)
+                        wrong.Add($"{call} at {at}: {wording.Long} {no.Complaint} <- {sheet.ToJson()}");
+                if (!rules.Names && play.Info.Drivers.Any(driver => line.Text.Contains(driver!.Name.Split(' ')[^1], StringComparison.Ordinal))) wrong.Add($"{call} names somebody: {line.Text}");
+            }
+        }
+        Show("asked-" + sim, new Story { Wrong = { string.Join('\n', wrong) } });
+        Assert.Empty(wrong);
+        Assert.True(said.Count > 45, $"only {said.Count} calls");
+    }
+
+    /// <summary>A new sentence may speak of any block that is written here. For another one somebody has to say where its facts come from.</summary>
+    [Fact]
+    public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
+    {
+        string[] elsewhere = ["test", "trial", "wheel"];
+        Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
+    }
+
     private static readonly DemoScript Small = DemoScript.Dry with { Field = [(DemoScript.Gtp, 7), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 10)], Player = 3 };
 
     /// <summary>A race in which everything happens that a game can show: flags, a yellow, a car that stands, a slippery stretch, a place that catches people, low sun, a crooked stop.</summary>

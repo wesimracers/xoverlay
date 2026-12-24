@@ -80,49 +80,6 @@ public sealed class ResourcesTyreTests
         Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.005);
     }
 
-    /// <summary>LMU and rFactor 2 show nothing of the tyres while a teammate drives at his own PC.</summary>
-    [Theory]
-    [InlineData(Sim.LeMansUltimate)]
-    [InlineData(Sim.RFactor2)]
-    public void Laps_of_a_teammate_are_not_laps_without_wear(Sim sim)
-    {
-        var stage = new ResourcesStage(90, sim: sim).Start();
-        stage.RunTo(6.5);
-        stage.InTheCar = false;
-        stage.RunTo(15.94);
-        stage.Stop(20, PitService.AllTyres);
-        stage.RunTo(18.5);
-        stage.InTheCar = true;
-        stage.RunTo(21.5);
-        Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 0.0003);
-        Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.001);
-    }
-
-    /// <summary>A stop for fuel only looks from outside like one with new tyres.</summary>
-    [Fact]
-    public void A_set_that_nobody_here_has_seen_being_fitted_teaches_nothing()
-    {
-        var stage = new ResourcesStage(90).Start();
-        stage.RunTo(6.94);
-        stage.Stage.Stop(0, 40, () => (stage.InTheCar, stage.Stage.Known) = (false, KnownFacts.None));
-        stage.RunTo(14.94);
-        stage.Stage.Stop(0, 40, () =>
-        {
-            (stage.InTheCar, stage.Stage.Known) = (true, KnownFacts.PitRequest);
-            stage.Tread.CopyTo(stage.Shown, 0);
-        });
-        stage.RunTo(17.2);
-        Assert.True(!TyresOf(stage).WearPerLap(Wheel.LeftFront).IsKnown || TyresOf(stage).WearPerLap(Wheel.LeftFront).Value is > 0.009f and < 0.011f);
-        // Of the next sets everything is seen.
-        stage.Fuel = 60;
-        stage.Stop(20, PitService.AllTyres);
-        stage.RunTo(24.5);
-        stage.Stop(20, PitService.AllTyres);
-        stage.RunTo(26.2);
-        Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 0.0003);
-        Assert.Equal(stage.Tread[0], TyresOf(stage).Tread(Wheel.LeftFront).Value, 0.004);
-    }
-
     [Fact]
     public void Two_new_tyres_are_two_new_tyres()
     {

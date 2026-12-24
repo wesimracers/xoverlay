@@ -279,12 +279,15 @@ a en     Later. Stay out, box on {stop.on_lap}.
 a pt     Depois. Fica na pista, box na {stop.on_lap}.
 a es     Después. Quédate en pista, box en la {stop.on_lap}.
 
-[B2] G2 | plan_result.costs_s|plan_result.place|?unknown
+[B2] G2 | plan_result.costs_s|plan_result.costs|plan_result.finishing_place|?unknown
 look test_plan {"stop_in_laps":19,"tyres":"best","fuel":-1}
 q en     What if I stop three laps later?
 q pt-BR  E se eu parar três voltas depois?
 q pt-PT  E se eu parar três voltas mais tarde?
 q es     ¿Y si paro tres vueltas más tarde?
+a en     That costs {plan_result.costs_s} more than the best plan.
+a pt     Isso custa {plan_result.costs_s} a mais que o melhor plano.
+a es     Eso cuesta {plan_result.costs_s} más que el mejor plan.
 a en     I can't say yet. I need more laps to compare the plans.
 a pt     Ainda não sei. Preciso de mais voltas para comparar os planos.
 a es     Aún no lo sé. Necesito más vueltas para comparar los planes.

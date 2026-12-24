@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sed -E 's/ \[.*//' | sort -u | head -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --filter 'FullyQualifiedName~DirectorEvening' --logger 'console;verbosity=normal' 2>&1 | grep -vE '^\s+at (Xunit|System\.|Microsoft)|^\s*$|NETCoreApp|xUnit.net|VSTest'
+mkdir -p out; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; dotnet test wesimracers.slnx -c Release --no-build --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 | cut -c1-300 | head -60
