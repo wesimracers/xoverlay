@@ -33,10 +33,7 @@ public sealed class SmallPagesTests : IDisposable
         WholeApp.Furnish(app, _folder);
         prepare?.Invoke(app);
         app.Save();
-        // The setup page has parts of its own.
-        var isPart = page is "Setups" or "Results" or "Car";
-        var stage = new Stage(app, WholeApp.Pages(), width, height, scale).Open(isPart ? "Setup" : page).Send(default).Wait();
-        return isPart ? stage.Click(page) : stage;
+        return new Stage(app, WholeApp.Pages(), width, height, scale).Open(page).Send(default).Wait();
     }
 
     // ---- sizes ----
@@ -44,7 +41,7 @@ public sealed class SmallPagesTests : IDisposable
     public static TheoryData<string, int, int, float> Windows()
     {
         var data = new TheoryData<string, int, int, float>();
-        foreach (var page in new[] { "Races", "Setup", "Setups", "Results", "Car", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
+        foreach (var page in new[] { "Before the race", "Races", "Car", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (1920, 1080, 1f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -119,7 +116,7 @@ public sealed class SmallPagesTests : IDisposable
 
     // ---- the keyboard ----
 
-    public static TheoryData<string> Places() => ["First start", "Home", "Races", "Setup", "Setups", "Results", "Car", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
+    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", "After the race", "Races", "Car", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
 
     [Theory]
     [MemberData(nameof(Places))]
@@ -244,12 +241,13 @@ public sealed class SmallPagesTests : IDisposable
         var stage = Listen(Open("Home"));
         Assert.Equal("Find a setting", Name(stage.Key(UiKey.Tab)));
         Assert.Equal("Home", Name(stage.Key(UiKey.Tab)));
-        Assert.Equal("Races", Name(stage.Key(UiKey.Down)));
+        Assert.Equal("Before the race", Name(stage.Key(UiKey.Down)));
+        Assert.Equal("Races", Name(stage.Key(UiKey.Down).Key(UiKey.Down)));
         Assert.True(stage.Shows("Every session you drove, and who was there."));
         stage.Key(UiKey.Tab);
         Assert.Equal("Races", stage.Ui.Nodes!.Find(node => node.Id == stage.Ui.Focused)!.Name);      // now the choice between races and all sessions
         Assert.Equal("Races", Name(stage.Key(UiKey.Tab, shift: true)));
-        Assert.Equal("Setup", Name(stage.Key(UiKey.Down)));
+        Assert.Equal("Car", Name(stage.Key(UiKey.Down)));
     }
 
     [Fact]

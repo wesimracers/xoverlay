@@ -10,6 +10,7 @@ return args switch
     ["buttons", var import, var output] => ButtonsSheet.Run(import, output),
     ["gaps", var recording] => GapReport.Run(recording),
     ["laps", .. var recordings] when recordings.Length > 0 => LapReport.Run(recordings),
+    ["bill", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => BillReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "me", ""), Option(more, "other", ""), Option(more, "picture", "")),
     ["chat", var output] => ChatSheet.Run(output),
     ["track", var output, .. var sources] => TrackSheet.Run(output, sources),
     ["fuel", .. var more] when more.Any(File.Exists) => FuelReport.Run([.. more.Where(File.Exists)], double.Parse(Option(more, "from", "0"))),
@@ -18,11 +19,20 @@ return args switch
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
+    ["cockpit", var output, .. var more] => CockpitSheet.Run(output, Option(more, "only", ""), float.Parse(Option(more, "scale", "1")), Option(more, "ground", "dark"), Option(more, "colors", "") == "blind"),
+    ["now", .. var more] => NowReport.Run([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))], Option(more, "scene", "busy"), double.Parse(Option(more, "time", "3900")), int.Parse(Option(more, "player", "-1"))),
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
     ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
+    ["engineer", .. var more] => EngineerReport.Run([.. more.Where(File.Exists)], Option(more, "scene", "busy"), double.Parse(Option(more, "minutes", "60")), Option(more, "level", "normal"), Option(more, "lang", "en"),
+        Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes", Option(more, "session", "race"), Option(more, "numbers", "") == "yes", Option(more, "why", "") == "yes"),
+    ["ask", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => AskReport.RunAsync([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))],
+        PictureReport.Moment(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "names", "on") == "on"), Option(more, "lang", "en"), Option(more, "character", "calmpro"),
+        Option(more, "service", ""), Option(more, "key", ""), Option(more, "quick", ""), Option(more, "deep", ""), Option(more, "answers", "")).GetAwaiter().GetResult(),
+    ["exam", .. var more] => ExamReport.RunAsync(Option(more, "service", ""), Option(more, "key", ""), Option(more, "model", ""), Option(more, "deep", ""), Option(more, "lang", ""), Option(more, "only", ""), int.Parse(Option(more, "times", "1")), Option(more, "show", "")).GetAwaiter().GetResult(),
+    ["picture", .. var more] => PictureReport.Run(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "show", "picture,calls"), Option(more, "lang", "en"), Option(more, "names", "on") == "on"),
     ["say", .. var more] => SayTable.Run(Option(more, "call", ""), Option(more, "lang", ""), int.Parse(Option(more, "set", "1"))),
     _ => Usage(),
 };
@@ -38,6 +48,7 @@ static int Usage()
     Console.WriteLine("wsr-lab buttons <config.json of InputForge> <output.png>");
     Console.WriteLine("wsr-lab gaps <old recording.jsonl>");
     Console.WriteLine("wsr-lab laps <old recording.jsonl> [its next part.jsonl]");
+    Console.WriteLine("wsr-lab bill <recording.wsr, old recordings.jsonl or demo:busy|dry|drying|lmu> [me=<car number>] [other=<car number>|all] [picture=<output.png>]");
     Console.WriteLine("wsr-lab chat <output.png>");
     Console.WriteLine("wsr-lab track <output.png> [telemetry.ibt ... | old recording.jsonl | dry | busy | lmu]");
     Console.WriteLine("wsr-lab fuel <old recording.jsonl> [its next part.jsonl] [from=0]");
@@ -46,11 +57,21 @@ static int Usage()
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
+    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
+    Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|rain|lmu] [time=3900] [player=45]");
+    Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
     Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
+    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
+    Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");
+    Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
+    Console.WriteLine("wsr-lab ask <question> [the next question ...] [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [lang=en] [names=off] [character=calmpro|motivator|toughcoach]");
+    Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
+    Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");
+    Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
 }
