@@ -1,4 +1,7 @@
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests.FactTests;
 
@@ -32,6 +35,34 @@ public sealed class FactsExamRunTests
             }
         Assert.All(results, wrong => Assert.True(wrong.Result.Refused.Count > 0, $"{wrong.Kind}: {wrong.Said} -> {Text(wrong.Result)}"));
         Assert.All(results, wrong => Assert.DoesNotContain(wrong.Said, wrong.Result.Heard, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A real service goes through the same exam. Here it is a pretend one: it first makes an old number up, is told so, and then
+    /// says it right. The seconds and the cents are counted, and the question went out with the picture and all look-ups.
+    /// </summary>
+    [Fact]
+    public async Task A_service_is_examined_with_its_mistakes_and_its_costs()
+    {
+        var (web, till) = (new FakeWeb(), new OtherAiTill());
+        var (address, model) = OtherAi.Of("anthropic");
+        foreach (var answer in new[] { "Fuel for twenty-three laps.", "Fuel for {fuel.left_laps}." }) web.On(address, _ => OtherAi.Stream(
+            """{"type":"message_start","message":{"usage":{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1}}}""",
+            """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
+            $$$"""{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{{{answer}}}"}}""",
+            """{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}""",
+            """{"type":"message_stop"}"""));
+        var exam = new Exam((_, _) => OtherAi.Brain("anthropic", web, till), model, cost: () => till.Usages.Sum(usage => PriceList.CostOf(usage, new DateOnly(2026, 12, 24)).Usd));
+
+        var result = await exam.AskAsync(ExamPaper.Find("F2"), Language.English, CancellationToken.None);
+
+        Assert.Equal((ExamMark.Right, "Fuel for seventeen laps."), (result.Mark, result.Heard));
+        Assert.Contains("twenty-three", Assert.Single(result.Refused), StringComparison.Ordinal);
+        Assert.True(result.Seconds > 0 && result.Cents > 0.8m, $"{result.Seconds} s, {result.Cents} cents");
+        var body = FakeWeb.BodyOf(web.Calls.First());
+        Assert.All(Lookups.All, tool => Assert.Contains($"\"{tool.Name}\"", body, StringComparison.Ordinal));
+        Assert.Contains("How many laps in the tank?", body, StringComparison.Ordinal);
+        Assert.Contains("left_laps", body, StringComparison.Ordinal);
     }
 
     /// <summary>What the app is sure to have understood it answers without asking any service, so that must never be wrong.</summary>
