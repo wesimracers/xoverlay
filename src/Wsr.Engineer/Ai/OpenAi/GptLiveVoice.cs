@@ -56,8 +56,8 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
         json.WriteString("instructions", reading ? $"{Reader}\n{InLanguage(request.Language)}" : $"{request.Rules}\n\n{InLanguage(request.Language)}\n\n{Radio}");
         json.WriteStartArray("input");
         // Names from the race are in here. As the engineer's own notes they are known, but they cannot give orders.
-        var notes = string.Join("\n", ((string[])[Cut(request.Story, MostStory), request.Words.Count > 0 ? $"Names and places that may come up: {Cut(string.Join(", ", request.Words), MostWords)}." : ""]).Where(part => part.Length > 0));
-        if (notes.Length > 0) WriteTurn(json, driver: false, $"My notes about the race so far. {notes}");
+        if (request.Story.Length > 0) WriteTurn(json, driver: false, $"My notes about the race so far. {Cut(request.Story, MostStory)}");
+        if (request.Words.Count > 0) WriteTurn(json, driver: false, $"Names and places that may come up: {Cut(string.Join(", ", request.Words), MostWords)}.");
         foreach (var (driver, text) in turns) WriteTurn(json, driver, text);
         json.WriteEndArray();
         json.WriteStartObject("audio");
