@@ -130,7 +130,7 @@ internal sealed class StopNotice() : Notice("stops")
             case "box.changed": break;
             default:
                 if (_told != LapOf(race)) (_told, _times, _laps) = (LapOf(race), 0, _laps + 1);
-                (_toldAt, _toldAs, _times, Waiting) = (race.Now, remark.Call, _times + 1, true);
+                (_toldAt, _toldAs, _times, Waiting) = (race.Now, remark.Call, _times + 1, remark.Fate == Fate.Said);
                 break;
         }
     }
@@ -147,7 +147,6 @@ internal sealed class PitWorkNotice() : Notice("pit-work")
 
     public override double Every => 0;
     public override bool Counts => false;
-    public override bool MayBeSilenced(Remark remark) => false;
 
     public override void Reset() => (_step, _since, _toldAt, _counted, _worked) = (StopStep.None, 0, double.NegativeInfinity, 3, false);
 

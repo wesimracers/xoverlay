@@ -3,6 +3,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
@@ -161,6 +162,19 @@ public sealed class DirectorAnswerTests
             Assert.InRange(race.Line.Heard[before].From, 0, race.Race.Now);
         }
         Assert.False(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "the-meaning-of-life"), race.Race));
+    }
+
+    [Fact]
+    public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
+    {
+        var nothing = new DirectorRace(knowledge: new TestShelf(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
+        nothing.Run(20);
+        foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
+        {
+            var before = nothing.Line.Heard.Count;
+            nothing.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: topic), nothing.Race);
+            Assert.True(nothing.Until(() => nothing.Line.Heard.Count > before, 14), topic);
+        }
     }
 
     [Fact]
