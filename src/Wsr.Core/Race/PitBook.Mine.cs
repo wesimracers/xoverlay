@@ -92,8 +92,6 @@ public sealed partial class PitBook
         var elapsed = Frame.SessionTime - _frameAt;
         var moved = elapsed is > 0 and < 1.5 ? player.Speed * (float)elapsed : 0;
         _frameAt = Frame.SessionTime;
-        // The metres of a hole are missing: what was noted before it says nothing about the way to the box.
-        if (!(elapsed < 1.5)) _drivePoints = 0;
         if (!_watches[me].Open) _laneFrom = double.NaN;
         if (!player.Driving || !sample.InWorld || !_cars[me].InLane || !(player.Speed < OnTheTrack))
         {
