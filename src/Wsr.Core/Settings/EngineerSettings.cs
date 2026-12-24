@@ -1,0 +1,91 @@
+namespace Wsr.Core.Settings;
+
+public enum TalkLevel : byte
+{
+    /// <summary>Only what cannot wait.</summary>
+    Quiet,
+    /// <summary>Important changes, at most about once per lap.</summary>
+    Normal,
+    Talkative,
+}
+
+public enum Character : byte { CalmPro, Motivator, ToughCoach }
+
+public enum SpeakPlace : byte
+{
+    /// <summary>Right after a corner plus the chosen delay.</summary>
+    AfterCorner,
+    /// <summary>Only on straights that are long enough for the whole sentence.</summary>
+    Straights,
+    Anywhere,
+}
+
+/// <summary>One AI service in one role.</summary>
+public sealed class ProviderChoice
+{
+    /// <summary>"openai", "openai-plan", "anthropic", "google", "xai", "windows" (voice only) or empty for none.</summary>
+    public string Provider = "";
+    /// <summary>Empty = the recommended model of that provider.</summary>
+    public string Model = "";
+}
+
+public sealed class EngineerSettings
+{
+    public bool On = true;
+    /// <summary>Which text of the one-time warning about game rules was accepted, 0 = none.</summary>
+    public int WarningAccepted;
+
+    /// <summary>Who talks and listens.</summary>
+    public ProviderChoice Voice = new() { Provider = "windows" };
+    /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
+    public string VoiceName = "";
+    /// <summary>Thinks while driving: must be fast.</summary>
+    public ProviderChoice QuickBrain = new();
+    /// <summary>Thinks about strategy, setup and the debrief: may take longer.</summary>
+    public ProviderChoice DeepBrain = new();
+
+    /// <summary>"en", "pt" or "es".</summary>
+    public string Language = "en";
+    public Character Character = Character.CalmPro;
+    public TalkLevel TalkLevel = TalkLevel.Normal;
+    public SpeakPlace SpeakPlace = SpeakPlace.AfterCorner;
+    /// <summary>Seconds after the corner before speech starts.</summary>
+    public float SpeakDelay = 1.5f;
+    /// <summary>Keep the voice connected all the time instead of only when somebody talks. Faster and much more expensive.</summary>
+    public bool StayConnected;
+    /// <summary>Send driver names to the AI service. Off = car numbers only.</summary>
+    public bool SendNames = true;
+    /// <summary>US dollars per month, 0 = no limit.</summary>
+    public float MonthlyLimit;
+    /// <summary>US dollars per session, 0 = no limit.</summary>
+    public float SessionLimit;
+    public bool RadioSound = true;
+    /// <summary>0..1.</summary>
+    public float Volume = 0.9f;
+    /// <summary>Empty = the Windows default.</summary>
+    public string Speaker = "";
+    public string Microphone = "";
+    /// <summary>LMU's own race director already reads out flags and penalties: leave those to it.</summary>
+    public bool LeaveFlagsToGame = true;
+}
+
+public enum RecordWhen : byte { Never, Ask, TestingAndPractice, Always }
+
+public sealed class SetupLabSettings
+{
+    /// <summary>
+    /// Bought setups. False = fully restricted: nothing from such a setup, not even a difference, ever leaves this PC.
+    /// True = fully allowed. There is no middle.
+    /// </summary>
+    public bool BoughtSetupsAllowed;
+    /// <summary>When to switch on iRacing's own telemetry file.</summary>
+    public RecordWhen Telemetry = RecordWhen.TestingAndPractice;
+    /// <summary>Days after which telemetry files the app started itself are deleted, 0 = never.</summary>
+    public int KeepTelemetryDays = 7;
+    /// <summary>Write a short summary after every session of more than ten laps.</summary>
+    public bool Summaries = true;
+    /// <summary>Look for new versions of car manuals once a week, only for cars that are driven.</summary>
+    public bool CheckManuals = true;
+    /// <summary>Tyre pressure advice is switched off: it makes no difference in today's games.</summary>
+    public bool PressureAdvice;
+}

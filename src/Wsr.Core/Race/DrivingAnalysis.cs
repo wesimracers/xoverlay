@@ -1,0 +1,79 @@
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Race;
+
+/// <summary>How the player drove one corner once. Seconds, metres, m/s, degrees. NaN = could not be measured.</summary>
+public sealed record CornerPass
+{
+    public int Corner { get; init; }
+    public int Lap { get; init; }
+    /// <summary>Time from the middle of the straight before to the middle of the straight after.</summary>
+    public float Time { get; init; }
+    /// <summary>Time lost against the driver's own best pass in similar conditions.</summary>
+    public float Lost { get; init; }
+    public float EntrySpeed { get; init; }
+    public float ApexSpeed { get; init; }
+    public float ExitSpeed { get; init; }
+    /// <summary>Metres before the corner entry where braking began.</summary>
+    public float BrakePoint { get; init; }
+    public float PeakBrake { get; init; }
+    /// <summary>Share of the way from turn-in to the slowest point with the brake still on.</summary>
+    public float TrailBraking { get; init; }
+    /// <summary>Metres after the slowest point where the throttle opened.</summary>
+    public float ThrottlePoint { get; init; }
+    public float CoastSeconds { get; init; }
+    /// <summary>Steering beyond what the car needed, front slip minus rear slip, by phase. Positive = understeer.</summary>
+    public float BalanceEntry { get; init; }
+    public float BalanceMiddle { get; init; }
+    public float BalanceExit { get; init; }
+    /// <summary>Seconds with the front tyres turned past their best angle.</summary>
+    public float FrontOverSlip { get; init; }
+    public float SlideSeconds { get; init; }
+    public float KerbSeconds { get; init; }
+    public float AbsSeconds { get; init; }
+    public float TractionControlSeconds { get; init; }
+    /// <summary>Another car was close enough to change the line.</summary>
+    public bool Traffic { get; init; }
+}
+
+public enum SlideCause : byte { Unknown, Power, Braking, LiftOff, Kerb }
+
+/// <summary>The rear stepped out and was caught, or not.</summary>
+public readonly record struct Slide(double Clock, int Lap, float Fraction, int Corner, SlideCause Cause, float Seconds, float PeakAngle, bool Spin);
+
+/// <summary>A corner over many passes: what is normal for this driver, and what is worth talking about.</summary>
+public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, float BestTime, float Spread, float TypicalLoss, float BrakePointSpread, int Slides, float Balance);
+
+/// <summary>One whole lap in a few numbers.</summary>
+public sealed record LapDriving(int Lap, float Time, float FullThrottle, float Braking, float Coasting, float Balance, float SlideSeconds, int Slides, float FrontOverSlip, float KerbSeconds, float AbsSeconds, float TractionControlSeconds, float FuelUsed);
+
+/// <summary>
+/// Reads the driving out of steering, pedals, speed and rotation. The steering ratio and the car's centre are measured in
+/// the pit lane, where tyres do not slip; until then the angles stay unknown.
+/// </summary>
+public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
+{
+    /// <summary>Angles can be trusted for this car.</summary>
+    public bool Calibrated { get; private set; }
+    public LapDriving? LastLap { get; private set; }
+    public LapDriving? BestLap { get; private set; }
+    /// <summary>Corner passes of the last finished lap in driving order.</summary>
+    public IReadOnlyList<CornerPass> LastPasses { get; private set; } = [];
+    /// <summary>Every corner of the track seen over the session.</summary>
+    public IReadOnlyList<CornerSummary> Corners { get; private set; } = [];
+    /// <summary>Slides of the session, oldest first, at most the last 200.</summary>
+    public IReadOnlyList<Slide> Slides { get; private set; } = [];
+
+    /// <summary>Balance over the session for one speed range, degrees; positive = understeer.</summary>
+    public Reading Balance(CornerSpeed speed) => Reading.Unknown;
+
+    /// <summary>
+    /// Seconds per lap the player loses in each twentieth of the lap against the class (or one car), from the pace curves
+    /// of both. Length 20, empty when unknown.
+    /// </summary>
+    public IReadOnlyList<float> LossBySection(int againstCar = -1) => [];
+
+    public override void Update()
+    {
+    }
+}

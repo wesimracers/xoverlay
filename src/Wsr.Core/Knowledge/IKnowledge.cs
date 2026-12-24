@@ -1,0 +1,43 @@
+using System.Text.Json.Serialization.Metadata;
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Knowledge;
+
+/// <summary>What a stored document is about. Empty parts mean "any".</summary>
+/// <param name="Topic">Short lower-case name, becomes the file name: "pace", "pit-loss", "incidents".</param>
+/// <param name="Track">Key from <see cref="TrackInfo.Key"/>.</param>
+/// <param name="Car">Car path as the game names it, or a class name for topics shared by a class.</param>
+public readonly record struct KnowledgeKey(string Topic, Sim Sim, string Track = "", string Car = "");
+
+/// <summary>
+/// What the app has learned and keeps for next time: only on this PC, can be erased, never sent anywhere. Reading is
+/// immediate (small files, kept in memory), writing happens later on a background thread. A damaged or newer file is
+/// treated as missing and never overwritten.
+/// </summary>
+public interface IKnowledge
+{
+    T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument;
+
+    /// <summary>Stores a document. The caller must not change it afterwards.</summary>
+    void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument;
+}
+
+/// <summary>Every stored document says when and with which game version it was made: a new build can make old numbers wrong.</summary>
+public abstract record KnowledgeDocument
+{
+    public string GameBuild { get; init; } = "";
+    public DateTimeOffset SavedAt { get; init; }
+    public int Format { get; init; } = 1;
+}
+
+/// <summary>Remembers nothing. For tests and for people who switch learning off.</summary>
+public sealed class NoKnowledge : IKnowledge
+{
+    public static readonly NoKnowledge Instance = new();
+
+    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => null;
+
+    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument
+    {
+    }
+}

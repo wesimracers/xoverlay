@@ -1,0 +1,52 @@
+namespace Wsr.Core.Setup;
+
+/// <summary>What a higher number of a setting does. Unknown means: never state a direction, let the driver's test decide.</summary>
+public enum Direction : sbyte { Unknown = 0, HigherIsMore = 1, HigherIsLess = -1 }
+
+/// <summary>Average ride height on track in millimetres at which the car works best.</summary>
+public sealed record RideHeightTarget(float Front, float Rear, string Note);
+
+/// <summary>What must change together with one more step of rear wing to keep the balance: one of the two.</summary>
+public sealed record WingRule(float FrontHeightPerStep, float RearHeightPerStep, float MostDownforceWing);
+
+/// <summary>One adjustable thing on one car.</summary>
+/// <param name="Id">Our own stable name: "rear-wing", "front-bar", "traction-control".</param>
+/// <param name="MoreOversteer">Direction of the balance when the number goes up.</param>
+/// <param name="Step">Smallest step, NaN when unknown.</param>
+/// <param name="Off">The number that switches it off, NaN when it cannot be switched off.</param>
+public sealed record SettingFacts(string Id, string Name, Direction Amount, Direction MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect);
+
+/// <summary>
+/// Facts about one car, in our own words, from the official manuals. Never the manual's text. Order of trust when they
+/// disagree: live data, the driver's own tests, this.
+/// </summary>
+public sealed record CarFacts
+{
+    /// <summary>The names the game uses for this car.</summary>
+    public IReadOnlyList<string> Paths { get; init; } = [];
+    public string Name { get; init; } = "";
+    public string Class { get; init; } = "";
+    public float Wheelbase { get; init; } = float.NaN;
+    public float WeightKg { get; init; } = float.NaN;
+    public bool Hybrid { get; init; }
+    public bool HasAbs { get; init; }
+    public bool HasTractionControl { get; init; }
+    public RideHeightTarget? RideHeight { get; init; }
+    public WingRule? Wing { get; init; }
+    public IReadOnlyList<SettingFacts> Settings { get; init; } = [];
+    /// <summary>Setting ids in the order worth testing on this car.</summary>
+    public IReadOnlyList<string> TestOrder { get; init; } = [];
+    /// <summary>Setting ids the driver can change while driving.</summary>
+    public IReadOnlyList<string> InCockpit { get; init; } = [];
+    /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
+    public string ManualUrl { get; init; } = "";
+    /// <summary>The numbers were checked by a person, not only read by a script.</summary>
+    public bool Checked { get; init; }
+}
+
+public interface ICarLibrary
+{
+    /// <summary>Null when there is no manual for the car: then the engineer must say so.</summary>
+    CarFacts? Find(string carPath);
+}

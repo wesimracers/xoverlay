@@ -1,0 +1,101 @@
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Race;
+
+/// <summary>Why a lap may not be comparable with others.</summary>
+[Flags]
+public enum LapMarks : ushort
+{
+    None = 0,
+    /// <summary>Ended in the pit lane.</summary>
+    In = 1 << 0,
+    /// <summary>Started in the pit lane.</summary>
+    Out = 1 << 1,
+    /// <summary>Full-course yellow, safety car or red flag during the lap.</summary>
+    Neutralised = 1 << 2,
+    /// <summary>The car got incident points (own car only) or left the track.</summary>
+    Incident = 1 << 3,
+    OffTrack = 1 << 4,
+    /// <summary>First lap after the start of the session or race.</summary>
+    First = 1 << 5,
+    /// <summary>We did not see the whole lap.</summary>
+    Incomplete = 1 << 6,
+    /// <summary>More than 7% slower than the car's usual lap.</summary>
+    Slow = 1 << 7,
+    /// <summary>First full lap on tyres fitted at the last stop.</summary>
+    FreshTyres = 1 << 8,
+    /// <summary>The track became clearly wetter or drier during the lap.</summary>
+    TrackChanged = 1 << 9,
+    /// <summary>Fuel was added during the lap.</summary>
+    Refuelled = 1 << 10,
+    /// <summary>The game says the lap does not count.</summary>
+    Invalid = 1 << 11,
+}
+
+/// <summary>One finished lap of one car.</summary>
+/// <param name="Time">Lap time in seconds as the game reports it, or measured by us when it does not. NaN when unknown.</param>
+/// <param name="EndedAt">Session time of the line crossing, interpolated between two frames.</param>
+/// <param name="StintLap">1 for the first lap after a stop.</param>
+/// <param name="FuelUsed">Litres, own car only.</param>
+/// <param name="EnergyUsed">Fraction of virtual energy (LMU).</param>
+public readonly record struct LapRecord(int Number, float Time, LapMarks Marks, double EndedAt, TyreKind Tyre, byte Wetness, short StintLap,
+    float FuelUsed, float EnergyUsed, float TrackTemp)
+{
+    private const LapMarks NotClean = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First
+        | LapMarks.Incomplete | LapMarks.Slow | LapMarks.Refuelled | LapMarks.Invalid;
+
+    /// <summary>Usable for averages, pace and fuel use.</summary>
+    public bool IsClean => (Marks & NotClean) == 0 && Time > 0;
+}
+
+/// <summary>The laps of one car in this session.</summary>
+public sealed class CarLaps
+{
+    private readonly List<LapRecord> _laps = new(64);
+
+    /// <summary>Oldest first. Grows without limit during a session (24 hours of one car are about 1,000 laps).</summary>
+    public IReadOnlyList<LapRecord> All => _laps;
+    /// <summary>The newest finished lap with a known time, whatever its marks. NaN when none.</summary>
+    public float Last { get; internal set; } = float.NaN;
+    public float Best { get; internal set; } = float.NaN;
+    /// <summary>Mean of the last 30 clean laps that are within 5% of the best one, the way drivers know it from the old app.</summary>
+    public float Average { get; internal set; } = float.NaN;
+    /// <summary>Session time at which the running lap began, NaN when we did not see it.</summary>
+    public double RunningSince { get; internal set; } = double.NaN;
+    /// <summary>Marks collected so far on the running lap.</summary>
+    public LapMarks RunningMarks { get; internal set; }
+
+    internal void Add(in LapRecord lap) => _laps.Add(lap);
+
+    internal void Clear()
+    {
+        _laps.Clear();
+        Last = Best = Average = float.NaN;
+        RunningSince = double.NaN;
+        RunningMarks = LapMarks.None;
+    }
+}
+
+/// <summary>Lap times of every car, with the reasons why a lap does not count.</summary>
+public sealed class LapBook : RaceModule
+{
+    private readonly CarLaps[] _cars = new CarLaps[Frame.MaxCars];
+
+    public LapBook(RaceState race) : base(race)
+    {
+        for (var i = 0; i < _cars.Length; i++) _cars[i] = new CarLaps();
+    }
+
+    public CarLaps this[int car] => _cars[car];
+    /// <summary>Fastest lap of the whole session per class id is asked here; NaN when unknown.</summary>
+    public float ClassBest(int classId) => float.NaN;
+
+    public override void Reset()
+    {
+        foreach (var car in _cars) car.Clear();
+    }
+
+    public override void Update()
+    {
+    }
+}

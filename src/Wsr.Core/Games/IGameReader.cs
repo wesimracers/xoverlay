@@ -1,0 +1,51 @@
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Games;
+
+/// <summary>Raw memory a game publishes. Windows code maps it; tests hand in plain arrays.</summary>
+public interface IGameMemory : IDisposable
+{
+    /// <summary>Opens the named block if the game has created it. Cheap enough to call once per second.</summary>
+    bool TryOpen();
+
+    bool IsOpen { get; }
+
+    /// <summary>The block as it is right now. The game keeps writing to it: copy, then check, then use the copy.</summary>
+    ReadOnlySpan<byte> Bytes { get; }
+
+    void Close();
+}
+
+public enum ReadResult : byte
+{
+    /// <summary>The game is not running or publishes nothing.</summary>
+    NoGame,
+    /// <summary>The game runs, but nothing changed since the last call.</summary>
+    Nothing,
+    /// <summary>The frame has been filled.</summary>
+    Fresh,
+}
+
+/// <summary>
+/// Turns one game's own format into <see cref="Frame"/> and <see cref="RaceInfo"/>. One thread calls it. Reading never
+/// waits, never takes a lock of the game and never allocates once a session is running; long texts are taken apart on a
+/// worker and appear in <see cref="Info"/> when ready. It never writes to the game.
+/// </summary>
+public interface IGameReader : IDisposable
+{
+    Sim Sim { get; }
+
+    /// <summary>Names of the game's programs without ".exe", to notice that it runs.</summary>
+    IReadOnlyList<string> ProcessNames { get; }
+
+    /// <summary>A Windows event the game sets when there is news, 0 when it has none. Never trust it alone: always use a timeout.</summary>
+    nint NewsEvent { get; }
+
+    /// <summary>The newest facts about session, track and drivers. A new object with a higher version replaces it after a change.</summary>
+    RaceInfo Info { get; }
+
+    ReadResult Read(Frame frame);
+
+    /// <summary>A plain-language reason when the game runs but gives no data ("Enable Plugins is off"), or null.</summary>
+    string? Problem { get; }
+}

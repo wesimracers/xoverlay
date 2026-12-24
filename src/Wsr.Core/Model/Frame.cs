@@ -9,7 +9,7 @@ namespace Wsr.Core.Model;
 /// </summary>
 public sealed class Frame
 {
-    public const int MaxCars = 128;
+    public const int MaxCars = 128, MaxReports = 32;
 
     public Sim Sim;
     /// <summary>Counts every new reading. A gap means missed readings; a smaller value means a new session.</summary>
@@ -36,6 +36,9 @@ public sealed class Frame
     public int CarCount;
     public readonly CarSample[] Cars = new CarSample[MaxCars];
     public readonly PlayerSample Player = new();
+    /// <summary>Things the game reported since the last reading: incidents, penalties, cuts. Only the first <see cref="ReportCount"/> are valid.</summary>
+    public readonly GameReport[] Reports = new GameReport[MaxReports];
+    public int ReportCount;
     public WeatherSample Weather = WeatherSample.Unknown;
     public MachineSample Machine = MachineSample.Unknown;
 
@@ -43,9 +46,16 @@ public sealed class Frame
 
     public ref CarSample PlayerCar => ref Cars[PlayerIndex];
 
+    /// <summary>Adds a report; when the list is full the newest one is dropped.</summary>
+    public void Report(in GameReport report)
+    {
+        if (ReportCount < MaxReports) Reports[ReportCount++] = report;
+    }
+
     /// <summary>Back to "nothing known", keeping the buffers.</summary>
     public void Clear()
     {
+        ReportCount = 0;
         Sim = Sim.None;
         Tick = 0;
         SessionTime = double.NaN;
@@ -66,6 +76,23 @@ public sealed class Frame
         Machine = MachineSample.Unknown;
     }
 }
+
+public enum GameReportKind : byte
+{
+    /// <summary>Incident points for a car. Value = points added.</summary>
+    Incident,
+    /// <summary>Two cars touched, or a car touched the scenery (<see cref="GameReport.Other"/> = -1). Value = strength when known.</summary>
+    Contact,
+    /// <summary>Track limits exceeded. Value = points added, NaN when unknown.</summary>
+    TrackLimits,
+    PenaltyGiven,
+    PenaltyServed,
+}
+
+public enum PenaltyKind : byte { Unknown, DriveThrough, StopAndGo, TimeAdded, Disqualified }
+
+/// <summary>Something the game itself reported, not a guess of ours.</summary>
+public readonly record struct GameReport(GameReportKind Kind, int Car, int Other = -1, float Value = float.NaN, IncidentCause Cause = IncidentCause.Unknown, PenaltyKind Penalty = PenaltyKind.Unknown);
 
 /// <summary>One car as the game shows it to everybody.</summary>
 public struct CarSample
@@ -136,6 +163,9 @@ public sealed class PlayerSample
     public sbyte Gear;
     public float Rpm;
     public float Speed;
+    /// <summary>Speed along the car and sideways (positive to the left). Together they give the slip angle without guessing.</summary>
+    public float ForwardSpeed, SideSpeed;
+    public float SteeringTorque;
     public float YawRate, LatAccel, LongAccel, VertAccel, Pitch, Roll;
     /// <summary>Direction the car points, radians clockwise from north.</summary>
     public float Heading;
@@ -153,6 +183,12 @@ public sealed class PlayerSample
     /// <summary>Tread left, 0..1, same order.</summary>
     public readonly float[] TyreWear = new float[Zones];
     public readonly float[] TyrePressure = new float[Wheels], TyreDistance = new float[Wheels];
+    /// <summary>What each wheel runs on, when the game says so.</summary>
+    public readonly GroundKind[] Ground = new GroundKind[Wheels];
+    /// <summary>Spring or pushrod force in newtons (LMU, rFactor 2).</summary>
+    public readonly float[] SuspensionForce = new float[Wheels];
+    /// <summary>Best working temperature of the fitted tyre when the game publishes it.</summary>
+    public float OptimalTyreTemp;
     public readonly float[] BrakeTemp = new float[Wheels], BrakePressure = new float[Wheels];
     /// <summary>Metres, order LF, RF, LR, RR.</summary>
     public readonly float[] RideHeight = new float[Wheels], ShockDeflection = new float[Wheels], ShockVelocity = new float[Wheels];
@@ -163,8 +199,6 @@ public sealed class PlayerSample
 
     /// <summary>Incident points of the driver and of the whole team, -1 unknown.</summary>
     public int Incidents, TeamIncidents;
-    /// <summary>Cause and points of an incident that happened in this very tick.</summary>
-    public IncidentCause IncidentCause;
     public SideBySide Beside;
 
     public bool InPitStall, PitServiceActive;
@@ -173,6 +207,8 @@ public sealed class PlayerSample
     public float PitFuelRequest;
     public int PitTyreRequest;
     public float RepairSeconds, OptionalRepairSeconds, TowSeconds;
+    /// <summary>The current lap will not count.</summary>
+    public bool LapInvalid;
     public bool RepairNeeded, OptionalRepairNeeded;
     public int FastRepairsLeft;
 
@@ -184,20 +220,21 @@ public sealed class PlayerSample
     {
         Driving = InGarage = GarageScreenVisible = InReplay = DriverMark = false;
         AbsActive = TractionControlActive = PitLimiter = HasFastData = InPitStall = PitServiceActive = false;
-        RepairNeeded = OptionalRepairNeeded = false;
+        RepairNeeded = OptionalRepairNeeded = LapInvalid = false;
         Gear = 0;
         Throttle = Brake = ClutchPedal = Handbrake = Steering = SteeringLock = Rpm = Speed = float.NaN;
+        ForwardSpeed = SideSpeed = SteeringTorque = OptimalTyreTemp = float.NaN;
         YawRate = LatAccel = LongAccel = VertAccel = Pitch = Roll = Heading = CurrentLapTime = DeltaToBest = float.NaN;
         FuelLitres = FuelFraction = FuelUseKgPerHour = EnergyFraction = BatteryFraction = float.NaN;
         FrontHeaveDeflection = RearHeaveDeflection = PitFuelRequest = RepairSeconds = OptionalRepairSeconds = TowSeconds = float.NaN;
         Incidents = TeamIncidents = PitTyreRequest = FastRepairsLeft = -1;
-        IncidentCause = IncidentCause.Unknown;
         Beside = SideBySide.Unknown;
         StallStatus = PitStallStatus.None;
         PitRequest = PitService.None;
         foreach (var values in (ReadOnlySpan<float[]>)[Controls, CarcassTemp, SurfaceTemp, TyreWear, TyrePressure, TyreDistance,
-                     BrakeTemp, BrakePressure, RideHeight, ShockDeflection, ShockVelocity, FastVertAccel, FastShockVelocity])
+                     BrakeTemp, BrakePressure, RideHeight, ShockDeflection, ShockVelocity, SuspensionForce, FastVertAccel, FastShockVelocity])
             Array.Fill(values, float.NaN);
+        Array.Fill(Ground, GroundKind.Unknown);
     }
 }
 

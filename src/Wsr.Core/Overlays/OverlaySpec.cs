@@ -1,0 +1,41 @@
+using Wsr.Core.Drawing;
+
+namespace Wsr.Core.Overlays;
+
+/// <summary>A column of a table overlay.</summary>
+/// <param name="Id">Never changes: settings files use it.</param>
+/// <param name="Header">Short label in capitals, at most five letters.</param>
+/// <param name="Title">Full name for the settings screen.</param>
+/// <param name="Digits">Width measured in digits of the value font, so it fits every text size.</param>
+public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right);
+
+/// <summary>A setting of an overlay. The settings screen builds the right control from it.</summary>
+public abstract record OptionSpec(string Id, string Title, string Help);
+
+public sealed record SwitchOption(string Id, string Title, string Help, bool Default) : OptionSpec(Id, Title, Help);
+
+public sealed record NumberOption(string Id, string Title, string Help, float Default, float Min, float Max, float Step, string Unit = "") : OptionSpec(Id, Title, Help);
+
+public sealed record ChoiceOption(string Id, string Title, string Help, string Default, IReadOnlyList<(string Value, string Title)> Choices) : OptionSpec(Id, Title, Help);
+
+/// <summary>A list the driver can reorder, for example which alert wins. Stored as ids separated by commas.</summary>
+public sealed record OrderOption(string Id, string Title, string Help, IReadOnlyList<(string Value, string Title)> Items) : OptionSpec(Id, Title, Help);
+
+/// <summary>Everything about an overlay that never changes while the app runs.</summary>
+public sealed record OverlaySpec
+{
+    /// <summary>Never changes: settings files and commands use it.</summary>
+    public required string Id { get; init; }
+    public required string Title { get; init; }
+    /// <summary>The question it answers, one short sentence for the settings screen.</summary>
+    public required string Purpose { get; init; }
+    /// <summary>Most repaints per second: 30, 15, 10, 5, 2 or 1, so that all overlays share one clock.</summary>
+    public required int Rate { get; init; }
+    public bool OnByDefault { get; init; }
+    /// <summary>Drawn over the game picture without a panel. The driver can choose a solid panel instead.</summary>
+    public bool SeeThrough { get; init; }
+    /// <summary>Keeps still while the driver brakes or turns hard.</summary>
+    public bool HoldsWhenBusy { get; init; } = true;
+    public IReadOnlyList<ColumnSpec> Columns { get; init; } = [];
+    public IReadOnlyList<OptionSpec> Options { get; init; } = [];
+}

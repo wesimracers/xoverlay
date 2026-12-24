@@ -55,6 +55,9 @@ public enum SideBySide : byte { Unknown, Clear, Left, Right, Both, TwoLeft, TwoR
 /// <summary>What caused an incident, when the game says so.</summary>
 public enum IncidentCause : byte { Unknown, LossOfControl, OffTrack, WallContact, CarContact }
 
+/// <summary>What a wheel runs on.</summary>
+public enum GroundKind : byte { Unknown, Road, Kerb, Paint, Grass, Gravel, Other }
+
 public enum Wheel : byte { LeftFront, RightFront, LeftRear, RightRear }
 
 /// <summary>Services requested for the next pit stop.</summary>
