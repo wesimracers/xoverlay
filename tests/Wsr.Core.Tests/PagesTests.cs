@@ -94,6 +94,18 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void A_wheel_button_for_a_deleted_layout_does_not_switch_off_the_automatic_choice()
+    {
+        var app = App(app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night", When = { Game = Sim.IRacing } }));
+        app.Settings.FixedLayout = "Gone";
+        Assert.Equal("Night", app.Settings.LayoutFor(Sim.IRacing, SessionKind.Race, "", "")?.Name);
+        Assert.False(Open("Overlays", app).Shows("was switched on by hand"));
+        app.Settings.FixedLayout = "Night";
+        Assert.Equal("Night", app.Settings.LayoutFor(Sim.RFactor2, SessionKind.Race, "", "")?.Name);
+        Assert.True(Open("Overlays", app).Shows("Night was switched on by hand"));
+    }
+
+    [Fact]
     public void Settings_that_cannot_be_saved_are_told_and_saved_as_soon_as_it_works()
     {
         var folder = Directory.CreateTempSubdirectory("wsr-store").FullName;
@@ -572,6 +584,8 @@ public sealed class PagesTests
         Assert.True(app.Secrets.ContainsKey("xai"));
         stage.Click("Remove");
         Assert.Empty(app.Secrets);
+        app.Secrets["xai"] = "x";
+        Assert.False(stage.Send(default).Shows("Remove"));
     }
 
     [Fact]

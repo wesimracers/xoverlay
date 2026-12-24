@@ -210,6 +210,8 @@ internal sealed class OverlayHost : IDisposable
     {
         var theme = item.Style.Theme;
         list.Stroke(new Box(0, 0, list.Width, list.Height), theme.Caution, 2);
+        // Lower than its own name, as the RPM bar: half a name says less than none.
+        if (list.Height < item.Style.HeaderHeight) return;
         var width = (int)item.Style.Label.Measure(item.Overlay.Spec.Title) + (2 * item.Style.Unit);
         var tag = new Box(0, 0, Math.Min(width, list.Width), item.Style.HeaderHeight);
         list.Fill(tag, theme.Caution);
