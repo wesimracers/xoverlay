@@ -135,23 +135,19 @@ pt-PT any  Ele vai uma volta à tua frente. Não é luta tua.
 es-ES any  Te lleva una vuelta. No es tu pelea.
 es-419 any  Te lleva una vuelta. No es tu pelea.
 
-[race.yours] 3 fight.place
-en    calm  This one is for {fight.place}. | This one is for {fight.place}. Your best place is {fight.where}.
-en    warm  This one counts, it's for {fight.place}. | This one counts, it's for {fight.place}. Make it count {fight.where}.
-en    tough This is for {fight.place}. Fight. | This is for {fight.place}. Go for it {fight.where}.
-pt-BR calm  Essa vale {fight.place}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
-pt-BR warm  Essa conta, vale {fight.place}. | Essa conta, vale {fight.place}. Aproveita {fight.where}.
-pt-BR tough Essa vale {fight.place}. Briga. | Essa vale {fight.place}. Ataca {fight.where}.
-pt-PT calm  Esta vale {fight.place}. | Esta vale {fight.place}. O teu ponto forte é {fight.where}.
-pt-PT warm  Esta conta, vale {fight.place}. | Esta conta, vale {fight.place}. Aproveita {fight.where}.
-pt-PT tough Esta vale {fight.place}. Luta. | Esta vale {fight.place}. Ataca {fight.where}.
-es    calm  Esta vale {fight.place}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
-es    warm  Esta cuenta, vale {fight.place}. | Esta cuenta, vale {fight.place}. Aprovecha {fight.where}.
-es    tough Esta vale {fight.place}. Pelea. | Esta vale {fight.place}. Ataca {fight.where}.
-en    any  This fight is for {fight.place}.
-pt-BR any  Essa briga vale {fight.place}.
-pt-PT any  Esta luta vale {fight.place}.
-es    any  Esta pelea vale {fight.place}.
+[race.yours] 3 fight.place fight.where
+en    calm  You are strongest {fight.where}. | This one is for {fight.place}. You are strongest {fight.where}.
+en    warm  You're strongest {fight.where}. Use it. | This one counts, it's for {fight.place}. You're strongest {fight.where}, use it.
+en    tough You're strongest {fight.where}. Go for it there. | This is for {fight.place}. You're strongest {fight.where}. Go for it there.
+pt-BR calm  O seu ponto forte é {fight.where}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
+pt-BR warm  O seu ponto forte é {fight.where}. Aproveita. | Essa conta, vale {fight.place}. O seu ponto forte é {fight.where}, aproveita.
+pt-BR tough O seu ponto forte é {fight.where}. Ataca ali. | Essa vale {fight.place}. O seu ponto forte é {fight.where}. Ataca ali.
+pt-PT calm  O teu ponto forte é {fight.where}. | Esta vale {fight.place}. O teu ponto forte é {fight.where}.
+pt-PT warm  O teu ponto forte é {fight.where}. Aproveita. | Esta conta, vale {fight.place}. O teu ponto forte é {fight.where}, aproveita.
+pt-PT tough O teu ponto forte é {fight.where}. Ataca aí. | Esta vale {fight.place}. O teu ponto forte é {fight.where}. Ataca aí.
+es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
+es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
+es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
 [race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
@@ -349,10 +345,10 @@ es    any  Deja pasar a los más rápidos {cheap.where}. | Deja pasar a los más
 
 [grip.low] 2
 ? grip.from_where grip.to_where
-en    any  Low grip from {grip.from_where} to {grip.to_where}.
-pt-BR any  Pouca aderência da {grip.from_where} até a {grip.to_where}.
-pt-PT any  Pouca aderência da {grip.from_where} até à {grip.to_where}.
-es    any  Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
+en    any  Low grip from {grip.from_where}. | Low grip from {grip.from_where} to {grip.to_where}.
+pt-BR any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até a {grip.to_where}.
+pt-PT any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até à {grip.to_where}.
+es    any  Poco agarre desde la {grip.from_where}. | Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
 ? grip.where
 en    any  Low grip {grip.where}.
 pt    any  Pouca aderência {grip.where}.
