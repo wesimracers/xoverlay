@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games; echo "script ended with $?"; out/app/wesimracers.exe --check out/check; echo "check ended with $?"; rm -rf out/app; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | tail -8; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --filter "FullyQualifiedName~Target|FullyQualifiedName~CueCaller|FullyQualifiedName~SmallPages|FullyQualifiedName~WebPages" 2>&1 | tail -8
+export WSR_EVENINGS=250
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Whatever_a_driver' 2>&1 | grep -v '^\s*at \|^$\|xUnit.net' | cut -c1-500

@@ -105,7 +105,6 @@ me = voce | encontraste | perdeste | ganhaste | subiste | caiste | saiste | seu 
 he = ele | dele | nele
 # Verbs that show, without a name or "you" beside them, that another car does it.
 his-verb = esta | vem | perde | ganha | tira | abre | foge | anda
-the-target = referencia | alvo
 him = ele | dele | nele | eles | o cara | esse carro | aquele carro | esse ai | da frente | o da frente | carro da frente | o carro da frente | carro a frente | o de tras | de tras | carro de tras | o carro de tras | carro atras | quem vem atras | quem esta na frente
   | quem esta atras | quem vai na frente | rival~ | o proximo | proximo | o seguinte | seguinte | proximo carro | lider | o primeiro | carros da frente | carros de tras | adversario~ | concorrente~
 feminine-place = curva | reta | chicane | descida | subida | juncao | ferradura | parabolica | ponte | entrada | saida | freada | travagem | rampa | varzea | parabolika | variante | source
@@ -297,7 +296,7 @@ place-article = na no nos em a | a o os - - | da do dos de de | pela pelo pelos 
 place-bare = após | para | entre | desde | sobre | curva é
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = box | windows | plano | safety | hypercar | drs | deus | brasil | portugal
+capital = races | box | windows | plano | safety | hypercar | drs | deus | brasil | portugal
 after-name = é | esta | vem | parou | tem | foi | fez | ganhou | perdeu | entrou | saiu | passou | lidera | vai | ficou | acabou | anda | parece | precisa | chegou | subiu | caiu | esteve
 common = trafego | todos | todo | toda | todas | alguem | tempo | estrategia | equilibrio | aderencia | tracao | acerto | motor | freios | travoes | corrida | classe | radio | plano | final | largada | arranque | sessao | posicao | tempos | problema | pergunta | resposta | motivo | razao | algo | condicoes
   | temperatura | temperaturas | consumo | nivel | numero | numeros | dados | jogo | chamada | entendido | copiado | desculpa | cuidado | boa | otimo | mandou | mantem | bem | calma | paciencia | foco | alvo | saida | entrada | curva | reta | tracado | trajetoria | dano | danos | setor | rival
@@ -306,9 +305,33 @@ common = trafego | todos | todo | toda | todas | alguem | tempo | estrategia | e
 
 # What the driver hears for our own words in the facts: Brazil / Portugal.
 say = tyre dry=slicks | tyre wet=pneus de chuva | tyre soft=macios | tyre medium=médios | tyre hard=duros | tyre keep=os mesmos pneus | tyre new=pneus novos | dry=seca | mostly dry=quase seca | very lightly wet=levemente úmida / ligeiramente húmida | lightly wet=um pouco molhada | moderately wet=molhada | very wet=muito molhada
-  | extremely wet=encharcada | lf=dianteiro esquerdo | rf=dianteiro direito | lr=traseiro esquerdo | rr=traseiro direito | braking=na freada / na travagem | middle=no meio da curva | exit=na saída | drive through=drive-through | stop and go=stop and go
+  | extremely wet=encharcada | lf=dianteiro esquerdo | rf=dianteiro direito | lr=traseiro esquerdo | rr=traseiro direito | braking=na freada / na travagem | middle=no meio da curva | exit=na retomada / na saída | drive through=drive-through | stop and go=stop and go
   | time=punição de tempo / penalização de tempo | pit speeding=por excesso de velocidade nos boxes / por excesso de velocidade nas boxes | track limits=por limites de pista | contact=por contato / por contacto | jump start=por queimar a largada / por falsa partida
   | too much energy=por gasto excessivo de energia | left=esquerda | right=direita | incident points=por pontos de incidente | black flag=bandeira preta
+  | entry=na entrada | kerbs=nas zebras / nos corretores | straight=na reta | understeer=saída de frente / subviragem | oversteer=saída de traseira / sobreviragem | snappy=traseira arisca / traseira nervosa | slow to react=reações lentas
+  | unstable braking=um carro inquieto na freada / um carro inquieto na travagem | locks front=dianteiras travando / rodas da frente a bloquear | locks rear=traseiras travando / rodas de trás a bloquear | no traction=falta de tração
+  | bottoms=um carro raspando no chão / um carro a raspar no chão | bouncy=um carro que pula / um carro que salta
+title = good=O que foi bom | time=Onde está o tempo | trouble=O que deu errado / O que correu mal | next=Pra próxima vez / Para a próxima vez | learned=O que aprendemos sobre carro e pista | race=Corrida | practice=Treino | testing=Teste | qualifying=Classificação / Qualificação | warmup=Warm-up
+
+# The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
+# name goes. What is missing here is never said, the list on the card has it.
+setting = rear-wing=a asa traseira | front-wing=a asa dianteira | rear-flap=o flap da asa traseira | dive-planes=os canards | wing-gurney=o gurney da asa | deck-gurney=o gurney da tampa | downforce-trim=o pacote aerodinâmico
+  | front-ride-height=a altura dianteira | rear-ride-height=a altura traseira | front-pushrod=o pushrod dianteiro | rear-pushrod=o pushrod traseiro | front-heave-spring=a terceira mola dianteira | rear-heave-spring=a terceira mola traseira
+  | front-heave-perch=o assento da terceira mola dianteira | rear-heave-perch=o assento da terceira mola traseira | front-roll-spring=a mola de rolagem dianteira | front-bar=a barra dianteira | rear-bar=a barra traseira
+  | front-bar-size=o diâmetro da barra dianteira | rear-bar-size=o diâmetro da barra traseira | diff-preload=a pré-carga do diferencial | front-diff-preload=a pré-carga do diferencial dianteiro | diff-ramps=as rampas do diferencial
+  | diff-coast=o diferencial na desaceleração | diff-drive=o diferencial na aceleração | diff-plates=os discos do diferencial | front-spring=as molas dianteiras | rear-spring=as molas traseiras | front-perch=o assento das molas dianteiras
+  | rear-perch=o assento das molas traseiras | front-torsion-bar=as barras de torção dianteiras | rear-torsion-bar=as barras de torção traseiras | front-torsion-turns=as voltas das barras de torção dianteiras
+  | rear-torsion-turns=as voltas das barras de torção traseiras | front-bump-gap=a folga do batente dianteiro | rear-bump-gap=a folga do batente traseiro | front-packer=os calços dianteiros | rear-packer=os calços traseiros
+  | front-slow-bump=a compressão lenta dianteira | rear-slow-bump=a compressão lenta traseira | front-fast-bump=a compressão rápida dianteira | rear-fast-bump=a compressão rápida traseira | front-slow-rebound=o retorno lento dianteiro
+  | rear-slow-rebound=o retorno lento traseiro | front-fast-rebound=o retorno rápido dianteiro | rear-fast-rebound=o retorno rápido traseiro | front-slow-damping=o amortecimento lento dianteiro | rear-slow-damping=o amortecimento lento traseiro
+  | front-fast-damping=o amortecimento rápido dianteiro | rear-fast-damping=o amortecimento rápido traseiro | front-camber=a cambagem dianteira / o camber dianteiro | rear-camber=a cambagem traseira / o camber traseiro
+  | front-toe=a convergência dianteira | rear-toe=a convergência traseira | caster=o cáster / o caster | brake-bias=o balanço de freio / a repartição de travagem | brake-bias-target=o alvo do balanço de freio / o alvo da repartição de travagem
+  | brake-bias-migration=a migração de freio / a migração de travagem | brake-pressure=a força do freio / a força do travão | brake-pads=as pastilhas de freio / as pastilhas de travão | front-brake-duct=os dutos de freio dianteiros / as condutas de travão dianteiras
+  | rear-brake-duct=os dutos de freio traseiros / as condutas de travão traseiras | traction-control=o controle de tração / o controlo de tração | traction-control-gain=o ganho do controle de tração / o ganho do controlo de tração
+  | traction-control-slip=o escorregamento do controle de tração / o escorregamento do controlo de tração | abs=o ABS | throttle-shape=o mapa do acelerador | engine-map=o mapa do motor | engine-braking=o freio motor / o travão-motor
+  | steering-lock=o ângulo do volante | track-bar=a barra Panhard | fuel=o combustível | tyres=os pneus
+way = raise=aumentar _ | lower=diminuir _ | stiffen=endurecer _ | soften=amolecer _ | increase=aumentar _ | reduce=diminuir _ | forward=levar _ mais pra frente / levar _ mais para a frente | rearward=levar _ mais pra trás / levar _ mais para trás
+  | up=subir _ | down=baixar _ | front-toe toe-in=fechar um pouco a convergência dianteira | front-toe toe-out=abrir um pouco a convergência dianteira | rear-toe toe-in=fechar um pouco a convergência traseira | rear-toe toe-out=abrir um pouco a convergência traseira | rear-wing raise=colocar mais asa atrás / pôr mais asa atrás | rear-wing lower=tirar um pouco de asa atrás | front-wing raise=colocar mais asa na frente / pôr mais asa à frente | front-wing lower=tirar um pouco de asa na frente / tirar um pouco de asa à frente
 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
@@ -348,9 +371,6 @@ hear.again = repete | repete isso | de novo | fala de novo | o que voce disse | 
 hear.happened = o que é que se passou | o que se passou | tomei punicao | por que eu tomei punicao | porque eu tomei punicao | por que tomei punicao | porque tomei punicao | o que foi isso | o que foi aquilo | o que aconteceu | o que houve | que punicao é essa | por que a punicao | por que essa punicao | punicao por que | porque a penalizacao | que penalizacao é essa | que bandeira é essa | o que eu fiz | o que fiz
 hear.missed = o que eu perdi | o que perdi | perdi alguma coisa | o que mudou | alguma novidade | novidades | que novidades ha
 hear.drink = beber | posso beber | der para beber | puder beber | tomar agua
-hear.losing = onde estou perdendo | onde eu estou perdendo | onde estamos perdendo | onde estou a perder | onde é que estou a perder | onde estamos a perder | onde estou lento | onde eu estou lento | onde estou mais lento | onde eu estou mais lento | onde sou mais lento | onde eu sou mais lento | perdendo tempo | perco tempo | perder tempo | a perder tempo | perdendo mais tempo | perco mais tempo | a perder mais tempo | perco | perdendo | perder | a perder | tempo perdido | fazendo de errado | a fazer mal
-hear.target = alvo | volta alvo | referencia | a referencia | volta de referencia | a volta de referencia | compara | compare | comparar | comparado | comparando | compara me | em relacao | contra
-hear.takes = faz | fazer | freia | freiar | freando | freio | trava | travar | travo | usa | usar | marcha | que marcha | em que marcha | mudanca | que mudanca | em que mudanca | contorna | aborda | pega
 hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | cala te | me deixa pilotar | deixa me conduzir | agora nao | cala | sossego | deixa eu dirigir | deixa eu pilotar
 hear.talk = ja podes falar | podes falar outra vez | pode falar outra vez | pode falar de novo | pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta falando | pode voltar falando | fala ai | me mantem informado | mantem me informado | podes voltar falando
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas ouvindo | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi
@@ -364,10 +384,78 @@ hear.that = isso | isto | aviso | avisos | lembrete | lembretes | aquilo | essa 
 hear.me = eu | me | mim | meu | minha | meus | minhas | nos | gente | nosso | nossa | te
 hear.he = ele | dele | o cara | eles
 hear.final = na ultima volta | ultima volta comecar | a ultima volta | for a ultima volta | chegar a ultima volta | volta final
-hear.filler = como é que | bocadinho | vem | vindo | algum | alguma | menor | maior | daqui | bocado | pouco | curva | por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
+hear.filler = bocadinho | vem | vindo | algum | alguma | menor | maior | daqui | bocado | pouco | curva | por | durante | o | a | os | as | um | uma | é | esta | estao | estou | como | qual | que | quais | foi | era | quanto | quanta | quantas | quantos | ao | por favor | cara | ei | entao | pode | podes | voce | tu | tenho | temos | tem | para | de | da | do | das | dos | na | no | em | com | agora | atual | engenheiro | e | ai | la | ha | sobre | mano | ainda | vai | vou
   | mais | menos | abaixo | acima | passar | for | estiver | ficar | cair | baixar | tiver | entrar | parar | comecar | chegar | subir | diminuir | aumentar | situacao | estado | nivel | aos | ao | as | pela | pelo | meu carro | carro | o carro | so | aqui | hoje | ver | saber | sabe | quero | preciso | bem
   | tudo | estamos | sao | ser | da corrida | corrida | estas | restantes | nosso | tempo | disso | nisso | onde
 hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | pego | porque | acelero | poupo | rapido | mais rapido
+
+# ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
+# hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
+garage.yes = sim | claro | pode ser | vamos | bora | vamos nessa | vamos la | ok | beleza | fechado | combinado | por mim | manda ver | pode | certo | perfeito | boa | esta bem | esta certo | com-certeza | quero | faz isso | faca isso | vamos a isso | é isso | bora la | pode mandar | va la | com-toda-certeza
+garage.no = nao | agora nao | hoje nao | ^ mais tarde $ | ^ depois $ | deixa | deixa para la | nao quero | nem pensar | fica para depois | outra hora | nao obrigado | melhor nao | agora nao quero
+garage.better = melhor | melhorou | melhorando | melhores | mais facil | gostei | bem melhor | muito melhor | ficou bom | ficou boa | mais facil de guiar
+garage.same = igual | a mesma coisa | mesma coisa | o mesmo | sem diferenca | nao mudou nada | nao mudou | nenhuma diferenca | nao senti diferenca | nao senti * diferenca | nao sinto * diferenca | tudo igual | na mesma | iguais
+garage.worse = pior | piorou | nao gostei | horrivel | pessimo | mais dificil | ruim | piorando | mais dificil de guiar
+garage.unsure = nao sei | nao sei dizer | nao tenho certeza | dificil dizer | dificil de dizer | sei la | nem um nem outro | nem uma nem outra | nenhum dos dois | nenhuma das duas | os dois | as duas | nao faco ideia | tanto faz | nao consigo dizer | outra coisa | nao da para dizer
+garage.nothing = nada | esta bom | carro esta bom | esta tudo bem | esta tudo certo | tudo certo | tudo bem | nada de especial | nada demais | nada de mais | sem queixas | sem reclamacoes | estou satisfeito | carro esta otimo | esta otimo | esta equilibrado | bem equilibrado
+garage.understeer = sai de frente | saindo de frente | saida de frente | sair de frente | sa~ de frente | subesterc~ | subvira~ | nao vira | nao quer virar | nao esta virando | espalha~ | frente escorrega~ | escorrega~ de frente
+  | foge de frente | fugindo de frente | frente fugindo | frente escapa~ | escapa~ de frente | frente foge | frente nao segura | falta frente | sem frente | frente sai~ | frente saindo | frente vai embora | frente indo embora
+  | nao aponta | abre a trajetoria | abre demais | frente desliza~ | desliza~ de frente | frente nao agarra | frente nao morde | falta de frente | nao tem frente | frente esta fugindo | perde a frente | carro empurra
+  | carro * empurrando | empurra de frente
+garage.oversteer = sai de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
+  | traseira foge | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
+  | sai a traseira | sai atras | saindo atras | rabeia~ | rabeando | traseira desgarra~ | desgarra~ de traseira | traseira desliza~ | desliza~ de traseira | roda facil | gira demais | roda demais | sai de tras | escorrega~ de tras
+  | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida
+garage.front = frente | dianteira | dianteiro | bico
+garage.rear = traseira | traseiro | atras | tras | rabo
+garage.snappy = arisco | arisca | imprevisivel | tranco | brusco | brusca | traicoeiro | traicoeira | carro * nervoso | carro * nervosa | traseira * nervosa | frente * nervosa | nervoso demais | escapa~ de repente
+  | foge de repente | solta de repente | de repente escapa~ | de repente foge | de repente solta | de repente a traseira | sem aviso | nervoso na | nervoso no | nervosa na | nervosa no | nervoso ao | nervosa ao
+garage.slow = preguicoso | preguicosa | demora a responder | demora para responder | demora a reagir | demora para reagir | demora a virar | demora para virar | lento para virar | lento a virar | carro * pesado
+garage.unstable = instavel | mexe~ * frea~ | mexe~ * trava~ | rabeia * frea~ | rabeia * trava~ | danca~ * frea~ | danca~ * trava~ | balanca~ * frea~ | balanca~ * trava~ | instabilidade
+garage.locks-front = trava~ a dianteira | trava~ a frente | trava~ as da frente | trava~ as rodas da frente | trava~ a roda da frente | bloque~ a frente | bloque~ a dianteira | bloque~ as da frente | bloque~ as rodas da frente | roda da frente trava~ | dianteira trava~ | frente trava~ | frente bloque~ | trava~ na frente | bloque~ na frente | bloque~ a frente
+garage.locks-rear = trava~ a traseira | trava~ atras | trava~ as de tras | trava~ as rodas de tras | bloque~ a traseira | bloque~ atras | bloque~ as de tras | bloque~ as rodas de tras | traseira trava~ | traseira bloque~
+garage.traction = nao traciona | sem tracao | falta tracao | patina~ | destraciona~ | pouca tracao | nao tem tracao | falta de tracao | perde tracao | perdendo tracao
+garage.bottoms = raspa~ | bate embaixo | bate em baixo | bate no chao | batendo no chao | toca no chao | encosta no chao | bate por baixo
+garage.bouncy = quica~ | bouncing | carro * pula~ | pulando | pula na | pula nas | carro * salta~ | saltando | salta na | salta nas
+garage.braking = frea~ | freio~ | quando eu freio | travage~ | trava~ | brecada
+garage.entry = entrada | entradas | na entrada | ao virar | quando viro | quando eu viro | quando solto o pe | quando eu solto o pe | tirando o pe | quando tiro o pe | quando eu tiro o pe | quando eu entro | ao tirar o pe | insercao | ao entrar | quando entro | entrando na curva | sem acelerador
+garage.middle = meio | no meio | meio da curva | apice | tangencia | contorno | vertice | a meio
+garage.exit = saida | saidas | na saida | acelerando | quando acelero | quando eu acelero | ao acelerar | saindo da curva | no acelerador | retomada | quando dou acelerador | quando volto a acelerar | aceleracao
+garage.straight = reta | retas | em linha reta | pista aberta | rodas retas | volante reto | volante direito | asfalto
+garage.kerbs = zebra | zebras | corretor | corretores | lancil | lancis
+garage.everywhere = todo lugar | todo o lado | todas as curvas | em todas | sempre | tempo todo | toda curva | em geral | no geral
+garage.before = antes | antes de acelerar | o primeiro | a primeira | primeiro | primeira
+garage.after = depois | depois de acelerar | o segundo | a segunda | segundo | segunda
+garage.quick = rapido | rapida | rapidos | rapidas | rapidinho | direcao | varias | mais mudancas | curto | curtos
+garage.thorough = completo | completa | com calma | provar | prova | uma so | so uma | a serio | bem feito | bem feita | a fundo | uma unica | um so
+garage.keep = mantem | mantenho | mantemos | manter | deixa assim | fica assim | fica com isso | fica com ele | fica com ela | fica com essa | fica com esse | ficamos com | fico com | eu ficava com | deixa como esta | deixa ficar | deixa ele assim
+garage.repeat = mais uma vez | de novo | outra vez | repete | repetir | repetimos | mais uma
+garage.back = volta | volta atras | volta para o primeiro | volta ao primeiro | desfaz | desfazer | tira isso | tira | como era | como estava | primeiro acerto | primeira afinacao | voltamos | voltar | volta como era | volta para o anterior | volta ao anterior | volta a anterior | o anterior | a anterior
+garage.test = test~ * acerto | test~ * carro | test~ * afinacao | test~ * setup | trabalhar no acerto | trabalhar no carro | trabalhar no setup | trabalhar na afinacao | mexer no carro | mexer no acerto | mexer no setup | mexer na afinacao | mudar o acerto | mudar o setup | mudar a afinacao | vamos testar | quero testar
+  | comecar um teste | fazer um teste | fazer testes | o que eu mudo | o que mudo | o que posso mudar | o que a gente muda | o que mudamos | o que voce mudaria | o que mudavas | ajuda com o acerto | ajuda com o setup | ajuda com a afinacao | melhorar o carro | melhorar o acerto | melhorar a afinacao | acertar o carro | afinar o carro
+  | fazer um plano | plano de teste~ | da para arrumar isso | da para resolver isso | da para melhorar isso | testar alguma coisa | o que da para mudar | testes
+garage.compare = compar~ * acertos | compar~ * setups | compar~ * afinacoes | qual acerto | qual setup | qual afinacao | qual acerto é melhor | qual setup é melhor | qual afinacao é melhor | qual acerto é o melhor | qual setup é o melhor | qual afinacao é a melhor | qual dos meus | qual das minhas | melhor acerto | melhor setup | melhor afinacao | que afinacao
+garage.stop = para * teste~ | parar * teste~ | acab~ * teste~ | cancel~ * teste~ | chega de testar | chega de teste~ | encerra~ * teste~ | termin~ * teste~ | fim do teste | parar de testar | acab~ de testar
+garage.done = pronto | feito | esta no carro | ja mudei | mudei | ja esta | ja esta no carro | esta feito | ja fiz | coloquei | ja coloquei | ja pus | tudo pronto | carregado | carreguei
+garage.enough = chega | é suficiente | ja chega | estou entrando | vou entrar | chega de voltas | basta | suficiente
+garage.skip = pula esse | pula essa | pular | pula | deixa esse de fora | deixa essa de fora | esse nao | essa nao | o proximo | a proxima | salta esta | salta esse | saltar | passa a frente
+garage.next = e agora | o que eu faco | o que faco | qual é o proximo | o que vem agora | como esta o teste | como vai o teste | o que era para mudar | qual era a mudanca | lista de novo | lista outra vez | onde estamos no teste | qual é o plano | e a seguir | o que é que faco | o que tenho que mudar | o que tenho de mudar
+garage.helped = ajudou | isso ajudou | adiantou | isso adiantou | melhorou alguma coisa | fez diferenca | fez alguma diferenca | esse clique ajudou | serviu de alguma coisa | valeu a pena | esta melhor agora
+garage.own = meu | minha | proprio | propria | eu que fiz | fui eu que fiz | eu fiz | fui eu | eu mesmo | feito por mim
+garage.bought = comprado | comprada | comprei | paguei | loja | assinatura | subscricao | treinador
+garage.default = padrao | do jogo | de fabrica | baseline | default | de origem | veio com o jogo
+garage.race = como foi a minha corrida | como foi minha corrida | como foi a corrida | como eu fui | como fui | como me sai | como é que fui | como correu a corrida | como correu | o que achou da minha corrida | o que achaste da minha corrida | minha corrida
+garage.manual = manual
+garage.try = tentar | testar | experimentar | tento | experimento | e se eu | vamos tentar | vamos experimentar | quero tentar | tenta | e se eu usar | e se eu frear | e se eu travar
+garage.later = mais tarde | mais fundo | mais dentro | depois
+garage.earlier = mais cedo | antes
+garage.question = por que | porque | como | qual | quais | quanto | onde | quem | sera | deveria | devo | explica | e se | o que é | o que
+garage.not = nao | nem | sem | nunca | menos | parou | deixou | acabou | mais nada
+garage.little = um pouco | pouco | um pouquinho | pouquinho | ligeiramente | levemente | um bocado | um bocadinho | bocadinho
+garage.much = muito | muita | demais | bastante | totalmente | completamente | demasiado | pra caramba | para caramba
+garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na | nos | nas | em | e | é | que | com | para | por | ao | eu | ele | ela | voce | tu | a gente | me | se | carro | curva | curvas | acerto | setup | afinacao | esta | estou | sao | foi | era | tem | tenho | ter | vai | vou | so | mais | ainda | ja | la | ai | aqui | ali
+  | isso | esse | essa | este | esta | bem | bom | boa | acho | ne | entao | mas | tipo | assim | uns | umas | cerca | mais ou menos | minuto | minutos | hora | horas | quando | principalmente | quase | lenta | lentas | rapida | rapidas | media | medias | todo | toda | tudo | lado | parte | gostaria | queria | fazer | dar | da | faz | fica | ficou | sinto | senti
+  | parece | incomoda | problema | maior | principal | curva a curva | cotovelo | gancho | chicane | favor | obrigado | cara | voltas | volta | hoje | tempo | direita | esquerda | muito obrigado | copiado | entendido | nele | nela | pelo | pela | lhe | te | ta
 
 # Racing words a recogniser should expect. Brazil / Portugal.
 racing-words = box | nos boxes/nas boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | pneu de chuva | intermediário/intermédio | volta de saída | delta | gap | degradação | desgaste | subesterço/subviragem | sobresterço/sobreviragem | sai de frente/foge de frente

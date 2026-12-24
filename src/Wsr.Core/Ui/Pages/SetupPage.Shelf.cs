@@ -97,7 +97,7 @@ public sealed partial class SetupPage
         using var card = ui.Card("Kept after a drive");
         var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
             $"They hold the ride heights and pressures that iRacing shows nowhere else.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Count(settings.KeepTelemetryDays, "day")}." : "")}");
-        changed |= ui.Toggle("The numbers of every session", ref settings.Summaries, "After more than ten laps, by track and car in a folder of their own.");
+        changed |= ui.Toggle("A summary of every session", ref settings.Summaries, "After more than ten laps: a page of text beside its numbers, by track and car in a folder of their own. When your engineer has an AI, it writes the text.");
         if (changed) app.Save();
     }
 

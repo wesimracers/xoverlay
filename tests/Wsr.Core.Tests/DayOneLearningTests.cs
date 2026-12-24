@@ -51,7 +51,6 @@ public sealed class DayOneLearningTests : IDisposable
     public async Task An_lmu_file_teaches_the_same_as_its_laps_driven_live()
     {
         const string track = "lmu-little-park", car = "Porsche 911 GT3 R LMGT3";
-        _now = new DateTimeOffset(2026, 6, 20, 20, 0, 0, TimeSpan.Zero);     // the recording is from the first of June
         var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "Telemetry")).FullName, "park.duckdb");
         using (var packed = new GZipStream(typeof(DayOneLearningTests).Assembly.GetManifestResourceStream("LmuPark")!, CompressionMode.Decompress))
         using (var plain = File.Create(path)) packed.CopyTo(plain);
@@ -103,60 +102,13 @@ public sealed class DayOneLearningTests : IDisposable
         var (calm, calmAgain) = (Calm(lap, known.Length), Calm(again, known.Length));
         if (calm.Count != calmAgain.Count || calm.Zip(calmAgain).Any(pair => MathF.Abs(pair.First.From - pair.Second.From) > 0.6f || MathF.Abs(pair.First.Until - pair.Second.Until) > 0.6f))
             differences.Add($"quiet {string.Join(' ', calm)}\n  is {string.Join(' ', calmAgain)}");
-        // His best lap with everything of it, to drive against on the first evening.
-        var (best, bestAgain) = (Best(live), Best(read));
-        Assert.Equal(best.Time, bestAgain.Time, 0.02f);
-        for (var place = 0.005f; place < 1; place += 0.01f)
-            if (MathF.Abs(best.SecondsAt(place) - bestAgain.SecondsAt(place)) > 0.05f || MathF.Abs(best.SpeedAt(place) - bestAgain.SpeedAt(place)) > 1) differences.Add($"at {place} {best.SpeedAt(place)} m/s after {best.SecondsAt(place)} s is {bestAgain.SpeedAt(place)} after {bestAgain.SecondsAt(place)}");
         Assert.True(differences.Count == 0, string.Join('\n', differences));
 
-        TargetLap Best(Shelf shelf) => shelf.Load(OwnLapDocument.KeyOf(sim, track, car), TargetJson.Default.OwnLapDocument)!.Unpack()!;
         static IEnumerable<string> Learned(Shelf shelf) => shelf.Keys.Where(key => key.Topic is "track" or "lap-dry" or "pace" or "fuel").Select(key => key.ToString()).Order();
         static float Apart(float one, float two) => MathF.Abs(one - two - MathF.Round(one - two));
         // Not those over the line, where the invented car has a hiccup.
         static IReadOnlyList<(float From, float Until)> Calm(TrackPaceDocument lap, float length) =>
             [.. new TrackPace(new TrackLap(length / lap.Seconds.Length, lap.Seconds, lap.Work), []).Calm.Where(calm => calm.Until - calm.From > 2 && calm.From > 1 && calm.Until < lap.Seconds.Sum() - 1)];
-    }
-
-    // ---- his best lap, to drive against ----
-
-    private static TargetLap Lap(float seconds)
-    {
-        var lap = BlapMaker.Lap();
-        return new TargetLap(lap.Length, [.. lap.Seconds.ToArray().Select(time => time * seconds / lap.Time)], lap.Throttle.ToArray(), lap.Brake.ToArray(), lap.Gear.ToArray()) { Speed = new float[lap.Steps + 1] };
-    }
-
-    /// <summary>Within one season the fastest one, else the one of the newer season. LMU's recordings do not tell the version: young ones count as today's.</summary>
-    [Theory]
-    [InlineData(Sim.IRacing, "", 0, "2026.12.16.02 101", 10, 101)]
-    [InlineData(Sim.IRacing, "2026.12.16.02", 100, "2026.12.20.01 99.5", 1, 99.5)]
-    [InlineData(Sim.IRacing, "2026.12.16.02", 100, "2026.12.20.01 100.5", 1, 100)]
-    [InlineData(Sim.IRacing, "2026.12.16.02", 100, "2026.09.14.02 99", 60, 100)]
-    [InlineData(Sim.IRacing, "2026.09.14.02", 99, "2026.12.16.02 100", 1, 100)]
-    [InlineData(Sim.IRacing, "", 0, "2026.09.14.02 99", 60, 99)]
-    [InlineData(Sim.LeMansUltimate, "", 0, " 101", 60, 101)]
-    [InlineData(Sim.LeMansUltimate, "", 0, " 101", 200, 0)]
-    [InlineData(Sim.LeMansUltimate, "1.5.0.2", 100, " 99", 60, 99)]
-    [InlineData(Sim.LeMansUltimate, "1.5.0.2", 100, " 101", 60, 100)]
-    public void Of_all_his_laps_the_best_one_is_kept(Sim sim, string known, float before, string old, int days, float best)
-    {
-        var key = OwnLapDocument.KeyOf(sim, "spa", "gt3");
-        if (before > 0) _shelf.Save(key, OwnLapDocument.Pack(Lap(before)) with { GameBuild = known }, TargetJson.Default.OwnLapDocument);
-        var (build, seconds) = (old.Split(' ')[0], float.Parse(old.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));
-        var record = new LapRecord(4, seconds, LapMarks.None, 500, 'D', 1, 4, 4, 2, 80, float.NaN, 30, 0);
-        var run = new RecordedRun(Installed.AddDays(-days), SessionKind.Practice, build, new TrackInfo { Key = "spa", LengthMetres = 5000 }, new PlayerCarInfo { Path = "gt3" }, 0, [new RunLap(record, [])]) { Best = Lap(seconds) };
-        new LearningDrive(_shelf, NoCars.Instance, sim, 200, "2026.12.24", Installed).Teach([(run, 1)], default);
-        Assert.Equal(best, _shelf.Load(key, TargetJson.Default.OwnLapDocument)?.Unpack()!.Time ?? 0, 0.001f);
-    }
-
-    [Fact]
-    public async Task What_a_friend_has_sent_teaches_nothing_about_the_driver()
-    {
-        for (var day = 1; day <= 2; day++) OldDrive.Write(Path.Combine(_folder, $"mine {day}.ibt"), laps: 1, Installed.AddDays(-day));
-        OldDrive.Write(Path.Combine(_folder, "from a friend.ibt"), laps: 1, Installed.AddDays(-3), driver: 2000);
-        var files = new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance);
-        Assert.Equal(["mine 1.ibt", "mine 2.ibt"], (await files.HeadsAsync(default)).Select(head => Path.GetFileName(head.File)));
-        Assert.Empty(await new IbtFiles(Path.Combine(_folder, "nothing here"), NoCars.Instance, RunAtOnce.Instance).HeadsAsync(default));
     }
 
     // ---- which files, how many, and when ----

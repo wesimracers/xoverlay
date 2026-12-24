@@ -13,11 +13,11 @@ public sealed class DrivingTests
     private const float Wheelbase = 3.1f, ToRear = 1.5f, Steering = 13 * Wheelbase;
 
     /// <summary>One simulated car that has been measured on an earlier evening.</summary>
-    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null)
+    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null, DrivingTyreCurve? tyre = null)
     {
         shelf ??= new TrackShelf();
         var turn = new SlowTurn(ToRear, Steering, 60);
-        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], "12.0", [], [], [], [], []), DrivingJson.Default.SlipDocument);
+        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], "12.0", [], tyre?.Count ?? [], tyre?.Force ?? [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
         evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
         return evening;
@@ -387,6 +387,34 @@ public sealed class DrivingTests
         var unmeasured = new DrivingTyreCurve();
         unmeasured.Note(40, float.NaN, 20);
         Assert.Equal(0, unmeasured.Count.Sum());
+    }
+
+    [Fact]
+    public void Too_much_wheel_in_a_corner_is_told_with_how_long_and_how_far()
+    {
+        const float more = 5;
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp), perSecond: 30, tyre: Tyre(4, 7.5f, 0.04f));
+        evening.RunLaps(3.2);
+        var (before, best) = (evening.Race.Driving.LastPasses[3], evening.Race.Driving.BestFrontSlip(CornerSpeed.Medium).Value);
+        Assert.Equal((0, true), (before.FrontOverSlip, float.IsNaN(before.FrontOverAngle)));
+        // On the way out of the fourth corner he turns the front wheels five degrees further than the corner needs.
+        var (time, seconds, past) = (0.0, 0.0, new List<float>());
+        evening.Edit = frame =>
+        {
+            if (frame.PlayerCar.LapFraction is > 0.34f and < 0.345f && frame.PlayerCar.LapsCompleted == 3)
+            {
+                frame.Player.Steering += MathF.Sign(frame.Player.Steering) * 13 * float.DegreesToRadians(more);
+                seconds += frame.SessionTime - time;
+                past.Add(float.RadiansToDegrees(0.022f * MathF.Abs(frame.Player.LatAccel) / 9.81f) + more - best);
+            }
+            time = frame.SessionTime;
+        };
+        evening.RunLaps(4.2);
+        var pass = evening.Race.Driving.LastPasses[3];
+        Assert.True(seconds > 0.4);
+        Assert.Equal(seconds, pass.FrontOverSlip, 0.07);
+        Assert.Equal(past.Average(), pass.FrontOverAngle, 0.4f);
+        Assert.All(evening.Race.Driving.LastPasses.Where(other => other.Corner != 4), other => Assert.True(float.IsNaN(other.FrontOverAngle)));
     }
 
     [Theory]
