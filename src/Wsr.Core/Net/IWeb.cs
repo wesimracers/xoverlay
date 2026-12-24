@@ -11,7 +11,7 @@ public interface IWeb
     /// <summary>Sends a call. Returns when the answer begins; its body can be read while it arrives. Failures throw <see cref="WebFault"/>, an error status does not.</summary>
     Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop);
 
-    /// <summary>Opens a live connection ("wss://" or "ws://"). A refused one throws <see cref="WebFault"/> with the status, one that nobody answers after twice <see cref="LiveSocket.Patience"/>.</summary>
+    /// <summary>Opens a live connection ("wss://" or "ws://"). A refused one throws <see cref="WebFault"/> with the status.</summary>
     Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop);
 }
 
@@ -66,22 +66,6 @@ public sealed class WebFault(WebFaultKind kind, string message, int status = 0, 
 {
     public WebFaultKind Kind { get; } = kind;
     public int Status { get; } = status;
-    /// <summary>What the service wrote when it refused a live connection, its first few KB. Only this tells "no credit left" from "too fast". Empty when unknown.</summary>
-    public string Answer { get; init; } = "";
-}
-
-/// <summary>What every <see cref="IWeb"/> checks before anything leaves this PC.</summary>
-public static class WebRules
-{
-    public static Uri Address(string address) =>
-        Uri.TryCreate(address, UriKind.Absolute, out var target) && target.Scheme is "https" or "http" or "wss" or "ws" ? target : throw new WebFault(WebFaultKind.Other, "This is not a web address.");
-
-    /// <summary>Keys come from the user's clipboard, and a line break in one would smuggle in further headers.</summary>
-    public static void Check(IReadOnlyList<WebHeader> headers)
-    {
-        foreach (var header in headers)
-            if (header.Value.AsSpan().ContainsAnyExceptInRange(' ', '~')) throw new WebFault(WebFaultKind.Other, $"\"{header.Name}\" holds a letter that is not allowed there. If it is a key, copy it again.");
-    }
 }
 
 public enum LiveMessageKind : byte { Text, Binary, Closed }
@@ -100,7 +84,4 @@ public interface ILiveSocket : IAsyncDisposable
     /// <summary>Why the other side closed; 0 and empty when it did not say.</summary>
     int CloseCode { get; }
     string CloseReason { get; }
-
-    /// <summary>Hangs up without a goodbye. Some services take a goodbye as the end of the session and then repeat nothing of what was missed.</summary>
-    ValueTask DropAsync() => DisposeAsync();
 }
