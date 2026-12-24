@@ -154,6 +154,7 @@ public sealed class LmuRecordingTests : IDisposable
         var print = await PrintOf(Drive);
         Assert.NotEqual(0, print);
         Assert.Equal(print, await PrintOf(Change("\"value\": 60, \"minValue\"", "\"value\": 55, \"minValue\"")));       // less fuel
+        Assert.Equal(print, await PrintOf(Change("\"value\": 11, \"minValue\"", "\"value\": 10, \"minValue\"")));       // other tyres
         Assert.Equal(print, await PrintOf(Change("-2.0 deg", "-2,0 deg")));                                             // another language
         Assert.NotEqual(print, await PrintOf(Change("\"value\": 20, \"minValue\"", "\"value\": 19, \"minValue\"")));    // another camber
 

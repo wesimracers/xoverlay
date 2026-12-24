@@ -17,7 +17,7 @@ public static class SvmFile
 
     /// <summary>What belongs to the race and not to the setup: a change here is no change of the setup.</summary>
     public static bool IsRaceChoice(string key) => key is "GENERAL/Fuel" or "GENERAL/FuelCapacity" or "GENERAL/VirtualEnergy" || key.StartsWith("GENERAL/NumPitstops", StringComparison.Ordinal)
-        || key.StartsWith("GENERAL/Pitstop", StringComparison.Ordinal) || key.EndsWith("/Compound", StringComparison.Ordinal);
+        || key.StartsWith("GENERAL/Pitstop", StringComparison.Ordinal) || key.EndsWith("Compound", StringComparison.Ordinal);
 
     /// <summary>Null when it is no setup file.</summary>
     /// <param name="name">What to call it, usually the file name.</param>
@@ -120,6 +120,7 @@ public static class SvmFile
             (names[$"DIFF_{theirs}"], names[$"FRONT_DIFF_{theirs}"]) = ($"DRIVELINE/Diff{ours}", $"DRIVELINE/FrontDiff{ours}");
         foreach (var (theirs, ours) in ((string, string)[])[("FRONT", "Front"), ("REAR", "Rear")])
         {
+            names[$"{theirs}_TIRE_COMPOUND"] = $"GENERAL/{ours}TireCompound";
             foreach (var (theirItem, item) in ((string, string)[])[("WHEEL_TRACK", "WheelTrack"), ("ANTISWAY", "AntiSway"), ("TOEIN", "ToeIn"), ("TOEOFFSET", "ToeOffset")])
                 names[$"{theirs}_{theirItem}"] = $"SUSPENSION/{ours}{item}";
             foreach (var theirItem in (string[])["PACKERS", "SPRING", "TENDERSPRING", "TENDERSPRINGTRAVEL", "SLOWBUMP", "FASTBUMP", "SLOWREBOUND", "FASTREBOUND"])

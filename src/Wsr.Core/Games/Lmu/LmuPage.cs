@@ -17,7 +17,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
 {
     // The number, not "localhost": the game does not listen to the newer kind of address, and trying that first costs two seconds.
     private const string Home = "http://127.0.0.1:6397", WeatherPath = "/rest/sessions/weather", StopsPath = "/rest/garage/UIScreen/RepairAndRefuel";
-    private const int QuestionsPerSession = 2, LargestAnswer = 256 * 1024, SlowAnswersAllowed = 2;
+    private const int LargestAnswer = 256 * 1024, SlowAnswersAllowed = 2;
     /// <summary>While a session loads the page does not answer, or not yet with the right numbers.</summary>
     private const double SettleSeconds = 10, GarageSeconds = 2, Pause = 1, Slow = 0.5;
     /// <summary>Between two sessions the game shows menus and loads. After a longer break it is another evening.</summary>
@@ -29,7 +29,8 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     /// <summary>The car these times belong to, and the one the question on its way is about.</summary>
     private string _stopsOf = "", _askedFor = "";
     private Task<Answer>? _question;
-    private int _left, _slow, _session;
+    private int _slow, _session;
+    /// <summary>In this session. Each question is asked once, whatever comes of it.</summary>
     private bool _askedWeather, _askedStops;
     private double _since, _garageSince = double.NaN, _next, _lastLook = double.NegativeInfinity;
     private volatile bool _on, _works;
@@ -73,7 +74,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
             _stops = null;
         }
         _session++;
-        (_left, _askedWeather, _askedStops, _since, _garageSince) = (QuestionsPerSession, false, false, now(), double.NaN);
+        (_askedWeather, _askedStops, _since, _garageSince) = (false, false, now(), double.NaN);
     }
 
     /// <summary>Called with every timing table, on the race thread. Never waits. True when there is something new to know.</summary>
@@ -84,7 +85,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
         _lastLook = now();
         if (_question is { IsCompleted: true }) Take(part);
         _garageSince = !inGarage ? double.NaN : double.IsNaN(_garageSince) ? now() : _garageSince;
-        if (_on && _question is null && _left > 0 && _slow < SlowAnswersAllowed && now() - _garageSince > GarageSeconds && now() > Math.Max(_since + SettleSeconds, _next))
+        if (_on && _question is null && _slow < SlowAnswersAllowed && now() - _garageSince > GarageSeconds && now() > Math.Max(_since + SettleSeconds, _next))
         {
             // In the warm-up the race is the next to come.
             var hasPlan = _plans[part < 0 ? Race : part] is not null;
@@ -105,7 +106,6 @@ public sealed class LmuPage(IWeb web, Func<double> now)
     private void Ask(string path, string car, out bool asked)
     {
         (asked, _askedFor) = (true, car);
-        _left--;
         var session = _session;
         _question = Task.Run(() => AskAsync(path, session));
     }

@@ -100,7 +100,7 @@ db.execute('create table "Clutch RPM" as select (1000 + 10 * range)::FLOAT as va
 setting = lambda key, value, most, text, free=True, there=True: (key, {'key': key, 'value': value, 'minValue': 0, 'maxValue': most, 'stringValue': text, 'lastSavedStringValue': text, 'available': there, 'isFreeSetting': free, 'numChangesValue': 0})
 setup = dict([setting('VM_STEER_LOCK', 7, 21, '540deg (18.5deg)'), setting('VM_FRONT_ANTISWAY', 3, 8, 'P3'), setting('VM_REAR_WING', 5, 11, '6.7 deg', free=False), setting('VM_FUEL_LEVEL', 60, 101, '0.60'), setting('VM_ENGINE_BOOST', 0, 1, 'N/A', there=False)]
              + [setting(f'WM_CAMBER-W_{w}', 20 + i, 28, f'-{2 + i / 10} deg') for i, w in enumerate(('FL', 'FR', 'RL', 'RR'))]
-             + [setting(f'WM_COMPOUND-W_{w}', 1, 4, '98% Medium') for w in ('FL', 'FR', 'RL', 'RR')] + [setting(f'VM_GEAR_{i}', i, 40, f'{i}. Gang, {200 - 10 * i} km/h') for i in range(1, 10)])
+             + [setting(f'WM_COMPOUND-W_{w}', 1, 4, '98% Medium') for w in ('FL', 'FR', 'RL', 'RR')] + [setting('VM_REAR_TIRE_COMPOUND', 11, 13, 'Medium')] + [setting(f'VM_GEAR_{i}', i, 40, f'{i}. Gang, {200 - 10 * i} km/h') for i in range(1, 10)])
 setup |= {'gearGraph': {'numForwardGears': 6, 'unit': 'kph'}, 'symmetric': True, 'notes': 'x' * 20000}
 about = [('Version', '1'), ('DriverName', 'Private Person'), ('SteamID', '76500000000000000'), ('RecordingTime', '2026-05-01T18_00_00Z'), ('SessionTime', '11:30:22'), ('SessionType', 'Practice'), ('TrackName', 'Test Ring'),
          ('TrackLayout', 'Test Ring - Oval'), ('WeatherConditions', 'Leicht bewölkt'), ('CarName', 'Test Team 2026 #7:LM'), ('CarClass', 'GT3'), ('CarSetup', json.dumps(setup, ensure_ascii=False))]

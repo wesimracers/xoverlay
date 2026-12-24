@@ -23,10 +23,10 @@ public abstract partial class EngineReader : IGameReader
     private readonly Neighbours _neighbours = new();
     private long _tick, _sessions, _sessionId;
     private int _sessionNumber = -1, _network, _serverAddress, _me = -1, _reportCount, _strange;
-    /// <summary>Session time of the newest timing table and of the newest instruments of the player's car.</summary>
+    /// <summary>Clock of the newest timing table, which can be that of a replay, and of the newest instruments of the player's car.</summary>
     private double _clock = double.NaN, _carClock = double.NaN;
-    /// <summary>Session time of the last reading we handed out, and the last one before the memory was closed.</summary>
-    private double _filledAt = double.NaN, _lastClock;
+    /// <summary>Time of the running session: of its newest timing table, and of the last reading we handed out.</summary>
+    private double _lastClock, _filledAt = double.NaN;
     private bool _hasMine, _isReplay;
 
     // What the session table said.
@@ -130,7 +130,7 @@ public abstract partial class EngineReader : IGameReader
 
     public virtual void Close()
     {
-        // The session may go on when the game comes back, so everything about it stays.
+        // The session can go on when the game comes back, so everything about it stays.
         (_clock, _carClock, _hasMine, _driving) = (double.NaN, double.NaN, false, false);
         Problem = null;
     }
