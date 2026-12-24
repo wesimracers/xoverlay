@@ -122,7 +122,9 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            case HeardKind.Question: return Ask(race, heard.Topic);
+            // In a race the time is lost to others too, and a brain can weigh that.
+            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
+            case HeardKind.Question: return Ask(race, heard.Topic, heard.Corner);
             case HeardKind.SayAgain: SayAgain(race); return true;
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
@@ -137,7 +139,8 @@ public sealed partial class Director
     /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
     public void BeginsToSpeak(RaceState race) => _desk?.BeginsToSpeak(race);
 
-    private bool Ask(RaceState race, string topic)
+    /// <param name="corner">Official number of the corner it is about, 0 = none.</param>
+    private bool Ask(RaceState race, string topic, int corner = 0)
     {
         if (!Phrases.Calls.Contains("answer." + topic)) return false;
         if (!race.Live) Answer(race, "radio.old-data");
@@ -151,8 +154,8 @@ public sealed partial class Director
                 Answer(race, "answer.what-did-i-miss", new CallSubject(-1, Event: SinceWhen(race)));
                 break;
             // First he feels, then he hears times.
-            case "last-lap" or "best-lap" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
-            default: Answer(race, "answer." + topic); break;
+            case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
+            default: Answer(race, "answer." + topic, corner > 0 ? new CallSubject(-1, new Place(PlaceKind.Turn, corner, "", float.NaN)) : null); break;
         }
         return true;
     }
@@ -198,8 +201,9 @@ public sealed partial class Director
             return false;
         }
         var room = _moment.Free ? float.PositiveInfinity : _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds - _lead : 0;
-        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race.
-        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && subject.Event.Kind == RaceEventKind.None ? race.OnScreen : race;
+        // Beside a replay he asks about its moment. What he has heard or missed belongs to the running race, and so does his target lap.
+        var isOfToday = subject.Event.Kind != RaceEventKind.None || name is "answer.losing-time" or "answer.target" or "answer.target-corner";
+        var shown = name.StartsWith("answer.", StringComparison.Ordinal) && !isOfToday ? race.OnScreen : race;
         try
         {
             if (name == "answer.what-did-i-miss" && Sentence(race, settings, "missed.stops", subject, room, null) is not null)
