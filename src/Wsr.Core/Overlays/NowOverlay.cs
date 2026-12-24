@@ -476,8 +476,7 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> Next(Span<char> buffer, RaceState race, in NextMark next)
     {
         if (next.LastLap <= 0) return "";
-        // While he arranges the overlays there may be no car of his yet.
-        if (next.Kind == NextKind.StopWindow && race.Me >= 0 && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
+        if (next.Kind == NextKind.StopWindow && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
         if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Standings.PlaceOf(next.Car) is > 0 and var place)
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
         var what = next.Kind switch

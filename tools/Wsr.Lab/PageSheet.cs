@@ -153,7 +153,7 @@ internal static class PageSheet
         ("races-more", at => Open(at, "Races").ScrollTo("Erase this session", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Erase this session").Turn(at, 3)),
         ("races-first", at => Open(at, "Races", app => app.Extras.Insert(0, new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance)))),
         ("setup", at => Open(at, "Setup")),
-        ("setup-test", at => Open(at, "Setup").ScrollTo("Start", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Start")),
+        ("setup-test", at => Open(at, "Setup").Click("Start")),
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("car", at => Open(at, "Setup").Click("Car")),
