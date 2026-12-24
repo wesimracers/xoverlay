@@ -31,18 +31,13 @@ public readonly record struct Output(OutputKind Kind, int Code = 0, bool Down = 
 /// </summary>
 public sealed class ButtonEngine
 {
-    /// <summary>The second press of two comes so soon after the first one was let go.</summary>
-    private const double DoublePressSeconds = 0.25;
+    public const double LongPressSeconds = 0.5;
     /// <summary>The slowest keyboard repeats a held key after one second, then twice a second. Silence for longer means that its release got lost.</summary>
     private const double KeyStillHeldSeconds = 1.5;
     private readonly Dictionary<InputId, Held> _held = [];
     private readonly List<Held> _shifts = [];
     private readonly KeyPlayer _player;
-    /// <summary>A short press of a button that does something else when it is pressed twice. It waits for the second press or for any other button.</summary>
-    private (InputId Key, Lines Lines, double Until) _once = NoPress;
     private int _switched;
-
-    private static (InputId, Lines, double) NoPress => (default, default, double.PositiveInfinity);
 
     public ButtonEngine() => _player = new KeyPlayer(Outputs);
 
@@ -59,7 +54,7 @@ public sealed class ButtonEngine
     {
         get
         {
-            var next = Math.Min(_player.NextDue, _once.Until);
+            var next = _player.NextDue;
             foreach (var held in _held.Values) next = Math.Min(next, held.LongAt);
             return next;
         }
@@ -117,28 +112,16 @@ public sealed class ButtonEngine
             Release(input, now);
         }
         foreach (var shift in _shifts) (shift.Used, shift.LongAt) = (true, double.PositiveInfinity);
-        var twice = _once.Key == key && now < _once.Until ? _once.Lines.Double : null;
-        if (twice is not null) _once = NoPress;
-        EndWaiting(now);
-        held = _held[key] = new Held((twice is not null ? new Lines(twice, null, null, null) : Plan.Find(input, Layer, MayType)) with { Release = ReleaseOf(input) }, now);
-        // Whoever holds a button for longer than a quick press does not press it twice.
-        if (held.Lines.Waits) held.LongAt = now + (held.Lines.Long is null ? DoublePressSeconds : Plan.LongSeconds);
-        if (held.Lines.Press is { } press && (!held.Lines.Waits || press.Action.Kind == ActionKind.ShiftHold)) Start(held, press, now, tap: false);
-    }
-
-    /// <summary>No second press will come: the first one counts for itself.</summary>
-    private void EndWaiting(double now)
-    {
-        var press = _once.Lines.Press;
-        _once = NoPress;
-        if (press is not null) Tap(press, now);
+        held = _held[key] = new Held(Plan.Find(input, Layer, MayType) with { Release = ReleaseOf(input) }, now);
+        if (held.Lines.Long is not null) held.LongAt = now + LongPressSeconds;
+        if (held.Lines.Press is { } press && (held.Lines.Long is null || press.Action.Kind == ActionKind.ShiftHold)) Start(held, press, now, tap: false);
     }
 
     public void Release(InputId input, double now)
     {
         if (!_held.Remove(input.Plain, out var held) || held.Dead) return;
         var wasShift = held.Layer > 0;
-        var wasShort = now - held.At < Plan.LongSeconds;
+        var wasShort = now - held.At < LongPressSeconds;
         if (held.Unclear)
         {
             // Nobody flips a switch on and off that quickly: it was a press after all.
@@ -146,18 +129,13 @@ public sealed class ButtonEngine
             return;
         }
         Stop(held, now, force: false);
-        if (!double.IsInfinity(held.LongAt))
-        {
-            EndWaiting(now);
-            if (held.Lines.Double is not null) _once = (input.Plain, held.Lines, now + DoublePressSeconds);
-            else if (held.Lines.Press is { } press) Tap(press, now);
-        }
+        if (!double.IsInfinity(held.LongAt) && held.Lines.Press is { } press) Tap(press, now);
         // A shift button with a job of its own does it only when it was not used as one.
         if (held.Lines.Release is { } release && (!wasShift || (wasShort && !held.Used))) Tap(release, now);
     }
 
     /// <summary>A switch that was already on when its controller was found. It does nothing now, but its release counts.</summary>
-    public void WasDown(InputId input, double now) => _held[input] = new Held(new Lines(null, null, null, ReleaseOf(input)), now);
+    public void WasDown(InputId input, double now) => _held[input] = new Held(new Lines(null, null, ReleaseOf(input)), now);
 
     /// <summary>For <see cref="InputChange.Unclear"/>: let go soon, it counts as pressed.</summary>
     public void MayBeDown(InputId input, double now) => _held[input] = new Held(Plan.Find(input, Layer, MayType) with { Release = ReleaseOf(input) }, now) { Unclear = true };
@@ -180,7 +158,6 @@ public sealed class ButtonEngine
             Stop(held, now, force: true);
             (held.Dead, held.Seen, held.LongAt) = (true, now, double.PositiveInfinity);
         }
-        if (which(_once.Key)) _once = NoPress;
         // Another button may have waited for these.
         _player.Tick(now);
     }
@@ -193,11 +170,7 @@ public sealed class ButtonEngine
     }
 
     /// <summary>Every key we hold goes up, and presses that wait are forgotten.</summary>
-    public void KeysUp(double now)
-    {
-        _once = NoPress;
-        _player.Drop(_ => true, now);
-    }
+    public void KeysUp(double now) => _player.Drop(_ => true, now);
 
     public void Tick(double now)
     {
@@ -205,9 +178,8 @@ public sealed class ButtonEngine
         {
             if (now < held.LongAt) continue;
             held.LongAt = double.PositiveInfinity;
-            if ((held.Lines.Long ?? (held.Line is null ? held.Lines.Press : null)) is { } job) Start(held, job, now, tap: false);
+            Start(held, held.Lines.Long!, now, tap: false);
         }
-        if (now >= _once.Until) EndWaiting(now);
         _player.Tick(now);
     }
 

@@ -363,12 +363,11 @@ public sealed partial class ButtonsPage
         using var card = _ui.Card("When");
         var changed = false;
         var isShift = IsShift(line);
-        if (!input.IsNotch && !isShift) changed |= _ui.Segments("Moment", ref line.When, [(Trigger.Press, "Pressed"), (Trigger.LongPress, "Held long"), (Trigger.DoublePress, "Twice"), (Trigger.Release, "Let go")], line.When switch
+        if (!input.IsNotch && !isShift) changed |= _ui.Segments("Moment", ref line.When, [(Trigger.Press, "Pressed"), (Trigger.LongPress, "Held long"), (Trigger.Release, "Let go")], line.When switch
         {
-            Trigger.LongPress => $"After {Settings.LongPressMilliseconds / 1000f:0.##} seconds. A short press can have another job.",
-            Trigger.DoublePress => "Two quick presses. A single press can have another job.",
+            Trigger.LongPress => "After half a second. A short press can have another job.",
             Trigger.Release => JobsOf(line).Exists(IsShift) ? "Only when no other button was pressed meanwhile." : "Good for the off side of a toggle switch.",
-            _ => JobsOf(line).Exists(other => other.When == Trigger.DoublePress) ? "Comes a quarter of a second later, because pressing it twice does something else." : "",
+            _ => "",
         });
         var layers = _place.Always ? [] : Enumerable.Range(1, ButtonSettings.MaxLayer).Where(layer => line.Layer == layer || IsBrought(layer)).ToArray();
         if (layers.Length > 0) changed |= _ui.Choice("Layer", ref line.Layer, [(0, "Always, this is its normal job"), .. layers.Select(layer => (layer, LayerName(layer)))]);
@@ -399,7 +398,7 @@ public sealed partial class ButtonsPage
     {
         var jobs = JobsOf(line);
         // A button that brings second jobs is held for longer than a long press takes.
-        foreach (var moment in (ReadOnlySpan<Trigger>)(jobs.Exists(IsShift) ? [Trigger.Release] : [Trigger.Press, Trigger.LongPress, Trigger.DoublePress, Trigger.Release]))
+        foreach (var moment in (ReadOnlySpan<Trigger>)(jobs.Exists(IsShift) ? [Trigger.Release] : [Trigger.Press, Trigger.LongPress, Trigger.Release]))
             if (!jobs.Exists(other => other.When == moment)) return moment;
         return null;
     }

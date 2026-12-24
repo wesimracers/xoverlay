@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~Small|FullyQualifiedName~Buttons|FullyQualifiedName~.Web" 2>&1 | grep -vE "^  Passed|Discover|Starting" | tail -150; mkdir -p out/b out/s; dotnet run --project tools/Wsr.Lab -c Release --no-build -- buttons out/b; dotnet run --project tools/Wsr.Lab -c Release --no-build -- buttons out/s width=860
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sed -E "s/ \[.*//" | sort -u | head -70; dotnet publish tools/Wsr.Lab -c Release -v q -o out/lab >/dev/null 2>&1; dotnet out/lab/Wsr.Lab.dll engineer scene=iracing > out/iracing.txt 2>&1 &  wait; for f in out/*.txt; do echo "== $f"; tail -4 $f; done
