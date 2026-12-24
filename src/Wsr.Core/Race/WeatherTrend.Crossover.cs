@@ -103,7 +103,7 @@ public sealed partial class WeatherTrend
         return used < EnoughParts ? float.NaN : MathF.Log(driven / usual);
     }
 
-    /// <summary>The car's own best dry lap of today, or the game's reference lap for its model.</summary>
+    /// <summary>The car's own best dry lap of today, else the normal one of its class here or the game's reference lap for its model.</summary>
     private bool IsDryLap(int car, Span<float> lap, ref bool isOwn)
     {
         var own = 0;
