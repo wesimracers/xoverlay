@@ -49,10 +49,10 @@ public sealed class IRacingFileTests : IDisposable
             frame.SessionIndex = session;
             frame.SessionTime += clock;
             game.Take(frame);
-            // The track is a circle somewhere in Germany.
-            var (angle, radius) = (frame.PlayerCar.LapFraction * Math.Tau, length / Math.Tau / 6_378_137);
-            game.Set("Lat", 50 + double.RadiansToDegrees(Math.Cos(angle) * radius));
-            game.Set("Lon", 8 + double.RadiansToDegrees(Math.Sin(angle) * radius / Math.Cos(double.DegreesToRadians(50))));
+            // The track is a circle somewhere in Germany, where a degree is 111.229 km to the north and 71.696 km to the east.
+            var (angle, radius) = (frame.PlayerCar.LapFraction * Math.Tau, length / Math.Tau);
+            game.Set("Lat", 50 + (Math.Cos(angle) * radius / 111_229));
+            game.Set("Lon", 8 + (Math.Sin(angle) * radius / 71_696));
             game.Set("LFodometer", race.Distance(0) * length);
             foreach (var height in OnlyInFiles.Take(5)) game.Set(height, 0.05);
             row?.Invoke(game, frame, number);
@@ -83,6 +83,34 @@ public sealed class IRacingFileTests : IDisposable
         }
         Assert.True(laps[^1] is { Complete: false, Time: float.NaN });       // the driver got out in the middle of it
         Assert.All(laps[0].Heights, height => Assert.Equal(new HeightRange(0.05f, 0.05f, 0.05f), height));
+    }
+
+    [Fact]
+    public async Task A_place_a_hair_before_the_line_does_not_move_the_line()
+    {
+        // The lap counts already, the place is still below 0. Without a time of the game ours has to be right.
+        var lines = Drive("one.ibt", 80, row: (game, frame, _) =>
+        {
+            game.Set("LapLastLapTime", -1);
+            var left = 1 - frame.PlayerCar.LapFraction;
+            if (left > 0.0007f) return;
+            game.Set("LapDistPct", -left);
+            game.Set("Lap", frame.PlayerCar.Lap + 1);
+        });
+        var laps = (await Laps()).Where(lap => lap.Complete).ToArray();
+        Assert.Equal(lines.Count - 1, laps.Length);
+        for (var lap = 0; lap < laps.Length; lap++)
+        {
+            Assert.Equal(lap + 1, laps[lap].Number);
+            Assert.Equal(lines[lap + 1].At - lines[lap].At, laps[lap].Time, 0.002);
+        }
+    }
+
+    [Fact]
+    public async Task Files_from_before_the_game_named_its_tyres_know_dry_and_wet_too()
+    {
+        Drive("one.ibt", 60, text: text => text.Replace("DriverTires:", "OtherThings:", StringComparison.Ordinal));
+        Assert.Equal('D', (await Run()).Laps[0].Lap.Tyre);
     }
 
     [Fact]
@@ -132,9 +160,12 @@ public sealed class IRacingFileTests : IDisposable
     [Fact]
     public async Task There_is_a_point_every_ten_metres()
     {
-        Drive("one.ibt", 60);
+        Drive("one.ibt", 80);
         var run = await Run();
-        foreach (var lap in run.Laps.Where(lap => lap.Lap.Number > 1 && (lap.Lap.Marks & LapMarks.Incomplete) == 0))
+        // The simulator starts with a jump in speed: the second lap is the first one that a car could drive.
+        var laps = run.Laps.Where(lap => lap.Lap.Number > 1 && (lap.Lap.Marks & LapMarks.Incomplete) == 0).ToArray();
+        Assert.NotEmpty(laps);
+        foreach (var lap in laps)
         {
             Assert.Equal((int)(run.Track.LengthMetres / RunLap.Step) + 1, lap.Trace.Count, 1.0);
             Assert.Equal(0, lap.Trace[0].Time, 0.001f);
@@ -145,6 +176,9 @@ public sealed class IRacingFileTests : IDisposable
                 Assert.Equal(RunLap.Step, (now.Time - before.Time) * (now.Speed + before.Speed) / 2, 0.8f);
             }
             Assert.True(lap.Trace.Count * RunLap.Step / lap.Trace[^1].Speed < 1000 && lap.Trace[^1].Time < lap.Lap.Time);
+            // As wide and as long as the track really is.
+            Assert.Equal(run.Track.LengthMetres / MathF.PI, lap.Trace.Max(point => point.X) - lap.Trace.Min(point => point.X), 0.15f);
+            Assert.Equal(run.Track.LengthMetres / MathF.PI, lap.Trace.Max(point => point.Y) - lap.Trace.Min(point => point.Y), 0.15f);
         }
     }
 

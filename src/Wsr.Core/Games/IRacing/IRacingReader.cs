@@ -84,6 +84,7 @@ public sealed class IRacingReader : IGameReader
         var memory = _memory.Bytes;
         if (!Follow(memory) || !TakeRow(memory)) return ReadResult.Nothing;
         var row = new Row(_vars, _row);
+        if (IsPast(row)) return ReadResult.Nothing;
         Notice(row);
         FollowText(memory, _mark.Session);
         if (!_sure) _doubtRows++;
@@ -156,6 +157,16 @@ public sealed class IRacingReader : IGameReader
             if (tick > newest.Tick) newest = (entry, tick);
         }
         return newest;
+    }
+
+    /// <summary>
+    /// Out of the car the driver can wind back the replay. In our recordings the clock and the cars stay live meanwhile, but nobody
+    /// promises it. A clock that goes back no further than the picture on the screen is old shows the past: that is no other session.
+    /// </summary>
+    private bool IsPast(in Row row)
+    {
+        var back = _time - row.Double("SessionTime");
+        return back > 0 && row.Yes("IsReplayPlaying") && back < 1 + (row.Whole("ReplayFrameNumEnd", 0) / 60.0) && row.Whole("SessionNum") <= _key.Session;
     }
 
     /// <summary>Everything in the numbers that can mean another session. Whether it is one is decided in <see cref="Settle"/>.</summary>

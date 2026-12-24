@@ -148,6 +148,18 @@ public sealed class IRacingTextTests
         Assert.Equal((2, 1, 2), (info.QualifyingClassPosition.Count, info.QualifyingClassPosition[12], info.QualifyingClassPosition[3]));
     }
 
+    [Theory]
+    [InlineData("Running", CarOutcome.Running)]
+    [InlineData("DQ", CarOutcome.Disqualified)]
+    [InlineData("Disco", CarOutcome.Retired)]
+    [InlineData("DNS", CarOutcome.Retired)]
+    [InlineData("", CarOutcome.Unknown)]
+    public void Who_is_out_for_another_reason_is_not_disqualified(string reason, CarOutcome outcome)
+    {
+        var facts = Read($"{Weekend}SessionInfo:\n CurrentSessionNum: 0\n Sessions:\n - SessionNum: 0\n   SessionType: Race\n   ResultsPositions:\n   - Position: 1\n     CarIdx: 4\n     ReasonOutStr: {reason}\n   ResultsFastestLap:\n\n...\n");
+        Assert.Equal((1, outcome), (facts.Results[4].Place, facts.Results[4].Outcome));
+    }
+
     [Fact]
     public void A_setup_shown_before_the_car_stands_on_its_wheels_is_ignored()
     {

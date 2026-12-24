@@ -128,6 +128,33 @@ public sealed class IRacingSessionTests
     }
 
     [Fact]
+    public void A_replay_that_is_wound_back_is_not_another_session()
+    {
+        var evening = TwoSessions();
+        evening.StartAt(300);
+        var (id, epoch, time) = (evening.Frame.SessionId, evening.Race.Epoch, evening.Frame.SessionTime);
+        // Out of the car, with a picture that is two minutes old. In case the clock and the cars go back with it: none of it is live.
+        evening.Also = game => game.Set("ReplayFrameNumEnd", 120 * 60);
+        Assert.Equal(ReadResult.Nothing, evening.Wait(200, truth => (truth.Player.Driving, truth.SessionTime) = (false, truth.SessionTime - 120)));
+        evening.Also = null;
+        Assert.Equal(ReadResult.Fresh, evening.Wait(2, truth => truth.Player.Driving = false));
+        Assert.Equal((id, epoch), (evening.Frame.SessionId, evening.Race.Epoch));
+        Assert.True(evening.Frame.SessionTime > time);
+        // The next session begins although the old picture is still on the screen.
+        evening.Also = game => game.Set("ReplayFrameNumEnd", 600 * 60);
+        evening.Game.WriteText(evening.Text(session: 1));
+        Assert.Equal(ReadResult.Fresh, evening.Wait(5, truth => (truth.Player.Driving, truth.SessionIndex, truth.SessionTime) = (false, 1, truth.SessionTime - 300)));
+        Assert.NotEqual(id, evening.Frame.SessionId);
+        // A session that starts again while nobody drives is another one all the same.
+        id = evening.Frame.SessionId;
+        evening.Also = null;
+        evening.Wait(160, truth => (truth.Player.Driving, truth.SessionIndex) = (false, 1));
+        Assert.Equal(id, evening.Frame.SessionId);
+        Assert.Equal(ReadResult.Fresh, evening.Wait(200, truth => (truth.Player.Driving, truth.SessionIndex, truth.SessionTime) = (false, 1, truth.SessionTime - 290)));
+        Assert.NotEqual(id, evening.Frame.SessionId);
+    }
+
+    [Fact]
     public void An_offline_test_has_no_event_key_but_a_session_of_its_own()
     {
         var evening = new IRacingEvening();
@@ -236,11 +263,15 @@ public sealed class IRacingSessionTests
         try
         {
             File.WriteAllText(file, $"[Misc]\r\nautoResetPitBox=1\r\n{line}\r\nirsdkEnableDisk=1\r\n");
-            var reader = new IRacingReader(new FakeIRacing { Exists = false }, NoCars.Instance, RunAtOnce.Instance, file);
-            Assert.Equal(ReadResult.NoGame, reader.Read(new Frame()));
-            Assert.Equal(isOff, reader.Problem is not null);
-            if (isOff) Assert.Contains("change irsdkEnableMem to 1", reader.Problem);
-            Assert.Null(AppIni.WhyNoFiles(file));
+            // iRacing writes the file when it starts, which is when we look.
+            using (new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            {
+                var reader = new IRacingReader(new FakeIRacing { Exists = false }, NoCars.Instance, RunAtOnce.Instance, file);
+                Assert.Equal(ReadResult.NoGame, reader.Read(new Frame()));
+                Assert.Equal(isOff, reader.Problem is not null);
+                if (isOff) Assert.Contains("change irsdkEnableMem to 1", reader.Problem);
+                Assert.Null(AppIni.WhyNoFiles(file));
+            }
             Assert.StartsWith("[Misc]", File.ReadAllText(file));
         }
         finally

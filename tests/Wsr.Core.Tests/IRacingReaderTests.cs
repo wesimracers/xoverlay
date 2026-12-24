@@ -97,6 +97,48 @@ public sealed class IRacingReaderTests
     }
 
     [Fact]
+    public void A_car_a_hair_before_the_line_is_there_and_its_lap_is_whole()
+    {
+        // In two recorded races one crossing in twenty had a row like this: the lap counts already, the place is still below 0.
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5 });
+        evening.Also = game =>
+        {
+            for (var car = 0; car < 3; car++)
+                if (evening.Truth.Cars[car].LapFraction < evening.Truth.Cars[car].Speed / 15 / 1500) game.Set("CarIdxLapDistPct", -0.00003, car);
+        };
+        evening.Until(66, 1 / 15.0, () =>
+        {
+            for (var car = 0; car < 3; car++) Assert.True(evening.Frame.Cars[car] is { InWorld: true, LapFraction: >= 0 });
+        });
+        for (var car = 0; car < 3; car++)
+        {
+            Assert.True(evening.Race.Laps[car].All.Length >= 2);
+            Assert.All(evening.Race.Laps[car].All.ToArray(), lap => Assert.Equal(LapMarks.None, lap.Marks & LapMarks.Incomplete));
+        }
+    }
+
+    [Fact]
+    public void A_lap_that_does_not_count_has_no_time_and_not_that_of_the_lap_before()
+    {
+        var evening = new IRacingEvening().StartAt(400);
+        var (car, text) = (evening.Truth.Cars[7], evening.Text());
+        Assert.True(car.LastLap > 0);
+        evening.Game.WriteText(text);
+        evening.Also = game =>
+        {
+            game.Set("CarIdxLapCompleted", car.LapsCompleted + 1, 7);
+            game.Set("CarIdxLastLapTime", -1, 7);
+        };
+        evening.Wait(5);
+        Assert.True(float.IsNaN(evening.Frame.Cars[7].LastLap));
+        // Somebody we have only just met: the text knows his last lap.
+        evening.Also = game => game.Set("CarIdxLastLapTime", -1, 7);
+        evening.Wait(1);
+        Assert.Equal(car.LastLap, evening.Frame.Cars[7].LastLap, 0.0001f);
+    }
+
+    [Fact]
     public void Out_of_the_car_nothing_of_the_own_car_is_known()
     {
         var evening = new IRacingEvening().StartAt(100);

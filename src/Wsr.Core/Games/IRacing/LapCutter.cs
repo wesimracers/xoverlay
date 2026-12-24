@@ -22,18 +22,22 @@ internal sealed class LapCutter(IbtFile file, int stint)
     private const double LongestStep = 0.02, ShortestPiece = 0.1;
     /// <summary>In seconds.</summary>
     private const double ShortestLap = 10, WaitForTime = 5, OffTrack = 1.5;
-    private const double Driving = 10, Refill = 0.2, MetresPerDegree = 6_378_137 * Math.PI / 180;
+    private const double Driving = 10, Refill = 0.2;
+    /// <summary>The earth of GPS, which is that of iRacing too: radius at the equator in metres, and how much it is flattened. As a ball it would make a track up to 0.5% too long.</summary>
+    private const double Equator = 6_378_137, Flattened = 0.00669438;
     private const float Slow = 1.07f;
     /// <summary>Yellow for the whole track, or red.</summary>
     private const uint Neutralised = 0xC010;
 
     private readonly double _length = file.Info.Track.LengthMetres;
     private readonly bool _isRace = file.Info.Session(file.Session)?.Kind == SessionKind.Race, _hasSplitter = file.Has("CFSRrideHeight");
-    private readonly IReadOnlyList<char> _marks = file.Info.PlayerCar.TyreMarks;
+    private readonly IReadOnlyList<char> _marks = file.Info.PlayerCar.TyreMarks is { Count: > 0 } marks ? marks : RowReader.UsualTyres;
     private readonly double[] _before = NoValues(), _between = NoValues();
     private Lap? _lap;
     private long _row;
-    private double _shownTime, _lineAt = double.NegativeInfinity, _east = double.NaN, _north = double.NaN;
+    private double _shownTime, _lineAt = double.NegativeInfinity;
+    /// <summary>Where the map begins, in degrees, and how many metres one degree is there.</summary>
+    private (double East, double North, double MetresEast, double MetresNorth) _origin = (double.NaN, double.NaN, 0, 0);
     private int _number, _stint = stint, _stintLap, _tyreLaps;
     private bool _stopped, _nextIsNew, _fromPits;
 
@@ -61,7 +65,8 @@ internal sealed class LapCutter(IbtFile file, int stint)
 
     public void Take(long row, ReadOnlySpan<double> now)
     {
-        if (!(now[Place] is >= 0 and <= 1)) return;
+        // A hair before the line it can say less than 0; -1 means that the car is not there.
+        if (!(now[Place] is > -0.5 and <= 1)) return;
         var way = now[Place] - _before[Place];
         var crossed = way < -0.5;
         if (crossed) way++;
@@ -131,11 +136,17 @@ internal sealed class LapCutter(IbtFile file, int stint)
         {
             var share = 1 - ((now[Place] - place) / way);
             for (var i = 0; i < _between.Length; i++) _between[i] = _before[i] + (share * (now[i] - _before[i]));
-            if (double.IsNaN(_east)) (_east, _north) = (_between[East], _between[North]);
+            if (double.IsNaN(_origin.East)) _origin = OriginAt(_between[East], _between[North]);
             lap.Trace.Add(new TracePoint((float)((row - 1 + share - lap.Begin) / file.RowsPerSecond), (float)_between[Speed], (float)_between[Throttle], (float)_between[Brake], (float)_between[Steering],
-                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _east) * MetresPerDegree * Math.Cos(double.DegreesToRadians(_north))),
-                (float)((_between[North] - _north) * MetresPerDegree)));
+                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _origin.East) * _origin.MetresEast), (float)((_between[North] - _origin.North) * _origin.MetresNorth)));
         }
+    }
+
+    private static (double, double, double, double) OriginAt(double east, double north)
+    {
+        var (sine, cosine) = Math.SinCos(double.DegreesToRadians(north));
+        var bend = 1 - (Flattened * sine * sine);
+        return (east, north, double.DegreesToRadians(Equator / Math.Sqrt(bend) * cosine), double.DegreesToRadians(Equator * (1 - Flattened) / Math.Pow(bend, 1.5)));
     }
 
     private void Close(double at, bool atLine)

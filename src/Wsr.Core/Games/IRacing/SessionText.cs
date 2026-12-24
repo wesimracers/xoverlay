@@ -228,7 +228,8 @@ internal sealed class SessionText(ICarLibrary cars)
                     case "LastTime": last = LapTime(lines); break;
                     case "FastestTime": best = LapTime(lines); break;
                     case "ReasonOutStr":
-                        reason = lines.Value.StartsWith("Run"u8) ? CarOutcome.Running : lines.Value.StartsWith("D"u8) && !lines.Value.StartsWith("Disco"u8) ? CarOutcome.Disqualified
+                        // Seen so far: "Running", "Disco" and "DQ".
+                        reason = lines.Value.StartsWith("Run"u8) ? CarOutcome.Running : lines.Value.StartsWith("DQ"u8) || lines.Value.StartsWith("Disq"u8) ? CarOutcome.Disqualified
                             : lines.Value.IsEmpty ? CarOutcome.Unknown : CarOutcome.Retired;
                         break;
                 }

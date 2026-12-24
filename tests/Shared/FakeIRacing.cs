@@ -28,7 +28,7 @@ internal sealed partial class FakeIRacing : IGameMemory
     {
         Cars = cars;
         Define();
-        Add(Float, more);
+        foreach (var name in more) Add(name is "Lat" or "Lon" ? Double : Float, name);
         WriteHeader();
     }
 

@@ -15,13 +15,13 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     /// <summary>The newest files, put together by session: iRacing begins a new one every time the driver gets into the car. One it still writes is left out.</summary>
     public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
     {
-        var newest = await OnWorker(() => Directory.Exists(folder)
+        var newest = await worker.RunAsync(() => Directory.Exists(folder)
             ? new DirectoryInfo(folder).EnumerateFiles("*.ibt").Where(file => (file.Attributes & OnlyInCloud) == 0).OrderByDescending(file => file.LastWriteTimeUtc).Take(files).Select(file => file.FullName).ToArray()
             : [], stop).ConfigureAwait(false);
         var sessions = new List<List<Head>>();
         foreach (var path in newest)
         {
-            if (await OnWorker(() => HeadOf(path), stop).ConfigureAwait(false) is not { } head) continue;
+            if (await worker.RunAsync(() => HeadOf(path), stop).ConfigureAwait(false) is not { } head) continue;
             if (sessions.Find(session => session[0].IsSameSession(head)) is { } known) known.Insert(0, head);
             else sessions.Add([head]);
         }
@@ -33,7 +33,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     {
         var laps = new List<RecordedLap>();
         foreach (var path in session.Files)
-            if (await OnWorker(() => Cut(path, laps.Count == 0 ? 1 : laps[^1].Stint + 1, stop), stop).ConfigureAwait(false) is var (_, more)) laps.AddRange(more);
+            if (await worker.RunAsync(() => Cut(path, laps.Count == 0 ? 1 : laps[^1].Stint + 1, stop), stop).ConfigureAwait(false) is var (_, more)) laps.AddRange(more);
         return laps;
     }
 
@@ -41,7 +41,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     {
         var runs = new List<RecordedRun>();
         foreach (var path in session.Files)
-            if (await OnWorker(() => Cut(path, 1, stop), stop).ConfigureAwait(false) is var (run, _) && run.Laps.Count > 0) runs.Add(run);
+            if (await worker.RunAsync(() => Cut(path, 1, stop), stop).ConfigureAwait(false) is var (run, _) && run.Laps.Count > 0) runs.Add(run);
         return runs;
     }
 
@@ -70,28 +70,6 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
         .OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => $"{item.Key}={item.Value}")));
 
     private static SessionKind KindOf(RaceInfo info, int session) => info.Session(session)?.Kind ?? SessionKind.Unknown;
-
-    private Task<T> OnWorker<T>(Func<T> job, CancellationToken stop)
-    {
-        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-        worker.Run(() =>
-        {
-            try
-            {
-                stop.ThrowIfCancellationRequested();
-                done.SetResult(job());
-            }
-            catch (OperationCanceledException)
-            {
-                done.SetCanceled(stop);
-            }
-            catch (Exception error)
-            {
-                done.SetException(error);
-            }
-        });
-        return done.Task.WaitAsync(stop);
-    }
 
     private Head? HeadOf(string path)
     {

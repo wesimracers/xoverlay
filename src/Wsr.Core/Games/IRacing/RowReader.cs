@@ -25,7 +25,7 @@ internal sealed class RowReader
         Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST");
 
     /// <summary>The game tells the names of the compounds only for the player's car. Sports cars have one dry tyre and then the wet one.</summary>
-    private static readonly char[] UsualTyres = ['D', 'W'];
+    public static readonly char[] UsualTyres = ['D', 'W'];
 
     /// <summary>What the names say. On some cars they mislead, then <see cref="CarFacts.ControlNames"/> knows better. "dcBrakeMisc" says nothing, so it is not here.</summary>
     private static readonly (string Name, InCarControl Control)[] UsualControls =
@@ -290,16 +290,18 @@ internal sealed class RowReader
         for (var i = 0; i < Frame.MaxCars; i++)
         {
             ref var car = ref frame.Cars[i];
-            var fraction = place.Single(i);
-            var isThere = fraction >= 0 && surface.Whole(i) is >= 0 and <= 3;
+            // One car in twenty is a hair before 0 when it crosses the line. Only -1 means that it is not there.
+            var isThere = place[i] > -0.5 && surface.Whole(i) is >= 0 and <= 3;
+            var fraction = Math.Clamp(place.Single(i), 0, LineAhead);
             var result = facts.Results[i];
             // While the driver watches a replay the game forgets all places: then the list of results has them.
             if (position.Whole(i) is > 0 and var now) _places[i] = (now, Math.Max(0, classPosition.Whole(i)));
             else if (result.Place > 0) _places[i] = (result.Place, result.ClassPlace);
             (car.Position, car.ClassPosition) = _places[i];
             if (isThere || car.Position > 0 || i == me || info.Driver(i) is not null) frame.CarCount = i + 1;
-            _speeds.Put(i, isThere ? fraction : float.NaN);
-            car.LastLap = last[i] > 0 ? last.Single(i) : result.Place > 0 ? result.LastLap : float.NaN;
+            _speeds.Put(i, isThere ? place.Single(i) : float.NaN);
+            // A lap that does not count has no time. The text still shows the one before it for a while.
+            car.LastLap = last[i] > 0 ? last.Single(i) : result.Place > 0 && result.Laps >= done.Whole(i) ? result.LastLap : float.NaN;
             car.BestLap = best[i] > 0 ? best.Single(i) : result.Place > 0 ? result.BestLap : float.NaN;
             car.Outcome = result.Place > 0 ? result.Outcome : CarOutcome.Unknown;
             car.Incidents = i < facts.Incidents.Length ? facts.Incidents[i] : -1;
@@ -320,7 +322,7 @@ internal sealed class RowReader
             car.SeenAt = frame.SessionTime;
             car.Spot = (TrackSpot)surface.Whole(i);
             car.OnPitRoad = pitRoad.Yes(i);
-            car.LapFraction = Math.Min(fraction, LineAhead);
+            car.LapFraction = fraction;
             // The formation lap crosses the line too: the game counts it and takes it back five seconds later.
             (car.LapsCompleted, car.Lap) = isRace && !racing ? (-1, 0) : (Math.Max(-1, done.Whole(i)), Math.Max(0, lap.Whole(i)));
             if (estimate[i] > 0 || fraction < 0.001f) car.SimTimeAtPosition = estimate.Single(i);

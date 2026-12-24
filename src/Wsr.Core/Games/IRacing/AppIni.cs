@@ -23,7 +23,9 @@ public static class AppIni
         try
         {
             if (!File.Exists(file)) return false;
-            foreach (var line in File.ReadLines(file))
+            // The game writes this file when it starts, which is when we look: never stand in its way.
+            using var lines = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            while (lines.ReadLine() is { } line)
             {
                 var text = line.AsSpan().TrimStart();
                 if (!text.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;
