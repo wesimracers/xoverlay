@@ -7,4 +7,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Wsr.Engineer/Wsr.Engineer.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
 </Project>

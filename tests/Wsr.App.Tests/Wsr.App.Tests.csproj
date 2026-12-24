@@ -14,4 +14,7 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Wsr.App/Wsr.App.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/*.cs" LinkBase="Shared" />
+  </ItemGroup>
 </Project>
