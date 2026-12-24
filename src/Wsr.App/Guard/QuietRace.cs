@@ -15,7 +15,7 @@ namespace Wsr.App.Guard;
 internal sealed record QuietChanges(uint? FocusTimeout, IReadOnlyList<MovedWindow>? Moved = null);
 
 /// <summary>A window of another program that was moved away or hidden, and where it was.</summary>
-/// <param name="Process">Its program: Windows may give the number of a window to another one later.</param>
+/// <param name="Process">The one Windows names for this window: it may give the number of a window to another one later.</param>
 internal sealed record MovedWindow(long Window, uint Process, int X, int Y, int Width, int Height, bool WasHidden);
 
 [JsonSerializable(typeof(QuietChanges))]
@@ -133,7 +133,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         const uint root = 2;
         if (window == 0 || (appeared && User32.GetAncestor(window, root) != window)) return;
-        User32.GetWindowThreadProcessId(window, out var process);
+        var process = OwnerOf(window);
         if (process == _gameId && _game != 0)
         {
             if (!appeared) (_game, _gameInFrontUntil) = (window, double.PositiveInfinity);
@@ -157,7 +157,16 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         if (front && double.IsPositiveInfinity(_gameInFrontUntil)) _gameInFrontUntil = Now + 2;
         if (!wasInFront || !User32.IsWindowVisible(window)) return;
         var stranger = Describe(window, process, program, path, front);
-        Act(window, process, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
+        Act(window, stranger, QuietRules.For(stranger, _settings, OtherMonitor() is not null));
+    }
+
+    /// <summary>The window of a store app belongs to a helper of Windows. The app itself has the window inside it.</summary>
+    private static uint OwnerOf(nint window)
+    {
+        User32.GetWindowThreadProcessId(window, out var process);
+        var inside = User32.FindWindowEx(window, 0, "Windows.UI.Core.CoreWindow", null);
+        if (inside != 0) User32.GetWindowThreadProcessId(inside, out process);
+        return process;
     }
 
     private static double Now => Environment.TickCount64 / 1000.0;
@@ -225,7 +234,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         return unchecked((uint)Environment.TickCount - last.Tick) / 1000.0;
     }
 
-    private void Act(nint window, uint process, in StrangerWindow stranger, QuietDecision decision)
+    private void Act(nint window, in StrangerWindow stranger, QuietDecision decision)
     {
         const int hide = 0;
         if (decision == QuietDecision.Nothing) return;
@@ -235,6 +244,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         var target = decision.Action == QuietAction.MoveAway ? OtherMonitor() : null;
         if (decision.Action != QuietAction.LeaveAlone && !_moved.Exists(moved => moved.Window == window))
         {
+            User32.GetWindowThreadProcessId(window, out var process);
             _moved.Add(new MovedWindow(window, process, box.X, box.Y, box.Width, box.Height, target is null));
             Remember();
         }

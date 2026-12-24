@@ -55,7 +55,7 @@ public sealed class RaceNightTests : IDisposable
             memory.Apply(new AppSettings());
             var (simulator, truth, frame) = (new RaceSimulator(Small with { Sim = sim, Seed = night }), new Frame(), new Frame());
             var race = new RaceState(memory.Recorder.Listen(memory.Knowledge));
-            IMadGame game = sim == Sim.IRacing ? new MadIRacing(simulator) : new MadEngine(sim, simulator);
+            using IMadGame game = sim == Sim.IRacing ? new MadIRacing(simulator) : new MadEngine(sim, simulator);
             var overlays = AllOverlays.Create();
             var context = new OverlayContext(race);
             var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
@@ -109,7 +109,7 @@ public sealed class RaceNightTests : IDisposable
         }
     }
 
-    private interface IMadGame
+    private interface IMadGame : IDisposable
     {
         IGameReader Reader { get; }
 
@@ -170,6 +170,8 @@ public sealed class RaceNightTests : IDisposable
                 _patches.Add((at, Put(at, odd), odd, kind < 2 ? random.Next(1, 90) : 1));
             }
         }
+
+        public void Dispose() => _game.Dispose();
     }
 
     private sealed class MadEngine(Sim sim, RaceSimulator race) : IMadGame
@@ -187,5 +189,7 @@ public sealed class RaceNightTests : IDisposable
         }
 
         public void Spoil(Random random) => _game.Spoil(random);
+
+        public void Dispose() => _game.Reader.Dispose();
     }
 }

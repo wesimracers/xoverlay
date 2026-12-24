@@ -651,6 +651,26 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
     }
 
+    /// <summary>rFactor 2 calls a car like its team or its driver, and this file can be given to others.</summary>
+    [Fact]
+    public void The_numbers_do_not_tell_a_team_as_the_name_of_a_car()
+    {
+        using var evening = new Evening(_folder, Small with { Sim = Sim.RFactor2 });
+        var info = evening.Simulator.Info;
+        info = info with
+        {
+            Drivers = [.. info.Drivers.Select(driver => driver! with { TeamName = $"Smith Family {driver.CarIndex}", CarName = $"Smith Family {driver.CarIndex}" })],
+            PlayerCar = info.PlayerCar with { Name = "Smith Family 4" },
+        };
+        evening.Run(100, info);
+        Drive(evening, 12);
+        evening.Race.End();
+        var text = ((IRaceArchive)evening.Memory).NumbersOf(evening.Memory.History.All[0])!;
+        Assert.Contains("\"classRivals\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Smith", text, StringComparison.Ordinal);
+        Assert.Contains("\"car\":\"GT3\"", text.Replace("\": \"", "\":\"", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     /// <summary>The name of the file tells where a setup was bought, and this file can be given to others.</summary>
     [Fact]
     public void The_numbers_call_a_setup_as_the_shelf_does_and_never_by_its_file()

@@ -17,6 +17,7 @@ public sealed partial class Ui
     [
         ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
         ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+        ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
     ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>

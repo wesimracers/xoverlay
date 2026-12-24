@@ -99,7 +99,7 @@ public sealed class RaceNightGameTests : IDisposable
                     wild.Exists = false;
                     Go(random.Next(3, 200), Mood.Gone);
                     if (random.Next(3) == 0) Restart();
-                    wild.Restart(random);
+                    wild.Restart();
                     if (random.Next(2) == 0) Go(random.Next(2, 40), Mood.OutOfTheCar);
                     wasOut = true;
                     break;
@@ -195,7 +195,7 @@ public sealed class RaceNightGameTests : IDisposable
         void Show(Frame truth, Mood mood, Random random);
 
         /// <summary>Its program was started again: another memory, empty at first.</summary>
-        void Restart(Random random);
+        void Restart();
     }
 
     private sealed class IRacingStage : IStage, IGameMemory
@@ -219,7 +219,7 @@ public sealed class RaceNightGameTests : IDisposable
 
         public IGameReader NewReader() => new IRacingReader(this, NoCars.Instance, RunAtOnce.Instance);
 
-        public void Restart(Random random) => (_game, _rows) = (Make(), 0);
+        public void Restart() => (_game, _rows) = (Make(), 0);
 
         public void Show(Frame truth, Mood mood, Random random)
         {
@@ -233,17 +233,10 @@ public sealed class RaceNightGameTests : IDisposable
             truth.Player.Driving = drives;
         }
 
-        // The memory under this name, whichever run of the game has made it.
+        /// <summary>It lives on as long as we hold it, also when the game that has made it is gone or runs again.</summary>
         private FakeIRacing? _open;
 
-        public bool TryOpen()
-        {
-            if (_open == _game && _game.Exists) return true;
-            if (_open is not null) return true;     // it lives on as long as we hold it
-            if (!_game.Exists) return false;
-            _open = _game;
-            return true;
-        }
+        public bool TryOpen() => (_open ??= _game.Exists ? _game : null) is not null;
 
         public bool IsOpen => _open is not null;
         public ReadOnlySpan<byte> Bytes => _open is { } game ? game.Block : default;
@@ -265,7 +258,7 @@ public sealed class RaceNightGameTests : IDisposable
 
         public IGameReader NewReader() => _game.NewReader();
 
-        public void Restart(Random random) => _game.Running = true;
+        public void Restart() => _game.Running = true;
 
         public void Show(Frame truth, Mood mood, Random random)
         {

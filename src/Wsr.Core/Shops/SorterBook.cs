@@ -8,10 +8,10 @@ namespace Wsr.Core.Shops;
 public sealed class PlacedFile
 {
     public string Name = "";
-    /// <summary>See <see cref="Parcel.Print"/>. While the file still has it, it is ours and may be replaced or taken back.</summary>
+    /// <summary>See <see cref="Parcel.Print"/>.</summary>
     public string Print = "";
-    /// <summary>The file it has taken the place of, kept in our own folder. Empty when there was none.</summary>
-    public string Before = "";
+    /// <summary>The same for all of the file, with its notes. While it still has this one it is ours and may be taken back.</summary>
+    public string Whole = "";
 }
 
 /// <summary>Files that came together and went to the same place.</summary>
