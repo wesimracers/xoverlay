@@ -1,0 +1,415 @@
+using System.Text.Json;
+using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui;
+using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
+using Wsr.Tests;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>The settings pages, used like a person uses them.</summary>
+public sealed class PagesTests
+{
+    private const string ClaudeKey = "sk-ant-api03-this-is-no-real-key-0123456789";
+
+    // A few laps of a small field are enough here and ready at once.
+    static PagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
+
+    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new GeneralPage()];
+
+    private static StandInApp App(Action<StandInApp>? prepare = null)
+    {
+        var app = new StandInApp();
+        for (var i = 0; i < app.Overlays.Count; i++) Placement.PlaceNew(app.Overlays[i].Spec.Id, app.Settings.EditOverlay(app.Overlays[i].Spec), app.Screens[0].Area, i);
+        app.Settings.General.FirstRunDone = true;
+        prepare?.Invoke(app);
+        app.Save();
+        return app;
+    }
+
+    private static Stage Open(string page, StandInApp? app = null, int width = 1180, int height = 820) => new Stage(app ?? App(), Pages(), width, height).Open(page).Wait();
+
+    private static OverlaySettings Relative(StandInApp app) => app.Settings.Overlays["relative"];
+
+    private static string[] ColumnOrder(OverlaySettings settings, StandInApp app) => [.. settings.ColumnsInOrder(app.Overlays[0].Spec).Where(column => column.On).Select(column => column.Spec.Id)];
+
+    // ---- all pages ----
+
+    public static TheoryData<string, int, int, float> AllPages()
+    {
+        var data = new TheoryData<string, int, int, float>();
+        foreach (var page in new[] { "Home", "Overlays", "Look", "Race", "Engineer", "General", "First start" })
+            foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (2000, 1200, 2f) }) data.Add(page, width, height, scale);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(AllPages))]
+    public void Every_page_comes_to_rest_and_no_word_is_cut_off(string page, int width, int height, float scale)
+    {
+        var app = App(app =>
+        {
+            app.Settings.General.FirstRunDone = page != "First start";
+            app.OtherUsers = [new("1", "Maria"), new("2", "Tom")];
+            app.Status = new AppStatus { Game = "Le Mans Ultimate", Connected = true, Car = "Porsche 963", CarPath = "porsche963", ShiftRpm = 8000, Parts = [new("Buttons", Health.Good, "14 mappings, profile Racing.")] };
+        });
+        var stage = new Stage(app, Pages(), width, height, scale).Open(page).Wait();
+        for (var turn = 0; turn < 20; turn++)
+        {
+            Assert.True(stage.Send(default).Passes == 1, "The page asks to be drawn again and again.");
+            // Names of columns may be longer than their place: the full text stands below the picture.
+            foreach (var cut in stage.CutOff()) Assert.True(app.Overlays.Any(overlay => overlay.Spec.Columns.Any(column => cut.StartsWith(column.Title, StringComparison.Ordinal))), $"\"{cut}\" is cut off.");
+            stage.Move((int)((width - 200) * scale), (int)((height - 60) * scale)).Send(new UiEvent(UiEventKind.Wheel, (int)((width - 200) * scale), (int)((height - 60) * scale), Wheel: -240));
+        }
+    }
+
+    [Fact]
+    public void The_search_finds_a_setting_and_its_control_works_there()
+    {
+        var app = App();
+        var stage = Open("Home", app).Key(UiKey.K, ctrl: true).Type("calm");
+        Assert.True(stage.Shows("Look > Calm"));
+        stage.Click("Keep still while I am busy");
+        Assert.False(app.Settings.Look.CalmWhenBusy);
+        stage.Key(UiKey.F, ctrl: true).Key(UiKey.A, ctrl: true).Type("no such thing");
+        Assert.True(stage.Shows("Nothing found."));
+    }
+
+    // ---- home ----
+
+    [Fact]
+    public void Home_says_what_is_wrong_and_what_went_wrong_before()
+    {
+        var app = App(app => app.Status = new AppStatus { Problem = "Switch on plugins in the game.", Parts = [new("Buttons", Health.Broken, "The wheel is gone.", "Race")] });
+        var stage = Open("Home", app);
+        Assert.True(stage.Shows("One thing needs you") && stage.Shows("Switch on plugins in the game."));
+        app.Status = new AppStatus { Connected = true, Game = "iRacing", PastProblem = "The wheel was gone (21:14)." };
+        stage.Send(default);
+        Assert.True(stage.Shows("iRacing is connected") && stage.Shows("Earlier: The wheel was gone (21:14)."));
+        Assert.True(stage.Click("Overlays").Shows("Who is near you on the road: fight or let go?"));
+    }
+
+    // ---- overlays ----
+
+    [Fact]
+    public void An_overlay_is_switched_in_the_list()
+    {
+        var app = App();
+        var stage = Open("Overlays", app);
+        var name = stage.Find("RPM")!.Value;
+        stage.Click(name.Right + 30, name.Y + 10);
+        Assert.False(app.Settings.Overlays["rpm"].On);
+        Assert.True(Relative(app).On);
+    }
+
+    [Fact]
+    public void A_column_lands_where_it_is_dropped_in_the_picture()
+    {
+        var app = App();
+        var stage = Open("Overlays", app);
+        Assert.Equal(["pos", "number", "car", "rating", "last", "tyre", "status", "interval"], ColumnOrder(Relative(app), app));
+        var (from, to) = (stage.Find("INT")!.Value, stage.Find("CAR")!.Value);
+        stage.Move(from.Right - 10, from.Y + 5).Press().Move(from.X, from.Y + 5).Move(to.X + 4, to.Y + 5).Release();
+        Assert.Equal(["pos", "number", "interval", "car", "rating", "last", "tyre", "status"], ColumnOrder(Relative(app), app));
+        app.Undo();
+        Assert.Empty(Relative(app).Columns);
+    }
+
+    [Fact]
+    public void A_click_on_a_column_moves_nothing()
+    {
+        var app = App();
+        var stage = Open("Overlays", app).Click("LAST");
+        Assert.Empty(Relative(app).Columns);
+        Assert.True(stage.Shows("Last lap") && stage.Shows("Heading"));
+    }
+
+    [Fact]
+    public void A_column_gets_wider_at_its_edge_and_one_undo_takes_it_back()
+    {
+        var app = App();
+        var stage = Open("Overlays", app);
+        var last = stage.Find("LAST")!.Value;
+        stage.Move(last.Right, last.Y + 30).Press();
+        for (var x = 0; x <= 30; x += 3) stage.Move(last.Right + x, last.Y + 30);
+        stage.Release();
+        Assert.InRange(Relative(app).Columns.Find(column => column.Id == "last")!.Digits, 9, 13);
+        app.Undo();
+        Assert.Empty(Relative(app).Columns);
+    }
+
+    [Fact]
+    public void A_heading_appears_in_the_picture_while_it_is_typed()
+    {
+        var app = App();
+        var stage = Open("Overlays", app).Click("LAST");
+        var box = stage.Find("Heading")!.Value;
+        stage.Click(box.Right + 20, box.Y + (box.Height / 2)).Key(UiKey.A, ctrl: true).Type("RUNDE");
+        Assert.Equal("RUNDE", Relative(app).Columns.Find(column => column.Id == "last")!.Header);
+        Assert.False(stage.Shows("LAST"));
+    }
+
+    [Fact]
+    public void Reset_brings_back_the_start_values_but_leaves_the_overlay_where_it_is()
+    {
+        var app = App();
+        var stage = Open("Overlays", app);
+        Assert.False(stage.Shows("Reset"));
+        (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage) = (1.4f, 321, true);
+        app.Save();
+        stage.Send(default).Click("Reset");
+        Assert.Equal((1f, 321, false, true), (Relative(app).TextSize, Relative(app).X, Relative(app).ShowInGarage, Relative(app).On));
+        Assert.False(stage.Shows("Reset"));
+    }
+
+    [Fact]
+    public void A_change_in_a_layout_leaves_the_normal_layout_alone()
+    {
+        var app = App();
+        var stage = Open("Overlays", app).Click("Own layout for a game or car").Click("Race");
+        // "Race" is also a page in the menu: the tick box is the one further to the right.
+        if (app.Settings.Layouts[0].When.Sessions.Count == 0) stage.Open("Overlays").Click(stage.Find("Qualifying")!.Value.Right + 60, stage.Find("Qualifying")!.Value.Y + 10);
+        stage.Click("Relative");
+        stage.Click("Best lap");
+        var layout = Assert.Single(app.Settings.Layouts);
+        Assert.Contains("best", ColumnOrder(layout.Overlays["relative"], app));
+        Assert.DoesNotContain("best", ColumnOrder(Relative(app), app));
+        Assert.DoesNotContain("rpm", layout.Overlays.Keys);
+        stage.Click("Same as in the normal layout");
+        Assert.Empty(layout.Overlays);
+    }
+
+    [Fact]
+    public void The_button_moves_the_layout_that_is_shown()
+    {
+        var app = App();
+        Open("Overlays", app).Click("Own layout for a game or car").Click("Move overlays on screen");
+        Assert.Equal(new AppCommand(CommandKind.EditLayout, "Layout 1"), Assert.Single(app.Commands));
+    }
+
+    [Fact]
+    public void Every_kind_of_option_gets_a_control_that_stores_what_the_overlay_understands()
+    {
+        var app = App(app => app.Overlays = [new AllKinds()]);
+        var stage = Open("Overlays", app).Click("Lights").Click("Slow");
+        var options = app.Settings.Overlays["kinds"].Options;
+        Assert.Equal(("off", "slow"), (options["lights"], options["speed"]));
+        stage.Click("Yellow flag");
+        Assert.Equal("closing,-yellow", options["order"]);
+        stage.Click("Lights");
+        Assert.False(options.ContainsKey("lights"));
+        stage.Click("Lights");
+        var color = stage.Find("#FF0000")!.Value;
+        stage.Click(color.X + 5, color.Y + 10).Key(UiKey.A, ctrl: true).Type("#00ff00").Key(UiKey.Enter);
+        Assert.Equal("#00FF00", options["color"]);
+        var style = new OverlayStyle(app.Overlays[0].Spec, app.Settings.Overlays["kinds"], new LookSettings(), RaceInfo.Empty, stage.Fonts, 15);
+        Assert.Equal((false, "slow"), (style.Switch("lights"), style.Choice("speed")));
+        Assert.Equal(["closing"], style.Order("order"));
+    }
+
+    private sealed class AllKinds : Overlay
+    {
+        public override OverlaySpec Spec { get; } = new()
+        {
+            Id = "kinds", Title = "Kinds", Purpose = "Has one option of every kind.", Rate = 5, OnByDefault = true,
+            Options =
+            [
+                new SwitchOption("lights", "Lights", "", true), new NumberOption("rows", "Rows", "", 2, 1, 9, 1), new ChoiceOption("speed", "Speed", "", "fast", [("fast", "Fast"), ("slow", "Slow")]),
+                new ColorOption("color", "Colour", "", 0xFF0000), new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
+            ],
+        };
+
+        public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (100, 40);
+
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+        {
+        }
+    }
+
+    // ---- look and race ----
+
+    [Fact]
+    public void Eyes_that_mix_up_red_and_green_get_blue_and_orange()
+    {
+        var app = App();
+        var stage = Open("Look", app).Click("Not sure? Take the five-second check");
+        var question = stage.Find("Which of these pairs look the same to you?")!.Value;
+        stage.Click(question.X + 160, question.Y + 60).Click("Done");
+        Assert.Equal(ColorSet.Standard, app.Settings.Look.Colors);
+        app.Settings.Look.Colors = ColorSet.Standard;
+        stage = Open("Look", app).Click("Not sure? Take the five-second check").Click(question.X + 300, question.Y + 60).Click("Done");
+        Assert.Equal(ColorSet.ColorBlind, app.Settings.Look.Colors);
+        Assert.True(stage.Shows("Blue and orange are easier for your eyes"));
+    }
+
+    [Fact]
+    public void Fuel_is_stored_in_litres_also_for_drivers_who_think_in_gallons()
+    {
+        var app = App(app => (app.Settings.Look.MetricUnits, app.Settings.Race.FuelReserve) = (false, 3.7854f));
+        var stage = Open("Race", app);
+        Assert.True(stage.Shows("1.0 gal"));
+        var row = stage.Find("1.0 gal")!.Value;
+        stage.Click(row.X - 30, row.Y + 5);
+        Assert.InRange(app.Settings.Race.FuelReserve, 5f, 12f);
+    }
+
+    [Fact]
+    public void The_shift_point_of_this_car_starts_with_what_the_game_says()
+    {
+        var app = App(app => app.Status = new AppStatus { Connected = true, Car = "Porsche 963", CarPath = "porsche963", ShiftRpm = 8000 });
+        Open("Race", app).Click("Own shift point for the Porsche 963");
+        Assert.Equal(8000, app.Settings.Race.RedlineByCar["porsche963"]);
+    }
+
+    // ---- engineer ----
+
+    [Fact]
+    public void A_pasted_key_finds_its_company_and_is_never_seen_again()
+    {
+        var app = App();
+        var stage = Open("Engineer", app);
+        stage.Clipboard = $" {ClaudeKey}\r\n";
+        stage.Click("Paste a key here.").Key(UiKey.V, ctrl: true);
+        Assert.DoesNotContain("sk-ant", stage.Read(), StringComparison.Ordinal);
+        stage.Key(UiKey.Enter);
+        Assert.Equal(ClaudeKey, app.Secrets["anthropic"]);
+        Assert.Equal(["anthropic"], app.Tried);
+        Assert.True(stage.Shows("Claude") && stage.Shows("Thinks. Key saved."));
+        Assert.DoesNotContain("sk-ant", stage.Read() + JsonSerializer.Serialize(app.Settings, SettingsJson.Default.AppSettings), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_key_that_could_be_anybodys_is_not_guessed()
+    {
+        var app = App();
+        var stage = Open("Engineer", app).Click("Paste a key here.").Type("AQ.Ab8abcdefghijklmnopqrstuvwxyz").Key(UiKey.Enter);
+        Assert.Empty(app.Secrets);
+        Assert.True(stage.Shows("Whose key is this?"));
+        stage.Click("Gemini");
+        Assert.True(app.Secrets.ContainsKey("google"));
+        Assert.False(stage.Shows("Whose key is this?"));
+    }
+
+    [Fact]
+    public void A_key_goes_only_with_a_second_click()
+    {
+        var app = App(app => app.Secrets["xai"] = "x");
+        var stage = Open("Engineer", app);
+        var row = stage.Find("Grok")!.Value;
+        stage.Click(1130, row.Y + 20);
+        Assert.True(app.Secrets.ContainsKey("xai"));
+        stage.Click("Remove");
+        Assert.Empty(app.Secrets);
+    }
+
+    [Fact]
+    public void The_warning_is_shown_until_it_is_accepted_once()
+    {
+        var app = App();
+        var stage = Open("Engineer", app).Click("I understand");
+        Assert.Equal(EngineerPage.WarningVersion, app.Settings.Engineer.WarningAccepted);
+        Assert.False(stage.Shows("Before you race with it"));
+    }
+
+    [Fact]
+    public void An_engineer_that_is_off_asks_nothing()
+    {
+        var stage = Open("Engineer", App(app => app.Settings.Engineer.On = false));
+        Assert.True(stage.Shows("Off: no microphone, no connection, no cost."));
+        Assert.False(stage.Shows("Language") || stage.Shows("Paste a key here."));
+    }
+
+    // ---- first start ----
+
+    private static StandInApp New(Action<StandInApp>? prepare = null) => App(app =>
+    {
+        app.Settings.General.FirstRunDone = false;
+        prepare?.Invoke(app);
+    });
+
+    [Fact]
+    public void Alone_on_a_new_PC_there_are_two_questions()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Wait();
+        Assert.True(stage.Shows("Pick your overlays"));
+        stage.Click("Next").Click("I understand, start");
+        Assert.True(app.Settings.General.FirstRunDone);
+        Assert.Equal(EngineerPage.WarningVersion, app.Settings.Engineer.WarningAccepted);
+        Assert.True(stage.Shows("Ready when you are"));
+    }
+
+    [Fact]
+    public void Whoever_skips_has_a_working_app_and_has_agreed_to_nothing()
+    {
+        var app = New();
+        var on = app.Overlays.Where(overlay => app.Settings.Overlay(overlay.Spec).On).Select(overlay => overlay.Spec.Id).ToArray();
+        new Stage(app, Pages()).Click("Skip the rest");
+        Assert.True(app.Settings.General.FirstRunDone);
+        Assert.Equal(on, app.Overlays.Where(overlay => app.Settings.Overlay(overlay.Spec).On).Select(overlay => overlay.Spec.Id));
+        Assert.Equal(0, app.Settings.Engineer.WarningAccepted);
+    }
+
+    [Fact]
+    public void Not_now_switches_the_engineer_off()
+    {
+        var app = New();
+        new Stage(app, Pages()).Click("Next").Click("Not now").Click("Start");
+        Assert.False(app.Settings.Engineer.On);
+    }
+
+    [Fact]
+    public void Sharing_is_only_asked_and_only_done_when_there_is_somebody()
+    {
+        var app = New(app => app.OtherUsers = [new("S-1", "Maria")]);
+        var stage = new Stage(app, Pages());
+        Assert.True(stage.Shows("Maria has a Windows account on this PC too."));
+        stage.Click("Shared");
+        Assert.Empty(app.Now.With);
+        stage.Click("Next");
+        Assert.Equal(["S-1"], app.Now.With);
+    }
+
+    [Fact]
+    public void Old_settings_come_along_and_their_files_stay_as_they_are()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-old").FullName;
+        try
+        {
+            var files = new Dictionary<string, string> { ["overlay.json"] = """{"windows":{"rpm":{"enabled":false}},"fuel_settings":{"reserve_liters":2}}""", ["blacklist.json"] = """{"ids":[7]}""", ["config.json"] = "{}" };
+            foreach (var (name, text) in files) File.WriteAllText(Path.Combine(folder, name), text);
+            var app = New(app => app.Folders = [Path.Combine(folder, "nowhere"), folder]);
+            var stage = new Stage(app, Pages()).Click("Bring them along");
+            Assert.True(stage.Shows("Your old setup is here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
+            Assert.Equal((2f, false, "Racing", 7L), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile, Assert.Single(app.Marks).DriverId));
+            Assert.Equal(files, Directory.GetFiles(folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText));
+            stage.Click("Next");
+            Assert.True(stage.Wait().Shows("Pick your overlays"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Without_a_find_the_driver_shows_the_folder_himself()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-old").FullName;
+        try
+        {
+            var stage = new Stage(New(), Pages()) { Folder = folder }.Click("I used Overlay Manager or InputForge");
+            Assert.True(stage.Shows("There is no overlay.json and no config.json in this folder."));
+            File.WriteAllText(Path.Combine(folder, "overlay.json"), "{}");
+            Assert.True(stage.Click("I used Overlay Manager or InputForge").Shows("Bring your old setup along"));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+}

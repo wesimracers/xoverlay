@@ -13,7 +13,10 @@ public static class SampleRace
     {
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script ?? DemoScript.Busy);
-        simulator.RunUntil(seconds, 1 / 20.0, new Frame(), frame => race.Update(frame, simulator.Info));
-        return new OverlayContext(race) { Heart = new HeartRate(142, race.Now) };
+        var frame = new Frame();
+        // For the laps long ago half-second steps are fine: the race is ready three times sooner.
+        simulator.RunUntil(seconds - 240, 0.5, frame, _ => race.Update(frame, simulator.Info));
+        simulator.RunUntil(seconds, 1 / 20.0, frame, _ => race.Update(frame, simulator.Info));
+        return new OverlayContext(race) { Example = true, Heart = new HeartRate(142, race.Now) };
     }
 }

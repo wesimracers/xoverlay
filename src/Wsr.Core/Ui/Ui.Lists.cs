@@ -112,13 +112,15 @@ public sealed partial class Ui
         return clicked;
     }
 
-    /// <summary>The entries at the left side of the window. Returns the one that was clicked, or -1.</summary>
-    public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected)
+    /// <summary>The entries at the left side of the window, closer together when the window is low. Returns the one that was clicked, or -1.</summary>
+    /// <param name="room">Height for all of them.</param>
+    public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected, int room = int.MaxValue)
     {
         var clicked = -1;
+        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(28), Px(40));
         for (var i = 0; i < entries.Length; i++)
         {
-            var line = Take(Px(40));
+            var line = Take(height);
             var box = line.Inset(Px(8), Px(2));
             var touch = Interact(Id(entries[i].Title), box);
             var on = i == selected;

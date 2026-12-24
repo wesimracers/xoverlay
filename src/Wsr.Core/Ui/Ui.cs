@@ -23,7 +23,7 @@ public sealed partial class Ui
     private int _popup, _popupAsked;
     private Box _popupBox;
     private Action? _popupDraw;
-    private bool _inPopup, _focusMoved;
+    private bool _inPopup, _focusMoved, _keyboard;
 
     public Ui(FontSet fonts, IUiHost host, float scale)
     {
@@ -40,7 +40,7 @@ public sealed partial class Ui
     public SizedFont BodyBold { get; private set; } = null!;
     public SizedFont Heading { get; private set; } = null!;
     public SizedFont Title { get; private set; } = null!;
-    public UiCursor Cursor { get; private set; }
+    public UiCursor Cursor { get; set; }
     /// <summary>A control changed something, so the page should run once more to show it.</summary>
     public bool Again { get; private set; }
     /// <summary>When set, only rows that mention these words appear. Cards without any stay away.</summary>
@@ -72,6 +72,7 @@ public sealed partial class Ui
         _event = happened;
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
+        if (happened.Kind is UiEventKind.Key or UiEventKind.Down) _keyboard = happened.Kind == UiEventKind.Key;
         if (happened.Kind == UiEventKind.Down) _dragReported = false;
         SameStep = false;
         if (happened.Kind is UiEventKind.Down or UiEventKind.DoubleClick && _popup != 0 && !_popupBox.Contains(_mouseX, _mouseY))
@@ -182,8 +183,10 @@ public sealed partial class Ui
         Again = true;
     }
 
-    private void FocusRing(Box box, float radius)
+    /// <summary>Shows where the keyboard is. Whoever uses the mouse knows it already and does not see it.</summary>
+    public void FocusRing(Box box, float radius)
     {
+        if (!_keyboard) return;
         var gap = Px(2);
         List.Stroke(box.Inset(-gap), UiTheme.Strong, Px(1.5f), radius + gap);
     }
@@ -285,7 +288,7 @@ public sealed partial class Ui
         }
         if (_event.Kind == UiEventKind.Key && _popup == 0 && _focus == 0)
             offset += _event.Key switch { UiKey.PageDown => view.Height * 0.9f, UiKey.PageUp => -view.Height * 0.9f, UiKey.Home => -most, UiKey.End => most, _ => 0 };
-        if (!_reveal.IsEmpty)
+        if (!_reveal.IsEmpty && _reveal.X < view.Right && view.X < _reveal.Right)
         {
             if (_reveal.Y < view.Y) offset -= view.Y - _reveal.Y + Px(16);
             else if (_reveal.Bottom > view.Bottom) offset += _reveal.Bottom - view.Bottom + Px(16);
@@ -314,7 +317,7 @@ public sealed partial class Ui
         var card = _region.Card - 1;
         var any = _region.Any || Filter.Length == 0;
         var top = _region.Box.Y - pad;
-        var height = _region.Y + (2 * pad);
+        var height = _region.Y + pad + Px(10);
         var x = _region.Box.X - pad;
         var width = _region.Box.Width + (2 * pad);
         var title = _region.Title;

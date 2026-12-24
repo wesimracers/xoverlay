@@ -10,6 +10,8 @@ public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
     public HeartRate Heart { get; set; } = HeartRate.None;
+    /// <summary>For the preview and while the driver arranges: an overlay that is mostly empty (alerts, traffic) shows an example.</summary>
+    public bool Example { get; set; }
     public ChatPanel Chat { get; set; } = ChatPanel.Empty;
     public EngineerCard Card { get; set; } = EngineerCard.Empty;
     /// <summary>What the driver just switched, shown for two seconds.</summary>
