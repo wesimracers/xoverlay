@@ -79,7 +79,7 @@ internal static class ButtonsSheet
         Scene("layer", Invented(), (stage, _) => stage.Click("Button 14"));
         Scene("search", Invented(), (stage, _) =>
         {
-            stage.Click("Search settings");
+            stage.Click("Find a setting");
             stage.Type("volume");
         });
         Scene("trouble", Invented(), (_, desk) => desk.Now = desk.Now with
