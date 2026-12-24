@@ -108,7 +108,7 @@ public sealed class SetupLabTests
         evening.Drive(4);
         Assert.Empty(evening.View.Results);
         Assert.True(double.IsNaN(evening.View.Noise));
-        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic is "test-runs" or "test-run-now");
+        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic == "test-runs");
     }
 
     [Fact]
@@ -117,33 +117,10 @@ public sealed class SetupLabTests
         var evening = new SetupEvening(Fixed);
         evening.Stage.Cockpit = player => (player.FuelLitres, player.Driving) = (40, false);
         evening.Drive(4);
-        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic is "test-runs" or "test-run-now");
+        Assert.DoesNotContain(evening.Knowledge.Files.Keys, key => key.Topic == "test-runs");
         evening.Stage.Cockpit = evening.Sit;
         evening.Drive(2);
         Assert.Equal(4, Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs).Laps.Count);
-    }
-
-    [Fact]
-    public void A_run_that_the_app_or_the_power_has_cut_short_goes_on_after_a_restart()
-    {
-        var evening = new SetupEvening(Fixed);
-        evening.Drive(4, stays: true);
-        evening.Crash();
-        Assert.Equal(6, Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs).Laps.Count);
-        evening.GoOn(3);
-        evening.NewSession(evening.Stage.Info);
-        var run = Assert.Single(new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs);
-        Assert.Equal(9, run.Laps.Count);
-        Assert.Equal(9, evening.View.Setups[0].Setup.Laps);
-
-        // He does not come back to that session: then the run is over, with all that was driven.
-        evening.Drive(2, stays: true);
-        evening.Crash();
-        evening.NewSession(evening.Stage.Info);
-        evening.Drive(1);
-        Assert.Equal([9, 4, 3], new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs.Select(run => run.Laps.Count));
-        evening.NewSession(evening.Stage.Info);
-        Assert.Equal(16, evening.View.Setups[0].Setup.Laps);
     }
 
     [Fact]
@@ -463,7 +440,7 @@ public sealed class SetupLabTests
         evening.Load(Fixed with { Origin = SetupOrigin.Game });
         evening.Load(marked);
         var bought = evening.View.Setups.Single(entry => entry.Setup.Name.StartsWith(Secret, StringComparison.Ordinal));
-        evening.Lab.Tell([bought.Setup.Print], SetupOrigin.Bought);
+        evening.Lab.Tell(bought.Setup.Print, SetupOrigin.Bought);
         evening.Lab.Apply(new SetupLabSettings());
         var first = new Contender(bought.Setup.Name, bought.Setup.Sheet, [], "");
         var change = Recipes.Make(marked, "rear-wing", -1, Facts)!;

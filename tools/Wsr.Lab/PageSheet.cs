@@ -6,6 +6,7 @@ using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
@@ -109,6 +110,7 @@ internal static class PageSheet
             return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
+        ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
         ("overlays-games", at => Open(at, "Overlays", app =>
         {
             app.Settings.Meet(Sim.IRacing);
@@ -135,8 +137,6 @@ internal static class PageSheet
         ("after-out", at => After(at, ReviewStage.Out())),
         ("after-short", at => After(at, ReviewStage.Race() with { Bills = [], Laps = 2, Smoothness = null, Calls = [] })),
         ("after-first", at => After(at)),
-        ("after-asked", at => Asked(Open(at, "After the race")).ScrollTo("And my second stop, was it slow?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 1)),
-        ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
@@ -152,6 +152,21 @@ internal static class PageSheet
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("car", at => Open(at, "Setup").Click("Car")),
+        ("target", at => Open(at, "Target lap")),
+        ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
+        ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
+        ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
+        ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
+        ("target-none", at => Open(at, "Target lap", app =>
+        {
+            app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs in ROA." });
+            app.Extras.Insert(0, TargetPages.Watch(laps: 0, target: false));
+        })),
+        ("target-first", at => Open(at, "Target lap", app =>
+        {
+            app.Settings.Race.Target.Sound = true;
+            app.Extras.InsertRange(0, [new StandInLaps(), new TargetWatch()]);
+        })),
         ("car-settings", at => Open(at, "Setup").Click("Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
         ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
         ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
@@ -238,14 +253,12 @@ internal static class PageSheet
         app.Extras.Insert(0, memory);
     });
 
-    /// <summary>The engineer has written about the race, has answered one question and thinks about the next.</summary>
-    private static Stage Asked(Stage stage)
+    /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
+    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Open(at, "Target lap", app =>
     {
-        stage.App.Missing = "";
-        stage.App.Answers.Add(new("Where did I lose the most against car 10?", "Pace cost you 78 seconds against him, most of it in turn 10. In the pit lane you won 12 back."));
-        stage.App.Answers.Add(new("And my second stop, was it slow?", ""));
-        return stage.Send(default);
-    }
+        var watch = TargetPages.Watch(laps, target.Bought);
+        app.Extras.InsertRange(0, [TargetPages.Found(watch, target), watch]);
+    });
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {

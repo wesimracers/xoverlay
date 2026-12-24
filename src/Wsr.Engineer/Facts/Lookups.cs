@@ -31,7 +31,19 @@ public static class Lookups
             Whole("minutes_ahead", "0 = only now, up to 120")),
         Tool("get_settings", "In-car settings: how they are now, what the driver has changed in this session, and what he normally uses.", Choice("which", "", "all", "changed")),
         Tool("list_events", "What happened lately: stops, places won and lost, incidents, penalties, flags, weather.", Whole("minutes", "1 to 60"), Choice("about", "", "everything", "my_car", "my_class", "track")),
+        Tool(CompareTarget, "The driver against his target lap, his own best one or that of somebody else: how much he loses over the lap and in which corners, and what the target does there: braking, speed, throttle, gear.",
+            Whole(TargetCorner, "official turn number, 0 = the corners where he loses most")),
     ];
+
+    /// <summary>When that lap may not leave this PC the app answers itself, so whoever passes on the look-ups has to know its name.</summary>
+    internal const string CompareTarget = "compare_target";
+    private const string TargetCorner = "corner";
+
+    /// <summary>His target lap may not leave this PC: what a brain wants to know about it the driver hears from the app itself.</summary>
+    internal static bool IsForUs(RaceState race) => Blocks.IsClosed(race);
+
+    /// <summary>The corner that was asked for in <see cref="CompareTarget"/>, 0 = none in particular.</summary>
+    internal static int CornerIn(ToolCall call) => AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked) ? Number(asked, TargetCorner, 0) : 0;
 
     /// <summary>
     /// Call it on the race thread; everything is read before it returns. Only for a plan the strategist needs a moment more, and
@@ -68,6 +80,7 @@ public static class Lookups
             case "get_weather": blocks.WeatherAhead(Number(asked, "minutes_ahead", 0)); break;
             case "get_settings": blocks.Settings(asked.Text("which") != "changed"); break;
             case "list_events": blocks.Events(Number(asked, "minutes", 10), asked.Text("about")); break;
+            case CompareTarget: blocks.CompareTarget(Number(asked, TargetCorner, 0)); break;
             default: blocks.Problem("no_such_look_up", $"There is no look-up with this name. There are {string.Join(", ", All.Select(tool => tool.Name))}."); break;
         }
     }
@@ -83,7 +96,7 @@ public static class Lookups
     // The four services understand different parts of JSON schemas. These few words work for all: every input is required,
     // nothing is nullable, limits stand in the description and are kept by us.
 
-    internal static ToolSpec Tool(string name, string description, params (string Name, string Kind, string Description, string[] Choices)[] inputs)
+    private static ToolSpec Tool(string name, string description, params (string Name, string Kind, string Description, string[] Choices)[] inputs)
     {
         var schema = AiJson.Write(json =>
         {
@@ -113,9 +126,9 @@ public static class Lookups
         return new ToolSpec(name, description, JsonElement.Parse(schema.Span));
     }
 
-    internal static (string, string, string, string[]) Text(string name, string description) => (name, "string", description, []);
+    private static (string, string, string, string[]) Text(string name, string description) => (name, "string", description, []);
 
     private static (string, string, string, string[]) Whole(string name, string description) => (name, "integer", description, []);
 
-    internal static (string, string, string, string[]) Choice(string name, string description, params string[] choices) => (name, "string", description, choices);
+    private static (string, string, string, string[]) Choice(string name, string description, params string[] choices) => (name, "string", description, choices);
 }

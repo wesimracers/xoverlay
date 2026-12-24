@@ -24,8 +24,6 @@ public enum FactKind : byte
     Word, Name, Setting, NotReported,
     /// <summary>A place on the lap, see <see cref="Fact.Where"/>.</summary>
     Where,
-    /// <summary>A setting of the garage by its id, "front-bar", or what to do with it, "front-bar: soften". The driver hears it in his language.</summary>
-    Change,
 }
 
 /// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
@@ -45,6 +43,15 @@ public sealed class FactSheet(Units units, bool sendNames)
     private string _block = "";
 
     public IReadOnlyList<Fact> Facts => _facts;
+
+    /// <summary>Something in it may not leave this PC. Only our own sentences are made from it, only Windows reads them out, and no brain gets to know them.</summary>
+    public bool StaysHere { get; private set; }
+
+    public FactSheet KeepHere()
+    {
+        StaysHere = true;
+        return this;
+    }
 
     /// <summary>Everything after it is about this: "ahead", "fuel".</summary>
     public FactSheet Block(string name)
@@ -92,28 +99,14 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     public FactSheet Setting(string key, string value) => Keep(key, FactKind.Setting, float.NaN, value);
 
-    /// <param name="setting">See <see cref="Core.Setup.SettingFacts.Id"/>.</param>
-    /// <param name="way">One of the list "way" in Words/Data: "soften". Empty = only its name.</param>
-    public FactSheet Change(string key, string setting, string way = "") => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
-
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
     public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
 
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
 
-    /// <summary>A longer text from outside that a brain shall understand and put into words of its own. It is never spoken as it is.</summary>
-    public FactSheet Read(string key, string text, int most) => Keep(key, FactKind.Word, float.NaN, Clean(text, most));
-
     /// <summary>Something nobody can know from this game: the AI is told so, and to a sentence it is the same as missing.</summary>
     public FactSheet Unknown(string key) => Keep(key, FactKind.NotReported, float.NaN, "");
-
-    /// <summary>A fact of another sheet, as it is.</summary>
-    public FactSheet Take(in Fact fact)
-    {
-        _facts.Add(fact);
-        return this;
-    }
 
     /// <summary>Takes a fact out again, for a call that knows it better.</summary>
     public FactSheet Drop(string path)
@@ -135,12 +128,15 @@ public sealed class FactSheet(Units units, bool sendNames)
             _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
         }
         _facts.InsertRange(0, newer._facts);
+        StaysHere |= newer.StaysHere;
         return this;
     }
 
-    /// <summary>Not on the race thread.</summary>
+    /// <summary>For a brain. Not on the race thread.</summary>
     public string ToJson()
     {
+        // Nobody should ask for it then. Whoever does learns nothing.
+        if (StaysHere) return "{}";
         var bytes = new ArrayBufferWriter<byte>(4096);
         using var json = new Utf8JsonWriter(bytes, Plain);
         json.WriteStartObject();

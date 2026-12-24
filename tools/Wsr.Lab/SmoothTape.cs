@@ -78,7 +78,6 @@ internal sealed class SmoothTape(string[] files, double seconds)
         var (a, b) = (from.Player, to.Player);
         (b.Driving, b.InGarage, b.InReplay, b.Speed, b.FuelLitres, b.FuelFraction, b.FuelUseKgPerHour) = (a.Driving, a.InGarage, a.InReplay, a.Speed, a.FuelLitres, a.FuelFraction, a.FuelUseKgPerHour);
         (b.Incidents, b.TeamIncidents, b.CurrentLapTime, b.InPitStall, b.PitServiceActive, b.PitRequest) = (a.Incidents, a.TeamIncidents, a.CurrentLapTime, a.InPitStall, a.PitServiceActive, a.PitRequest);
-        (b.RepairSeconds, b.OptionalRepairSeconds, b.PitFuelRequest) = (a.RepairSeconds, a.OptionalRepairSeconds, a.PitFuelRequest);
         a.CarcassTemp.CopyTo(b.CarcassTemp, 0);
         a.TyreWear.CopyTo(b.TyreWear, 0);
     }

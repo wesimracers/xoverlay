@@ -33,20 +33,20 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
     public IOpenSpeaker OpenSpeaker(string deviceId)
     {
         // Two channels: on a surround system one channel alone would come from the middle speaker, which many people do not have.
-        var client = Open(Playing, deviceId, Mixer.Rate, channels: 2, TicksPerSecond / 5, out var id);
-        return new OpenSpeakerStream(client, id);
+        var client = Open(Playing, deviceId, Mixer.Rate, channels: 2, TicksPerSecond / 5, out var id, out var bluetooth);
+        return new OpenSpeakerStream(client, id, bluetooth);
     }
 
-    public IOpenMicrophone OpenMicrophone(string deviceId, int sampleRate) => new OpenMicrophoneStream(Open(Recording, deviceId, sampleRate, channels: 1, TicksPerSecond / 2, out _));
+    public IOpenMicrophone OpenMicrophone(string deviceId, int sampleRate) => new OpenMicrophoneStream(Open(Recording, deviceId, sampleRate, channels: 1, TicksPerSecond / 2, out _, out _));
 
-    private static nint Open(int direction, string deviceId, int sampleRate, ushort channels, long bufferTicks, out string id)
+    private static nint Open(int direction, string deviceId, int sampleRate, ushort channels, long bufferTicks, out string id, out bool bluetooth)
     {
         nint finder = 0, device = 0, client = 0;
         try
         {
             finder = Com.Create(FinderType, Finder);
             device = Find(finder, direction, deviceId);
-            id = IdOf(device);
+            (id, bluetooth) = (IdOf(device), IsBluetooth(device));
             const uint anywhere = 23, convertFormat = 0x80000000, convertWell = 0x08000000;
             fixed (Guid* contract = &Client) Com.Check(((delegate* unmanaged<nint, Guid*, uint, nint, nint*, int>)Com.Method(device, 3))(device, contract, anywhere, 0, &client));
             var format = new WaveFormat(sampleRate, channels);
@@ -112,7 +112,7 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
             {
                 Com.Check(((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(all, 4))(all, i, &device));
                 var id = IdOf(device);
-                list.Add(new AudioDevice(id, Property(device, 14), id == usual, Property(device, 24).StartsWith("BTH", StringComparison.Ordinal)));
+                list.Add(new AudioDevice(id, Property(device, 14), id == usual, IsBluetooth(device)));
                 Com.Release(ref device);
             }
             return list;
@@ -131,6 +131,8 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
         Com.Check(((delegate* unmanaged<nint, char**, int>)Com.Method(device, 5))(device, &id));
         return Com.TakeText(id);
     }
+
+    private static bool IsBluetooth(nint device) => Property(device, 24).StartsWith("BTH", StringComparison.Ordinal);
 
     /// <summary>14 = the name as the sound settings of Windows show it, 24 = how it is connected ("USB", "HDAUDIO", "BTHENUM", ...).</summary>
     private static string Property(nint device, uint number)
@@ -181,9 +183,9 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
         private nint _client, _writer, _clock;
         private long _written;
 
-        public OpenSpeakerStream(nint client, string id)
+        public OpenSpeakerStream(nint client, string id, bool bluetooth)
         {
-            (_client, Id) = (client, id);
+            (_client, Id, Bluetooth) = (client, id, bluetooth);
             try
             {
                 _writer = Service(client, Writer);
@@ -212,6 +214,7 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
         }
 
         public string Id { get; }
+        public bool Bluetooth { get; }
         public bool Muted { get; }
 
         public int Waiting

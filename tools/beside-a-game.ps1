@@ -41,4 +41,50 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     if (-not ($log -match 'connected to')) { $failed += "${name}: the app did not find the game" }
     if ($log -match ' error ') { $failed += "${name}: there are errors in the log" }
 }
+
+# An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
+# while he is out of the car. Nobody clicks on anything: the app has to find them, and to be heard where they brake.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$data = "$Out/coach"
+New-Item -ItemType Directory -Force $data | Out-Null
+$target = @{ sound = $true; soundInRaces = $true; onlyTheWorst = $false; pace = 'likeTheTarget' }
+@{ general = @{ firstRunDone = $true; startHidden = $true }; overlays = @{ inputs = @{ on = $true } }; race = @{ target = $target }; engineer = @{ speakerDelays = @{ nowhere = 0 } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+$running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', "coach=$data/Documents", 'leaves=150', 'at=0', 'minutes=6', "log=$data/game.txt" -PassThru
+Start-Sleep 4
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background', '--no-sound' -PassThru
+Start-Sleep 125
+1..6 | ForEach-Object { Shot "coach-$_"; Start-Sleep -Milliseconds 700 }
+Start-Sleep 125
+# The page as a screen reader sees it: a second start shows the window of the first.
+Start-Process $App -ArgumentList '--data', "`"$data`""
+Start-Sleep 4
+$its = [Windows.Automation.AutomationElement]
+function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
+$window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
+$window.FindFirst('Descendants', (Having $its::NameProperty 'Target lap')).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Start-Sleep 3
+Shot 'coach-page'
+$page = @($window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name })
+$running.Kill(); Stop-Process $p; $p.WaitForExit()
+
+$notes = Get-Content "$data/game.txt"; $log = Get-Content "$data/logs/*.log"
+$log -notmatch 'something begins'
+if ($log -match ' error ') { $failed += 'coach: there are errors in the log' }
+$heard = @($log | Select-String 'something begins at ([\d.]+)' | ForEach-Object { [double]$_.Matches[0].Groups[1].Value })
+$isLater = $false; $exact = 0
+foreach ($note in $notes) {
+    if ($note -match 'a faster lap has come: ([\d:.]+)') {
+        $isLater = $true
+        if (-not ($page -match [regex]::Escape($Matches[1]))) { $failed += "coach: the page does not show the lap of $($Matches[1]) that came later" }
+    }
+    if ($note -notmatch 'brakes at ([\d.]+) m, ([\d.]+)') { continue }
+    $metres, $time = $Matches[1], [double]$Matches[2]
+    $off = @($heard | ForEach-Object { ($_ - $time) * 1000 } | Where-Object { $_ -gt -400 -and $_ -lt 300 } | Sort-Object { [Math]::Abs($_) })
+    if (-not $off) { "$metres m: silent" | Tee-Object -Append "$Out/coach.txt"; continue }
+    '{0} m: {1:F1} ms' -f $metres, $off[0] | Tee-Object -Append "$Out/coach.txt"
+    # Before three clean laps the app does not know how hard he can brake: then it is early. Later a metre or two, and never late.
+    if ($off[0] -gt 20 -or ($isLater -and $off[0] -lt -50)) { $failed += "coach: the last tick at $metres m was $([int]$off[0]) ms away from the braking point" }
+    if ($isLater) { $exact++ }
+}
+if ($exact -lt 6) { $failed += "coach: only $exact braking points had a sound after the faster lap had come" }
 if ($failed) { $failed | ForEach-Object { Write-Output "PROBLEM $_" }; exit 1 }

@@ -6,7 +6,7 @@
 |---|---|---|
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows | When you enter them |
-| Numbers of the race and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
+| Numbers of the race and your question | The AI service you chose | Only while the engineer uses it. Your key, your contract with that company |
 | Driver names | The same AI service | Only while *Tell it the names of drivers* is on. Off: car numbers |
 | Your voice | The service that listens for you | Only while you hold the talk button |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
@@ -14,11 +14,11 @@
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
 | Your setup | The AI service you chose | Only when you talk about setups. Never a bought setup, unless you allow it |
+| Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Your pulse | Comes from Pulsoid to your PC | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
 | Car manuals | Fetched from iRacing's public pages | About once a week, for cars you drive. Can be switched off |
-| A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
 **AI services** have rules of their own for what they keep. Google may use what you send with a free key; with a paid key it does not. The others do not train on what is sent with a key.
 

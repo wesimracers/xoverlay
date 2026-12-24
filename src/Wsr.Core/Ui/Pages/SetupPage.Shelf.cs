@@ -22,38 +22,16 @@ public sealed partial class SetupPage
 
     private void DrawSetups(Ui ui, IAppModel app, SetupLab lab, LabView view)
     {
-        var open = view.Setups.Where(entry => entry.Origin == SetupOrigin.Unknown).ToList();
-        using (ui.Card("Setups of this car", open.Count > 0 ? "As long as one could be bought, the engineer does not get to see it." : ""))
+        if (view.Setups.Any(entry => entry.Origin == SetupOrigin.Unknown)) ui.Notice("Say where your setups are from. As long as one could be bought, the engineer does not get to see it.", UiTheme.Warn, Shapes.Shield);
+        using (ui.Card("Setups of this car"))
         {
             if (view.Setups.Count == 0) DrawNoSetups(ui, lab, view);
-            DrawOpen(ui, lab, open);
             foreach (var entry in view.Setups.Take(_showsAll ? view.Setups.Count : MostEntries)) DrawEntry(ui, app.Settings.Look, lab, view, entry);
             if (view.Setups.Count > MostEntries && !_showsAll && ui.Button($"Show all {view.Setups.Count}", ButtonLook.Quiet)) _showsAll = ui.Changed();
         }
         if (view.Setups.Count > 1) DrawComparison(ui, view);
         DrawBought(ui, app, lab);
         DrawKept(ui, app);
-    }
-
-    /// <summary>The one question that decides what the engineer may know. The other setups wait until the driver looks at them.</summary>
-    private static void DrawQuestion(Ui ui, SetupLab lab, ShelfEntry onCar)
-    {
-        using var card = ui.Card($"Where is \"{onCar.Title}\" from?", "It is on your car. As long as it could be a bought one, the engineer does not get to see it.");
-        var answer = ui.Buttons(("My own", ButtonLook.Normal), ("Bought", ButtonLook.Normal), ("From the game", ButtonLook.Normal));
-        if (answer >= 0) Ask(ui, () => lab.Tell([onCar.Setup.Print], answer switch { 0 => SetupOrigin.Own, 1 => SetupOrigin.Bought, _ => SetupOrigin.Game }));
-    }
-
-    /// <summary>Old telemetry can bring many at once. Those of one folder are mostly from one place, so one answer is enough for all of them.</summary>
-    private static void DrawOpen(Ui ui, SetupLab lab, List<ShelfEntry> open)
-    {
-        foreach (var group in open.GroupBy(entry => Path.GetDirectoryName(entry.Setup.Name.Replace('\\', '/')) ?? "").Where(group => group.Count() > 1).OrderBy(group => group.Key.Length == 0))
-        {
-            var (name, prints, origin) = ($"All {group.Count()} {(group.Key.Length > 0 ? $"in {group.Key}" : "others")}", group.Select(entry => entry.Setup.Print).ToList(), SetupOrigin.Unknown);
-            if (!ui.Row(name, "Nobody has said yet where they are from. One answer counts for all.", 250, out var place)) continue;
-            if (!ui.ChoiceAt(place with { Y = place.Y + ((place.Height - ui.Px(32)) / 2), Height = ui.Px(32) }, $"Where {name.ToLowerInvariant()} are from", ref origin, Origins)) continue;
-            Ask(ui, () => lab.Tell(prints, origin));
-            ui.Toast($"{Count(prints.Count, "setup")}: {Array.Find(Origins, known => known.Item1 == origin).Item2.ToLowerInvariant()}", "Undo", () => lab.Tell(prints, SetupOrigin.Unknown));
-        }
     }
 
     private static void DrawEntry(Ui ui, LookSettings look, SetupLab lab, LabView view, ShelfEntry entry)
@@ -67,7 +45,7 @@ public sealed partial class SetupPage
         var height = ui.Px(32);
         var line = place with { Y = place.Y + ((place.Height - height) / 2), Height = height };
         var origin = entry.Origin;
-        if (ui.ChoiceAt(line with { Width = line.Width - height - ui.Px(6) }, $"Where {name} is from", ref origin, Origins)) Ask(ui, () => lab.Tell([entry.Setup.Print], origin));
+        if (ui.ChoiceAt(line with { Width = line.Width - height - ui.Px(6) }, $"Where {name} is from", ref origin, Origins)) Ask(ui, () => lab.Tell(entry.Setup.Print, origin));
         if (!ui.IconAt(new Box(line.Right - height, line.Y, height, height), $"Remove {name}", Shapes.Trash, UiTheme.Soft)) return;
         Ask(ui, () => lab.Remove(entry.Setup.Print));
         ui.Toast($"{name} is off the list", "Undo", () => lab.PutBack(entry.Setup));
@@ -124,7 +102,7 @@ public sealed partial class SetupPage
         using var card = ui.Card("Kept after a drive");
         var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
             $"They hold the ride heights and pressures that iRacing shows nowhere else.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Count(settings.KeepTelemetryDays, "day")}." : "")}");
-        changed |= ui.Toggle("A summary of every session", ref settings.Summaries, "After more than ten laps: a page of text beside its numbers, by track and car in a folder of their own. When your engineer has an AI, it writes the text.");
+        changed |= ui.Toggle("The numbers of every session", ref settings.Summaries, "After more than ten laps, by track and car in a folder of their own.");
         if (changed) app.Save();
     }
 

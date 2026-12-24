@@ -84,18 +84,25 @@ internal sealed class DrivingReview
         foreach (var (from, until) in lap.Slides)
             for (var i = 0; i < count; i++)
                 if (_samples[i].Time >= from && _samples[i].Time <= until) _slides[i] = true;
-        FindAngles();
     }
 
     public static LapReview Of(LapToReview lap)
     {
         var review = new DrivingReview(lap);
+        review.FindAngles();
         var passes = new List<CornerPass>();
         for (var i = 0; i < lap.Corners.Count; i++)
             if (review.Pass(i) is { } pass) passes.Add(pass);
         var found = new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
         TrackTrace.GiveBack(lap.Samples);
         return found;
+    }
+
+    /// <summary>Only the corners, null for one that was not driven as a whole; without anything that needs the angles of the tyres.</summary>
+    public static CornerPass?[] PassesOf(LapToReview lap)
+    {
+        var review = new DrivingReview(lap);
+        return [.. lap.Corners.Select((_, i) => review.Pass(i))];
     }
 
     /// <summary>1 when the car came over the line just before this sample.</summary>
@@ -166,13 +173,13 @@ internal sealed class DrivingReview
         return new CornerPass
         {
             Corner = corner.Number, Lap = _lap.Lap.Number, Time = (float)(TimeAt(ends, until) - TimeAt(begins, from)), Lost = float.NaN,
-            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
+            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, SlowestAt = _samples[slowest].Place, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
             BrakePoint = brakes ? entry - Where(brakeFrom, sample => sample.Brake, BrakeOn) : float.NaN, PeakBrake = _samples[hardest].Brake,
             TrailBraking = Share(turnedIn, slowest, i => _samples[i].Brake > BrakeOn),
             ThrottlePoint = opens < 0 ? float.NaN : Where(opens, sample => sample.Throttle, ThrottleOn) - _metres[slowest],
             CoastSeconds = Seconds(from, until, Coasts),
             BalanceEntry = Mean(turnedIn, released), BalanceMiddle = Mean(released, Math.Max(slowest, opens)), BalanceExit = Mean(Math.Max(slowest, opens), Math.Min(FirstAt(exit), until)),
-            FrontOverSlip = OverSlip(from, until), FrontOverAngle = OverAngle(from, until), SlideSeconds = Angled(from, until, i => _slides[i]), KerbSeconds = Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
+            FrontOverSlip = OverSlip(from, until), SlideSeconds = Angled(from, until, i => _slides[i]), KerbSeconds = Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
             AbsSeconds = Known(_lap.KnowsAbs, from, until, TraceMarks.Abs), TractionControlSeconds = Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl),
             Traffic = Seconds(from, until, i => _samples[i].Is(TraceMarks.Traffic)) > 0.3f,
         };
@@ -261,23 +268,13 @@ internal sealed class DrivingReview
         var (sum, isKnown) = (0f, false);
         for (var i = from; i <= until; i++)
         {
-            if (float.IsNaN(PastBest(i))) continue;
+            var best = _lap.BestSlip[(int)Corner.SpeedOf(_samples[i].Speed)];
+            if (float.IsNaN(best) || _samples[i].Speed < Slowest || Force(i) < _lap.HardestForce * Working) continue;
             isKnown = true;
-            if (PastBest(i) > 1) sum += _seconds[i];
+            if (_front[i] > best + 1) sum += _seconds[i];
         }
         return isKnown ? sum : float.NaN;
     }
-
-    private float OverAngle(int from, int until)
-    {
-        var (sum, seconds) = (0f, 0f);
-        for (var i = from; i <= until; i++)
-            if (PastBest(i) is > 1 and var past) (sum, seconds) = (sum + (past * _seconds[i]), seconds + _seconds[i]);
-        return sum / seconds;
-    }
-
-    /// <summary>Degrees that the front tyres are turned beyond their best angle, NaN where that is not known or they do not work hard.</summary>
-    private float PastBest(int i) => _samples[i].Speed < Slowest || Force(i) < _lap.HardestForce * Working ? float.NaN : _front[i] - _lap.BestSlip[(int)Corner.SpeedOf(_samples[i].Speed)];
 
     // ---- the whole lap ----
 

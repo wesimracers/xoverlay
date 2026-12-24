@@ -99,12 +99,10 @@ internal abstract class Notice(string kind)
 
     private bool _isNoted;
 
-    /// <summary>The reason is gone. What is being said just now goes on, but when the driver cuts it off it is not said again.</summary>
+    /// <summary>The reason is gone. What is being said just now goes on.</summary>
     public void Drop(string why = "not true any more")
     {
-        if (Waits is not { } gone) return;
-        gone.Again = true;
-        if (gone.Fate != Fate.Waits) return;
+        if (Waits is not { Fate: Fate.Waits } gone) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
     }
