@@ -12,8 +12,6 @@ namespace Wsr.Lab;
 /// </summary>
 internal sealed class TimingReport
 {
-    /// <summary>Every so many cars gets a race state of its own, as if it were the player.</summary>
-    private const int EveryCar = 4;
     private static readonly double[] MinutesLeft = [0, 5, 10, 20, 30, 45, 60, 90, 1000];
     private readonly Dictionary<int, RaceState> _others = [];
     private readonly Dictionary<int, List<(double At, int Total, int Other, int Safe, float Certainty)>> _said = [];
@@ -66,7 +64,7 @@ internal sealed class TimingReport
         if (sample % 20 == 0) NoteSectors(shown);
         // Last, because everybody else has another player: his fuel and pedals are not theirs.
         frame.Player.Clear();
-        for (var car = 0; car < frame.CarCount; car += EveryCar)
+        for (var car = 0; car < frame.CarCount; car++)
         {
             if (car == _me || info.Driver(car) is not { IsPaceCar: false }) continue;
             if (!_others.TryGetValue(car, out var race)) _others[car] = race = new RaceState(NoKnowledge.Instance);
@@ -118,15 +116,17 @@ internal sealed class TimingReport
                 bin = (bin.All + 1, bin.Right + (total == truth ? 1 : 0), bin.OneOfTwo + (total == truth || other == truth ? 1 : 0), bin.Safe + (safe >= truth ? 1 : 0), bin.Certainty + certainty);
             }
             early.Add(RightFrom(said.Select(line => (line.At, line.Total)), truth, won));
-            if (car == _me) Console.WriteLine($"the player drove {truth} laps: the total was right for good from {early[^1]:F1} minutes before the winner's flag, and {Share(said.Count(line => line.Total == truth), said.Count)} of the time; one of the two numbers {Share(said.Count(line => line.Total == truth || line.Other == truth), said.Count)}");
+            if (car == _me) Console.WriteLine($"the player drove {truth} laps: the total was right for good from {early[^1]:F1} minutes before the winner's flag, and {Share(said.Count(line => line.Total == truth), said.Count)} of the time; one of the two numbers {Share(said.Count(line => line.Total == truth || line.Other == truth), said.Count)}; it changed {Changes(said.Select(line => line.Total))} times");
             if (car == _me && _oldSaid.RemoveAll(line => line.At >= won) >= 0 && _oldSaid.Count > 0)
-                Console.WriteLine($"the old app: right for good from {RightFrom(_oldSaid, truth, won):F1} minutes before, and {Share(_oldSaid.Count(line => line.Total == truth), _oldSaid.Count)} of the time");
+                Console.WriteLine($"the old app: right for good from {RightFrom(_oldSaid, truth, won):F1} minutes before, and {Share(_oldSaid.Count(line => line.Total == truth), _oldSaid.Count)} of the time; it changed {Changes(_oldSaid.Select(line => line.Total))} times");
         }
         early.Sort();
         Console.WriteLine($"{early.Count} cars in the place of the player: right for good from {early[early.Count / 2]:F1} minutes before the winner's flag (middle), {early[early.Count / 4]:F1} for the worst quarter");
         for (var i = 0; i < bins.Length; i++)
             if (bins[i].All > 0) Console.WriteLine($"  {MinutesLeft[i],3} to {MinutesLeft[i + 1],4} minutes left: right {Share(bins[i].Right, bins[i].All)}, said to be {bins[i].Certainty / bins[i].All:P0}; one of two {Share(bins[i].OneOfTwo, bins[i].All)}; safe number large enough {Share(bins[i].Safe, bins[i].All)}");
     }
+
+    private static int Changes(IEnumerable<int> totals) => totals.Zip(totals.Skip(1)).Count(pair => pair.First != pair.Second);
 
     private static double RightFrom(IEnumerable<(double At, int Total)> said, int truth, double won)
     {
@@ -135,13 +135,16 @@ internal sealed class TimingReport
         return double.IsNaN(from) ? 0 : (won - from) / 60;
     }
 
-    /// <summary>The first lap that ended with or after the winner's; the one that was running when the recording ended; -1 for a car that was not there any more.</summary>
+    /// <summary>
+    /// The first lap that ended with or after the winner's. When the recording stops before that, the lap that was running: leaving
+    /// these cars out would leave out just the ones that were close, over the line shortly before the winner. -1 for a car that had stopped racing.
+    /// </summary>
     private int TotalOf(int car, double won)
     {
         var laps = _race.Laps[car].All;
         foreach (ref readonly var lap in laps)
             if (lap.EndedAt > won - 0.3) return lap.Number;
-        return laps.Length > 0 && _race.Frame.Cars[car].InWorld ? laps[^1].Number + 1 : -1;
+        return laps.Length > 0 && _race.Frame.Cars[car] is { InWorld: true, OnPitRoad: false } ? laps[^1].Number + 1 : -1;
     }
 
     // ---- gaps ----
@@ -214,7 +217,7 @@ internal sealed class TimingReport
                 if (now.Count > 20) Console.WriteLine($"{group.Key,-5} pace against the next {ahead,2} laps without a stop: now {Error(now)}, forecast {Error(forecast)} ({now.Count} times)");
             }
 
-        static string Error(List<float> percent) => $"{Math.Sqrt(percent.Average(value => value * value)):F2}% off, {percent.Average():+0.00;-0.00}% on average";
+        static string Error(List<float> percent) => $"{Math.Sqrt(percent.Average(value => value * value)):F2}% off, {Math.Round(percent.Average(), 2) + 0.0:+0.00;-0.00}% on average";
     }
 
     // ---- small things ----
