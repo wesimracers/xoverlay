@@ -3,9 +3,9 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -72,7 +72,6 @@ internal static class PageSheet
     [
         ("home", at => Open(at, "Home")),
         ("home-waiting", at => Open(at, "Home", app => app.Status = Calm)),
-        ("home-restart", at => Open(at, "Home", app => app.Status = app.Status with { Note = "This session goes on: 41 laps are known again, 38 seconds are missing." })),
         ("home-problem", at => Open(at, "Home", app => app.Status = app.Status with { Problem = "Le Mans Ultimate sends no data. Switch on \"Enable Plugins\" in its settings under Gameplay, then restart the game." })),
         ("overlays", at => Open(at, "Overlays")),
         ("overlays-column", at => Open(at, "Overlays").Wait().Click("INT")),
@@ -125,6 +124,17 @@ internal static class PageSheet
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("car", at => Open(at, "Setup").Click("Car")),
+        ("target", at => Open(at, "Target lap")),
+        ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
+        ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
+        ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
+        ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
+        ("target-none", at => Open(at, "Target lap", app =>
+        {
+            app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs into ROA." });
+            app.Extras.Insert(0, TargetPages.Watch(laps: 0, target: false));
+        })),
+        ("target-first", at => Open(at, "Target lap", app => app.Extras.InsertRange(0, [new StandInLaps(), new TargetWatch()]))),
         ("car-settings", at => Open(at, "Setup").Click("Car").Turn(at, 5).Click("All ").Click("Rear wing").Turn(at, 2)),
         ("buttons-first", at => Open(at, "Buttons", app => app.Settings.Buttons = new())),
         ("buttons", at => Open(at, "Buttons", app => Wheel(app).Now = Wheel(app).Now with { Last = Second, Lit = new HashSet<InputId> { Second } })),
@@ -153,11 +163,7 @@ internal static class PageSheet
         [
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
-        ("general", at => Open(at, "General", app =>
-        {
-            (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
-            app.Settings.Recording.OldTelemetry = true;
-        })),
+        ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
@@ -168,7 +174,6 @@ internal static class PageSheet
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
-        ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
         ("first-overlays", at => First(at, old: false)),
         ("first-pointed", at => First(at, old: false).Wait().Click("Sectors")),
         ("first-engineer", at => First(at, old: false).Click("Next")),
@@ -192,7 +197,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
-            if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
+            if (old) (app.OtherUsers, app.Folders) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName]);
         });
     }
 
@@ -207,6 +212,13 @@ internal static class PageSheet
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
         foreach (var race in races) memory.History.Add(race);
         app.Extras.Insert(0, memory);
+    });
+
+    /// <param name="laps">Of the invented driver, 0 = the target alone.</param>
+    private static Stage Against((int Width, int Height, float Scale) at, int laps, TargetChoice target) => Open(at, "Target lap", app =>
+    {
+        var watch = TargetPages.Watch(laps, target.Bought);
+        app.Extras.InsertRange(0, [TargetPages.Found(watch, target), watch]);
     });
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)

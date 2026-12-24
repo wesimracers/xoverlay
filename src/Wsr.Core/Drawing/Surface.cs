@@ -57,15 +57,6 @@ public sealed unsafe class Surface : IDisposable
         for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
     }
 
-    /// <summary>The whole picture goes back to four tenths of its strength. What is transparent stays so.</summary>
-    public void Dim()
-    {
-        const uint keep = 102, odd = 0x00FF00FF;
-        for (var y = 0; y < Height; y++)
-            foreach (ref var pixel in new Span<uint>(Pixels + ((long)y * Stride), Width))
-                pixel = ((((pixel & odd) * keep) >> 8) & odd) | (((pixel >> 8) & odd) * keep & ~odd);
-    }
-
     public void Fill(Box box, Rgba color)
     {
         if (color.A == 255)
@@ -180,10 +171,20 @@ public sealed unsafe class Surface : IDisposable
             var next = i + 1 < values.Length ? Level(values[i + 1]) : here;
             var top = Math.Min(here, next) - half;
             var bottom = Math.Max(here, next) + half;
-            for (int y = (int)MathF.Floor(top), end = (int)MathF.Ceiling(bottom); y < end; y++)
+            // Only the two ends are smooth. What lies between them is much in a filled area, and whole pixels are quick.
+            var (solid, until, end) = ((int)MathF.Ceiling(top), (int)MathF.Floor(bottom), (int)MathF.Ceiling(bottom));
+            if (until > solid) Column(x, solid, until, source);
+            else solid = until = end;
+            Smooth((int)MathF.Floor(top), solid);
+            Smooth(until, end);
+
+            void Smooth(int from, int to)
             {
-                var coverage = Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y));
-                if (coverage != 0) Plot(x, y, source, coverage);
+                for (var y = from; y < to; y++)
+                {
+                    var coverage = Coverage(Math.Min(bottom, y + 1) - Math.Max(top, y));
+                    if (coverage != 0) Plot(x, y, source, coverage);
+                }
             }
         }
 
@@ -240,6 +241,18 @@ public sealed unsafe class Surface : IDisposable
         if (bottom == top) return;
         Plot(left, bottom, source, coverage);
         if (right != left) Plot(right, bottom, source, coverage);
+    }
+
+    /// <summary>Whole pixels one below the other. The caller has looked whether the column is visible.</summary>
+    private void Column(int x, int from, int until, uint premultiplied)
+    {
+        (from, until) = (Math.Max(from, _clip.Y), Math.Min(until, _clip.Bottom));
+        var target = Pixels + ((long)from * Stride) + x;
+        var keep = 255 - (premultiplied >> 24);
+        if (keep == 0)
+            for (; from < until; from++, target += Stride) *target = premultiplied;
+        else
+            for (; from < until; from++, target += Stride) *target = premultiplied + Scale(*target, keep);
     }
 
     private void Plot(int x, int y, uint premultiplied, uint coverage)

@@ -10,10 +10,10 @@ using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Setup;
@@ -53,15 +53,13 @@ internal sealed class Parts : IDisposable
 
         // Memory and games. What is played teaches nothing about the driver: it gets a memory of its own.
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
-        var isReal = !demo && played is null;
-        var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
-        var memory = new RaceMemory(memoryFolder, Worker);
+        var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, Worker);
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, isReal ? memory.Comeback : null, new ReplayRace(memory.Recorder, Worker));
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
 
         // The minutes before and after a race.
         var preparation = new PreparationWatch();
@@ -79,13 +77,19 @@ internal sealed class Parts : IDisposable
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = Loop, Screen = Overlays.Context, Pits = pit, Shelf = lab.Shelf, Worker = Worker, Notes = Path.Combine(ownFolder, "notes"), Send = app.Do, Change = change => app.Post(() =>
+            Race = Loop, Screen = Overlays.Context, Pits = pit, Shelf = lab.Shelf, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
                 app.Save();
             }),
         }, sound, voice, _web, logins, folder);
         memory.Calls = () => engineer.Calls;
+        var laps = new TrialShelf(Worker);
+        Loop.Watch(laps.Follow);
+        var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post);
+        Loop.Watch(target.Follow);
+        var view = new TargetWatch();
+        Loop.Watch(view.Follow);
         var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
@@ -93,13 +97,7 @@ internal sealed class Parts : IDisposable
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
-        var slow = new SlowWorker();
-        var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
-        // Whoever shares his data with others in the house still has old files of his own.
-        var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
-        var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
-            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
+        Services = [recording, buttons, engineer, target, chat, pages, telemetry, lmu, new SetupService(lab), quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
@@ -107,6 +105,9 @@ internal sealed class Parts : IDisposable
         app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
         app.Offer(lab);
+        app.Offer<ITargetLaps>(laps);
+        app.Offer<ICueDesk>(target);
+        app.Offer(view);
         app.Offer<IPitCommands>(pit);
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
@@ -118,11 +119,10 @@ internal sealed class Parts : IDisposable
         app.Offer<IPlanSignIn>(logins);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
-        app.Offer<IOldTelemetry>(learning);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
             new GeneralPage(), new UpdatesPage(),
         ];
     }
