@@ -49,12 +49,12 @@ public readonly record struct NowTopic(NowKind Kind, int Car, int Count, float S
 /// <summary>
 /// Chooses what the driver should know right now. The panel shows it and the engineer takes his subject from it, so voice
 /// and screen never disagree. A topic stays at least five seconds; only penalty, pit lane, box and faster cars cut in. Its
-/// numbers change once per second at most, and while the driver is busy only orders change anything.
+/// numbers change once per second at most, in corners every other second, and while the driver brakes only orders change anything.
 /// </summary>
 public sealed class NowBoard(RaceState race) : RaceModule(race)
 {
-    /// <summary>Seconds. A topic stays Shortest, and its numbers change once in NumbersEvery.</summary>
-    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, ShowChange = 8;
+    /// <summary>Seconds. A topic stays Shortest, and its numbers change once in NumbersEvery or InCorners.</summary>
+    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, InCorners = 2, ShowChange = 8;
     /// <summary>
     /// Seconds. A duel is one from DuelFrom on and ends after DuelBreak. Two cars can drive behind each other for an hour, and the
     /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
@@ -70,7 +70,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f, WorthChanging = 0.3f;
     /// <summary>Until when each car was told as a duel.</summary>
     private readonly double[] _toldUntil = new double[Frame.MaxCars];
-    private double _next, _numbersAt, _changeUntil, _duelSince, _duelSeen;
+    private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen;
     private long _seen;
     private int _duel = -1, _quickerSince = -1;
     private Place _quicker;
@@ -84,7 +84,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Topic = NowTopic.None;
-        (Since, _next, _numbersAt, _changeUntil, _duelSince, _duelSeen) = (0, 0, 0, 0, 0, 0);
+        (Since, _next, _changedAt, _changeUntil, _duelSince, _duelSeen) = (0, 0, 0, 0, 0, 0);
         (_seen, _duel, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, default, float.NaN);
         _beforeStop = _beforeYellow = _before = default;
         Array.Fill(_toldUntil, double.NegativeInfinity);
@@ -108,19 +108,25 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         Consider(Choose(me));
     }
 
-    private void Show(in NowTopic topic) => (Topic, Since, _numbersAt) = (topic, Race.Now, Race.Now);
+    private void Show(in NowTopic topic) => (Topic, Since, _changedAt) = (topic, Race.Now, Race.Now);
+
+    /// <summary>
+    /// While he brakes, slides or steers hard nothing moves in the corner of his eye. In corners he spends half of every lap, up to twenty
+    /// seconds in a row: a number that stands through all of them would be wrong at the end, so it may change now and then.
+    /// </summary>
+    private bool KeepsStill => Race.Track.Load > TrackModel.BusyFrom || (Race.Track.Busy && Race.Now - _changedAt < InCorners);
 
     private void Consider(in NowTopic wanted)
     {
-        if (Race.Track.Busy && !wanted.IsOrder)
+        if (KeepsStill && !wanted.IsOrder)
         {
             if (Topic.IsOrder) Show(NowTopic.None);
             return;
         }
         if (IsSame(wanted, Topic))
         {
-            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _numbersAt < NumbersEvery)) return;
-            (Topic, _numbersAt) = (wanted, Race.Now);
+            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _changedAt < NumbersEvery)) return;
+            (Topic, _changedAt) = (wanted, Race.Now);
             return;
         }
         var cutsIn = wanted.Kind is > NowKind.None and <= NowKind.FasterBehind && wanted.Kind < Topic.Kind;
