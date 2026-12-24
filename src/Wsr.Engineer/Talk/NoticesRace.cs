@@ -32,13 +32,13 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     }
 }
 
-/// <summary>The car of his class that is close: worth a fight, or not his race at all. The panel shows the same.</summary>
+/// <summary>The car of his class that is close: not his race at all, somebody who still has to stop, or a fight, and where he is stronger. At most three an hour.</summary>
 internal sealed class FightNotice() : Notice("fights")
 {
     private const double PerCar = 1800, FightsFor = 20, NewsFor = 40;
-    private const int NotYoursPerHour = 3;
+    private const int PerHour = 3;
     private const float StillNear = 2.5f;
-    private readonly double[] _toldAt = new double[Frame.MaxCars], _notYours = new double[NotYoursPerHour];
+    private readonly double[] _toldAt = new double[Frame.MaxCars], _newest = new double[PerHour];
     private int _rival, _oldest;
     private double _since;
 
@@ -47,7 +47,7 @@ internal sealed class FightNotice() : Notice("fights")
     public override void Reset()
     {
         Array.Fill(_toldAt, double.NegativeInfinity);
-        Array.Fill(_notYours, double.NegativeInfinity);
+        Array.Fill(_newest, double.NegativeInfinity);
         (_rival, _oldest) = (-1, 0);
     }
 
@@ -61,19 +61,13 @@ internal sealed class FightNotice() : Notice("fights")
             return;
         }
         if (topic.Car != _rival) (_rival, _since) = (topic.Car, race.Now);
-        if (race.Now - _toldAt[topic.Car] < PerCar) return;
+        if (race.Now - _toldAt[topic.Car] < PerCar || race.Now - _newest[_oldest] < 3600) return;
         var about = new Facts.CallSubject(topic.Car, topic.Place);
-        if (topic.Kind == NowKind.NotYourRace)
-        {
-            if (race.Now - _notYours[_oldest] > 3600) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: Lead(race, topic.Car)));
-        }
-        else if (race.Now - _since > FightsFor)
-        {
-            if (OwesAStop(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, orElse: "race.yours", forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
-            else Want(race, "race.yours", NewsFor, about);
-        }
-
-        static float Lead(RaceState race, int car) => (float)(race.Frame.Cars[car].RaceDistance - race.Frame.PlayerCar.RaceDistance);
+        if (topic.Kind == NowKind.NotYourRace) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[topic.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));
+        else if (race.Now - _since < FightsFor) return;
+        else if (OwesAStop(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
+        // That he fights for a place he knows himself.
+        else if (topic.Place.Kind != PlaceKind.Unknown) Want(race, "race.yours", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
@@ -84,9 +78,9 @@ internal sealed class FightNotice() : Notice("fights")
     protected override void Over(RaceState race, Remark remark)
     {
         _toldAt[remark.Subject.Car] = race.Now;
-        if (remark.Call != "race.not-yours" || remark.Fate != Fate.Said) return;
-        _notYours[_oldest] = race.Now;
-        _oldest = (_oldest + 1) % NotYoursPerHour;
+        if (remark.Fate != Fate.Said) return;
+        _newest[_oldest] = race.Now;
+        _oldest = (_oldest + 1) % PerHour;
     }
 
     public override Verdict? Judge(RaceState race, Remark remark)
@@ -127,7 +121,8 @@ internal sealed class RivalNotice() : Notice("rivals")
             if (happened.Kind == RaceEventKind.PitExited) _told = 0;
             return;
         }
-        if (car < 0 || _told >= PerStint || !race.SameClass(car, race.Me) || !IsRival(race, car)) return;
+        // In the pit lane places mean nothing: afterwards he hears where he is.
+        if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me) || !IsRival(race, car)) return;
         switch (happened.Kind)
         {
             case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, new(car, Event: happened)); break;
@@ -141,7 +136,7 @@ internal sealed class RivalNotice() : Notice("rivals")
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race))
+        if (!IsRacing(race) || race.Pits[race.Me].InLane)
         {
             Drop();
             return;

@@ -20,7 +20,7 @@ internal sealed class StopNotice() : Notice("stops")
     private int _told = -1, _times, _laps, _window = -1, _changes;
     private double _toldAt;
     private string _toldAs = "";
-    /// <summary>What he has been told about the next stop: the lap, and how many stops are left. -1 = nothing yet.</summary>
+    /// <summary>What he believes about the next stop: the lap, and how many stops are left. -1 = he has heard nothing yet.</summary>
     private (int Lap, int Left) _plan = (-1, -1);
     private double _planSince;
 
@@ -43,9 +43,8 @@ internal sealed class StopNotice() : Notice("stops")
             return;
         }
         ref readonly var car = ref race.Frame.PlayerCar;
-        var entry = race.Track.PitEntry is >= 0 and var seen ? seen : 1;
-        var way = entry - car.LapFraction;
-        var seconds = way > 0 ? race.Curves.Seconds(race.Me, car.LapFraction, entry).Value : float.NaN;
+        var way = WayToPits(race);
+        var seconds = way > 0 ? SecondsTo(race, car.LapFraction + way) : float.NaN;
         var dry = RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way);
         var next = race.Strategy.Plan is { Stops: [var first, ..] } ? first.Lap : -1;
         if (dry || (next >= 0 && next <= car.Lap)) CallIn(race, car.Lap, seconds, dry);
@@ -59,8 +58,6 @@ internal sealed class StopNotice() : Notice("stops")
         else if (Waits is null or { Urgency: > 0 }) TellPlan(race, car.Lap, next);
         if (Waits is { Urgency: 0 } remark) remark.Latest = race.Now + seconds - OverBefore - remark.Needs - Lead;
     }
-
-    private static bool RunsDry(RaceState race, ResourcePlan plan, float way) => plan.Available && way > 0 && plan.LapsLeft < way + 1 && !(race.Finish.LapsToGo <= plan.LapsLeft);
 
     private void CallIn(RaceState race, int lap, float seconds, bool dry)
     {
@@ -82,8 +79,9 @@ internal sealed class StopNotice() : Notice("stops")
         var (first, last) = race.Strategy.Window;
         if (plan is null) return;
         var now = (Lap: next, Left: plan.Stops.Count);
-        if (_plan.Left < 0) (_plan, _planSince) = (now, race.Now);
-        var isNew = now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling;
+        // The plan they have agreed on before the race counts as told. Without one there is nothing that could be new.
+        if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
+        var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling);
         if (!isNew) _planSince = race.Now;
         if (next == lap + 1 && _window < 0) Want(race, "box.next", 60);
         else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window < 0) Want(race, "window.any", 150);

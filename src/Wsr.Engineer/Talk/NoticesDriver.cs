@@ -172,7 +172,10 @@ internal sealed class GarageNotice() : Notice("notes")
     }
 }
 
-/// <summary>The settings for the next stop: put on the card one lap before, and said once, because nothing is set until the driver has pressed.</summary>
+/// <summary>
+/// The settings for the next stop: put on the card one lap before, and said once, because nothing is set until the driver has pressed.
+/// Where the game takes no such orders he hears the numbers.
+/// </summary>
 internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactSheet> facts) : Notice("stops")
 {
     private const float WorthChanging = 2;
@@ -188,10 +191,16 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race) || !pits.Supported || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > 1)
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > 1)
         {
             Drop();
             _order = null;
+            return;
+        }
+        var isNews = _toldFor != race.Pits[race.Me].Stops.Length;
+        if (!pits.Supported)
+        {
+            if (isNews) Want(race, "pit.tell", 100);
             return;
         }
         var order = OrderFor(race, next);
@@ -201,7 +210,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             _order = order;
             pits.Propose(new PitProposal(order, facts("pit.ask", race)));
         }
-        if (pits.State == PitDeskState.Waiting && _toldFor != race.Pits[race.Me].Stops.Length) Want(race, "pit.ask", 100);
+        if (pits.State == PitDeskState.Waiting && isNews) Want(race, "pit.ask", 100);
         else if (pits.State != PitDeskState.Waiting) Drop();
     }
 

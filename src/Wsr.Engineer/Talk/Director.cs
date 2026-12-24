@@ -244,7 +244,7 @@ public sealed partial class Director
     /// <summary>Why this will not be said in this session, null when it may.</summary>
     private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
     {
-        if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt) return "left to the voice of the game";
+        if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
         if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";

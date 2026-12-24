@@ -10,8 +10,8 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 internal sealed class Moment
 {
-    /// <summary>Seconds. On a track that is not known yet nobody can say how long the straight is.</summary>
-    private const float ShortWithoutMap = 3.5f, StraightWithoutMap = 0.5f;
+    /// <summary>Seconds. On a track that is not known yet nobody can say how long the straight is: something short, and only right after a corner.</summary>
+    private const float ShortWithoutMap = 3, AfterCornerWithoutMap = 0.5f, FreshWithoutMap = 1;
     /// <summary>Another car that is so close (seconds) leaves room for a short sentence only.</summary>
     private const float Near = 1;
     /// <summary>A faster car that is with the driver in so many seconds, and a rival closer than this for so long: then only what is over soon.</summary>
@@ -29,7 +29,7 @@ internal sealed class Moment
     public bool Free { get; private set; }
     /// <summary>Only what cannot wait.</summary>
     public bool Shut { get; private set; }
-    /// <summary>Why nothing else is said, for the log of the lab.</summary>
+    /// <summary>Why nothing else is said, for the log.</summary>
     public string Why { get; private set; } = "";
     /// <summary>A car is close: short sentences.</summary>
     public bool Traffic { get; private set; }
@@ -55,15 +55,15 @@ internal sealed class Moment
         var standing = pits is { InLane: true, Standing: true } || player.InPitStall;
         Busy = _track.Load >= 3;
         Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
-        Why = player.InReplay ? "a replay runs"
+        Why = player.InReplay ? "a replay was running"
             : !player.Driving || standing ? ""
-            : pits is { InLane: true } ? "he drives through the pit lane"
-            : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car is beside him"
-            : now - _besideAt < Spotter ? "the spotter speaks"
-            : now - _troubleAt < AfterTrouble ? "something has just happened to him"
-            : now - _neutralAt <= OnlyTheOrder ? "the yellow has just come out"
-            : FirstLap(race) ? "it is the start of the race"
-            : FastLap(race) ? "he is on a qualifying lap"
+            : pits is { InLane: true } ? "he was in the pit lane"
+            : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
+            : now - _besideAt < Spotter ? "the spotter was speaking"
+            : now - _troubleAt < AfterTrouble ? "something had just happened to him"
+            : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"
+            : FirstLap(race) ? "the race had just begun"
+            : FastLap(race) ? "he was on a qualifying lap"
             : "";
         Shut = Why.Length > 0;
     }
@@ -86,18 +86,24 @@ internal sealed class Moment
     private static bool FastLap(RaceState race) => race.Session.Kind == SessionKind.Qualifying && race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted >= 0
         && (race.Laps[race.Me].RunningMarks & (LapMarks.Out | LapMarks.In | LapMarks.Slow)) == 0 && race.Status[race.Me] != CarStatus.Slow;
 
-    /// <summary>Seconds he can listen from now on, NaN when this is no moment for something so urgent that takes so long.</summary>
+    /// <summary>Seconds he can listen from now on, NaN when this is no moment for something so urgent that takes so long: then <see cref="Why"/> may say more.</summary>
     /// <param name="aboutThis">It is about the fight or the car that comes: then these are no reason to wait.</param>
     public float Room(int urgency, float seconds, bool aboutThis)
     {
-        if (Free && !Shut) return float.PositiveInfinity;
-        if (Shut || (_arrives && !aboutThis) || (_fight && urgency > 2 && !aboutThis)) return float.NaN;
+        if (Shut) return float.NaN;
+        if (Free) return float.PositiveInfinity;
+        Why = aboutThis ? "" : _arrives ? "a faster car was coming" : _fight && urgency > 2 ? "he was in a fight" : "";
+        if (Why.Length > 0) return float.NaN;
         if (_where == SpeakPlace.Anywhere) return float.PositiveInfinity;
         // Flat out through a long bend is no work, but on the wish of the driver only a straight will do.
         var most = _where == SpeakPlace.Straights || urgency > 2 ? 0 : 1;
         if (_track.Load > most) return float.NaN;
         var quiet = _track.NextQuiet(seconds);
-        if (float.IsNaN(quiet.StartsIn)) return _track.SecondsSinceExit >= Math.Max(_delay, StraightWithoutMap) && _track.Load == 0 && seconds <= ShortWithoutMap ? ShortWithoutMap : float.NaN;
+        if (float.IsNaN(quiet.StartsIn))
+        {
+            var from = Math.Max(_delay, AfterCornerWithoutMap);
+            return _track.Load == 0 && _track.SecondsSinceExit >= from && _track.SecondsSinceExit <= from + FreshWithoutMap && seconds <= ShortWithoutMap ? ShortWithoutMap : float.NaN;
+        }
         return quiet.StartsIn <= 0 && _track.SecondsSinceExit >= _delay ? quiet.Seconds : float.NaN;
     }
 

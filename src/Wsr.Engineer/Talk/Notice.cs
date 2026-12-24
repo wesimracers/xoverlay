@@ -23,7 +23,7 @@ internal abstract class Notice(string kind)
     /// <summary>Also when the driver is not in the car.</summary>
     public virtual bool InGarage => false;
     /// <summary>LMU's race director says it too.</summary>
-    public virtual bool GameSaysIt => false;
+    public virtual bool GameSaysIt(Remark remark) => false;
     /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
     public virtual bool IsAboutTraffic => false;
     /// <summary>The AI may find its own words for it.</summary>
@@ -110,6 +110,13 @@ internal abstract class Notice(string kind)
 
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
+
+    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that.</summary>
+    /// <param name="way">Share of the lap to the pit entry.</param>
+    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way) => plan.Available && way > 0 && plan.LapsLeft < way + 1 && !(race.Finish.LapsToGo <= plan.LapsLeft);
+
+    /// <summary>Share of the lap to the pit entry; until the first car has shown it, to the line. Below 0 when it is behind him.</summary>
+    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 1) - race.Frame.PlayerCar.LapFraction;
 
     /// <summary>Seconds until the driver gets to this place of the lap.</summary>
     protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;
