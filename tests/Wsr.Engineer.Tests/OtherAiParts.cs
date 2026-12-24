@@ -13,9 +13,11 @@ namespace Wsr.Engineer.Tests;
 /// <summary>Keys for tests: every service has one unless the test says otherwise.</summary>
 internal sealed class OtherAiKeys(params string[] missing) : ICredentials
 {
+    public string Key { get; init; } = "key-of-";
+
     public bool Has(string provider) => !missing.Contains(provider);
 
-    public ValueTask<string> GetAsync(string provider, CancellationToken stop) => new($"key-of-{provider}\n");
+    public ValueTask<string> GetAsync(string provider, CancellationToken stop) => new($"{Key}{provider}\n");
 }
 
 internal sealed class OtherAiTill : ISpending

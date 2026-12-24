@@ -8,7 +8,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
 {
     public const string Home = "https://generativelanguage.googleapis.com/v1beta";
     /// <summary>Models for other things than talking about a race. Those of the second generation do not know the levels of thinking.</summary>
-    private static readonly string[] Others = ["gemini-2", "image", "banana", "tts", "live", "audio", "transcribe", "embedding", "robotics", "computer", "decision", "customtools"];
+    private static readonly string[] Others = ["gemini-2", "image", "omni", "banana", "tts", "live", "audio", "transcribe", "embedding", "robotics", "computer", "decision", "customtools"];
 
     public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["gemini-helium", "gemini-3.5-flash-lite"] : ["gemini-4-neon", "gemini-4-carbon"];
 

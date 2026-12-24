@@ -119,9 +119,9 @@ public sealed class OtherAiServicesTests
         _settings.Voice.Provider = "google";
         var google = Make("google");
         Assert.Equal(("google", "Charon", "Google has no voice made for European Portuguese, so it may sound foreign."), (google.Voice.Part!.Provider, google.VoiceName, google.Voice.Missing));
-        // A fresh Windows can be without any voice at all.
+        // Windows needs a moment to list its voices. Until then none is missing.
         (_settings.Voice.Provider, _windowsVoices) = ("windows", []);
-        Assert.Equal(("windows", ""), (Make("").Voice.Part!.Provider, Make("").VoiceName));
+        Assert.Equal(("windows", "", ""), (Make("").Voice.Part!.Provider, Make("").VoiceName, Make("").Voice.Missing));
     }
 
     [Fact]

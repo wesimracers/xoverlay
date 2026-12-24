@@ -52,6 +52,26 @@ public sealed class OtherAiEarsTests
     }
 
     [Fact]
+    public async Task The_last_words_may_come_after_Google_has_said_that_it_is_done()
+    {
+        var line = _web.Live(GoogleLine);
+        line.Arrive("""{"setupComplete":{}}""");
+        await using var hearing = await GoogleEars().OpenAsync("", "en", [], default);
+        hearing.Send(Sound);
+        line.Arrive("""{"serverContent":{"interimInputTranscription":{"text":"Can I make it"}}}""");
+        var text = hearing.FinishAsync(default);
+        for (var i = 0; i < 4; i++) await line.Sent();
+
+        line.Arrive("""{"serverContent":{"generationComplete":true}}""");
+        line.Arrive("""{"serverContent":{"turnComplete":true}}""");
+        await Task.Delay(50);
+        Assert.False(text.IsCompleted);
+        line.Arrive("""{"serverContent":{"inputTranscription":{"text":"Can I make it to the end?"}}}""");
+
+        Assert.Equal("Can I make it to the end?", await text);
+    }
+
+    [Fact]
     public async Task XAi_hears_a_question_with_a_long_pause_in_it()
     {
         var line = _web.Live(XAiLine);
@@ -168,6 +188,7 @@ public sealed class OtherAiEarsTests
         var line = _web.Live(GoogleLine);
         line.Arrive("""{"setupComplete":{}}""");
         var hearing = await GoogleEars().OpenAsync("", "en", [], default);
+        hearing.Send(Sound);
         using var stop = new CancellationTokenSource();
         var text = hearing.FinishAsync(stop.Token);
 
@@ -176,7 +197,15 @@ public sealed class OtherAiEarsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => text);
         await hearing.DisposeAsync();
         Assert.True(line.Disposed);
-        // No sound was sent, so there is nothing to pay.
+    }
+
+    [Fact]
+    public async Task A_microphone_that_gives_no_sound_is_noticed_at_once_and_costs_nothing()
+    {
+        var line = _web.Live(GoogleLine);
+        line.Arrive("""{"setupComplete":{}}""");
+        await using (var hearing = await GoogleEars(patience: 600).OpenAsync("", "en", [], default))
+            Assert.Equal("", await hearing.FinishAsync(default));
         Assert.Empty(_till.Usages);
     }
 
@@ -192,12 +221,13 @@ public sealed class OtherAiEarsTests
     }
 
     [Theory]
-    [InlineData(400, AiErrorKind.BadKey)]
-    [InlineData(401, AiErrorKind.BadKey)]
-    [InlineData(429, AiErrorKind.RateLimited)]
-    public async Task A_line_that_XAi_refuses_says_why(int status, AiErrorKind kind)
+    [InlineData(400, "", AiErrorKind.BadKey)]
+    [InlineData(401, "", AiErrorKind.BadKey)]
+    [InlineData(403, """{"code":"The caller does not have permission","error":"Your team has used all available credits."}""", AiErrorKind.NoCredit)]
+    [InlineData(429, "", AiErrorKind.RateLimited)]
+    public async Task A_line_that_XAi_refuses_says_why(int status, string answer, AiErrorKind kind)
     {
-        var error = await Assert.ThrowsAsync<AiException>(() => new GrokEars(new BadLine(status), new OtherAiKeys(), _till).OpenAsync("", "en", [], default));
+        var error = await Assert.ThrowsAsync<AiException>(() => new GrokEars(new BadLine(status, answer), new OtherAiKeys(), _till).OpenAsync("", "en", [], default));
 
         Assert.Equal(kind, error.Error.Kind);
     }
@@ -207,7 +237,7 @@ public sealed class OtherAiEarsTests
     private GrokEars XAiEars(double patience = 5) => new(_web, new OtherAiKeys(), _till) { Patience = TimeSpan.FromSeconds(patience) };
 
     /// <summary>A line that is refused, or one that is closed as soon as the first sound comes.</summary>
-    private sealed class BadLine(int refuse) : IWeb, ILiveSocket
+    private sealed class BadLine(int refuse, string answer = "") : IWeb, ILiveSocket
     {
         private int _received;
 
@@ -217,7 +247,7 @@ public sealed class OtherAiEarsTests
         public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => throw new NotSupportedException();
 
         public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) =>
-            refuse > 0 ? throw new WebFault(WebFaultKind.Refused, "refused", refuse) : Task.FromResult<ILiveSocket>(this);
+            refuse > 0 ? throw new WebFault(WebFaultKind.Refused, "refused", refuse) { Answer = answer } : Task.FromResult<ILiveSocket>(this);
 
         public ValueTask SendAsync(ReadOnlyMemory<byte> data, bool binary, CancellationToken stop) =>
             data.Length > 2000 ? throw new WebFault(WebFaultKind.Closed, "closed") : default;

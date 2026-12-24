@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Wsr.Core.Net;
 using Wsr.Core.Util;
@@ -8,22 +9,14 @@ namespace Wsr.Engineer.Ai;
 /// <summary>Everything that can go wrong with a service, as one kind of error with one sentence for the driver.</summary>
 internal static class AiFaults
 {
-    public static string NameOf(string provider) => provider switch
-    {
-        "openai" => "OpenAI",
-        "openai-plan" => "ChatGPT",
-        "anthropic" => "Anthropic",
-        "google" => "Google",
-        "xai" => "xAI",
-        "windows" => "Windows",
-        _ => provider,
-    };
+    public static string NameOf(string provider) => AiServices.All.FirstOrDefault(service => service.Id == provider)?.Name ?? provider;
 
     public static AiException New(AiErrorKind kind, string provider, string code, TimeSpan? wait = null)
     {
         var name = NameOf(provider);
         var text = kind switch
         {
+            AiErrorKind.BadKey when code == "no_key" => $"There is no key for {name} yet. Add one on the engineer page.",
             AiErrorKind.BadKey => $"{name} does not accept your key. Check it on the engineer page.",
             AiErrorKind.SignInNeeded => $"Sign in to {name} again on the engineer page.",
             AiErrorKind.NoCredit => $"Your credit at {name} is used up. Add some on their website or choose another service.",
@@ -44,13 +37,15 @@ internal static class AiFaults
     public static AiException OwnLimit() =>
         new(new AiError(AiErrorKind.LimitReached, "own_limit", "Your spending limit is reached. You can raise it on the engineer page.", null, false));
 
-    public static AiException From(WebFault fault, string provider) => fault.Kind switch
+    public static AiException From(IOException error, string provider) => error switch
     {
-        // A refused line has no text that would say why. For xAI a wrong key is a 400 like any other fault, and the rest of what we send there is always the same.
-        WebFaultKind.Refused when fault.Status == 400 && provider == "xai" => New(AiErrorKind.BadKey, provider, "HTTP 400"),
-        WebFaultKind.Refused => New(KindOf(fault.Status, "", "", null), provider, $"HTTP {fault.Status}"),
-        WebFaultKind.Timeout => New(AiErrorKind.Timeout, provider, "timeout"),
-        _ => New(AiErrorKind.Network, provider, fault.Kind.ToString()),
+        WebFault { Kind: WebFaultKind.Refused } refused when AiJson.TryParse(Encoding.UTF8.GetBytes(refused.Answer), out var said) => From(said, provider, refused.Status),
+        // Without a text nothing says why. For xAI a wrong key is a 400 like any other fault, and the rest of what we send there is always the same.
+        WebFault { Kind: WebFaultKind.Refused, Status: 400 } when provider == "xai" => New(AiErrorKind.BadKey, provider, "HTTP 400"),
+        WebFault { Kind: WebFaultKind.Refused } refused => New(KindOf(refused.Status, "", "", null), provider, $"HTTP {refused.Status}"),
+        WebFault { Kind: WebFaultKind.Timeout } => New(AiErrorKind.Timeout, provider, "timeout"),
+        WebFault { Kind: WebFaultKind.Certificate } => new(new AiError(AiErrorKind.Network, "certificate", $"The connection to {NameOf(provider)} is not safe. Check the date and time of this PC.", null, Retryable: false)),
+        _ => New(AiErrorKind.Network, provider, (error as WebFault)?.Kind.ToString() ?? "cut_off"),
     };
 
     /// <summary>A live connection that the other side has ended.</summary>

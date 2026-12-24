@@ -131,7 +131,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The engineer is never silent for want of a key: until there is one, Windows speaks.</summary>
     private (ITextToSpeech? Mouth, string Missing) ChooseMouth(EngineerSettings settings)
     {
-        bool Fits(ITextToSpeech? mouth) => mouth is not null && mouth.Voices.Any(voice => Speaks(voice, settings.Language));
+        // Windows lists its voices only some time after it was asked the first time. Until then nobody can say that one is missing.
+        bool Fits(ITextToSpeech? mouth) => mouth is not null && (mouth.Voices.Count == 0 || mouth.Voices.Any(voice => Speaks(voice, settings.Language)));
 
         var choice = settings.Voice.Provider;
         if (choice.Length == 0) choice = Voices.FirstOrDefault(id => IsReady(id) && Fits(Mouth(id))) ?? "windows";

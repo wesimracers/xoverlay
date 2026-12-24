@@ -32,13 +32,31 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
 
     public TimeSpan LeadTime => TimeSpan.FromSeconds(5);
 
+    /// <summary>Asks for something small: the sentence then uses the same connection.</summary>
+    public void GetReady(string voice, string language)
+    {
+        _ = OpenAheadAsync();
+
+        async Task OpenAheadAsync()
+        {
+            try
+            {
+                await _account.ReadAsync(WebCall.Get($"{GeminiBrain.Home}/models/{Usual}", GeminiBrain.HeadersFor(await _account.KeyAsync(default))), default);
+            }
+            catch (AiException)
+            {
+                // The sentence itself will say what is wrong.
+            }
+        }
+    }
+
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         if (MouthParts.Speakable(text) is not { Length: > 0 } words) yield break;
         if (model.Length == 0) model = Usual;
         if (voice.Length == 0) voice = Voices[0].Name;
         // About fifteen letters a second and 25 tokens of sound: what it costs when it is cut off before Google has counted.
-        var usage = new AiUsage("google", model, FreshTokens: words.Length / 4, AudioOutTokens: words.Length * 25 / 15);
+        var usage = new AiUsage("google", model, FreshTokens: words.Length / 4, AudioOutTokens: words.Length * 25 / 15, Guessed: true);
         var taken = false;
         var whole = false;
         try
@@ -56,7 +74,7 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
                     case "interaction.completed":
                         whole = entry.At("interaction").Text("status") == "completed";
                         if (entry.At("interaction").At("usage") is { ValueKind: JsonValueKind.Object } counted)
-                            usage = usage with { FreshTokens = counted.Number("total_input_tokens"), AudioOutTokens = counted.Number("total_output_tokens") };
+                            usage = usage with { FreshTokens = counted.Number("total_input_tokens"), AudioOutTokens = counted.Number("total_output_tokens"), Guessed = false };
                         break;
                     case "error": throw AiFaults.From(entry, "google");
                 }

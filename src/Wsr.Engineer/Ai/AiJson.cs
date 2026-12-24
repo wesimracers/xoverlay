@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace Wsr.Engineer.Ai;
 
@@ -21,16 +22,23 @@ internal static class AiJson
         return bytes.WrittenMemory;
     }
 
+    /// <summary>
+    /// False also for broken letters, such as half an emoji. .NET takes them without a word and fails only when somebody
+    /// wants to have the text, or to send it back with the next question.
+    /// </summary>
     public static bool TryParse(ReadOnlySpan<byte> json, out JsonElement root)
     {
+        root = default;
         try
         {
-            root = JsonElement.Parse(json);
+            if (!Utf8.IsValid(json)) return false;
+            var whole = JsonElement.Parse(json);
+            if (json.IndexOf(@"\u"u8) >= 0) Write(whole.WriteTo);
+            root = whole;
             return true;
         }
-        catch (JsonException)
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
-            root = default;
             return false;
         }
     }
@@ -43,18 +51,7 @@ internal static class AiJson
 
     public static JsonElement At(this JsonElement from, string name) => from.ValueKind == JsonValueKind.Object && from.TryGetProperty(name, out var value) ? value : default;
 
-    public static string Text(this JsonElement from, string name)
-    {
-        try
-        {
-            return from.At(name) is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
-        }
-        catch (InvalidOperationException)
-        {
-            // Half of a character that takes two places: an emoji that was cut in the middle.
-            return "";
-        }
-    }
+    public static string Text(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
 
     public static long Number(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : 0;
 

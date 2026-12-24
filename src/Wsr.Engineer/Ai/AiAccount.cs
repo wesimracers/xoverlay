@@ -16,113 +16,68 @@ internal sealed class AiAccount(string provider, IWeb web, ICredentials credenti
     {
         if (!free && !spending.MaySpend) throw AiFaults.OwnLimit();
         if (!credentials.Has(provider)) throw AiFaults.New(AiErrorKind.BadKey, provider, "no_key");
-        return (await credentials.GetAsync(provider, stop)).Trim();
+        var key = (await credentials.GetAsync(provider, stop)).Trim();
+        // Copied with a line break or a letter from somewhere else, it would look like a problem with the internet.
+        return key.Length > 0 && !key.AsSpan().ContainsAnyExceptInRange('!', '~') ? key : throw AiFaults.New(AiErrorKind.BadKey, provider, "odd_key");
     }
 
     /// <summary>Returns only good answers.</summary>
-    public async Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop)
+    public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => TryAsync(async _ =>
     {
-        try
-        {
-            var answer = await web.SendAsync(call, stop);
-            return answer.Good ? answer : throw await AiFaults.FromAsync(answer, provider, stop);
-        }
-        catch (WebFault fault)
-        {
-            throw AiFaults.From(fault, provider);
-        }
-    }
+        var answer = await web.SendAsync(call, stop);
+        return answer.Good ? answer : throw await AiFaults.FromAsync(answer, provider, stop);
+    }, stop);
 
     /// <summary>For short answers that come in one piece.</summary>
-    public async Task<JsonElement> ReadAsync(WebCall call, CancellationToken stop)
+    public Task<JsonElement> ReadAsync(WebCall call, CancellationToken stop) => TryAsync(async _ =>
     {
         using var answer = await SendAsync(call, stop);
-        try
-        {
-            return AiJson.TryParse((await answer.ReadAllAsync(stop)).Span, out var root) ? root : throw AiFaults.New(AiErrorKind.Unknown, provider, "not_json");
-        }
-        catch (WebFault fault)
-        {
-            throw AiFaults.From(fault, provider);
-        }
-    }
+        return AiJson.TryParse((await answer.ReadAllAsync(stop)).Span, out var root) ? root : throw AiFaults.New(AiErrorKind.Unknown, provider, "not_json");
+    }, stop);
 
     /// <summary>The entries of a streamed answer as they arrive. What is not JSON is left out, for example the closing "[DONE]".</summary>
     public async IAsyncEnumerable<JsonElement> EntriesAsync(WebAnswer answer, [EnumeratorCancellation] CancellationToken stop)
     {
         await using var entries = EventStream.ReadAsync(answer.Body, stop).GetAsyncEnumerator(stop);
-        while (await NextAsync(entries))
+        while (await TryAsync(_ => entries.MoveNextAsync().AsTask(), stop))
             if (AiJson.TryParse(Encoding.UTF8.GetBytes(entries.Current.Data), out var entry)) yield return entry;
     }
 
     /// <summary>A live connection. The driver is talking or waiting meanwhile, so it opens quickly or not at all.</summary>
-    public async Task<ILiveSocket> ConnectAsync(string address, WebHeader[] headers, CancellationToken stop)
-    {
-        using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        patience.CancelAfter(TimeSpan.FromSeconds(8));
-        try
-        {
-            return await web.ConnectAsync(address, headers, patience.Token);
-        }
-        catch (WebFault fault)
-        {
-            throw AiFaults.From(fault, provider);
-        }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
-        {
-            throw AiFaults.New(AiErrorKind.Timeout, provider, "connect");
-        }
-    }
+    public Task<ILiveSocket> ConnectAsync(string address, WebHeader[] headers, CancellationToken stop) => TryAsync(limit => web.ConnectAsync(address, headers, limit), stop, patience: 5);
 
-    public async ValueTask SendAsync(ILiveSocket socket, ReadOnlyMemory<byte> data, CancellationToken stop, bool binary = false)
+    public Task SendAsync(ILiveSocket socket, ReadOnlyMemory<byte> data, CancellationToken stop, bool binary = false) => TryAsync(async _ =>
     {
-        try
-        {
-            await socket.SendAsync(data, binary, stop);
-        }
-        catch (WebFault fault)
-        {
-            throw AiFaults.From(fault, provider);
-        }
-    }
+        await socket.SendAsync(data, binary, stop);
+        return true;
+    }, stop);
 
     /// <summary>The next message, empty when it is not JSON. Google sends its JSON as binary messages.</summary>
     /// <param name="patience">In seconds. Without it silence is fine, for example while the driver is still talking.</param>
-    public async ValueTask<JsonElement> NextAsync(ILiveSocket socket, CancellationToken stop, int patience = -1)
+    public Task<JsonElement> NextAsync(ILiveSocket socket, CancellationToken stop, int patience = 0) => TryAsync(async limit =>
+    {
+        var message = await socket.ReceiveAsync(limit);
+        if (message.Kind == LiveMessageKind.Closed) throw AiFaults.Closed(socket, provider);
+        return AiJson.TryParse(message.Data.Span, out var json) ? json : default;
+    }, stop, patience);
+
+    public void Bill(AiUsage usage) => spending.Add(usage);
+
+    private async Task<T> TryAsync<T>(Func<CancellationToken, Task<T>> work, CancellationToken stop, int patience = 0)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
         if (patience > 0) limit.CancelAfter(TimeSpan.FromSeconds(patience));
         try
         {
-            var message = await socket.ReceiveAsync(limit.Token);
-            if (message.Kind == LiveMessageKind.Closed) throw AiFaults.Closed(socket, provider);
-            return AiJson.TryParse(message.Data.Span, out var json) ? json : default;
+            return await work(limit.Token);
         }
-        catch (WebFault fault)
+        catch (IOException fault)
         {
             throw AiFaults.From(fault, provider);
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             throw AiFaults.New(AiErrorKind.Timeout, provider, "silence");
-        }
-    }
-
-    public void Bill(AiUsage usage) => spending.Add(usage);
-
-    private async ValueTask<bool> NextAsync(IAsyncEnumerator<StreamedEvent> entries)
-    {
-        try
-        {
-            return await entries.MoveNextAsync();
-        }
-        catch (WebFault fault)
-        {
-            throw AiFaults.From(fault, provider);
-        }
-        catch (IOException)
-        {
-            throw AiFaults.New(AiErrorKind.Network, provider, "cut_off");
         }
     }
 }

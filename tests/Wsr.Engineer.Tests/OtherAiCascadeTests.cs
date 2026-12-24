@@ -75,6 +75,23 @@ public sealed class OtherAiCascadeTests
     }
 
     [Fact]
+    public async Task Pressing_the_button_after_a_failure_leaves_nothing_of_the_old_speech_either()
+    {
+        var session = await new CascadeVoice(_ears, "", _mouth).ConnectAsync(new LiveVoiceRequest("", "", "en", "", "", []), default);
+        _mouth.Broken = text => text == Two;
+        await session.SayAsync($"{One} {Two}", null, default);
+        // Nobody has listened yet, for example because the car is in a corner.
+        await OtherAi.Until(() => _mouth.Begun.Count == 3 && _mouth.Running == 0, "the second sentence has failed twice");
+        await Task.Delay(20);
+
+        await session.BeginListenAsync(default, default);
+
+        await using var talk = new Talk(session);
+        await Task.Delay(50);
+        Assert.Empty(talk.All);
+    }
+
+    [Fact]
     public async Task A_question_thrown_away_is_never_answered()
     {
         await using var talk = await TalkAsync();
@@ -145,13 +162,33 @@ public sealed class OtherAiCascadeTests
     }
 
     [Fact]
+    public async Task A_line_that_is_down_when_he_presses_and_back_before_he_has_finished_costs_nothing()
+    {
+        await using var talk = await TalkAsync();
+        _ears.FailOpening = 3;
+
+        await talk.Session.BeginListenAsync(default, default);
+        for (var i = 0; i < 5; i++) talk.Session.Send(Sound);
+        await OtherAi.Until(() => _ears.Sessions.Count == 1, "the fourth try works");
+        await talk.Session.EndListenAsync(true, default);
+        await talk.UntilAsync("question Fuel?", () => _ears.Say("Fuel?"));
+
+        Assert.Equal(["heard Fuel?", "question Fuel?"], talk.All);
+        Assert.Equal(5 * 320, _ears.Sessions.Last().Received);
+    }
+
+    [Fact]
     public async Task A_line_that_stays_broken_is_said_once_and_the_next_question_works()
     {
         await using var talk = await TalkAsync();
-        _ears.FailOpening = 2;
+        _ears.FailOpening = int.MaxValue;
         await talk.Session.BeginListenAsync(default, default);
-        Assert.Equal(["failed No connection to Google."], await talk.NextAsync(1));
+        await Task.Delay(50);
+        // Not into his own words.
+        Assert.Empty(talk.All);
         await talk.Session.EndListenAsync(true, default);
+        Assert.Equal(["failed No connection to Google."], await talk.NextAsync(1));
+        _ears.FailOpening = 0;
 
         await talk.AskAsync("And now?");
 
@@ -170,6 +207,18 @@ public sealed class OtherAiCascadeTests
 
         Assert.Equal(["failed Google did not answer in time."], await talk.NextAsync(1));
         Assert.True(_ears.Sessions.Single().Closed);
+    }
+
+    [Fact]
+    public async Task The_question_does_not_wait_until_the_line_of_the_ears_is_closed()
+    {
+        await using var talk = await TalkAsync();
+        _ears.Goodbye = new TaskCompletionSource();
+
+        await talk.AskAsync("Fuel?");
+
+        Assert.False(_ears.Sessions.Single().Closed);
+        _ears.Goodbye.SetResult();
     }
 
     [Theory]
@@ -198,6 +247,36 @@ public sealed class OtherAiCascadeTests
         await talk.Session.SayAsync(One, null, default);
 
         Assert.Equal([$"said {One} ", $"sound {One}", "silent"], await talk.NextAsync(3));
+    }
+
+    [Fact]
+    public async Task What_cannot_be_said_because_the_driver_talks_is_reported()
+    {
+        await using var talk = await TalkAsync();
+        var old = await talk.AskAsync("Old question?");
+        talk.Take(2);
+        await talk.Session.BeginListenAsync(default, default);
+
+        await talk.Session.SayAsync("An answer to the old question.", old, default);
+        await talk.Session.SayAsync("Box this lap, box this lap.", null, default);
+
+        Assert.Equal(["failed This was not said, because the driver was talking."], await talk.NextAsync(1));
+        Assert.Empty(_mouth.Begun);
+        await talk.Session.EndListenAsync(false, default);
+    }
+
+    [Theory]
+    [InlineData("Behind you is the fast red car of J. Smith, one second back. He pits next lap.", "Behind you is the fast red car of J. Smith, one second back.|He pits next lap.")]
+    [InlineData("You lose 1.5 seconds per lap here! Yes. Stay on this line… And lift a little earlier?", "You lose 1.5 seconds per lap here!|Yes. Stay on this line… And lift a little earlier?")]
+    public async Task Sentences_are_cut_where_a_speaker_would_breathe(string text, string expected)
+    {
+        await using var talk = await TalkAsync();
+
+        await talk.Session.SayAsync(text, null, default);
+
+        var sentences = expected.Split('|');
+        await talk.NextAsync((sentences.Length * 2) + 1);
+        Assert.Equal(sentences, _mouth.Begun);
     }
 
     [Fact]
@@ -434,6 +513,8 @@ public sealed class OtherAiCascadeTests
         public TaskCompletionSource? Opening { get; set; }
         public int FailOpening { get; set; }
         public int FailFinishing { get; set; }
+        /// <summary>Closing a line takes until then.</summary>
+        public TaskCompletionSource? Goodbye { get; set; }
         public string Model { get; private set; } = "";
         public string Language { get; private set; } = "";
 
@@ -448,13 +529,13 @@ public sealed class OtherAiCascadeTests
             (Model, Language) = (model, language);
             if (Opening is { } opening) await opening.Task.WaitAsync(stop);
             if (FailOpening-- > 0) throw AiFaults.New(AiErrorKind.Network, "google", "test");
-            var session = new Hearing(FailFinishing-- > 0);
+            var session = new Hearing(FailFinishing-- > 0, Goodbye?.Task ?? Task.CompletedTask);
             Sessions.Enqueue(session);
             return session;
         }
     }
 
-    private sealed class Hearing(bool fails) : ISpeechToTextSession
+    private sealed class Hearing(bool fails, Task goodbye) : ISpeechToTextSession
     {
         private readonly TaskCompletionSource<string> _text = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -473,10 +554,10 @@ public sealed class OtherAiCascadeTests
             return _text.Task.WaitAsync(stop);
         }
 
-        public ValueTask DisposeAsync()
+        public async ValueTask DisposeAsync()
         {
+            await goodbye;
             Closed = true;
-            return default;
         }
     }
 

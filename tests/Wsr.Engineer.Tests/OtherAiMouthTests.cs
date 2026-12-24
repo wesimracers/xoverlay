@@ -56,7 +56,7 @@ public sealed class OtherAiMouthTests
         var error = await Assert.ThrowsAsync<AiException>(() => ListenAsync(new GeminiMouth(_web, new OtherAiKeys(), _till), "Box this lap.", "", "en"));
 
         Assert.Equal(kind, error.Error.Kind);
-        Assert.True(Assert.Single(_till.Usages).AudioOutTokens > 0);
+        Assert.True(Assert.Single(_till.Usages) is { AudioOutTokens: > 0, Guessed: true });
     }
 
     [Fact]
@@ -86,7 +86,31 @@ public sealed class OtherAiMouthTests
     }
 
     [Fact]
-    public async Task A_line_that_died_since_the_last_sentence_is_replaced_without_the_driver_noticing()
+    public async Task The_way_is_open_before_the_first_sentence_is_there()
+    {
+        var line = _web.Live(XAiLine);
+        _web.On("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts", 200, "{}");
+        var grok = new GrokMouth(_web, new OtherAiKeys(), _till);
+
+        grok.GetReady("eve", "pt-PT");
+        new GeminiMouth(_web, new OtherAiKeys(), _till).GetReady("", "pt-BR");
+
+        Assert.Contains("language=pt-PT&voice=eve&", line.Address, StringComparison.Ordinal);
+        Assert.Single(_web.Calls);
+        Assert.Empty(_till.Usages);
+        line.Arrive(XAiSound([1, 2]));
+        line.Arrive("""{"type":"audio.done"}""");
+        Assert.Single(await ListenAsync(grok, "Fica mais duas voltas.", "eve", "pt-PT"));
+        // Without internet nothing happens at all.
+        grok.GetReady("leo", "en");
+        _till.MaySpend = false;
+        Assert.Equal("own_limit", (await Assert.ThrowsAsync<AiException>(() => ListenAsync(grok, "Box now.", "", "en"))).Error.Code);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"type":"error","message":"Session expired."}""")]
+    public async Task A_line_that_died_since_the_last_sentence_is_replaced_without_the_driver_noticing(string? lastWord)
     {
         var old = _web.Live(XAiLine);
         var fresh = _web.Live(XAiLine);
@@ -94,6 +118,7 @@ public sealed class OtherAiMouthTests
         old.Arrive(XAiSound([1, 2]));
         old.Arrive("""{"type":"audio.done"}""");
         await ListenAsync(mouth, "Box now.", "", "en");
+        if (lastWord is not null) old.Arrive(lastWord);
         old.Close(1006);
         fresh.Arrive(XAiSound([3, 4]));
         fresh.Arrive("""{"type":"audio.done"}""");
@@ -164,15 +189,19 @@ public sealed class OtherAiMouthTests
     }
 
     [Fact]
-    public async Task Above_the_drivers_own_limit_nobody_speaks()
+    public async Task Above_the_drivers_own_limit_nobody_speaks_also_not_on_a_line_that_is_open()
     {
+        var line = _web.Live(XAiLine);
+        line.Arrive("""{"type":"audio.done"}""");
+        var speaking = new GrokMouth(_web, new OtherAiKeys(), _till);
+        await ListenAsync(speaking, "Box now.", "", "en");
         _till.MaySpend = false;
 
-        foreach (var mouth in new ITextToSpeech[] { new GeminiMouth(_web, new OtherAiKeys(), _till), new GrokMouth(_web, new OtherAiKeys(), _till) })
+        foreach (var mouth in new ITextToSpeech[] { new GeminiMouth(_web, new OtherAiKeys(), _till), speaking })
             Assert.Equal("own_limit", (await Assert.ThrowsAsync<AiException>(() => ListenAsync(mouth, "Box now.", "", "en"))).Error.Code);
 
         Assert.Empty(_web.Calls);
-        Assert.Empty(_till.Usages);
+        Assert.Single(_till.Usages);
     }
 
     private static string GoogleSound(byte[] pcm) => $$$"""{"index":0,"delta":{"type":"audio","mime_type":"audio/l16","data":"{{{Convert.ToBase64String(pcm)}}}"},"event_type":"step.delta"}""";

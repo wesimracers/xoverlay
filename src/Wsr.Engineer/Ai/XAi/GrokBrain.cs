@@ -40,7 +40,8 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
         json.WriteEndArray();
         // Without it the next question may land on a computer that has nothing in its cache.
         json.WriteString("prompt_cache_key", request.CacheKey);
-        json.WriteNumber("max_output_tokens", request.Depth == ThinkDepth.Off && light ? request.MaxOutputTokens : request.MaxOutputTokens + RoomToThink(request.Depth));
+        // Here only the visible answer counts, not the thinking.
+        json.WriteNumber("max_output_tokens", request.MaxOutputTokens);
         if (request.AnswerSchema is { } schema)
         {
             json.WriteStartObject("text");
@@ -158,7 +159,7 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
             var input = usage.Number("input_tokens");
             var cached = usage.At("input_tokens_details").Number("cached_tokens");
             Counted = new AiUsage("", "", FreshTokens: Math.Max(0, input - cached), CachedTokens: cached, OutputTokens: Math.Max(usage.Number("output_tokens"), usage.Number("total_tokens") - input),
-                CostUsd: usage.At("cost_in_usd_ticks").ValueKind == JsonValueKind.Number ? usage.Number("cost_in_usd_ticks") / Ticks : null);
+                CostUsd: usage.Number("cost_in_usd_ticks") is > 0 and var ticks ? ticks / Ticks : null);
         }
 
         protected override void WriteWhole(Utf8JsonWriter json)
