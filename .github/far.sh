@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-EVENINGS=2001-2700 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter FullyQualifiedName~DayOneFuzz 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | cut -c1-1500 | tail -90
+for h in 1 24; do WSR_HOURS=$h dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~In_a_long_race' 2>&1 | grep -vE '^\s*$'; done
