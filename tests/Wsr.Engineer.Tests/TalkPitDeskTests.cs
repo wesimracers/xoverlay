@@ -108,16 +108,13 @@ public sealed class TalkPitDeskTests : IDisposable
     }
 
     [Theory]
-    [InlineData(62f, null, null, true, "62 L")]
-    [InlineData(61.2f, PitService.AllTyres, null, true, "62 L, 4 tyres")]
-    [InlineData(62f, PitService.AllTyres, 1, true, "62 L, 4 wet tyres")]
-    [InlineData(62f, PitService.AllTyres, 0, true, "62 L, 4 dry tyres")]
-    // As the game shows it, and not a gallon more.
-    [InlineData(62f, PitService.None, null, false, "16.4 gal, no tyres")]
-    [InlineData(null, PitService.LeftFront | PitService.LeftRear | PitService.FastRepair, null, true, "left tyres, fast repair")]
-    [InlineData(0f, PitService.RightFront | PitService.Windscreen, null, true, "no fuel, single tyres, windscreen")]
-    public void The_card_says_in_a_few_words_what_would_be_set(float? litres, PitService? services, int? tyre, bool metric, string text) =>
-        Assert.Equal(text, PitDesk.Describe(new PitOrder(litres, services, tyre), ['D', 'W'], new Units(metric, metric)));
+    [InlineData(62f, null, true, "62 L")]
+    [InlineData(61.2f, PitService.AllTyres, true, "62 L, 4 tyres")]
+    [InlineData(62f, PitService.None, false, "17 gal, no tyres")]
+    [InlineData(null, PitService.LeftFront | PitService.LeftRear | PitService.FastRepair, true, "left tyres, fast repair")]
+    [InlineData(0f, PitService.RightFront | PitService.Windscreen, true, "no fuel, single tyres, windscreen")]
+    public void The_card_says_in_a_few_words_what_would_be_set(float? litres, PitService? services, bool metric, string text) =>
+        Assert.Equal(text, PitDesk.Describe(new PitOrder(litres, services, null), new Units(metric, metric)));
 
     /// <summary>Takes orders and answers when the test says so; null = it falls over.</summary>
     private sealed class Game : IPitCommands

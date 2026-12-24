@@ -55,7 +55,7 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(new FakeWeb(), secrets, _ => { }));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Folder = folder, Change = _ => { }, Send = _ => { },
+            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Notes = Path.Combine(folder, "notes"), Change = _ => { }, Send = _ => { },
         }, new NoSound(), new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()), new FakeWeb(), logins, folder);
         Log.Written += Read;
         try

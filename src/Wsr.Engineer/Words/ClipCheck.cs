@@ -38,42 +38,6 @@ public static class ClipCheck
         return wrong > (words.Count + WordsPerMistake - 1) / WordsPerMistake ? $"{wrong} of {words.Count} words are different." : null;
     }
 
-    /// <summary>
-    /// All that counts in it stands in the line too, in the same order, and then it breaks off, even in the middle of a number: nothing was
-    /// wrong, only something is missing.
-    /// </summary>
-    public static bool IsBeginning(string line, string heard, Language language)
-    {
-        var (all, said) = (Marks(line, language), Marks(heard, language));
-        if (said.Count > all.Count) return false;
-        for (var i = 0; i < said.Count; i++)
-        {
-            var ((got, number), (meant, whole)) = (said[i], all[i]);
-            if (number is null || whole is null ? got == meant : IsSame(whole, number)) continue;
-            return i == said.Count - 1 && meant.StartsWith(got + " ", StringComparison.Ordinal);
-        }
-        return said.Count < all.Count;
-    }
-
-    /// <summary>The numbers, directions and small words that make the sense.</summary>
-    private static List<(string Words, FoundNumber? Number)> Marks(string text, Language language)
-    {
-        var lexicon = Lexicon.For(language);
-        var tokens = Token.Split(text, lexicon);
-        var numbers = new NumberFinder(lexicon, tokens).Find();
-        List<(string, FoundNumber?)> marks = [];
-        for (var at = 0; at < tokens.Count; at++)
-        {
-            if (numbers.Find(number => number.From == at) is { } number)
-            {
-                if (!number.Vague) marks.Add((string.Join(' ', tokens[at..number.To].Select(token => token.Text)), number));
-                at = number.To - 1;
-            }
-            else if (lexicon["must-hear"].Contains(tokens[at].Text)) marks.Add((tokens[at].Text, null));
-        }
-        return marks;
-    }
-
     private static List<string> Words(List<Token> tokens, List<FoundNumber> without) =>
         [.. tokens.Where((token, at) => token.Kind == TokenKind.Word && !without.Exists(number => number.From <= at && at < number.To)).Select(token => token.Text)];
 
