@@ -443,4 +443,4 @@ garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my
 # Racing words a recogniser should expect.
 racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height
   | downforce | kerb | chicane | apex | hairpin | marbles | dirty air | slipstream | safety car | pace car | full course yellow | blue flag | backmarker | lapped car | class leader | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go | incident points | track limits
-  | virtual energy | fuel save | gallons | litres | P one
+  | virtual energy | fuel save | gallons | litres | P one | setup | rear wing | third spring | heave spring | differential | preload | bump stops

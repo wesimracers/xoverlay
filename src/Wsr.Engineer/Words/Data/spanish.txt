@@ -460,4 +460,4 @@ garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | 
 racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción
   | ABS | barra estabilizadora | caída | convergencia | amortiguador | altura | carga aerodinámica | piano | chicane | vértice | horquilla | frenada | salida/largada | parrilla/grilla | relanzamiento | aire sucio | rebufo/succión | coche de seguridad/auto de seguridad | safety car
   | full course yellow | bandera azul | bandera amarilla | doblado | líder de la clase | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive through | stop and go | puntos de incidentes | límites de pista | energía virtual | repostar/recargar | litros | ventana de parada
-  | reglaje/puesta a punto
+  | reglaje/puesta a punto | alerón trasero | tercer muelle/tercer resorte | diferencial | precarga | topes
