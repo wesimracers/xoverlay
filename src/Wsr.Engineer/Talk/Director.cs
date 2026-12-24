@@ -45,6 +45,8 @@ public sealed partial class Director
     private readonly GarageNotice _garage = new();
     private readonly PitCardNotice _card;
     private readonly Moment _moment = new();
+    /// <summary>Kinds the driver does not want to hear in this session.</summary>
+    private readonly HashSet<string> _off = [];
     private RaceState? _race;
     private int _epoch = -1;
     private long _event;
@@ -110,21 +112,28 @@ public sealed partial class Director
     {
         var settings = _settings();
         _now = race.Now;
-        if (!ReferenceEquals(_race, race) || _epoch != race.Epoch) Begin(race);
+        if (!ReferenceEquals(_race, race) || _epoch != race.Epoch) Timed("begin", () => Begin(race));
         if (_words != (Languages.Parse(settings.Engineer.Language), settings.Engineer.Character, race.Epoch)) LearnWords(race, settings.Engineer);
         Listen(race);
-        _moment.Look(race, settings.Engineer);
+        Timed("moment", () => _moment.Look(race, settings.Engineer));
         if (!_moment.InBox) _toldInBox = 0;
         if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
-        LookAround(race, settings.Engineer.TalkLevel);
+        Timed("look", () => LookAround(race, settings.Engineer.TalkLevel));
         EarnCredit(race, settings.Engineer.TalkLevel);
-        if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
+        Timed("speak", () => { if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings); });
         Point(race);
         ChooseTap(race);
         if (_now < _nextVerdict) return;
         _nextVerdict = _now + 1;
-        Calls.Judge(race);
-        KeepAnEye(race);
+        Timed("judge", () => Calls.Judge(race));
+        Timed("eye", () => KeepAnEye(race));
+    }
+
+    private static void Timed(string what, Action work)
+    {
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        work();
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds is > 0.8 and var took) Core.Util.Log.Info($"    slow director {what}: {took:0.00} ms");
     }
 
     private void Begin(RaceState race)
@@ -138,6 +147,7 @@ public sealed partial class Director
         }
         Calls.Begin(race);
         _moment.Reset();
+        _off.Clear();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
         // What he is saying just now belongs to nobody any more.
         (_for, _remark) = (null, null);
@@ -228,7 +238,7 @@ public sealed partial class Director
         {
             var notice = _notices[i];
             if (notice.Waits is not { Fate: Fate.Waits } remark) continue;
-            if (Veto(race, notice, remark, settings.Engineer) is { } never) KeepBack(race, settings, notice, remark, never);
+            if (Veto(notice, remark, settings.Engineer, race.Frame.Sim) is { } never) KeepBack(race, settings, notice, remark, never);
             else if (_now > remark.Until) KeepBack(race, settings, notice, remark, remark.Why.Length > 0 ? remark.Why : NoPlace);
             else
             {
@@ -268,13 +278,13 @@ public sealed partial class Director
     }
 
     /// <summary>Why this will not be said in this session, null when it may.</summary>
-    private string? Veto(RaceState race, Notice notice, Remark remark, EngineerSettings settings)
+    private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
     {
         // "Tell me when he pits": the order and the news are the same sentence.
         if (_spokenOf is { Remark: { } before } && before.Call == remark.Call && before.Subject.Car == remark.Subject.Car && _now - _spokenOf.At < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
-        if (settings.LeaveFlagsToGame && race.Frame.Sim == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
+        if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
-        if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
+        if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }

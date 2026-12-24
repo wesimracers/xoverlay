@@ -7,6 +7,7 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 
 namespace Wsr.App.Host;
 
@@ -56,7 +57,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         _radio = new Radio(speaker, microphone, with.Race, setup);
         _pits = new PitDesk(with.Pits, () => with.Race.Clock);
         _director = new Director(_radio, _pits, settings) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Shelf };
-        _radio.Direct = _director.Handle;
+        _radio.Direct = Answer;
         _radio.IsForHimself = () => _director.ListensForNote;
         _radio.Noted += (sound, rate) => OnRaceThread(_ => _director.KeepNote(sound, rate));
         _radio.Tapped += () => OnRaceThread(race =>
@@ -123,6 +124,15 @@ internal sealed class EngineerShift : IAsyncDisposable
 
     public void SayHello() => _radio.Hello();
 
+    /// <summary>What needs no brain. The director knows a race from its first frame on: before that there is nothing to tell, but he can be heard.</summary>
+    private bool Answer(Heard heard, RaceState race)
+    {
+        if (_director.Handle(heard, race)) return true;
+        if (race.Live || heard.Kind is not (HeardKind.Question or HeardKind.RadioCheck)) return false;
+        _radio.Tell(heard.Kind == HeardKind.RadioCheck ? "radio.check" : "radio.no-game");
+        return true;
+    }
+
     /// <summary>Once per second: closes what nobody needs. Without a game nobody else looks after the card.</summary>
     public void Tick()
     {
@@ -181,24 +191,33 @@ internal sealed class EngineerShift : IAsyncDisposable
     // ---- race thread ----
 
     /// <summary>After every frame. An ordinary one costs some comparisons and allocates nothing.</summary>
-    private void Watch(RaceState race)
+    private static void Timed(string what, Action work)
+    {
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        work();
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds is > 0.8 and var took) Log.Info($"  slow engineer {what}: {took:0.00} ms");
+    }
+
+    private void Watch(RaceState race) => Timed("all", () => Watch2(race));
+
+    private void Watch2(RaceState race)
     {
         if (race.Epoch != _epoch)
         {
             (_epoch, _isNamed) = (race.Epoch, false);
-            _radio.NewSession();
+            Timed("radio", _radio.NewSession);
         }
         // Its texts come a moment later than its numbers.
         if (!_isNamed && race.Info.SessionId == race.Frame.SessionId)
         {
             _isNamed = true;
-            _newSession(race.Info.EventKey is { Length: > 0 } key ? key : $"{race.Info.Sim} {race.Info.SessionId}");
+            Timed("costs", () => _newSession(race.Info.EventKey is { Length: > 0 } key ? key : $"{race.Info.Sim} {race.Info.SessionId}"));
         }
         // He has asked, so he hears the answer in a fast bend too. Only braking, sliding and hard steering come first: two thirds of a lap are "busy".
         var isHard = race.Track.Load >= 3 && _settings().Engineer.SpeakPlace != SpeakPlace.Anywhere;
         (_radio.InCar, _radio.Busy) = (race is { Live: true, Frame.Player.Driving: true }, isHard);
-        _pits.Watch(race);
-        _director.Watch(race);
+        Timed("pits", () => _pits.Watch(race));
+        Timed("director", () => _director.Watch(race));
         (_with.Screen.Tap, _with.Screen.Pointed) = (_director.Tap, _director.Pointed);
         ShowCard(race);
     }
