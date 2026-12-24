@@ -90,11 +90,14 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
         var words = PartsOf(said).Select(word => word.TrimEnd('s')).ToHashSet();
         var named = Named(language).Select(name => (name.Id, Parts: PartsOf(name.Words))).Where(name => name.Parts.Count > 0 && name.Parts.All(part => words.Contains(part.TrimEnd('s')))).ToList();
         var most = named.Count == 0 ? 0 : named.Max(name => name.Parts.Count);
-        return named.Where(name => name.Parts.Count == most).SelectMany(name => new[] { Named(Language.English).First(english => english.Id == name.Id).Words, name.Id.Replace('-', ' ') }).Select(name => string.Join(' ', PartsOf(name))).Distinct();
+        return named.Where(name => name.Parts.Count == most).SelectMany(name => new[] { Named(Language.English).First(english => english.Id == name.Id).Words, name.Id.Replace('-', ' ') })
+            .Select(name => string.Join(' ', PartsOf(name))).Distinct();
     }
 
-    private static IEnumerable<(string Id, string Words)> Named(Language language) => Lexicon.For(language)["setting"].Select(item => item.Split('=')).Select(pair => (pair[0], Lexicon.Variant(pair[1], language)));
+    private static IEnumerable<(string Id, string Words)> Named(Language language) =>
+        Lexicon.For(language)["setting"].Select(item => item.Split('=')).Select(pair => (pair[0], Lexicon.Variant(pair[1], language)));
 
-    private static List<string> PartsOf(string name) =>
-        [.. Token.Fold(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => word.Trim('.', ',', '?', '!', '\u00BF')).Where(word => word.Length > 2 && word is not ("the" or "los" or "las" or "del" or "dos" or "das") && !Sides.Any(side => word.StartsWith(side, StringComparison.Ordinal)))];
+    /// <summary>The words that count in a name.</summary>
+    private static List<string> PartsOf(string name) => [.. Token.Fold(name).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word => word.Trim('.', ',', '?', '!', '\u00BF'))
+        .Where(word => word.Length > 2 && word is not ("the" or "los" or "las" or "del" or "dos" or "das") && !Sides.Any(side => word.StartsWith(side, StringComparison.Ordinal)))];
 }

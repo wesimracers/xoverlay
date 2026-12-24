@@ -21,7 +21,8 @@ internal sealed partial class SetupTalk
         if (_test is { } test) Tell(picture, test);
         if (_lab is { Trial: { } trial, TrialResult: { } result })
         {
-            picture.Block("trial").Word("about", trial.Kind switch { TrialKind.Gear => "another gear", TrialKind.BrakePoint => "another brake point", _ => "a control in the cockpit" }).Add("usual_passes", result.First, FactKind.Count).Add("new_passes", result.Second, FactKind.Count);
+            picture.Block("trial").Word("about", trial.Kind switch { TrialKind.Gear => "another gear", TrialKind.BrakePoint => "another brake point", _ => "a control in the cockpit" })
+                .Add("usual_passes", result.First, FactKind.Count).Add("new_passes", result.Second, FactKind.Count);
             if (_lab.Corners.TryGetValue(trial.Corner, out var corner)) picture.Outside("corner", corner, 24);
         }
     }

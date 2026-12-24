@@ -42,10 +42,17 @@ internal static class GarageFacts
     private static string? NumberIn(string value)
     {
         var text = value.AsSpan().TrimStart("+-\u2212 ");
-        var end = 0;
-        while (end < text.Length && (char.IsAsciiDigit(text[end]) || (text[end] == '.' && end + 1 < text.Length && char.IsAsciiDigit(text[end + 1])))) end++;
+        var end = LengthOfNumber(text);
         // "3 clicks up" is a way and no value.
         return end == 0 || text[end..].TrimStart().StartsWith("click", StringComparison.Ordinal) ? null : Plain(text[..end].ToString());
+    }
+
+    /// <summary>How many letters at the beginning of a text are one number: 4 of "52.5 mm".</summary>
+    public static int LengthOfNumber(ReadOnlySpan<char> text)
+    {
+        var end = 0;
+        while (end < text.Length && (char.IsAsciiDigit(text[end]) || (text[end] == '.' && end + 1 < text.Length && char.IsAsciiDigit(text[end + 1])))) end++;
+        return end;
     }
 
     private static string Plain(string number) => number.Contains('.', StringComparison.Ordinal) ? number.TrimEnd('0').TrimEnd('.') : number;
@@ -64,7 +71,8 @@ internal static class GarageFacts
             Doubt.TooFewLaps => "too_few_laps", Doubt.TooFewSwitches => "too_few_swaps", Doubt.OtherWeather => "weather", Doubt.OtherTyres => "tyres", Doubt.OtherFuel => "fuel", Doubt.Traffic => "traffic",
             Doubt.StillLearning => "still_learning", Doubt.LapsVaryTooMuch => "laps_vary", _ => "older_game",
         });
-        if (found.Verdict is not (Verdict.TooEarly or Verdict.NotComparable or Verdict.NoRealDifference) && !float.IsNaN(found.Gain)) sheet.Add(found.Gain > 0 ? "better_by" : "worse_by", MathF.Abs(found.Gain), FactKind.SecondsPerLap, 1);
+        if (found.Verdict is not (Verdict.TooEarly or Verdict.NotComparable or Verdict.NoRealDifference) && !float.IsNaN(found.Gain))
+            sheet.Add(found.Gain > 0 ? "better_by" : "worse_by", MathF.Abs(found.Gain), FactKind.SecondsPerLap, 1);
         return found.LapsMissing > 0 && found.LapsMissing <= worth ? sheet.Add("missing", found.LapsMissing, FactKind.Laps) : sheet;
     }
 

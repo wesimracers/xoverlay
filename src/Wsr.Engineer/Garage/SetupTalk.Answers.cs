@@ -4,7 +4,6 @@ using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
-using Measure = Wsr.Core.Setup.Measure;
 
 namespace Wsr.Engineer.Garage;
 
@@ -150,7 +149,8 @@ internal sealed partial class SetupTalk
     private bool Answer(GarageWords words, RaceState race)
     {
         // "What bothers you most: the front, the rear?" "The rear."
-        if (_asks == Asks.Complaint && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear)) words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
+        if (_asks == Asks.Complaint && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear))
+            words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
         var isMore = Fill(words, race);
         var no = words.Any(Says.No);
         switch (_asks)
@@ -267,7 +267,10 @@ internal sealed partial class SetupTalk
     /// <summary>"What's next?" The step he is at, once more.</summary>
     private bool Repeat(TestForAi test)
     {
-        _told &= test.Phase switch { TestPhase.Load => ~Told.ToDo, TestPhase.Drive => ~Told.Ready, TestPhase.Ask => ~(Told.Feeling | Told.Enough), TestPhase.AskWhere => ~Told.Where, TestPhase.Choose => ~Told.Result, _ => ~Told.Nothing };
+        _told &= ~(test.Phase switch
+        {
+            TestPhase.Load => Told.ToDo, TestPhase.Drive => Told.Ready, TestPhase.Ask => Told.Feeling | Told.Enough, TestPhase.AskWhere => Told.Where, TestPhase.Choose => Told.Result, _ => Told.Nothing,
+        });
         return true;
     }
 
@@ -276,7 +279,7 @@ internal sealed partial class SetupTalk
     {
         var facts = Sheet("click");
         if (_lab.Clicks is not [.., var last]) facts.Word("verdict", "none");
-        else facts.Found(Evidence.Nothing(Measure.LapTime) with { Gain = last.Gain, Verdict = last.Verdict });
+        else facts.Found(GarageLookups.OfClick(last));
         Say(("click.result", facts));
     }
 
@@ -297,7 +300,7 @@ internal sealed partial class SetupTalk
         }
         else if (race.Frame.Player.Driving)
         {
-            (_feeling, _feltAt) = (note, race.Now);
+            _feeling = note;
             Say(("feel.noted", facts));
         }
         else

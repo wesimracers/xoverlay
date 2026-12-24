@@ -43,16 +43,20 @@ public sealed record EitherOr(string Question, string First, FeelingPhase FirstP
 /// <param name="Next">What the button for the next step does now, empty when it does nothing that has to be explained.</param>
 /// <param name="Found">Only once the driver has said how it felt.</param>
 /// <param name="LapNote">Why the last lap did not count, empty when it did.</param>
-/// <param name="IsOtherSetup">It did not count because another setup was on the car than the one that was asked for.</param>
-/// <param name="IsUnchanged">What is on the car is what he has driven in the run before.</param>
-/// <param name="Lost">Laps of this run that did not count although nobody had expected that: neither on the way out or in, nor on cold tyres.</param>
-/// <param name="Answer">How it felt against the run before, null as long as he has not said it.</param>
 /// <param name="EndsAt">Steady seconds at which his time is over.</param>
 /// <param name="Results">Of the contenders that are not asked about now.</param>
 internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, int At, TestPhase Phase, int Laps, int Wanted, bool Loaded, IReadOnlyList<(SettingChange Change, bool Done)> ToDo, IReadOnlyList<SettingChange> Also,
-    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool IsOtherSetup, bool IsUnchanged, int Lost, Feeling? Answer, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
+    string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
 {
     public Contender Now => Runs[At];
+    /// <summary>The last lap did not count because another setup was on the car than the one that was asked for.</summary>
+    public bool IsOtherSetup { get; init; }
+    /// <summary>What is on the car is what he has driven in the run before.</summary>
+    public bool IsUnchanged { get; init; }
+    /// <summary>Laps of this run that did not count although nobody had expected that: neither on the way out or in, nor on cold tyres.</summary>
+    public int Lost { get; init; }
+    /// <summary>How it felt against the run before, null as long as he has not said it.</summary>
+    public Feeling? Answer { get; init; }
     /// <summary>The question of <see cref="TestPhase.AskWhere"/>, null at any other time.</summary>
     public EitherOr? Either { get; init; }
     /// <summary>What the driver wants to get rid of, and where it is as far as he has said it by now.</summary>
@@ -183,7 +187,8 @@ internal sealed class TestDrive
         _wentOut |= isOut;
         var onCar = _bench.OnCar(Now);
         var isOld = Before is { } before && before != Now && _driven.TryGetValue(before, out var last) && last.Print == onCar.Print;
-        // Laps from earlier this evening can only be compared with laps on the very same setup, and an evening begins with the right one. Of a new change it is what he really drives that gets tested.
+        // Laps from earlier this evening can only be compared with laps on the very same setup, and an evening begins with the right one. Of a
+        // new change it is what he really drives that gets tested.
         var isWayBack = _runs.IndexOf(Now) < _runs.Count - 1;
         var isOther = _bench.ShowsSetups && (isWayBack ? SetupShelf.Alike(onCar.Sheet, SheetOf(Now)) < 1 : _runs.Count == 1 && _phase == TestPhase.Load);
         // Who has gone back to another setup of this evening has decided by himself which one he trusts: from now on that is the one to beat.
@@ -477,8 +482,9 @@ internal sealed class TestDrive
         };
         IReadOnlyList<Contender> runs = IsDone ? [.. _runs] : [.. _runs, .. Now != _first ? new[] { _first } : [], .. Route.ThereAndBack(_turns, _first)];
         return new TestView(_first, runs, _runs.Count - 1, _phase, _laps, _wanted, onCar is not null && IsLoaded(), _phase == TestPhase.Load ? [.. _toDo.Select(change => (change, onCar is not null && IsMade(change, onCar.Sheet)))] : [], also, question, answers, next,
-            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, _isOtherSetup, onCar is not null && Before is { } before && before != Now && _driven.GetValueOrDefault(before)?.Print == onCar.Print, _lost, _answer, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results])
+            _phase == TestPhase.Choose ? Suggested : CommandKind.NextTestStep, _phase == TestPhase.Choose ? _found : null, _lapNote, StopChanging, _endsAt, _phase is TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose ? [.. _results.Where(result => result.Who != OnTrial)] : [.. _results])
         {
+            IsOtherSetup = _isOtherSetup, IsUnchanged = onCar is not null && Before is { } before && before != Now && _driven.GetValueOrDefault(before)?.Print == onCar.Print, Lost = _lost, Answer = _answer,
             Either = _phase == TestPhase.AskWhere ? where : null, Felt = _phase == TestPhase.Choose ? _felt : null, Complaint = _complaint, Where = _where, IsLiked = IsLiked,
         };
     }

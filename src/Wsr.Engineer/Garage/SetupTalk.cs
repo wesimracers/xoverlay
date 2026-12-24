@@ -102,7 +102,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         _next.Clear();
         (_news, _lab, _isLooking, _test, _told, _outSince, _lost) = (null, new LabForAi(), false, null, Told.Nothing, double.NaN, 0);
         ForgetPlan();
-        (_opened, _feltAt, _feeling, _toldTrust) = (false, double.NaN, null, false);
+        (_opened, _feeling, _toldTrust) = (false, null, false);
         Close();
     }
 
@@ -314,7 +314,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         var isCured = test.Felt?.Verdict is Verdict.LikelyBetter or Verdict.ProvenBetter;
         // Said once for each change, unless it turns out the other way.
         var cure = (_onTrial, isCured);
-        if (cure != _toldCure && (isCured || test.Felt?.Verdict is Verdict.LikelyWorse or Verdict.ProvenWorse)) lines.Add(("test.cure", Sheet().Word("cure", isCured ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
+        if (cure != _toldCure && (isCured || test.Felt?.Verdict is Verdict.LikelyWorse or Verdict.ProvenWorse))
+            lines.Add(("test.cure", Sheet().Word("cure", isCured ? "less" : "more").Feel(test.Complaint, FeelingPhase.Everywhere)));
         if (isCured) next.Block("test").Word("cured", "yes");
         _toldCure = cure;
         lines.Add(test.StopChanging ? ("test.stop-changing", Sheet()) : ("test.choose", next));
@@ -357,7 +358,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (test.StopChanging) facts.Word("cause", "driving");
         if (test.Tried.Count > 0) facts.Word("tried", "yes").Word("kept", kept ? "yes" : "no");
         // How sure it is that this one is better, its own result says.
-        if (kept && test.Tried.LastOrDefault(tried => tried.Changes is [var main, ..] && test.Kept is not null ? test.Kept.Any(change => change.SettingId == main.SettingId) : tried.Found.Gain > 0) is { Found.Gain: > 0 } stays) facts.Found(stays.Found, WorthDriving);
+        if (kept && test.Tried.LastOrDefault(IsKept) is { Found.Gain: > 0 } stays) facts.Found(stays.Found, WorthDriving);
         List<(string, FactSheet)> lines = [("test.done", facts)];
         var (right, asked) = (_lab.Scores.Sum(score => score.Right), _lab.Scores.Sum(score => score.Asked));
         if (!_toldTrust && asked >= 10 && right * 3 >= asked * 2)
@@ -367,6 +368,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         ForgetPlan();
         Say([.. lines]);
+
+        // On a restricted setup nobody here knows what was changed.
+        bool IsKept(TriedForAi tried) => tried.Changes is [var main, ..] && test.Kept is not null ? test.Kept.Any(change => change.SettingId == main.SettingId) : tried.Found.Gain > 0;
     }
 
     private FactSheet SplitBy(EitherOr? either) => either?.SecondPhase switch
@@ -409,8 +413,10 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         var (assigned, keys) = (Assigned(settings()), new List<(string, string)>(all.Length));
         foreach (var (button, meaning) in all)
-            if (assigned.Contains(button)) keys.Add((button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" }, meaning));
+            if (assigned.Contains(button)) keys.Add((NameOf(button), meaning));
         return keys;
+
+        static string NameOf(CommandKind button) => button switch { CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", _ => "Next test step" };
     }
 
     private (object? News, Asks Asks, int Minutes, IReadOnlyList<CardStep> Ideas) _shownFor = (new object(), Asks.Nothing, 0, []);

@@ -39,8 +39,10 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     public static IReadOnlyList<ToolSpec> All { get; } =
     [
         Lookups.Tool(SetupName, "The setup: what is on the car, what is worth changing against a complaint and why, what the tests of all evenings have shown, what he felt and whether the data shows it too.",
-            Lookups.Choice("about", "", "setup_on_the_car", "what_to_change", "test_results", "what_he_felt"), Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)])),
-        Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.", Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
+            Lookups.Choice("about", "", "setup_on_the_car", "what_to_change", "test_results", "what_he_felt"),
+            Lookups.Choice("complaint", "For what_to_change.", [.. Complaints.Select(one => one.Name)]), Lookups.Choice("where", "Of the corner.", [.. Phases.Select(one => one.Name)])),
+        Lookups.Tool(ManualName, "What the official manual of his car says about one thing. Only when he asks for the manual. Answer in two sentences and name the page.",
+            Lookups.Text("about", "In English, the words of a setup sheet: third spring, brake bias.")),
         PastRaceTalk.PartOfIt,
     ];
 
@@ -75,7 +77,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             catch (Exception error)
             {
                 Log.Error("look-up " + call.Name, error);
-                sheet = new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.");
+                sheet = DidNotWork(rules);
             }
             return sheet;
         });
@@ -84,9 +86,11 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     private Task<FactSheet> PastRaceAsync(ToolCall call, RaceState race, PictureRules rules)
     {
         var found = new TaskCompletionSource<FactSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
-        race.InBackground(() => PastRaceTalk.Find(archive, call, rules), found.SetResult, () => found.TrySetResult(new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.")));
+        race.InBackground(() => PastRaceTalk.Find(archive, call, rules), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
         return found.Task;
     }
+
+    private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.");
 
     private void Setup(FactSheet sheet, RaceInfo info, JsonElement asked)
     {
@@ -122,9 +126,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     /// <summary>The same list that the engineer proposes himself, with what each of it does on this car: so that he can say why.</summary>
     private void Ideas(FactSheet sheet, RaceInfo info, LabForAi known, Feeling complaint, FeelingPhase where)
     {
-        const int longEvening = 600;
         sheet.Feel(complaint, where);
-        if (lab.Propose(setups: false, longEvening, thorough: false, complaint, where) is not { } plan)
+        if (lab.Propose(setups: false, SetupTalk.MostMinutes, thorough: false, complaint, where) is not { } plan)
         {
             sheet.Block("change").Word("known", "none that helps against that on this car");
             return;
@@ -139,7 +142,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
                 break;
             }
             sheet.ToDo(step.Changes);
-            if (step.Changes.Count > 1) sheet.Word("goes_with", string.Join("; ", step.Changes.Skip(1).Select(change => $"{change.Name}: {change.From} to {change.To}")));
+            if (step.Changes.Count > 1) sheet.Word("goes_with", InWords(step.Changes.Skip(1)));
             if (facts?.Settings.FirstOrDefault(setting => setting.Id == step.Changes[0].SettingId) is { } about) sheet.Read("does", $"{about.Effect} {about.Note}".Trim(), 240);
             sheet.Read("pay_attention_to", step.Feel, 120);
         }
@@ -152,12 +155,17 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         foreach (var (number, result) in known.Results.Take(MostResults).Index())
         {
             sheet.Block($"result_{number + 1}").Outside("setup", result.Setup, 40).Found(result.Time);
-            if (result.Changes is { Count: > 0 } changes) sheet.Word("differs_in", string.Join("; ", changes.Where(change => !change.IsReading).Take(MostResults).Select(change => $"{change.Name}: {change.From} to {change.To}")));
+            if (result.Changes is { Count: > 0 } changes) sheet.Word("differs_in", InWords(changes.Where(change => !change.IsReading).Take(MostResults)));
         }
         foreach (var (number, tried) in (known.Test?.Tried ?? []).Take(MostResults).Index()) sheet.Block($"tried_{number + 1}").Outside("setup", tried.Setup, 40).Found(tried.Found);
         foreach (var (number, click) in known.Clicks.TakeLast(MostResults).Index())
-            sheet.Block($"click_{number + 1}").Word("control", click.Control.ToString()).Add("lap", click.Lap, FactKind.LapNumber).Found(Evidence.Nothing(Measure.LapTime) with { Gain = click.Gain, Verdict = click.Verdict });
+            sheet.Block($"click_{number + 1}").Word("control", click.Control.ToString()).Add("lap", click.Lap, FactKind.LapNumber).Found(OfClick(click));
     }
+
+    private static string InWords(IEnumerable<SettingChange> changes) => string.Join("; ", changes.Select(change => $"{change.Name}: {change.From} to {change.To}"));
+
+    /// <summary>What one click in the cockpit brought.</summary>
+    public static Evidence OfClick(ClickEffect click) => Evidence.Nothing(Measure.LapTime) with { Gain = click.Gain, Verdict = click.Verdict };
 
     private static void Felt(FactSheet sheet, LabForAi known)
     {
@@ -206,8 +214,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         List<string> numbers = [];
         for (var at = 0; at < section.Text.Length && text.Length < LongestSection;)
         {
-            var end = at;
-            while (end < section.Text.Length && (char.IsAsciiDigit(section.Text[end]) || (end > at && section.Text[end] == '.' && end + 1 < section.Text.Length && char.IsAsciiDigit(section.Text[end + 1])))) end++;
+            var end = at + GarageFacts.LengthOfNumber(section.Text.AsSpan(at));
             var isAlone = end > at && (at == 0 || !char.IsLetterOrDigit(section.Text[at - 1])) && (end == section.Text.Length || !char.IsLetter(section.Text[end]));
             if (!isAlone)
             {

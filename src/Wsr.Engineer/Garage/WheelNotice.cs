@@ -16,7 +16,10 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
     private const float TooLong = 0.3f, Gone = 0.1f;
     /// <summary>Of the last five passes, how often; laps until he says it again, and until he gives up on a corner.</summary>
     private const int Often = 3, Of = 5, LapsBetween = 4, GivesUp = 12;
-    /// <summary>Seconds after the end of the corner in which he begins to look for a quiet place, and until he has found one: a second later comes the next corner, but he still knows which one is meant.</summary>
+    /// <summary>
+    /// Seconds after the end of the corner in which he begins to look for a quiet place, and until he has found one: a second later comes
+    /// the next corner, but he still knows which one is meant.
+    /// </summary>
     private const float RightAfter = 4, StillFresh = 12;
 
     private readonly Dictionary<int, List<(float Seconds, float Degrees)>> _passes = [];

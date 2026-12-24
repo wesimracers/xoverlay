@@ -38,7 +38,8 @@ internal sealed partial class SetupTalk
         else
         {
             // Later = nearer to the corner. Without a word for it, metres mean later: nobody asks to brake earlier by accident.
-            var plan = wish.Gear > 0 ? new TrialPlan(corner, TrialKind.Gear, habit.Gear, wish.Gear) : new TrialPlan(corner, TrialKind.BrakePoint, habit.BrakePoint, habit.BrakePoint - (wish.Any(Says.Earlier) ? -wish.Metres : wish.Metres));
+            var plan = wish.Gear > 0 ? new TrialPlan(corner, TrialKind.Gear, habit.Gear, wish.Gear)
+                : new TrialPlan(corner, TrialKind.BrakePoint, habit.BrakePoint, habit.BrakePoint - (wish.Any(Says.Earlier) ? -wish.Metres : wish.Metres));
             if (plan.First == plan.Second || float.IsNaN(plan.Second)) Say("trial.unknown");
             else
             {

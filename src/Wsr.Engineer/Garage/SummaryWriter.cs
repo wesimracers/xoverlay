@@ -125,7 +125,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         var facts = RaceStory.Of(session, numbers, new Units(settings.Look.MetricUnits, settings.Look.Celsius));
         var tests = TestsOf(session);
         var parts = Parts.ToDictionary(part => part, _ => new List<string>());
-        if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, language, parts, _clock, stop).ConfigureAwait(false);
+        if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, parts, stop).ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
         var phrases = new Phrases(language, settings.Engineer.Character, new SpeakingTime(language));
         foreach (var part in Parts)
@@ -208,16 +208,17 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     // ---- with one ----
 
     /// <summary>Every sentence that rests on the facts goes into its part. What is wrong is left out: nobody is waiting, and the fixed sentences fill the gap.</summary>
-    private static async Task AskAsync(Chosen<IBrain> deep, SessionRecord session, FactSheet facts, IReadOnlyList<FactSheet> tests, EngineerSettings settings, Language language, Dictionary<string, List<string>> parts, TimeProvider clock, CancellationToken stop)
+    private async Task AskAsync(Chosen<IBrain> deep, SessionRecord session, FactSheet facts, IReadOnlyList<FactSheet> tests, EngineerSettings settings, Dictionary<string, List<string>> parts, CancellationToken stop)
     {
         foreach (var (number, test) in tests.Index())
             foreach (var fact in test.Facts) facts.Take(fact with { Path = $"test_{number + 1}{fact.Path[4..]}" });
-        var written = new StringBuilder();
-        using var patience = new CancellationTokenSource(Patience, clock);
+        var (language, written) = (Languages.Parse(settings.Language), new StringBuilder());
+        var request = new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false);
+        using var patience = new CancellationTokenSource(Patience, _clock);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, patience.Token);
         try
         {
-            await foreach (var news in deep.Part!.RunAsync(new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false), end.Token).ConfigureAwait(false))
+            await foreach (var news in deep.Part!.RunAsync(request, end.Token).ConfigureAwait(false))
                 if (news is BrainText { Delta: var words }) written.Append(words);
         }
         catch (Exception error) when (error is AiException || (error is OperationCanceledException && !stop.IsCancellationRequested))

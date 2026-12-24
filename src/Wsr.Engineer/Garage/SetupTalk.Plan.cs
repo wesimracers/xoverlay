@@ -14,8 +14,10 @@ namespace Wsr.Engineer.Garage;
 /// </summary>
 internal sealed partial class SetupTalk
 {
-    /// <summary>Minutes: what is proposed when he has not said how long, one press more or less, and what nobody means.</summary>
-    private const int UsualMinutes = 45, OneMore = 15, MostMinutes = 600;
+    /// <summary>Minutes: what is proposed when he has not said how long, and one press more or less.</summary>
+    private const int UsualMinutes = 45, OneMore = 15;
+    /// <summary>Minutes: more than this nobody has. A plan for so long holds everything that is worth trying.</summary>
+    internal const int MostMinutes = 600;
     /// <summary>Changes on the card: the three to five that matter most.</summary>
     private const int MostIdeas = 5;
     /// <summary>Seconds. To prove a gain of more than this is no news: he would have felt it.</summary>
@@ -44,9 +46,8 @@ internal sealed partial class SetupTalk
     private string _manual = "";
     private bool _opened, _isPlanning;
 
-    /// <summary>What the driver has told outside of a test, and when: in the garage he comes back to it.</summary>
+    /// <summary>What the driver has told outside of a test: in the garage he comes back to it.</summary>
     private FeelingNote? _feeling;
-    private double _feltAt = double.NaN;
 
     private int PlannedMinutes => UsualMinutes + _longer;
 
@@ -55,7 +56,7 @@ internal sealed partial class SetupTalk
     /// <summary>In the garage he may begin himself: in a test session he asks for the plan, and after a complaint he comes back to it.</summary>
     private void Begin(RaceState race)
     {
-        if (_asks != Asks.Nothing || _isPlanning || Waits is not null || _next.Count > 0 || _news is null || !_lab.IsReady || _lab.IsFixed || _test is { Phase: not TestPhase.Done } || race.Session.IsRace || race.Frame.Player.InReplay) return;
+        if (IsAtWork || _news is null || !_lab.IsReady || _lab.IsFixed || race.Session.IsRace || race.Frame.Player.InReplay) return;
         if (_feeling is { } felt)
         {
             _feeling = null;
@@ -105,14 +106,14 @@ internal sealed partial class SetupTalk
     {
         Close();
         _isPlanning = true;
-        var (plan, all) = (_plan, 600);
+        var plan = _plan;
         var (minutes, complaint, where) = (plan.Minutes, plan.Complaint ?? Feeling.Good, plan.Where);
         race.InBackground(() =>
         {
             var quick = lab.Propose(plan.Setups, minutes, thorough: false, complaint, where);
             var sure = lab.Propose(plan.Setups, minutes, thorough: true, complaint, where);
             // The list on the card holds more than fits into the evening.
-            var most = lab.Propose(plan.Setups, Math.Max(all, minutes), thorough: false, complaint, where);
+            var most = lab.Propose(plan.Setups, MostMinutes, thorough: false, complaint, where);
             return (quick, sure, Ideas: most is null ? [] : (IReadOnlyList<CardStep>)[.. SetupLab.StepsOf(most).Take(MostIdeas)]);
         }, found =>
         {

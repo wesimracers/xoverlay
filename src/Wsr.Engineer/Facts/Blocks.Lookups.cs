@@ -347,7 +347,7 @@ internal sealed partial class Blocks
 
     private void Bill(int car)
     {
-        if (BillAgainst(car) is { } bill) EveryLine(Sheet, bill, Bare(NumberOf(car)));
+        if (BillAgainst(car) is { } bill) EveryLine(Sheet, bill, NumberOf(car));
     }
 
     private RaceBill? BillAgainst(int car) =>
@@ -357,7 +357,7 @@ internal sealed partial class Blocks
     internal static void EveryLine(FactSheet sheet, RaceBill bill, string number)
     {
         const float worthIt = 0.5f;
-        sheet.Block("bill_" + number).Word("is", "where the time against him was lost or won since the green flag").Add("up_to_lap", bill.Laps, FactKind.LapNumber);
+        sheet.Block("bill_" + Bare(number)).Word("is", "where the time against him was lost or won since the green flag").Add("up_to_lap", bill.Laps, FactKind.LapNumber);
         foreach (var line in bill.Lines.Where(line => MathF.Abs(line.Seconds) >= worthIt).OrderBy(line => line.IsEstimate).ThenByDescending(line => MathF.Abs(line.Seconds)))
             sheet.Add($"{(line.IsEstimate ? "of_that_" : "")}{(line.Seconds > 0 ? "lost" : "won")}_{WordFor(line.Part)}", MathF.Abs(line.Seconds), FactKind.Seconds, 1, line.IsEstimate ? Trust.Estimated : Trust.Measured);
     }

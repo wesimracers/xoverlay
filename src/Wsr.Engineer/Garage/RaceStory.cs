@@ -88,7 +88,8 @@ internal static class RaceStory
     /// <summary>Where he usually loses most against his own best passes.</summary>
     private static void Corners(FactSheet sheet, JsonElement all)
     {
-        var worst = all.List("corners").Where(corner => Number(corner, "passes") >= 4 && Number(corner, "typicalLossSeconds") >= WorthLooking && PlaceOf(corner) is not null).OrderByDescending(corner => Number(corner, "typicalLossSeconds")).Take(MostCorners);
+        var worst = all.List("corners").Where(corner => Number(corner, "passes") >= 4 && Number(corner, "typicalLossSeconds") >= WorthLooking && PlaceOf(corner) is not null)
+            .OrderByDescending(corner => Number(corner, "typicalLossSeconds")).Take(MostCorners);
         foreach (var (number, corner) in worst.Index())
         {
             sheet.Block($"corner_{number + 1}").Where("where", PlaceOf(corner)!.Value).Add("lost", Number(corner, "typicalLossSeconds"), FactKind.Seconds, 1);
@@ -100,17 +101,17 @@ internal static class RaceStory
     /// <summary>Incidents, and the places where they came again and again: proven only when that is no luck.</summary>
     private static void Trouble(FactSheet sheet, JsonElement all, SessionRecord race)
     {
-        var real = all.List("incidents").Count(incident => incident.At("onlyACloseCall").ValueKind != JsonValueKind.True);
+        var real = all.List("incidents").Count(incident => !Is(incident, "onlyACloseCall"));
         sheet.Block("trouble").Add("count", real, FactKind.Count);
         if (real == 0 && race.Incidents == 0) sheet.Word("none", "yes");
         var spots = all.List("placesWithRepeatedTrouble").Where(spot => PlaceOf(spot) is not null).Take(MostSpots);
         foreach (var (number, spot) in spots.Index())
-            sheet.Block($"spot_{number + 1}").Where("where", PlaceOf(spot)!.Value).Add("times", Number(spot, "times"), FactKind.Count).Word("verdict", spot.At("proven").ValueKind == JsonValueKind.True ? "proven" : "maybe chance");
+            sheet.Block($"spot_{number + 1}").Where("where", PlaceOf(spot)!.Value).Add("times", Number(spot, "times"), FactKind.Count).Word("verdict", Is(spot, "proven") ? "proven" : "maybe chance");
     }
 
     private static void Stops(FactSheet sheet, JsonElement all)
     {
-        var stops = all.List("pitVisits").Where(stop => stop.At("driveThrough").ValueKind != JsonValueKind.True).ToList();
+        var stops = all.List("pitVisits").Where(stop => !Is(stop, "driveThrough")).ToList();
         if (stops.Count == 0) return;
         sheet.Block("pit").Add("stops", stops.Count, FactKind.Count);
         Mean("costs", "laneSeconds");
@@ -138,23 +139,26 @@ internal static class RaceStory
                 foreach (var stop in all.List("pitVisits").Take(12))
                 {
                     sheet.Block($"stop_on_lap_{(int)Number(stop, "lap")}");
-                    Copy(sheet, stop, ("laneSeconds", "lane", FactKind.Seconds), ("standingSeconds", "standing", FactKind.Seconds), ("fromPitEntryToStandingSeconds", "way_to_the_box", FactKind.Seconds), ("standingAfterTheWorkSeconds", "late_go", FactKind.Seconds), ("fuelAddedLitres", "add", FactKind.Litres));
-                    if (stop.Text("tyreAfter") is { Length: > 0 } tyre) sheet.Word("new_tyres", stop.At("newTyres").ValueKind == JsonValueKind.True ? tyre : "no");
-                    if (stop.At("driveThrough").ValueKind == JsonValueKind.True) sheet.Word("was", "a drive-through");
+                    Copy(sheet, stop, ("laneSeconds", "lane", FactKind.Seconds), ("standingSeconds", "standing", FactKind.Seconds), ("fromPitEntryToStandingSeconds", "way_to_the_box", FactKind.Seconds),
+                        ("standingAfterTheWorkSeconds", "late_go", FactKind.Seconds), ("fuelAddedLitres", "add", FactKind.Litres));
+                    if (stop.Text("tyreAfter") is { Length: > 0 } tyre) sheet.Word("new_tyres", Is(stop, "newTyres") ? tyre : "no");
+                    if (Is(stop, "driveThrough")) sheet.Word("was", "a drive-through");
                 }
                 break;
             case "rivals":
                 foreach (var (number, rival) in all.List("classRivals").Take(8).Index())
                 {
-                    sheet.Block($"rival_{number + 1}").Word("car", rival.Text("number"));
-                    Copy(sheet, rival, ("place", "place", FactKind.Place), ("bestSeconds", "best_time", FactKind.LapTime), ("typicalSeconds", "usual_time", FactKind.LapTime), ("stops", "stops", FactKind.Count), ("pitLaneSeconds", "in_the_lane", FactKind.Seconds));
+                    sheet.Block($"rival_{number + 1}").Outside("car", rival.Text("number"), 6);
+                    Copy(sheet, rival, ("place", "place", FactKind.Place), ("bestSeconds", "best_time", FactKind.LapTime), ("typicalSeconds", "usual_time", FactKind.LapTime),
+                        ("stops", "stops", FactKind.Count), ("pitLaneSeconds", "in_the_lane", FactKind.Seconds));
                 }
                 break;
             default:
                 foreach (var lap in all.List("laps").Where(lap => Number(lap, "lap") >= from).Take(count))
                 {
                     sheet.Block($"lap_{(int)Number(lap, "lap")}");
-                    Copy(sheet, lap, ("seconds", "time", FactKind.LapTime), ("tyreLaps", "tyres_used", FactKind.Laps), ("fuelUsedLitres", "fuel_used", FactKind.Litres), ("trafficSecondsEstimated", "lost_in_traffic", FactKind.Seconds));
+                    Copy(sheet, lap, ("seconds", "time", FactKind.LapTime), ("tyreLaps", "tyres_used", FactKind.Laps), ("fuelUsedLitres", "fuel_used", FactKind.Litres),
+                        ("trafficSecondsEstimated", "lost_in_traffic", FactKind.Seconds));
                     if (lap.Text("marks") is { Length: > 0 } marks) sheet.Word("marks", marks);
                 }
                 break;
@@ -167,6 +171,8 @@ internal static class RaceStory
         foreach (var (key, name, kind) in values)
             if (Number(from, key) is var value && float.IsFinite(value)) sheet.Add(name, value, kind, 1);
     }
+
+    private static bool Is(JsonElement from, string name) => from.At(name).ValueKind == JsonValueKind.True;
 
     private static float Number(JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Number } value && value.TryGetSingle(out var number) ? number : float.NaN;
 

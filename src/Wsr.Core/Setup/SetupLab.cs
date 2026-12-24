@@ -272,7 +272,8 @@ public sealed class SetupLab : ITestBench
     {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId)).Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
+        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId))
+            .Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
     }
 
     /// <summary>The driver has agreed to it.</summary>
@@ -308,7 +309,8 @@ public sealed class SetupLab : ITestBench
     public IReadOnlyList<CardStep> Steps => _view.Test is { Phase: TestPhase.Load } test ? StepsFor(test) : [];
 
     /// <summary>The changes of a plan in their order.</summary>
-    public static IReadOnlyList<CardStep> StepsOf(PlanForAi plan) => [.. plan.Route.Turns.Distinct().Select(who => who.Changes.Count > 0 ? StepFor(who.Changes[0], done: null) : new CardStep(who.Name, "", "", null))];
+    public static IReadOnlyList<CardStep> StepsOf(PlanForAi plan) =>
+        [.. plan.Route.Turns.Distinct().Select(who => who.Changes.Count > 0 ? StepFor(who.Changes[0], done: null) : new CardStep(who.Name, "", "", null))];
 
     private static List<CardStep> StepsFor(TestView test)
     {
@@ -321,8 +323,12 @@ public sealed class SetupLab : ITestBench
         return steps;
     }
 
-    private static CardStep StepFor(SettingChange change, bool? done) =>
-        change.Until.Height.Length > 0 && change.To.StartsWith("until", StringComparison.Ordinal) ? new CardStep($"{change.Name}, until the ride height shows", "", change.To[(change.To.IndexOf("shows ", StringComparison.Ordinal) + "shows ".Length)..], done) : new CardStep(change.Name, change.From, change.To, done);
+    private static CardStep StepFor(SettingChange change, bool? done)
+    {
+        const string shows = "shows ";
+        return change.Until.Height.Length == 0 || !change.To.StartsWith("until", StringComparison.Ordinal) ? new CardStep(change.Name, change.From, change.To, done)
+            : new CardStep($"{change.Name}, until the ride height shows", "", change.To[(change.To.IndexOf(shows, StringComparison.Ordinal) + shows.Length)..], done);
+    }
 
     // ---- the page, on the window thread ----
 
@@ -578,9 +584,13 @@ public sealed class SetupLab : ITestBench
         var reference = view.Entry(view.Reference)?.Setup.Sheet;
         return new LabForAi
         {
-            Place = view.Place is { } place ? (place.Car, place.Track) : ("", ""), IsReady = view.Place is not null && view.Setups.Count > 0, IsFixed = view.IsFixed, OnCar = onCar, LeastMinutes = TestPlanner.LeastMinutes(double.IsNaN(view.Lap) ? UsualLap : view.Lap), ManualOrder = [.. (view.Facts?.ManualOrder ?? []).Select(id => SettingNames.InSentence(SettingNames.NameOf(id)))], Others = view.Setups.Count(setup => setup.Setup.Print != view.OnCar), Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
+            Place = view.Place is { } place ? (place.Car, place.Track) : ("", ""), IsReady = view.Place is not null && view.Setups.Count > 0, IsFixed = view.IsFixed,
+            OnCar = onCar, Others = view.Setups.Count(setup => setup.Setup.Print != view.OnCar), LeastMinutes = TestPlanner.LeastMinutes(double.IsNaN(view.Lap) ? UsualLap : view.Lap),
+            ManualOrder = [.. (view.Facts?.ManualOrder ?? []).Select(id => SettingNames.InSentence(SettingNames.NameOf(id)))],
+            Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
-            Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result, WantsSecond = view.Trial?.WantsSecond == true, LastPassCounted = view.Trial?.LastCounted != false, Scores = view.Scores, Feelings = view.Feelings,
+            Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result,
+            WantsSecond = view.Trial?.WantsSecond == true, LastPassCounted = view.Trial?.LastCounted != false, Scores = view.Scores, Feelings = view.Feelings,
             Clicks = closed ? [.. view.Clicks.Select(click => click with { From = float.NaN, To = float.NaN })] : view.Clicks, ClicksDoNotHelp = view.ClicksDoNotHelp,
         };
     }
@@ -597,7 +607,9 @@ public sealed class SetupLab : ITestBench
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
             mayTell ? test.Now.Feel : "", test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)(test.EndsAt - Clock))
         {
-            IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0, Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Where = test.Where, Also = mayTell ? test.Also : null, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
+            IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
+            Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Where = test.Where, Also = mayTell ? test.Also : null,
+            IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],
             Kept = test.Runs[0] == test.First ? [] : _shelf.ChangesForAi(test.Runs[0].Sheet, test.First.Sheet)?.Where(SetupDifference.IsSetting).ToList(),
         };
