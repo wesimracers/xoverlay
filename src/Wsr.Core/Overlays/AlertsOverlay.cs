@@ -15,18 +15,20 @@ public sealed class AlertsOverlay : Overlay
     private static readonly (string Id, string Title)[] Kinds =
     [
         ("red", "Red flag"), ("penalty", "Penalty or damage flag"), ("hazard", "Stopped or slow car ahead"), ("closing", "Closing in fast"), ("caution", "Caution over the whole track"),
-        ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag"), ("last-lap", "Last lap"), ("fuel", "Little fuel"),
+        ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag"), ("last-lap", "Last lap"), ("fuel", "Little fuel or energy"),
     ];
+    private static readonly int Caution = IndexOf("caution");
 
     /// <summary>
     /// Seconds. What stays true for many laps, a penalty for example, is told when it begins and then makes room: it must not
     /// hide a stopped car. What the game or we see for a moment only is not shown at all, and what is shown stays long enough to be
     /// read. The side blocks flash during the first second, twice.
     /// </summary>
-    private const double Told = 8, Sure = 0.3, AtLeast = 2, Flashing = 1, FlashesPerSecond = 2;
+    private const double Fades = 8, Sure = 0.3, AtLeast = 2, Flashing = 1, FlashesPerSecond = 2;
     /// <summary>Seconds: what happens closer than this in front of the driver he sees himself.</summary>
     private const float InSight = 1.5f;
-    private readonly double[] _began = new double[Kinds.Length];
+    /// <summary>Our clock when each one became true and when it was first on the screen. NaN = not.</summary>
+    private readonly double[] _began = new double[Kinds.Length], _told = new double[Kinds.Length];
     private RaceState? _race;
     private int _epoch, _shown = -1;
     private double _since;
@@ -52,9 +54,14 @@ public sealed class AlertsOverlay : Overlay
         {
             (_race, _epoch, _shown) = (race, race.Epoch, -1);
             Array.Fill(_began, double.NaN);
+            Array.Fill(_told, double.NaN);
         }
         var kind = Choose(race, style.Order("order"));
-        if (kind != _shown) (_shown, _since) = (kind, race.Now);
+        if (kind != _shown)
+        {
+            (_shown, _since) = (kind, race.Now);
+            if (kind >= 0 && double.IsNaN(_told[kind])) _told[kind] = race.Now;
+        }
         var flash = style.Look.Blinking && race.Now - _since < Flashing && (race.Now - _since) * FlashesPerSecond % 1 >= 0.5;
         if (kind >= 0) Draw(race, style, list, Kinds[kind].Id, !flash);
         else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
@@ -65,24 +72,32 @@ public sealed class AlertsOverlay : Overlay
     {
         for (var kind = 0; kind < Kinds.Length; kind++)
         {
-            if (!IsTrue(race, Kinds[kind].Id, !double.IsNaN(_began[kind]))) _began[kind] = double.NaN;
+            if (!IsTrue(race, Kinds[kind].Id, !double.IsNaN(_began[kind]))) _began[kind] = _told[kind] = double.NaN;
             else if (double.IsNaN(_began[kind])) _began[kind] = race.Now;
         }
         // The end of a yellow is news again.
         var greenSoon = (race.Frame.Flags & TrackFlags.OneToGreen) != 0;
-        if (greenSoon && !_greenSoon && !double.IsNaN(_began[4])) (_began[4], _shown) = (race.Now, _shown == 4 ? -1 : _shown);
+        if (greenSoon && !_greenSoon) (_told[Caution], _shown) = (double.NaN, _shown == Caution ? -1 : _shown);
         _greenSoon = greenSoon;
         for (var i = 0; i < order.Count; i++)
         {
-            var kind = Array.FindIndex(Kinds, known => known.Id == order[i]);
+            var kind = IndexOf(order[i]);
             if (kind == _shown && race.Now - _since < AtLeast) return kind;
-            var age = race.Now - _began[kind];
-            if (age >= Sure && (!Fades(order[i]) || age < Told)) return kind;
+            if (race.Now - _began[kind] >= Sure && !(Lasts(order[i]) && race.Now - _told[kind] >= Fades)) return kind;
         }
         return -1;
     }
 
-    private static bool Fades(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
+    private static int IndexOf(string id)
+    {
+        var kind = Kinds.Length - 1;
+        while (kind >= 0 && Kinds[kind].Id != id) kind--;
+        return kind;
+    }
+
+    private static bool Lasts(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
+
+    private static ResourcePlan Scarce(RaceState race) => race.Energy.Limiting ? race.Energy : race.Fuel;
 
     /// <param name="isOn">It was true a moment ago.</param>
     private static bool IsTrue(RaceState race, string id, bool isOn)
@@ -102,7 +117,7 @@ public sealed class AlertsOverlay : Overlay
             // At the start iRacing takes a car that is not over the line yet for a lapping one.
             case "blue": return (flags & TrackFlags.Blue) != 0 && !(race.Session.TimeGone < 30);
             case "last-lap": return race.Session.IsRace && race.Finish.LastLap;
-            default: return race.Fuel.Available && race.Fuel.LapsLeft < 2 && !(race.Fuel.Margin >= 0) && !race.Pits[race.Me].InLane;
+            default: return Scarce(race) is { Available: true, LapsLeft: < 2 } scarce && !(scarce.Margin >= 0) && !race.Pits[race.Me].InLane;
         }
     }
 
@@ -140,7 +155,10 @@ public sealed class AlertsOverlay : Overlay
                 break;
             case "blue": Blue(race, style, list, lit); break;
             case "last-lap": Card(style, list, theme.FlagWhite, theme.Panel, lit ? theme.Panel : theme.FlagWhite, "LAST LAP", ""); break;
-            case "fuel": Card(style, list, theme.Panel, theme.Key, amber, "LOW FUEL", Format.Line(buffer, $"{Format.Number(number, race.Fuel.LapsLeft, 1)} laps")); break;
+            case "fuel":
+                var scarce = Scarce(race);
+                Card(style, list, theme.Panel, theme.Key, amber, scarce.Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Format.Line(buffer, $"{Format.Number(number, scarce.LapsLeft, 1)} laps"));
+                break;
         }
     }
 

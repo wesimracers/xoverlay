@@ -1,0 +1,180 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
+using Wsr.Tests;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>One warning at a time. A race of 13 cars, the player is car 7 and has driven for some time.</summary>
+public sealed class CockpitAlertsTests
+{
+    private readonly CockpitStage _stage = new(seconds: 130);
+    private readonly AlertsOverlay _alerts = new();
+    private readonly OverlaySettings _settings = new();
+    private readonly LookSettings _look = new();
+    private TrackFlags _flags;
+    private CarFlags _mine;
+
+    public CockpitAlertsTests() => _stage.Game = Flags;
+
+    private void Flags(Frame frame)
+    {
+        frame.Flags = _flags;
+        frame.Cars[7].Flags = _mine;
+    }
+
+    private readonly record struct Shown(double At, string Text, string Picture);
+
+    /// <summary>Ten pictures a second, as on the screen.</summary>
+    private List<Shown> Watch(double seconds)
+    {
+        var (style, seen) = (CockpitStage.Dress(_alerts, _stage.Info, 15, _settings, _look), new List<Shown>());
+        for (var i = 0; i < Math.Round(seconds * 10); i++)
+        {
+            var list = _stage.Run(0.1).Draw(_alerts, style, new DisplayList());
+            seen.Add(new(_stage.Race.Now, CockpitStage.TextsOf(list), string.Join(" ", list.Commands.ToArray().Select(command => command.Hash))));
+        }
+        return seen;
+    }
+
+    private string After(double seconds) => Watch(seconds)[^1].Text;
+
+    private static double SecondsOf(List<Shown> seen, string text) => seen.Count(picture => picture.Text == text) / 10.0;
+
+    [Fact]
+    public void Only_the_most_important_one_is_there_and_the_driver_says_which_one_that_is()
+    {
+        (_flags, _mine) = (TrackFlags.Yellow | TrackFlags.Debris | TrackFlags.Blue, CarFlags.Black);
+        Assert.Equal("PENALTY", After(2.5));
+        _mine = CarFlags.None;
+        Assert.Equal("YELLOW", After(2.5));
+        _settings.Options["order"] = "blue,-yellow";
+        Assert.StartsWith("BLUE FLAG", After(2.5));
+        _flags &= ~TrackFlags.Blue;
+        Assert.Equal("DEBRIS", After(2.5));
+        _flags = TrackFlags.Yellow;
+        Assert.Equal("", After(2.5));
+    }
+
+    [Fact]
+    public void What_lasts_makes_room_after_eight_seconds()
+    {
+        _flags = TrackFlags.Caution;
+        Assert.InRange(SecondsOf(Watch(30), "CAUTION"), 7.9, 8.1);
+        // It must not hide what happens meanwhile, and its end is news again.
+        _flags |= TrackFlags.Debris;
+        Assert.Equal("DEBRIS", After(1));
+        _flags = TrackFlags.Caution | TrackFlags.OneToGreen;
+        Assert.InRange(SecondsOf(Watch(30), "GREEN NEXT LAP"), 7.9, 8.1);
+    }
+
+    [Fact]
+    public void A_warning_that_was_hidden_by_another_one_still_gets_its_time()
+    {
+        _flags = TrackFlags.Red | TrackFlags.Caution;
+        Assert.Equal(0, SecondsOf(Watch(12), "CAUTION"));
+        _flags = TrackFlags.Caution;
+        Assert.InRange(SecondsOf(Watch(20), "CAUTION"), 7.9, 8.1);
+    }
+
+    [Fact]
+    public void Only_the_blocks_flash_and_only_twice_in_the_first_second()
+    {
+        _flags = TrackFlags.Yellow;
+        var seen = Watch(4).SkipWhile(picture => picture.Text.Length == 0).ToList();
+        Assert.All(seen, picture => Assert.Equal("YELLOW", picture.Text));
+        var changes = Enumerable.Range(1, seen.Count - 1).Where(i => seen[i].Picture != seen[i - 1].Picture).ToList();
+        // Off and on again, twice.
+        Assert.Equal(4, changes.Count);
+        Assert.True(seen[changes[^1]].At - seen[0].At <= 1.05);
+        // Who has switched blinking off sees no change at all.
+        _flags = TrackFlags.None;
+        Assert.Equal("", After(3));
+        (_flags, _look.Blinking) = (TrackFlags.Yellow, false);
+        Assert.Single(Watch(4).Where(picture => picture.Text.Length > 0).Select(picture => picture.Picture).Distinct());
+    }
+
+    [Fact]
+    public void A_flicker_of_the_game_is_not_shown_and_what_is_shown_can_be_read()
+    {
+        _flags = TrackFlags.Yellow;
+        var seen = Watch(0.2);
+        _flags = TrackFlags.None;
+        seen.AddRange(Watch(3));
+        Assert.All(seen, picture => Assert.Equal("", picture.Text));
+        _flags = TrackFlags.Yellow;
+        seen = Watch(0.6);
+        _flags = TrackFlags.None;
+        seen.AddRange(Watch(4));
+        Assert.InRange(SecondsOf(seen, "YELLOW"), 1.9, 2.1);
+    }
+
+    [Fact]
+    public void The_blue_flag_stands_at_the_lower_edge_and_everything_else_above_it()
+    {
+        var top = Edges(TrackFlags.Yellow);
+        var bottom = Edges(TrackFlags.Blue);
+        Assert.True(top.Bottom <= bottom.Y);
+        Assert.True(bottom.Height < top.Height);
+
+        Box Edges(TrackFlags flags)
+        {
+            _flags = flags;
+            Watch(3);
+            var list = _stage.Draw(_alerts, 15, _settings, _look);
+            return list.Commands.ToArray().Select(command => command.Box).Aggregate((one, other) => one.Union(other));
+        }
+    }
+
+    /// <summary>At the start iRacing takes a car that is not over the line yet for a lapping one.</summary>
+    [Fact]
+    public void The_blue_flag_of_the_start_is_not_shown()
+    {
+        var stage = new CockpitStage(seconds: 0.1);
+        var (alerts, blue) = (new AlertsOverlay(), new List<double>());
+        stage.Game = frame => frame.Flags = TrackFlags.Blue;
+        for (var i = 0; i < 1200; i++)
+            if (CockpitStage.TextsOf(stage.Run(0.1).Draw(alerts)).Contains("BLUE", StringComparison.Ordinal) && stage.Race.Session.Racing) blue.Add(stage.Race.Session.TimeGone);
+        Assert.InRange(blue.Min(), 30, 31);
+    }
+
+    [Fact]
+    public void A_stopped_car_is_told_in_seconds_and_goes_with_it()
+    {
+        // 600 metres away, at more than 40 metres a second.
+        _stage.Game = _stage.Stopped(600);
+        var seen = Watch(25);
+        var told = seen.Where(picture => picture.Text.StartsWith("STOPPED CAR", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(told);
+        var seconds = told.Select(picture => int.Parse(picture.Text.Split(' ')[^2])).ToList();
+        Assert.True(seconds[0] >= 4);
+        Assert.Equal(seconds.OrderDescending(), seconds);
+        Assert.Equal(1, seconds[^1]);
+        // He is past it.
+        Assert.Equal("", seen[^1].Text);
+    }
+
+    [Fact]
+    public void A_car_that_comes_back_quickly_is_told_until_he_is_with_it()
+    {
+        _stage.Game = _stage.ComesBack(200, 25);
+        var seen = Watch(8);
+        var told = seen.Where(picture => picture.Text.Length > 0).ToList();
+        Assert.NotEmpty(told);
+        Assert.All(told, picture => Assert.StartsWith("CLOSING FAST", picture.Text));
+        // In half seconds, and never "0.0 s".
+        Assert.All(told, picture => Assert.True(picture.Text == "CLOSING FAST" || float.Parse(picture.Text.Split(' ', '|')[^2]) >= 0.5f, picture.Text));
+        Assert.Equal("", After(1));
+    }
+
+    [Fact]
+    public void Nothing_is_drawn_without_a_warning_and_an_example_when_he_arranges_his_screen()
+    {
+        Assert.Equal(0, _stage.Draw(_alerts).Count);
+        _stage.Context.Example = true;
+        Assert.Equal("CLOSING FAST | 0.9 s", CockpitStage.TextsOf(_stage.Draw(_alerts)));
+        _flags = TrackFlags.Red;
+        Assert.Equal("RED FLAG", After(1));
+    }
+}
