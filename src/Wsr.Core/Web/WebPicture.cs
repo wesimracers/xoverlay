@@ -26,6 +26,8 @@ internal sealed class WebPicture(Overlay overlay)
     /// <summary>Null = to be made again: the settings or the session changed.</summary>
     public OverlayStyle? Style { get; private set; }
     public RaceInfo? Info { get; private set; }
+    /// <summary>See <see cref="OverlayContext.Garage"/>: the size belongs to it.</summary>
+    public bool Garage { get; private set; }
     /// <summary>The next step in which it may be drawn.</summary>
     public long Due { get; set; }
     /// <summary>Goes up with every difference. 0 = never showed anything.</summary>
@@ -34,7 +36,7 @@ internal sealed class WebPicture(Overlay overlay)
     public void Dress(OverlayStyle style, OverlayContext context)
     {
         _size = Overlay.Measure(context, style);
-        (Style, Info) = (style, context.Race.Info);
+        (Style, Info, Garage) = (style, context.Race.Info, context.Garage);
     }
 
     public void Undress() => (Style, Due) = (null, 0);
