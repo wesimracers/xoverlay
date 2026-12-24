@@ -56,6 +56,8 @@ internal abstract class SocketHearing(AiAccount account, string model, ILiveSock
             // The line was closed, and only the other side can say why.
             await _reading;
         }
+        // A microphone that gives nothing: there is nothing to wait for.
+        if (_sent == 0) return "";
         await Task.WhenAny(_reading, Task.Delay(Patience, stop));
         // While nothing at all is understood, waiting longer is better than asking the driver to repeat himself.
         if (!_reading.IsCompleted && Latest().Length == 0) await Task.WhenAny(_reading, Task.Delay(Patience * 2, stop));

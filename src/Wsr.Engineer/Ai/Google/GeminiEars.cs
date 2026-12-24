@@ -75,7 +75,7 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
         if (language.Length > 0) json.WriteStringValue(language == "en" ? "en-US" : language);
         json.WriteEndArray();
         json.WriteStartArray("customVocabulary");
-        foreach (var word in words.Take(1000)) json.WriteStringValue(word);
+        foreach (var word in words.Select(Spoken.Only).Where(word => word.Length > 0).Take(1000)) json.WriteStringValue(word);
         json.WriteEndArray();
         json.WriteString("mode", "VERBATIM");
         json.WriteEndObject();
@@ -87,12 +87,16 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
     {
         private readonly List<string> _certain = [];
         private string _latest = "";
+        private bool _over;
 
         protected override string Heard => string.Join(' ', _certain.Append(_latest));
 
         protected override ReadOnlyMemory<byte> End => """{"realtimeInput":{"activityEnd":{}}}"""u8.ToArray();
 
-        /// <summary>A preliminary text replaces the one before, a final one is added.</summary>
+        /// <summary>
+        /// A preliminary text replaces the one before, a final one is added. Google does not promise that the last text comes
+        /// before the signs that all is done, so this listens on as long as the text is only preliminary.
+        /// </summary>
         protected override bool Hear(JsonElement message)
         {
             var content = message.At("serverContent");
@@ -102,7 +106,9 @@ internal sealed class GeminiEars(IWeb web, ICredentials credentials, ISpending s
                 _certain.Add(final.Trim());
                 _latest = "";
             }
-            return AllSent && (content.At("generationComplete").ValueKind == JsonValueKind.True || content.At("turnComplete").ValueKind == JsonValueKind.True);
+            var last = content.At("turnComplete").ValueKind == JsonValueKind.True;
+            _over |= AllSent && (last || content.At("generationComplete").ValueKind == JsonValueKind.True);
+            return _over && _latest.Length == 0 && (last || _certain.Count > 0);
         }
 
         protected override ReadOnlyMemory<byte>? Wrap(ReadOnlyMemory<byte> pcm) => AiJson.Write(json =>

@@ -51,6 +51,28 @@ public sealed class OtherAiEarsTests
         Assert.Equal([new AiUsage("google", "gemini-transcribe-live-1", Seconds: 3210 / 32_000.0)], _till.Usages);
     }
 
+    [Theory]
+    [InlineData("""{"interimInputTranscription":{"text":"Can I make it"}}""", """{"generationComplete":true}""", """{"turnComplete":true}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""")]
+    [InlineData("""{"interimInputTranscription":{"text":"Can I make it"}}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""", """{"generationComplete":true}""")]
+    [InlineData("""{"generationComplete":true}""", """{"inputTranscription":{"text":"Can I make it to the end?"}}""", """{"turnComplete":true}""")]
+    public async Task The_last_words_may_come_after_Google_has_said_that_it_is_done(params string[] messages)
+    {
+        var line = _web.Live(GoogleLine);
+        line.Arrive("""{"setupComplete":{}}""");
+        await using var hearing = await GoogleEars(patience: 600).OpenAsync("", "en", [], default);
+        hearing.Send(Sound);
+        var text = hearing.FinishAsync(default);
+        for (var i = 0; i < 4; i++) await line.Sent();
+
+        foreach (var message in messages)
+        {
+            line.Arrive($$"""{"serverContent":{{message}}}""");
+            await Task.Delay(10);
+        }
+
+        Assert.Equal("Can I make it to the end?", await text);
+    }
+
     [Fact]
     public async Task XAi_hears_a_question_with_a_long_pause_in_it()
     {
@@ -70,6 +92,24 @@ public sealed class OtherAiEarsTests
             Assert.Equal("¿Cuánto falta para la parada?", await text);
         }
         Assert.Equal([new AiUsage("xai", "grok-stt", Seconds: 0.2)], _till.Usages);
+    }
+
+    [Fact]
+    public async Task Names_with_any_letters_do_not_make_the_engineer_deaf()
+    {
+        string[] names = ["Łukasz Żółć", "山田 太郎", "", "\ud83d", "🏁", "J.\u202EP. O'Neil-\r\nMüller | <b>"];
+        var google = _web.Live(GoogleLine);
+        google.Arrive("""{"setupComplete":{}}""");
+        var xai = _web.Live(XAiLine);
+        xai.Arrive("""{"type":"transcript.created"}""");
+
+        await using var first = await GoogleEars().OpenAsync("", "en", names, default);
+        await using var second = await XAiEars().OpenAsync("", "en", names, default);
+
+        Assert.Contains("""
+            "customVocabulary":["Łukasz Żółć","山田 太郎","J.P. O'Neil- Müller b"]
+            """, await google.Sent(), StringComparison.Ordinal);
+        Assert.EndsWith("&keyterm=%C5%81ukasz%20%C5%BB%C3%B3%C5%82%C4%87&keyterm=%E5%B1%B1%E7%94%B0%20%E5%A4%AA%E9%83%8E&keyterm=J.P.%20O%27Neil-%20M%C3%BCller%20b", xai.Address, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -168,6 +208,7 @@ public sealed class OtherAiEarsTests
         var line = _web.Live(GoogleLine);
         line.Arrive("""{"setupComplete":{}}""");
         var hearing = await GoogleEars().OpenAsync("", "en", [], default);
+        hearing.Send(Sound);
         using var stop = new CancellationTokenSource();
         var text = hearing.FinishAsync(stop.Token);
 
@@ -176,7 +217,15 @@ public sealed class OtherAiEarsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => text);
         await hearing.DisposeAsync();
         Assert.True(line.Disposed);
-        // No sound was sent, so there is nothing to pay.
+    }
+
+    [Fact]
+    public async Task A_microphone_that_gives_no_sound_is_noticed_at_once_and_costs_nothing()
+    {
+        var line = _web.Live(GoogleLine);
+        line.Arrive("""{"setupComplete":{}}""");
+        await using (var hearing = await GoogleEars(patience: 600).OpenAsync("", "en", [], default))
+            Assert.Equal("", await hearing.FinishAsync(default));
         Assert.Empty(_till.Usages);
     }
 
@@ -192,12 +241,13 @@ public sealed class OtherAiEarsTests
     }
 
     [Theory]
-    [InlineData(400, AiErrorKind.BadKey)]
-    [InlineData(401, AiErrorKind.BadKey)]
-    [InlineData(429, AiErrorKind.RateLimited)]
-    public async Task A_line_that_XAi_refuses_says_why(int status, AiErrorKind kind)
+    [InlineData(400, "", AiErrorKind.BadKey)]
+    [InlineData(401, "", AiErrorKind.BadKey)]
+    [InlineData(403, """{"code":"The caller does not have permission","error":"Your team has used all available credits."}""", AiErrorKind.NoCredit)]
+    [InlineData(429, "", AiErrorKind.RateLimited)]
+    public async Task A_line_that_XAi_refuses_says_why(int status, string answer, AiErrorKind kind)
     {
-        var error = await Assert.ThrowsAsync<AiException>(() => new GrokEars(new BadLine(status), new OtherAiKeys(), _till).OpenAsync("", "en", [], default));
+        var error = await Assert.ThrowsAsync<AiException>(() => new GrokEars(new BadLine(status, answer), new OtherAiKeys(), _till).OpenAsync("", "en", [], default));
 
         Assert.Equal(kind, error.Error.Kind);
     }
@@ -207,7 +257,7 @@ public sealed class OtherAiEarsTests
     private GrokEars XAiEars(double patience = 5) => new(_web, new OtherAiKeys(), _till) { Patience = TimeSpan.FromSeconds(patience) };
 
     /// <summary>A line that is refused, or one that is closed as soon as the first sound comes.</summary>
-    private sealed class BadLine(int refuse) : IWeb, ILiveSocket
+    private sealed class BadLine(int refuse, string answer = "") : IWeb, ILiveSocket
     {
         private int _received;
 
@@ -217,7 +267,7 @@ public sealed class OtherAiEarsTests
         public Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop) => throw new NotSupportedException();
 
         public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) =>
-            refuse > 0 ? throw new WebFault(WebFaultKind.Refused, "refused", refuse) : Task.FromResult<ILiveSocket>(this);
+            refuse > 0 ? throw new WebFault(WebFaultKind.Refused, "refused", refuse) { Answer = answer } : Task.FromResult<ILiveSocket>(this);
 
         public ValueTask SendAsync(ReadOnlyMemory<byte> data, bool binary, CancellationToken stop) =>
             data.Length > 2000 ? throw new WebFault(WebFaultKind.Closed, "closed") : default;

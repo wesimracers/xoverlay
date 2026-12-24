@@ -82,7 +82,7 @@ public sealed class CostBook : ISpending, IDisposable
         var cost = PriceList.CostOf(usage, DateOnly.FromDateTime(now.DateTime));
         // Rounded here, so that the sum is the same when it is read from the file.
         cost = cost with { Usd = decimal.Round(cost.Usd, 8) };
-        if (cost.Usd <= 0) return;
+        if (!IsPossible(cost.Usd)) return;
         lock (_gate)
         {
             Count((MonthOf(now), _session), cost);
@@ -93,6 +93,9 @@ public sealed class CostBook : ISpending, IDisposable
 
     /// <summary>Writes what is still waiting.</summary>
     public void Dispose() => Write();
+
+    /// <summary>One use costs cents. A number that makes no sense must not silence the engineer for the rest of the month.</summary>
+    private static bool IsPossible(decimal usd) => usd is > 0 and < 1000;
 
     private static string NameOf(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..8];
 
@@ -134,11 +137,20 @@ public sealed class CostBook : ISpending, IDisposable
         if (lines.Length == 0 && (!File.Exists(path) || new FileInfo(path).Length == counted)) return;
 
         using var file = Open(path);
-        var others = new byte[Math.Max(0, file.Length - counted)];
+        var before = file.Length;
+        var others = new byte[Math.Max(0, before - counted)];
         file.Seek(-others.Length, SeekOrigin.End);
         file.ReadExactly(others);
-        file.Write(Encoding.UTF8.GetBytes((file.Length == 0 ? "time;session;service;model;US dollars;exact or about" : "") + string.Concat(lines)));
-        file.Flush();
+        try
+        {
+            file.Write(Encoding.UTF8.GetBytes((before == 0 ? "time;session;service;model;US dollars;exact or about" : "") + string.Concat(lines)));
+        }
+        catch (IOException)
+        {
+            // A full disk may have taken a part of the lines, and later all of them come again.
+            file.SetLength(before);
+            throw;
+        }
         _counted[month] = file.Length;
         lock (_gate)
         {
@@ -157,7 +169,7 @@ public sealed class CostBook : ISpending, IDisposable
         {
             try
             {
-                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 0);
             }
             catch (IOException) when (tries < 40)
             {
@@ -170,7 +182,7 @@ public sealed class CostBook : ISpending, IDisposable
     private static bool TryRead(string line, out string session, out Money cost)
     {
         (session, cost) = ("", default);
-        if (line.Trim().Split(';') is not [_, var of, .., var usd, ("exact" or "about") and var how] || !decimal.TryParse(usd, CultureInfo.InvariantCulture, out var amount) || amount <= 0) return false;
+        if (line.Trim().Split(';') is not [_, var of, .., var usd, ("exact" or "about") and var how] || !decimal.TryParse(usd, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount) || !IsPossible(amount)) return false;
         (session, cost) = (of, new Money(amount, how == "about"));
         return true;
     }
@@ -243,7 +255,7 @@ internal static class PriceList
     /// </summary>
     public static Money CostOf(AiUsage usage, DateOnly day)
     {
-        if (usage.CostUsd is { } told) return new Money(told, About: false);
+        if (usage.CostUsd is { } told) return new Money(told, usage.Guessed);
         var prices = Prices.Where(price => price.Provider == usage.Provider && price.From <= day).ToList();
         return prices.FindLast(price => price.IsFor(usage.Model)) is { } known ? known.Of(usage) : prices.Select(price => price.Of(usage)).DefaultIfEmpty().MaxBy(cost => cost.Usd) with { About = true };
     }
@@ -270,7 +282,7 @@ internal static class PriceList
 
         public Money Of(AiUsage usage)
         {
-            var about = About;
+            var about = About || usage.Guessed;
             var input = Part(usage.FreshTokens, In) + Part(usage.CachedTokens, Cached, In) + Part(usage.CacheWriteTokens, Write, In * 2);
             var output = Part(usage.OutputTokens, Out);
             if (usage.FreshTokens + usage.CachedTokens + usage.CacheWriteTokens >= LongFrom) (input, output) = (input * LongIn, output * LongOut);

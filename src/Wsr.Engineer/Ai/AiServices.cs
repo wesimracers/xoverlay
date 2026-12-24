@@ -45,7 +45,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         new("openai-plan", "ChatGPT", AiAccess.SignIn, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Uses your ChatGPT plan and costs nothing extra. It thinks, but it cannot hear or speak."),
         new("anthropic", "Anthropic", AiAccess.Key, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Claude thinks, but it cannot hear or speak."),
         new("google", "Google", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true,
-            "Only from 18 years on. With a free key the limits are small and people at Google may read what you say. In the EU, the UK and Switzerland you need a paid key."),
+            "Only from 18 years on. With a free key the limits are small, the models for deep questions are missing and people at Google may read what you say. In the EU, the UK and Switzerland you need a paid key."),
         new("xai", "xAI", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true, ""),
         new("windows", "Windows", AiAccess.Free, Thinks: false, Hears: false, SpeaksLive: false, SpeaksClips: true, "Costs nothing and works without internet."),
     ];
@@ -131,7 +131,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The engineer is never silent for want of a key: until there is one, Windows speaks.</summary>
     private (ITextToSpeech? Mouth, string Missing) ChooseMouth(EngineerSettings settings)
     {
-        bool Fits(ITextToSpeech? mouth) => mouth is not null && mouth.Voices.Any(voice => Speaks(voice, settings.Language));
+        // Windows lists its voices only some time after it was asked the first time. Until then nobody can say that one is missing.
+        bool Fits(ITextToSpeech? mouth) => mouth is not null && (mouth.Voices.Count == 0 || mouth.Voices.Any(voice => Speaks(voice, settings.Language)));
 
         var choice = settings.Voice.Provider;
         if (choice.Length == 0) choice = Voices.FirstOrDefault(id => IsReady(id) && Fits(Mouth(id))) ?? "windows";

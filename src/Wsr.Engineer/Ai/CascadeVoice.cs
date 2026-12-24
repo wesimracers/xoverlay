@@ -30,12 +30,12 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
     /// <summary>Opens nothing yet. The lines are opened when somebody talks.</summary>
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop) => Task.FromResult<ILiveVoiceSession>(new Session(ears, earsModel, mouth, atOnce, LongestWait, request));
 
-    /// <summary>One question or one speech. Once the driver has interrupted it, nothing of it is delivered any more.</summary>
+    /// <summary>One question, or everything said between two of them. Once the driver has interrupted it, nothing of it is delivered any more.</summary>
     private abstract class Run
     {
         private volatile bool _dropped;
 
-        public CancellationTokenSource Stop { get; } = new();
+        public CancellationTokenSource Stop { get; protected set; } = new();
         public Task Work { get; set; } = Task.CompletedTask;
         public bool Dropped => _dropped;
 
@@ -57,7 +57,15 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
     {
         /// <summary>Sentences that are not out yet.</summary>
         public int Waiting { get; set; }
+        /// <summary>Something was said since it was silent the last time.</summary>
         public bool Begun { get; set; }
+
+        /// <summary>Forgets the sentences that are not out yet. What is out can still be heard.</summary>
+        public void GiveUp()
+        {
+            _ = Stop.CancelAsync();
+            (Stop, Work, Waiting) = (new(), Task.CompletedTask, 0);
+        }
     }
 
     private sealed class Session(ISpeechToText? ears, string earsModel, ITextToSpeech mouth, int atOnce, TimeSpan longestWait, LiveVoiceRequest request) : ILiveVoiceSession
@@ -82,6 +90,7 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
                 hearing.Work = Task.Run(() => HearAsync(hearing), CancellationToken.None);
                 _listening = true;
             }
+            mouth.GetReady(request.Voice, request.Language);
             return default;
         }
 
@@ -108,17 +117,18 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
         /// <summary>There is no brain in here that would have to remember it.</summary>
         public ValueTask AddSaidAsync(string text, CancellationToken stop) => default;
 
-        /// <summary>Dropped is what comes while the driver talks, and an answer to a question before the latest one.</summary>
+        /// <summary>Answers to a question before the latest one are left out.</summary>
         public ValueTask SayAsync(string text, string? questionId, CancellationToken stop)
         {
             stop.ThrowIfCancellationRequested();
             lock (_gate)
             {
-                if (_closed || _listening || (questionId is not null && questionId != _question)) return default;
-                foreach (var sentence in SentencesOf(text).Where(HasWords))
+                if (_closed || !HasWords(text) || (questionId is not null && questionId != _question)) return default;
+                if (_listening) Post(_speech, new LiveFailed(new AiError(AiErrorKind.Unknown, "driver_talks", "This was not said, because the driver was talking.", null, Retryable: true)));
+                else foreach (var sentence in SentencesOf(text).Where(HasWords))
                 {
                     _speech.Waiting++;
-                    _speech.Work = DeliverAsync(_speech, _speech.Work, sentence, Make(_speech, sentence));
+                    _speech.Work = DeliverAsync(_speech, _speech.Work, sentence, Make(sentence, _speech.Stop.Token), _speech.Stop.Token);
                 }
             }
             return default;
@@ -166,22 +176,28 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             return _hearing;
         }
 
+        /// <summary>
+        /// The sound is kept until the text is there. When the line breaks, everything goes out once more on a new one, and
+        /// the driver does not have to ask again.
+        /// </summary>
         private async Task HearAsync(Hearing hearing)
         {
             try
             {
-                var text = await UnderstandAsync(hearing);
-                lock (_gate)
+                if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. Choose who listens on the engineer page.", null, Retryable: false));
+                var all = new List<byte[]>();
+                for (var tries = 0; ; tries++)
                 {
-                    if (hearing.Dropped) return;
-                    if (!HasWords(text))
+                    try
                     {
-                        Post(hearing, new LiveFailed(new AiError(AiErrorKind.Unknown, "nothing_heard", "I did not hear anything.", null, Retryable: true)));
+                        await UnderstandAsync(ears, hearing, all);
                         return;
                     }
-                    _question = $"q{++_questions}";
-                    Post(hearing, new LiveHeard(text));
-                    Post(hearing, new LiveQuestion(_question, text));
+                    // As long as he is still talking there is time, and the line may come back.
+                    catch (AiException error) when (error.Error.Retryable && (tries == 0 || _listening))
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(Math.Min(1, 0.25 * tries)), hearing.Stop.Token);
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -195,40 +211,38 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             }
         }
 
-        /// <summary>
-        /// The sound is kept until the text is there. When the line breaks, everything goes out once more on a new one, and
-        /// the driver does not have to ask again.
-        /// </summary>
-        private async Task<string> UnderstandAsync(Hearing hearing)
+        private async Task UnderstandAsync(ISpeechToText ears, Hearing hearing, List<byte[]> all)
         {
-            if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. Choose who listens on the engineer page.", null, Retryable: false));
             var stop = hearing.Stop.Token;
-            var all = new List<byte[]>();
-            for (var first = true; ; first = false)
+            await using var session = await ears.OpenAsync(earsModel, request.Language, request.Words, stop);
+            foreach (var piece in all) session.Send(piece);
+            await foreach (var piece in hearing.Sound.Reader.ReadAllAsync(stop))
             {
-                try
+                all.Add(piece);
+                session.Send(piece);
+            }
+            var text = await session.FinishAsync(stop);
+            // The question goes out before the line is closed, because saying goodbye can take a second.
+            lock (_gate)
+            {
+                if (hearing.Dropped) return;
+                if (!HasWords(text))
                 {
-                    await using var session = await ears.OpenAsync(earsModel, request.Language, request.Words, stop);
-                    foreach (var piece in all) session.Send(piece);
-                    await foreach (var piece in hearing.Sound.Reader.ReadAllAsync(stop))
-                    {
-                        all.Add(piece);
-                        session.Send(piece);
-                    }
-                    return await session.FinishAsync(stop);
+                    Post(hearing, new LiveFailed(new AiError(AiErrorKind.Unknown, "nothing_heard", "I did not hear anything.", null, Retryable: true)));
+                    return;
                 }
-                catch (AiException error) when (first && error.Error.Retryable)
-                {
-                }
+                _question = $"q{++_questions}";
+                Post(hearing, new LiveHeard(text));
+                Post(hearing, new LiveQuestion(_question, text));
             }
         }
 
         /// <summary>Begins to make the sound of a sentence. It waits in the channel until the sentences before it are out.</summary>
-        private ChannelReader<byte[]> Make(Speech speech, string sentence)
+        private ChannelReader<byte[]> Make(string sentence, CancellationToken stop)
         {
             var sound = Channel.CreateUnbounded<byte[]>();
             // Gets its place in the queue here and not in the task, or a later sentence could be made first.
-            var turn = _makers.WaitAsync(speech.Stop.Token);
+            var turn = _makers.WaitAsync(stop);
             _ = Task.Run(MakeAsync, CancellationToken.None);
             return sound.Reader;
 
@@ -258,11 +272,11 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             async Task<bool> TryAsync(bool last)
             {
                 // The place in the queue may have come free just because everything was stopped.
-                speech.Stop.Token.ThrowIfCancellationRequested();
+                stop.ThrowIfCancellationRequested();
                 var silent = true;
                 try
                 {
-                    await foreach (var piece in mouth.SpeakAsync(sentence, request.Model, request.Voice, request.Language, speech.Stop.Token))
+                    await foreach (var piece in mouth.SpeakAsync(sentence, request.Model, request.Voice, request.Language, stop))
                     {
                         if (piece.Length == 0) continue;
                         silent = false;
@@ -278,41 +292,42 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             }
         }
 
-        private async Task DeliverAsync(Speech speech, Task before, string sentence, ChannelReader<byte[]> sound)
+        private async Task DeliverAsync(Speech speech, Task before, string sentence, ChannelReader<byte[]> sound, CancellationToken stop)
         {
-            await before;
+            // Not before SayAsync is through with all of its sentences: a lost one takes the rest with it.
+            await before.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             try
             {
                 var begun = false;
-                await foreach (var piece in sound.ReadAllAsync(speech.Stop.Token))
+                await foreach (var piece in sound.ReadAllAsync(stop))
                 {
                     if (!begun) Post(speech, new LiveSaid(sentence + " "));
                     begun = speech.Begun = true;
                     Post(speech, new LiveSound(piece));
                 }
                 lock (_gate)
-                    if (--speech.Waiting == 0) Post(speech, new LiveSilent());
+                    if (--speech.Waiting == 0) EndSpeech(speech);
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception error)
             {
-                Fail(speech, ErrorOf(error, mouth.Provider, "speaking"));
+                // What was made before is still heard. The sentences behind the lost one make no sense alone.
+                lock (_gate)
+                {
+                    if (stop.IsCancellationRequested) return;
+                    EndSpeech(speech);
+                    Post(speech, new LiveFailed(ErrorOf(error, mouth.Provider, "speaking")));
+                    speech.GiveUp();
+                }
             }
         }
 
-        /// <summary>What was made before is still heard. The sentences behind the lost one make no sense alone, so they go with it.</summary>
-        private void Fail(Speech speech, AiError error)
+        private void EndSpeech(Speech speech)
         {
-            lock (_gate)
-            {
-                if (_speech != speech) return;
-                if (speech.Begun) Post(speech, new LiveSilent());
-                Post(speech, new LiveFailed(error));
-                _speech = new Speech();
-            }
-            _ = speech.Stop.CancelAsync();
+            if (speech.Begun) Post(speech, new LiveSilent());
+            speech.Begun = false;
         }
 
         private void Post(Run of, LiveVoiceEvent happened) => _events.Writer.TryWrite((of, happened));
@@ -332,8 +347,8 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             var from = 0;
             for (var i = 0; i < text.Length - 1; i++)
             {
-                // "1.5" has no space behind the point.
-                if (text[i] is not ('.' or '!' or '?' or '…') || !char.IsWhiteSpace(text[i + 1]) || i - from < 25) continue;
+                // "1.5" has no space behind the point, and "J. Smith" is one name.
+                if (text[i] is not ('.' or '!' or '?' or '…') || !char.IsWhiteSpace(text[i + 1]) || i - from < 25 || (char.IsUpper(text[i - 1]) && !char.IsLetter(text[i - 2]))) continue;
                 yield return text[from..(i + 1)].Trim();
                 from = i + 1;
             }

@@ -40,7 +40,8 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
         json.WriteEndArray();
         // Without it the next question may land on a computer that has nothing in its cache.
         json.WriteString("prompt_cache_key", request.CacheKey);
-        json.WriteNumber("max_output_tokens", request.Depth == ThinkDepth.Off && light ? request.MaxOutputTokens : request.MaxOutputTokens + RoomToThink(request.Depth));
+        // Here only the visible answer counts, not the thinking.
+        json.WriteNumber("max_output_tokens", request.MaxOutputTokens);
         if (request.AnswerSchema is { } schema)
         {
             json.WriteStartObject("text");
@@ -55,29 +56,13 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
         }
         if (request.Tools.Count > 0)
         {
-            json.WriteStartArray("tools");
-            foreach (var tool in request.Tools)
-            {
-                json.WriteStartObject();
-                json.WriteString("type", "function");
-                json.WriteString("name", tool.Name);
-                json.WriteString("description", tool.Description);
-                json.WritePropertyName("parameters");
-                tool.Schema.WriteTo(json);
-                json.WriteEndObject();
-            }
-            json.WriteEndArray();
+            WriteTools(json, request.Tools);
             if (!request.MayLookUp) json.WriteString("tool_choice", "none");
         }
         json.WriteStartArray("input");
         WriteMessage(json, "system", $"{request.Rules}\n\n{Marks}");
         history();
         json.WriteEndArray();
-    }
-
-    protected override void WriteWhole(Utf8JsonWriter json, JsonElement raw)
-    {
-        foreach (var item in raw.EnumerateArray()) item.WriteTo(json);
     }
 
     /// <summary>Its look-ups are left out here and come as data: whether Grok accepts look-ups it has not made itself is not documented.</summary>
@@ -158,7 +143,7 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
             var input = usage.Number("input_tokens");
             var cached = usage.At("input_tokens_details").Number("cached_tokens");
             Counted = new AiUsage("", "", FreshTokens: Math.Max(0, input - cached), CachedTokens: cached, OutputTokens: Math.Max(usage.Number("output_tokens"), usage.Number("total_tokens") - input),
-                CostUsd: usage.At("cost_in_usd_ticks").ValueKind == JsonValueKind.Number ? usage.Number("cost_in_usd_ticks") / Ticks : null);
+                CostUsd: usage.Number("cost_in_usd_ticks") is > 0 and var ticks ? ticks / Ticks : null);
         }
 
         protected override void WriteWhole(Utf8JsonWriter json)
