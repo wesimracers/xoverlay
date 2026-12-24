@@ -11,21 +11,17 @@ internal sealed partial class Blocks
     public void Fuel()
     {
         Sheet.Block("fuel");
-        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save", NextStop?.Fuel > 0);
+        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save");
         Put("tank", race.Fuel.Capacity, FactKind.Litres);
     }
 
     public void Energy()
     {
         Sheet.Block("energy");
-        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap", NextStop?.Energy > 0);
+        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap");
     }
 
-    /// <summary>The strategist's next stop.</summary>
-    private PlannedStop? NextStop => IsOn && race.Strategy.Plan?.Stops is [var stop, ..] ? stop : null;
-
-    /// <param name="isPlanned">The strategist has said how much goes in at the next stop. There is only one answer to that question, and it is his.</param>
-    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string target, string save, bool isPlanned)
+    private void Resource(ResourcePlan plan, FactKind amount, FactKind rate, string use, string target, string save)
     {
         if (!plan.Available) return;
         // Without a lap of today everything rests on earlier sessions.
@@ -42,18 +38,14 @@ internal sealed partial class Blocks
             if (race.Finish.LapsTotalSafe > race.Finish.LapsTotal) Sheet.Add("planned_to_lap", race.Finish.LapsTotalSafe, FactKind.LapNumber, 0, Trust.Estimated);
             // In the box with a full tank there is always a drop that still fits.
             const float aDrop = 0.5f;
-            if (plan.ToAdd > aDrop && !isPlanned)
+            if (plan.ToAdd > aDrop)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
             }
             // What a lap may use to get to the end, and how much less than now that is.
-            const float hardlyLess = 0.02f;
-            if (plan.PerLap - plan.SaveTarget >= hardlyLess)
-            {
-                Put(target, plan.SaveTarget, rate, 2, trust);
-                Put(save, MathF.Round(plan.PerLap, 2) - MathF.Round(plan.SaveTarget, 2), rate, 2, trust);
-            }
+            Put(target, plan.SaveTarget, rate, 2, trust);
+            Put(save, MathF.Round(plan.PerLap, 2) - MathF.Round(plan.SaveTarget, 2), rate, 2, trust);
         }
         Yes("runs_out_first", plan.Limiting && race.Fuel.Available && race.Energy.Available);
     }
@@ -74,8 +66,7 @@ internal sealed partial class Blocks
         if (!HasMe) return;
         var tyres = race.Tyres;
         Word("kind", TyreWord(tyres.Mark(race.Me)));
-        // Laps that are over: on the first one it would be "less than half a lap" up to its end.
-        if (tyres.Laps > 0) Number("used", tyres.Laps, FactKind.Laps);
+        Number("used", tyres.Laps, FactKind.Laps);
         Yes("new", tyres.Laps == 0 && race.Pits[race.Me].LastStopLap >= 0);
         const float even = 0.015f;
         var (worst, most) = (-1, 0f);
@@ -114,13 +105,13 @@ internal sealed partial class Blocks
     {
         var (desk, plan) = (race.Strategy, race.Strategy.Plan);
         Sheet.Block("stop");
-        if (!IsOn || !HasMe || race.Pits[race.Me].InLane) return;
+        if (!InRace || !HasMe || race.Finish.Finished || race.Pits[race.Me].InLane) return;
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null)
         {
             Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
             Sheet.Word("call", plan.Stops is [var next, ..] && next.Lap <= Mine.Lap && Frame.PitsOpen ? "box" : "stay_out");
-            if (plan.Stops is [var stop, ..]) Planned(stop);
+            if (plan.Stops is [var stop, ..]) NextStop(stop);
         }
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
         if (desk.Window is (> 0, > 0) window)
@@ -134,7 +125,7 @@ internal sealed partial class Blocks
         Doubt(plan);
     }
 
-    private void Planned(in PlannedStop stop)
+    private void NextStop(in PlannedStop stop)
     {
         if (stop.Lap > Mine.Lap) Sheet.Add("in", stop.Lap - Mine.Lap, FactKind.Laps);
         Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber);
@@ -151,7 +142,7 @@ internal sealed partial class Blocks
         Sheet.Add(when + "_place", forecast.ClassPosition, FactKind.Place, 0, Trust.Estimated);
         Around(when + "_ahead", forecast.CarAhead, forecast.GapAhead);
         Around(when + "_behind", forecast.CarBehind, forecast.GapBehind);
-        if (forecast.TrafficCost < cleanAir) Sheet.Word(when + "_air", "clean");
+        if (when == "now" && forecast.TrafficCost < cleanAir) Sheet.Word("air", "clean");
         else Put(when + "_traffic_costs", forecast.TrafficCost, FactKind.Seconds, 1, Trust.Estimated);
 
         void Around(string side, int car, float gap)

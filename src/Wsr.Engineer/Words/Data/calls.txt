@@ -1079,12 +1079,7 @@ es    warm  {me.place}. Respira y vamos otra vez. | {me.place}, pierdes {event.l
 es    tough {me.place}. Recupérala. | {me.place}, pierdes {event.lost}. Recupérala.
 es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. Pelea por ella.
 
-[lap.time] 3
-? me.last_lap_time me.last_lap_counts=no
-en    any  Last lap, {me.last_lap_time}, but it doesn't count.
-pt    any  Última volta, {me.last_lap_time}, mas não conta.
-es    any  Última vuelta, {me.last_lap_time}, pero no cuenta.
-? me.last_lap_time
+[lap.time] 3 me.last_lap_time
 en    calm  Last lap, {me.last_lap_time}. | Last lap, {me.last_lap_time}. Your best is {me.best_lap_time}.
 en    calm  That was a {me.last_lap_time}. | That was a {me.last_lap_time}, best {me.best_lap_time}.
 en    warm  {me.last_lap_time} last lap. Keep it flowing. | {me.last_lap_time} last lap, your best is {me.best_lap_time}. Keep it flowing.

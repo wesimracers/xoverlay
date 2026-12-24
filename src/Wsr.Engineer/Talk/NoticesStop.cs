@@ -49,15 +49,14 @@ internal sealed class StopNotice() : Notice("stops")
         // After a drive-through all he was told about the stop is still right.
         if (StopsMade(race) is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
         var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
-        var plan = IsOutLap(race) ? null : race.Strategy.Plan;
-        var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
+        var next = race.Strategy.Plan is { Stops: [var first, ..] } ? first.Lap : -1;
         // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
         var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
         var isDue = empty || (next >= 0 && next <= lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
         // Whoever comes in while the pits are closed gets a penalty.
         var isOpen = race.Frame.PitsOpen;
         if (isDue && isOpen) CallIn(race, lap, seconds, empty);
-        else if (_told == lap && way > 0 && (plan is not null || !isOpen))
+        else if (_told == lap && way > 0 && (race.Strategy.Plan is not null || !isOpen))
         {
             // He was told to come in on this lap, and that is not right any more.
             _told = -1;
@@ -65,11 +64,7 @@ internal sealed class StopNotice() : Notice("stops")
             if (seconds > TooLate) Want(race, "box.changed", seconds);
         }
         else if (!isOpen && Waits is { Urgency: 0, Call: not "box.changed" }) Drop("the pits were closed");
-        else if (Waits is null or { Urgency: > 0 })
-        {
-            if (plan is null) Drop();
-            else TellPlan(race, plan, lap, next);
-        }
+        else if (Waits is null or { Urgency: > 0 }) TellPlan(race, lap, next);
         if (Waits is { Urgency: 0 } remark) remark.Latest = race.Now + seconds - OverBefore - remark.Needs - Lead;
     }
 
@@ -88,9 +83,11 @@ internal sealed class StopNotice() : Notice("stops")
     private static bool IsClean(RaceState race) => race.Strategy.Rejoin is [{ TrafficCost: < 0.5f }, ..];
 
     /// <summary>The window when it opens, the last lap before a stop he has heard nothing about, and a plan that is a new one.</summary>
-    private void TellPlan(RaceState race, StopOption plan, int lap, int next)
+    private void TellPlan(RaceState race, int lap, int next)
     {
+        var plan = race.Strategy.Plan;
         var (first, last) = race.Strategy.Window;
+        if (plan is null) return;
         var now = (Lap: next, Left: plan.Stops.Count);
         // The plan they have agreed on before the race counts as told. Without one there is nothing that could be new.
         if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
@@ -187,7 +184,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
         }
         if (Waits is { Call: "pit.set" or "pit.failed" }) return;
-        if (!IsRacing(race) || race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
+        if (!IsRacing(race) || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var next, ..] } || next.Lap - LapOf(race) > (_order is null ? 1 : 2))
         {
             Drop();
             _order = null;

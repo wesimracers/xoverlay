@@ -109,7 +109,7 @@ internal sealed partial class Blocks
     /// </summary>
     public async Task<FactSheet> PlanAsync(int stopIn, string tyres, int fuel, CancellationToken stop)
     {
-        if (!IsOn || !HasMe)
+        if (!InRace || !HasMe || race.Finish.Finished)
         {
             Problem("not_in_a_race", "Plans exist only while a race is running.");
             return Sheet;

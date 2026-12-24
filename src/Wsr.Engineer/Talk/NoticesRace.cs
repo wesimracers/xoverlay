@@ -16,7 +16,8 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
+        // A stop changes everything around him: the word for the next stint comes when he is out and has heard where.
+        if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: 0, Stops: [_, ..] } || goal.Kind == GoalKind.None || goal.Kind == _told || LapOf(race) - _toldOn < LapsBetween) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
     }
@@ -144,12 +145,10 @@ internal sealed class RivalNotice() : Notice("rivals")
             Drop();
             return;
         }
-        var (ahead, behind) = (Neighbour(race, -1), Neighbour(race, 1));
-        // News of somebody who has left, or who is far from him by now.
-        if (Waits is { } waits && waits.Subject.Car is var car && (waits.Call == "rival.pits" ? !race.Pits[car].InLane : waits.Call is not ("rival.retired" or "rival.back") && car != ahead && car != behind)) Drop();
+        if (Waits is { Call: "rival.pits" } waits && !race.Pits[waits.Subject.Car].InLane) Drop();
         if (Waits is not null || _told >= PerStint || race.Session.Neutralised) return;
-        Watch(race, ahead);
-        Watch(race, behind);
+        Watch(race, Neighbour(race, -1));
+        Watch(race, Neighbour(race, 1));
     }
 
     private void Watch(RaceState race, int car)
@@ -199,10 +198,10 @@ internal sealed class DoorNotice() : Notice("last-chances")
     public override void Look(RaceState race)
     {
         var (doors, lap) = (race.Strategy.Doors, LapOf(race));
-        for (var i = 0; i < doors.Count && IsRacing(race) && !IsBetweenStints(race); i++)
+        for (var i = 0; i < doors.Count && IsRacing(race); i++)
         {
             var door = doors[i];
-            if (!(door.Worth > WorthTelling) || door.LastLap < lap || door.LastLap - lap > LapsBefore || Math.Abs(door.LastLap - _told[(int)door.Kind]) < SameDoor || IsTaken(race, door)) continue;
+            if (!(door.Worth > WorthTelling) || door.LastLap < lap || door.LastLap - lap > LapsBefore || Math.Abs(door.LastLap - _told[(int)door.Kind]) < SameDoor) continue;
             var call = door.Kind switch { DoorKind.SkipAStop => "door.skip-stop", DoorKind.OtherTyres => "door.tyres", DoorKind.Undercut => "door.undercut", DoorKind.CoverRival => "door.cover", _ => "" };
             if (call.Length == 0) continue;
             Want(race, call, AsLongAsTrue, new(door.Car));
@@ -210,14 +209,6 @@ internal sealed class DoorNotice() : Notice("last-chances")
         }
         Drop();
     }
-
-    /// <summary>The plan goes through it: then he hears of the stop itself.</summary>
-    private static bool IsTaken(RaceState race, in Door door) => race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= door.LastLap && door.Kind switch
-    {
-        DoorKind.SkipAStop => false,
-        DoorKind.OtherTyres => TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me),
-        _ => true,
-    };
 
     protected override void Over(RaceState race, Remark remark) =>
         _told[(int)(remark.Call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival })] = LapOf(race) + LapsBefore;
@@ -236,7 +227,7 @@ internal sealed class SavingNotice() : Notice("saving")
 
     public override void Look(RaceState race)
     {
-        if (!IsRacing(race) || IsBetweenStints(race) || race.Strategy.Saving is not { } bill)
+        if (!IsRacing(race) || race.Strategy.Saving is not { } bill)
         {
             Drop();
             return;
@@ -330,14 +321,11 @@ internal sealed class PaceNotice() : Notice("pace")
     /// <summary>They are together, or have changed places, within the laps he gave.</summary>
     public override Verdict? Judge(RaceState race, Remark remark)
     {
-        // It holds until the next stop of one of them.
-        if (remark.Call != "catch" || HasPitted(race.Me) || HasPitted(remark.Subject.Car)) return null;
+        if (remark.Call != "catch") return null;
         var (lap, forecast) = (race.Frame.PlayerCar.LapsCompleted, remark.Forecast!.Value);
         if (!(GapTo(race, remark.Subject.Car) < Together)) return lap > forecast.High ? new Verdict(false, "it did not happen", 1) : null;
         var early = forecast.Low - lap;
         return early <= 0 ? true : new Verdict(false, $"{early:F0} laps too late", early);
-
-        bool HasPitted(int car) => race.Pits[car].InLane || race.Pits[car].EnteredAt > race.Frame.SessionTime - (race.Now - remark.Clock);
     }
 }
 

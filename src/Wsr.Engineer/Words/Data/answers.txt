@@ -75,7 +75,7 @@ es-ES any  Aún no tengo la diferencia con el de delante.
 es-419 any  Aún no tengo la diferencia con el de adelante.
 
 [answer.gap-behind] 1
-? me.nobody_behind=yes
+? me.is_last=yes
 en    any  Nobody behind you in your class.
 pt-BR any  Ninguém atrás de você na classe.
 pt-PT any  Ninguém atrás de ti na classe.
@@ -189,10 +189,6 @@ pt-PT any  Ainda não tenho a tua posição.
 es    any  Aún no tengo tu posición.
 
 [answer.last-lap] 1
-? me.last_lap_time me.last_lap_counts=no
-en    any  Last lap, {me.last_lap_time}, but it doesn't count.
-pt    any  Última volta, {me.last_lap_time}, mas não conta.
-es    any  Última vuelta, {me.last_lap_time}, pero no cuenta.
 ? me.last_lap_time
 en    calm  Last lap, {me.last_lap_time}. | Last lap, {me.last_lap_time}. Your best is {me.best_lap_time}.
 en    warm  Last lap was a {me.last_lap_time}. | Last lap was a {me.last_lap_time}, your best is {me.best_lap_time}.
@@ -554,7 +550,7 @@ en    any  That's {behind.car}. | That's {behind.car}, {behind.gap_s} behind.
 pt    any  É o {behind.car}. | É o {behind.car}, {behind.gap_s} atrás.
 es-ES any  Es el {behind.car}. | Es el {behind.car}, {behind.gap_s} por detrás.
 es-419 any  Es el {behind.car}. | Es el {behind.car}, {behind.gap_s} atrás.
-? me.nobody_behind=yes
+? me.is_last=yes
 en    any  There's nobody behind in your class.
 pt-BR any  Não tem ninguém atrás de você na classe.
 pt-PT any  Não há ninguém atrás de ti na classe.

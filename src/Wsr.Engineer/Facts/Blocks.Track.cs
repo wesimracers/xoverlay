@@ -109,7 +109,7 @@ internal sealed partial class Blocks
             Trap();
             Sheet.Word("why", "many cars leave the track there");
         }
-        if (!IsOn || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
+        if (!InRace || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
         Cheap();
         if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
     }

@@ -73,7 +73,7 @@ internal sealed partial class Blocks
         if (race.Pits[car].Stops is not [.., var stop]) return;
         var (before, after) = (TyreMark.KindOf(stop.TyreBefore), TyreMark.KindOf(stop.TyreAfter));
         if (before != after && after != TyreKind.Unknown) Sheet.Word("changed_to", TyreWord(after)!);
-        else if (stop.NewTyres) Sheet.Word("new_tyres", car == race.Me ? "yes" : "probably");
+        else if (stop.NewTyres) Sheet.Word("new_tyres", "yes");
     }
 
     /// <summary>What the PC watches for because the driver asked.</summary>
@@ -103,11 +103,10 @@ internal sealed partial class Blocks
         if (float.IsNaN(race.Pace[race.Me].Now)) Sheet.Word("own_pace", "needs a few clean laps first");
         if (Frame.Sim == Sim.IRacing && !Tread(0).IsKnown) Sheet.Word("tyre_tread", "this game tells it only when the tyres come off at a stop");
         if (race.Driving.Health is { SinceLap: >= 0, Trust: Trust.Unknown }) Sheet.Word("loss_since_the_last_contact", "needs a few clean laps first");
-        if (!IsOn) return;
-        if (race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
-        const string moving = "says nothing while one of the two is in the pit lane, or while they are side by side";
-        if (Next(-1) is >= 0 and var ahead && _order.Gap(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", moving);
-        if (Next(1) is >= 0 and var behind && _order.Gap(race.Me, behind) is (float.NaN, 0, _)) Sheet.Word("gap_behind", moving);
+        if (InRace && !race.Finish.Finished && race.Strategy.Plan is null) Sheet.Word("plan", "the strategist needs some clean laps first");
+        const string changed = "not measured since the last change of places or stop";
+        if (InRace && Leader != race.Me && NextInClass(race.Me, -1) is >= 0 and var ahead && Between(ahead, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_ahead", changed);
+        if (InRace && NextInClass(race.Me, 1) is >= 0 and var behind && Between(behind, race.Me) is (float.NaN, 0, _)) Sheet.Word("gap_behind", changed);
     }
 
     /// <summary>What this game never tells, so that nobody makes it up.</summary>

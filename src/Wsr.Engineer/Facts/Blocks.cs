@@ -16,12 +16,10 @@ internal sealed partial class Blocks(RaceState race, PictureRules rules)
     private ref readonly CarSample Mine => ref Frame.Cars[race.Me];
     /// <summary>Gaps, laps and places mean something only from the green flag to the end of a race.</summary>
     private bool InRace => race.Session is { IsRace: true, Racing: true };
-    /// <summary>There is still something to win or to lose.</summary>
-    private bool IsOn => InRace && !race.Finish.Finished;
 
     private void Put(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured, float age = 0)
     {
-        if (float.IsFinite(value) && trust != Trust.Unknown) Sheet.Add(key, value, kind, decimals, trust, age);
+        if (!float.IsNaN(value) && trust != Trust.Unknown) Sheet.Add(key, value, kind, decimals, trust, age);
     }
 
     private void Put(string key, Reading reading, FactKind kind, int decimals = 0) => Put(key, reading.Value, kind, decimals, reading.Trust, reading.AgeSeconds);
