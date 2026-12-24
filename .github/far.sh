@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L tables screen out/s/qhd.png; $L tables screen out/s/fhd-garage.png width=1920 height=1080 pixels=14 garage=on; $L tables screen out/s/fhd.png width=1920 height=1080 pixels=14; $L tables out/t scale=1.27 only=names,garage
+dotnet build tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -40;  dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger 'console;verbosity=normal' --filter 'FullyQualifiedName~Cockpit' 2>&1 | grep -vE '^  Passed |^\s*$|^A total|^Starting|^\[xUnit|^Test Run|NETCoreApp|^VSTest|^Results|MethodBaseInvoker|InvokeStub|RuntimeMethodInfo' | awk '/^  Failed /{n=0} /^Total tests|^     Passed|^     Failed|^ Total time/{print;next} {n++; if(n<=14) print substr($0,1,400)}'
