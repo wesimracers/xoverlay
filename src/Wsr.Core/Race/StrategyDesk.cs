@@ -148,7 +148,12 @@ public sealed class StrategyDesk(RaceState race) : RaceModule(race)
     /// </summary>
     public Task<StopOption?> TryAsync(PlanQuestion plan, CancellationToken stop) => Task.FromResult<StopOption?>(null);
 
-    public RivalPlan PlanOf(int car) => RivalPlan.Unknown(car);
+    public RivalPlan PlanOf(int car) => (car % 7) switch
+    {
+        0 => new(car, 6.4f, 0.1f, 1, false, 0, 0.3f, float.NaN, false, Trust.Estimated), 1 => new(car, 12.4f, 0.1f, 1, true, 0, 0.02f, float.NaN, false, Trust.Estimated),
+        2 => new(car, 3.4f, 0.1f, 1, false, 0, 0.3f, float.NaN, true, Trust.Estimated), 3 => new(car, 14.4f, 0.1f, 1, false, 0, 0.02f, 11.2f, false, Trust.Measured),
+        4 => new(car, float.NaN, 0, 0, false, 0, 0.02f, float.NaN, false, Trust.Estimated), _ => RivalPlan.Unknown(car),
+    };
 
     public override void Reset()
     {

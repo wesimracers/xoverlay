@@ -125,9 +125,9 @@ public sealed class RaceState
         {
             ref readonly var sample = ref frame.Cars[car];
             _before[car] = _now[car];
-            // A car that blinks for a second, a place that is no real one, and a new place without a new time (iRacing's clock
-            // stalls for a step) are passed over, or the line gets lost.
-            if (sample.InWorld && !sample.HeldAtLine && sample.SeenAt != _now[car].At) _now[car] = (sample.LapFraction, sample.SeenAt);
+            // A new place without a new time (iRacing's clock stalls for a step) waits for the next one, or the line gets lost.
+            if (!sample.InWorld) _now[car] = (float.NaN, double.NaN);
+            else if (sample.SeenAt != _now[car].At) _now[car] = (sample.LapFraction, sample.SeenAt);
         }
         Session.Update();
         if (Session.Settling) return;
@@ -242,7 +242,7 @@ public sealed class RaceState
 
     /// <summary>
     /// Did this car pass this place of the lap since it was last seen, and when (session time)? Everything that is timed
-    /// uses this, so that laps, sectors, curves and stops fit together. False when it was not seen for two seconds or was moved.
+    /// uses this, so that laps, sectors, curves and stops fit together. False when data was missing or the car was moved.
     /// </summary>
     public bool Passed(int car, float place, out double at)
     {

@@ -1,143 +1,112 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Security.Authentication;
 
 namespace Wsr.Core.Net;
 
-/// <summary>The web through .NET's own classes, for tests and tools on any system. The app does not use it: WinHTTP makes it 2.6 MB smaller. Both pass the same tests.</summary>
+/// <summary>The web through .NET's own classes, for tests and tools on any system. The app does not use it: WinHTTP makes it 2.6 MB smaller.</summary>
 public sealed class DotNetWeb : IWeb, IDisposable
 {
-    private readonly HttpClient _client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate }) { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly HttpClient _client = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan };
 
     public async Task<WebAnswer> SendAsync(WebCall call, CancellationToken stop)
     {
-        using var request = new HttpRequestMessage(new HttpMethod(call.Method), WebRules.Address(call.Address));
+        using var request = new HttpRequestMessage(new HttpMethod(call.Method), call.Address);
         if (call.Body.Length > 0)
         {
             request.Content = new ReadOnlyMemoryContent(call.Body);
             request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(call.ContentType);
         }
-        WebRules.Check(call.Headers);
         foreach (var header in call.Headers) request.Headers.TryAddWithoutValidation(header.Name, header.Value);
-        return await Within(call.Patience, WebFaultKind.NoConnection, async limit =>
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        patience.CancelAfter(call.Patience);
+        try
         {
-            var answer = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit).ConfigureAwait(false);
+            var answer = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, patience.Token).ConfigureAwait(false);
             var headers = answer.Headers.Concat(answer.Content.Headers).Select(header => new WebHeader(header.Key, string.Join(", ", header.Value))).ToList();
-            return new WebAnswer((int)answer.StatusCode, headers, new Body(answer, await answer.Content.ReadAsStreamAsync(limit).ConfigureAwait(false), call.Patience));
-        }, stop).ConfigureAwait(false);
-    }
-
-    public TimeSpan LivePatience { get; init; } = LiveSocket.Patience;
-
-    public Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop) => LiveSocket.OpenAsync(() => OpenLiveAsync(address, headers, stop));
-
-    private async Task<ILiveSocket> OpenLiveAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop)
-    {
-        WebRules.Check(headers);
-        var target = WebRules.Address(address);
-        var socket = new ClientWebSocket();
-        foreach (var header in headers) socket.Options.SetRequestHeader(header.Name, header.Value);
-        socket.Options.CollectHttpResponseDetails = true;
-        try
-        {
-            return await Within(LivePatience, WebFaultKind.NoConnection, async limit =>
-            {
-                await socket.ConnectAsync(target, limit).ConfigureAwait(false);
-                return new Live(socket);
-            }, stop).ConfigureAwait(false);
-        }
-        catch (Exception error)
-        {
-            var status = (int)socket.HttpStatusCode;
-            socket.Dispose();
-            if (error is WebFault { Kind: WebFaultKind.NoConnection } && status is > 0 and not 101) throw new WebFault(WebFaultKind.Refused, $"The live connection was refused (status {status}).", status, error);
-            throw;
-        }
-    }
-
-    /// <summary>Turns .NET's exceptions into ours, and too long a silence into a timeout.</summary>
-    private static async Task<T> Within<T>(TimeSpan patience, WebFaultKind lost, Func<CancellationToken, Task<T>> work, CancellationToken stop)
-    {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
-        limit.CancelAfter(patience);
-        try
-        {
-            return await work(limit.Token).ConfigureAwait(false);
+            return new WebAnswer((int)answer.StatusCode, headers, await answer.Content.ReadAsStreamAsync(stop).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             throw new WebFault(WebFaultKind.Timeout, "No answer in time.");
         }
-        catch (Exception error) when (error is HttpRequestException or IOException or WebSocketException)
+        catch (HttpRequestException error)
         {
-            throw new WebFault(IsUntrusted(error) ? WebFaultKind.Certificate : lost, error.Message, inner: error);
+            throw new WebFault(error.InnerException is AuthenticationException ? WebFaultKind.Certificate : WebFaultKind.NoConnection, error.Message, inner: error);
         }
     }
 
-    private static bool IsUntrusted(Exception? error) => error is AuthenticationException || (error is not null && IsUntrusted(error.InnerException));
+    public async Task<ILiveSocket> ConnectAsync(string address, IReadOnlyList<WebHeader> headers, CancellationToken stop)
+    {
+        var socket = new ClientWebSocket();
+        foreach (var header in headers) socket.Options.SetRequestHeader(header.Name, header.Value);
+        socket.Options.CollectHttpResponseDetails = true;
+        try
+        {
+            await socket.ConnectAsync(new Uri(address), stop).ConfigureAwait(false);
+            return new Live(socket);
+        }
+        catch (WebSocketException error)
+        {
+            var status = (int)socket.HttpStatusCode;
+            socket.Dispose();
+            throw new WebFault(status is > 0 and not 101 ? WebFaultKind.Refused : WebFaultKind.NoConnection, error.Message, status, error);
+        }
+    }
 
     public void Dispose() => _client.Dispose();
 
-    private sealed class Body(HttpResponseMessage answer, Stream inner, TimeSpan patience) : Stream
+    private sealed class Live(ClientWebSocket socket) : ILiveSocket
     {
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        private readonly SemaphoreSlim _sending = new(1);
+        private byte[] _buffer = new byte[16384];
 
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            await Within(patience, WebFaultKind.Closed, limit => inner.ReadAsync(buffer, limit).AsTask(), cancellationToken).ConfigureAwait(false);
+        public int CloseCode => (int?)socket.CloseStatus ?? 0;
+        public string CloseReason => socket.CloseStatusDescription ?? "";
 
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
-        public override void Flush() { }
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
+        public async ValueTask SendAsync(ReadOnlyMemory<byte> data, bool binary, CancellationToken stop)
         {
-            answer.Dispose();
-            base.Dispose(disposing);
-        }
-    }
-
-    private sealed class Live(ClientWebSocket socket) : LiveSocket
-    {
-        private readonly byte[] _buffer = new byte[16384];
-
-        protected override Task SendNowAsync(ReadOnlyMemory<byte> data, bool binary) =>
-            OrClosed(async () =>
-            {
-                await socket.SendAsync(data, binary ? WebSocketMessageType.Binary : WebSocketMessageType.Text, true, default).ConfigureAwait(false);
-                return 0;
-            });
-
-        protected override Task<LivePiece> NextPieceAsync() =>
-            OrClosed(async () =>
-            {
-                var part = await socket.ReceiveAsync(_buffer.AsMemory(), default).ConfigureAwait(false);
-                if (part.MessageType != WebSocketMessageType.Close) return new LivePiece(part.MessageType == WebSocketMessageType.Binary ? LiveMessageKind.Binary : LiveMessageKind.Text, _buffer.AsMemory(0, part.Count), part.EndOfMessage);
-                (CloseCode, CloseReason) = ((int?)socket.CloseStatus ?? 0, socket.CloseStatusDescription ?? "");
-                return new LivePiece(LiveMessageKind.Closed, default, Last: true);
-            });
-
-        protected override Task CloseNowAsync() => socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", default);
-
-        protected override void HangUp() => socket.Dispose();
-
-        private static async Task<T> OrClosed<T>(Func<Task<T>> work)
-        {
+            await _sending.WaitAsync(stop).ConfigureAwait(false);
             try
             {
-                return await work().ConfigureAwait(false);
+                await socket.SendAsync(data, binary ? WebSocketMessageType.Binary : WebSocketMessageType.Text, true, stop).ConfigureAwait(false);
             }
-            catch (Exception error) when (error is WebSocketException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
+            catch (WebSocketException error)
             {
-                throw new WebFault(WebFaultKind.Closed, "The connection is closed.", inner: error);
+                throw new WebFault(WebFaultKind.Closed, error.Message, inner: error);
             }
+            finally
+            {
+                _sending.Release();
+            }
+        }
+
+        public async ValueTask<LiveMessage> ReceiveAsync(CancellationToken stop)
+        {
+            var length = 0;
+            while (true)
+            {
+                if (length == _buffer.Length) Array.Resize(ref _buffer, _buffer.Length * 2);
+                ValueWebSocketReceiveResult part;
+                try
+                {
+                    part = await socket.ReceiveAsync(_buffer.AsMemory(length), stop).ConfigureAwait(false);
+                }
+                catch (WebSocketException)
+                {
+                    return new LiveMessage(LiveMessageKind.Closed, default);
+                }
+                if (part.MessageType == WebSocketMessageType.Close) return new LiveMessage(LiveMessageKind.Closed, default);
+                length += part.Count;
+                if (part.EndOfMessage) return new LiveMessage(part.MessageType == WebSocketMessageType.Binary ? LiveMessageKind.Binary : LiveMessageKind.Text, _buffer.AsMemory(0, length));
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            socket.Dispose();
+            _sending.Dispose();
+            return default;
         }
     }
 }
