@@ -334,12 +334,9 @@ public sealed class LapBook : RaceModule
     }
 
     /// <summary>LMU and rFactor 2 say it for every car, a moment late. In iRacing whoever crosses the line after the winner has. Who was first while nobody looked is only worked out: there the others know better.</summary>
-    private bool HasFinished(in Watch watch, in CarSample sample)
-    {
-        if (sample.Outcome == CarOutcome.Finished) return true;
-        var (session, last) = (Race.Session, watch.Done);
-        return Frame.Sim == Sim.IRacing ? last.EndedAt >= session.WonAt || (session.WonLaps > 0 && sample.LapsCompleted >= session.WonLaps) : last.EndedAt >= session.WonAt && (last.Marks & LapMarks.Incomplete) == 0;
-    }
+    private bool HasFinished(in Watch watch, in CarSample sample) => sample.Outcome == CarOutcome.Finished
+        || (watch.Done.EndedAt >= Race.Session.WonAt && (Frame.Sim == Sim.IRacing || (watch.Done.Marks & LapMarks.Incomplete) == 0))
+        || (Race.Session.WonLaps > 0 && sample.LapsCompleted >= Race.Session.WonLaps);
 
     /// <summary>Adds the lap that waits for its time, when everything about it is known.</summary>
     private void Book(int car, CarLaps laps, ref Watch watch, in CarSample sample)
