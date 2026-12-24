@@ -6,15 +6,18 @@ public enum Direction : sbyte { Unknown = 0, HigherIsMore = 1, HigherIsLess = -1
 /// <summary>Average ride height on track in millimetres at which the car works best.</summary>
 public sealed record RideHeightTarget(float Front, float Rear, string Note);
 
-/// <summary>What must change together with one more step of rear wing to keep the balance: one of the two.</summary>
-public sealed record WingRule(float FrontHeightPerStep, float RearHeightPerStep, float MostDownforceWing);
+/// <summary>What must change together with one step of rear wing to keep the balance: one of the two. Up and down differ on some cars (LMP2: front -3.0 mm for +1, but +2.0 mm for -1).</summary>
+public sealed record WingRule(float FrontPerStepUp, float RearPerStepUp, float FrontPerStepDown, float RearPerStepDown, float MostDownforceWing);
+
+/// <summary>Direction of the balance when the number goes up, by phase: a differential can do the opposite on entry and exit.</summary>
+public readonly record struct BalanceEffect(Direction Entry, Direction Middle, Direction Exit);
 
 /// <summary>One adjustable thing on one car.</summary>
 /// <param name="Id">Our own stable name: "rear-wing", "front-bar", "traction-control".</param>
-/// <param name="MoreOversteer">Direction of the balance when the number goes up.</param>
+/// <param name="MoreOversteer">HigherIsMore = more oversteer in that phase.</param>
 /// <param name="Step">Smallest step, NaN when unknown.</param>
 /// <param name="Off">The number that switches it off, NaN when it cannot be switched off.</param>
-public sealed record SettingFacts(string Id, string Name, Direction Amount, Direction MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect);
+public sealed record SettingFacts(string Id, string Name, Direction Amount, BalanceEffect MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect);
 
 /// <summary>
 /// Facts about one car, in our own words, from the official manuals. Never the manual's text. Order of trust when they

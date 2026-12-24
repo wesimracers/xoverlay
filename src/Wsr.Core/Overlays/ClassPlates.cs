@@ -44,7 +44,12 @@ public static class ClassPlates
         return new ClassPlate(code, color, color.ReadableInk, notches);
     }
 
-    private static (string Code, int Plate) Look(string className, string carName)
+    /// <summary>Asked for every row of every picture, so each pair of names is searched once.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string ClassName, string CarName), (string Code, int Plate)> Seen = new();
+
+    private static (string Code, int Plate) Look(string className, string carName) => Seen.GetOrAdd((className, carName), static names => Search(names.ClassName, names.CarName));
+
+    private static (string Code, int Plate) Search(string className, string carName)
     {
         foreach (var text in (ReadOnlySpan<string>)[className, carName])
             foreach (var (code, plate, words) in Known)

@@ -168,6 +168,11 @@ public sealed class EngineerPage : Page
         changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
             engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
         if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0.5f, 4, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
+        foreach (var kind in engineer.SilentKinds.ToArray())
+        {
+            var words = string.Concat(kind.Select(letter => letter == '-' ? " " : char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : $"{letter}")).Trim();
+            if (ui.Row($"Silent about {words}", "You switched it off while driving.", 110, out var place) && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Talk again")) changed |= engineer.SilentKinds.Remove(kind);
+        }
         var volume = (int)MathF.Round(engineer.Volume * 100);
         if (ui.Slider("Volume", ref volume, 0, 100, "%"))
         {
@@ -182,7 +187,7 @@ public sealed class EngineerPage : Page
     private static string WaitInWords(float delay) => delay switch
     {
         <= 0.7f => "A short call then finds its place within about 12 seconds.",
-        <= 1.2f => "A short call waits about 22 seconds for its place, a long one 45. With 0.5 s it is little more than half.",
+        <= 1.2f => "A short call waits about 22 seconds for its place, a long one 45.",
         _ => "The longer the wait, the fewer calls fit before you brake again.",
     };
 
@@ -207,7 +212,7 @@ public sealed class EngineerPage : Page
     {
         using var card = ui.Card("What the AI service gets to know");
         return ui.Toggle("Names of drivers", ref engineer.SendNames,
-            "iRacing does not want names of its members passed on without their consent. Whether that covers this is not clear. Car numbers are the safe choice, and the engineer works just as well.");
+            "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
     }
 
     // ---- money ----

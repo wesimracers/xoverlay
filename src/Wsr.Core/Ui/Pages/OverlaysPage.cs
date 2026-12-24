@@ -223,7 +223,7 @@ public sealed class OverlaysPage : Page
         var touch = ui.Interact(ui.Id("picture"), place);
         var x = ui.Pointer.X - place.X;
         int edge = -1, under = -1;
-        for (var i = 0; touch.Hover && i < columns.Count; i++)
+        for (var i = 0; touch.Hover && i < columns.Length; i++)
         {
             if (Math.Abs(x - columns[i].X - columns[i].Width) <= ui.Px(5)) edge = i;
             if (x >= columns[i].X && x < columns[i].X + columns[i].Width) under = i;
@@ -238,7 +238,7 @@ public sealed class OverlaysPage : Page
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
         if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
         if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key) Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
-        for (var i = 0; i < columns.Count; i++)
+        for (var i = 0; i < columns.Length; i++)
         {
             var chosen = columns[i].Spec.Id == _column;
             if (chosen || i == under) ui.List.Stroke(new Box(place.X + columns[i].X - ui.Px(3), place.Y, columns[i].Width + ui.Px(6), place.Height), chosen ? UiTheme.Accent : UiTheme.Soft, ui.Px(chosen ? 2 : 1), ui.Px(3));
@@ -260,21 +260,21 @@ public sealed class OverlaysPage : Page
         drag.Moves |= Math.Abs(x - drag.From) > ui.Px(6);
         if (!drag.Moves) return;
         var to = 0;
-        while (to < columns.Count && x > columns[to].X + (columns[to].Width / 2)) to++;
-        var line = to < columns.Count ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
+        while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
+        var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
         ui.List.Fill(new Box(place.X + line - ui.Px(1), place.Y - ui.Px(4), ui.Px(3), place.Height + ui.Px(8)), UiTheme.Accent, ui.Px(1));
-        if (ui.Happened.Kind == UiEventKind.Up) it.MoveColumn(drag.Column, to < columns.Count ? columns[to].Spec.Id : "");
+        if (ui.Happened.Kind == UiEventKind.Up) it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
     }
 
     /// <summary>Arrow keys choose the column beside the present one, with Alt they move it.</summary>
-    private void Walk(Edited it, IReadOnlyList<ColumnPlace> columns, int step, bool move)
+    private void Walk(Edited it, ReadOnlySpan<ColumnPlace> columns, int step, bool move)
     {
         var at = 0;
-        while (at < columns.Count && columns[at].Spec.Id != _column) at++;
-        var to = at == columns.Count ? 0 : at + step;
-        if (to < 0 || to >= columns.Count) return;
-        if (!move || at == columns.Count) _column = columns[to].Spec.Id;
-        else it.MoveColumn(_column, step < 0 ? columns[to].Spec.Id : to + 1 < columns.Count ? columns[to + 1].Spec.Id : "");
+        while (at < columns.Length && columns[at].Spec.Id != _column) at++;
+        var to = at == columns.Length ? 0 : at + step;
+        if (to < 0 || to >= columns.Length) return;
+        if (!move || at == columns.Length) _column = columns[to].Spec.Id;
+        else it.MoveColumn(_column, step < 0 ? columns[to].Spec.Id : to + 1 < columns.Length ? columns[to + 1].Spec.Id : "");
     }
 
     /// <summary>One line below the picture: the chosen column with its heading and width, or what the pointer is on.</summary>
@@ -321,7 +321,11 @@ public sealed class OverlaysPage : Page
             // In the order of the design: a tick must not jump away when the driver moves its column.
             var column = columns.First(known => known.Spec.Id == it.Spec.Columns[i].Id);
             var on = column.On;
-            if (!ui.TickAt(new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(12), height), NameOf(column.Spec), ref on)) continue;
+            var cell = new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * height), (grid.Width / across) - ui.Px(12), height);
+            var name = NameOf(column.Spec);
+            // The whole name stands below the picture as soon as the column is chosen.
+            if (ui.Body.Measure(name) > cell.Width - ui.Px(28) && name.IndexOf(" (", StringComparison.Ordinal) is > 0 and var extra) name = name[..extra];
+            if (!ui.TickAt(cell, name, ref on)) continue;
             _column = on ? column.Spec.Id : "";
             it.ChangeColumn(column.Spec.Id, chosen => chosen.On = on);
         }

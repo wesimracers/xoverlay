@@ -58,7 +58,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public CommandBus Bus { get; }
     public AppSettings Settings => _store.Master;
     public AppStatus Status { get; private set; } = AppStatus.Empty;
-    public IReadOnlyList<Overlay> Overlays => _parts.AllOverlays;
+    /// <summary>The window's own objects, for names, sizes and previews. Those on the screen belong to the race thread.</summary>
+    public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
 
     public void Save(bool sameStep = false)
@@ -124,6 +125,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             if (!settings.Placed) Placement.PlaceNew(Overlays[i].Spec.Id, settings, screen, i);
         }
         _store.Commit();
+        _store.ForgetSteps();
     }
 
     /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
@@ -199,13 +201,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
         if (_arranging && loop.Moving) Arrange(false, "");
         _usage.Measure();
+        _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
         foreach (var service in _parts.Services)
         {
+            service.Check();
             var state = service.State;
-            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Name) ? service.Name : ""));
+            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
@@ -304,6 +308,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             }
         }
         _parts.Loop.Dispose();
+        _parts.Worker.Dispose();
         _store.Flush();
         _tray.Dispose();
         User32.DestroyWindow(_window);

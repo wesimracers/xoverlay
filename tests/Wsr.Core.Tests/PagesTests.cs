@@ -19,7 +19,7 @@ public sealed class PagesTests
     // A few laps of a small field are enough here and ready at once.
     static PagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
 
-    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new GeneralPage()];
+    private static Page[] Pages() => [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage()];
 
     private static StandInApp App(Action<StandInApp>? prepare = null)
     {
@@ -42,7 +42,7 @@ public sealed class PagesTests
     public static TheoryData<string, int, int, float> AllPages()
     {
         var data = new TheoryData<string, int, int, float>();
-        foreach (var page in new[] { "Home", "Overlays", "Look", "Race", "Engineer", "General", "First start" })
+        foreach (var page in new[] { "Home", "Overlays", "Look", "Race", "Engineer", "Quiet", "General", "First start" })
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (2000, 1200, 2f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -91,6 +91,16 @@ public sealed class PagesTests
         stage.Send(default);
         Assert.True(stage.Shows("iRacing is connected") && stage.Shows("Earlier: The wheel was gone (21:14)."));
         Assert.True(stage.Click("Overlays").Shows("Who is near you on the road: fight or let go?"));
+    }
+
+    [Fact]
+    public void Home_says_so_when_a_button_has_hidden_everything()
+    {
+        var app = App(app => app.Status = new AppStatus { Connected = true, Game = "iRacing", Hidden = true });
+        var stage = Open("Home", app);
+        Assert.True(stage.Shows("All overlays are hidden"));
+        stage.Click("Show all overlays");
+        Assert.Equal(CommandKind.ToggleAllOverlays, Assert.Single(app.Commands).Kind);
     }
 
     // ---- overlays ----
@@ -316,6 +326,16 @@ public sealed class PagesTests
     }
 
     [Fact]
+    public void What_was_switched_off_while_driving_can_talk_again()
+    {
+        var app = App(app => app.Settings.Engineer.SilentKinds = ["GapBehind"]);
+        var stage = Open("Engineer", app).ScrollTo("Talk again", 700, 500);
+        Assert.True(stage.Shows("Silent about gap behind"));
+        stage.Click("Talk again");
+        Assert.Empty(app.Settings.Engineer.SilentKinds);
+    }
+
+    [Fact]
     public void An_engineer_that_is_off_asks_nothing()
     {
         var stage = Open("Engineer", App(app => app.Settings.Engineer.On = false));
@@ -406,6 +426,7 @@ public sealed class PagesTests
             Assert.True(stage.Shows("There is no overlay.json and no config.json in this folder."));
             File.WriteAllText(Path.Combine(folder, "overlay.json"), "{}");
             Assert.True(stage.Click("I used Overlay Manager or InputForge").Shows("Bring your old setup along"));
+            Assert.True(stage.Click("Bring them along").Shows("Nothing could be brought along"));
         }
         finally
         {

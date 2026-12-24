@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Guard;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -9,7 +10,7 @@ using Wsr.Core.Util;
 namespace Wsr.Tests;
 
 /// <summary>The app for pages without Windows, game or internet. A test fills in what the page shall see.</summary>
-internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore
+internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEngineerDesk, IPlanSignIn, ISecretStore, IQuietList
 {
     private readonly SettingsStore _store = new(Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"));
 
@@ -55,6 +56,8 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public string Note { get; set; } = "";
     public void Begin() => Note = "Waiting for your browser.";
     public void SignOut() => SignedIn = false;
+
+    public IReadOnlyList<Interruption> Interruptions { get; set; } = [];
 
     public Dictionary<string, string> Secrets { get; } = [];
     public bool Has(string name) => Secrets.ContainsKey(name);

@@ -13,6 +13,7 @@ public readonly record struct ColumnPlace(ColumnSpec Spec, string Header, int X,
 /// </summary>
 public sealed class OverlayStyle
 {
+    private readonly ColumnPlace[] _columns;
     private readonly Dictionary<string, bool> _switches = [];
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
@@ -41,7 +42,7 @@ public sealed class OverlayStyle
         HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
         DigitWidth = Value.Measure("0");
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        Columns = PlaceColumns(settings.ColumnsInOrder(spec));
+        _columns = [.. PlaceColumns(settings.ColumnsInOrder(spec))];
     }
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>
@@ -64,9 +65,9 @@ public sealed class OverlayStyle
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
     public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
     /// <summary>Visible columns from left to right.</summary>
-    public IReadOnlyList<ColumnPlace> Columns { get; }
+    public ReadOnlySpan<ColumnPlace> Columns => _columns;
     /// <summary>Width of all columns with the borders.</summary>
-    public int TableWidth => Columns.Count == 0 ? 0 : Columns[^1].X + Columns[^1].Width + (2 * Unit);
+    public int TableWidth => Columns.Length == 0 ? 0 : Columns[^1].X + Columns[^1].Width + (2 * Unit);
     /// <summary>Space for the class bar at the left edge.</summary>
     public int BarWidth => Unit;
 

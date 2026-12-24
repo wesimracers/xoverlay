@@ -13,6 +13,8 @@ public sealed record CornerPass
     public float Lost { get; init; }
     public float EntrySpeed { get; init; }
     public float ApexSpeed { get; init; }
+    /// <summary>Gear at the slowest point.</summary>
+    public sbyte Gear { get; init; } = sbyte.MinValue;
     public float ExitSpeed { get; init; }
     /// <summary>Metres before the corner entry where braking began.</summary>
     public float BrakePoint { get; init; }
@@ -44,6 +46,17 @@ public readonly record struct Slide(double Clock, int Lap, float Fraction, int C
 /// <summary>A corner over many passes: what is normal for this driver, and what is worth talking about.</summary>
 public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, float BestTime, float Spread, float TypicalLoss, float BrakePointSpread, int Slides, float Balance);
 
+/// <summary>Is the car hurt? Free laps before and after the last contact compared: top speed, and the steering needed to go straight.</summary>
+/// <param name="SinceLap">Lap of the contact, -1 when there was none: then everything is unknown.</param>
+/// <param name="Laps">Free laps since then.</param>
+/// <param name="TopSpeedLoss">m/s; less than about 0.6 counts as none.</param>
+/// <param name="Pull">Degrees of steering wheel that are needed to go straight, compared with before.</param>
+/// <param name="SecondsPerLap">What the lost speed costs, NaN when it cannot be told.</param>
+public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLoss, float Pull, float SecondsPerLap, Trust Trust)
+{
+    public static readonly CarCheck Unknown = new(-1, 0, float.NaN, float.NaN, float.NaN, Trust.Unknown);
+}
+
 /// <summary>One whole lap in a few numbers.</summary>
 public sealed record LapDriving(int Lap, float Time, float FullThrottle, float Braking, float Coasting, float Balance, float SlideSeconds, int Slides, float FrontOverSlip, float KerbSeconds, float AbsSeconds, float TractionControlSeconds, float FuelUsed);
 
@@ -55,14 +68,25 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 {
     /// <summary>Angles can be trusted for this car.</summary>
     public bool Calibrated { get; private set; }
+    /// <summary>Slip angle of the rear and front axle now, degrees, positive = normal cornering. NaN until calibrated.</summary>
+    public float RearSlip { get; private set; } = float.NaN;
+    public float FrontSlip { get; private set; } = float.NaN;
+    public bool OnKerb { get; private set; }
+    /// <summary>The floor touches the ground now.</summary>
+    public bool Bottoming { get; private set; }
     public LapDriving? LastLap { get; private set; }
     public LapDriving? BestLap { get; private set; }
-    /// <summary>Corner passes of the last finished lap in driving order.</summary>
+    /// <summary>Corner passes of the last finished lap in driving order. The last corner ends half way down the next straight, so they come some seconds after the line: LapAnalysed is raised then.</summary>
     public IReadOnlyList<CornerPass> LastPasses { get; private set; } = [];
     /// <summary>Every corner of the track seen over the session.</summary>
     public IReadOnlyList<CornerSummary> Corners { get; private set; } = [];
     /// <summary>Slides of the session, oldest first, at most the last 200.</summary>
     public IReadOnlyList<Slide> Slides { get; private set; } = [];
+
+    public CarCheck Health { get; private set; } = CarCheck.Unknown;
+
+    /// <summary>Front slip angle in degrees at which this car grips best in this speed range, learned on this kind of tyre. Unknown until the force has been seen to fall behind the peak.</summary>
+    public Reading BestFrontSlip(CornerSpeed speed) => Reading.Unknown;
 
     /// <summary>Balance over the session for one speed range, degrees; positive = understeer.</summary>
     public Reading Balance(CornerSpeed speed) => Reading.Unknown;
@@ -72,6 +96,10 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// of both. Length 20, empty when unknown.
     /// </summary>
     public IReadOnlyList<float> LossBySection(int againstCar = -1) => [];
+
+    public override void Reset()
+    {
+    }
 
     public override void Update()
     {

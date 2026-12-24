@@ -1,6 +1,9 @@
 namespace Wsr.Core.Settings;
 
-/// <summary>Protection against anything that could interrupt a race. Works only while a game runs.</summary>
+/// <summary>
+/// Keeps other programs quiet while a game is in front: ordinary windows and the keyboard, nothing else. Questions of
+/// Windows about security and administrator rights are never suppressed, see <see cref="Guard.QuietRules"/>.
+/// </summary>
 public sealed class ShieldSettings
 {
     public bool On = true;
@@ -13,10 +16,6 @@ public sealed class ShieldSettings
     public bool ReturnFocus = true;
     /// <summary>Windows setting that stops programs from taking the foreground.</summary>
     public bool LockFocus = true;
-    public bool MuteNotifications = true;
-    public bool BlockFirewallPrompts = true;
-    /// <summary>No administrator questions while racing. Some programs cannot start during that time.</summary>
-    public bool BlockAdminPrompts = true;
     /// <summary>Nobody may come to the front: the list below is kept but ignored.</summary>
     public bool BlockAll;
     /// <summary>Programs that may come to the front.</summary>
@@ -33,8 +32,6 @@ public sealed class AllowedApp
     public string Name = "";
     public string Process = "";
     public string Path = "";
-    /// <summary>For apps from the Microsoft Store.</summary>
-    public string StoreId = "";
 }
 
 /// <summary>The chat is on when at least one platform is on.</summary>
@@ -62,6 +59,8 @@ public sealed class StreamSettings
     public OutputSettings Page = new() { Overlays = { ["standings"] = new() { On = true }, ["relative"] = new() { On = true } } };
     /// <summary>Overlays on a phone or tablet in the same network, with a secret code. It can only look, never send commands.</summary>
     public OutputSettings Phone = new() { Overlays = { ["standings"] = new() { On = true }, ["fuel"] = new() { On = true }, ["strategy"] = new() { On = true } } };
+    /// <summary>A page for an old phone on the door: "Racing, free at about 21:48". No names, no race data.</summary>
+    public bool Door;
     public int Port = 8765;
     /// <summary>Fuel, stops and strategy reach viewers only after they are done.</summary>
     public bool HideStrategy = true;

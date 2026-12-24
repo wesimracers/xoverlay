@@ -40,11 +40,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private long _framesSeen;
     private double _worstStep;
 
-    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, OverlayHost overlays)
+    public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays)
     {
         _readers = readers;
         _overlays = overlays;
-        _race = new RaceState(knowledge);
+        _race = new RaceState(knowledge, worker);
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
@@ -101,6 +101,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _worstStep = Math.Max(_worstStep, Clock - started);
             if (started >= _nextStatus) Publish(started);
         }
+        Try("keeping what was learned", _race.End);
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -135,17 +136,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         }
     }
 
-    private static bool Runs(IGameReader reader)
-    {
-        if (reader.ProcessNames.Count == 0) return true;
-        foreach (var name in reader.ProcessNames)
-        {
-            var found = Process.GetProcessesByName(name);
-            foreach (var process in found) process.Dispose();
-            if (found.Length > 0) return true;
-        }
-        return false;
-    }
+    private static bool Runs(IGameReader reader) => reader.ProcessNames.Count == 0 || Programs.Runs(reader.ProcessNames);
 
     private void Step()
     {
@@ -165,6 +156,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 _reader.Close();
                 _reader = null;
                 _race.GoSilent();
+                _race.Keep();
                 return;
         }
         frame.Clock = Clock;

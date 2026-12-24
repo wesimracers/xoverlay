@@ -44,10 +44,10 @@ public sealed class GeneralPage : Page
         using (ui.Card())
             changed |= ui.Toggle("Start with Windows", ref settings.General.StartWithWindows, "It sleeps beside the Windows clock until a game runs.");
         DrawSharing(ui, app);
-        using (ui.Card("Limits", "Above a limit the overlays update less often. The game always comes first."))
+        using (ui.Card("Limits", "The game always comes first."))
         {
-            changed |= ui.Choice("Processor", ref settings.Limits.MaxCpuPercent, With(Processor, settings.Limits.MaxCpuPercent, "0.# \\%"), $"Now {app.Status.CpuPercent:F1} %.");
-            changed |= ui.Choice("Memory", ref settings.Limits.MaxMemoryMb, With(Memory, settings.Limits.MaxMemoryMb, "0 MB"), app.Status.MemoryMb > 0 ? $"Now {app.Status.MemoryMb:F0} MB." : "");
+            changed |= ui.Choice("Processor", ref settings.Limits.MaxCpuPercent, With(Processor, settings.Limits.MaxCpuPercent, "0.# \\%"), $"Now {app.Status.CpuPercent:F1} %. Above the limit the overlays update less often.");
+            changed |= ui.Choice("Memory", ref settings.Limits.MaxMemoryMb, With(Memory, settings.Limits.MaxMemoryMb, "0 MB"), $"{(app.Status.MemoryMb > 0 ? $"Now {app.Status.MemoryMb:F0} MB. " : "")}Above the limit the app gives back what it can spare.");
         }
         using (ui.Card("Recording"))
         {

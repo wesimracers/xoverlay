@@ -23,7 +23,8 @@ public sealed partial class Ui
     private int _popup, _popupAsked;
     private Box _popupBox;
     private Action? _popupDraw;
-    private bool _inPopup, _focusMoved, _keyboard;
+    private bool _inPopup, _inToast, _focusMoved, _keyboard;
+    private Box _toastBox;
 
     public Ui(FontSet fonts, IUiHost host, float scale)
     {
@@ -147,7 +148,7 @@ public sealed partial class Ui
     {
         var visible = box.Intersect(List.Clip);
         var covered = _popup != 0 && !_inPopup;
-        var hover = !covered && visible.Contains(_mouseX, _mouseY) && (_active == 0 || _active == id);
+        var hover = !covered && (_inToast || !_toastBox.Contains(_mouseX, _mouseY)) && visible.Contains(_mouseX, _mouseY) && (_active == 0 || _active == id);
         var started = false;
         var clicked = false;
         if (focusable) _focusOrder.Add((id, box));
@@ -416,26 +417,27 @@ public sealed partial class Ui
 
     private void DrawToast()
     {
+        _toastBox = default;
+        if (Host.Clock > _toastUntil) _toast = "";
         if (_toast.Length == 0) return;
-        if (Host.Clock > _toastUntil)
-        {
-            _toast = "";
-            return;
-        }
         WakeIn(_toastUntil - Host.Clock + 0.05);
         var pad = Px(16);
         var textWidth = (int)MathF.Ceiling(Body.Measure(_toast));
         var buttonWidth = _toastButton.Length == 0 ? 0 : (int)MathF.Ceiling(BodyBold.Measure(_toastButton)) + pad;
         var width = textWidth + buttonWidth + (2 * pad);
         var box = new Box((List.Width - width) / 2, List.Height - Px(72), width, Px(44));
+        _toastBox = box;
         List.Fill(box, UiTheme.Strong, Px(6));
         List.Text(new Box(box.X + pad, box.Y, textWidth + 1, box.Height), _toast, Body, UiTheme.OnAccent);
         if (buttonWidth == 0) return;
         var button = new Box(box.Right - buttonWidth - (pad / 2), box.Y, buttonWidth, box.Height);
         List.Text(button, _toastButton, BodyBold, Rgba.Rgb(0x0B7A69), TextAlign.Center);
-        if (!Interact(Id("toast"), button).Clicked) return;
+        _inToast = true;
+        var clicked = Interact(Id("toast"), button).Clicked;
+        _inToast = false;
+        if (!clicked) return;
         _toastAction?.Invoke();
-        _toast = "";
+        (_toast, _toastBox) = ("", default);
         Again = true;
     }
 }

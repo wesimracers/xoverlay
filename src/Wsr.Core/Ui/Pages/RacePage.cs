@@ -4,7 +4,7 @@ using Wsr.Core.Settings;
 
 namespace Wsr.Core.Ui.Pages;
 
-/// <summary>The driver's own choices for fuel, shift point and the closing alert.</summary>
+/// <summary>The driver's own choices for fuel, shift point, the closing alert and what is read from the game.</summary>
 public sealed class RacePage : Page
 {
     public override string Title => "Race";
@@ -17,6 +17,8 @@ public sealed class RacePage : Page
         var changed = DrawFuel(ui, race, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
         changed |= DrawShiftPoint(ui, app, race);
         changed |= DrawClosing(ui, race);
+        using (ui.Card("Le Mans Ultimate"))
+            changed |= ui.Toggle("Read its rain forecast and pit times", ref race.LmuLocalPage, "From the page the game itself offers on this PC. At most twice per session and only in the garage, never while you drive.");
         if (changed) app.Save(ui.SameStep);
     }
 

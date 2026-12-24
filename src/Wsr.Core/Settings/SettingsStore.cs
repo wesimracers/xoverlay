@@ -64,6 +64,9 @@ public sealed class SettingsStore
         Publish(last.Value);
     }
 
+    /// <summary>What happened so far cannot be undone, for example placing the overlays at the first start.</summary>
+    public void ForgetSteps() => _undo.Clear();
+
     /// <summary>Replaces everything, for example after an import. Can be undone.</summary>
     public void Replace(AppSettings settings)
     {

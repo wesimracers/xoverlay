@@ -81,7 +81,8 @@ public sealed class HomePage : Page
     private static Rgba ColorOf(Health health) => health switch
     {
         Health.Good => UiTheme.Good,
-        Health.Attention or Health.Waiting => UiTheme.Warn,
+        Health.Waiting => UiTheme.Soft,
+        Health.Attention => UiTheme.Warn,
         Health.Broken => UiTheme.Bad,
         _ => UiTheme.Off,
     };

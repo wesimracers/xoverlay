@@ -194,7 +194,7 @@ public sealed class RelativeOverlay : Overlay
     private static int ClassRank(RaceState race, int classId)
     {
         var classes = race.Standings.Classes;
-        for (var i = 0; i < classes.Count; i++)
+        for (var i = 0; i < classes.Length; i++)
             if (classes[i].ClassId == classId) return i + 1;
         return 1;
     }

@@ -253,15 +253,30 @@ public sealed class DirtyRegion
         }
         var old = before.Commands;
         var now = after.Commands;
-        var shared = Math.Min(old.Length, now.Length);
-        for (var i = 0; i < shared; i++)
+        int i = 0, j = 0;
+        while (i < old.Length || j < now.Length)
         {
-            if (old[i].Hash == now[i].Hash) continue;
-            Add(old[i].Box.Intersect(old[i].Clip));
-            Add(now[i].Box.Intersect(now[i].Clip));
+            if (i < old.Length && j < now.Length && old[i].Hash == now[j].Hash)
+            {
+                i++;
+                j++;
+                continue;
+            }
+            var (gone, added) = NextCommon(old[i..], now[j..]);
+            for (var end = i + gone; i < end; i++) Add(old[i].Box.Intersect(old[i].Clip));
+            for (var end = j + added; j < end; j++) Add(now[j].Box.Intersect(now[j].Clip));
         }
-        for (var i = shared; i < old.Length; i++) Add(old[i].Box.Intersect(old[i].Clip));
-        for (var i = shared; i < now.Length; i++) Add(now[i].Box.Intersect(now[i].Clip));
+    }
+
+    /// <summary>How many commands each list must skip until both go on with the same one, so that one extra marker does not repaint everything after it.</summary>
+    private static (int Gone, int Added) NextCommon(ReadOnlySpan<DrawCommand> old, ReadOnlySpan<DrawCommand> now)
+    {
+        for (var ahead = 1; ahead <= 24; ahead++)
+        {
+            if (!now.IsEmpty && ahead < old.Length && old[ahead].Hash == now[0].Hash) return (ahead, 0);
+            if (!old.IsEmpty && ahead < now.Length && now[ahead].Hash == old[0].Hash) return (0, ahead);
+        }
+        return (Math.Min(1, old.Length), Math.Min(1, now.Length));
     }
 
     private void JoinClosest()

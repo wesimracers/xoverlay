@@ -20,6 +20,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private readonly Shell _shell;
     private readonly IAppModel _app;
     private readonly FontSet _fonts;
+    /// <summary>For names in scripts the built-in font does not have. The window's own: a font source belongs to one thread.</summary>
     private readonly GdiFontSource _systemFonts = new();
     private readonly Ui _ui;
     private readonly DirtyRegion _dirty = new();
@@ -30,7 +31,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private MainWindow(Shell shell, IAppModel app)
     {
         (_shell, _app) = (shell, app);
-        // The preview of the overlays shows the font the driver has chosen; names may need letters that ours does not have.
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
         Register();
         var screen = Screens.Primary(Screens.All());
@@ -112,6 +112,12 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         finally
         {
             _drawing = false;
+        }
+        if (!ReferenceEquals(picture, _picture))
+        {
+            // The window got another size while the page waited in a file dialog.
+            Draw(default);
+            return;
         }
         _dirty.Compare(_shown, _now);
         Painter.Paint(picture.Surface, _now, _fonts, _dirty.Boxes);

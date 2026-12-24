@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Guard;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -31,14 +32,14 @@ internal static class PageSheet
         return 0;
     }
 
-    private static readonly AppStatus Calm = new() { CpuPercent = 0.04f, MemoryMb = 18, Parts = [new("Buttons", Health.Waiting, "Wait for a game.", "Buttons"), new("Engineer", Health.Good, "Ready.", "Engineer"), new("Protection", Health.Off, "Off", "")] };
+    private static readonly AppStatus Calm = new() { CpuPercent = 0.04f, MemoryMb = 18, Parts = [new("Buttons", Health.Waiting, "Wait for a game.", "Buttons"), new("Engineer", Health.Good, "Ready.", "Engineer"), new("Quiet while racing", Health.Waiting, "Waiting for a game", "Quiet")] };
 
     private static readonly AppStatus Racing = new()
     {
         Game = "iRacing", Connected = true, Track = "Watkins Glen International", Session = "Race", Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, CpuPercent = 0.21f, MemoryMb = 38,
         Parts =
         [
-            new("Engineer", Health.Good, "Ready. $0.12 this session.", "Engineer"), new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons"), new("Protection", Health.Good, "On. Caught nothing so far.", ""),
+            new("Engineer", Health.Good, "Ready. $0.12 this session.", "Engineer"), new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons"), new("Quiet while racing", Health.Good, "On. Nothing has disturbed you so far.", "Quiet"),
             new("Race chat", Health.Attention, "The sign-in at Twitch ends tomorrow. Sign in again after the race.", "Chat"), new("Stream page", Health.Off, "Off", ""),
         ],
     };
@@ -64,6 +65,10 @@ internal static class PageSheet
         ("engineer-cost", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1).ScrollTo("What it costs", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("What it costs").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -480))),
         ("race-more", at => Open(at, "Race").Click("More").ScrollTo("Exact values", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Exact values")),
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
+        ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
+        [
+            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "", "", "", InterruptionResult.SecurityQuestion, 1),
+        ])),
         ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
         ("first-people", at => First(at)),
         ("first-import", at => First(at).Click("Next")),
@@ -102,9 +107,10 @@ internal static class PageSheet
         for (var i = 0; i < app.Overlays.Count; i++) Placement.PlaceNew(app.Overlays[i].Spec.Id, app.Settings.EditOverlay(app.Overlays[i].Spec), app.Screens[0].Area, i);
         app.Settings.General.FirstRunDone = true;
         app.Settings.Race.RedlineByCar["porsche992rgt3"] = 9100;
+        app.Settings.Engineer.SilentKinds = ["GapBehind"];
         prepare?.Invoke(app);
         app.Save();
-        return new Stage(app, [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new GeneralPage()], at.Width, at.Height, at.Scale).Open(page);
+        return new Stage(app, [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new QuietPage(), new GeneralPage()], at.Width, at.Height, at.Scale).Open(page);
     }
 
 }

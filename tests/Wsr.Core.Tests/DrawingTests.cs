@@ -63,4 +63,27 @@ public sealed class DrawingTests
         list.Fill(new Box(100, 0, 80, 20), new Rgba(0xFF000000 | (uint)string.GetHashCode(time, StringComparison.Ordinal)));
         return list;
     }
+
+    [Fact]
+    public void One_more_word_in_a_table_repaints_only_itself()
+    {
+        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        var font = fonts.Get(BuiltInFonts.Family, 500, 14);
+        DisplayList Table(bool marked)
+        {
+            var list = new DisplayList();
+            list.Begin(400, 500, Rgba.Black);
+            for (var row = 0; row < 25; row++)
+            {
+                if (row == 1 && marked) list.Text(new Box(0, 20, 20, 20), "!", font, Rgba.White);
+                for (var column = 1; column < 10; column++) list.Text(new Box(column * 40, row * 20, 40, 20), $"{row}{column}", font, Rgba.White);
+            }
+            return list;
+        }
+        var changed = new DirtyRegion();
+        changed.Compare(Table(false), Table(true));
+        Assert.InRange(changed.Area, 1, 400);
+        changed.Compare(Table(true), Table(false));
+        Assert.InRange(changed.Area, 1, 400);
+    }
 }
