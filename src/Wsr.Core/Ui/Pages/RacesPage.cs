@@ -170,7 +170,7 @@ public sealed class RacesPage : Page
             Text(ui, line with { Y = line.Y + ui.Px(20), Height = ui.Px(28) }, ref valuesAt, share, value, ui.Heading, UiTheme.Strong);
         }
         if (session.Marks.Count > 0)
-            ui.Paragraph($"You marked {Many(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(mark.Corner > 0 ? $" in turn {mark.Corner}" : "")}"))}.");
+            ui.Paragraph($"You marked {Many(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $" ({place})" : "")}"))}.");
     }
 
     // ---- people ----

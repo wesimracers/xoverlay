@@ -15,10 +15,9 @@ public enum SessionEnd : byte { Left, Finished, Retired, Disqualified }
 public sealed record Person(long DriverId, string Name, string Team, string Number, string Class, int Place, IReadOnlyList<int> NearAt);
 
 /// <summary>A moment the driver marked with a button, to be asked about later.</summary>
-/// <param name="Corner">0 = on a straight or unknown.</param>
 /// <param name="Before">What happened to the driver in the half minute before, as <see cref="RaceEventKind"/> calls it.</param>
 /// <param name="Clip">Name of the recording that holds these seconds.</param>
-public sealed record MarkedMoment(double SessionTime, int Lap, float Fraction, int Corner, IReadOnlyList<string> Before, string Clip);
+public sealed record MarkedMoment(double SessionTime, int Lap, Place Place, IReadOnlyList<string> Before, string Clip);
 
 /// <summary>
 /// What is worth keeping about one session. Small and readable, one file each. Unknown numbers are NaN (null in the file), places and counts 0 or -1.

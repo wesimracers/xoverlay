@@ -632,6 +632,16 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
     }
 
+    /// <summary>What we count as our fifth corner is often called turn 7 by everybody else.</summary>
+    [Theory]
+    [InlineData(PlaceKind.Turn, 7, "", "turn 7")]
+    [InlineData(PlaceKind.StraightAfterTurn, 7, "", "after turn 7")]
+    [InlineData(PlaceKind.Turn, 0, "Les Combes", "Les Combes")]
+    [InlineData(PlaceKind.Turn, 0, "", null)]
+    [InlineData(PlaceKind.Share, 0, "", null)]
+    public void A_corner_has_a_number_only_when_it_is_the_official_one(PlaceKind kind, int turn, string name, string? words) =>
+        Assert.Equal(words, SessionNumbers.WordsFor(new Place(kind, turn, name, 0.4f)));
+
     [Fact]
     public void Ten_laps_are_too_few_for_a_summary_and_a_switch_turns_them_off()
     {

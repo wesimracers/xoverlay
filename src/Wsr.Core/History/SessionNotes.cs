@@ -135,7 +135,7 @@ internal sealed class SessionNotes
         var number = 0L;
         while (race.Events.TryNext(ref number, out var happened))
             if (happened.Clock > race.Now - MarkSeconds && (happened.Car == _me || happened.Car < 0) && happened.Kind is not (RaceEventKind.DriverMark or RaceEventKind.LapAnalysed)) before.Add(happened.Kind.ToString());
-        _marks.Add(new MarkedMoment(race.Frame.SessionTime, mine.Lap, mine.LapFraction, race.Track.CornerAt(mine.LapFraction)?.Number ?? 0, before, clip));
+        _marks.Add(new MarkedMoment(race.Frame.SessionTime, mine.Lap, race.Track.PlaceAt(mine.LapFraction), before, clip));
     }
 
     /// <summary>The entry for the list. Call it while the race state still belongs to this session.</summary>

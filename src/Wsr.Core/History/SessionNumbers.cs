@@ -14,6 +14,9 @@ internal sealed record StintNumbers(int FromLap, int ToLap, char Tyre, int PaceL
 /// <summary>A car of the driver's class, by its number: names have no place here. Stops and LaneSeconds are -1 and NaN when we did not see them all.</summary>
 internal sealed record RivalNumbers(string Number, string Car, int Place, int Laps, float BestLap, float TypicalLap, int Stops, float LaneSeconds);
 
+/// <summary>Something with its place on the lap: the fraction, and what people call it when that is certain.</summary>
+internal readonly record struct Placed<T>(T What, float Fraction, string? Place);
+
 /// <summary>
 /// One session in numbers, for the summary that the engineer writes later and for people who like numbers: one file per
 /// session of more than ten laps in summaries / track / car. The unit is part of every name; what is unknown is left out.
@@ -35,18 +38,30 @@ internal sealed record SessionNumbers
     public required float LostInTraffic { get; init; }
     public required IReadOnlyList<float> LostBySection { get; init; }
     public required LapDriving? BestLapDriving { get; init; }
-    public required IReadOnlyList<CornerSummary> Corners { get; init; }
+    public required IReadOnlyList<Placed<CornerSummary>> Corners { get; init; }
     public required IReadOnlyList<Slide> Slides { get; init; }
-    public required IReadOnlyList<IncidentRecord> Incidents { get; init; }
-    public required IReadOnlyList<HotSpot> HotSpots { get; init; }
+    public required IReadOnlyList<Placed<IncidentRecord>> Incidents { get; init; }
+    public required IReadOnlyList<Placed<HotSpot>> HotSpots { get; init; }
 
     /// <summary>Copies everything out of the race state: on the race thread, before the session is forgotten. Then the frame belongs to the next one already, where another car index can be ours.</summary>
     public static SessionNumbers Of(RaceState race, int me, SessionRecord session) => new()
     {
         Session = session, Info = race.Info, Laps = race.Laps[me].All.ToArray(), Stops = race.Pits[me].Stops.ToArray(), Rivals = RivalsOf(race, me),
         Typical = race.Pace[me].Typical, Possible = race.Pace[me].Potential, Spread = race.Pace[me].Noise, ClassBest = race.Laps.ClassBest(race.Info.Driver(me)?.ClassId ?? -1), Ideal = race.Sectors.Ideal(me),
-        FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Me == me ? race.Driving.LossBySection() : [], BestLapDriving = race.Driving.BestLap, Corners = race.Driving.Corners, Slides = race.Driving.Slides,
-        Incidents = race.Incidents.Session, HotSpots = race.Incidents.HotSpots,
+        FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Me == me ? race.Driving.LossBySection() : [], BestLapDriving = race.Driving.BestLap,
+        Corners = WithPlaces(race, race.Driving.Corners, corner => race.Track.Corners.FirstOrDefault(known => known.Number == corner.Corner)?.Apex ?? float.NaN), Slides = [.. race.Driving.Slides],
+        Incidents = WithPlaces(race, race.Incidents.Session, incident => incident.Fraction), HotSpots = WithPlaces(race, race.Incidents.HotSpots, spot => spot.Fraction),
+    };
+
+    private static List<Placed<T>> WithPlaces<T>(RaceState race, IReadOnlyList<T> all, Func<T, float> where) =>
+        [.. all.Select(one => (One: one, Fraction: where(one))).Select(one => new Placed<T>(one.One, one.Fraction, WordsFor(race.Track.PlaceAt(one.Fraction))))];
+
+    /// <summary>"turn 5", "after turn 5" or a name. Null when only the fraction is certain: our own count of the corners is not the official one.</summary>
+    internal static string? WordsFor(Place place) => (place.Kind, place.Name is { Length: > 0 } name ? name : place.Turn > 0 ? $"turn {place.Turn}" : "") switch
+    {
+        (PlaceKind.Turn, { Length: > 0 } turn) => turn,
+        (PlaceKind.StraightAfterTurn, { Length: > 0 } turn) => $"after {turn}",
+        _ => null,
     };
 
     public static List<StintNumbers> StintsOf(ReadOnlySpan<LapRecord> laps)
@@ -225,9 +240,10 @@ internal sealed record SessionNumbers
             }
             json.WriteEndArray();
         }
-        List(json, "corners", Corners, corner =>
+        List(json, "corners", Corners, placed =>
         {
-            json.WriteNumber("corner", corner.Corner);
+            var corner = placed.What;
+            Where(json, placed.Fraction, placed.Place);
             json.WriteNumber("passes", corner.Passes);
             Known(json, "typicalSeconds", corner.TypicalTime);
             Known(json, "bestSeconds", corner.BestTime);
@@ -253,11 +269,11 @@ internal sealed record SessionNumbers
 
     private void WriteIncidents(Utf8JsonWriter json)
     {
-        List(json, "incidents", Incidents, incident =>
+        List(json, "incidents", Incidents, placed =>
         {
+            var incident = placed.What;
             json.WriteNumber("lap", incident.Lap);
-            Known(json, "fraction", incident.Fraction);
-            Known(json, "corner", incident.Corner);
+            Where(json, placed.Fraction, placed.Place);
             if (incident.CloseCall) json.WriteBoolean("onlyACloseCall", true);
             if (incident.Points >= 0) json.WriteNumber("points", incident.Points);
             if (incident.Cause != IncidentCause.Unknown) json.WriteString("gameSays", incident.Cause.ToString());
@@ -266,20 +282,20 @@ internal sealed record SessionNumbers
             Known(json, "secondsToCarBehind", incident.GapBehind);
             if (incident.Chain.Count > 0) json.WriteString("before", string.Join(", ", incident.Chain));
         });
-        List(json, "placesWithRepeatedTrouble", HotSpots, spot =>
+        List(json, "placesWithRepeatedTrouble", HotSpots, placed =>
         {
-            Known(json, "corner", spot.Corner);
-            Known(json, "fraction", spot.Fraction);
+            var spot = placed.What;
+            Where(json, placed.Fraction, placed.Place);
             json.WriteNumber("times", spot.Count);
             json.WriteNumber("sessions", spot.Sessions);
             Known(json, "chanceThatItIsLuck", spot.ByChance);
+            json.WriteBoolean("proven", spot.ByChance <= 0.05f);
             if (spot.Condition != Condition.None) json.WriteString("moreOftenWhen", spot.Condition.ToString());
         });
         List(json, "momentsMarkedByTheDriver", Session.Marks, mark =>
         {
             json.WriteNumber("lap", mark.Lap);
-            Known(json, "fraction", mark.Fraction);
-            Known(json, "corner", mark.Corner);
+            Where(json, mark.Place.Fraction, WordsFor(mark.Place));
             if (mark.Before.Count > 0) json.WriteString("before", string.Join(", ", mark.Before));
         });
     }
@@ -308,6 +324,12 @@ internal sealed record SessionNumbers
     private static void Known(Utf8JsonWriter json, string name, int value)
     {
         if (value > 0) json.WriteNumber(name, value);
+    }
+
+    private static void Where(Utf8JsonWriter json, float fraction, string? place)
+    {
+        Known(json, "fraction", fraction);
+        if (place is not null) json.WriteString("place", place);
     }
 
     private static void Tyre(Utf8JsonWriter json, string name, char tyre)
