@@ -82,13 +82,8 @@ public sealed class DayOneEveningTests : IDisposable
             Go(8, both: true);
             Compare();
         }
-        var log = new List<string>();
-        while (game.Race.Time < 1090)
-        {
-            Go(4, both: true);
-            log.Add($"{game.Race.Time:F0}: {app.Race.Frame.Cars[2].Outcome} fin {app.Race.Laps[2].Finished} game {app.Race.Frame.Cars[2].LapsCompleted} at {app.Race.Frame.Cars[2].LapFraction:F2} known {app.Race.Laps[2].All.Length} lane {app.Race.Pits[2].InLane} stops {app.Race.Pits[2].Stops.Length} world {app.Race.Frame.Cars[2].InWorld} phase {app.Race.Session.Phase} race {app.Race.Session.IsRace} live {app.Race.Live} time {app.Race.Frame.SessionTime:F0}");
-        }
-        if (log.Count > 0) throw new InvalidOperationException(string.Join(" ; ", log));
+        Go(1300 - game.Race.Time, both: true);
+        Compare();
         app.Dispose();
 
         AppRun Open() => new(Path.Combine(_folder, "app"), game, time: new WallClock(game));

@@ -70,6 +70,13 @@ public sealed record CardStep(string Text, string From, string To, bool? Done);
 public sealed record EngineerCard(string Text, string Speaker, bool Listening, bool Thinking, string Proposal, IReadOnlyList<CardStep> Steps, IReadOnlyList<string> Proof, double Clock)
 {
     public static readonly EngineerCard Empty = new("", "", false, false, "", [], [], double.NegativeInfinity);
+
+    /// <summary>Of the list, or of the passage to read. Empty = the list is something to do.</summary>
+    public string Title { get; init; } = "";
+    /// <summary>What the buttons for tests mean while he waits for an answer, by their names on the page Buttons.</summary>
+    public IReadOnlyList<(string Button, string Meaning)> Keys { get; init; } = [];
+    /// <summary>A passage to read in the garage, for example from the manual of the car.</summary>
+    public string Passage { get; init; } = "";
 }
 
 /// <summary>
