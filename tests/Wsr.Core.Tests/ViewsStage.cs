@@ -5,6 +5,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -16,7 +17,8 @@ internal sealed class ViewsStage
     private readonly Frame _frame = new();
     private readonly double _step;
 
-    public ViewsStage(double seconds, DemoScript? script = null, double perSecond = 4) : this(new RaceState(NoKnowledge.Instance))
+    /// <summary>What the strategist would say a test puts there itself.</summary>
+    public ViewsStage(double seconds, DemoScript? script = null, double perSecond = 4) : this(new RaceState(NoKnowledge.Instance).WithoutStrategist())
     {
         (_truth, _step) = (new RaceSimulator(script ?? Script), 1 / perSecond);
         Run(seconds);
