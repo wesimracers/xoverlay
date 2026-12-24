@@ -30,7 +30,7 @@ public sealed record Hitch(int Lap, float Rate, float Usual, float Stood, OwnWor
     public string Detail => string.Join(", ", new[]
     {
         Stood > 0 ? $"the game stood for {Stood:F2} s" : Rate > 0 && Usual > 0 ? $"{Rate:F0} fps instead of {Usual:F0}" : "the game was out of step",
-        Memory > 0 ? $"memory {Memory} % full" : "", Program.Length > 0 ? $"{Program} busy" : "", WeWereBusy ? $"this app {SmoothnessReport.Doing(Own)} for {OwnMs:F0} ms" : "",
+        Memory > 0 ? $"memory {Memory} % full" : "", Program.Length > 0 ? $"{(Program.StartsWith("The ", StringComparison.Ordinal) ? $"t{Program[1..]}" : Program)} busy" : "", WeWereBusy ? $"this app {SmoothnessReport.Doing(Own)} for {OwnMs:F0} ms" : "",
     }.Where(part => part.Length > 0));
 }
 
