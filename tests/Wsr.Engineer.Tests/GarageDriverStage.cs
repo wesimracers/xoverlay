@@ -45,12 +45,10 @@ internal sealed class GarageDriver(GarageStage stage)
     public IEnumerable<string> Calls => stage.Line.Heard.Select(heard => heard.Call.Name);
 
     /// <summary>Until the test is over, or as long as he has.</summary>
-    /// <param name="until">Somebody else wants to go on from here.</param>
-    public GarageDriver Evening(double minutes, Func<bool>? until = null)
+    public GarageDriver Evening(double minutes)
     {
         for (var end = stage.Now + (minutes * 60); stage.Now < end;)
         {
-            if (until?.Invoke() == true) return this;
             if (Listen() is { } call)
             {
                 React(call);

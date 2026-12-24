@@ -62,9 +62,6 @@ internal sealed partial class Blocks
         ["bill"] = static (blocks, _, _, in subject) => blocks.BillAfterTheFlag(subject.Car),
         ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
-        [AgainstTarget] = static (blocks, _, _, in _) => blocks.WholeLap(),
-        [InCorner] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 0),
-        [InCorner + "_2"] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 1),
         ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
@@ -317,7 +314,8 @@ internal sealed partial class Blocks
     {
         Sheet.Block("fight");
         if (!IsOn || _order.PlaceOf(subject.Car) is not (> 0 and var his) || _order.PlaceOf(race.Me) is not (> 0 and var mine)) return;
-        Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).MustStopIn >= 0);
+        const float sure = 0.7f;
+        Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).StopsOwed >= sure);
         if (call == "race.yours")
         {
             Sheet.Add("place", Math.Min(his, mine), FactKind.Place);
@@ -336,7 +334,8 @@ internal sealed partial class Blocks
         var plan = race.Strategy.PlanOf(car);
         Sheet.Add("place", place, FactKind.Place);
         Identity(car, withClass: false);
-        if (plan.MustStopIn >= 0) Put("left", MathF.Max(1, MathF.Round(plan.MustStopIn)), FactKind.Laps, 0, plan.Trust);
+        if (plan.EnergyLaps >= 0) Put("left", plan.EnergyLaps, FactKind.Laps, 1);
+        else if (plan.Trust != Trust.Unknown) Put("left", plan.LapsUntilStop, FactKind.Laps, 0, Trust.Estimated);
     }
 
     private void Door(string call)

@@ -15,12 +15,16 @@ internal sealed class CrashWatch(string own, string version)
     /// <summary>What happened, until the user has read it. Null when all was well, or when nobody knows, for example after a power cut.</summary>
     public Fault? Last { get; private set; }
 
+    /// <summary>The last run did not come to its end, for whatever reason.</summary>
+    public bool FellOver { get; private set; }
+
     public void Begin()
     {
         try
         {
             Directory.CreateDirectory(own);
-            DateTimeOffset? lastStart = File.Exists(_mark) ? File.GetLastWriteTimeUtc(_mark) : null;
+            FellOver = File.Exists(_mark);
+            DateTimeOffset? lastStart = FellOver ? File.GetLastWriteTimeUtc(_mark) : null;
             File.WriteAllText(_mark, version);
             Last = Fault.Load(_file);
             // Windows' log can be slow, and nobody waits for the answer.

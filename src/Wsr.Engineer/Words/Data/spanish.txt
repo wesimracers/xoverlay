@@ -93,7 +93,7 @@ hedge = unos | unas | cerca de | creo | creo que | pienso | probablemente | quiz
   | en torno | segun mis cuentas | prevision | previsto | diria | posiblemente | probabilidad~ | opcion~ | en teoria
 aged = hace | ultima lectura | ultima medicion | medido | medida | medidos | ultima parada | en la parada | dato antiguo | lectura antigua
 
-i-am = frenas | frenaste | aceleras | aceleraste | tu | estas | vas | tienes | eres | llevas | pierdes | ganas | recortas | abres | alcanzas | vamos | estamos | tenemos | puedes | sigues | sacas | quitas | cedes | acercas | alejas | coges | atrapas | rueda | andas | te acercas | has | perdiste | ganaste | recortaste | quitaste | sacaste | descuentas
+i-am = tu | estas | vas | tienes | eres | llevas | pierdes | ganas | recortas | abres | alcanzas | vamos | estamos | tenemos | puedes | sigues | sacas | quitas | cedes | acercas | alejas | coges | atrapas | rueda | andas | te acercas | has | perdiste | ganaste | recortaste | quitaste | sacaste | descuentas
 my-verb = acercas | alcanzas | recortas | alejas | escapas | coges | atrapas | quitas | sacas | abres | ganas | pierdes | llegas | cedes | descuentas | recortaste | quitaste | sacaste | ganaste | perdiste | has
 you-object = te | ti | contigo | nos | que tu | me
 him-object = lo | le | les | él | @
@@ -102,11 +102,6 @@ me = tu | encontraste | perdiste | ganaste | subiste | bajaste | te | ti | tus |
 he = él | lo tienes
 # Verbs that show, without a name or "tú" beside them, that another car does it.
 his-verb = esta | viene | va | pierde | gana | recorta | quita | saca | abre | sigue
-the-target = referencia | objetivo
-whole-lap = en todas partes | en toda la vuelta | en la vuelta entera | en la vuelta | por toda la vuelta | a lo largo de la vuelta | en todas las curvas | en todos lados | en todos los lados | en todos los sitios | repartid~ | en general
-than = que | contra | comparado
-on-brake = =frenar | freno | frenos | frenada
-on-throttle = =acelerar | acelerador | gas
 him = él | el de delante | el de adelante | de delante | de adelante | el de detras | el de atras | de detras | de atras | coche de delante | coche de detras | auto de adelante | auto de atras | coche delante | coche detras | auto adelante | auto atras | rival~ | lider | ese coche | ese auto | este coche | este auto
   | el siguiente | siguiente | el otro | otro | siguiente coche | siguiente auto | el primero | los de delante | los de atras | el que va delante | el que viene detras | el que viene atras | el que va adelante | ellos | contrario
 feminine-place = curva | recta | s | chicane | horquilla | parabolica | bajada | subida | variante | entrada | salida | frenada | ese | rampa | remonta | caza | source | moreneta
@@ -176,8 +171,8 @@ net = contando todas las para~ | contando las para~ | con todas las para~ | virt
 
 after-stop = sales | parar ahora | #stops ahora | te deja en | te deja # | te deja | entrando ahora | caerias a | caerias al | caes a | caerias | te dejaria | sale | salir | saliendo | salimos | saldria~ | saldras | vuelves | =volver | volveria~ | si * paras | si * paro | si * entro | si * entras | si * paramos | parando ahora | despues de la parada | tras la parada | tras parar | si parases | si pararas
   | =reincorporar | si entras ahora | saldriamos | quedaria~ | salgo
-gained = =ganar | delante de la referencia | delante del objetivo | subiste | subes | has subido | =recuperar | mas #places | =remontar | sumaste
-lost = #sec de la referencia | detras de la referencia | #sec del objetivo | te dejas # | ahi te dejas | te has dejado # | dejas # | dejaste # | dejando # | se te van # | =pierder | =perder | por encontrar | por ganar | caiste | has caido | bajaste #places | bajaste a #place | has bajado #places | has bajado a #place | cuesta~ | costo | peor que | de tu mejor | por encima de tu mejor | cedes | cayendo | mas lent~ que la | mas lent~ que tu mejor
+gained = =ganar | subiste | subes | has subido | =recuperar | mas #places | =remontar | sumaste
+lost = te dejas # | ahi te dejas | te has dejado # | dejas # | dejaste # | dejando # | se te van # | =pierder | =perder | por encontrar | por ganar | caiste | has caido | bajaste #places | bajaste a #place | has bajado #places | has bajado a #place | cuesta~ | costo | peor que | de tu mejor | por encima de tu mejor | cedes | cayendo | mas lent~ que la | mas lent~ que tu mejor
   | pierdo
 cost = cuesta~ | coste | costo | =pierder | =perder | tarda | se lleva #
 change = =acercar | =descuentar | =descontar | mejoro | empeoro | cogiendo | =alcanzar | =recortar | =alejar | =abrir | =ganar | =perder | =pierder | =quitar | =bajar | =crecer | reduc~ | =aumentar | tendencia | =escapar | =sacar | =ceder | =llegar
@@ -217,7 +212,7 @@ no-claim = otra marcha | juego dejo | juego ha dejado | dejo de enviar | ha deja
 gaining = =ganar | =quitar | =recuperar | sacando | =sacar #rate
 losing = =perder | =pierder | =ceder | dejando
 faster-now = #rate * sobre ti | #rate * sobre @ | te mete # | te esta metiendo # | te viene metiendo # | mas rapido | mas rapidos | mas rapida | mas rapidas | mas ritmo | mejor ritmo | ritmo mejor | mas veloz | mas velocidad | mejor que tu | mejor que @ | ventaja de ritmo | va mejor | anda mejor | esta mejor | mas coche | mejor coche | mejor auto
-slower-now = menos velocidad | mas lento | mas lentos | mas lenta | mas lentas | menos ritmo | peor ritmo | ritmo peor
+slower-now = mas lento | mas lentos | mas lenta | mas lentas | menos ritmo | peor ritmo | ritmo peor
 me-faster = a tu favor
 him-faster = a su favor
 my-pace-up = ritmo mejora | ritmo * mejorado | ritmo mejoro | ritmo * mejorando | ritmo sube | ritmo * subiendo | vas cada vez mas rapido
@@ -375,9 +370,6 @@ hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repi
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
 hear.drink = beber | puedo beber | pueda beber | tomar agua
-hear.losing = donde estoy perdiendo | donde estoy perdiendo tiempo | donde estoy perdiendo mas tiempo | donde voy perdiendo | donde voy perdiendo tiempo | donde estamos perdiendo | donde estamos perdiendo tiempo | donde estoy lento | donde voy lento | donde voy mas lento | donde estoy mas lento | donde soy mas lento | perdiendo tiempo | pierdo tiempo | perder tiempo | perdiendo mas tiempo | pierdo mas tiempo | pierdo mas | pierdo | perdiendo | perder | tiempo perdido | haciendo mal
-hear.target = referencia | la referencia | vuelta de referencia | la vuelta de referencia | objetivo | vuelta objetivo | compara | compare | comparar | comparado | comparame | respecto a | respecto | contra
-hear.takes = toma | tomar | tomo | hace | hacer | hago | frena | frenar | freno | traza | trazar | usa | usar | marcha | que marcha | en que marcha | coge | aborda
 hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado
 hear.talk = puedes hablar de nuevo | puedes hablar otra vez | ya puedes hablar | hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla
 hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oir me | alo

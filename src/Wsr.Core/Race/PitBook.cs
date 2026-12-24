@@ -103,7 +103,7 @@ public sealed partial class PitBook : RaceModule
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
     public PitService TyresChanged => SeesCrew ? _changed : PitService.None;
 
-    internal bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
+    private bool SeesCrew => _wasDriver && (Frame.Known & KnownFacts.PitRequest) != 0;
 
     /// <summary>
     /// Lane time without standing that a quarter of the class's stops in this session have beaten: what a clean way in and out
@@ -249,7 +249,21 @@ public sealed partial class PitBook : RaceModule
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * BestPace(car, sample))) < LeastLost;
+
+    /// <summary>
+    /// Its best lap may be one that nobody saw, so the word of the game counts too. The start and a stop can have made all of its first
+    /// laps slow: then only the others of its class tell how fast it could have been.
+    /// </summary>
+    private float BestPace(int car, in CarSample sample)
+    {
+        const int oneOfThemIsClean = 4;
+        var best = float.MinNumber(Race.Laps[car].Best, sample.BestLap);
+        if (sample.LapsCompleted >= oneOfThemIsClean) return best;
+        for (var other = 0; other < Frame.CarCount; other++)
+            if (Info.Driver(other)?.ClassId == Info.Driver(car)?.ClassId) best = float.MinNumber(best, Frame.Cars[other].BestLap);
+        return best;
+    }
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;
@@ -321,7 +335,7 @@ public sealed partial class PitBook : RaceModule
             if (sample.PitStops < 0) LoseTrack(pits, ref watch);
             return;
         }
-        bool? tyres = stopped || watch.Blind ? NewTyres(car, watch, sample, stood, fuel, energy) : false;
+        bool? tyres = stopped || watch.Blind ? NewTyres(car, watch, sample, stood, energy) : false;
         var stop = new PitStop(watch.Lap, watch.EnteredAt, pits.LaneSeconds, stood, watch.Tyre, sample.Tyre, watch.Neutralised, mine && !float.IsNaN(Frame.Player.FuelLitres) ? fuel : float.NaN,
             energy, tyres == true, mine ? (float)(_stoodAt - watch.EnteredAt) : float.NaN, mine ? (float)Math.Max(0, _movedAt - _readyAt) : float.NaN);
         if (watch.Blind)
@@ -351,11 +365,10 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>
     /// The player's car shows it. For the others only another compound is proof; else four tyres take 20 s in iRacing and
-    /// 12 s in LMU, two take 10 and 4.5 s, and in LMU the time for the energy, 2.5% per second, comes on top. So does that for the fuel
-    /// in iRacing, but only of the player's car anybody knows how much went in. Null when a part of the visit was not seen and the
-    /// rest does not prove it. In practice such a car comes from the garage.
+    /// 12 s in LMU, two take 10 and 4.5 s, and in LMU the time for the energy, 2.5% per second, comes on top. Null when a part
+    /// of the visit was not seen and the rest does not prove it. In practice such a car comes from the garage.
     /// </summary>
-    private bool? NewTyres(int car, in Watch watch, in CarSample sample, float stood, float fuel, float energy)
+    private bool? NewTyres(int car, in Watch watch, in CarSample sample, float stood, float energy)
     {
         var (unsure, seen) = (watch.Blind && Race.Session.IsRace, car == Race.Me && SeesCrew);
         // What it had when it came in nobody saw either.
@@ -369,8 +382,7 @@ public sealed partial class PitBook : RaceModule
             return false;
         }
         if (sample.PenaltyCount < watch.Penalties) return false;
-        var filling = car == Race.Me && fuel > 0 && !TyresBesideFuel && float.IsFinite(FillRate) ? fuel / FillRate : 0;
-        var changed = Frame.Sim == Sim.IRacing ? stood - filling >= (filling > 0 ? 9 : 18) : float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
+        var changed = Frame.Sim == Sim.IRacing ? stood >= 18 : float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
         return changed || !unsure ? changed : null;
     }
 

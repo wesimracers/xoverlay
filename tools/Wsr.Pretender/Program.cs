@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.InteropServices;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 
@@ -10,31 +9,23 @@ namespace Wsr.Pretender;
 /// Pretends to be iRacing, Le Mans Ultimate or rFactor 2: a simulated race in the real shared memory of the game, behind a
 /// window that fills the screen like a game. For trying the finished app without a game, and for the tests on real Windows.
 /// Copied under the name of the game ("iRacingSim64DX11.exe") it is found by everything that looks for its program too.
-/// <para>Usage: iracing|lmu|rf2 [scene=busy|dry|drying|rain] [at=900] [minutes=10] [speed=1] [window=yes|no] [log=file]</para>
-/// <para>iracing coach=(a folder for documents) [leaves=(second)]: one car alone against the lap of a coach, see <see cref="PretendCoach"/></para>
+/// <para>Usage: iracing|lmu|rf2 [scene=busy|dry|drying|rain] [seed=23] [race=3600] [event=71234567] [at=900] [minutes=10] [speed=1] [window=yes|no] [log=file]</para>
 /// </summary>
-internal static partial class Program
+internal static class Program
 {
     private const double Rate = 60;
-
-    /// <summary>Windows wakes a waiting program every 16 ms if it does not ask for more. The rows of a real game come in equal steps.</summary>
-    [LibraryImport("winmm")]
-    private static partial uint timeBeginPeriod(uint milliseconds);
 
     private static int Main(string[] args)
     {
         if (args.Length == 0 || args[0] is not ("iracing" or "lmu" or "rf2")) return 2;
-        timeBeginPeriod(1);
         var sim = args[0] switch { "lmu" => Sim.LeMansUltimate, "rf2" => Sim.RFactor2, _ => Sim.IRacing };
-        var documents = Option("coach", "");
-        var script = documents.Length > 0 ? PretendCoach.Script : Option("scene", "busy") switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins, _ => DemoScript.Busy };
-        script = script with { Sim = sim };
+        var script = Option("scene", "busy") switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins, _ => DemoScript.Busy } with { Sim = sim };
+        script = script with { Seed = int.Parse(Option("seed", $"{script.Seed}"), CultureInfo.InvariantCulture), RaceSeconds = float.Parse(Option("race", "3600"), CultureInfo.InvariantCulture) };
         var log = Option("log", "") is { Length: > 0 } path ? new StreamWriter(path) { AutoFlush = true } : StreamWriter.Null;
         var speed = double.Parse(Option("speed", "1"), CultureInfo.InvariantCulture);
-        var coach = documents.Length > 0 ? new PretendCoach(documents, double.Parse(Option("leaves", "1e9"), CultureInfo.InvariantCulture), log) : null;
         var (race, frame) = (new RaceSimulator(script), new Frame());
         race.RunUntil(double.Parse(Option("at", "900"), CultureInfo.InvariantCulture), 0.25, frame, _ => { });
-        using IPretendGame game = sim == Sim.IRacing ? new PretendIRacing(race, frame, log) : new PretendEngine(sim, race, frame);
+        using IPretendGame game = sim == Sim.IRacing ? new PretendIRacing(race, frame, log, int.Parse(Option("event", "71234567"), CultureInfo.InvariantCulture)) : new PretendEngine(sim, race, frame);
         using var window = Option("window", "yes") == "yes" ? new GameWindow(args[0] switch { "lmu" => "Le Mans Ultimate", "rf2" => "rFactor 2", _ => "iRacing.com Simulator" }, game) : null;
         log.WriteLine($"ready with {race.CarCount} cars at {race.Time:F0} s");
 
@@ -47,7 +38,6 @@ internal static partial class Program
                 continue;
             }
             race.Step(speed / Rate, frame);
-            coach?.Follow(race, frame, rows / Rate);
             game.Show(race, frame, rows++);
         }
         log.WriteLine("closed");

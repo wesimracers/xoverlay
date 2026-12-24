@@ -84,7 +84,8 @@ internal sealed unsafe class InputLoop : IDisposable
 
     /// <param name="games">Program names without ".exe". Sim.None for games that this app knows only by name.</param>
     /// <param name="race">See <see cref="Follow"/>.</param>
-    public InputLoop(IInputHost host, IReadOnlyDictionary<string, Sim> games, ButtonSettings settings, Situation race)
+    /// <param name="fellOver">The app did not end in good order the last time: a key may be down that nobody holds.</param>
+    public InputLoop(IInputHost host, IReadOnlyDictionary<string, Sim> games, ButtonSettings settings, Situation race, bool fellOver = false)
     {
         const uint highResolution = 2, allRights = 0x1F0003;
         (_host, _front, _contacts) = (host, new FrontWatch(games), new ContactFilter(Act));
@@ -93,6 +94,7 @@ internal sealed unsafe class InputLoop : IDisposable
         {
             Take(settings, onlyProfile: false);
             Meet(race);
+            if (fellOver) _sender.LiftGhosts(PlansOf(settings).SelectMany(plan => plan.SentKeys));
         });
         _timer = InputApi.CreateTimer(0, 0, highResolution, allRights);
         if (_timer == 0) _timer = InputApi.CreateTimer(0, 0, 0, allRights);
@@ -410,10 +412,12 @@ internal sealed unsafe class InputLoop : IDisposable
             Choose(changed: false);
             return;
         }
-        _used = [.. (settings.On ? settings.Profiles : []).Select(profile => new ButtonPlan(settings, profile)).Append(new ButtonPlan(settings, null)).SelectMany(plan => plan.Devices)];
+        _used = [.. PlansOf(settings).SelectMany(plan => plan.Devices)];
         NameControllers();
         Choose(changed: true);
     }
+
+    private static IEnumerable<ButtonPlan> PlansOf(ButtonSettings settings) => (settings.On ? settings.Profiles : []).Select(profile => new ButtonPlan(settings, profile)).Append(new ButtonPlan(settings, null));
 
     /// <param name="changed">The settings are new, so a new plan is needed even for the same profile.</param>
     private void Choose(bool changed)
