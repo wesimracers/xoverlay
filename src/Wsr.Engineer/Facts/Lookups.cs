@@ -15,7 +15,7 @@ public static class Lookups
     public static IReadOnlyList<ToolSpec> All { get; } =
     [
         Tool("get_car", "One car now: place, gap to the driver, whose laps are quicker, lap times, stint, stops, tyres, penalties, what he will probably do. For me also tyres, damage and penalties in detail.", Text("car", Car)),
-        Tool("get_field", "The order in a class with gaps to the driver, stops and tyres of every car.", Text("class", "mine, all (the leader of every class), or a class name such as GT3"), Whole("from_place", "first place to show, 1 = the leader, 0 = around the driver"), Whole("count", "1 to 10")),
+        Tool("get_field", "The order in a class with gaps to the driver, stops and tyres of every car.", Text("class", "mine, all (the leader of every class), or a class name such as GT3"), Whole("from_place", "first place to show, 1 = the leader, 0 = around the driver"), Whole("count", "1 to 8")),
         Tool("list_laps", "Finished laps of one car, newest first, with the reason when a lap does not count, the average of the clean ones and the sector times.", Text("car", Car), Whole("count", "1 to 12")),
         Tool("list_stops", "The stops of one car so far: lap, time in the pit lane and standing, tyres. For me also fuel and where time was lost.", Text("car", Car)),
         Tool("compare_cars", "Two cars: gap now and lap by lap before, whose laps are quicker and where on the lap, and a forecast whether one catches the other.", Text("car_a", Car), Text("car_b", Car), Whole("laps", "laps to look ahead, 1 to 30, normally 10")),

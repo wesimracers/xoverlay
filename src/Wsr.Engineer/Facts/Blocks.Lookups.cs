@@ -183,7 +183,7 @@ internal sealed partial class Blocks
 
     public void Field(string name, int from, int count)
     {
-        count = Math.Clamp(count, 1, 10);
+        count = Math.Clamp(count, 1, 8);
         if (Token.Fold(name) == "all")
         {
             var next = 1;
