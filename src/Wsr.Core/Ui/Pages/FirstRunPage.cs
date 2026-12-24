@@ -243,7 +243,7 @@ public sealed class FirstRunPage : Page
         ui.PageTitle("Read your old telemetry?", $"{old.Files} {(old.Files == 1 ? "file" : "files")} of {old.Games} from before today. Everything stays on this PC.");
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
-        if (ui.AnswerAt(row with { Width = width }, "Yes, read it", "Before your first race the app knows then what a lap costs, the corners and the map. It is done bit by bit, only while no game runs.", Shapes.Check, _reads)) _reads = true;
+        if (ui.AnswerAt(row with { Width = width }, "Yes, read it", "Then the app knows what a lap costs, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check, _reads)) _reads = true;
         if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "No", "The app begins with nothing and learns while you drive.", Shapes.Flag, !_reads)) _reads = false;
     }
 
