@@ -253,6 +253,19 @@ public sealed class ResourcesFuelTests
     }
 
     [Fact]
+    public void While_nobody_knows_what_a_lap_takes_nothing_is_said()
+    {
+        var stage = new ResourcesStage(40) { RaceLaps = 20 }.Start();
+        stage.RunTo(0.5);
+        var fuel = FuelOf(stage);
+        Assert.Equal((true, 0), (fuel.Available, fuel.LapsKnown));
+        Assert.All([fuel.PerLap, fuel.LapsLeft, fuel.Margin, fuel.ToAdd, fuel.SaveTarget], value => Assert.True(float.IsNaN(value)));
+        Assert.False(fuel.ToAddIsFullTank);
+        stage.RunTo(1.1);
+        Assert.Equal(Math.Ceiling(((20 - stage.Distance) * 3) + stage.Race.Settings.FuelReserve - stage.Fuel), fuel.ToAdd);
+    }
+
+    [Fact]
     public void Never_more_than_fits_and_it_says_that_one_more_stop_is_needed()
     {
         var stage = new ResourcesStage(80) { RaceLaps = 80 }.Start();

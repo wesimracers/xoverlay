@@ -12,7 +12,8 @@ namespace Wsr.Lab;
 /// </summary>
 internal static class FuelReport
 {
-    private readonly record struct Claim(double Distance, float Level, float LapsLeft, int LapsKnown);
+    /// <param name="Used">Litres used until this moment.</param>
+    private readonly record struct Claim(double Distance, float Level, float LapsLeft, int LapsKnown, float ToAdd, bool IsFullTank, float Used);
 
     public static int Run(string[] paths, double from)
     {
@@ -29,7 +30,7 @@ internal static class FuelReport
     {
         var race = new RaceState(knowledge);
         var (claims, stops, tyres, said) = (new List<Claim>(), new List<string>(), new TyreWatch(), new WeatherWatch());
-        var (track, next, wasIn) = ("", 0.0, false);
+        var (track, next, wasIn, level, used) = ("", 0.0, false, float.NaN, 0f);
         foreach (var path in paths)
         {
             foreach (var (frame, info) in new OldRecording(path).Read())
@@ -46,14 +47,17 @@ internal static class FuelReport
                 var isIn = race.Pits[race.Me].InLane;
                 if (isIn && !wasIn) stops.Add($"  into the pits on lap {frame.PlayerCar.Lap} with {race.Fuel.Level:F1} L: add {race.Fuel.ToAdd:F0} L{(race.Fuel.ToAddIsFullTank ? " (full, and one more stop)" : "")} for {race.Finish.LapsTotalSafe} laps");
                 wasIn = isIn;
-                if (frame.SessionTime < next || !frame.PlayerCar.InWorld || !race.Fuel.Available) continue;
+                if (!frame.PlayerCar.InWorld || !race.Fuel.Available || race.Laps[race.Me].Finished) continue;
+                if (race.Fuel.Level < level) used += level - race.Fuel.Level;
+                level = race.Fuel.Level;
+                if (frame.SessionTime < next) continue;
                 next = frame.SessionTime + 2;
-                claims.Add(new Claim(frame.PlayerCar.RaceDistance, race.Fuel.Level, race.Fuel.LapsLeft, race.Fuel.LapsKnown));
+                claims.Add(new Claim(frame.PlayerCar.RaceDistance, level, race.Fuel.LapsLeft, race.Fuel.LapsKnown, race.Fuel.ToAdd, race.Fuel.ToAddIsFullTank, used));
             }
         }
         PrintFuel(race, claims);
         foreach (var stop in stops) Console.WriteLine(stop);
-        if (race.Laps[race.Me].Finished) Console.WriteLine($"  at the flag after {race.Laps[race.Me].All.Length} laps: {race.Laps[race.Me].All[^1].FuelLeft:F1} L left");
+        if (race.Laps[race.Me].Finished) PrintRefill(race, claims, used);
         tyres.Print(race);
         said.Print();
         race.End();
@@ -90,6 +94,17 @@ internal static class FuelReport
         }
         var early = errors.Where(error => error.Estimated).Select(error => MathF.Abs(error.Error) / error.Left).Order().ToList();
         if (early.Count > 0) Console.WriteLine($"  before the first own lap: typical error {early[early.Count / 2] * 100:F1}% of what was left");
+    }
+
+    /// <summary>
+    /// What really had to be added after each moment to reach the flag with the reserve, against what the app said. It plans
+    /// for the latest flag that is still likely, so one lap too much is no fault.
+    /// </summary>
+    private static void PrintRefill(RaceState race, List<Claim> claims, float used)
+    {
+        Console.WriteLine($"  at the flag after {race.Laps[race.Me].All.Length} laps: {race.Laps[race.Me].All[^1].FuelLeft:F1} L left");
+        var over = claims.Where(claim => claim is { ToAdd: >= 0, IsFullTank: false }).Select(claim => claim.ToAdd - Math.Max(0, used - claim.Used + race.Settings.FuelReserve - claim.Level)).Order().ToList();
+        if (over.Count > 0) Console.WriteLine($"  refill for the flag against what was really needed, while one stop was enough: {over[over.Count / 2]:+0.0;-0.0} L typically, 8 of 10 moments {over[over.Count / 10]:+0.0;-0.0} to {over[over.Count * 9 / 10]:+0.0;-0.0} L, from {over[0]:+0.0;-0.0} to {over[^1]:+0.0;-0.0} L");
     }
 
     /// <summary>What we thought the tread was, at the moment the crew measured it.</summary>

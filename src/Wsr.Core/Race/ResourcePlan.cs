@@ -189,7 +189,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         var need = (toGo * _thirsty) + reserve - Level;
         var room = Capacity - (Race.Pits[_me].InLane ? Level : Math.Min(Level, reserve));
         ToAddIsFullTank = need > room - (ToAddIsFullTank ? Play : 0);
-        need = float.MinNumber(need, room);
+        if (need > room) need = room;
         if (!(need <= ToAdd && need > ToAdd - 1 - Play)) ToAdd = Math.Max(0, MathF.Ceiling(need));
 
         if (LapsLeft > LowLaps * 2) _low = false;
