@@ -382,7 +382,7 @@ public sealed class StrategyOverlay : Overlay
         if (left <= 1)
         {
             var width = Wide(style.Label, until) + (2 * style.Unit);
-            Plate(list, style, row with { X = row.Right - width, Width = width }, until, style.Label, theme.Caution, theme.Panel);
+            TableParts.Tag(list, style, row with { X = row.Right - width, Width = width }, until, theme.Caution, theme.Panel);
         }
         else list.Text(row, until, style.Value, theme.Text, TextAlign.Right);
         var x = row.X + style.DigitsToPixels(13);
@@ -468,14 +468,8 @@ public sealed class StrategyOverlay : Overlay
     private static int Letter(DisplayList list, OverlayStyle style, Box row, char letter, Rgba ink)
     {
         var size = style.Value.LineHeight;
-        Plate(list, style, row with { Width = size }, new ReadOnlySpan<char>(in letter), style.ValueBold, style.Theme.Line, ink);
+        TableParts.Plate(list, style, row with { Width = size }, new ReadOnlySpan<char>(in letter), style.Theme.Line, ink);
         return size;
-    }
-
-    private static void Plate(DisplayList list, OverlayStyle style, Box cell, ReadOnlySpan<char> text, SizedFont font, Rgba fill, Rgba ink)
-    {
-        list.Fill(cell.Inset(0, (cell.Height - style.Value.LineHeight) / 2), fill, style.Unit * 0.6f);
-        list.Text(cell, text, font, ink, TextAlign.Center);
     }
 
     /// <summary>"P8", or its number while the game has no places yet.</summary>

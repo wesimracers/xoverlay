@@ -49,6 +49,8 @@ internal sealed class WebPicture(Overlay overlay)
         try
         {
             if (context is null || Style is not { } style) return;
+            // In the garage a table grows with the field.
+            if (Garage) _size = Overlay.Measure(context, style);
             _now.Begin(_size.Width, _size.Height, style.Background);
             Overlay.Compose(context, style, _now);
         }
