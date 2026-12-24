@@ -1,0 +1,428 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+
+namespace Wsr.Core.Tests;
+
+/// <summary>What the driving analysis says about simulated laps, and about single moments made by hand, against what really happened.</summary>
+public sealed class DrivingTests
+{
+    /// <summary>The simulated cars steer 13 to 1, are 3.1 m long between the axles and have their centre 1.5 m before the rear one.</summary>
+    private const float Wheelbase = 3.1f, ToRear = 1.5f, Steering = 13 * Wheelbase;
+
+    /// <summary>One simulated car that has been measured on an earlier evening.</summary>
+    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null)
+    {
+        shelf ??= new TrackShelf();
+        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([new(ToRear, Steering, 60), new(ToRear, Steering, 60)], [], [], [], [], []), DrivingJson.Default.SlipDocument);
+        var evening = new TrackEvening(script, shelf, perSecond);
+        evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
+        return evening;
+    }
+
+    // ---- laps ----
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void The_sections_of_the_corners_add_up_to_the_lap(Sim sim)
+    {
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp) with { Sim = sim });
+        evening.RunLaps(5.2);
+        var driving = evening.Race.Driving;
+        var lap = evening.Race.Laps[0].All[^1];
+        Assert.Equal(lap.Number, driving.LastLap!.Lap);
+        Assert.Equal(Enumerable.Range(1, 11), driving.LastPasses.Select(pass => pass.Corner));
+        Assert.All(driving.LastPasses, pass => Assert.Equal(lap.Number, pass.Lap));
+        Assert.Equal(lap.Time, driving.LastPasses.Sum(pass => pass.Time), 0.06f);
+        // Every lap once, after the lap itself is complete. We came just behind the line of the first one.
+        var told = evening.Events.Where(happened => happened.Kind == RaceEventKind.LapAnalysed).ToArray();
+        Assert.Equal([2, 3, 4, 5], told.Select(happened => happened.Lap));
+        Assert.All(told, happened => Assert.True(happened.Number > evening.Events.First(other => other.Kind == RaceEventKind.LapCompleted && other.Lap == happened.Lap).Number));
+    }
+
+    [Fact]
+    public void Braking_slowest_point_and_throttle_are_where_the_car_did_it()
+    {
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp), perSecond: 30);
+        evening.RunLaps(1.9);
+        // The truth, read from the pedals of the third lap on the way to the first corner.
+        var (brakes, slowest, speed, gear, opens) = (float.NaN, 0f, float.MaxValue, (sbyte)0, float.NaN);
+        evening.RunLaps(3.2, frame =>
+        {
+            var place = frame.PlayerCar.LapFraction;
+            if (frame.PlayerCar.LapsCompleted != 2 || place > 0.1f) return;
+            if (float.IsNaN(brakes) && frame.Player.Brake > 0.05f) brakes = place;
+            if (frame.Player.Speed < speed) (speed, slowest, gear) = (frame.Player.Speed, place, frame.Player.Gear);
+            if (float.IsNaN(opens) && !float.IsNaN(brakes) && frame.Player.Throttle > 0.1f) opens = place;
+        });
+        var pass = evening.Race.Driving.LastPasses[0];
+        var entry = evening.Race.Track.Corners[0].Entry;
+        Assert.Equal((entry - brakes) * 5423, pass.BrakePoint, 3.0);
+        Assert.Equal(speed, pass.ApexSpeed, 0.01f);
+        Assert.Equal(gear, pass.Gear);
+        Assert.Equal((opens - slowest) * 5423, pass.ThrottlePoint, 3.0);
+        Assert.InRange(pass.PeakBrake, 0.9f, 1);
+        Assert.False(pass.Traffic);
+        // A corner that is taken flat out has no braking point.
+        Assert.Equal((true, 0f), (float.IsNaN(evening.Race.Driving.LastPasses[1].BrakePoint), evening.Race.Driving.LastPasses[1].PeakBrake));
+    }
+
+    [Fact]
+    public void Lost_time_is_found_in_the_corner_where_it_was_lost_and_only_there()
+    {
+        // From the fifth lap on the driver is 6% slower round the hairpin.
+        var plant = new Plant(PlantKind.SlowPlace, 460, 9999, 0, 0.47f, 0.02f, 0.06f);
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp, plant));
+        evening.RunLaps(3.2);
+        Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost) || pass.Lost < 0.03f));
+        evening.RunLaps(6.2);
+        var (passes, truth) = (evening.Race.Driving.LastPasses, evening.Truth.PerLap(0, plant).Seconds);
+        Assert.InRange(truth, 0.1f, 0.6f);
+        Assert.Equal(truth, passes[5].Lost, 0.04f);
+        Assert.All(passes.Where(pass => pass.Corner != 6), pass => Assert.InRange(pass.Lost, 0, 0.04f));
+        var summary = evening.Race.Driving.Corners[5];
+        Assert.Equal((6, truth), (summary.Corner, summary.TypicalTime - summary.BestTime), Close);
+        Assert.Equal(0, summary.Slides);
+        Assert.InRange(summary.BrakePointSpread, 0, 3);
+    }
+
+    private static readonly IEqualityComparer<(int, float)> Close = EqualityComparer<(int, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.4f);
+
+    [Fact]
+    public void A_car_ahead_and_other_weather_do_not_become_the_measure()
+    {
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp));
+        evening.RunLaps(4.2);
+        var best = evening.Race.Driving.Corners[0].BestTime;
+        // Somebody drives fifty metres ahead: whatever is quicker now is not the driver's own doing.
+        evening.Edit = frame =>
+        {
+            frame.Cars[1] = frame.Cars[0] with { LapFraction = (frame.Cars[0].LapFraction + 0.009f) % 1 };
+            frame.CarCount = 2;
+        };
+        evening.RunLaps(6.2);
+        Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(pass.Traffic));
+        Assert.Equal(best, evening.Race.Driving.Corners[0].BestTime, 0.02f);
+        evening.Edit = frame => frame.Weather.Wetness = 4;
+        evening.RunLaps(8.2);
+        Assert.All(evening.Race.Driving.LastPasses, pass => Assert.True(float.IsNaN(pass.Lost)));
+        Assert.Equal(2, evening.Race.Driving.Corners[0].Passes);
+    }
+
+    [Fact]
+    public void What_the_game_does_not_tell_stays_unknown()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
+        evening.RunLaps(3.2);
+        var (lap, pass) = (evening.Race.Driving.LastLap!, evening.Race.Driving.LastPasses[0]);
+        Assert.False(evening.Race.Driving.Calibrated);
+        Assert.All((float[])[evening.Race.Driving.RearSlip, evening.Race.Driving.FrontSlip, lap.Balance, lap.FrontOverSlip, lap.AbsSeconds, lap.TractionControlSeconds, lap.KerbSeconds, pass.BalanceMiddle, pass.AbsSeconds, pass.KerbSeconds],
+            value => Assert.True(float.IsNaN(value)));
+        Assert.Equal((Trust.Unknown, Trust.Unknown, CarCheck.Unknown), (evening.Race.Driving.Balance(CornerSpeed.Slow).Trust, evening.Race.Driving.BestFrontSlip(CornerSpeed.Fast).Trust, evening.Race.Driving.Health));
+        // The same laps in a game that tells it. The simulated car brakes with ABS at full pedal.
+        evening.Edit = frame =>
+        {
+            frame.Known |= KnownFacts.Abs | KnownFacts.TractionControl;
+            Array.Fill(frame.Player.Ground, frame.PlayerCar.LapFraction is > 0.08f and < 0.085f ? GroundKind.Kerb : GroundKind.Road);
+        };
+        evening.RunLaps(5.2);
+        (lap, pass) = (evening.Race.Driving.LastLap!, evening.Race.Driving.LastPasses[0]);
+        Assert.True(lap.AbsSeconds > 3 && pass.AbsSeconds > 0.5f);
+        Assert.Equal(0, lap.TractionControlSeconds);
+        Assert.InRange(pass.KerbSeconds, 0.3f, 1.2f);
+        Assert.Equal(pass.KerbSeconds, lap.KerbSeconds, 0.06f);
+        Assert.InRange(lap.FullThrottle, 0.4f, 0.8f);
+        Assert.InRange(lap.Braking, 0.08f, 0.25f);
+        Assert.InRange(lap.Coasting, 0, 0.02f);
+        Assert.InRange(lap.FuelUsed, 2.4f, 3);
+    }
+
+    [Fact]
+    public void The_loss_against_the_class_is_where_the_car_is_slow()
+    {
+        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 5)], Player = 2, Noise = 0, Formation = 10, Plants = [new(PlantKind.SlowPlace, 0, 9999, 2, 0.4f, 0.1f, 0.05f)] };
+        var evening = new TrackEvening(script);
+        Assert.Empty(evening.Race.Driving.LossBySection());
+        evening.RunLaps(3.2);
+        var lost = evening.Race.Driving.LossBySection();
+        Assert.Equal(20, lost.Count);
+        Assert.Equal([8, 9], lost.Index().OrderByDescending(section => section.Item).Take(2).Select(section => section.Index).Order());
+        Assert.InRange(lost[8] + lost[9], 0.3f, 1);
+        // Car 0 is the quickest: against it the driver loses everywhere.
+        Assert.True(evening.Race.Driving.LossBySection(0).Sum() > lost.Sum());
+        Assert.Empty(evening.Race.Driving.LossBySection(99));
+    }
+
+    // ---- angles ----
+
+    [Fact]
+    public void Slip_angles_and_balance_are_those_of_the_car()
+    {
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp), perSecond: 30);
+        var checkedAt = 0;
+        evening.RunLaps(2.3, frame =>
+        {
+            // In the middle of the first corner force and steering are steady.
+            if (frame.PlayerCar.LapFraction is not (> 0.076f and < 0.081f) || !evening.Race.Driving.Calibrated || evening.Race.Session.Settling) return;
+            var g = MathF.Abs(frame.Player.LatAccel) / 9.81f;
+            Assert.Equal(float.RadiansToDegrees(0.018f * g), evening.Race.Driving.RearSlip, 0.15f);
+            Assert.Equal(float.RadiansToDegrees(0.022f * g), evening.Race.Driving.FrontSlip, 0.15f);
+            checkedAt++;
+        });
+        Assert.True(checkedAt > 15);
+        evening.RunLaps(4.2);
+        // The simulated car understeers by 0.23 degrees per g, in a left turn as in a right one, and corners with about 2 g.
+        foreach (var pass in evening.Race.Driving.LastPasses.Where(pass => pass.Corner is 1 or 5)) Assert.InRange(pass.BalanceExit, 0.3f, 0.6f);
+        var balance = evening.Race.Driving.Balance(CornerSpeed.Slow);
+        Assert.Equal(Trust.Measured, balance.Trust);
+        Assert.InRange(balance.Value, 0.25f, 0.55f);
+    }
+
+    /// <summary>A slow turn as a car makes it that rolls without slip.</summary>
+    private static void Turn(DrivingCalibration calibration, ref double time, float speed, float yaw, int readings, float slip = 0, bool slipped = false)
+    {
+        for (var i = 0; i < readings; i++)
+            calibration.Take(new TraceSample { Time = time += 1 / 60.0, Speed = speed, Forward = speed, Side = (ToRear * yaw) - (slip * speed), Yaw = yaw, Steering = Steering * yaw / speed }, speed * yaw, slipped);
+        for (var i = 0; i < 30; i++) calibration.Take(new TraceSample { Time = time += 1 / 60.0, Speed = 20, Forward = 20 }, 0, false);
+    }
+
+    [Fact]
+    public void Two_slow_turns_measure_the_car_and_one_is_not_enough()
+    {
+        var calibration = new DrivingCalibration();
+        var time = 0.0;
+        Turn(calibration, ref time, 4, 0.5f, 70);
+        Assert.False(calibration.IsDone);
+        // Faster than 12 m/s, or while the car slides, the tyres slip: such turns say nothing.
+        Turn(calibration, ref time, 14, 0.25f, 200, slip: 0.05f);
+        Turn(calibration, ref time, 8, 0.4f, 200, slip: 0.3f, slipped: true);
+        Assert.False(calibration.IsDone);
+        Turn(calibration, ref time, 5, -0.4f, 60);
+        Assert.True(calibration.IsDone);
+        Assert.Equal(ToRear, calibration.Result.ToRear, 0.03f);
+        Assert.Equal(Steering, calibration.Result.Steering, 0.8f);
+        // A single wrong one among them changes nothing.
+        Turn(calibration, ref time, 9, 0.4f, 40, slip: 0.03f);
+        Assert.Equal(Steering, calibration.Result.Steering, 0.8f);
+        Assert.Equal(ToRear, calibration.Result.ToRear, 0.03f);
+    }
+
+    // ---- slides ----
+
+    private static List<(double From, double Until, float Place, float Peak, SlideCause Cause, bool Spin)> Slides(params (double Seconds, float Rear, float Steering, float Throttle, float Brake, bool Kerb)[] moments)
+    {
+        var watch = new DrivingSlides();
+        watch.Reset();
+        var normal = new int[3 * DrivingReview.SlipSteps];
+        // On normal laps the rear slips 2 degrees, now and then 3: from about 4.5 on it slides.
+        for (var speed = 0; speed < 3; speed++) (normal[(speed * DrivingReview.SlipSteps) + 8], normal[(speed * DrivingReview.SlipSteps) + 11]) = (900, 100);
+        watch.Learn(normal);
+        var (time, slides) = (0.0, new List<(double, double, float, float, SlideCause, bool)>());
+        foreach (var moment in moments)
+            for (var i = 0; i < moment.Seconds * 60; i++)
+                if (watch.Take(new TraceSample { Time = time += 1 / 60.0, Speed = 40, Throttle = moment.Throttle, Brake = moment.Brake, Marks = moment.Kerb ? TraceMarks.Kerb : 0 }, moment.Rear, moment.Steering, 0.4f, out var slide)) slides.Add(slide);
+        return slides;
+    }
+
+    [Theory]
+    [InlineData(1, 0, false, SlideCause.Power)]
+    [InlineData(0, 0.5f, false, SlideCause.Braking)]
+    [InlineData(0, 0, false, SlideCause.LiftOff)]
+    [InlineData(1, 0, true, SlideCause.Kerb)]
+    public void A_slide_is_told_with_the_reason_at_its_beginning(float throttle, float brake, bool kerb, SlideCause cause)
+    {
+        // Whatever the driver does to catch it, the reason is what he did when it began.
+        var slide = Assert.Single(Slides((1, 2, 0.5f, throttle, brake, false), (0.1, 2, 0.5f, throttle, brake, kerb), (0.3, 7, 0.1f, throttle, brake, kerb), (0.2, 5, -0.2f, 0.2f, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        Assert.Equal((cause, 7, false), (slide.Cause, slide.Peak, slide.Spin));
+        Assert.Equal(0.5, slide.Until - slide.From, 0.04);
+    }
+
+    [Fact]
+    public void A_quick_change_of_direction_a_twitch_and_a_gust_are_no_slides_but_a_spin_is_one()
+    {
+        // The hands are already in the next bend while the car still turns: rear slip is small.
+        Assert.Empty(Slides((1, 2, 0.5f, 1, 0, false), (0.7, 0.7f, -0.6f, 1, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        Assert.Empty(Slides((1, 2, 0.5f, 1, 0, false), (0.05, 6, 0.5f, 1, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        // Hard cornering up to the normal limit is no slide, steering against it at the same angle is.
+        Assert.Empty(Slides((3, 3.8f, 0.5f, 1, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        Assert.Single(Slides((1, 3.8f, 0.5f, 1, 0, false), (0.4, 3.8f, -0.1f, 1, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        Assert.True(Assert.Single(Slides((1, 2, 0.5f, 1, 0, false), (0.5, 12, -0.4f, 1, 0, false), (1.5, 45, -1, 0, 1, false), (1, 1, 0, 1, 0, false))).Spin);
+    }
+
+    [Fact]
+    public void A_slide_on_the_track_reaches_the_corner_the_lap_and_the_overlays()
+    {
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp), perSecond: 30);
+        evening.RunLaps(3.2);
+        Assert.Empty(evening.Race.Driving.Slides);
+        var busy = false;
+        evening.Edit = frame =>
+        {
+            // The rear comes round by six degrees at the exit of the hairpin.
+            if (frame.PlayerCar.LapFraction is > 0.486f and < 0.489f) frame.Player.SideSpeed += 0.1f * frame.Player.Speed;
+        };
+        evening.RunLaps(4.2, frame => busy |= frame.PlayerCar.LapFraction is > 0.487f and < 0.49f && evening.Race.Track.Load == 3);
+        var slide = Assert.Single(evening.Race.Driving.Slides);
+        Assert.Equal((4, 6, false), (slide.Lap, slide.Corner, slide.Spin));
+        Assert.Equal(0.486f, slide.Fraction, 0.001f);
+        Assert.InRange(slide.PeakAngle, 6, 9);
+        Assert.True(busy);
+        Assert.Equal((1, slide.Seconds), (evening.Race.Driving.LastLap!.Slides, evening.Race.Driving.LastLap!.SlideSeconds), Close);
+        Assert.InRange(evening.Race.Driving.LastPasses[5].SlideSeconds, 0.3f, 1);
+        Assert.Equal(1, evening.Race.Driving.Corners[5].Slides);
+        Assert.Equal(0, evening.Race.Driving.LastPasses[3].SlideSeconds);
+    }
+
+    // ---- too much wheel ----
+
+    /// <summary>Readings of a tyre that grips best at an angle, at many speeds, as a car with wings has them.</summary>
+    private static DrivingTyreCurve Tyre(float best, float farthest, float fall)
+    {
+        var (curve, random) = (new DrivingTyreCurve(), new Random(5));
+        for (var i = 0; i < 6000; i++)
+        {
+            var (speed, angle) = (31 + (15 * random.NextSingle()), farthest * MathF.Sqrt(random.NextSingle()));
+            // At high slip the car is slower: without comparing equal speeds that alone would look like a fall.
+            speed -= angle;
+            var grip = angle < best ? 1 - MathF.Pow((best - angle) / best, 2) : 1 - (fall * (angle - best));
+            curve.Note(speed, angle, grip * (12 + (0.004f * speed * speed)) * (1 + (0.06f * (random.NextSingle() - 0.5f))));
+        }
+        var known = new DrivingTyreCurve();
+        known.Add(curve);
+        return known;
+    }
+
+    [Fact]
+    public void The_best_front_angle_is_found_when_the_force_falls_behind_it()
+    {
+        Assert.Equal(4, Tyre(4, 7.5f, 0.04f).Best(CornerSpeed.Medium), 0.5f);
+        Assert.Equal(3, Tyre(3, 6, 0.06f).Best(CornerSpeed.Medium), 0.5f);
+        // No fall, or never seen beyond the best angle: nobody knows.
+        Assert.True(float.IsNaN(Tyre(4, 7.5f, 0).Best(CornerSpeed.Medium)));
+        Assert.True(float.IsNaN(Tyre(4, 4.3f, 0.04f).Best(CornerSpeed.Medium)));
+        Assert.True(float.IsNaN(Tyre(4, 7.5f, 0.04f).Best(CornerSpeed.Fast)));
+    }
+
+    // ---- damage ----
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0.3f, false)]
+    public void Lost_top_speed_is_measured_after_a_contact_and_small_differences_are_not_claimed(float lost, bool claimed)
+    {
+        // The track is known from the evening before. The simulated cars gain far more speed from an empty tank than real ones: this one hardly drinks.
+        var (shelf, thrifty) = (new TrackShelf(), DemoScript.Gtp with { FuelPerLap = 0.1f });
+        var before = new TrackEvening(TrackEvening.Alone(thrifty), shelf);
+        before.RunLaps(3.2);
+        before.Race.End();
+        var plant = new Plant(PlantKind.LostTopSpeed, 420, 9999, 0, Strength: lost);
+        var evening = new TrackEvening(TrackEvening.Alone(thrifty, plant), shelf);
+        evening.RunLaps(4);
+        Assert.Equal(CarCheck.Unknown, evening.Race.Driving.Health);
+        evening.Run(420);
+        evening.Edit = frame => frame.Report(new GameReport(GameReportKind.Contact, 0, -1));
+        evening.Run(evening.Truth.Time + 0.01);
+        evening.Edit = null;
+        var health = evening.Race.Driving.Health;
+        Assert.Equal((5, 0, Trust.Unknown), (health.SinceLap, health.Laps, health.Trust));
+        evening.RunLaps(8.2);
+        health = evening.Race.Driving.Health;
+        Assert.Equal((5, 3, Trust.Measured), (health.SinceLap, health.Laps, health.Trust));
+        Assert.Equal(lost, health.TopSpeedLoss, 0.2f);
+        Assert.Equal(claimed, health.TopSpeedLoss >= 0.6f);
+        Assert.Equal(0, health.Pull, 0.2f);
+        var truth = evening.Truth.PerLap(0, plant).Seconds;
+        if (claimed) Assert.InRange(health.SecondsPerLap / truth, 0.7f, 1.3f);
+        else Assert.Equal(0, health.SecondsPerLap);
+    }
+
+    [Fact]
+    public void Runs_behind_another_car_or_in_another_wind_do_not_count_as_damage()
+    {
+        var health = new DrivingHealth();
+        health.Reset();
+        void Lap(int number, float speed, float wind = 0, bool isFree = true, float fuel = 50) => health.Take(number, [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], fuel, 0.5f);
+        for (var lap = 1; lap <= 8; lap++) Lap(lap, 80 + (lap % 2 * 0.2f));
+        health.Contact(9);
+        for (var lap = 10; lap <= 14; lap++) Lap(lap, 78, isFree: false);
+        Assert.Equal((0, Trust.Unknown), (health.Check.Laps, health.Check.Trust));
+        for (var lap = 15; lap <= 17; lap++) Lap(lap, 78, wind: 4);
+        Assert.Equal((3, Trust.Unknown), (health.Check.Laps, health.Check.Trust));
+        for (var lap = 18; lap <= 22; lap++) Lap(lap, 78);
+        Assert.Equal((Trust.Measured, 2.1f, 1.05f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
+        // A second contact: the car was already slow, and that is not forgotten.
+        health.Contact(23);
+        for (var lap = 24; lap <= 26; lap++) Lap(lap, 77);
+        Assert.Equal((23, Trust.Measured), (health.Check.SinceLap, health.Check.Trust));
+        Assert.Equal(3.1f, health.Check.TopSpeedLoss, 0.11f);
+        // After a stop it may have been repaired: measured again.
+        health.Stopped();
+        Assert.Equal(Trust.Unknown, health.Check.Trust);
+        // With a full tank every car is slower. That is no damage.
+        for (var lap = 28; lap <= 30; lap++) Lap(lap, 79, fuel: 88);
+        Assert.Equal(Trust.Unknown, health.Check.Trust);
+        for (var lap = 40; lap <= 44; lap++) Lap(lap, 80.1f);
+        Assert.Equal((Trust.Measured, 0f, 0f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
+    }
+
+    private static readonly IEqualityComparer<(Trust, float, float)> Nearly = EqualityComparer<(Trust, float, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.11f && Math.Abs(a.Item3 - b.Item3) < 0.11f);
+
+    // ---- the race thread ----
+
+    [Fact]
+    public void On_ordinary_frames_nothing_is_allocated_and_whole_laps_are_left_to_the_background()
+    {
+        var jobs = new Queue<Action>();
+        var race = new RaceState(NoKnowledge.Instance, new Later(jobs));
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 12)], Player = 3, Formation = 10 });
+        var (ordinary, wasteful, seen, inLap) = (0, 0, 0L, 0);
+        simulator.RunUntil(420, 1 / 20.0, new Frame(), frame =>
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            race.Update(frame, simulator.Info);
+            var spent = GC.GetAllocatedBytesForCurrentThread() - before;
+            var happened = race.Events.LastNumber != seen || jobs.Count > 0;
+            seen = race.Events.LastNumber;
+            // A lap that ends somewhere is no ordinary frame, and what it started may arrive in the next one.
+            inLap = happened ? 0 : inLap + 1;
+            while (jobs.TryDequeue(out var job)) job();
+            if (inLap < 3 || simulator.Time < 120) return;
+            ordinary++;
+            if (spent > 0) wasteful++;
+        });
+        Assert.True(ordinary > 3000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
+        Assert.InRange(wasteful, 0, ordinary / 100);
+    }
+
+    private sealed class Later(Queue<Action> jobs) : Util.IWorker
+    {
+        public void Run(Action job) => jobs.Enqueue(job);
+    }
+
+    // ---- kept for next time ----
+
+    [Fact]
+    public void A_car_that_was_measured_once_is_known_next_time_on_any_track()
+    {
+        var shelf = new TrackShelf();
+        var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        var slow = 0;
+        // Leaves its box twice, round a tight turn at walking pace.
+        first.Edit = frame =>
+        {
+            if (frame.PlayerCar.LapFraction is not (> 0.2f and < 0.22f)) return;
+            slow++;
+            (frame.Player.Speed, frame.Player.ForwardSpeed, frame.Player.YawRate, frame.Player.SideSpeed, frame.Player.Steering, frame.Player.LatAccel) = (5, 5, 0.4f, ToRear * 0.4f, Steering * 0.08f, 2);
+        };
+        first.RunLaps(3.2);
+        Assert.True(slow > 60 && first.Race.Driving.Calibrated);
+        first.Race.End();
+        var other = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = new DemoTrack("Small Park", 2200, new Demo.Bend(0.2f, 60, 40), new Demo.Bend(0.45f, 90, -70), new Demo.Bend(0.75f, 60, 45)) }, shelf);
+        other.Info = other.Info with { Track = other.Info.Track with { Key = "small-park" } };
+        other.Run(12);
+        Assert.True(other.Race.Driving.Calibrated);
+        Assert.False(other.Race.Track.Ready);
+    }
+}

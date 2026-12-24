@@ -1,3 +1,5 @@
+using Wsr.Core.Model;
+
 namespace Wsr.Core.Race;
 
 public enum TrackZone : byte { Unknown, Straight, Braking, Corner, Exit, PitLane }
@@ -7,13 +9,18 @@ public enum CornerSpeed : byte { Slow, Medium, Fast }
 /// <summary>A corner found from the driver's own laps. Positions are lap fractions.</summary>
 public sealed record Corner
 {
-    /// <summary>From 1 in driving order.</summary>
+    /// <summary>From 1 in driving order. Our own count: to show or say it use <see cref="Official"/> or <see cref="TrackModel.PlaceAt"/>.</summary>
     public int Number { get; init; }
+    /// <summary>The number everybody knows it by, 0 when that is not certain. The two halves of one turn have the same.</summary>
+    public int Official { get; init; }
     /// <summary>Empty when no name is known or the driver has not given one.</summary>
     public string Name { get; init; } = "";
+    /// <summary>The driver has given it.</summary>
+    internal bool HasOwnName { get; init; }
+    /// <summary>Where the driver brakes, or lifts when he does not brake; the entry when he does neither.</summary>
     public float BrakingStart { get; init; }
     public float Entry { get; init; }
-    /// <summary>The slowest point.</summary>
+    /// <summary>The slowest point; where the driver does not slow down, the tightest.</summary>
     public float Apex { get; init; }
     /// <summary>Where the car is straight again and at full throttle.</summary>
     public float Exit { get; init; }
@@ -22,15 +29,19 @@ public sealed record Corner
     public float Turn { get; init; }
     /// <summary>Speed at the slowest point in m/s on a normal lap.</summary>
     public float ApexSpeed { get; init; }
+    /// <summary>The driver brakes or lifts for it; false = flat out.</summary>
+    public bool Slows { get; init; }
 
-    public CornerSpeed Speed => ApexSpeed < 30.5f ? CornerSpeed.Slow : ApexSpeed < 47.2f ? CornerSpeed.Medium : CornerSpeed.Fast;
+    public CornerSpeed Speed => SpeedOf(ApexSpeed);
+
+    internal static CornerSpeed SpeedOf(float metresPerSecond) => metresPerSecond < 30.5f ? CornerSpeed.Slow : metresPerSecond < 47.2f ? CornerSpeed.Medium : CornerSpeed.Fast;
 }
 
 public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
 
 /// <summary>A place on the lap without any language: each language makes its own words from it.</summary>
-/// <param name="Turn">Official turn number, 0 when the corners we found are not as many as <see cref="Model.TrackInfo.TurnCount"/>: then a number would be wrong.</param>
-/// <param name="Name">The driver's own name for it, or empty.</param>
+/// <param name="Turn">Official turn number, 0 when none is certain: then it has a name, or the place is only a share of the lap.</param>
+/// <param name="Name">The driver's own name for it. Without a number also the name everybody uses. Else empty.</param>
 public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction);
 
 /// <summary>A stretch where speech disturbs least: load 0 or 1, after a corner, ending 1.5 s before the driver brakes.</summary>
@@ -46,58 +57,150 @@ public readonly record struct TrackPoint(float X, float Y);
 
 /// <summary>
 /// The track as the driver experiences it: corners, straights and shape, learned from clean laps and kept for next time.
-/// It answers "where on the lap is this" and "is this a good moment to talk".
+/// It answers "where on the lap is this" and "is this a good moment to talk". On a track nobody has seen yet the first lap
+/// gives a draft; after two clean laps the corners are fixed, and nothing moves any more while the driver is in the car.
 /// </summary>
-public sealed class TrackModel(RaceState race) : RaceModule(race)
+public sealed partial class TrackModel(RaceState race) : RaceModule(race)
 {
-    /// <summary>Corners are known, from this session or an earlier one.</summary>
+    /// <summary>From this load on the driver is busy.</summary>
+    internal const byte BusyFrom = 2;
+    /// <summary>m/s. A slower car is not driving round the track.</summary>
+    private const float Walking = 10;
+    private readonly TrackOutline _outline = new();
+    private readonly TrackPitLane _lane = new();
+    private readonly TrackEffort _effort = new();
+    private bool _wet;
+
+    /// <summary>Corners are known, from this session or an earlier one. Until then <see cref="Corners"/> is empty or a draft from the first lap.</summary>
     public bool Ready { get; private set; }
     public IReadOnlyList<Corner> Corners { get; private set; } = [];
     /// <summary>The outline at 400 equal steps of the lap, empty until known.</summary>
-    public IReadOnlyList<TrackPoint> Outline { get; private set; } = [];
+    public IReadOnlyList<TrackPoint> Outline => _outline.Shape;
     /// <summary>Track length in metres, NaN when unknown.</summary>
     public float Length => Info.Track.LengthMetres;
 
     /// <summary>What the player is doing now.</summary>
-    public TrackZone Zone { get; private set; }
-    /// <summary>Seconds until the player brakes for the next corner at the current speed; NaN when unknown.</summary>
+    public TrackZone Zone => _effort.Zone;
+    /// <summary>Seconds until the player brakes for the next corner at the current speed, 0 where he should be braking; NaN when unknown.</summary>
     public float SecondsToBraking { get; private set; } = float.NaN;
     /// <summary>Seconds since the car was straight and at full throttle after the last corner; NaN in a corner.</summary>
-    public float SecondsSinceExit { get; private set; } = float.NaN;
+    public float SecondsSinceExit => _effort.SecondsSinceExit;
     /// <summary>
     /// 0 straight and steady, 1 flat out in a bend, 2 part throttle or turning, 3 braking, sliding or steering hard. Rises at
     /// once, falls after 0.3 s.
     /// </summary>
-    public byte Load { get; private set; }
+    public byte Load => _effort.Load;
     /// <summary>Overlays keep still.</summary>
-    public bool Busy => Load >= 2;
+    public bool Busy => Load >= BusyFrom;
+
+    /// <summary>The player's own car over the last lap and more.</summary>
+    internal TrackTrace Trace { get; } = new();
+    /// <summary>Lap fraction of the player at this very moment, also between two measurements of the game. NaN when he does not drive.</summary>
+    internal float Here { get; private set; } = float.NaN;
+    /// <summary>Goes up when the corners are not the same ones any more.</summary>
+    internal int Version { get; private set; }
+    /// <summary>A normal lap of the driver in this car and this weather, null until he has driven one.</summary>
+    internal TrackPace? Pace => RoadNow.Pace;
+    /// <summary>The hardest side force of a normal lap in m/s2.</summary>
+    internal float HardestForce => _effort.HardestForce;
 
     /// <summary>The next stretch, on this lap or the next, in which speech of this length fits. Learned from clean laps.</summary>
-    public QuietStretch NextQuiet(float seconds) => QuietStretch.Unknown;
+    public QuietStretch NextQuiet(float seconds) => LooksAhead(out var pace, out var slower, out var earlier) ? pace.NextCalm(Here, seconds, Busy, slower, earlier) : QuietStretch.Unknown;
 
     /// <summary>Lap fractions where cars leave the track for the pit lane and come back, seen from any car; NaN until then.</summary>
-    public float PitEntry { get; private set; } = float.NaN;
-    public float PitExit { get; private set; } = float.NaN;
+    public float PitEntry => _lane.Entry;
+    public float PitExit => _lane.Exit;
+
+    /// <summary>Which way the track goes here, radians clockwise from north: for wind and sun. NaN until the outline is known.</summary>
+    public float DirectionAt(float fraction) => _outline.DirectionAt(fraction);
 
     /// <summary>The corner this place belongs to (from its braking zone to its exit), or null on a straight.</summary>
-    public Corner? CornerAt(float fraction) => null;
-
-    /// <summary>The corner a time loss at this place belongs to: a slow exit costs on the following straight.</summary>
-    public Corner? CornerBefore(float fraction) => null;
-
-    /// <summary>What to call this place: a turn, the straight after it, or a share of the lap.</summary>
-    public Place PlaceAt(float fraction) => new(PlaceKind.Unknown, 0, "", fraction);
-
-    /// <summary>Gives a corner the driver's own name for it.</summary>
-    public void Rename(int cornerNumber, string name)
+    public Corner? CornerAt(float fraction)
     {
+        for (var i = 0; i < Corners.Count; i++)
+            if (TrackCorners.Ahead(Corners[i].BrakingStart, fraction) <= TrackCorners.Ahead(Corners[i].BrakingStart, Corners[i].Exit)) return Corners[i];
+        return null;
     }
 
-    public override void Reset()
+    /// <summary>The corner a time loss at this place belongs to: a slow exit costs on the following straight.</summary>
+    public Corner? CornerBefore(float fraction)
     {
+        if (CornerAt(fraction) is { } here) return here;
+        Corner? last = null;
+        for (var i = 0; i < Corners.Count; i++)
+            if (last is null || TrackCorners.Ahead(Corners[i].Exit, fraction) < TrackCorners.Ahead(last.Exit, fraction)) last = Corners[i];
+        return last;
+    }
+
+    /// <summary>What to call this place: a turn, the straight after it, or a share of the lap.</summary>
+    public Place PlaceAt(float fraction)
+    {
+        if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
+        // In a draft only a list of turns that fits is certain.
+        var corner = Ready || _isListed ? CornerBefore(fraction) : null;
+        var name = corner is null || (corner.Official > 0 && !corner.HasOwnName) ? "" : corner.Name;
+        if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
+        return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
+    }
+
+    public override void Forget(int car)
+    {
+        _lane.Forget(car);
+        _outline.Forget(car);
     }
 
     public override void Update()
     {
+        WatchField();
+        TakeLaps();
+        var player = Frame.Player;
+        if (Race.Me < 0 || !player.Driving || !Frame.PlayerCar.InWorld)
+        {
+            if (!float.IsNaN(Here)) Trace.Break();
+            _effort.Rest();
+            (Here, SecondsToBraking) = (float.NaN, float.NaN);
+            return;
+        }
+        ref readonly var me = ref Frame.PlayerCar;
+        // LMU and rFactor 2 may measure the place five times a second, the speed much more often.
+        var late = Length > 0 ? (float)Math.Clamp(Frame.SessionTime - me.SeenAt, 0, 1) * player.Speed / Length : 0;
+        Here = me.LapFraction + (late > 0 ? late : 0);
+        Here -= MathF.Floor(Here);
+        var rolls = Race.Session.Neutralised || (Race.Session.IsRace && (Race.Session.Phase != SessionPhase.Racing || Race.Laps[Race.Me].Finished));
+        _effort.Feel(player, Race.Now, me.OnPitRoad, me.OnPitRoad || rolls, Race.Driving.Sliding);
+        if (IsWet != _wet)
+        {
+            _wet = !_wet;
+            NameAndTime();
+        }
+        if (Length > 0) Record(player, me);
+        SecondsToBraking = !LooksAhead(out var pace, out var slower, out var earlier) ? float.NaN : Zone == TrackZone.Braking ? 0 : Math.Max(0, (pace.ToBraking(Here) * slower) - earlier);
+    }
+
+    /// <summary>A wet track or wet tyres. The driver brakes elsewhere then.</summary>
+    internal bool IsWet => Frame.Weather.Wetness >= 3 || (Race.Me >= 0 && TyreMark.KindOf(Frame.PlayerCar.Tyre) == TyreKind.Wet);
+
+    private void WatchField()
+    {
+        for (var car = 0; car < Frame.CarCount; car++)
+        {
+            ref readonly var sample = ref Frame.Cars[car];
+            if (!sample.InWorld || !(Length > 0)) continue;
+            _lane.Note(car, sample, Length);
+            _outline.Note(car, sample);
+        }
+        _outline.Look(Race.Now);
+    }
+
+    /// <summary>What a normal lap says about the next seconds. Not in the pit lane and not for a car that stands: there the normal lap means nothing.</summary>
+    /// <param name="slower">How much more slowly the car goes at this moment than on the normal lap at the same place.</param>
+    /// <param name="earlier">Seconds to be careful: a normal lap in the dry says little about where he brakes in the rain.</param>
+    private bool LooksAhead(out TrackPace pace, out float slower, out float earlier)
+    {
+        pace = (RoadNow.Pace ?? (_wet ? _dryRoad : _wetRoad).Pace)!;
+        (slower, earlier) = (1, RoadNow.Pace is null ? 1 : 0);
+        if (pace is null || float.IsNaN(Here) || Frame.PlayerCar.OnPitRoad || !(Frame.Player.Speed > Walking)) return false;
+        slower = Math.Clamp(pace.SpeedAt(Here) / Frame.Player.Speed, 0.8f, 3);
+        return true;
     }
 }
