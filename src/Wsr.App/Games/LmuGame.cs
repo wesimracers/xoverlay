@@ -46,10 +46,12 @@ internal sealed class LmuGame : IAppService
     /// <summary>The same recordings, read by another thread.</summary>
     public ITelemetryFiles RecordingsBy(IWorker worker) => new LmuRecording(() => UserData, _names, worker, () => _reader.Driving);
 
-    public string Name => "LMU's local page";
+    public string Name => "Forecast in Le Mans Ultimate";
+    public string Page => "Race";
 
-    public ServiceState State => !_page.On ? ServiceState.Off : _page.State is { Length: > 0 } text ? new ServiceState(_page.Works ? ServiceHealth.Good : ServiceHealth.Attention, text)
-        : new ServiceState(ServiceHealth.Waiting, "Asks when you are in the garage.");
+    /// <summary>Most have never switched it on: then it is not worth a place on Home.</summary>
+    public ServiceState State => !_page.On ? ServiceState.Off with { Text = "" } : _page.State is { Length: > 0 } text ? new ServiceState(_page.Works ? ServiceHealth.Good : ServiceHealth.Attention, text)
+        : new ServiceState(ServiceHealth.Waiting, "It is read when you are in the garage.");
 
     public void Apply(AppSettings settings) => _page.On = settings.Race.LmuLocalPage;
 

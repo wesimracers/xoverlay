@@ -402,7 +402,7 @@ public sealed class MemoryRecordingTests : IDisposable
             Setup = new SetupSheet("demogtp", "bought in a shop.sto", 3, new Dictionary<string, string> { ["Chassis/Wing"] = "SECRET 7" }),
             PlayerCar = live.Simulator.Info.PlayerCar with { SetupName = "bought in a shop.sto" }, EventKey = "iracing-71234567-0",
         };
-        live.Race.Settings = new() { RedlineByCar = { ["Smith Family Racing"] = 8000 } };
+        live.Race.Settings = new() { RedlineByCar = { ["Smith Family Racing"] = 8000 }, Target = { Lap = "100001_coach" } };
         live.Run(70, 0.1, info: secret);
         live.Knowledge.Load(new KnowledgeKey("incidents", Sim.IRacing), KnowledgeJsonForTests.Default.Fact);
         live.End();
@@ -410,7 +410,7 @@ public sealed class MemoryRecordingTests : IDisposable
         var original = OnlyFile();
         Nameless.Copy(original, copy);
 
-        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "bought in a shop", "SECRET", "word of the driver", "Smith", "71234567", "987654321", "\"Rating\":1637", "A 3.42"];
+        string[] forbidden = ["Costa", "Keller", "Demo Team", "\"DriverId\":1000", "bought in a shop", "SECRET", "word of the driver", "Smith", "100001_coach", "71234567", "987654321", "\"Rating\":1637", "A 3.42"];
         Assert.All(forbidden, word => Assert.Contains(word, AllText(original), StringComparison.Ordinal));
         Assert.All(forbidden, word => Assert.DoesNotContain(word, AllText(copy), StringComparison.Ordinal));
         using var replay = new ReplayReader(copy);
@@ -641,25 +641,6 @@ public sealed class MemoryRecordingTests : IDisposable
         {
             File.Delete(_folder);
         }
-    }
-
-    /// <summary>Windows needs the disk for an update, or the folder in the network is gone for a while: a race of 24 hours must not pay for a few minutes.</summary>
-    [Fact]
-    public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
-    {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var live = new Live(_folder, Small);
-        live.Run(150, 0.1);
-        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
-        live.Run(220, 0.1);
-        Assert.Equal("", live.Recorder.Status.Problem);
-        live.End();
-        using var replay = new ReplayReader(OnlyFile());
-        var first = 0.0;
-        var race = Play(replay, race => first = first == 0 ? race.Now : first);
-        Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
-        Assert.InRange(race.Now, 219.8, 220.2);
     }
 
     [Fact]

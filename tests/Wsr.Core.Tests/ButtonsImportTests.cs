@@ -157,7 +157,7 @@ public sealed class ButtonsImportTests
     [InlineData(ActionKind.App, "toggle-overlay:removed", "toggle-overlay:removed")]
     [InlineData(ActionKind.SwitchProfile, "<next>", "Next profile")]
     [InlineData(ActionKind.ShiftHold, "1", "Second jobs while held")]
-    [InlineData(ActionKind.ShiftToggle, "2", "Second jobs on or off (layer 2)")]
+    [InlineData(ActionKind.ShiftToggle, "2", "Second jobs on or off (number 2)")]
     [InlineData(ActionKind.None, "", "Nothing")]
     public void Actions_are_described_in_a_few_words(ActionKind kind, string value, string words) =>
         Assert.Equal(words, ButtonWords.Does(ButtonsBench.Map("Key:F13", kind, value).Action, ButtonWords.Jobs([("relative", "Relative")], [])));

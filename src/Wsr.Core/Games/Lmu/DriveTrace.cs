@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Wsr.Core.Race;
 
 namespace Wsr.Core.Games.Lmu;
@@ -24,7 +25,7 @@ internal sealed class DriveTrace(DriveFile drive, Signal? distance, Signal? spee
         if (distance is null || !(length > 0)) return [];
         var points = new List<TracePoint>((int)(length / RunLap.Step) + 1);
         var begin = double.NaN;
-        var tick = Math.Max(0, (lap.First / tenth * tenth) - (5 * tenth));
+        var tick = FirstOf(lap);
         var here = Unrolled(lap, tick);
         for (; tick + tenth < drive.Ticks && tick < lap.End + (5 * tenth) && points.Count * RunLap.Step < length; tick += tenth)
         {
@@ -42,6 +43,37 @@ internal sealed class DriveTrace(DriveFile drive, Signal? distance, Signal? spee
         }
         return points.Count * RunLap.Step >= length ? points : [];
     }
+
+    /// <summary>The same lap with everything the file has of the pedals: to drive against. Null when a piece of it is missing.</summary>
+    public TargetLap? Whole(DriveLap lap)
+    {
+        // The distance comes ten times a second, the pedals more often. Further than this in a tenth of a second no car goes.
+        const int parts = 5;
+        const double most = 25;
+        if (distance is null || speed is null || _throttle is null || _brake is null || _gear is null || !(length > 0)) return null;
+        var samples = new List<TraceSample>();
+        for (var (tick, place) = (FirstOf(lap), 0.0); place < 1; tick += tenth)
+        {
+            if (tick + tenth >= drive.Ticks) return null;
+            var (here, next, from, until) = (Unrolled(lap, tick), Unrolled(lap, tick + tenth), drive.Time(tick), drive.Time(tick + tenth));
+            if (next < 0) continue;
+            if (Math.Abs(next - here) > most) return null;
+            for (var part = 0; part < parts && place < 1; part++)
+            {
+                var (share, at) = (part / (double)parts, tick + (tenth * (part / (double)parts)));
+                place = (here + ((next - here) * share)) / length;
+                // Only the last one before the line belongs to it.
+                if (place < 0) samples.Clear();
+                samples.Add(new TraceSample
+                {
+                    Time = from + ((until - from) * share), Place = (float)(place - Math.Floor(place)), Speed = Value(speed, at, toSpeed), Throttle = Value(_throttle, at, Percent), Brake = Value(_brake, at, Percent), Gear = (sbyte)_gear[(long)at],
+                });
+            }
+        }
+        return TargetLap.From(CollectionsMarshal.AsSpan(samples), (float)length, lap.Time, null, out _);
+    }
+
+    private long FirstOf(DriveLap lap) => Math.Max(0, (lap.First / tenth * tenth) - (5 * tenth));
 
     /// <summary>Metres from the line that began the lap: below 0 just before it, above the length just after the next one.</summary>
     private double Unrolled(DriveLap lap, long tick)

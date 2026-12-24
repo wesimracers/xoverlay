@@ -16,7 +16,7 @@ public enum CommandKind : byte
     // Engineer
     /// <summary>Held: listens while the button is down. The release arrives as the same command with <see cref="AppCommand.Released"/>.</summary>
     Talk, Mark, RepeatLast, QuietEngineer, ProveIt,
-    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, what-was-that, what-did-i-miss.</summary>
+    /// <summary>A fixed question answered from data at once. Argument: fuel, gap-ahead, gap-behind, position, last-lap, tyres, pit, weather, damage, losing-time, target, what-was-that, what-did-i-miss.</summary>
     QuickAsk,
     /// <summary>Agree with what the engineer proposes on the card (pit settings).</summary>
     Confirm, Dismiss,
@@ -30,6 +30,8 @@ public enum CommandKind : byte
     ProtectionOff, ProtectionOn,
     // App
     OpenSettings, ToggleButtons,
+    /// <summary>The ticks before a braking point, see <see cref="Settings.TargetSettings.Sound"/>.</summary>
+    ToggleBrakingSound,
     /// <summary>Saves the last minute for a report. Argument: what looked wrong, for example "relative:12" (overlay and car index); empty from a button.</summary>
     SaveEvidence, StartRecording, StopRecording, Quit,
     /// <summary>Ends and starts again at once, for a change that needs it. Does nothing while a game runs.</summary>

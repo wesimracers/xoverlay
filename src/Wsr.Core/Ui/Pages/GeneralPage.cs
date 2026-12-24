@@ -79,7 +79,7 @@ public sealed class GeneralPage : Page
         }
         using (ui.Card("About"))
         {
-            ui.Paragraph("Free for everybody and open source (MIT licence). The engineer is an AI, and so are its voices.");
+            ui.Paragraph("Free for everybody and open source (MIT licence). With a key the engineer is an AI, and his voice may be one too.");
             if (ui.Link("Project page")) ui.Host.OpenLink("https://github.com/wesimracers/xoverlay");
             if (ui.More())
             {
@@ -117,7 +117,7 @@ public sealed class GeneralPage : Page
     {
         var home = app.Service<IDataHome>();
         if (home.OtherUsers.Count == 0) return;
-        using var card = ui.Card("Other Windows users of this PC", "Whoever you share with has the same overlays, buttons and learned laps as you.");
+        using var card = ui.Card("Other Windows users of this PC", "Whoever you share with has the same overlays, buttons and learned laps as you. A button can start a program, so share only with people you trust.");
         var now = home.Now;
         foreach (var user in home.OtherUsers)
         {
