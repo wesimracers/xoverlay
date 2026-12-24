@@ -29,8 +29,7 @@ public sealed class CockpitBook : RaceModule
     public CockpitBook(RaceState race) : base(race) => Clear();
 
     /// <summary>The middle value of at least eight clean laps, unknown before.</summary>
-    public Reading Usual(InCarControl control, TyreKind tyre) =>
-        LapsOf(Array.IndexOf(Watched, control), tyre) is { Count: >= Enough } laps ? Reading.Measured(At(CollectionsMarshal.AsSpan(laps), 0.5f)) : Reading.Unknown;
+    public Reading Usual(InCarControl control, TyreKind tyre) => LapsOf(Array.IndexOf(Watched, control), tyre) is { Count: >= Enough } laps ? Reading.Measured(At(CollectionsMarshal.AsSpan(laps), 0.5f)) : Reading.Unknown;
 
     /// <summary>
     /// A control that has stood at another value than usual for a full lap after a stop or a yellow, and that he has not touched
@@ -73,8 +72,7 @@ public sealed class CockpitBook : RaceModule
         if (!_news || Key is not { Track.Length: > 0, Car.Length: > 0 } key) return;
         Race.Knowledge.Save(key, new CockpitDocument(ByName(_dry), ByName(_wet)) { GameBuild = Info.GameBuild }, CockpitJson.Default.CockpitDocument);
 
-        static Dictionary<string, List<float>> ByName(List<float>[] all) =>
-            Watched.Zip(all).Where(pair => pair.Second.Count > 0).ToDictionary(pair => pair.First.ToString(), pair => new List<float>(pair.Second));
+        static Dictionary<string, List<float>> ByName(List<float>[] all) => Watched.Zip(all).Where(pair => pair.Second.Count > 0).ToDictionary(pair => pair.First.ToString(), pair => new List<float>(pair.Second));
     }
 
     public override void Update()

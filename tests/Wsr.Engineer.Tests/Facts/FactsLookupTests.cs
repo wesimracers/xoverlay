@@ -9,6 +9,7 @@ using Wsr.Engineer.Facts;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>What the AI can ask: right answers, honest ones when a question makes no sense, and never an exception on the race thread.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsLookupTests
 {
     private static readonly DemoScript Script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 8), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 9)], Player = 4, RaceSeconds = 3900 };

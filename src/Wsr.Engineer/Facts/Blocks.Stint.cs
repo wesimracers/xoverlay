@@ -36,7 +36,9 @@ internal sealed partial class Blocks
             if (IsClose(plan)) Sheet.Word("to_the_end", "too close to call");
             // The plan is made for the longest race that is still possible.
             if (race.Finish.LapsTotalSafe > race.Finish.LapsTotal) Sheet.Add("planned_to_lap", race.Finish.LapsTotalSafe, FactKind.LapNumber, 0, Trust.Estimated);
-            if (plan.ToAdd > 0)
+            // In the box with a full tank there is always a drop that still fits.
+            const float aDrop = 0.5f;
+            if (plan.ToAdd > aDrop)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
@@ -116,7 +118,7 @@ internal sealed partial class Blocks
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
         }
-        if (plan?.Stops.Count > 0 && desk.FreeTyres > 0) Sheet.Word("tyres_free", "yes");
+        if (plan?.Stops.Count > 0 && desk.FreeTyres > 0) Sheet.Word("new_tyres_cost_no_time", "yes");
         Put("loss", desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);

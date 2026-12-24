@@ -76,7 +76,7 @@ internal sealed partial class Blocks
             Sheet.Add("class_cars", table.Count, FactKind.Count);
             if (race.Standings.Classes.Length > 1 && row.Position > 0) Sheet.Add("place_all", row.Position, FactKind.Place);
             if (InRace && !race.Finish.Finished && race.Strategy.NetPosition > 0) Sheet.Add("net_place", race.Strategy.NetPosition, FactKind.Place, 0, Trust.Estimated);
-            if (InRace && row.PlacesGained is { } gained and not 0) Sheet.Add(gained > 0 ? "gained" : "lost", Math.Abs(gained), FactKind.Places);
+            if (InRace && row.PlacesGained is { } gained and not 0) Sheet.Add(gained > 0 ? "places_gained_since_start" : "places_lost_since_start", Math.Abs(gained), FactKind.Places);
             Yes("is_last", session.IsRace && NextInClass(me, 1) < 0);
         }
         Yes("finished", race.Finish.Finished);

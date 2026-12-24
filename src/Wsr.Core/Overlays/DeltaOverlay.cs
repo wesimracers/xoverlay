@@ -15,8 +15,7 @@ public sealed class DeltaOverlay : Overlay
         Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24),
         Options =
         [
-            new ChoiceOption("against", "Compare with", "", "session",
-                [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class")]),
+            new ChoiceOption("against", "Compare with", "", "session", [("session", "Your best lap of this session"), ("ever", "Your best lap here in this car"), ("last", "Your last lap"), ("class", "The best lap of your class")]),
             new NumberOption("range", "Full bar at", "", 1, 0.25f, 5, 0.25f, "s"),
             new SwitchOption("lap", "The lap time it will be", "If you drive the rest like the lap you compare with.", false),
             new SwitchOption("last-race", "You against your last race here", "In races of the same length: how far ahead of it you are at the same lap.", false),
@@ -31,7 +30,6 @@ public sealed class DeltaOverlay : Overlay
         var race = context.Race;
         var against = style.Choice("against") switch { "ever" => DeltaAgainst.AllTimeBest, "last" => DeltaAgainst.LastLap, "class" => DeltaAgainst.ClassBest, _ => DeltaAgainst.SessionBest };
         var bar = new Box(0, 0, list.Width, style.Size.Height);
-        if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step);
         var line = new Box(2 * style.Unit, bar.Bottom, list.Width - (4 * style.Unit), style.RowHeight);
         if (style.Switch("lap"))

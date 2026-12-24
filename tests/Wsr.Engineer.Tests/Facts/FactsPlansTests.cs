@@ -8,6 +8,7 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>What the strategist and others conclude, planted, and what the engineer makes of it: signs, units, and who is meant.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsPlansTests : IDisposable
 {
     /// <summary>Lap 10 of a race of 40 minutes, the player third of five in his class.</summary>
