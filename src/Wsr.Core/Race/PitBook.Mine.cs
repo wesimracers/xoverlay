@@ -82,7 +82,7 @@ public sealed partial class PitBook
     {
         ref readonly var sample = ref Frame.Cars[me];
         var elapsed = Frame.SessionTime - _frameAt;
-        var moved = elapsed is > 0 and < 0.5 ? player.Speed * (float)elapsed : 0;
+        var moved = elapsed is > 0 and < 1.5 ? player.Speed * (float)elapsed : 0;
         _frameAt = Frame.SessionTime;
         if (!_watches[me].Open) _laneFrom = double.NaN;
         if (!player.Driving || !sample.InWorld || !_cars[me].InLane || !(player.Speed < OnTheTrack))
