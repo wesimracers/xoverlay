@@ -31,8 +31,7 @@ public sealed class OverlayStyle
         Plates = look.Plates;
         // A wrong number in the file must not make windows larger than the screen.
         var size = Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * settings.TextSize), 11, 120);
-        var start = spec.StartSize(settings.Options);
-        Size = (settings.Width > 0 ? settings.Width : (int)(start.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(start.Height * size / 15f));
+        Size = (settings.Width > 0 ? settings.Width : (int)(spec.FreeSize.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(spec.FreeSize.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);
         ValueBold = fonts.Get(look.Font, 600, size);
         Label = fonts.Get(look.Font, 500, Math.Max(9, (int)MathF.Round(size * 0.76f)));
