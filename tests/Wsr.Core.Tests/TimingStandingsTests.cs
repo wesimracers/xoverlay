@@ -256,9 +256,9 @@ public sealed class TimingStandingsTests
         }
     }
 
-    /// <summary>The game still lists him behind the car that is in the pits, but he has long passed it.</summary>
+    /// <summary>The game still lists him behind the car that stands in the pits, but he has long passed it: there is no such gap.</summary>
     [Fact]
-    public void Who_passes_a_car_in_the_pits_has_its_place_at_once()
+    public void Nobody_is_behind_a_car_that_he_has_passed_in_the_pits()
     {
         var stage = LapsStage.Started(3);
         var scoring = new Scoring(stage);
@@ -267,14 +267,13 @@ public sealed class TimingStandingsTests
         Assert.Equal(0.6, behind, 0.02);
         (stage.Cars[1].Spot, stage.Cars[1].OnPitRoad, stage.Cars[1].Slower) = (TrackSpot.PitLane, true, 4);
         stage.Run(12, scoring.Step);
-        Assert.Equal((3, 2), (stage.Race.Frame.Cars[2].ClassPosition, Row(stage, 2).ClassPosition));
-        Assert.Equal((3, 2), (Row(stage, 1).ClassPosition, stage.Race.Standings.PlaceOf(2)));
-        // His own gap to the leader is as good as before, and nobody is between them any more.
+        Assert.Equal((2, 3), (Row(stage, 1).ClassPosition, Row(stage, 2).ClassPosition));
+        Assert.True(float.IsNaN(Row(stage, 2).Interval), $"{Row(stage, 2).Interval} s");
+        // His own gap to the leader is as good as before.
         Assert.Equal(before, Row(stage, 2).GapToLeader, 0.05);
-        Assert.Equal(before, Row(stage, 2).Interval, 0.05);
     }
 
-    /// <summary>The game lists him first for up to another lap. By then he is third, everybody else races against the one who leads now, and no gap jumps when that one takes over.</summary>
+    /// <summary>The game lists him first for up to another lap. Everybody else already races against the one who leads by now, and no gap jumps when that one takes over.</summary>
     [Theory]
     [InlineData(TrackSpot.PitStall, 0.4)]
     [InlineData(TrackSpot.OffTrack, 2.4)]
@@ -297,8 +296,7 @@ public sealed class TimingStandingsTests
             (largest, last) = (Math.Max(largest, Math.Abs(Gaps(3)[0] - last)), Gaps(3)[0]);
         });
         Assert.True(largest < jump, $"The gap jumped by {largest:F1} s.");
-        Assert.Equal((1, 3), (stage.Race.Frame.Cars[0].ClassPosition, stage.Race.Standings.PlaceOf(0)));
-        Assert.Equal([1, 2, 0, 3], Order(table));
+        Assert.Equal([0, 1, 2, 3], Order(table));
         Assert.Equal(1, table.Leader);
         Assert.Equal([3, 14, 9], Gaps(2, 3, 0), Near(0.15f));
         Assert.True(float.IsNaN(Gaps(1)[0]) && float.IsNaN(Row(stage, 1).Interval));
@@ -313,37 +311,16 @@ public sealed class TimingStandingsTests
         var stage = LapsStage.Started(3);
         var scoring = new Scoring(stage);
         stage.Run(100, scoring.Step);
-        var second = stage.Cars[1].Distance;
-        // Past him, and he comes back.
-        stage.Cars[2].Distance = second + 0.005;
+        (stage.Cars[1].ClassPlace, stage.Cars[2].ClassPlace) = (3, 2);
         stage.Run(1);
-        stage.Cars[2].Distance = stage.Cars[1].Distance - 0.005;
+        (stage.Cars[1].ClassPlace, stage.Cars[2].ClassPlace) = (2, 3);
         stage.Run(10);
         Assert.Equal(0, stage.Count(RaceEventKind.PositionGained) + stage.Count(RaceEventKind.PositionLost));
-        stage.Cars[2].Distance = stage.Cars[1].Distance + 0.005;
+        (stage.Cars[1].ClassPlace, stage.Cars[2].ClassPlace) = (3, 2);
         stage.Run(10);
         Assert.Equal(1, stage.Count(RaceEventKind.PositionGained, 2));
         var lost = Assert.Single(stage.Events, told => told.Kind == RaceEventKind.PositionLost);
         Assert.Equal((1, 2f, 3f), (lost.Car, lost.Before, lost.Value));
-    }
-
-    /// <summary>Side by side for half a lap: whose nose is in front changes ten times a second, but the table must stand still.</summary>
-    [Fact]
-    public void Two_cars_side_by_side_do_not_change_places_all_the_time()
-    {
-        var stage = LapsStage.Started(3);
-        var scoring = new Scoring(stage);
-        stage.Run(100, scoring.Step);
-        var (changes, last, side) = (0, stage.Race.Standings.PlaceOf(2), 1);
-        stage.Run(30, () =>
-        {
-            stage.Cars[2].Distance = stage.Cars[1].Distance + (0.001 * side);
-            side = -side;
-            var now = stage.Race.Standings.PlaceOf(2);
-            if (now != last) changes++;
-            last = now;
-        });
-        Assert.Equal((0, 3), (changes, last));
     }
 
     /// <summary>Cars are measured five times per second, frames come sixty times.</summary>
