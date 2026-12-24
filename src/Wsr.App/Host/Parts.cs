@@ -2,6 +2,7 @@ using Wsr.App.Guard;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
+using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Guard;
@@ -28,27 +29,39 @@ internal sealed class Parts : IDisposable
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     public Parts(AppHost app, string folder, string ownFolder, bool demo)
     {
+        // What others need: logins, internet, sound, the background thread.
         var secrets = new SecretStore(ownFolder);
+        var sound = new CoreAudio();
+        var microphone = new Microphone(sound);
+        var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
         app.Offer<IWeb>(_web);
-
-        var sound = new CoreAudio();
-        app.Offer<ISpeaker>(new Speaker(sound));
-        app.Offer<IMicrophone>(new Microphone(sound));
-        app.Offer<ILocalVoice>(new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()));
-
         Worker = new Worker();
-        Overlays = new OverlayHost(AllOverlays.Create());
+
+        // Games and what is shown of them.
         IReadOnlyList<IGameReader> readers = demo ? [new DemoReader(DemoScript.Busy)] : [];
+        Overlays = new OverlayHost(AllOverlays.Create());
         Loop = new RaceLoop(readers, NoKnowledge.Instance, Worker, Overlays);
 
-        var quiet = new QuietRace(app.Post, ownFolder);
-        app.Offer<IQuietList>(quiet);
+        // Everything that can be switched on and off on its own.
+        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
+        Loop.Watch(buttons.Follow);
+        var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(microphone, _ => null, voice, new Speaker(sound), () => false));
         var pages = new WebService(Loop, Overlays, secrets);
-        app.Offer<IStreamPages>(pages);
+        var quiet = new QuietRace(app.Post, ownFolder);
+        Services = [buttons, chat, pages, quiet];
 
-        Pages = [new HomePage(), new StreamPage(), new QuietPage()];
-        Services = [pages, quiet];
+        // What the settings pages ask for.
+        var missing = new NotConnectedYet();
+        app.Offer<IDesktop>(new Desktop());
+        app.Offer<IButtonDesk>(buttons);
+        app.Offer<IStreamPages>(pages);
+        app.Offer<IQuietList>(quiet);
+        app.Offer<IEngineerDesk>(missing);
+        app.Offer<IPlanSignIn>(missing);
+        app.Offer<IDataHome>(missing);
+        app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, NotConnectedYet.KeepMarks));
+        Pages = [new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage()];
     }
 
     public Worker Worker { get; }

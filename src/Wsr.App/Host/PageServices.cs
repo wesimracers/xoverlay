@@ -105,12 +105,9 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
     }
 }
 
-/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: buttons, marked drivers, engineer, sign-in, shared data and the secret store.</summary>
-internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome, ISecretStore
+/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: marked drivers, engineer, sign-in and shared data.</summary>
+internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome
 {
-    private readonly Dictionary<string, string> _secrets = [];
-
-    public static (ButtonSettings?, IReadOnlyList<string>) ReadInputForge(byte[] file) => (null, []);
     public static void KeepMarks(IReadOnlyList<DriverMark> marks) => Log.Warn($"{marks.Count} marked drivers have no place to go yet");
 
     public Crew Crew { get; } = new("Windows voice", "", "", "", "");
@@ -140,13 +137,4 @@ internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome, I
     public IReadOnlyList<WindowsUser> OtherUsers => [];
     public Sharing Now => Sharing.Nobody;
     public string Change(Sharing wish) => "";
-
-    public bool Has(string name) => _secrets.ContainsKey(name);
-    public string? Read(string name) => _secrets.GetValueOrDefault(name);
-
-    public void Write(string name, string? value)
-    {
-        if (value is null) _secrets.Remove(name);
-        else _secrets[name] = value;
-    }
 }
