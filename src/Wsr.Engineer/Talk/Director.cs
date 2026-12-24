@@ -129,11 +129,6 @@ public sealed partial class Director
 
     private void Begin(RaceState race)
     {
-        if (!ReferenceEquals(_race, race))
-        {
-            race.Ending += Calls.Store;
-            race.Kept += Calls.Store;
-        }
         (_race, _epoch, _event) = (race, race.Epoch, race.Events.LastNumber);
         foreach (var notice in _notices)
         {
@@ -145,6 +140,8 @@ public sealed partial class Director
         _moment.Reset();
         _off.Clear();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
+        // What he is saying just now belongs to nobody any more.
+        (_for, _remark) = (null, null);
         ForgetAnswers();
     }
 
@@ -296,8 +293,10 @@ public sealed partial class Director
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
         if (float.IsNaN(room))
         {
-            remark.Why = _moment.Why.Length > 0 ? _moment.Why : NoPlace;
-            return urgent || Await(race, settings, notice, remark);
+            // When it is not the place that is wrong but the situation, something else may be right in it: a word about this fight.
+            var situation = _moment.Why.Length > 0;
+            remark.Why = situation ? _moment.Why : NoPlace;
+            return urgent || (!situation && Await(race, settings, notice, remark));
         }
         if (Make(race, settings, notice, remark, room - _lead) is not { Line: { } line } call)
         {
@@ -315,7 +314,6 @@ public sealed partial class Director
     /// <summary>Its place comes later. Shortly before, the voice may make the sentence ready.</summary>
     private bool Await(RaceState race, AppSettings settings, Notice notice, Remark remark)
     {
-        if (_moment.Shut) return false;
         var next = _moment.Next(remark.Needs + _lead);
         if (!(next.StartsIn < SoonIs)) return false;
         if (_now >= remark.NotBefore && next.StartsIn > 1)
@@ -450,7 +448,7 @@ public sealed partial class Director
         notice.Close(race, remark, fate, text, why);
         if (fate != Fate.Said) return;
         _spokenOf = (notice, remark);
-        if (remark.Subject.Event.Number == _puzzle.Number) _puzzle = default;
+        if ((remark.Subject.Event.Kind, remark.Subject.Event.Number) == (_puzzle.Kind, _puzzle.Number)) _puzzle = default;
         if (remark.Call == "note.ask") _noteAsked = _now;
     }
 

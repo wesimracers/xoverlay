@@ -124,7 +124,7 @@ public sealed class DirectorAnswerTests
             race.Line.Stop();
             race.Run(0.1);
             Tap(race);
-            race.Race.End();
+            race.Run(2);
             Assert.Equal(evening - 1, off.Count);
         }
         Assert.Equal(["how-hard-to-drive"], off);

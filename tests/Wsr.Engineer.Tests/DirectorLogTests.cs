@@ -47,7 +47,6 @@ public sealed class DirectorLogTests
         first.Run(1300);
         Assert.Empty(first.Said);
         Assert.True(first.Director.Calls.All.Single(remark => remark.Call == "goal.hold").Right);
-        first.Race.End();
 
         var second = new DirectorRace(knowledge: shelf);
         second.To(5, 0.05f);
@@ -64,7 +63,7 @@ public sealed class DirectorLogTests
         first.Info = first.Info with { GameBuild = "one" };
         first.Run(20);
         for (var i = 0; i < 10; i++) first.Director.Calls.Count("goal.hold", right: false);
-        first.Race.End();
+        first.Run(2);
         var second = new DirectorRace(knowledge: shelf);
         second.Info = second.Info with { GameBuild = "the next one" };
         second.To(5, 0.05f);
