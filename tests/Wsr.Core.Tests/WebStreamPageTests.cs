@@ -52,7 +52,7 @@ public sealed class WebStreamPageTests
     [InlineData(930)]
     public void Nothing_lies_on_top_of_something_else(int width)
     {
-        var stage = new Stage(width, new() { GarageCover = true, Page = { On = true }, Phone = { On = true } });
+        var stage = new Stage(width, new() { GarageCover = true, Page = { On = true }, Phone = { On = true }, Door = true });
         var boxes = stage.Boxes;
         for (var i = 0; i < boxes.Count; i++)
             foreach (var other in boxes.Skip(i + 1))
@@ -89,6 +89,8 @@ public sealed class WebStreamPageTests
         public string Problem => "";
         public bool? CoverNow => null;
         public string PhoneAddress => "http://192.168.178.120:9000/wall/k7qm2xh9pd";
+        public string DoorAddress => "http://192.168.178.120:9000/door/w3rt9kcvhb";
+        public string DoorSays => "RACING. Free at about 21:48. Short break in 9 min.";
         public double Clock => 0;
 
         public IEnumerable<string> Offered => Texts.Where(text => text.StartsWith('+'));
@@ -150,6 +152,7 @@ public sealed class WebStreamPageTests
         public void Do(AppCommand command) { }
         public T Service<T>() where T : class => (T)(object)this;
         public void NewPhoneCode() { }
+        public void NewDoorCode() { }
         public void TestCover() { }
         public void ShowExample() { }
     }
