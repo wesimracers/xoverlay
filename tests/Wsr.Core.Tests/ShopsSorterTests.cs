@@ -425,6 +425,25 @@ public sealed class ShopsSorterTests : IDisposable
         Assert.Equal((2, 2), (_stage.InPlace.Count, _stage.View.Waiting.Count));
     }
 
+    /// <summary>A shop calls one car "992GT3" all year. "Ferrari" is the GT3 in this race and the GTE in the next, and "GTP" is a class.</summary>
+    [Theory]
+    [InlineData("26S4-W05-GnG-{0}-Ferrari-Q.sto", "ferrari296gt3", false)]
+    [InlineData("26S4-W05-GnG-{0}-GTP-Q.sto", "ferrari296gt3", false)]
+    [InlineData("26S4-W05-GnG-{0}-M4-Q.sto", "bmwm4gt3", false)]
+    [InlineData("26S4-W05-GnG-{0}-992GT3-Q.sto", "porsche992rgt3", true)]
+    [InlineData("26S4-W05-GnG-{0}-LGT3-Q.sto", "lamborghinitemerariogt3", true)]
+    [InlineData("26S4-W05-GnG-{0}-AMVGT3-Q.sto", "amvantageevogt3", true)]
+    public void A_make_alone_is_asked_about_every_time_and_the_own_word_of_a_shop_once(string name, string car, bool isLearned)
+    {
+        const string gng = "https://app.grid-and-go.com/x";
+        foreach (var more in new[] { "amvantageevogt3", "ferrari488gte", "porsche963gtp" }) Directory.CreateDirectory(Path.Combine(_stage.Setups, more));
+        _stage.Download(string.Format(name, "Monza"), ShopStage.Sto(1), gng).Pass(300);
+        _stage.Desk.Answer(Assert.Single(_stage.View.Waiting).Id, car, "");
+        _stage.Pass(300).Download(string.Format(name, "Spa"), ShopStage.Sto(2), gng).Pass(300);
+        Assert.Equal(isLearned ? 2 : 1, _stage.InPlace.Count);
+        Assert.Equal(isLearned ? 0 : 1, _stage.View.Waiting.Count);
+    }
+
     [Fact]
     public void An_answer_that_is_taken_back_is_forgotten()
     {

@@ -161,7 +161,7 @@ public sealed class ShopsPageTests : IDisposable
         Click("VRS");
         Click("GO Setups");
         Assert.False(_stage.Shows("forbid"));
-        Assert.True(_stage.Shows("GO Setups says that GO Fast puts its setups in place by itself."));
+        Assert.True(_stage.Shows("GO Setups says that GO Fast, its own program, puts your setups in place."));
     }
 
     [Fact]
@@ -348,6 +348,10 @@ public sealed class ShopsPageTests : IDisposable
     [InlineData("quali and race.sto", 1, "")]
     [InlineData("R_261222.sto", 5, "")]                          // our own short name for it says nothing about rain either
     [InlineData("R_261222_dry.sto", 5, "The setup for a dry track is on the car")]
+    [InlineData("Spa wet-dry.sto", 1, "")]
+    [InlineData("Spa wet-dry.sto", 6, "")]
+    [InlineData("Spa_R_no_rain.sto", 1, "")]
+    [InlineData("Spa_no_quali.sto", 1, "")]
     [InlineData("quick.sto", 1, "")]
     [InlineData("Quebec.sto", 1, "")]
     [InlineData("", 1, "")]

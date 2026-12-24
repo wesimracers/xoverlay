@@ -11,9 +11,9 @@ AUT | Auto Club | autoclub california fontana
 BAH | Bahrain | bahrain sakhir | bah bic brn
 BAR | Barber | barber
 BARC | Barcelona | barcelona catalunya catalonia montmelo barca | bar
-BAT | Bathurst | bathurst mountpanorama
+BAT | Bathurst | bathurst mountpanorama panorama
 BEL | Belle Isle | belleisle detroit
-BEN | The Bend | thebend tailembend
+BEN | The Bend | thebend tailembend bend
 BRH | Brands Hatch | brandshatch brands
 BRI | Bristol | bristol
 BUL | The Bullring | bullring
@@ -47,7 +47,7 @@ HUN | Hungaroring | hungaroring hungary
 HUS | Huset's | husets
 I55 | I-55 Raceway | i55 federatedauto pevely
 IMO | Imola | imola enzoedinoferrari dinoferrari | imo
-IND | Indianapolis | indianapolis indy~
+IND | Indianapolis | indianapolis indy~ ims
 INT | Interlagos | interlagos carlospace saopaulo | itg itlgs
 IOW | Iowa | iowa
 IRP | Indianapolis Raceway Park | irp lucasoilindianapolis indianapolisracewaypark
@@ -61,7 +61,7 @@ KNX | Knoxville | knoxville
 KOK | Kokomo | kokomo
 LAN | Langley | langley
 LAS | Las Vegas | lasvegas vegas
-LBC | Long Beach | longbeach
+LBC | Long Beach | longbeach lbgp
 LED | Ledenon | ledenon
 LER | Lernerville | lernerville
 LGS LAG | Laguna Seca | lagunaseca laguna weathertechraceway
@@ -69,12 +69,12 @@ LIM | Limaland | limaland
 LIN | Lincoln | lincoln
 LMS | Le Mans | lemans lasarthe heuresdumans lm24 | lms
 LNR | Lanier | lanier
-LRP | Lime Rock | limerock
+LRP | Lime Rock | limerock lrp
 LUC | Lucas Oil Speedway | lucasoilspeedway wheatland
 MAG | Magny-Cours | magnycours nevers
 MEX | Mexico City | mexicocity mexico hermanosrodriguez
 MGC | Montreal | montreal gillesvilleneuve
-MIA | Miami | miami
+MIA | Miami | miami miamigp miamiautodrome miamiinternationalautodrome
 MIC | Michigan | michigan
 MID | Mid-Ohio | midohio
 MIL | Milwaukee | milwaukee

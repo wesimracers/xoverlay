@@ -35,7 +35,7 @@ dallaraf3 | Dallara F3
 dallarail15 | Dallara IL-15 | il15
 dallarair01 | Dallara iR-01 | ir01
 dallarair18 | Dallara IR18 | indycar
-dallarap217 | Dallara P217
+dallarap217 | Dallara P217 | lmp2
 dirtlatemodel 350 | Dirt Late Model - Limited
 dirtlatemodel 358 | Dirt Late Model - Pro
 dirtlatemodel 438 | Dirt Late Model - Super
@@ -90,7 +90,7 @@ latemodel2023 | Late Model Stock
 legends dirtford34c | Dirt Legends Ford '34 Coupe
 legends ford34c | Legends Ford '34 Coupe
 legends ford34c rookie | Legends Ford '34 Coupe - Rookie
-ligierjsp320 | Ligier JS P320
+ligierjsp320 | Ligier JS P320 | lmp3
 lotus49 | Lotus 49
 lotus79 | Lotus 79
 mclaren570sgt4 | McLaren 570S GT4 | 570

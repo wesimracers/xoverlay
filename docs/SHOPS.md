@@ -1,10 +1,10 @@
 # Setups from shops
 
-**What the app does itself.** You click a download at your shop, and wesimracers puts a copy into the right folder of iRacing or Le Mans Ultimate. It never visits a shop. VRS, P1Doks and Apex Racing Academy forbid programs that fetch by themselves without their written permission, and most others say nothing clear, so this app comes without one.
+**What the app does itself.** You click a download at your shop, and wesimracers puts a copy into the right folder of iRacing or Le Mans Ultimate. It never visits a shop and never asks for your login there. VRS, P1Doks and Apex Racing Academy forbid programs that fetch by themselves without their written permission, and most others say nothing clear, so this app comes without one.
 
-**First ask your shop for its own program.** Many have one that fetches your setups with their permission: VRS One, GO Fast, Coach Dave's Delta and others. They work beside this app.
+**First ask your shop for its own program.** Many say that they have one: VRS One, GO Fast, Coach Dave's Delta and others. It fetches your setups with their permission, and this app leaves the folders of such programs alone.
 
-**Add-ons do the rest.** An add-on is a small program that fetches the files of one shop once a week. You can write one, get one from a friend, or let an AI write it. The app starts it, gives it your login if it needs one, and sorts what it brings like a download.
+**Add-ons do the rest.** An add-on is a small program that fetches the files of one shop once a week. You can write one, get one from a friend, or let an AI write it. The app starts it, gives it your login if it needs one, and sorts what it brings like a download. Whether your shop allows that is between you and the shop: without its permission you risk your account there.
 
 > An add-on is not part of wesimracers. It can do everything you can do on this PC. Allow it only if you have read it or trust who wrote it.
 

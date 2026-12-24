@@ -122,11 +122,13 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
             // "Late Model Stock": each word alone is an ordinary one, all together are a car.
             var together = string.Join(' ', unknown.Where(SetupCars.IsWord));
             if (Learned(book.CarWords, item.Shop, [.. unknown, together]) is { Length: > 0 } known) return item with { Car = known };
-            return item with { CarWord = !facts.Exists(one => one.Tracks.Count > 0) ? "" : unknown.Count == 1 ? unknown[0] : together.Contains(' ') ? together : "" };
+            var word = unknown.Count == 1 ? unknown[0] : together.Contains(' ') ? together : "";
+            return item with { CarWord = facts.Exists(one => one.Tracks.Count > 0) && SetupCars.NamesOne(word, []) ? word : "" };
         }
         var (cars, words) = Open(said.Select(one => (one.Cars, one.CarWords)));
-        if (cars.Count > 1 && words.Length > 0 && Learned(book.CarWords, item.Shop, [words]) is var learned && cars.Contains(learned)) return item with { Car = learned };
-        return cars.Count == 1 ? item with { Car = cars[0] } : item with { Cars = cars, CarWord = words };
+        if (cars.Count == 1) return item with { Car = cars[0] };
+        if (!SetupCars.NamesOne(words, cars)) return item with { Cars = cars };
+        return Learned(book.CarWords, item.Shop, [words]) is { Length: > 0 } learned && cars.Contains(learned) ? item with { Car = learned } : item with { Cars = cars, CarWord = words };
     }
 
     private Item FindTrack(Item item, List<NameFacts> facts, List<string> unknown)
@@ -140,8 +142,8 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
             return item with { TrackWord = unknown.Count == 1 && (item.Parcel.IsLmu || facts.Exists(one => one.Cars.Count > 0)) ? unknown[0] : "" };
         }
         var (tracks, words) = Open(said.Select(one => (one.Tracks, one.TrackWords)));
-        if (tracks.Count > 1 && words.Length > 0 && Learned(book.TrackWords, item.Shop, [words]) is var learned && tracks.FirstOrDefault(track => track.Code == learned) is { } meant) return item with { Track = meant };
-        return tracks.Count == 1 ? item with { Track = tracks[0] } : item with { Tracks = tracks, TrackWord = words };
+        if (tracks.Count == 1) return item with { Track = tracks[0] };
+        return Learned(book.TrackWords, item.Shop, [words]) is { Length: > 0 } learned && tracks.FirstOrDefault(track => track.Code == learned) is { } meant ? item with { Track = meant } : item with { Tracks = tracks, TrackWord = words };
     }
 
     /// <summary>What several texts leave open together, and the words of the one that says the most. When they contradict each other everything is possible, and no word can be learned.</summary>

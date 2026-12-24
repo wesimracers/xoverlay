@@ -82,6 +82,11 @@ internal static class PageSheet
         ("shops-more", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 9)),
         ("shops-addons", at => Open(at, "Setup").Click("Shops (2)").Turn(at, 40)),
         ("shops-running", at => Running(at)),
+        ("shops-many", at => Open(at, "Setup", app =>
+        {
+            var shops = Shopping(app).Download("VRS_26S4AB_M4GT4_Nurburgring_R1.sto", ShopStage.Sto(1)).Pass(300);
+            for (var i = 2; i < 9; i++) shops.Download($"setup {i} of a friend.sto", ShopStage.Sto(i), ShopStage.Unknown).Pass(300);
+        }).Click("Shops (8)").Turn(at, 9)),
         ("shops-new", at => Open(at, "Setup", app =>
         {
             app.Extras.InsertRange(0, [new SetupLab(NoKnowledge.Instance, new CarLibrary(), RunAtOnce.Instance), ShopStage.Nobody]);

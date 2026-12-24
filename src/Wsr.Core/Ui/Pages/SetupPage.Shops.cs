@@ -48,7 +48,11 @@ public sealed partial class SetupPage
         DrawQuestions(ui, shops, view);
         using (ui.Card("Downloads"))
         {
-            if (!view.HasGame) ui.Paragraph("No folder for setups was found. Start iRacing or Le Mans Ultimate once, then it is there.", UiTheme.Soft);
+            if (!view.HasGame)
+            {
+                ui.Paragraph("No folder for setups was found. Start iRacing or Le Mans Ultimate once, then it is there.", UiTheme.Soft);
+                ui.Space(6);
+            }
             if (shops.Wish == SortWish.NotAsked) DrawOffer(ui, shops, view);
             else DrawSwitches(ui, app, shops);
             if (shops.Wish == SortWish.Yes && ui.More() && ui.RowButton("What lies in your downloads already", "The setups and lap files among them get a copy in their folders, too.", "Sort them")) Ask(ui, shops.SortOldOnes);
@@ -86,7 +90,9 @@ public sealed partial class SetupPage
         foreach (var answered in _choices.Keys.Where(id => view.Waiting.All(question => question.Id != id)).ToArray()) _choices.Remove(answered);
         foreach (var question in view.Waiting.OrderBy(question => question.Missing.Length > 0).Take(MostQuestions))
             using (ui.Scope(question.Id.ToString())) DrawQuestion(ui, shops, question);
-        if (view.Waiting.Count > MostQuestions && ui.RowButton($"{Count(view.Waiting.Count - MostQuestions, "more question")} after these", "Leave them all, and the files stay in your downloads.", "Leave all of them")) Ask(ui, shops.LeaveAll);
+        if (view.Waiting.Count <= MostQuestions) return;
+        using var card = ui.Card($"{Count(view.Waiting.Count - MostQuestions, "more question")} after these", "Without an answer the files stay in your downloads.");
+        if (ui.Button("Leave all of them", ButtonLook.Normal)) Ask(ui, shops.LeaveAll);
     }
 
     private void DrawQuestion(Ui ui, ShopDesk shops, WaitingView question)
@@ -150,7 +156,7 @@ public sealed partial class SetupPage
     private void DrawPlaced(Ui ui, ShopDesk shops, ShopView view)
     {
         if (view.Placed.Count == 0) return;
-        using var card = ui.Card("Lately put in place", view.Placed.Any(placed => !placed.IsLmu) ? "Load each of them once in the garage of iRacing, without driving. Then all its values are known here." : "");
+        using var card = ui.Card("Lately put in place", view.Placed.Any(placed => placed.NeedsGarage) ? "Load each of them once in the garage of iRacing, without driving. Then all its values are known here." : "");
         foreach (var placed in view.Placed.Take(_showsAllPlaced ? view.Placed.Count : FewPlaced)) DrawBatch(ui, shops, placed, placed.Text, $"folder {placed.Place}, ");
         if (view.Placed.Count > FewPlaced && !_showsAllPlaced && ui.Button($"Show all {view.Placed.Count}", ButtonLook.Quiet)) _showsAllPlaced = ui.Changed();
     }
@@ -183,7 +189,7 @@ public sealed partial class SetupPage
     /// <summary>What he can expect from the shop and what not from us. What its program does we know only from the shop itself.</summary>
     private static string AboutOf(SetupShop shop) => string.Join(' ', new[]
     {
-        shop.Program.Length > 0 ? $"{shop.Name} says that {shop.Program} puts its setups in place by itself." : "",
+        shop.Program.Length > 0 ? $"{shop.Name} says that {shop.Program}." : "",
         shop.ForbidsRobots ? "Its terms forbid other programs to fetch there, so this app asks for no login." : "",
     }.Where(sentence => sentence.Length > 0));
 
@@ -222,7 +228,7 @@ public sealed partial class SetupPage
         if (one.WasAllowed) ui.Paragraph("Its files are not the ones any more that you have allowed.", UiTheme.Warn);
         ui.Notice("This add-on is not part of wesimracers. It can do everything you can do on this PC. Allow it only if you have read it or trust who wrote it.", UiTheme.Warn, Shapes.Warning);
         if (SetupShops.ById(SetupShops.OfAddress(addOn.Address)) is { ForbidsRobots: true } shop) ui.Paragraph($"{shop.Name} forbids programs that fetch by themselves, unless it has allowed yours in writing. Without that you risk your account there.");
-        ui.Paragraph($"It has {Count(addOn.Files, "file")} and starts {addOn.Start}{(addOn.Runs == "Windows" ? "" : $" with {addOn.Runs}")}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
+        ui.Paragraph($"It has {Count(addOn.Files, "file")} and starts {addOn.How}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
         ui.Space(4);
         switch (ui.Buttons(("Look at its files", ButtonLook.Normal), ("Allow it", ButtonLook.Normal)))
         {

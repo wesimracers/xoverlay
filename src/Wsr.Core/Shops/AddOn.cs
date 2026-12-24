@@ -37,6 +37,9 @@ public sealed record AddOn
     /// <summary>Why it cannot be used, for the driver or for whoever writes it. Empty = it can.</summary>
     public string Problem { get; init; } = "";
 
+    /// <summary>"fetch.ps1 with PowerShell".</summary>
+    public string How => Runs == "Windows" ? Start : $"{Start} with {Runs}";
+
     /// <summary>What it is started with, by the ending of the file.</summary>
     public string Runs => Path.GetExtension(Start).ToLowerInvariant() switch { ".ps1" => "PowerShell", ".py" => "Python", ".js" or ".mjs" or ".cjs" => "Node", ".exe" => "Windows", _ => "" };
 
@@ -171,6 +174,7 @@ public sealed record AddOn
         var told = ReadNotes(Path.Combine(work, NotesName));
         var parcels = new List<Parcel>();
         isCut = false;
+        if (!Directory.Exists(work)) return parcels;
         foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = deepest, AttributesToSkip = FileAttributes.ReparsePoint }).Where(file => Parcel.IsWanted(file.Name) || Parcel.IsZip(file.Name)))
         {
             if (parcels.Count >= Parcel.MostFiles || parcels.Sum(parcel => (long)parcel.Content.Length) > Parcel.LargestSum)

@@ -3,7 +3,7 @@ namespace Wsr.Core.Shops;
 /// <summary>Somebody who offers setups.</summary>
 /// <param name="Id">For our files.</param>
 /// <param name="Page">Where its setups of the week can be found.</param>
-/// <param name="Program">Its own program that puts files in place by itself, in our words. Empty when it has none.</param>
+/// <param name="Program">What it says about a program of its own: "GO Fast, its own program, puts your setups in place". Empty when it has none.</param>
 /// <param name="ForbidsRobots">Its terms forbid programs that fetch by themselves, unless the shop has allowed it in writing.</param>
 public sealed record SetupShop(string Id, string Name, string Page, string Program, bool ForbidsRobots);
 

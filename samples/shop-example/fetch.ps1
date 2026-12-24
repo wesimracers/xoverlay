@@ -5,6 +5,8 @@
 $source = 'C:\my-setups'
 
 $ErrorActionPreference = 'Stop'
+# Every mistake ends with a sentence that the app can show.
+trap { $_.Exception.Message; exit 1 }
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
 # One text with everything: the race week, an empty folder for the files, the cars and tracks of the driver.

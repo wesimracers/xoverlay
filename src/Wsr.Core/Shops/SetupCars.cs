@@ -8,9 +8,11 @@ public static class SetupCars
     private const string Old = "old";
 
     /// <summary>Words of cars that say nothing without another one: classes, series, ordinary words, and "RAM", which is also Road America.</summary>
-    private static readonly FrozenSet<string> Ordinary = ("gt gte gt1 gt2 gt3 gt4 gtp gto lmp1 lmp2 lmp3 lmh lmdh tcr dp cup series racing racecar racer challenge classic academy limited global super pro sprint stock car street late model " +
+    private static readonly FrozenSet<string> Ordinary = ("gt gte gt1 gt2 gt3 gt4 gtp gto lmp1 lmh lmdh tcr dp cup series racing racecar racer challenge classic academy limited global super pro sprint stock car street late model " +
         "mini truck trucks tour modified legends next gen gen2 gen3 spec track mission performance national nationwide winged non outlaw micro midget dirt road off oil lucas big block silver crown cross formula lights prototype " +
         "rookie coupe evo hybrid type indy daytona grand prix outdoors gander euro eagle panther casino conqueror cutlass ram ray r8 v8 v8gp c1 t3").Split(' ').ToFrozenSet();
+
+    private static readonly string[] Classes = ["gt1", "gt2", "gt3", "gt4", "gte", "gtp", "gto", "tcr", "cup", "challenge"];
 
     private static readonly FrozenDictionary<string, Known> Table = NameWords.Table("setup-cars.txt").Select(line => new Known(line[0], line[1], line.Length > 2 ? line[2] : "")).ToFrozenDictionary(car => car.Folder, StringComparer.OrdinalIgnoreCase);
 
@@ -21,6 +23,14 @@ public static class SetupCars
 
     /// <summary>It stands in the name of some car.</summary>
     internal static bool IsWord(string word) => Parts.Contains(word);
+
+    /// <summary>
+    /// A shop can mean only one car by this word, so an answer is worth remembering: it names a class, "992gt3", or all cars that
+    /// fit are of the same one. "Ferrari" is another car in the next race, and "GT3" alone is none.
+    /// </summary>
+    /// <param name="fits">The cars it can mean, none when nobody knows the word.</param>
+    internal static bool NamesOne(string word, IReadOnlyList<string> fits) => !Ordinary.Contains(word)
+        && (fits.Count == 0 || Array.Exists(Classes, word.Contains) || fits.Select(folder => string.Join(' ', Classes.Where(one => Table.TryGetValue(folder, out var car) && car.Words.Contains(one)))).Distinct().Count() == 1);
 
     /// <summary>The car whose folder has exactly this name, in a zip that is built like the folders of the game. Null when there is none.</summary>
     internal static string? ByFolder(string folder, IReadOnlyDictionary<string, string> learned) => Table.TryGetValue(folder, out var car) ? car.Folder : learned.Keys.FirstOrDefault(known => known.Equals(folder, StringComparison.OrdinalIgnoreCase));

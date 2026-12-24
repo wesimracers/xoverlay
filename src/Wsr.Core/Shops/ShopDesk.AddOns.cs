@@ -210,7 +210,16 @@ public sealed partial class ShopDesk
         }
         Do(() =>
         {
-            Finish(addOn, note, running, work, end);
+            try
+            {
+                Finish(addOn, note, running, work, end);
+            }
+            catch (Exception error)
+            {
+                // Whatever a foreign program has left there: the next one must be able to run.
+                Log.Error("what an add-on has left", error);
+                note.Result = "What it has left cannot be read.";
+            }
             _running = null;
         });
     }
@@ -252,7 +261,7 @@ public sealed partial class ShopDesk
         }
         // His login goes only to an add-on that he has allowed in the app, and only as it was then.
         var login = Path.GetDirectoryName(addOn.Folder) == AddOnFolder && _book.AddOns.GetValueOrDefault(addOn.Id)?.Allowed == addOn.Print ? LoginOf(addOn) : null;
-        say($"{addOn.Name}: starting {addOn.Start} with {addOn.Runs}{(addOn.NeedsLogin ? login is null ? ", without a login" : ", with your login" : "")}.");
+        say($"{addOn.Name}: starting {addOn.How}{(addOn.NeedsLogin ? login is null ? ", without a login" : ", with your login" : "")}.");
         var work = Path.Combine(_own, "shops-try");
         var end = await StartAsync(addOn, work, login, line => say($"  {line}"), stop).ConfigureAwait(false);
         if (end.Code != 0) say(end.Problem.Length > 0 ? end.Problem : $"It has ended with code {end.Code}, so it did not work.");

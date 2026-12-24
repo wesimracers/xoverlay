@@ -61,7 +61,7 @@ internal sealed record NameFacts
         var cars = SetupCars.Find(words, taken, learned ?? NoCars, isUsed ?? (_ => false));
         var setup = new SetupName { Week = downloaded is { } day ? RaceWeek.Of(year, season, week, day) : null };
         for (var i = 0; i < words.Length; i++)
-            if (!taken[i] && Read(words[i], shop, setup) is { } more) (setup, taken[i]) = (more, true);
+            if (!taken[i] && !(i > 0 && words[i - 1] is "no" or "not" or "non") && Read(words[i], shop, setup) is { } more) (setup, taken[i]) = (more, true);
         // Also the name of a series, so it counts only when nothing else tells more.
         if (setup.Kind == SetupKind.Unknown && words.Contains("sprint")) setup = setup with { Kind = SetupKind.Race };
         string[] unknown = [.. words.Where((word, i) => !taken[i] && !SaysLittle(word)).Distinct()];

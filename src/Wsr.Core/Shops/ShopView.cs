@@ -4,7 +4,8 @@ namespace Wsr.Core.Shops;
 /// <param name="Text">"3 setups for the BMW M4 GT3 EVO at Monza".</param>
 /// <param name="Place">Name of the folder, "MON".</param>
 /// <param name="From">The shop or the add-on, empty when nobody knows.</param>
-internal sealed record PlacedView(long Id, DateTimeOffset At, string Text, string Place, string From, bool IsLmu)
+/// <param name="NeedsGarage">Setups of iRacing: the game tells their values when they are loaded there.</param>
+internal sealed record PlacedView(long Id, DateTimeOffset At, string Text, string Place, string From, bool NeedsGarage)
 {
     public string Sentence => $"{Text} {(Text.StartsWith("A ", StringComparison.Ordinal) && !Text.Contains(" and ", StringComparison.Ordinal) ? "is" : "are")} in place ({Place}).";
 }

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -232,8 +231,9 @@ public sealed partial class ShopDesk : IDisposable
             isCut ? "A zip is damaged, locked with a password or too large, so not all of its setups are in place." : "",
         }.Where(sentence => sentence.Length > 0));
         _news.AddRange(result.Placed.Except(_news));
-        _thereBefore += result.AlreadyThere;
-        if (result.Placed.Count + result.AlreadyThere + result.Asked > 0) TellSoon();
+        // When something has failed everything comes once more, and what lies there now is no news.
+        if (!result.Failed) _thereBefore += result.AlreadyThere;
+        if (result.Placed.Count + _thereBefore + result.Asked > 0) TellSoon();
     }
 
     private void TellSoon() => Volatile.Write(ref _tellAt, Clock + Calm);
@@ -363,7 +363,7 @@ public sealed partial class ShopDesk : IDisposable
         var laps = batch.Files.Count(file => Path.GetExtension(file.Name) is ".blap" or ".olap");
         var setups = batch.Files.Count - laps;
         var what = string.Join(" and ", new[] { Some(setups, "setup"), Some(laps, "lap file") }.Where(part => part.Length > 0));
-        return new PlacedView(batch.Id, batch.At, $"{char.ToUpperInvariant(what[0])}{what[1..]} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch), batch.Lmu);
+        return new PlacedView(batch.Id, batch.At, $"{char.ToUpperInvariant(what[0])}{what[1..]} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch), NeedsGarage: !batch.Lmu && setups > 0);
 
         static string Some(int number, string thing) => number switch { 0 => "", 1 => $"a {thing}", _ => $"{number} {thing}s" };
     }

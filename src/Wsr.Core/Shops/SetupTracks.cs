@@ -11,10 +11,10 @@ public static class SetupTracks
     private const int MostTogether = 5, LongWord = 6;
 
     /// <summary>What may follow a short word directly: "monzagp". Behind a long one anything may.</summary>
-    private const string Layouts = "gp rc road oval full national international indy boot short long classic combined moto roval";
+    private const string Layouts = "gp rc road oval full national international indy boot short long classic combined moto roval endurance";
 
     /// <summary>What may stand beside a track in the name of its folder without making it the folder of something else.</summary>
-    private static readonly HashSet<string> Surroundings = [.. ($"{Layouts} grand prix course club endurance motorcycle 24h chicane chicanes no without with and wec layout track tracks circuit circuito speedway superspeedway raceway " +
+    private static readonly HashSet<string> Surroundings = [.. ($"{Layouts} grand prix course club motorcycle 24h chicane chicanes no without with and wec layout track tracks circuit circuito speedway superspeedway raceway " +
         "autodromo nazionale internazionale internacional motor motorsport motorsports sports car street park arena ring world center resort mobility at the of de des du del la le e").Split(' ')];
 
     private static readonly HashSet<string> Endings = [.. Layouts.Split(' ')];

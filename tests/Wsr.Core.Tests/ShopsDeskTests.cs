@@ -480,6 +480,23 @@ public sealed class ShopsDeskTests : IDisposable
         Assert.Contains("too much for one time", One.Result);
     }
 
+    /// <summary>What it leaves can be anything: no folder at all, a page in place of a zip, a zip in a zip.</summary>
+    [Fact]
+    public void Whatever_it_leaves_the_next_one_can_run()
+    {
+        foreach (var leave in (Action<string>[])[work => Directory.Delete(work, recursive: true), work => File.WriteAllText(Path.Combine(work, "pack.zip"), "<html>Please sign in</html>"), work => File.WriteAllBytes(Path.Combine(work, "a.zip"), ShopStage.Zip(("b.zip", ShopStage.Zip(("c.sto", ShopStage.Sto(1)))))), work => File.WriteAllText(Path.Combine(work, "files.json"), "{ \"file\": 7, ")])
+        {
+            _stage.Program = (work, _, _, _) =>
+            {
+                leave(work);
+                return Task.FromResult(new AddOnEnd(0));
+            };
+            Ready().Pass(1).Desk.Fetch(Id);
+            Assert.Equal((false, "It found nothing for this week."), (One.IsRunning, One.Result));
+        }
+        Assert.Equal(4, _stage.Starts);
+    }
+
     [Fact]
     public async Task A_try_shows_where_files_would_go_and_changes_nothing()
     {

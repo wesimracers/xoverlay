@@ -64,6 +64,9 @@ public sealed class ShopsNameTests
             Audi_R8_LMS_GT3_Daytona_Q | - | DAY | audir8lmsevo2gt3 | Qualifying
             VRS_26S4AB_NSX_RoadAtlanta_R1 | vrs | ATL | acuransxevo22gt3 | Race
             VRS_263_RSR_Monza_Q | vrs | MON | porsche991rsr | Qualifying
+            VRS_26S4AB_LMP2_LeMans_R1_Full | vrs | LMS | dallarap217 | Race, full tank
+            VRS_26S4AB_296GT3_SpaEndurance_R1 | vrs | SPA | ferrari296gt3 | Race
+            VRS_26S4AB_F4_MiamiGP_R1 | vrs | MIA | formulair04 | Race
             VRS_26S4AB_FF1600_Brands_Indy_R1 | vrs | BRH | raygr22 | Race
             Skip Barber Formula 2000 Lime Rock race | - | LRP | rt2000 | Race
             GO 26S1 NextGen Camry Nashville R | go | ? | stockcars toyotacamry2022 | Race

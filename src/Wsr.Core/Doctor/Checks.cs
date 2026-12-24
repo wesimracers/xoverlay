@@ -124,6 +124,7 @@ public static class Checks
         const string whileYouCan = "Load another one while you can still get into the garage.";
         const int dry = 1, lightlyWet = 4;
         return setup.Kind == SetupKind.Qualifying ? new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}")
+            : setup.Wet && setup.Dry ? null
             : setup.Wet && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}")
             : setup.Dry && weather.Wetness >= lightlyWet ? new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}")
             : null;
