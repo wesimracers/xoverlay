@@ -25,7 +25,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private const float EnergyReserve = 1;
     /// <summary>Fuel for a lap behind the pace car as a share of a racing lap, measured: 0.4 to 0.63. Energy is not counted before the green flag.</summary>
     private const float FormationLap = 0.6f;
-    private const float MostSaving = 0.15f;
+    /// <summary>For some laps a driver can get along with so much less.</summary>
+    internal const float MostSaving = 0.15f;
     /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>
     private const float SomethingElse = 0.1f;
     /// <summary>In one half of the lap more flows than in the other. Without some play the rounded number would jump up and down.</summary>
@@ -61,6 +62,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public float Used { get; private set; } = float.NaN;
     /// <summary>Laps the current level lasts after taking off the reserve.</summary>
     public float LapsLeft { get; private set; } = float.NaN;
+    /// <summary>Laps that a driver who saves all he can gets out of it, to the last drop. As long as this is enough nobody has to come in.</summary>
+    public float LapsAtMost => Level / (PerLap * (1 - MostSaving));
     /// <summary>Laps too many (+) or too few (-) at the finish without another stop.</summary>
     public float Margin { get; private set; } = float.NaN;
     /// <summary>

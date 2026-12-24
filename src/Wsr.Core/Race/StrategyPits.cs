@@ -143,7 +143,8 @@ internal sealed class StrategyPits(RaceState race)
     private PitTimes Usual()
     {
         var name = StrategyClass.NameOf(race.Info.Driver(race.Me));
-        var tank = race.Info.PlayerCar.TankLitres > 0 ? race.Info.PlayerCar.TankLitres : 100;
+        // With half of the tank allowed the crew needs half of the time: in recorded races 32 litres took 13 seconds.
+        var tank = race.Info.PlayerCar is var car && car.WholeTankLitres > 0 ? car.WholeTankLitres : car.TankLitres > 0 ? car.TankLitres : 100;
         var tag = race.Info.Rules.SeriesTag;
         if (race.Info.Sim == Sim.IRacing)
         {

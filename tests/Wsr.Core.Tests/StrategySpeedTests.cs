@@ -21,7 +21,7 @@ public sealed class StrategySpeedTests
             Lap = 5, Lengths = [new RaceLength(laps, 0.6f), new RaceLength(laps + 1, 0.3f), new RaceLength(laps + 2, 0.1f)], Pace = 107, Class = 3, ClassName = "GT3", Gone = 0.4f, Minutes = laps * 107 / 60f, Exit = 0.03f, GoalPossible = true,
             Fuel = new Supply(tank - 15, 3, tank, 0.5f, 0.05f, 100), TyreAge = 5, Fade = 0.06f, FadeKnown = true, Tyre = 'D', Rain = new RainAhead(rain, 10, 14),
             Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10 }, Drive = 30, Late = 1.3f, LaneKnown = true,
-            Cars = [.. Enumerable.Range(0, 60).Select(i => new StrategyCar(i, 1 + (i % 3), 40, dice.NextSingle(), 0.03f, 95 + (i % 3 * 6) + dice.NextSingle(), 0, 3 + (i % 25), 2, 60, i % 3 == 2 ? 60 - (i * 2) : float.NaN))],
+            Cars = [.. Enumerable.Range(0, 60).Select(i => new StrategyCar(i, 1 + (i % 3), 40, dice.NextSingle(), 0.03f, 95 + (i % 3 * 6) + dice.NextSingle(), 0, 3 + (i % 25), 2, 6 + (i % 25), 60, i % 3 == 2 ? 60 - (i * 2) : float.NaN))],
         };
         var brain = new StrategyBrain();
         // Other tests run beside this one: the quickest of some tries counts.

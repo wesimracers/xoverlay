@@ -38,6 +38,17 @@ public sealed class StrategyPitsTests
     public void A_stop_in_iRacing_takes_what_the_rules_of_the_series_make_of_it(string tag, string car, float tank, float litres, float seconds) =>
         Assert.Equal(seconds, Crew(Stage(Sim.IRacing, tag, car, tank)).Stand(new StopWork(litres, 0, 4)), 0.5f);
 
+    /// <summary>Many races allow only half a tank. The hose is as quick as ever: in six recorded ones 32 litres took 13.1 s, 33 took 13.2 and 47 took 19.</summary>
+    [Theory]
+    [InlineData("chevroletcorvettec8rgte", 97, 32, 13.1f)]
+    [InlineData("porsche992rgt3", 108, 47, 19)]
+    public void Where_half_a_tank_is_allowed_the_fuel_flows_as_fast_as_ever(string car, float whole, float litres, float seconds)
+    {
+        var stage = Stage(Sim.IRacing, "", car, whole / 2);
+        stage.Info = stage.Info with { PlayerCar = stage.Info.PlayerCar with { WholeTankLitres = whole } };
+        Assert.Equal(seconds, Crew(stage).Stand(new StopWork(litres, 0)), 0.8f);
+    }
+
     [Fact]
     public void In_LMU_the_tyres_come_on_top_of_the_energy() => Assert.Equal(34.8f, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90)).Crew.Stand(new StopWork(0, 0.57f, 4)), 0.1f);
 

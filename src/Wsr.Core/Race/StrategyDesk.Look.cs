@@ -29,7 +29,7 @@ public sealed partial class StrategyDesk
     private StrategyInput? LookAround()
     {
         var me = Race.Me;
-        if (me < 0 || Info.Driver(me) is not { } driver || IsGuess(Race.Fuel) || IsGuess(Race.Energy)) return null;
+        if (me < 0 || Info.Driver(me) is not { } driver || _field.IsGuess(Race.Fuel) || _field.IsGuess(Race.Energy)) return null;
         var isRacing = Race.Session is { IsRace: true, Racing: true };
         if (isRacing && !Frame.PlayerCar.InWorld) return null;
         var pace = _field.PaceOf(me) is > 0 and var own ? own : Race.Pace.Learned(driver.ClassId) is > 0 and var learned ? learned : driver.ReferenceLap * 1.04f;
@@ -62,18 +62,6 @@ public sealed partial class StrategyDesk
             Goal = Goal, Wish = _wish, PointsLeft = Race.Incidents.Left,
         };
         return input with { GoalPossible = GoalIsPossible(input, me) };
-    }
-
-    /// <summary>
-    /// One lap says little about the use, and the first of a race least of all: a plan made from it would be another one a lap later. With what
-    /// earlier sessions say it is enough, and so it is on other tyres when the laps before are known.
-    /// </summary>
-    private bool IsGuess(ResourcePlan plan)
-    {
-        if (plan is not { Available: true, LapsKnown: 1 } || !float.IsNaN(plan.Noise)) return false;
-        var laps = 0;
-        foreach (ref readonly var lap in Race.Laps[Race.Me].All) laps += lap.CountsForFuel ? 1 : 0;
-        return laps < 2;
     }
 
     /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>
@@ -178,7 +166,7 @@ public sealed partial class StrategyDesk
             var (plan, pace) = (_field.PlanOf(car), _field.PaceOf(car));
             if (!sample.InWorld || !(pace > 0)) continue;
             cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, ShareOf(car, sample.LapFraction), ShareOf(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
-                _field.NextStopLoss(car), plan.NetGap));
+                _field.LastStopOf(car), _field.NextStopLoss(car), plan.NetGap));
         }
         return [.. cars];
     }

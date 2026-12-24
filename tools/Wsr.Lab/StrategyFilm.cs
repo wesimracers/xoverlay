@@ -17,8 +17,8 @@ internal sealed class StrategyFilm
     private readonly List<(Frame Facts, CarSample[] Cars, RaceInfo Info)> _frames = [];
     private readonly bool _obeys;
     private readonly DemoScript? _script;
-    /// <summary>Of the recorded cars: litres in a tank, and laps that most of them drive with a full one.</summary>
-    private float _tank = 100, _laps = 30;
+    /// <summary>Of the recorded cars: litres that go into a tank, litres that the rules allow in it, and litres per lap.</summary>
+    private float _whole = 100, _tank = 100, _use = 3;
 
     /// <summary>What was learned in the races before, in memory.</summary>
     public IKnowledge Knowledge { get; } = new Notes();
@@ -124,15 +124,20 @@ internal sealed class StrategyFilm
         RaceSeconds = race[^1].Facts.SessionTime - race[0].Facts.SessionTime;
         var length = race[0].Facts.TimeRemaining > 0 ? Math.Round(race[0].Facts.TimeRemaining / 60) * 60 : double.NaN;
         _frames.RemoveAll(frame => frame.Facts.SessionId != race[0].Facts.SessionId);
-        if (_frames.Max(frame => frame.Info.PlayerCar.TankLitres) is > 0 and var tank) _tank = tank;
+        // The old app did not write down all of this. Half a tank is a common rule: so much is allowed as the player ever had, up to the next tenth.
+        // And where several classes race together, tyres are changed beside the fuel.
+        if (_frames.Max(frame => frame.Info.PlayerCar.TankLitres) is > 0 and var whole) _whole = whole;
+        _tank = _whole * (_frames.Max(frame => float.MaxNumber(0, frame.Facts.Player.FuelFraction)) is > 0 and var most ? MathF.Ceiling((most * 10) - 0.01f) / 10 : 1);
+        var tag = race[^1].Info.Drivers.Where(driver => driver is { IsPaceCar: false }).DistinctBy(driver => driver!.ClassId).Count() > 1 ? "IMSA" : "";
         for (var i = 0; i < _frames.Count; i++)
         {
             var (facts, cars, info) = _frames[i];
-            // The old app did not write down all of this.
             var sessions = info.Sessions.Select(session => session with { TimeLimit = length }).ToArray();
-            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank }, Rules = info.Rules with { SeriesTag = "IMSA" } });
+            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank, WholeTankLitres = _whole }, Rules = info.Rules with { SeriesTag = tag } });
         }
-        if (Enumerable.Range(0, CarCount).Select(LongestStint).Where(laps => laps > 5).Order().ToArray() is { Length: > 0 } stints) _laps = stints[stints.Length / 2];
+        // Cars of a class use about the same, and each of them has used less than it could have: one of the lowest numbers is nearest to the truth.
+        var classId = race[^1].Info.Driver(Player)?.ClassId;
+        if (Enumerable.Range(0, CarCount).Where(car => race[^1].Info.Driver(car)?.ClassId == classId).Select(MostUse).Where(use => use > 0).Order().ToArray() is { Length: > 0 } uses) _use = uses[uses.Length / 10];
     }
 
     private void Keep(Frame frame, RaceInfo info)
@@ -170,8 +175,7 @@ internal sealed class StrategyFilm
 
     private void PlayFrames(RaceState race, int me, Action<Frame> each)
     {
-        // The tank lasts one lap more than his longest stint, unless he had to stop early every time.
-        var use = (_tank - 1) / Math.Clamp(LongestStint(me) + 1, _laps, _laps * 1.1f);
+        var use = MostUse(me) is > 0 and var most ? Math.Min(most, _use) : _use;
         var (frame, level, last) = (new Frame(), _tank, 0.0);
         foreach (var (facts, cars, info) in _frames)
         {
@@ -181,35 +185,41 @@ internal sealed class StrategyFilm
             frame.PlayerIndex = me;
             if (me != Player)
             {
-                var car = me < cars.Length ? cars[me] : CarSample.Unknown;
-                if (car.InWorld && facts.Phase >= SessionPhase.Racing)
-                {
-                    var driven = car.RaceDistance - last;
-                    if (driven is > 0 and < 0.5) level = Math.Max(0.5f, level - (use * (float)driven));
-                    if (driven > 0) last = car.RaceDistance;
-                    if (car.Spot == TrackSpot.PitStall) level = Math.Min(_tank, level + (_tank * (float)(Step / SecondsToFill)));
-                }
+                if (me < cars.Length) level = Math.Max(0.5f, LevelAfter(facts, cars[me], level, use, ref last));
                 frame.Player.Clear();
-                (frame.Player.Driving, frame.Player.FuelLitres, frame.Player.FuelFraction) = (true, level, level / _tank);
+                (frame.Player.Driving, frame.Player.FuelLitres, frame.Player.FuelFraction) = (true, level, level / _whole);
             }
             race.Update(frame, me == Player ? info : info with { PlayerCar = info.PlayerCar with { Path = info.Driver(me)?.CarPath ?? "" } });
             each(frame);
         }
     }
 
-    private int LongestStint(int car)
+    private float LevelAfter(Frame facts, in CarSample car, float level, float use, ref double last)
     {
-        const int shortestStop = 8;
-        var (longest, from, stood, inLane) = (0, 0, 0, false);
-        foreach (var (facts, cars, _) in _frames)
+        if (!car.InWorld || facts.Phase < SessionPhase.Racing) return level;
+        var driven = car.RaceDistance - last;
+        if (driven > 0) last = car.RaceDistance;
+        if (driven is > 0 and < 0.5) level -= use * (float)driven;
+        return car.Spot == TrackSpot.PitStall ? Math.Min(_tank, level + (_whole * (float)(Step / SecondsToFill))) : level;
+    }
+
+    /// <summary>Litres per lap this car can have used at most without ever running dry, as long as it stood in its box. NaN when it has not driven enough to tell.</summary>
+    private float MostUse(int car)
+    {
+        const float everybodyKeeps = 0.7f;
+        const int fewest = 5;
+        var (least, most, laps) = (0f, _tank, 0.0);
+        for (var step = 0; step < 16; step++)
         {
-            if (facts.Phase != SessionPhase.Racing || car >= cars.Length || !cars[car].InWorld) continue;
-            if (cars[car].OnPitRoad && !inLane) (inLane, stood) = (true, 0);
-            if (cars[car].Spot == TrackSpot.PitStall) stood++;
-            if (cars[car].OnPitRoad || !inLane) continue;
-            inLane = false;
-            if (stood > shortestStop) (longest, from) = (Math.Max(longest, cars[car].LapsCompleted - from), cars[car].LapsCompleted);
+            var use = (least + most) / 2;
+            var (level, last, isDry) = (_tank, 0.0, false);
+            foreach (var (facts, cars, _) in _frames)
+            {
+                if (car < cars.Length) level = LevelAfter(facts, cars[car], level, use, ref last);
+                isDry |= level < use * everybodyKeeps;
+            }
+            (least, most, laps) = (isDry ? least : use, isDry ? use : most, last);
         }
-        return longest;
+        return laps >= fewest ? least : float.NaN;
     }
 }

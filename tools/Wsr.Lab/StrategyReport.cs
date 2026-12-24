@@ -17,10 +17,15 @@ internal sealed class StrategyReport
     private readonly record struct GapSaid(int Chaser, int Target, int Lap, int Laps, CatchForecast Said);
     private readonly record struct StopSaid(int Car, int Lap, float Until, float Soon);
     private readonly record struct PlaceSaid(double Gone, int Place, int Net, float[] Chances, int End);
+    /// <summary>Of another car of the class: whether it was said to stop again, and how often it had stopped by then.</summary>
+    private readonly record struct OwedSaid(double Gone, int Car, bool Again, int Made);
 
     private readonly List<GapSaid> _gaps = [];
     private readonly List<StopSaid> _stops = [];
     private readonly List<PlaceSaid> _places = [];
+    private readonly List<(double Gone, bool Said, bool Was)> _owed = [];
+    /// <summary>Laps of the race, said too many (+) or too few (-).</summary>
+    private readonly List<(double Gone, int Off)> _lengths = [];
     /// <summary>After a stop of the player: places off, seconds that the gap to the car ahead was off, and the said loss against the time in the lane.</summary>
     private readonly List<(int Places, float Gap, float Loss)> _exits = [];
     private readonly List<string> _shown = [];
@@ -54,6 +59,7 @@ internal sealed class StrategyReport
         var isFirst = _first is null;
         _first ??= race;
         var (exits, asked, far) = (new Dictionary<int, RejoinForecast>(), new List<PlaceSaid>(), new double[Frame.MaxCars]);
+        var (owed, lengths) = (new List<OwedSaid>(), new List<(double Gone, int Laps)>());
         var (before, word, words) = ((StopOption?)null, GoalKind.None, "");
         var (seen, quarter, stops, scored, end) = (0L, 0, 0, -1, 0);
         film.Play(race, me, frame =>
@@ -85,11 +91,24 @@ internal sealed class StrategyReport
             if (word != GoalKind.None) _hours += 0.5 / 3600;
             if (frame.PlayerCar.LapFraction is > 0.5f and < 0.9f && !pits.InLane && desk.IfStopNow.ClassPosition > 0) exits[lap] = desk.IfStopNow;
             if (quarter < Quarters.Length && race.Session.TimeGone / film.RaceSeconds >= Quarters[quarter])
-                asked.Add(new PlaceSaid(Quarters[quarter++], race.Standings.PlaceOf(me), desk.NetPosition, [.. desk.PlaceChances], 0));
+            {
+                var gone = Quarters[quarter++];
+                asked.Add(new PlaceSaid(gone, race.Standings.PlaceOf(me), desk.NetPosition, [.. desk.PlaceChances], 0));
+                lengths.Add((gone, race.Finish.LapsTotal));
+                for (var car = 0; car < frame.CarCount; car++)
+                    if (car != me && race.SameClass(car, me) && desk.PlanOf(car) is { Trust: not Trust.Unknown } his && !race.Pits[car].InLane) owed.Add(new OwedSaid(gone, car, his.StopsOwed > 0, race.Pits[car].Stops.Length));
+            }
             if (!shows || !isFirst || Words(race) is var now && now == words) return;
             _shown.Add($"L{lap,-3} {race.Session.TimeGone / 60,5:F1} min  {words = now}");
         });
-        if (end > 0) _places.AddRange(asked.Select(line => line with { End = end }));
+        // When the recording ends before the race nobody knows the rest. And who gave up later says nothing about his tank.
+        if (end > 0)
+        {
+            _places.AddRange(asked.Select(line => line with { End = end }));
+            foreach (var line in owed)
+                if (race.Status[line.Car] is not (CarStatus.Gone or CarStatus.Disqualified)) _owed.Add((line.Gone, line.Again, race.Pits[line.Car].Stops.ToArray().Skip(line.Made).Any(stop => !stop.DriveThrough)));
+        }
+        if (race.Finish.Finished) _lengths.AddRange(lengths.Where(line => line.Laps > 0).Select(line => (line.Gone, line.Laps - race.Finish.LapsTotal)));
         if (shows) _shown.Add($"PLACES car {me}: {string.Join(", ", asked.Select(line => $"{line.Gone:P0} P{line.Place} net P{line.Net}"))}, at the flag P{end}");
         // The next car starts with what was learned.
         race.Keep();
@@ -170,6 +189,11 @@ internal sealed class StrategyReport
         if (_exits.Count > 0)
             Console.WriteLine($"after a stop: {_exits.Count} times, {_exits.Average(exit => Math.Abs(exit.Places)):F2} places off, gap ahead off by {Middle(_exits.Select(exit => Math.Abs(exit.Gap))):F1} s in the middle, "
                 + $"within 2 s {Share(_exits.Count(exit => Math.Abs(exit.Gap) < 2), _exits.Count)}; said loss against time in the lane {Middle(_exits.Select(exit => exit.Loss)):+0.0;-0.0} s");
+        foreach (var group in _owed.GroupBy(line => line.Gone))
+            Console.WriteLine($"who stops again, asked at {group.Key:P0}: right for {Share(group.Count(line => line.Said == line.Was), group.Count())} of {group.Count()}; "
+                + $"said and done {group.Count(line => line.Said && line.Was)}, only said {group.Count(line => line.Said && !line.Was)}, only done {group.Count(line => !line.Said && line.Was)}");
+        foreach (var group in _lengths.GroupBy(line => line.Gone))
+            Console.WriteLine($"laps of the race, asked at {group.Key:P0}: right {Share(group.Count(line => line.Off == 0), group.Count())}, off by one {Share(group.Count(line => Math.Abs(line.Off) == 1), group.Count())} of {group.Count()}");
         foreach (var group in _places.GroupBy(line => line.Gone)) PrintPlaces(group.Key, [.. group]);
     }
 

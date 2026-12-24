@@ -17,7 +17,7 @@ public sealed class StrategyBrainTests
         Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10 }, Drive = 30, Extra = 0, WayOut = 2, Late = 1.3f, LaneKnown = true,
     };
 
-    private static StrategyCar Rival(int car, float net, float pace) => new(car, 3, 40, 0.5f, 0.03f, pace, 0, float.NaN, 2, 50, net);
+    private static StrategyCar Rival(int car, float net, float pace) => new(car, 3, 40, 0.5f, 0.03f, pace, 0, float.NaN, 2, float.PositiveInfinity, 50, net);
 
     [Fact]
     public void Without_a_need_to_stop_there_is_no_stop()
@@ -64,6 +64,24 @@ public sealed class StrategyBrainTests
         Assert.InRange(answer.Plan.Save / 3, 0.004f, 0.02f);
         Assert.InRange(answer.Plan.Stops[0].Lap, answer.Window.First, answer.Window.Last);
         Assert.True(answer.LitreWorth > 1);
+    }
+
+    /// <summary>A real race: a driver who lifted a little more was home with a drop left, and a stop costs more than a minute there.</summary>
+    [Theory]
+    [InlineData(17, 0.02f, 16.67f)]
+    [InlineData(19, 0.11f, 9.47f)]
+    [InlineData(20, 0.09f, 6.02f)]
+    [InlineData(21, 0.02f, 3.02f)]
+    public void Near_the_flag_nobody_comes_in_for_what_he_can_save(int lap, float share, float level)
+    {
+        var input = At(lap, 21, 0) with { Share = share, Pace = 107, Drive = 52, GoalPossible = true, Cars = [Rival(7, -1, 106)] };
+        var answer = _brain.Solve(input with { Fuel = new Supply(level, 3.56f, 54, 0.5f, 0.02f, 0) });
+        Assert.Empty(answer.Plan!.Stops);
+        Assert.InRange(answer.Plan.Save * (21 - lap + 1 - share), (3.56f * (21 - lap + 1 - share)) - level, (3.56f * (21 - lap + 1 - share)) - level + 0.3f);
+        // Also with a faster car right behind: whoever pushes now has to stop.
+        Assert.Equal((GoalKind.Save, GoalReason.SavingReachesTheFlag, answer.Plan.Save), (answer.Goal.Kind, answer.Goal.Reason, answer.Goal.Amount));
+        // With a quarter less in the tank no saving helps.
+        if (lap < 21) Assert.Single(_brain.Solve(input with { Fuel = new Supply(level * 0.75f, 3.56f, 54, 0.5f, 0.02f, 0) }).Plan!.Stops);
     }
 
     /// <summary>Short stops and tyres that fade fast: four stops are the quickest way, one more than he needs. Some drops less in the tank would make that a tenth cheaper, but win nothing.</summary>
@@ -206,12 +224,25 @@ public sealed class StrategyBrainTests
         Assert.NotEqual('W', _brain.Solve(dry).Plan!.Stops[0].Tyres);
     }
 
+    /// <summary>In a real race the leader was told "you come out P six" and came out first: the five behind him had to stop on the same lap, their tanks were empty.</summary>
+    [Theory]
+    [InlineData(0.6f, 1)]
+    [InlineData(1.6f, 2)]     // he can still do a lap, and nobody knows whether he will
+    [InlineData(float.PositiveInfinity, 2)]
+    public void Who_has_to_stop_on_the_same_lap_is_not_in_front_afterwards(float last, int place)
+    {
+        var behind = Rival(7, -10, 100) with { Laps = 13, Share = 0.4f, NextStop = 0.6f, Doubt = 2.5f, LastStop = last };
+        var answer = _brain.Solve(At(14, 23, 1) with { Share = 0.5f, Cars = [behind] });
+        Assert.Equal(14, answer.Plan!.Stops[0].Lap);
+        Assert.Equal(place, answer.Rejoin[0].ClassPosition);
+    }
+
     [Theory]
     [InlineData(10, float.NaN)]     // it closes in 18 laps: too early to talk about it
     [InlineData(15, 0.032f)]
     [InlineData(20, 0.042f)]
-    [InlineData(28, 0.07f)]
-    [InlineData(30, float.NaN)]     // more than 8% a lap: that door is closed
+    [InlineData(28, 0.063f)]
+    [InlineData(31, float.NaN)]     // more than 8% a lap: that door is closed
     public void The_door_to_one_stop_less_shows_what_it_asks_for(int lap, float share)
     {
         // The tank is three quarters of a lap short, whatever the lap: the fewer laps are left, the more each of them has to give.

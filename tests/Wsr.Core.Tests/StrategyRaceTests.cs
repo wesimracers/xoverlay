@@ -229,6 +229,34 @@ public sealed class StrategyRaceTests
         Assert.True(lost == 0 ? Math.Abs(after.Net - before.Net) <= 1 : after.Net >= before.Net + lost, $"{before} {after}");
     }
 
+    /// <summary>
+    /// As in real races with one stop: everybody comes in on another lap, most of them long before the tank is empty, and takes what he needs to the
+    /// flag. That a stint was short does not mean that a tank is small, and until the stops nobody has an advantage from them.
+    /// </summary>
+    [Fact]
+    public void Who_came_in_early_and_took_what_he_needs_does_not_stop_again()
+    {
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 10)], FuelSpread = 0 }));
+        // They drive 39 or 40 laps, and a tank lasts 32.
+        var missing = (40 * DemoScript.Gtp.FuelPerLap) + 4 - DemoScript.Gtp.Tank;
+        for (var car = 0; car < simulator.CarCount; car++) simulator.Order(car, 10 + (2 * car), missing, TyreKind.Unknown);
+        var (asked, wrong) = (0, new List<string>());
+        simulator.RunUntil(3450, 1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            for (var car = 0; car < simulator.CarCount; car++)
+            {
+                if (car == race.Me || race.Pits[car] is { InLane: true } or { Visiting: true } || race.Strategy.PlanOf(car) is not { Trust: not Trust.Unknown } plan) continue;
+                var (owes, isFirst) = (simulator.PitVisits(car).Count == 0, frame.PlayerCar.Lap is > 3 and < 10);
+                asked++;
+                if (plan.StopsOwed > 0 != owes || float.IsNaN(plan.LapsUntilStop) == owes) wrong.Add($"car {car} L{frame.Cars[car].Lap}: {plan}");
+                else if (isFirst && MathF.Abs(plan.NetGap - race.Strategy.Catch(race.Me, car).Gap) > 2) wrong.Add($"car {car} L{frame.Cars[car].Lap}: {plan.NetGap} s with all stops, {race.Strategy.Catch(race.Me, car).Gap} s now");
+            }
+        });
+        Assert.True(asked > 20000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
+        Assert.Equal(race.Frame.PlayerCar.ClassPosition, race.Strategy.NetPosition);
+    }
+
     /// <summary>He has taken a splash early on, and comes in again when that is used up. The game hangs while he stands: it is a stop all the same, and he has filled up as most do.</summary>
     [Theory]
     [InlineData(2)]

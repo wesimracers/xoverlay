@@ -36,7 +36,7 @@ internal sealed partial class StrategyBrain
         if (_in.HasEnergy && question.Energy is { } percent) range = Math.Min(range, After(_in.Energy, percent));
         return float.IsFinite(range) ? (int)(range + Hair) : null;
 
-        float After(in Supply supply, float added) => Math.Min(supply.Capacity - supply.Reserve, Math.Max(0, AtTheLine(supply, supply.Reserve) - (first * supply.PerLap)) + added) / supply.PerLap;
+        float After(in Supply supply, float added) => Math.Min(supply.Capacity - supply.Reserve, Math.Max(0, AtTheLine(supply, supply.Reserve, supply.PerLap) - (first * supply.PerLap)) + added) / supply.PerLap;
     }
 
     private bool EnergyIsScarcer => _in.HasEnergy && _in.Energy.Level / _in.Energy.PerLap < _in.Fuel.Level / _in.Fuel.PerLap;
@@ -124,7 +124,7 @@ internal sealed partial class StrategyBrain
     {
         var (problem, laps) = (_worlds[0].Problem, _worlds[0].Laps);
         var saved = plan.Save > 0 ? plan.Save : share;
-        if (saved is > 0 and <= MostSaving) return problem.StopCost(1, false) / Math.Max(1, saved * _in.Fuel.PerLap * laps);
+        if (saved > 0 && saved <= MostSaving(laps)) return problem.StopCost(1, false) / Math.Max(1, saved * _in.Fuel.PerLap * (laps + 1 - _in.Share));
         if (plan.First < 0) return 0;
         var filling = problem.FillLap * Math.Max(0, plan.Likely[0].Range - problem.Range + plan.First);
         return problem.Together && plan.Likely[0].Tyres >= 0 && filling < problem.FourTyres ? 0 : problem.FillLap / _in.Fuel.PerLap;
@@ -152,11 +152,11 @@ internal sealed partial class StrategyBrain
     private List<Door> DoorsOf(Idea plan, Idea best, Idea? saving, float share)
     {
         var doors = new List<Door>();
-        var laps = _worlds[0].Laps;
-        if (saving is not null && share is > 0 and <= MostSaving)
+        var laps = _worlds[0].Laps + 1 - _in.Share;
+        if (saving is not null && share is > 0 and <= LongSaving)
         {
             // Every lap driven as now leaves more to save on the others.
-            var last = _in.Lap + (int)Math.Max(0, laps - (share * laps / MostSaving));
+            var last = _in.Lap + (int)Math.Max(0, laps - (share * laps / LongSaving));
             doors.Add(new Door(DoorKind.SkipAStop, last, best.Cost - saving.Cost, share, -1));
         }
         if (plan.First >= 0 && plan.Likely[0].Tyres == 1 && Make(plan.Worlds, plan.Likely.Length, plan.First, plan.Save, (plan.Likely[0].Range, 0)) is { } same && same.Cost - plan.Cost > DoorsWorth && same.Cost < 1e6f)

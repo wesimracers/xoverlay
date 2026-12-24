@@ -270,6 +270,7 @@ public sealed partial class StrategyDesk : RaceModule
             _pits.FindCrew();
             PitLoss = me >= 0 && (Race.Fuel.Available || Info.PlayerCar.TankLitres > 0) ? new Reading(_pits.Loss(_pits.FullStop), _pits.Trust) : Reading.Unknown;
             _field.Look();
+            NetPosition = Race.Session.IsRace ? _field.CountPlaces() : 0;
             WatchSun();
             if (Race.Finish.LapsTotal != _total || Race.Finish.LapsTotalSafe != _safe) ThinkAgain();
             (_total, _safe) = (Race.Finish.LapsTotal, Race.Finish.LapsTotalSafe);
@@ -378,7 +379,6 @@ public sealed partial class StrategyDesk : RaceModule
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
         _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;
         if (answer.Plan is { Stops: [var stop, ..] }) _field.TakesTyres = stop.Tyres != Model.TyreMark.Unknown;
-        NetPosition = _field.CountPlaces();
         Saving = isRace ? _saving.BillOf(answer) : null;
         Next = isRace && answer.Plan is not null && _input is { } input ? ComingUp(input) : [];
         if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var first, ..] ? first.Lap : float.NaN);

@@ -12,8 +12,9 @@ internal sealed partial class StrategyBrain
     /// <summary>Seconds: laps that cost less more than the best one belong to the window, and a new plan must be better by more than this.</summary>
     private const float AsGood = 2, WorthChanging = 2;
     private const float SureEnough = 0.7f;
-    /// <summary>Saving more than this share of fuel costs more than it brings.</summary>
-    private const float MostSaving = 0.08f;
+    /// <summary>Saving more than this share of fuel over a stint costs more than it brings. Over few laps a driver can do nearly twice as much.</summary>
+    private const float LongSaving = 0.08f;
+    private const int FewLaps = 5, ManyLaps = 20;
     /// <summary>What saving costs per lap of 95 s: this times the square of the saved share. Lifting a little is nearly free, a lot is dear.</summary>
     public const float SavingCost = 100;
     /// <summary>Laps for which the traffic after a stop is looked at, and how much of it is still true one lap later.</summary>
@@ -78,6 +79,8 @@ internal sealed partial class StrategyBrain
         if (best is null) return new StrategyAnswer { Rejoin = ExitsWith(1) };
         var least = saving is not null && saving.Cost < best.Cost ? saving : best;
         var plan = StandBy(least, normal, saving);
+        // On the last lap nobody can stop any more, but the tank may still be short of the line.
+        if (_worlds[0].Laps == 0 && ShareFor(0, 0) is > 0 and var rest) plan = plan with { Save = Math.Min(rest, ResourcePlan.MostSaving) };
 
         // The best one of every idea: another number of stops, other tyres.
         List<Idea> ideas = [plan];
@@ -197,7 +200,7 @@ internal sealed partial class StrategyBrain
         foreach (var (supply, rate) in Supplies())
         {
             var use = supply.PerLap * (1 - save);
-            (range, home) = (Math.Min(range, AtTheLine(supply, supply.Reserve) / use), Math.Min(home, AtTheLine(supply, KeptToTheFlag(supply)) / use));
+            (range, home) = (Math.Min(range, AtTheLine(supply, supply.Reserve, use) / use), Math.Min(home, AtTheLine(supply, KeptToTheFlag(supply), use) / use));
             (full, fill) = (Math.Min(full, (supply.Capacity - supply.Reserve) / use), Math.Max(fill, use / rate));
         }
         if (_in.Lengths[0].Laps - _in.Lap <= (int)(home + Hair)) range = home;
@@ -234,7 +237,7 @@ internal sealed partial class StrategyBrain
     }
 
     /// <summary>What can still be used at the next line when so much has to stay in the tank, never below 0.</summary>
-    private float AtTheLine(in Supply supply, float kept) => Math.Max(0, supply.Level - kept - (supply.PerLap * (1 - _in.Share)));
+    private float AtTheLine(in Supply supply, float kept, float use) => Math.Max(0, supply.Level - kept - (use * (1 - _in.Share)));
 
     /// <summary>
     /// The nearer the flag, the less can go wrong: with two laps to go nobody comes in for a cup of fuel because of the reserve. Only that
@@ -325,7 +328,7 @@ internal sealed partial class StrategyBrain
         return best;
     }
 
-    private float SavingSeconds(float save, int laps) => laps * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
+    private float SavingSeconds(float save, int laps) => (laps + 1 - _in.Share) * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
 
     /// <summary>Under a full-course yellow the field crawls: whoever stops now loses only half as much.</summary>
     private float YellowGain(StintProblem problem, Stop[] stops) =>
@@ -360,7 +363,7 @@ internal sealed partial class StrategyBrain
         var (save, least) = (0f, float.PositiveInfinity);
         foreach (var laps in _worlds.Select(world => world.Laps).Distinct())
         {
-            if (ShareFor(stops, laps) is not (> 0 and <= MostSaving and var one) || (_fewest == 0 && laps <= _worlds[0].Laps)) continue;
+            if (ShareFor(stops, laps) is var one && (one <= 0 || one > MostSaving(laps)) || (_fewest == 0 && laps <= _worlds[0].Laps)) continue;
             var cost = SavingSeconds(one, laps) + (_worlds.Where(world => world.Laps > laps).Sum(world => world.Chance) * _worlds[0].Problem.StopCost(1, false));
             if (cost < least) (save, least) = (one, cost);
         }
@@ -372,14 +375,18 @@ internal sealed partial class StrategyBrain
         return Cheapest(_saved);
     }
 
-    /// <summary>Share of the use per lap that has to be saved to drive so many laps with so many full tanks more, 0 when nothing has.</summary>
+    /// <summary>The share that is still worth saving when so many laps are left.</summary>
+    private static float MostSaving(int laps) => Math.Clamp(ResourcePlan.MostSaving - ((ResourcePlan.MostSaving - LongSaving) * (laps - FewLaps) / (ManyLaps - FewLaps)), LongSaving, ResourcePlan.MostSaving);
+
+    /// <summary>Share of the use per lap that has to be saved from now on to drive so many laps after this one with so many full tanks more, 0 when nothing has.</summary>
     private float ShareFor(int stops, int laps)
     {
         const float step = 0.001f;
         var share = 0f;
-        foreach (var (supply, _) in Supplies()) share = Math.Max(share, 1 - ((AtTheLine(supply, stops == 0 ? KeptToTheFlag(supply) : supply.Reserve) + (stops * (supply.Capacity - supply.Reserve))) / (laps * supply.PerLap)));
+        foreach (var (supply, _) in Supplies())
+            share = Math.Max(share, 1 - ((supply.Level - (stops == 0 ? KeptToTheFlag(supply) : supply.Reserve) + (stops * (supply.Capacity - supply.Reserve))) / ((laps + 1 - _in.Share) * supply.PerLap)));
         // He can stop only at the end of a lap: with what is left of a tank there nobody drives another one. And a step more, or every stint would hang on a hair.
-        while (laps > 0 && share <= MostSaving && FewestStops(ProblemOf(share), laps) > stops) share += step;
+        while (laps > 0 && share <= MostSaving(laps) && FewestStops(ProblemOf(share), laps) > stops) share += step;
         return share > 0 ? share + step : 0;
     }
 

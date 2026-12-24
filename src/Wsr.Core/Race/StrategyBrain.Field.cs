@@ -55,7 +55,7 @@ internal sealed partial class StrategyBrain
         foreach (var car in _in.Cars)
         {
             var driven = (seconds - car.Lane) / car.Pace;
-            var stops = StrategyGap.Below(driven - car.NextStop, car.Doubt) >= Expected;
+            var stops = driven >= car.LastStop || StrategyGap.Below(driven - car.NextStop, car.Doubt) >= Expected;
             // His stop may be going on when I come out: then he is not on the road.
             var inLane = stops && driven - car.NextStop < car.StopLoss / car.Pace;
             var his = car.Laps + car.Share + (stops ? Math.Max(car.NextStop, driven - (car.StopLoss / car.Pace)) : driven) - car.Exit + _in.Exit;
@@ -151,9 +151,9 @@ internal sealed partial class StrategyBrain
     // ---- how hard to drive ----
 
     /// <summary>
-    /// Push when a car can take the place or can be caught within fifteen laps, everybody's stops counted; save when that wins a stop or
-    /// reaches the flag, else hold. A word stays for two laps and changes only when the reason for the new one has lasted for two: only a
-    /// real danger breaks that, or a plan that does not ask for saving any more.
+    /// Save when that wins a stop or reaches the flag, push when a car can take the place or can be caught within fifteen laps, everybody's stops
+    /// counted, else hold. A word stays for two laps and changes only when the reason for the new one has lasted for two: only a real danger
+    /// breaks that, a tank that does not reach the flag, or a plan that does not ask for saving any more.
     /// </summary>
     private (PaceGoal Goal, GoalWish Wish) GoalOf(StopOption plan, Idea idea)
     {
@@ -178,13 +178,15 @@ internal sealed partial class StrategyBrain
             if (car.Car == before.Car && isAhead == (before.Reason == GoalReason.CarAheadIsInReach)) still = pass;
         }
         var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= few ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
-        if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
-        else if (idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving)) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
+        // A plan that counts on saving fails when he pushes: then a stop costs more than any car could take from him.
+        if (idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving)) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
+        else if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
         // Of two that are about as near, the one that was named stays.
         if (goal.Kind == GoalKind.Push && before.Kind == GoalKind.Push && still >= hardly && chance < still * muchLikelier) goal = goal with { Reason = before.Reason, Car = before.Car };
         var wish = _in.Wish.Kind == goal.Kind ? _in.Wish : new GoalWish(goal.Kind, _in.Lap);
         if (before.Kind == goal.Kind) return (goal with { SinceLap = before.SinceLap }, wish);
-        var mayChange = before.Kind == GoalKind.None || (goal.Kind == GoalKind.Push && chance >= danger) || (before.Kind == GoalKind.Save && plan.Save == 0) || (_in.Lap - before.SinceLap >= shortest && wish.SinceLap < _in.Lap);
+        var cannotWait = goal.Kind == GoalKind.Push ? chance >= danger : goal.Reason == GoalReason.SavingReachesTheFlag;
+        var mayChange = before.Kind == GoalKind.None || cannotWait || (before.Kind == GoalKind.Save && plan.Save == 0) || (_in.Lap - before.SinceLap >= shortest && wish.SinceLap < _in.Lap);
         return (mayChange ? goal : before with { Ahead = ahead, Behind = behind }, wish);
     }
 }

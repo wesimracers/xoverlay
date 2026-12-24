@@ -212,9 +212,9 @@ public sealed partial class PitBook
         // For a second nothing has run in any more: the tank is as full as it gets.
         if ((player.PitRequest & PitService.Fuel) != 0 && !(Frame.SessionTime - _fuelAt > 1))
         {
-            var tank = Info.PlayerCar.TankLitres;
+            var (tank, whole) = (Info.PlayerCar.TankLitres, float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres));
             var full = float.MinNumber(tank, _tankBefore + player.PitFuelRequest);
-            fuel = Math.Max(0, full - player.FuelLitres) / (_fillRate > 0 ? _fillRate : tank / (Info.Rules.SeriesTag == "NEC" ? 120 : 40));
+            fuel = Math.Max(0, full - player.FuelLitres) / (_fillRate > 0 ? _fillRate : whole / (Info.Rules.SeriesTag == "NEC" ? 120 : 40));
         }
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;

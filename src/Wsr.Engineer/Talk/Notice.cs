@@ -147,10 +147,10 @@ internal abstract class Notice(string kind)
 
     /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
-    /// <param name="toTheLastDrop">The reserve counts as well: then there is really nothing left.</param>
+    /// <param name="toTheLastDrop">Not even for a driver who saves all he can, the reserve included: then there is really nothing left.</param>
     protected static bool RunsDry(RaceState race, ResourcePlan plan, float way, bool toTheLastDrop = false)
     {
-        var laps = toTheLastDrop ? plan.Level / plan.PerLap : plan.LapsLeft;
+        var laps = toTheLastDrop ? plan.LapsAtMost : plan.LapsLeft;
         return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 
