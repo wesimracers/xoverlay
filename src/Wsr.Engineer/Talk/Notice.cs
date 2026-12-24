@@ -177,14 +177,24 @@ internal abstract class Notice(string kind)
         return default;
     }
 
-    /// <summary>The car so many places in front (-) or behind (+) in the class, -1 when there is none.</summary>
+    /// <summary>
+    /// The car so many places in front (-) or behind (+) in the class, -1 when there is none and outside a race. iRacing changes places only
+    /// at the line: after a stop behind it the old neighbours would stay for most of a lap. So the road decides, and who has left it is
+    /// nobody's neighbour.
+    /// </summary>
     protected static int Neighbour(RaceState race, int step)
     {
-        if (race.Standings.Mine is not { } mine) return -1;
-        var rows = mine.Rows;
-        for (var i = 0; i < rows.Length; i++)
-            if (rows[i].Car == race.Me) return (uint)(i + step) < (uint)rows.Length ? rows[i + step].Car : -1;
-        return -1;
+        var car = race.Session.IsRace && race.Standings.Mine is not null ? race.Me : -1;
+        for (var side = Math.Sign(step); step != 0 && car >= 0; step -= side) car = Next(race, car, side);
+        return car;
+    }
+
+    private static int Next(RaceState race, int from, int side)
+    {
+        var (at, next, nearest) = (race.Frame.Cars[from].RaceDistance, -1, double.PositiveInfinity);
+        foreach (ref readonly var row in race.Standings.Mine!.Rows)
+            if (!race.Laps[row.Car].Finished && side * (at - race.Frame.Cars[row.Car].RaceDistance) is > 0 and var away && away < nearest) (next, nearest) = (row.Car, away);
+        return next;
     }
 
     /// <summary>
