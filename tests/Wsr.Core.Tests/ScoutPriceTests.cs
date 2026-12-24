@@ -15,7 +15,8 @@ public sealed class ScoutPriceTests
     private static readonly DemoScript Race = DemoScript.Dry with { Field = [(DemoScript.Gtp, 14), (DemoScript.Gt3, 14)], Player = 20, PassCost = Cost, Seed = 3 };
     private static readonly DemoScript Short = Race with { Field = [(DemoScript.Gtp, 12), (Slower, 12)], Player = 15 };
 
-    private static (RaceState Race, RaceSimulator Truth) Play(DemoScript script, double until, double step = 0.5, IKnowledge? knowledge = null, Func<RaceInfo, RaceInfo>? facts = null, Action<RaceState, RaceSimulator, Frame>? each = null, Action<Frame>? spoil = null)
+    private static (RaceState Race, RaceSimulator Truth) Play(DemoScript script, double until, double step = 0.5, IKnowledge? knowledge = null, Func<RaceInfo, RaceInfo>? facts = null,
+        Action<RaceState, RaceSimulator, Frame>? each = null, Action<Frame>? spoil = null)
     {
         var race = new RaceState(knowledge ?? NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
@@ -32,29 +33,20 @@ public sealed class ScoutPriceTests
 
     private static float At(RaceState race, int mine, int other, int place) => race.Prices.Price(mine, other, (place + 0.5f) / Places).Value;
 
-    /// <summary>Forty minutes, for all tests that only look at the result. Told = what the laps of each car have lost, as a lap book would read it.</summary>
-    private static readonly Lazy<(RaceState Race, RaceSimulator Truth, double[] Told, ScoutTests.Shelf Shelf)> FortyMinutes = new(() =>
+    /// <summary>Forty minutes, for all tests that only look at the result.</summary>
+    private static readonly Lazy<(RaceState Race, RaceSimulator Truth, ScoutTests.Shelf Shelf)> FortyMinutes = new(() =>
     {
-        var (shelf, told, before) = (new ScoutTests.Shelf(), new double[28], new float[28]);
-        var (race, truth) = Play(Race, 2460, knowledge: shelf, each: (race, simulator, frame) =>
-        {
-            for (var car = 0; car < 28; car++)
-            {
-                // The lap book reads it when the lap ends, one frame before the next lap begins to count.
-                if (race.Passed(car, 0, out _)) told[car] += before[car];
-                before[car] = race.Prices.OnThisLap(car);
-                if (simulator.Passes.Count == 0) Assert.Equal(0, before[car]);
-            }
-        });
+        var shelf = new ScoutTests.Shelf();
+        var (race, truth) = Play(Race, 2460, knowledge: shelf);
         race.Keep();
         race.Keep();        // the game closed, then the app: nothing counts twice
-        return (race, truth, told, shelf);
+        return (race, truth, shelf);
     });
 
     [Fact]
     public void Planted_prices_are_found_within_a_tenth_after_forty_minutes()
     {
-        var (race, truth, _, _) = FortyMinutes.Value;
+        var (race, truth, _) = FortyMinutes.Value;
         Assert.InRange(race.Prices.Known, truth.Passes.Count - 15, truth.Passes.Count);
         for (var place = 0; place < Places; place++)
         {
@@ -81,20 +73,25 @@ public sealed class ScoutPriceTests
         }
     }
 
+    /// <summary>The lap book takes the cost of a lap when the car crosses the line.</summary>
     [Fact]
-    public void What_the_laps_have_lost_adds_up_to_the_truth()
+    public void What_the_laps_in_the_lap_book_have_lost_adds_up_to_the_truth()
     {
-        var (_, truth, told, _) = FortyMinutes.Value;
+        var (race, truth, _) = FortyMinutes.Value;
         var real = truth.Passes.GroupBy(pass => pass.Slower).ToDictionary(car => car.Key, car => car.Sum(pass => pass.CostSlower));
+        var told = Enumerable.Range(0, 28).Select(car => race.Laps[car].All.ToArray().Sum(lap => lap.TrafficCost)).ToArray();
         for (var car = 14; car < 28; car++) Assert.InRange(told[car], (real[car] * 0.75) - 0.5, (real[car] * 1.25) + 0.7);
         Assert.InRange(told.Skip(14).Sum(), real.Values.Sum() * 0.85, real.Values.Sum() * 1.15);
+        // Nobody has met anybody on the first lap.
+        Assert.All(Enumerable.Range(0, 28), car => Assert.Equal(0, race.Laps[car].All[0].TrafficCost));
     }
 
     [Fact]
     public void Cars_of_the_own_class_are_no_traffic()
     {
         // Two car models, each with its own reference lap, and the first five fall back through the field.
-        var (race, truth) = Play(Race with { Field = [(DemoScript.Gt3, 21)], Plants = [.. Enumerable.Range(0, 5).Select(car => new Plant(PlantKind.SlowPlace, 150, 9999, car, 0, 1, 0.1f))] }, 500,
+        Plant[] slower = [.. Enumerable.Range(0, 5).Select(car => new Plant(PlantKind.SlowPlace, 150, 9999, car, 0, 1, 0.1f))];
+        var (race, truth) = Play(Race with { Field = [(DemoScript.Gt3, 21)], Plants = slower }, 500,
             facts: info => info with { Drivers = [.. info.Drivers.Select(driver => driver is null ? null : driver with { ReferenceLap = driver.ReferenceLap + (driver.CarIndex % 2) })] });
         Assert.True(truth.Distance(0) < truth.Distance(20));
         Assert.Equal(0, race.Prices.Known);
@@ -159,7 +156,7 @@ public sealed class ScoutPriceTests
     [Fact]
     public void Prices_are_known_on_the_first_lap_of_the_next_race_here_until_the_game_changes()
     {
-        var (first, _, _, shelf) = FortyMinutes.Value;
+        var (first, _, shelf) = FortyMinutes.Value;
         RaceState Next(string build = "2026.12.16.02", string track = "demo-park", DemoScript? script = null, double until = 70) =>
             Play(script ?? Race with { Seed = 9 }, until, knowledge: shelf, facts: info => info with { GameBuild = build, Track = info.Track with { Key = track } }).Race;
         var second = Next();

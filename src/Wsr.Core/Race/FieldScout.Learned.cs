@@ -46,9 +46,12 @@ public sealed partial class FieldScout
             if (group.Dry.Count + group.Wet.Count > group.Learned)
             {
                 var (dry, wet) = (group.Dry.TakeLast(MostMoments).ToArray(), group.Wet.TakeLast(MostMoments).ToArray());
-                Race.Knowledge.Save(KeyOf("traps", group.Name), new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1, Info.EventKey) { GameBuild = Info.GameBuild }, ScoutJson.Default.TrapDocument);
+                var traps = new TrapDocument(PlacesOf(dry), CarsOf(dry), PlacesOf(wet), CarsOf(wet), group.Session + 1, Info.EventKey) { GameBuild = Info.GameBuild };
+                Race.Knowledge.Save(KeyOf("traps", group.Name), traps, ScoutJson.Default.TrapDocument);
             }
-            if (group.DryLapCars >= Math.Max(1, group.LearnedLapCars)) Race.Knowledge.Save(KeyOf("dry-lap", group.Name), new DryLapDocument([.. group.DryLap!], group.DryLapCars) { GameBuild = Info.GameBuild }, ScoutJson.Default.DryLapDocument);
+            if (group.DryLapCars < Math.Max(1, group.LearnedLapCars)) continue;
+            var lap = new DryLapDocument([.. group.DryLap!], group.DryLapCars) { GameBuild = Info.GameBuild };
+            Race.Knowledge.Save(KeyOf("dry-lap", group.Name), lap, ScoutJson.Default.DryLapDocument);
         }
 
         static float[] PlacesOf(Moment[] moments) => [.. moments.Select(moment => MathF.Round(moment.Place, 4))];
@@ -68,8 +71,10 @@ public sealed partial class FieldScout
         if (_groups.TryGetValue(driver.ClassId, out var known)) return known;
         var group = _groups[driver.ClassId] = new Group(NameOf(driver));
         if (Info.Track.Key.Length == 0) return group;
-        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !(Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0)) group.Take(traps, sameSession: traps.Event.Length > 0 && traps.Event == Info.EventKey);
-        if (Race.Knowledge.Load(KeyOf("dry-lap", group.Name), ScoutJson.Default.DryLapDocument) is { Seconds.Length: Parts } lap && Holds(lap)) (group.DryLap, group.LearnedLapCars) = ([.. lap.Seconds], lap.Cars);
+        if (Race.Knowledge.Load(KeyOf("traps", group.Name), ScoutJson.Default.TrapDocument) is { } traps && Holds(traps) && !IsOldRule(traps))
+            group.Take(traps, sameSession: traps.Event.Length > 0 && traps.Event == Info.EventKey);
+        if (Race.Knowledge.Load(KeyOf("dry-lap", group.Name), ScoutJson.Default.DryLapDocument) is { Seconds.Length: Parts } lap && Holds(lap))
+            (group.DryLap, group.LearnedLapCars) = ([.. lap.Seconds], lap.Cars);
         return group;
     }
 
@@ -77,6 +82,8 @@ public sealed partial class FieldScout
     internal static string NameOf(DriverEntry driver) => driver.ClassName.Length > 0 ? driver.ClassName : driver.CarPath;
 
     private bool Holds(KnowledgeDocument document) => !GameUpdate.Between(Info.Sim, document.GameBuild, Info.GameBuild);
+
+    private bool IsOldRule(TrapDocument traps) => Info.Sim == Sim.IRacing && string.CompareOrdinal(traps.GameBuild, OffTrackRule) < 0;
 
     /// <summary>A car has left the track.</summary>
     private void NoteOff(int car, DriverEntry driver, float place)
