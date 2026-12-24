@@ -28,6 +28,7 @@ internal static class ComebackReport
         using var whole = new App(Path.Combine(folder, "whole"), named);
         var again = new App(Path.Combine(folder, "again"), named);
         var (shown, first, back, next) = (new List<(double Time, string Session, string Text)>(), double.NaN, double.NaN, 0);
+        var (since, look, gaps, off, unknown, worst) = (double.NaN, 0.0, 0, 0, 0, "");
         foreach (var (frame, info) in sources is ["demo", var seconds] ? Invented(double.Parse(seconds)) : sources.SelectMany(source => new OldRecording(source).Read()))
         {
             if (double.IsNaN(first)) first = frame.Clock;
@@ -43,11 +44,29 @@ internal static class ComebackReport
                 again = new App(Path.Combine(folder, "again"), named);
                 again.Take(frame, info);
                 Console.WriteLine($"{TimeSpan.FromSeconds(gone):h\\:mm\\:ss}: {(again.Memory.Comeback.Note is { Length: > 0 } note ? note : "Nothing to take up.")} {again.Took:F0} ms in {again.Slices} slices, the longest {again.Longest:F0} ms");
-                back = double.NaN;
+                (back, since) = (double.NaN, gone);
             }
             else if (double.IsNaN(back)) again.Take(frame, info);
+            // The first minute after a return is the hardest: once a second everything that both can say.
+            if (double.IsNaN(back) && gone - since is > 1 and < 60 && gone >= look)
+            {
+                look = gone + 1;
+                foreach (var table in whole.Race.Standings.Classes)
+                    foreach (var row in table.Rows)
+                    {
+                        if (float.IsNaN(row.GapToLeader) || !again.Race.Standings.TryRow(row.Car, out var other)) continue;
+                        gaps++;
+                        if (float.IsNaN(other.GapToLeader)) unknown++;
+                        else if (MathF.Abs(row.GapToLeader - other.GapToLeader) > 2 + (row.GapToLeader * 0.1f))
+                        {
+                            off++;
+                            worst = $", for example {gone - since:F0} s after a return car {row.Car}: {row.GapToLeader:F1} is {other.GapToLeader:F1}";
+                        }
+                    }
+            }
             if (shown.Count == 0 || frame.SessionTime > shown[^1].Time + 47 || frame.SessionTime < shown[^1].Time) shown.Add((frame.SessionTime, again.KeyOf(info, frame), Told(whole.Race)));
         }
+        if (gaps > 0) Console.WriteLine($"in the first minute after a return {off} of {gaps} gaps are off, {unknown} unknown{worst}");
         Compare(whole.Race, again.Race);
         if (named) JumpAbout(whole.Memory.Recorder, shown);
         again.Dispose();

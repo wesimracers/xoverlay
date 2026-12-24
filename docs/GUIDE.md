@@ -5,7 +5,6 @@ You do not have to read this. Start the app, answer four short questions and dri
 - [Start](#start)
 - [Reading the numbers](#reading-the-numbers)
 - [Overlays](#overlays)
-- [Target lap](#target-lap)
 - [The engineer](#the-engineer)
 - [Setups](#setups)
 - [Buttons](#buttons)
@@ -73,7 +72,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? |
-| Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
+| Inputs | Throttle and brake of the last seconds |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
 
@@ -86,18 +85,6 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 **Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
-
-## Target lap
-
-Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
-
-The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
-
-**To see it:** the overlay *Inputs* gets a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
-
-**To hear it:** three ticks, and a fourth one where you brake. They begin near your own braking point and move a little towards the target's each time you manage it, never further than your car can do today. They are off until you switch them on, and silent in the pits, behind another car, under yellow, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late.
-
-**A lap from a service is not yours.** Like a bought setup, nothing of it goes to an AI unless you allow it after reading the rules of the service, and your viewers do not see it.
 
 ## The engineer
 
@@ -140,13 +127,15 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **A test evening:** say what bothers you ("understeer in slow corners"), how much time you have and how large the changes should be. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
+**Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Yes, do that* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many.
+
 **He never calls something better that is not proven.** Too little, too different or too much traffic is told as it is. Laps from another evening count too.
 
 **One corner:** two gears or two braking points in one corner, tested against each other in eight laps.
 
 **Bought setups:** say where a setup comes from. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
-**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC.
+**Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC. Ask "What does the manual say about the third spring?" and the passage stands on your screen, with its page.
 
 He gives no advice on tyre pressures.
 
@@ -165,6 +154,10 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 **Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes two or three plans with letters. The letters stay for the whole race; only the laps move. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
+
+**A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
+
+**Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 

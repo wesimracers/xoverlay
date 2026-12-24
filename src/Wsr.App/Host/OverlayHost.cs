@@ -165,8 +165,8 @@ internal sealed class OverlayHost : IDisposable
         if (_late) return;
         // What was then is shown as it looked then.
         var garage = !race.IsPast && clock - _drove > OutOfTheCar;
-        var fits = _fits && _laidOut.Game == race.Info.Sim;
-        if ((_laidOut == (race, race.Info.Version, race.Session.Kind, race.Info.Sim) && garage == _shown.Garage && !(garage && HasGrown(clock))) || (!race.IsPast && fits && player.Driving && !(player.Speed < 1))) return;
+        var fits = !race.IsPast && _fits && _laidOut.Game == race.Info.Sim;
+        if ((_laidOut == (race, race.Info.Version, race.Session.Kind, race.Info.Sim) && garage == _shown.Garage && !(garage && HasGrown(clock))) || (fits && player.Driving && !(player.Speed < 1))) return;
         if (_laidOut.Race == race && _laidOut.Session != race.Session.Kind) _byButton.Clear();
         _shown.Garage = garage;
         LayOut();

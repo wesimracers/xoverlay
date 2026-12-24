@@ -150,9 +150,8 @@ public sealed class TalkFormsTests
     [InlineData("Is our fuel use normal for this kind of car?", "fuel")]
     [InlineData("How worn could the tyres be by now?", "tyres")]
     [InlineData("Can I still catch the car ahead?", "gap-ahead")]
-    [InlineData("Honestly, I wonder where I could be losing so much time today", "losing-time")]
-    [InlineData("Am I losing time with this much fuel on board?", "fuel")]
     // Vague words, a number that asks for something particular, another car, two things at once.
+    [InlineData("Where am I losing time?", null)]
     [InlineData("What if I stop three laps later?", null)]
     [InlineData("Does the car behind have more fuel than me?", null)]
     [InlineData("The back of the car slides, is it me?", null)]

@@ -10,7 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Wsr.Core/Wsr.Core.csproj" />
     <!-- The same pretend games as in the tests: there they are held against our readers. -->
-    <Compile Include="../../tests/Shared/FakeIRacing*.cs;../../tests/Shared/FakeWeb.cs;../../tests/Shared/BlapMaker.cs" LinkBase="Shared" />
+    <Compile Include="../../tests/Shared/FakeIRacing*.cs;../../tests/Shared/FakeWeb.cs" LinkBase="Shared" />
     <Compile Include="../../tests/Wsr.Core.Tests/RFactor2FakeGame.cs" LinkBase="Shared" />
   </ItemGroup>
 </Project>
