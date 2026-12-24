@@ -17,10 +17,7 @@ public readonly record struct TrapPlace(float Fraction, int Moments, int Cars, b
 
 /// <summary>One car has just driven through one part of the lap.</summary>
 /// <param name="From">Session time at the beginning of the part, and <paramref name="Until"/> at its end.</param>
-/// <param name="Usual">
-/// Median of the car's last six clean passes before this one. NaN with fewer than three, and on the first lap out of the pits:
-/// that one is slow for reasons of its own.
-/// </param>
+/// <param name="Usual">Median of the car's last six clean passes before this one. NaN with fewer than three, and on the first lap out of the pits: that one is slow for reasons of its own.</param>
 internal readonly record struct PartPass(int Car, int Part, double From, double Until, float Usual, bool Clean);
 
 /// <summary>
@@ -41,8 +38,6 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     private const int Echoes = 32;
     /// <summary>Seconds after which a standing car or a yellow no longer explains slow passes.</summary>
     private const double Hazardous = 10;
-    /// <summary>Seconds a car can be out of sight without losing its times, the same as in <see cref="RaceState.Passed"/>.</summary>
-    private const double Blink = 2;
 
     private readonly Runner?[] _runners = new Runner?[Frame.MaxCars];
     private readonly PartPass[] _finished = new PartPass[Frame.MaxCars * 2];
@@ -67,10 +62,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     /// <summary>How the first car of a train came through a part.</summary>
     private readonly record struct Echo(double At, float Slower, int Car);
 
-    /// <summary>
-    /// Seconds of the car's latest pass through a part. NaN when there was none, or when it was not clean: pits, off the track,
-    /// a yellow over the whole track or a standstill in it.
-    /// </summary>
+    /// <summary>Seconds of the car's latest pass through a part. NaN when there was none, or when it was not clean: pits, off the track, a yellow over the whole track or a standstill in it.</summary>
     public float Time(int car, int part) => _runners[car]?.Seconds[part] ?? float.NaN;
 
     /// <summary>Session time at which that pass ended, NaN when there is no clean one.</summary>
@@ -140,12 +132,11 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
             var runner = _runners[car];
             if (!sample.InWorld)
             {
-                // Cars blink for a moment now and then.
-                if (!(Frame.SessionTime - runner?.SeenAt < Blink)) runner?.Lose();
+                runner?.Lose();
                 continue;
             }
             // LMU and rFactor 2 measure cars five times per second.
-            if (runner?.SeenAt == sample.SeenAt || sample.HeldAtLine) continue;
+            if (runner is not null && runner.SeenAt == sample.SeenAt) continue;
             if (Info.Driver(car) is not { IsPaceCar: false } driver) continue;
             Follow(car, driver, runner ?? (_runners[car] = new Runner()), sample, quiet);
         }
@@ -266,8 +257,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     }
 
     /// <summary>Two neighbouring parts are slower than the rest of the lap, at least four cars show it, and it is not over already.</summary>
-    private bool IsNews(int part, int next) =>
-        Slow(part) > SlowerBy && Slow(next) > SlowerBy && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars && !IsOver(part, out _) && !IsOver(next, out _);
+    private bool IsNews(int part, int next) => Slow(part) > SlowerBy && Slow(next) > SlowerBy && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars && !IsOver(part, out _) && !IsOver(next, out _);
 
     private int CountOnTrack()
     {

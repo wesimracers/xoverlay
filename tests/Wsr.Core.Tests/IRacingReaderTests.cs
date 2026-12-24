@@ -176,8 +176,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         var player = evening.Frame.Player;
         Assert.False(player.Driving);
-        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.ShockDeflection[0]));
-        Assert.True(player.CarcassTemp[0] > 20 && player.TyreWear[0] > 0.5f);       // measured last, and still there
+        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.CarcassTemp[0]));
         Assert.True(evening.Frame.Cars[2].InWorld);
         // The first row back in the car still says nonsense: a stop is not made of it.
         Assert.Equal(ReadResult.Fresh, evening.Step());

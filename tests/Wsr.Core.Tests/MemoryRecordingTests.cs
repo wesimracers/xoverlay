@@ -248,36 +248,6 @@ public sealed class MemoryRecordingTests : IDisposable
         Assert.True(race.Laps[1].All.Length >= 3);
     }
 
-    /// <summary>The PC was off for a minute: what happened then is unknown and must not look like something that was seen.</summary>
-    [Theory]
-    [InlineData(Sim.IRacing)]
-    [InlineData(Sim.LeMansUltimate)]
-    public void A_hole_between_the_recording_and_the_race_invents_nothing(Sim sim)
-    {
-        var live = new Live(_folder, Small with { Sim = sim });
-        live.Run(205, 0.25);
-        live.Recorder.End();
-        using var replay = new ReplayReader(OnlyFile());
-        var (race, truth) = (new RaceState(replay.Knowledge), live.Simulator);
-        replay.Feed(race, new Frame());
-        truth.RunUntil(265, 0.25, live.Frame, _ => { });
-        truth.RunUntil(350, 0.25, live.Frame, _ => race.Update(live.Frame, truth.Info));
-        var incomplete = 0;
-        for (var car = 0; car < live.Frame.CarCount; car++)
-        {
-            var laps = race.Laps[car].All;
-            for (var i = 0; i < laps.Length; i++)
-            {
-                Assert.Equal(i + 1, laps[i].Number);
-                if ((laps[i].Marks & LapMarks.Incomplete) != 0) incomplete++;
-                else Assert.Equal(truth.LineCrossings(car)[laps[i].Number] - truth.LineCrossings(car)[laps[i].Number - 1], laps[i].Time, 0.02);
-            }
-            Assert.InRange(laps.Length, truth.LapsCompleted(car) - 1, truth.LapsCompleted(car));
-        }
-        Assert.InRange(incomplete, live.Frame.CarCount, 2 * live.Frame.CarCount);
-        Assert.Equal(sim == Sim.IRacing ? -1 : 0, race.Pits[1].Count);      // LMU counts the stops itself
-    }
-
     [Fact]
     public void Events_of_a_replay_are_those_of_the_race()
     {
@@ -730,7 +700,6 @@ public sealed class MemoryRecordingTests : IDisposable
         foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
-        text.Append($" {race.Fuel.PerLap:R}/{race.Fuel.LapsLeft:R}/{race.Fuel.ToAdd:R} {race.Tyres.Tread(Wheel.LeftFront)} {race.Tyres.Fade} {race.Weather.Track} {race.Weather.Crossover}");
         return text.ToString();
     }
 

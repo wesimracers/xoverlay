@@ -333,11 +333,10 @@ public sealed class TrafficRadar : RaceModule
             // Who stands does not come. Who slows down for the player still does.
             var pace = Slower(car, Window);
             if (pace > Standing) continue;
-            var place = Frame.Cars[car].LapFraction;
-            var way = mine.LapFraction - place;
-            var seconds = pace > SlowUntil ? Meetings.Usual(car, place, way - MathF.Floor(way)) * pace : Race.Curves.Seconds(car, place, mine.LapFraction).Value;
+            var seconds = Race.Curves.Seconds(car, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
             // Nobody knows how fast it is: about as fast as the player.
-            if (float.IsNaN(seconds)) seconds = Race.Curves.Seconds(me, place, mine.LapFraction).Value;
+            if (float.IsNaN(seconds)) seconds = Race.Curves.Seconds(me, Frame.Cars[car].LapFraction, mine.LapFraction).Value;
+            if (pace > SlowUntil) seconds *= pace;
             RejoinGap = float.MinNumber(RejoinGap, Math.Max(0, seconds - (float)(Frame.SessionTime - Frame.Cars[car].SeenAt)));
         }
     }

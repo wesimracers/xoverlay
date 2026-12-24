@@ -413,9 +413,7 @@ public sealed partial class RaceSimulator
             for (var i = 0; i < DemoTrack.Points; i++) sums[i + 1] = sums[i] + (_track.Length / DemoTrack.Points / speed[i]);
             _reference[type.Id] = sums;
         }
-        var place = fraction * DemoTrack.Points;
-        var point = Math.Min((int)place, DemoTrack.Points - 1);
-        return sums[point] + ((sums[point + 1] - sums[point]) * (place - point));
+        return sums[(int)(fraction * DemoTrack.Points)];
     }
 
     private readonly Dictionary<int, float[]> _reference = [];
@@ -471,8 +469,7 @@ public sealed partial class RaceSimulator
             if (plant.Kind == PlantKind.Control && plant.Hits(car.Index, _time)) player.Controls[(int)plant.Place] = plant.Strength;
         var tread = Math.Clamp(1 - (car.TyreLaps * (car.Wet ? 0.018f : 0.006f)), 0.05f, 1);
         var live = _script.Sim != Sim.IRacing;
-        // iRacing measures when the car stands, before the crew changes anything, and shows that until the next stop.
-        if (live || car.Standing > 0) (car.ShownTread, car.ShownTemp) = (tread, 84 + (MathF.Abs(player.LatAccel) * 0.4f));
+        if (live || car.InLane) (car.ShownTread, car.ShownTemp) = (tread, 84 + (MathF.Abs(player.LatAccel) * 0.4f));
         Array.Fill(player.TyreWear, car.ShownTread);
         for (var zone = 0; zone < PlayerSample.Zones; zone++) player.CarcassTemp[zone] = car.ShownTemp + ((zone % 3) * 2);
         PlayIncident(frame, car);

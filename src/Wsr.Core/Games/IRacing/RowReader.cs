@@ -85,9 +85,6 @@ internal sealed class RowReader
         var inCar = row.Yes("IsOnTrack");
         var player = frame.Player;
         FillPlace(frame, row);
-        // What was measured last stays there for a driver who gets out. After the flag that is the only moment to see it.
-        Copy(row, Carcass, player.CarcassTemp);
-        Copy(row, Tread, player.TyreWear);
         if (inCar && _inCar) FillCar(frame, row, time);
         _inCar = inCar;
         player.Incidents = row.Whole("PlayerCarMyIncidentCount");
@@ -229,6 +226,8 @@ internal sealed class RowReader
     /// <summary>Ride heights, hot pressures, surface temperatures and wheel speeds are only in the telemetry files.</summary>
     private void FillTyres(PlayerSample player, in Row row)
     {
+        Copy(row, Carcass, player.CarcassTemp);
+        Copy(row, Tread, player.TyreWear);
         Copy(row, Distance, player.TyreDistance);
         Copy(row, Shock, player.ShockDeflection);
         Copy(row, ShockSpeed, player.ShockVelocity);
