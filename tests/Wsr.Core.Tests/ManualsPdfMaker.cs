@@ -33,7 +33,8 @@ internal sealed class ManualsPdfMaker
     /// <summary>Catalog, pages and one plain font "/F1" whose letters are all half as wide as they are high. Page n has the number 100 + n, its commands 200 + n.</summary>
     public ManualsPdfMaker Pages(params ReadOnlySpan<string> pages)
     {
-        Object(1, "<< /Type /Catalog /Pages 2 0 R >>").Object(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+        Object(1, "<< /Type /Catalog /Pages 2 0 R >>")
+            .Object(3, $"<< /Type /Font /Subtype /TrueType /Encoding /WinAnsiEncoding /FirstChar 32 /Widths [{string.Concat(Enumerable.Repeat("500 ", 224))}] >>");
         Object(2, $"<< /Type /Pages /Count {pages.Length} /Resources << /Font << /F1 3 0 R >> >> /Kids [{string.Join(' ', Enumerable.Range(100, pages.Length).Select(number => $"{number} 0 R"))}] >>");
         for (var i = 0; i < pages.Length; i++) Object(100 + i, $"<< /Type /Page /Parent 2 0 R /Contents {200 + i} 0 R >>").Stream(200 + i, "", pages[i]);
         return this;

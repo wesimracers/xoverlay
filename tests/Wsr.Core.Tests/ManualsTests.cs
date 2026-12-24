@@ -87,6 +87,26 @@ public sealed class ManualsTests : IDisposable
     }
 
     [Fact]
+    public async Task A_manual_that_is_newer_than_our_facts_is_compared_with_the_one_they_come_from()
+    {
+        _web.On(Page, 200, Link(NewFerrari, "Ferrari 296 GT3")).On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\"")).On(NewFerrari, _ => Pdf(Manual("0 to 12"), "\"b\""));
+        var shelf = Shelf();
+        await Look(shelf, InFerrari);
+        Assert.Equal(["Ferrari-296-GT3-V4.pdf", "Ferrari-296-GT3-V5.pdf"], shelf.All.Select(manual => manual.File));
+        Assert.Equal(["Rear, anti-roll bar: range changed from 1-10 to 0-12"], shelf.All[1].Changes);
+    }
+
+    [Fact]
+    public async Task When_the_old_version_is_gone_the_new_one_is_still_loaded()
+    {
+        _web.On(Page, 200, Link(NewFerrari, "Ferrari 296 GT3")).On(Ferrari, 404, "").On(NewFerrari, _ => Pdf(Manual("0 to 12"), "\"b\""));
+        var shelf = Shelf();
+        await Look(shelf, InFerrari);
+        Assert.Equal("Ferrari-296-GT3-V5.pdf", shelf.All.Single().File);
+        Assert.Empty(shelf.All[0].Changes);
+    }
+
+    [Fact]
     public async Task The_same_file_under_another_address_or_mark_is_no_new_version()
     {
         _web.On(Page, 200, Link(Ferrari, "Ferrari 296 GT3")).On(Ferrari, _ => Pdf(Manual("1 to 10"), "\"a\""));

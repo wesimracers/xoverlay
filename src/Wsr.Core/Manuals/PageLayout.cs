@@ -10,8 +10,12 @@ internal static class PageLayout
 {
     /// <summary>In sizes of the letters: how far apart two of them may stand in height to be on one line, to be one word, to be one piece of text.</summary>
     private const float SameLine = 0.35f, WordGap = 0.16f, PieceGap = 1.5f;
+    /// <summary>With a space in between, less room is enough. None at all is too little: some programs print a space under every letter that begins a new piece.</summary>
+    private const float SpaceGap = 0.05f;
     /// <summary>In sizes of the letters: a piece as wide as this is a line of a text, not a label. Some lines in each column have to be.</summary>
     private const float LongLine = 18;
+    /// <summary>Lines of a text are at least that wide, compared with the widest one.</summary>
+    private const float FilledLine = 0.7f;
     private const int LeastLongLines = 2;
     /// <summary>Compared with the text around it: a title of a new section, over all columns.</summary>
     private const float TitleSize = 1.3f;
@@ -47,6 +51,10 @@ internal static class PageLayout
             // Columns go down to the next line that lies across them.
             var to = from;
             while (to < rows.Count && !IsAcross(rows, to, second)) to++;
+            // Or down to a small table: cells side by side that do not fill the columns, more than once.
+            var (table, widest) = (to, rows.Skip(from).Take(to - from).SelectMany(row => row.Pieces).Select(piece => piece.Right - piece.Left).DefaultIfEmpty().Max());
+            while (table > from && rows[table - 1].Pieces is { Count: > 1 } cells && cells.TrueForAll(cell => cell.Right - cell.Left < widest * FilledLine)) table--;
+            if (to - table > 1 && table > from) to = table;
             var (left, right) = (Part(rows, from, to, piece => piece.Left < second), Part(rows, from, to, piece => piece.Left >= second));
             if (IsText(left) && IsText(right))
             {
@@ -79,13 +87,9 @@ internal static class PageLayout
         if (rows[at].Pieces.Exists(piece => piece.Left < second && piece.Right > second)) return true;
         // The title of a section is short but stands alone.
         var size = rows[at].Pieces[0].Size;
-        return rows[at].Pieces.Count == 1 && Near(-1) && Near(1);
+        return rows[at].Pieces.Count == 1 && IsApart(at - 1) && IsApart(at + 1);
 
-        bool Near(int step)
-        {
-            var other = at + step;
-            return other < 0 || other >= rows.Count || (Math.Abs(rows[at].Y - rows[other].Y) > size && size > rows[other].Pieces[0].Size * TitleSize);
-        }
+        bool IsApart(int other) => other < 0 || other >= rows.Count || (Math.Abs(rows[at].Y - rows[other].Y) > size && size > rows[other].Pieces[0].Size * TitleSize);
     }
 
     private static List<Row> Part(List<Row> rows, int from, int to, Predicate<Piece> isIn)
@@ -108,32 +112,31 @@ internal static class PageLayout
         // Headings are often set with space between the letters: what is usual in this line is no gap.
         var gaps = new List<float>(letters.Count);
         for (var i = 1; i < letters.Count; i++)
-            if (letters[i].X - letters[i - 1].X - letters[i - 1].Width is var gap && gap < letters[i].Size * PieceGap) gaps.Add(gap);
+            if (letters[i].Text != " " && letters[i].X - letters[i - 1].X - letters[i - 1].Width is var gap && gap < letters[i].Size * PieceGap) gaps.Add(gap);
         gaps.Sort();
         var usual = gaps.Count == 0 ? 0 : Math.Max(0, gaps[gaps.Count / 2]);
 
         var pieces = new List<Piece>();
         var piece = new StringBuilder();
-        var (left, right, last) = (0f, float.NaN, default(PdfLetter));
+        var (left, right, last, isAfterSpace) = (0f, float.NaN, default(PdfLetter), false);
         foreach (var letter in letters)
         {
             // Bold letters are sometimes made by printing them twice.
-            if (letter.Text == last.Text && letter.X - last.X < letter.Size * 0.15f) continue;
-            var gap = letter.X - right;
-            if (gap > (letter.Size * PieceGap) + usual) Finish();
-            var isSpace = letter.Text == " " || gap > (letter.Size * WordGap) + usual;
+            if (letter.Text == " ") isAfterSpace = true;
+            if (letter.Text == " " || (letter.Text == last.Text && letter.X - last.X < letter.Size * 0.15f)) continue;
+            var gap = letter.X - right - usual;
+            if (gap > letter.Size * PieceGap) Finish();
             if (piece.Length == 0) left = letter.X;
-            else if (isSpace && piece[^1] != ' ') piece.Append(' ');
-            if (letter.Text != " ") piece.Append(letter.Text);
-            (right, last) = (letter.X + letter.Width, letter);
+            else if (gap > letter.Size * (isAfterSpace ? SpaceGap : WordGap)) piece.Append(' ');
+            piece.Append(letter.Text);
+            (right, last, isAfterSpace) = (letter.X + letter.Width, letter, false);
         }
         Finish();
         return pieces;
 
         void Finish()
         {
-            var words = piece.ToString().TrimEnd();
-            if (words.Length > 0) pieces.Add(new Piece(left, last.X + last.Width, last.Size, words));
+            if (piece.Length > 0) pieces.Add(new Piece(left, right, last.Size, piece.ToString()));
             piece.Clear();
         }
     }

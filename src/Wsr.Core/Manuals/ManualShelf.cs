@@ -134,6 +134,8 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         {
             if (IsDue(_state.NextPage)) await ReadPageAsync().ConfigureAwait(false);
             var address = ManualPage.For(_state.Page, known, car, gameName);
+            // Our facts come from the version we know. When there is a newer one at the first look, both are loaded, and the differences tell what has become wrong.
+            if (known.Length > 0 && address != known && NewestOf(car) is null) await FetchAsync(car, known).ConfigureAwait(false);
             if (address.Length > 0) await FetchAsync(car, address).ConfigureAwait(false);
             pause = Week;
         }
@@ -150,6 +152,9 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         Volatile.Write(ref _looking, 0);
     }
 
+    /// <summary>Of those that were loaded.</summary>
+    private Manual? NewestOf(string car) => _state.Manuals.LastOrDefault(manual => manual.Car == car && manual.Address.Length > 0);
+
     private async Task ReadPageAsync()
     {
         using var answer = await GetAsync(ManualPage.Address, "").ConfigureAwait(false);
@@ -165,7 +170,7 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
 
     private async Task FetchAsync(string car, string address)
     {
-        var last = _state.Manuals.LastOrDefault(manual => manual.Car == car && manual.Address.Length > 0);
+        var last = NewestOf(car);
         var isHere = last is not null && File.Exists(Place(last.File));
         using var answer = await GetAsync(address, isHere && last!.Address == address ? last.Mark : "").ConfigureAwait(false);
         if (!answer.Good)

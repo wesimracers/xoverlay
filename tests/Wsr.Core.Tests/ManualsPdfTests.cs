@@ -39,6 +39,28 @@ public sealed class ManualsPdfTests
                 + Lines(200, 700, "Less than a hundred and sixty miles per hour at most", "More than a hundred and sixty miles per hour, or so", "Much more than that, on a very long straight indeed")));
 
     [Fact]
+    public void A_small_table_below_the_columns_ends_them() =>
+        Assert.Equal(string.Join('\n', (string[])[.. LeftColumn, .. RightColumn, "Speed\tDownforce", "Under 250 km/h\tHigh", "Over 270 km/h\tLow", ""]) + "\f",
+            TextOf(Lines(36, 700, LeftColumn) + Lines(310, 700, RightColumn) + Lines(36, 600, "Speed", "Under 250 km/h", "Over 270 km/h") + Lines(310, 600, "Downforce", "High", "Low")));
+
+    [Fact]
+    public void A_space_counts_only_where_there_is_room_for_it() =>
+        Assert.Equal("First gear is short\n\f", TextOf(Line(36, 700, "F", 10) + Line(41, 700, " ", 10) + Line(41, 700, "irst", 10) + Line(61, 700, " ", 10) + Line(66, 700, "gear", 10) + Line(86, 700, " ", 10) + Line(87, 700, "is short", 10)));
+
+    [Fact]
+    public void Letters_of_a_common_font_stand_together_even_when_the_file_does_not_say_how_wide_they_are()
+    {
+        // "Willing" and then "maps", every letter on its own place, as wide as in Helvetica.
+        var (x, page) = (36f, "");
+        foreach (var (letter, width) in (ReadOnlySpan<(char, float)>)[('W', 9.44f), ('i', 2.22f), ('l', 2.22f), ('l', 2.22f), ('i', 2.22f), ('n', 5.56f), ('g', 8.34f), ('m', 8.33f), ('a', 5.56f), ('p', 5.56f), ('s', 5)])
+        {
+            page += Line(x, 700, $"{letter}", 10);
+            x += width;
+        }
+        Assert.Equal("Willing maps\n\f", TextOf(new ManualsPdfMaker().Pages(page).Object(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>").Done()));
+    }
+
+    [Fact]
     public void Small_shifts_between_letters_do_not_cut_a_word_and_large_ones_make_a_space() =>
         Assert.Equal("Traction control is on now\n\f", TextOf("BT /F1 10 Tf 36 700 Td [(T) 60 (raction) -300 (con) -20 (trol)] TJ ( is) Tj 2 Tw ( on now) Tj ET"));
 

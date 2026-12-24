@@ -15,7 +15,7 @@ internal sealed record PdfStream(Dictionary<string, object?> Facts, int At, int 
 internal sealed class PdfTooHeavy : Exception;
 
 /// <summary>What reading one file may cost. A tiny file can unpack to gigabytes or draw itself a million times.</summary>
-/// <remarks>The largest manual needs a fiftieth of these limits.</remarks>
+/// <remarks>The largest manual needs a fortieth of these limits.</remarks>
 internal sealed class PdfLimits(int mostWork = 400_000_000, int mostValues = 3_000_000)
 {
     public const int LargestFile = 200 << 20, LargestStream = 64 << 20;
@@ -110,6 +110,7 @@ internal sealed class PdfFile
         foreach (var next in filter as List<object?> ?? (filter is null ? [] : [filter]))
         {
             if (Name(next) is not ("FlateDecode" or "Fl")) return [];
+            _limits.Spend(CostOfUnpacking);
             plain = Inflate(plain is null ? new MemoryStream(_file, stream.At, stream.Length) : new MemoryStream(plain));
         }
         return plain ?? _file.AsSpan(stream.At, stream.Length).ToArray();

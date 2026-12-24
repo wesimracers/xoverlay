@@ -21,6 +21,14 @@ internal sealed class PdfFont
         .Concat([new("quoteright", '’'), new("quoteleft", '‘'), new("quotedblleft", '“'), new("quotedblright", '”'), new("endash", '–'), new("emdash", '—'), new("bullet", '•'), new("ellipsis", '…'), new("minus", '-'), new("Euro", '€'), new("trademark", '™'), new("fi", 'ﬁ'), new("fl", 'ﬂ'), new("ff", 'ﬀ'), new("ffi", 'ﬃ'), new("ffl", 'ﬄ')])
         .DistinctBy(pair => pair.Key).ToDictionary();
 
+    /// <summary>Old files leave out the widths of common fonts. These are Helvetica's from 32 to 126, in thousandths; other common fonts are close enough.</summary>
+    private static ReadOnlySpan<short> CommonWidths =>
+    [
+        278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667,
+        556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722,
+        500, 500, 500, 334, 260, 334, 584,
+    ];
+
     private readonly PdfLimits _limits;
     private readonly Dictionary<int, string> _letters = [];
     private readonly Dictionary<int, float> _widths = [];
@@ -35,10 +43,13 @@ internal sealed class PdfFont
         {
             // Drawn letters (Type3) are measured in a grid of their own.
             var unit = file.List(facts.GetValueOrDefault("FontMatrix")) is { Count: 6 } grid ? (float)Math.Abs(file.Number(grid[0], 0.001)) : 0.001f;
-            _usualWidth = 0.5f;
+            var isTypewriter = file.Name(facts.GetValueOrDefault("BaseFont")).Contains("Courier", StringComparison.Ordinal);
+            _usualWidth = isTypewriter ? 0.6f : 0.5f;
             var first = (int)Math.Clamp(file.Number(facts.GetValueOrDefault("FirstChar")), 0, MostCodes);
             if (file.List(facts.GetValueOrDefault("Widths")) is { } widths)
                 for (var i = 0; i < Math.Min(widths.Count, 256); i++) SetWidth(first + i, (float)file.Number(widths[i]) * unit);
+            else if (!isTypewriter)
+                for (var i = 0; i < CommonWidths.Length; i++) SetWidth(32 + i, CommonWidths[i] / 1000f);
             ReadEncoding(file, file.Get(facts.GetValueOrDefault("Encoding")));
         }
         if (file.Get(facts.GetValueOrDefault("ToUnicode")) is PdfStream map) ReadLetters(file.Unpacked(map));
