@@ -132,8 +132,7 @@ internal sealed partial class SetupTalk
     {
         var isStillOn = _test is { Run: > 1, IsWayBack: false, Phase: not TestPhase.Load };
         lab.Stop();
-        Later("test.done");
-        if (isStillOn) Say(("test.done", Sheet().Word("still_on", "yes")));
+        Later("test.done", isStillOn ? Sheet().Word("still_on", "yes") : null);
         return true;
     }
 

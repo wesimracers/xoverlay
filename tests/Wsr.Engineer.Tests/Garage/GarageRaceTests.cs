@@ -266,6 +266,25 @@ public sealed class GarageRaceTests : IDisposable
         Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.Got.Contains(driver.Name, StringComparison.Ordinal));
     }
 
+    /// <summary>The line is there, but nobody answers. He has written half a sentence at most.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("good: A strong drive from start to finish. And then there was the")]
+    public async Task When_the_service_hangs_the_page_is_written_all_the_same(string half)
+    {
+        Race();
+        var clock = new ManualClock();
+        var writer = new SummaryWriter(_memory, RunAtOnce.Instance, clock: clock);
+        var text = writer.TextAsync(_memory.Newest(1)[0], _memory.NumbersOf(_memory.Newest(1)[0])!, _settings, new Chosen<IBrain>(new Silent(half), "deep", ""), CancellationToken.None);
+        await Task.Delay(100);
+        Assert.False(text.IsCompleted);
+        clock.Advance(121);
+        var page = await text.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Contains("For next time", page, StringComparison.Ordinal);
+        Assert.Equal(half.Length > 0, page.Contains("A strong drive from start to finish.", StringComparison.Ordinal));
+        Assert.DoesNotContain("there was the", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_summary_is_written_when_he_stands_and_never_while_he_drives_and_goes_with_its_session()
     {
@@ -393,8 +412,8 @@ public sealed class GarageRaceTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
     }
 
-    /// <summary>Its service never answers.</summary>
-    private sealed class Silent : IBrain
+    /// <summary>Its service never answers, or not to the end.</summary>
+    private sealed class Silent(string half = "") : IBrain
     {
         public string Provider => "silent";
         public IReadOnlyList<string> Recommended(bool quick) => [];
@@ -403,8 +422,8 @@ public sealed class GarageRaceTests : IDisposable
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken stop)
         {
+            if (half.Length > 0) yield return new BrainText(half);
             await Task.Delay(Timeout.Infinite, stop);
-            yield break;
         }
     }
 

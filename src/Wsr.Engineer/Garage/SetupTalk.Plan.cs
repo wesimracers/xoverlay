@@ -183,10 +183,10 @@ internal sealed partial class SetupTalk
         lab.Start(plan);
     }
 
-    private void Later(string call = "setup.later")
+    private void Later(string call = "setup.later", FactSheet? facts = null)
     {
         Close();
         ForgetPlan();
-        Say(call);
+        Say((call, facts ?? Sheet()));
     }
 }
