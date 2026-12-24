@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u | head -40; for t in Core Engineer; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -avE 'Broken pipe|^\s*$|^\s+Passed |\[xUnit.net|Stack Trace|System\.|InvokeStub|Results File' | cut -c1-500 | head -120; done
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --filter "FullyQualifiedName~Scout|FullyQualifiedName~DemoPlant" --logger "console;verbosity=normal" 2>&1 | grep -E "Passed Wsr|Failed|Passed!|Total" | sed -E "s/Wsr.Core.Tests.//" | awk "{print}" | sort -t"[" -k2 | tail -80
