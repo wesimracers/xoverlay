@@ -197,7 +197,7 @@ internal sealed class CockpitStage
         foreach (var (title, flag) in ((string, CarFlags)[])[("Penalty", CarFlags.Black), ("Repair", CarFlags.Repair)])
             yield return ("Alert: " + title, new AlertsOverlay(), At(Sim.IRacing, frame => frame.Cars[7].Flags |= flag), null);
         yield return ("Alert: stopped car", new AlertsOverlay(), Ahead(stage => stage.Stopped(600)), null);
-        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(230, 28)), null);
+        yield return ("Alert: closing", new AlertsOverlay(), Ahead(stage => stage.ComesBack(300, 28)), null);
         yield return ("Alert: example", new AlertsOverlay(), With(At(), context => context.Example = true), null);
         foreach (var side in (SideBySide[])[SideBySide.Left, SideBySide.Both, SideBySide.TwoRight, SideBySide.Unknown])
             yield return ($"Side bars: {side}", new RadarOverlay(), At(Sim.IRacing, frame => Beside(frame, side)), null);
@@ -222,7 +222,7 @@ internal sealed class CockpitStage
         var stage = new CockpitStage(seconds: 130);
         stage.Race.Settings.ClosingRate = 0.3f;
         stage.Game = game(stage);
-        return stage.Run(4);
+        return stage.Run(6.5);
     }
 
     private static CockpitStage With(CockpitStage stage, Action<OverlayContext> change)
