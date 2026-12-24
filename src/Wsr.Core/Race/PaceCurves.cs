@@ -39,7 +39,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         var distance = to - from;
         distance -= MathF.Floor(distance);
-        return Info.Driver(car) is { } driver && _references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+        if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
+        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
     }
 
     /// <summary>
@@ -96,12 +97,9 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             return runner.Slower == 1 ? Reading.Measured(seconds) : Reading.Estimated(seconds);
         }
         if (_classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready) return Reading.Estimated(shared.Between(from, distance));
-        ref readonly var sample = ref Frame.Cars[car];
-        // LMU and rFactor 2 do not say what a normal lap is: whoever joins in the middle of a race has only the times on the board.
-        var usual = driver.ReferenceLap > 0 ? driver.ReferenceLap : sample.BestLap > 0 ? sample.BestLap : sample.LastLap;
         // The first lap contains the start and says nothing about pace.
-        var lap = sample.LapsCompleted >= 2 && sample.LastLap > usual * 0.8f && sample.LastLap < usual * 1.3f ? sample.LastLap : usual;
-        if (!(lap > 0)) return Reading.Unknown;
+        var last = Frame.Cars[car].LastLap;
+        var lap = Frame.Cars[car].LapsCompleted >= 2 && last > driver.ReferenceLap * 0.8f && last < driver.ReferenceLap * 1.3f ? last : driver.ReferenceLap;
         if (_references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share)) return Reading.Estimated(share * lap);
         return Reading.Estimated(distance * lap);
     }
