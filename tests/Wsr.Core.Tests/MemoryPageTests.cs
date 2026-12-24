@@ -171,7 +171,11 @@ public sealed class MemoryPageTests : IDisposable
     public void What_old_telemetry_has_taught_is_counted_without_a_session()
     {
         var memory = new RaceMemory(_folder, RunAtOnce.Instance);
-        foreach (var (topic, track) in ((string, string)[])[("pace", "iracing-1"), ("fuel", "iracing-1"), ("tyres", "")]) memory.Knowledge.Save(new KnowledgeKey(topic, Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
+        void Learn(string topic, string track) => memory.Knowledge.Save(new KnowledgeKey(topic, Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
+        Learn("tyres", "");
+        Assert.True(new Window(memory).Shows("From your sessions the app has learned 1 thing about 1 car: pace, fuel use, tyre wear, corners, your habits."));
+        Learn("pace", "iracing-1");
+        Learn("fuel", "iracing-1");
         Assert.True(new Window(memory).Shows("From your sessions the app has learned 3 things about 1 track and 1 car: pace, fuel use, tyre wear, corners, your habits."));
     }
 

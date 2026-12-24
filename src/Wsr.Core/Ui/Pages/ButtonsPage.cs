@@ -34,6 +34,7 @@ public sealed partial class ButtonsPage : Page
     public override int Icon => Shapes.Keys;
     /// <summary>Keeps the controllers awake while the page is open. A pressed button redraws the page at once.</summary>
     public override double RefreshEvery => 1;
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Give a button a job", "hotkey shortcut key bind macro joystick assign")];
 
     private ButtonSettings Settings => _app.Settings.Buttons;
 
@@ -77,6 +78,7 @@ public sealed partial class ButtonsPage : Page
         }
         DrawLines(ListTitle, Shown.Mappings, always: false);
         DrawLines("Works everywhere", Settings.Always, always: true);
+        DrawFreeJobs();
         DrawControllers();
         DrawMore();
     }
@@ -187,6 +189,23 @@ public sealed partial class ButtonsPage : Page
 
     /// <summary>The search looks for the button, its job, where it is and the driver's own note.</summary>
     private bool IsFound(Mapping line) => _ui.Matches($"{NameOf(line)} {ButtonWords.Does(line.Action, _jobs)}", $"{PlaceOf(line)} {line.Note}");
+
+    /// <summary>For the search. The engineer says "press confirm" also to those who have not given that job to a button yet.</summary>
+    private void DrawFreeJobs()
+    {
+        if (_ui.Filter.Length == 0) return;
+        var taken = Settings.Always.Concat(Shown.Mappings).Where(line => line.Action.Kind == ActionKind.App).Select(line => AppCommand.Parse(line.Action.Command)).ToHashSet();
+        AppJob[] free = [.. _jobs.Where(job => !taken.Contains(job.Command) && _ui.Matches(job.Title))];
+        // A word that fits so many of them is no answer.
+        if (free.Length is 0 or > 8) return;
+        using var card = _ui.Card("Jobs without a button");
+        foreach (var job in free)
+        {
+            if (!_ui.RowButton(job.Title, MissingFor(job.Command), "Choose a button", also: _ui.Filter)) continue;
+            _openedFrom = _ui.Filter;
+            StartNew(new ButtonAction { Kind = ActionKind.App, Command = job.Command.ToString() }, always: true, layer: 0);
+        }
+    }
 
     /// <summary>What cannot be read is shown as it is.</summary>
     private static string NameOf(Mapping line) => InputId.TryParse(line.Input, out var input) ? ButtonWords.NameOf(input) : line.Input;

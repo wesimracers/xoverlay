@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -60,6 +61,40 @@ public sealed partial class NewcomerTests : IDisposable
         var stage = Open("Overlays", app => Assert.True(app.Settings.Meet(Sim.IRacing) && app.Settings.Meet(Sim.LeMansUltimate)), 860, 560).Click("Places in iRacing");
         Assert.True(stage.Shows("Places in Le Mans Ultimate"));
         Assert.Empty(stage.CutOff());
+    }
+
+    /// <summary>Words of other programs, and of things that are no setting.</summary>
+    [Theory]
+    [InlineData("columns")]
+    [InlineData("cpu")]
+    [InlineData("reserve")]
+    [InlineData("push to talk")]
+    [InlineData("blacklist")]
+    [InlineData("uninstall")]
+    [InlineData("hotkeys")]
+    [InlineData("bug report")]
+    [InlineData("do not disturb")]
+    public void The_search_knows_the_word(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
+
+    /// <summary>What is no setting has no switch among the results: they lead to where it is.</summary>
+    [Fact]
+    public void The_search_leads_to_a_page()
+    {
+        var stage = Open("Home").Click("Find a setting").Type("uninstall");
+        Assert.True(stage.Shows("On the page Help and updates."));
+        Assert.False(stage.Click("Open").Shows("Results"));
+        Assert.True(stage.Shows("Ready to race?"));
+    }
+
+    /// <summary>"Press confirm", says the engineer, and he looks for it.</summary>
+    [Fact]
+    public void The_search_finds_a_job_that_no_button_has_yet()
+    {
+        var stage = Open("Home", app => app.Settings.Buttons.Always.Clear()).Click("Find a setting").Type("confirm");
+        stage.Click("Choose a button");
+        Assert.True(stage.Shows("New button"));
+        Assert.Equal(ListenFor.Input, stage.App.Service<IButtonDesk>().Now.Listening);
+        Assert.False(stage.Key(UiKey.A, ctrl: true).Type("show").Shows("Jobs without a button"));
     }
 
     [Fact]

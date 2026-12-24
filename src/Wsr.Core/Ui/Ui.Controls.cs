@@ -16,7 +16,9 @@ public sealed partial class Ui
     private static readonly (string Theirs, string Ours)[] OtherNames =
     [
         ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
-        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("budget", "limit"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+        ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
+        ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
     ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
@@ -29,6 +31,8 @@ public sealed partial class Ui
         {
             var found = Says(word);
             foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
+            // One of many: "columns".
+            if (word.Length > 3 && word.EndsWith('s')) found |= Says(word[..^1]);
             // Already while it is being typed.
             foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
             if (!found) return false;

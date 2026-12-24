@@ -23,8 +23,8 @@ namespace Wsr.App.Host;
 /// </summary>
 internal sealed class DoctorService : IAppService
 {
-    /// <summary>Seconds. After a change of the settings the other parts need one to say how they are now.</summary>
-    private const double Soon = 15, Later = 300, AfterChange = 1.5;
+    /// <summary>Seconds. After a change of the settings the other parts need one or two to say how they are now.</summary>
+    private const double Soon = 15, Later = 300, AfterChange = 2.5;
     private readonly AppHost _app;
     private readonly RaceLoop _loop;
     private readonly IWorker _worker;
@@ -35,7 +35,7 @@ internal sealed class DoctorService : IAppService
     private volatile CheckUp? _result;
     private IReadOnlyList<string> _missing = [];
     private IReadOnlyList<PartStatus> _parts = [];
-    private double _looked = double.NegativeInfinity;
+    private double _looked = double.NegativeInfinity, _changed = double.NegativeInfinity;
     private bool _looking;
     private volatile bool _isOther;
     private int _epoch;
@@ -79,7 +79,7 @@ internal sealed class DoctorService : IAppService
     public void Add(Func<IEnumerable<Finding?>> check) => _checks.Add(check);
 
     /// <summary>Comes after every change of the settings, and also when a monitor comes or goes. What was found before may be over with it.</summary>
-    public void Apply(AppSettings settings) => (_settings, _screens, _looked) = (settings, Screens.All(), Math.Min(_looked, Now - Soon + AfterChange));
+    public void Apply(AppSettings settings) => (_settings, _screens, _changed) = (settings, Screens.All(), Now);
 
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -95,7 +95,8 @@ internal sealed class DoctorService : IAppService
         // After a crash of the game the other facts are those of its last moment.
         if (RaceIsOn || status is { Connected: true, Moving: true }) return;
         // In the first second no part has said yet how it is, and during the first questions it is too early to complain.
-        if (_looking || _app.FirstStart || _app.Status.Parts.Count == 0 || now - _looked < (status.Connected || MainWindow.Current is not null ? Soon : Later)) return;
+        if (_looking || _app.FirstStart || _app.Status.Parts.Count == 0) return;
+        if (_looked < _changed ? now - _changed < AfterChange : now - _looked < (status.Connected || MainWindow.Current is not null ? Soon : Later)) return;
         (_looking, _looked) = (true, now);
         (_missing, _parts) = (_app.Service<IButtonDesk>().Now.Missing, [.. _app.Status.Parts.Where(part => part.Name != Name)]);
         _worker.Run(() =>

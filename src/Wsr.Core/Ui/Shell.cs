@@ -106,6 +106,12 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     {
         ui.PageTitle("Results");
         var top = ui.Rest.Y;
+        ui.Filter = _search.Trim();
+        ui.Path = "Pages";
+        using (ui.Card())
+            foreach (var page in _menu)
+                foreach (var (what, words) in page.Topics.Prepend((page.Title, "")))
+                    if (ui.RowButton(what, what == page.Title ? "" : $"On the page {page.Title}.", "Open", also: words)) ui.GoTo = page.Title;
         foreach (var page in _menu.OrderBy(page => page.ManyResults))
         {
             ui.Path = page.Title;

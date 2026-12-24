@@ -81,6 +81,9 @@ public abstract class Page
     /// <summary>True while this page takes the whole window and nothing else can be opened: the first start.</summary>
     public virtual bool Covers(IAppModel app) => false;
 
+    /// <summary>What stands here as text or button and is no setting, with the words people search it by. The search leads to the page.</summary>
+    public virtual IReadOnlyList<(string What, string Words)> Topics => [];
+
     /// <summary>Its search results come after those of all other pages, because there can be very many.</summary>
     public virtual bool ManyResults => false;
 
