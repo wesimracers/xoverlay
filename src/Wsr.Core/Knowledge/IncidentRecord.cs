@@ -13,8 +13,8 @@ public sealed record IncidentRecord
     public double SessionTime { get; init; }
     public SessionKind Session { get; init; }
     public int Lap { get; init; }
+    /// <summary>To show or say it: <see cref="Race.TrackModel.PlaceAt"/>.</summary>
     public float Fraction { get; init; }
-    public int Corner { get; init; }
     /// <summary>Nothing happened, but nearly.</summary>
     public bool CloseCall { get; init; }
     /// <summary>-1 when the game has no points (LMU, rFactor 2).</summary>
@@ -57,11 +57,12 @@ public sealed record IncidentRecord
 public enum Condition : byte { None, Wet, Damp, ColdTrack, HotTrack, HeadWind, TailWind, SideWind, WornTyres, ColdTyres, HeavyFuel, CloseTraffic, LateInStint, Kerb, FloorContact }
 
 /// <summary>A place where things keep happening to this driver.</summary>
+/// <param name="Fraction">To show or say it: <see cref="Race.TrackModel.PlaceAt"/>.</param>
 /// <param name="Count">Incidents plus close calls within the spot.</param>
 /// <param name="Sessions">In how many different sessions.</param>
 /// <param name="ByChance">Chance that a cluster like this is pure luck, 0..1. Above 0.05 it is only "happened here before".</param>
 /// <param name="Strength">How many times more often it happens under this condition than without it, a careful estimate. NaN without a condition.</param>
-public sealed record HotSpot(float Fraction, int Corner, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength)
+public sealed record HotSpot(float Fraction, int Count, int Points, int Sessions, float ByChance, Condition Condition, float Strength)
 {
     /// <summary>How many of <see cref="Count"/> happened under the condition, and the share of the driver's other passes here that had it too: "4 of 6, normally 1 of 5".</summary>
     public int With { get; init; }

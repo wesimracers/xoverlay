@@ -28,7 +28,7 @@ public sealed class ResourcesTyreTests
         Assert.Equal((stage.Tread[2], Trust.Estimated), (tread.Value, tread.Trust), new Near(0.004f));
         Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftRear).Value, 0.0005);
         Assert.Equal((stage.Tread[2] - 0.5) / 0.01, TyresOf(stage).LapsLeft.Value, 1.5);
-        Assert.Equal((5, 5), (TyresOf(stage).LapsSinceReading, TyresOf(stage).Laps));
+        Assert.Equal((5, 5), (TyresOf(stage).LapsSinceReading, TyresOf(stage).Laps));       // the box is behind the line
         var heat = TyresOf(stage).Temperature(Wheel.RightFront, TyreZone.Middle);
         Assert.Equal((91f, Trust.Old), (heat.Value, heat.Trust));
         Assert.InRange(heat.AgeSeconds, 330, 420);
@@ -51,7 +51,7 @@ public sealed class ResourcesTyreTests
         Assert.Equal(0.853, stage.Tread[0], 0.004);
     }
 
-    /// <summary>Recorded: he got out before the crew began, and in again when only the fuel was still missing.</summary>
+    /// <summary>As for a change of drivers: he gets out before the crew begins, and in again when only the fuel is still missing.</summary>
     [Theory]
     [InlineData(PitService.AllTyres, true)]
     [InlineData(PitService.None, true)]
@@ -190,6 +190,24 @@ public sealed class ResourcesTyreTests
         stage.RunTo(8.5);
         Assert.Equal(0.01, TyresOf(stage).WearPerLap(Wheel.LeftFront).Value, 0.0005);
         Assert.Equal(20, TyresOf(stage).LapsLeft.Value, 6.0);
+    }
+
+    [Fact]
+    public void A_race_without_a_stop_teaches_too()
+    {
+        // iRacing measures the tyres when the driver gets out after the flag.
+        var notes = new Notebook();
+        var race = new ResourcesStage(80, knowledge: notes).Start();
+        race.RunTo(20.2);
+        race.Stage.Phase = SessionPhase.Checkered;
+        race.RunTo(21.1);
+        (race.InTheCar, race.Stage.Cars[0].Away) = (false, true);
+        race.Tread.CopyTo(race.Shown, 0);
+        race.Stage.Run(3);
+        race.Race.End();
+        var next = new ResourcesStage(80, knowledge: notes).Start();
+        next.RunTo(5);
+        Assert.Equal(0.01, TyresOf(next).WearPerLap(Wheel.LeftRear).Value, 0.0005);
     }
 
     [Fact]
