@@ -183,7 +183,8 @@ internal static class PageSheet
 
     private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
     {
-        app.Extras.Insert(0, new StandInPreparation(now));
+        app.Extras.Add(new RaceMemory(Path.Combine(Old.FullName, "none"), RunAtOnce.Instance));
+        app.Extras.Add(new StandInPreparation(now));
         prepare?.Invoke(app);
     });
 
@@ -191,8 +192,8 @@ internal static class PageSheet
     {
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
         foreach (var race in races) memory.History.Add(race);
-        app.Extras.Insert(0, memory);
-    });
+        app.Extras.Add(memory);
+    }).Send(default);       // what was read from the disk stands there with the next drawing
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {

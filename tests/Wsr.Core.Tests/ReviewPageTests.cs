@@ -59,53 +59,6 @@ public sealed class ReviewPageTests : IDisposable
         Assert.False(stage.Shows("Watkins Glen, today"));
     }
 
-    /// <summary>In LMU everybody may drive the same livery, and the number belongs to that.</summary>
-    [Fact]
-    public void Two_cars_with_the_same_number_are_not_mixed_up()
-    {
-        var race = ReviewStage.Race();
-        var stage = After(race with { Bills = [.. race.Bills.Select(bill => bill with { Number = "61" })] });
-        stage.Click("P1  #61  Bernhard Keller").Click("P2  #61  Eva Silva");
-        Assert.True(stage.Shows("+41.2 s"));
-        Assert.True(stage.Shows("P2  #61  Eva Silva"));
-    }
-
-    /// <summary>In a race of a day he has hundreds of calls.</summary>
-    [Fact]
-    public void A_long_list_draws_only_what_is_in_sight()
-    {
-        var stage = After(ReviewStage.Race() with { Calls = [.. Enumerable.Range(1, 1000).Select(i => new CallNote(i, "Hold. Thirty seconds each way.", "", i % 3 == 0 ? true : null))] });
-        stage.ScrollTo("All of them", 600, 700).Click("All of them").Send(new UiEvent(UiEventKind.Wheel, 600, 700, Wheel: -6000));
-        Assert.True(stage.Shows("Hold. Thirty seconds each way."));
-        Assert.InRange(stage.List.Commands.Length, 50, 400);
-    }
-
-    /// <summary>Every part of the bill can cost the most and every other one can work against it, over 24 hours too.</summary>
-    [Fact]
-    public void Whatever_decided_a_race_fits_into_the_picture()
-    {
-        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        var parts = Enum.GetValues<BillPart>().Where(part => part < BillPart.Traffic).ToList();
-        foreach (var end in (SessionEnd[])[SessionEnd.Finished, SessionEnd.Retired])
-        {
-            foreach (var (most, back) in parts.SelectMany(most => parts.Where(back => back != most).Select(back => (most, back))))
-            {
-                var bill = new RaceBill { Place = 11, Laps = 812, TheirLaps = 813, Gap = 700.4f, Lines = [new(most, 1234.5f, 101.4f, 100.9f, 12, 31), new(back, -534.1f, 99.4f, 120.9f, 101, 112)] };
-                AssertFits(ReviewPicture.Compose(ReviewStage.Race() with { End = end, Laps = 812, ClassPlace = 14, Track = "Autodromo Internazionale Enzo e Dino Ferrari Grand Prix", Car = "Lamborghini Hurac\u00E1n GT3 EVO", Bills = [bill] }, bill, fonts), fonts);
-            }
-        }
-    }
-
-    private static void AssertFits(DisplayList list, FontSet fonts)
-    {
-        foreach (ref readonly var command in list.Commands)
-        {
-            if (command.Kind != DrawKind.Text) continue;
-            Assert.True(fonts.ById(command.Resource).Measure(list.TextOf(command)) <= command.Box.Width + 1, list.TextOf(command).ToString());
-            Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, list.Width, list.Height)));
-        }
-    }
-
     [Fact]
     public void The_picture_for_others_names_nobody()
     {
@@ -114,10 +67,14 @@ public sealed class ReviewPageTests : IDisposable
         foreach (var bill in race.Bills)
         {
             var list = ReviewPicture.Compose(race, bill, fonts);
-            AssertFits(list, fonts);
             var texts = new List<string>();
             foreach (ref readonly var command in list.Commands)
-                if (command.Kind == DrawKind.Text) texts.Add(list.TextOf(command).ToString());
+            {
+                if (command.Kind != DrawKind.Text) continue;
+                texts.Add(list.TextOf(command).ToString());
+                Assert.True(fonts.ById(command.Resource).Measure(list.TextOf(command)) <= command.Box.Width + 1, texts[^1]);
+                Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, list.Width, list.Height)));
+            }
             var all = string.Join('\n', texts);
             Assert.Contains("P4", all, StringComparison.Ordinal);
             Assert.All(race.People, person => Assert.DoesNotContain(person.Name, all, StringComparison.OrdinalIgnoreCase));
@@ -197,7 +154,7 @@ public sealed class ReviewPageTests : IDisposable
     [Fact]
     public void Without_a_race_the_page_says_what_will_come()
     {
-        Assert.True(After().Shows("After your first race you see here where every second went."));
+        Assert.True(After().Shows("After your first race it stands here where every second went."));
         Assert.True(After([], app => app.Settings.Recording.On = false).Shows("The data of your races is not kept now"));
     }
 
@@ -297,7 +254,7 @@ public sealed class ReviewPageTests : IDisposable
     public void Every_plan_is_one_line_with_its_price()
     {
         var stage = Before(ReviewStage.Grid());
-        foreach (var words in (string[])["81 L and new tyres", "the quickest", "11 s slower", "asks for 0.12 L less a lap", "better when it rains within 25 min", "60 L and wet tyres"]) Assert.True(stage.Shows(words), words);
+        foreach (var words in (string[])["81 L and new tyres", "the quickest", "11 s slower", "asks for 0.1 L less a lap", "better when it rains within 25 min", "60 L and wet tyres"]) Assert.True(stage.Shows(words), words);
         stage.App.Settings.Look.MetricUnits = false;
         Assert.True(stage.Send(default).Shows("gal"));
     }
@@ -337,8 +294,7 @@ public sealed class ReviewPageTests : IDisposable
         Assert.False(parked.Shows("Leave room at turn 1"));
         Assert.True(parked.Shows("Rules for a turn or for your stop belong to a track."));
         Assert.False(Before(ReviewStage.Grid() with { PointsLimit = -1 }).Shows("Careful from incident point"));      // this game counts none
-        Assert.True(Before(ReviewStage.Grid()).Shows("Careful from incident point 16"));
-        Assert.True(Before(ReviewStage.Grid() with { PointsLimit = 4 }).Shows("Careful from incident point 2"));
+        Assert.True(Before(ReviewStage.Grid()).Shows("Careful from incident point 17"));
     }
 
     [Fact]

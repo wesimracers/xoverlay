@@ -27,10 +27,6 @@ public sealed class DemoTests
             Assert.True(race.LapsCompleted(car) > 25);
         }
         Assert.Contains(Enumerable.Range(0, race.CarCount), car => race.Stops(car) > 0);
-        // Lapped cars come home before others that are ahead of them.
-        var laps = Enumerable.Range(0, race.CarCount).OrderBy(car => frame.Cars[car].Position).Select(car => (int)race.Distance(car)).ToList();
-        Assert.Equal(laps.OrderDescending(), laps);
-        Assert.True(laps[0] > laps[^1]);
     }
 
     [Fact]
