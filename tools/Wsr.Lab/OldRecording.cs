@@ -77,9 +77,7 @@ internal sealed class OldRecording(string path)
         _info = new RaceInfo
         {
             Sim = Sim.IRacing, Version = _info.Version + 1, Drivers = drivers, Sessions = sessions,
-            Track = new TrackInfo { Key = $"iracing-{(int)Loose(weekend, "TrackID")}", Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430,
-                PitSpeedLimit = float.TryParse(Text(weekend, "TrackPitSpeedLimit").Split(' ')[0], out var limit) ? limit / 3.6f : float.NaN, PitStallFraction = Loose(driverInfo, "DriverPitTrkPct") is >= 0 and var stall ? (float)stall : float.NaN,
-            },
+            Track = new TrackInfo { Key = $"iracing-{(int)Loose(weekend, "TrackID")}", Name = Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
             PlayerCar = new PlayerCarInfo { Path = me < 0 ? "" : drivers[me]?.CarPath ?? "", Name = me < 0 ? "" : drivers[me]?.CarName ?? "" },
         };
     }
@@ -143,8 +141,9 @@ internal sealed class OldRecording(string path)
         player.InGarage = Bool(s, "IsInGarage");
         player.Speed = Single(s, "Speed");
         // Without a driver in the car the game writes 0 litres.
-        player.FuelLitres = player.Driving ? Single(s, "FuelLevel") : float.NaN;
-        player.FuelFraction = player.Driving ? Single(s, "FuelLevelPct") : float.NaN;
+        var seesTank = player.Driving || Bool(s, "PlayerCarInPitStall");
+        player.FuelLitres = seesTank ? Single(s, "FuelLevel") : float.NaN;
+        player.FuelFraction = seesTank ? Single(s, "FuelLevelPct") : float.NaN;
         player.FuelUseKgPerHour = Single(s, "FuelUsePerHour");
         player.Incidents = Int(s, "PlayerCarMyIncidentCount");
         player.TeamIncidents = Int(s, "PlayerCarTeamIncidentCount");
