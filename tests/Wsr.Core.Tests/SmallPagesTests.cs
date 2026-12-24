@@ -41,7 +41,7 @@ public sealed class SmallPagesTests : IDisposable
     public static TheoryData<string, int, int, float> Windows()
     {
         var data = new TheoryData<string, int, int, float>();
-        foreach (var page in new[] { "Races", "Car", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
+        foreach (var page in new[] { "Before the race", AfterRacePage.Name, "Races", "Car", "Buttons", "Chat", "Stream and phone", UpdatesPage.Name })
             foreach (var (width, height, scale) in new[] { (1180, 820, 1f), (860, 560, 1f), (860, 560, 1.5f), (1920, 1080, 1f) }) data.Add(page, width, height, scale);
         return data;
     }
@@ -116,7 +116,7 @@ public sealed class SmallPagesTests : IDisposable
 
     // ---- the keyboard ----
 
-    public static TheoryData<string> Places() => ["First start", "Home", "Races", "Car", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
+    public static TheoryData<string> Places() => ["First start", "Home", "Before the race", AfterRacePage.Name, "Races", "Car", "Overlays", "Layout", "Look", "Race", "Engineer", "Buttons", "One button", "Chat", "Stream and phone", "Quiet", "General", UpdatesPage.Name];
 
     [Theory]
     [MemberData(nameof(Places))]
@@ -132,7 +132,8 @@ public sealed class SmallPagesTests : IDisposable
             app.Extras.Insert(0, new StandInChat(WholeApp.ChatInUse()));
             if (place == "Layout") app.Settings.Layouts.Add(new LayoutSettings { Name = "Night" });
         }, 860, 560);
-        if (place == "Layout") stage.Click("Add a layout");
+        // It stands below the list of all overlays, which is longer than this window.
+        if (place == "Layout") stage.ScrollTo("Add a layout", 300, 400).Click("Add a layout");
         if (place == "One button") stage.Click("save the replay");
         // The first round may change a setting, because the arrow keys choose at once where there are only two or three answers.
         Walk(stage);
@@ -241,6 +242,8 @@ public sealed class SmallPagesTests : IDisposable
         var stage = Listen(Open("Home"));
         Assert.Equal("Find a setting", Name(stage.Key(UiKey.Tab)));
         Assert.Equal("Home", Name(stage.Key(UiKey.Tab)));
+        Assert.Equal("Before the race", Name(stage.Key(UiKey.Down)));
+        Assert.Equal("After the race", Name(stage.Key(UiKey.Down)));
         Assert.Equal("Races", Name(stage.Key(UiKey.Down)));
         Assert.True(stage.Shows("Every session you drove, and who was there."));
         stage.Key(UiKey.Tab);
