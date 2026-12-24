@@ -256,7 +256,25 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await CatchesUp(seconds);
         await _line.Hears(" lap");
         // Our clock is not real: without this it could run on before the word has arrived.
-        while ((await Next<LiveHeard>()).Text != "box this lap") { }
+        var log = new List<string>();
+        try
+        {
+            while (true)
+            {
+                LiveVoiceEvent? got = null;
+                await FakeLine.Soon(() => _events.TryDequeue(out got));
+                log.Add(got!.ToString()!);
+                if (got is LiveHeard { Text: "box this lap" }) break;
+            }
+        }
+        catch (Exception e)
+        {
+            var talk = (LiveTalk)_talk; var f = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var q = typeof(LiveTalk).GetField("_question", f)!.GetValue(talk);
+            var fields = q is null ? "no question" : string.Join(", ", q.GetType().GetFields(f | System.Reflection.BindingFlags.Public).Select(x => $"{x.Name}={x.GetValue(q)}"));
+            var more = string.Join(", ", new[] { "_down", "_sent", "_released", "_lineSince", "_turn", "_now", "_failures", "_building" }.Select(n => $"{n}={typeof(LiveTalk).GetField(n, f)!.GetValue(talk)}"));
+            throw new InvalidOperationException($"events [{string.Join(" | ", log)}]; line {_line.Seconds:F2} s gone {_line.Gone} left {_line.Left}; {fields}; {more}; line null {typeof(LiveTalk).GetField("_line", f)!.GetValue(talk) is null}", e);
+        }
         await Pass(1);
         Assert.Equal("box this lap", (await Next<LiveQuestion>()).Text);
     }
