@@ -1,7 +1,6 @@
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
-using Wsr.Core.Shops;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
@@ -9,9 +8,6 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>Is everything all right, and if not, what to do. From here it is one click to everything else.</summary>
 public sealed class HomePage : Page
 {
-    /// <summary>Shops whose page he has opened from here in this race week.</summary>
-    private readonly HashSet<string> _visited = [];
-
     public override string Title => "Home";
     public override int Icon => Shapes.Gauge;
     public override double RefreshEvery => 1;
@@ -31,41 +27,9 @@ public sealed class HomePage : Page
                 case 1: app.Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
             }
         }
-        var shops = app.Service<ShopDesk>();
-        DrawSetups(ui, app, shops);
         var on = app.Overlays.Count(overlay => app.Settings.Overlay(overlay.Spec).On);
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
-        if (ui.GoTo == "Setup" && shops.State is var (_, text) && status.Parts.Any(part => part.Text == text)) shops.OpensPage = true;
         ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
-    }
-
-    /// <summary>What has become of downloaded setups, a question about them, and the first look in a new race week. On most days nothing.</summary>
-    private void DrawSetups(Ui ui, IAppModel app, ShopDesk shops)
-    {
-        const int mostPlaced = 3;
-        var view = shops.View;
-        var mine = SetupShops.All.Where(shop => app.Settings.Shops.Mine.Contains(shop.Id)).ToList();
-        var asks = view.Waiting.Where(question => question.Missing.Length == 0).Sum(question => question.Files.Count);
-        var fresh = view.Placed.Where(shops.IsFresh).Take(mostPlaced).ToList();
-        var isNewWeek = mine.Count > 0 && shops.IsNewWeek;
-        if (view.Offered == 0 && asks == 0 && fresh.Count == 0 && !isNewWeek) return;
-        using var card = ui.Card("Setups");
-        if (view.Offered > 0) SetupPage.DrawOffer(ui, app, view);
-        if (asks > 0 && ui.RowButton(asks == 1 ? "One new file does not say where it belongs" : $"{asks} new files do not say where they belong", "One answer is enough for all that came together.", "Answer", ButtonLook.Primary)) (shops.OpensPage, ui.GoTo) = (true, "Setup");
-        foreach (var placed in fresh) SetupPage.DrawBatch(ui, shops, placed, placed.Sentence);
-        if (!isNewWeek) return;
-        ui.Paragraph("New race week. Your shops:", UiTheme.Strong);
-        ui.Space(4);
-        var answer = ui.Buttons([.. mine.Select(shop => (shop.Name, ButtonLook.Normal)), (_visited.Count > 0 ? "Done" : "Not this week", ButtonLook.Quiet)]);
-        if (answer < 0) return;
-        if (answer < mine.Count)
-        {
-            ui.Host.OpenLink(mine[answer].Page);
-            _visited.Add(mine[answer].Id);
-            if (!mine.TrueForAll(shop => _visited.Contains(shop.Id))) return;
-        }
-        _visited.Clear();
-        SetupPage.Ask(ui, shops.WeekIsDone);
     }
 
     private static void Headline(Ui ui, AppStatus status, CheckUp check)
@@ -76,7 +40,7 @@ public sealed class HomePage : Page
             : !check.Ready ? (Shapes.Warning, UiTheme.Warn, "Before you race", check.Line)
             : status.Connected ? (Shapes.Check, UiTheme.Good, $"{status.Game} is connected", string.Join("  \u00B7  ", new[] { status.Session, status.Track, status.Car }.Where(part => part.Length > 0)))
             : (Shapes.Flag, UiTheme.Accent, "Ready when you are", status.Game.Length > 0 ? $"{status.Game} is running. The overlays come as soon as you are in a session." : "Start iRacing, Le Mans Ultimate or rFactor 2. The overlays come by themselves.");
-        var past = trouble.Length == 0 && status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
+        var past = trouble.Length > 0 ? "" : status.Note.Length > 0 ? status.Note : status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
         var side = ui.Px(76);
         var width = ui.Width - side;
         var height = (ui.CountLines(title, ui.Title, width) * ui.Px(36)) + (ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (past.Length > 0 ? ui.Px(8) + (ui.CountLines(past, ui.Small, width) * ui.Px(18)) : 0);
