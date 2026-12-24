@@ -16,16 +16,12 @@ internal sealed unsafe class Controller : IDisposable
     /// <summary>Within this time after the start a controller has told its state, if it does that at all.</summary>
     private const double FirstReportSeconds = 0.6;
     private const int ReportsPerRead = 64;
-    /// <summary>One look takes in no more than this. A controller that talks as fast as we can listen would otherwise keep every other button waiting until it is quiet.</summary>
-    private const int MostReads = 16;
     private const ushort Desktop = 1, ButtonPage = 9, Hat = 0x39;
     private const int Ok = 0x00110000, InputReports = 0;
     private readonly ControllerReports _reports = new();
     private readonly List<(int, InputChange)> _changes = [];
     private readonly int _reportBytes;
-    private nint _file = -1, _description;
-    /// <summary>See <see cref="Unpack"/>, empty when there is no need for it.</summary>
-    private byte[] _unpacked = [];
+    private nint _file = -1;
     private PendingRead* _pending;
     private byte* _buffer;
     private bool _reading;
@@ -42,9 +38,6 @@ internal sealed unsafe class Controller : IDisposable
 
     /// <summary>Windows did not let us listen. Asked once, until it is plugged in again.</summary>
     public bool Refused { get; private set; }
-
-    /// <summary>How often it was opened again since it last worked. One that can be opened but not read must not be tried for ever.</summary>
-    public int Attempt { get; set; }
 
     /// <summary>The moment from which its event may wake us again.</summary>
     public double RestsUntil { get; private set; }
@@ -100,7 +93,7 @@ internal sealed unsafe class Controller : IDisposable
             Log.Warn($"controller {Info.Vendor:X4}:{Info.Product:X4} could not be opened: {Marshal.GetLastPInvokeError()}");
             return;
         }
-        if (InputApi.GetDescription(_file, out _description) != 0 && _reports.Count == 0) LearnLayout();
+        if (_reports.Count == 0) LearnLayout();
         _reports.Forget();
         InputApi.SetQueueLength(_file, longestQueue);
         _pending = (PendingRead*)NativeMemory.AllocZeroed((nuint)sizeof(PendingRead));
@@ -124,36 +117,40 @@ internal sealed unsafe class Controller : IDisposable
     /// </summary>
     private void LearnLayout()
     {
-        if (InputApi.GetCaps(_description, out var caps) != Ok) return;
-        // What Windows does not fill in stays zero and fits nothing below.
-        var buttons = new HidButtons[caps.ButtonCaps];
-        var values = new HidValue[caps.ValueCaps];
-        fixed (HidButtons* first = buttons)
-            if (first != null) InputApi.GetButtonCaps(InputReports, first, ref caps.ButtonCaps, _description);
-        fixed (HidValue* first = values)
-            if (first != null) InputApi.GetValueCaps(InputReports, first, ref caps.ValueCaps, _description);
-        if (Array.Exists(buttons, group => group is { Page: ButtonPage, IsList: true })) _unpacked = new byte[_reportBytes + (InputId.MostButtons / 8)];
-        var bytes = Math.Max(_reportBytes, _unpacked.Length);
-        foreach (var group in buttons)
-            for (var number = group.First; group.Page == ButtonPage && number <= (group.IsRange != 0 ? group.Last : group.First) && number <= InputId.MostButtons; number++)
-            {
-                var bit = group.IsList ? (_reportBytes * 8) + number - 1 : BitOf(group.Report, group.Page, group.Link, number, isButton: true);
-                if (bit >= 0) _reports.AddButton(group.Report, bytes, bit, number);
-            }
-        var hats = 0;
-        foreach (var value in values)
-            if (value is { Page: Desktop, Usage: Hat } && BitOf(value.Report, value.Page, value.Link, value.Usage, isButton: false) is >= 0 and var bit) _reports.AddHat(value.Report, bytes, bit, value.Bits, value.Min, value.Max, hats++);
+        if (InputApi.GetDescription(_file, out var description) == 0) return;
+        try
+        {
+            if (InputApi.GetCaps(description, out var caps) != Ok) return;
+            var buttons = new HidButtons[caps.ButtonCaps];
+            var count = caps.ButtonCaps;
+            fixed (HidButtons* first = buttons)
+                if (count > 0 && InputApi.GetButtonCaps(InputReports, first, ref count, description) == Ok)
+                    foreach (var group in buttons.AsSpan(0, count))
+                        for (var number = group.First; group.Page == ButtonPage && number <= (group.IsRange != 0 ? group.Last : group.First) && number <= InputId.MostButtons; number++)
+                            if (BitOf(description, group.Report, group.Page, group.Link, number, isButton: true) is >= 0 and var bit) _reports.AddButton(group.Report, _reportBytes, bit, number);
+            var values = new HidValue[caps.ValueCaps];
+            count = caps.ValueCaps;
+            var hats = 0;
+            fixed (HidValue* first = values)
+                if (count > 0 && InputApi.GetValueCaps(InputReports, first, ref count, description) == Ok)
+                    foreach (var value in values.AsSpan(0, count))
+                        if (value is { Page: Desktop, Usage: Hat } && BitOf(description, value.Report, value.Page, value.Link, value.Usage, isButton: false) is >= 0 and var bit) _reports.AddHat(value.Report, _reportBytes, bit, value.Bits, value.Min, value.Max, hats++);
+        }
+        finally
+        {
+            InputApi.FreeDescription(description);
+        }
     }
 
     /// <summary>-1 when it cannot be found out.</summary>
-    private int BitOf(byte report, ushort page, ushort link, ushort usage, bool isButton)
+    private int BitOf(nint description, byte report, ushort page, ushort link, ushort usage, bool isButton)
     {
         var length = (uint)_reportBytes;
         byte* off = stackalloc byte[_reportBytes], on = stackalloc byte[_reportBytes];
-        if (InputApi.EmptyReport(InputReports, report, _description, off, length) != Ok || InputApi.EmptyReport(InputReports, report, _description, on, length) != Ok) return -1;
+        if (InputApi.EmptyReport(InputReports, report, description, off, length) != Ok || InputApi.EmptyReport(InputReports, report, description, on, length) != Ok) return -1;
         uint one = 1;
-        if (isButton ? InputApi.SetButtons(InputReports, page, link, &usage, ref one, _description, on, length) != Ok
-            : InputApi.SetValue(InputReports, page, link, usage, 0, _description, off, length) != Ok || InputApi.SetValue(InputReports, page, link, usage, 1, _description, on, length) != Ok) return -1;
+        if (isButton ? InputApi.SetButtons(InputReports, page, link, &usage, ref one, description, on, length) != Ok
+            : InputApi.SetValue(InputReports, page, link, usage, 0, description, off, length) != Ok || InputApi.SetValue(InputReports, page, link, usage, 1, description, on, length) != Ok) return -1;
         for (var bit = 0; bit < _reportBytes * 8; bit++)
             if (((off[bit / 8] ^ on[bit / 8]) >> (bit % 8) & 1) != 0) return bit;
         return -1;
@@ -164,35 +161,18 @@ internal sealed unsafe class Controller : IDisposable
     {
         const int stillWaiting = 0x103;
         if (now < RestsUntil) return true;
-        for (var reads = 0; reads < MostReads; reads++)
+        while (true)
         {
             if (!_reading && !Ask()) return false;
             if (Volatile.Read(ref _pending->Status) == stillWaiting) return true;
             _reading = false;
             if (!InputApi.GetOverlappedResult(_file, _pending, out var bytes, wait: 0)) return false;
-            for (var at = 0; at + _reportBytes <= bytes; at += _reportBytes) _reports.Read(Unpack(_buffer + at), late: now - _openedAt > FirstReportSeconds, _changes);
+            for (var at = 0; at + _reportBytes <= bytes; at += _reportBytes) _reports.Read(new ReadOnlySpan<byte>(_buffer + at, _reportBytes), late: now - _openedAt > FirstReportSeconds, _changes);
             foreach (var (code, change) in _changes) changed(this, code, change);
             _changes.Clear();
             if (now - _lastData < BusySeconds) RestsUntil = now + RestSeconds;
-            if (now - _openedAt > FirstReportSeconds) Attempt = 0;
             _lastData = now;
         }
-        return true;
-    }
-
-    /// <summary>A few boxes send the numbers of the pressed buttons instead of one bit for each. Windows reads that list, and the bits are put behind the report.</summary>
-    private ReadOnlySpan<byte> Unpack(byte* report)
-    {
-        var whole = new ReadOnlySpan<byte>(report, _reportBytes);
-        if (_unpacked.Length == 0 || _description == 0) return whole;
-        uint count = 128;
-        var pressed = stackalloc ushort[(int)count];
-        Array.Clear(_unpacked);
-        whole.CopyTo(_unpacked);
-        if (InputApi.GetButtons(InputReports, ButtonPage, 0, pressed, ref count, _description, report, (uint)_reportBytes) != Ok) count = 0;
-        for (var i = 0; i < count; i++)
-            if (pressed[i] - 1 is >= 0 and < InputId.MostButtons and var bit) _unpacked[_reportBytes + (bit / 8)] |= (byte)(1 << (bit % 8));
-        return _unpacked;
     }
 
     public void Dispose()
@@ -204,7 +184,6 @@ internal sealed unsafe class Controller : IDisposable
         if (_reading) InputApi.CancelIoEx(_file, _pending);
         var ended = !_reading || InputApi.WaitForSingleObject(_pending->Event, shortWhile) == 0;
         InputApi.CloseHandle(_file);
-        if (_description != 0) InputApi.FreeDescription(_description);
         if (ended)
         {
             InputApi.CloseHandle(_pending->Event);

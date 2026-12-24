@@ -1,0 +1,181 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Overlays;
+
+/// <summary>
+/// One warning at a time, never two and never a queue: an old warning is worse than none. Its place on the screen exists from
+/// the start, so nothing opens when it comes. What is behind the driver, a blue flag, stands at the lower edge.
+/// </summary>
+public sealed class AlertsOverlay : Overlay
+{
+    /// <summary>In the order in which one wins against the others, until the driver chooses another one.</summary>
+    private static readonly (string Id, string Title)[] Kinds =
+    [
+        ("red", "Red flag"), ("penalty", "Penalty or damage flag"), ("hazard", "Stopped or slow car ahead"), ("closing", "Closing in fast"), ("caution", "Caution over the whole track"),
+        ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag"), ("last-lap", "Last lap"), ("fuel", "Little fuel"),
+    ];
+
+    /// <summary>
+    /// Seconds. What stays true for many laps, a penalty for example, is told when it begins and then makes room: it must not
+    /// hide a stopped car. The side blocks flash during the first second, twice.
+    /// </summary>
+    private const double Told = 8, AtLeast = 1, Flashing = 1, FlashesPerSecond = 2;
+    private readonly double[] _began = new double[Kinds.Length];
+    private RaceState? _race;
+    private int _epoch, _shown = -1;
+    private double _since;
+    private bool _greenSoon;
+
+    public override OverlaySpec Spec { get; } = new()
+    {
+        // Little fuel is nothing for rivals who watch the stream.
+        Id = "alerts", Title = "Alerts", Purpose = "One warning at a time, the most important first.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false, Audience = Audience.NotRivals,
+        Options = [new OrderOption("order", "What wins", "Only one is shown at a time. Drag the most important one to the top. Without its tick a warning never comes.", Kinds)],
+    };
+
+    private static int CardHeight(OverlayStyle style) => style.Hero.CapHeight + (8 * style.Unit);
+
+    private static int StripHeight(OverlayStyle style) => style.HeaderHeight + style.Unit;
+
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.DigitsToPixels(41), CardHeight(style) + style.Unit + StripHeight(style));
+
+    public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+    {
+        var race = context.Race;
+        if (!ReferenceEquals(race, _race) || race.Epoch != _epoch)
+        {
+            (_race, _epoch, _shown) = (race, race.Epoch, -1);
+            Array.Fill(_began, double.NaN);
+        }
+        var kind = Choose(race, style.Order("order"));
+        if (kind != _shown) (_shown, _since) = (kind, race.Now);
+        var flash = style.Look.Blinking && race.Now - _since < Flashing && (race.Now - _since) * FlashesPerSecond % 1 >= 0.5;
+        if (kind >= 0) Draw(race, style, list, Kinds[kind].Id, !flash);
+        else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
+    }
+
+    /// <summary>The first one of the driver's list that is true now. One that has just come stays a second, or a flicker of the game would be one of the screen.</summary>
+    private int Choose(RaceState race, IReadOnlyList<string> order)
+    {
+        for (var kind = 0; kind < Kinds.Length; kind++)
+        {
+            if (!IsTrue(race, Kinds[kind].Id)) _began[kind] = double.NaN;
+            else if (double.IsNaN(_began[kind])) _began[kind] = race.Now;
+        }
+        // The end of a yellow is news again.
+        var greenSoon = (race.Frame.Flags & TrackFlags.OneToGreen) != 0;
+        if (greenSoon && !_greenSoon && !double.IsNaN(_began[4])) (_began[4], _shown) = (race.Now, _shown == 4 ? -1 : _shown);
+        _greenSoon = greenSoon;
+        for (var i = 0; i < order.Count; i++)
+        {
+            var kind = Array.FindIndex(Kinds, known => known.Id == order[i]);
+            if (kind == _shown && race.Now - _since < AtLeast) return kind;
+            if (!double.IsNaN(_began[kind]) && (!Fades(order[i]) || race.Now - _began[kind] < Told)) return kind;
+        }
+        return -1;
+    }
+
+    private static bool Fades(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
+
+    private static bool IsTrue(RaceState race, string id)
+    {
+        if (race.Me < 0) return false;
+        var flags = race.Frame.Flags;
+        switch (id)
+        {
+            case "red": return (flags & TrackFlags.Red) != 0;
+            case "penalty": return race.Status[race.Me] is CarStatus.Disqualified or CarStatus.Penalty or CarStatus.MustRepair or CarStatus.CutWarning;
+            case "hazard": return race.Traffic.Hazards.Length > 0;
+            case "closing": return race.Traffic.ClosingFast;
+            case "caution": return (flags & TrackFlags.Caution) != 0;
+            case "yellow": return (flags & TrackFlags.Yellow) != 0;
+            case "debris": return (flags & TrackFlags.Debris) != 0;
+            // At the start iRacing takes a car that is not over the line yet for a lapping one.
+            case "blue": return (flags & TrackFlags.Blue) != 0 && !(race.Session.TimeGone < 30);
+            case "last-lap": return race.Session.IsRace && race.Finish.LastLap;
+            default: return race.Fuel.Available && race.Fuel.LapsLeft < 2 && !(race.Fuel.Margin >= 0) && !race.Pits[race.Me].InLane;
+        }
+    }
+
+    private static void Draw(RaceState race, OverlayStyle style, DisplayList list, string id, bool lit)
+    {
+        var theme = style.Theme;
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[8];
+        var amber = lit ? theme.Caution : theme.Panel;
+        switch (id)
+        {
+            case "red": Card(style, list, theme.FlagRed, Rgba.White, lit ? Rgba.White : theme.FlagRed, "RED FLAG", ""); break;
+            case "penalty":
+                var status = race.Status[race.Me];
+                var word = status switch { CarStatus.Disqualified => "DISQUALIFIED", CarStatus.MustRepair => "REPAIR", CarStatus.CutWarning => "SLOW DOWN", _ => "PENALTY" };
+                Card(style, list, Rgba.Black, Rgba.White, !lit ? Rgba.Black : status == CarStatus.MustRepair ? theme.Meatball : Rgba.White, word, "");
+                list.Stroke(new Box(0, 0, list.Width, CardHeight(style)), Rgba.White, Math.Max(1, style.Unit / 2));
+                break;
+            case "hazard":
+                if (race.Traffic.Hazards is not [var hazard, ..]) break;
+                Card(style, list, theme.Panel, theme.Key, amber, hazard.Hazard switch { HazardKind.StoppedCar => "STOPPED CAR", HazardKind.OffTrackCar => "CAR OFF", HazardKind.PitExit => "PIT EXIT", _ => "SLOW CAR" },
+                    float.IsNaN(hazard.Seconds) ? "" : Format.Line(buffer, $"{Format.Number(number, Math.Max(1, hazard.Seconds))} s"));
+                break;
+            case "closing":
+                // Half seconds: a number that runs down cannot be read, and only its size matters.
+                var gap = MathF.Round(race.Traffic.ClosingGap * 2) / 2;
+                Card(style, list, theme.Panel, theme.Key, amber, "CLOSING FAST", float.IsNaN(gap) ? "" : Format.Line(buffer, $"{Format.Number(number, gap, 1)} s"));
+                break;
+            case "caution":
+                if ((race.Frame.Flags & TrackFlags.OneToGreen) != 0) Card(style, list, theme.FlagGreen, theme.Panel, lit ? theme.Panel : theme.FlagGreen, "GREEN NEXT LAP", "");
+                else Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.Panel : theme.FlagYellow, "CAUTION", "");
+                break;
+            case "yellow": Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.Panel : theme.FlagYellow, "YELLOW", ""); break;
+            case "debris":
+                Card(style, list, theme.FlagYellow, theme.Panel, lit ? theme.FlagRed : theme.FlagYellow, "DEBRIS", "");
+                break;
+            case "blue": Blue(race, style, list, lit); break;
+            case "last-lap": Card(style, list, theme.FlagWhite, theme.Panel, lit ? theme.Panel : theme.FlagWhite, "LAST LAP", ""); break;
+            case "fuel": Card(style, list, theme.Panel, theme.Key, amber, "LOW FUEL", Format.Line(buffer, $"{Format.Number(number, race.Fuel.LapsLeft, 1)} laps")); break;
+        }
+    }
+
+    /// <summary>The word first, a number behind it, and a block at each side: only the blocks ever flash.</summary>
+    private static void Card(OverlayStyle style, DisplayList list, Rgba ground, Rgba ink, Rgba blocks, string word, scoped ReadOnlySpan<char> number)
+    {
+        var card = new Box(0, 0, list.Width, CardHeight(style));
+        list.Fill(card, ground);
+        var (inset, wide) = (2 * style.Unit, 3 * style.Unit);
+        foreach (var x in (ReadOnlySpan<int>)[inset, card.Right - inset - wide]) list.Fill(new Box(x, inset, wide, card.Height - (2 * inset)), blocks);
+        var room = card.Inset((2 * inset) + wide, 0);
+        if (number.IsEmpty)
+        {
+            list.Text(room, word, style.Hero, ink, TextAlign.Center);
+            return;
+        }
+        var apart = 4 * style.Unit;
+        int first = (int)style.Hero.Measure(word) + 1, second = (int)style.Hero.Measure(number) + 1;
+        var left = room.X + Math.Max(0, (room.Width - first - apart - second) / 2);
+        list.Text(new Box(left, 0, first, card.Height), word, style.Hero, ink);
+        list.Text(Box.FromEdges(left + first + apart, 0, room.Right, card.Bottom), number, style.Hero, ink);
+    }
+
+    private static readonly int Stripe = Shapes.Add("M15 0 L24 0 L9 24 L0 24 Z");
+
+    /// <summary>Who comes is behind: a thin strip at the lower edge, blue with a white stripe at both ends as on the real flag.</summary>
+    private static void Blue(RaceState race, OverlayStyle style, DisplayList list, bool lit)
+    {
+        var theme = style.Theme;
+        var strip = Box.FromEdges(0, list.Height - StripHeight(style), list.Width, list.Height);
+        list.Fill(strip, theme.FlagBlue);
+        if (lit)
+            foreach (var x in (ReadOnlySpan<int>)[strip.X + style.Unit, strip.Right - style.Unit - strip.Height]) list.Shape(new Box(x, strip.Y, strip.Height, strip.Height), Stripe, Rgba.White);
+        Span<char> buffer = stackalloc char[24];
+        var who = "";
+        foreach (ref readonly var row in race.Relative.Behind)
+        {
+            if (row.Role != RelativeRole.FasterClass && row.LapsApart <= 0) continue;
+            who = race.Info.Driver(row.Car) is { } driver ? ClassPlates.For(driver, style.Plates, 1).Code : "";
+            break;
+        }
+        list.Text(strip, who.Length > 0 ? Format.Line(buffer, $"BLUE FLAG  {who}") : "BLUE FLAG", style.ValueBold, theme.Panel, TextAlign.Center);
+    }
+}
