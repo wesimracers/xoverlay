@@ -367,7 +367,12 @@ public sealed class ViewsMapTests
     public void Nobody_known_and_everybody_known_both_fit_and_leave_no_garbage(string shape)
     {
         var style = Style(("shape", shape));
-        _stage.AssertNoGarbage(_overlay, (chosen, list) => _overlay.Draw(new TrackView { Outline = Circle, Corners = [] }, _stage.Context, chosen, list), style);
+        Corner[] corners = [new() { Official = 1, Apex = 0.1f }, new() { Official = 2, Apex = 0.5f }];
+        SlipperyStretch[] slippery = [new(0.2f, 0.3f, 0.1f, 5, 0)];
+        TrapPlace[] traps = [new(0.7f, 5, 5, false)];
+        _stage.Context.Pointed = new PointedCar(Other(), double.PositiveInfinity);
+        _stage.AssertNoGarbage(_overlay, (chosen, list) => _overlay.Draw(new TrackView { Outline = Circle, Corners = corners, Slippery = slippery, Traps = traps, Damp = 0b111, StopLoss = 35 }, _stage.Context, chosen, list), style);
+        _stage.AssertNoGarbage(_overlay, style: style);
         Assert.Empty(_stage.Faults(Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape))));
         var empty = new ViewsStage(0) { Context = { Example = false } };
         Assert.NotEmpty(empty.Draw(_overlay, empty.Style(_overlay)).Commands.ToArray());
