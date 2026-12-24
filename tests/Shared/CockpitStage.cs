@@ -114,7 +114,7 @@ internal sealed class CockpitStage
         {
             if (command.Kind != DrawKind.Text) continue;
             var free = command.Box.Width - Fonts.ById(command.Resource).Measure(list.TextOf(command));
-            texts.Add((command.Box.Y / 12, command.Box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), list.TextOf(command).ToString()));
+            texts.Add(((command.Box.Y + (command.Box.Height / 2)) / 12, command.Box.X + (command.Align switch { TextAlign.Right => free, TextAlign.Center => free / 2, _ => 0 }), list.TextOf(command).ToString()));
         }
         return string.Join(" | ", texts.OrderBy(text => text.Line).ThenBy(text => text.Left).Select(text => text.Text));
     }

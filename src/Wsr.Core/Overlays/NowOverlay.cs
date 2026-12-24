@@ -110,8 +110,8 @@ public sealed class NowOverlay : Overlay
                 return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
             case NowKind.StopWindow:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
-                Headline(style, list, line, "ANY LAP", "for the stop", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
-                return "they all cost the same";
+                Headline(style, list, line, "ANY LAP", "", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
+                return "for your stop, they all cost the same";
             default: return "";
         }
     }
