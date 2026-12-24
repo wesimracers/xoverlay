@@ -253,6 +253,7 @@ public sealed class SetupLab : ITestBench
     {
         var print = setup is null ? null : _shelf.Take(sim, setup with { CarPath = car }, null, isFixed: false, run.GameBuild, run.At);
         var book = _book is not null && _place is { } open && (open.Sim, open.Car, open.Track) == (sim, car, track) ? _book : new RunBook(_knowledge, sim, track, car);
+        if (print is not null && book.Runs.All(known => known.At != run.At)) _shelf.AddLaps(sim, car, print.Print, run.Laps.Count);
         book.Take(run with { Print = print?.Print ?? 0 });
         book.Save();
     });
@@ -401,6 +402,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>Why a lap does not count for a comparison, in a few words. Empty when it does.</summary>
     private static string WhyNot(LapRecord lap) => lap.Marks switch
     {
+        var marks when (marks & (LapMarks.Neutralised | LapMarks.First)) != 0 => "yellow or red flag",
         var marks when (marks & LapMarks.Out) != 0 => "out lap",
         var marks when (marks & LapMarks.In) != 0 => "in lap",
         var marks when (marks & LapMarks.FreshTyres) != 0 || lap.TyreLaps == 1 => "first lap on fresh tyres",

@@ -40,6 +40,7 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
 
     /// <summary>Takes in the setup that is on the car now and gives it back as the shelf knows it. Null while the car does not stand on its wheels yet.</summary>
     /// <param name="before">What was on the car before in this session, with all its laps. The same name and other values: the driver has changed it in the garage.</param>
+    /// <param name="now">When it was seen: for one from an old recording that may be long ago.</param>
     public ShelfSetup? Take(Sim sim, SetupSheet sheet, ShelfSetup? before, bool isFixed, string build, DateTimeOffset now)
     {
         if (sheet.Values.Count == 0 || !SetupReader.StandsOnItsWheels(sheet)) return null;
@@ -52,6 +53,7 @@ internal sealed class SetupShelf(IKnowledge knowledge) : ISetupShelf
         if (passed is not null && from == passed.Print) (from, isCopy) = (passed.From, isCopy && passed.IsCopy);
         var fresh = known is null
             ? new ShelfSetup(SetupReader.PrintOf(sheet), sheet.Name, said, from, isCopy, build, now, now, 0, sheet)
+            : now < known.Last ? known with { First = now < known.First ? now : known.First, Told = known.Told == SetupOrigin.Unknown ? said : known.Told }
             : known with { Name = sheet.Name.Length > 0 ? sheet.Name : known.Name, Told = known.Told == SetupOrigin.Unknown ? said : known.Told, Last = now, Build = build, Sheet = sheet };
         Keep(sim, sheet.CarPath, [.. setups.Where(setup => setup != known && setup != passed).Prepend(fresh).OrderByDescending(setup => setup.Last)]);
         return fresh;

@@ -197,6 +197,19 @@ public sealed class SetupLabTests
     }
 
     [Fact]
+    public void Old_recordings_read_later_do_not_push_the_present_aside()
+    {
+        var evening = new SetupEvening(Fixed);
+        evening.Drive(3);
+        var old = SetupStage.Drive(new Random(1), "AB", new Truth()).Select(side => side.Run with { At = side.Run.At.AddDays(-200), GameBuild = "2026.06.09.01" }).ToList();
+        foreach (var run in old.Concat(old)) evening.Lab.Learn(Sim.IRacing, "demogt3", "stage", run, run.Setup == "a#1" ? Fixed with { Name = "an old name", UpdateCount = 7 } : Other);
+        var runs = new RunBook(evening.Knowledge, Sim.IRacing, "stage", "demogt3").Runs;
+        Assert.Equal(["a#1", "b#1", "fixed#1"], runs.Select(run => run.Setup));
+        Assert.Equal([("fixed", "2026.12.16.02", 6), ("race_v3", "2026.06.09.01", 3)], evening.View.Setups.Select(entry => (entry.Setup.Name, entry.Setup.Build, entry.LapsHere)));
+        Assert.Equal(5, evening.View.Setups[1].Setup.Laps);                // read twice, counted once
+    }
+
+    [Fact]
     public void What_was_erased_does_not_come_back_and_new_things_are_kept_again_in_the_next_session()
     {
         var evening = new SetupEvening(Fixed);

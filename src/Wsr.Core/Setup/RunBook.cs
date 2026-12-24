@@ -28,7 +28,7 @@ internal sealed class RunBook
     /// <summary>Adds a run, or puts it in the place of the same one that has gone on since.</summary>
     public void Take(TestRun run)
     {
-        List<TestRun> runs = [.. Runs.Where(known => known.At != run.At), run];
+        List<TestRun> runs = [.. Runs.Where(known => known.At != run.At).Append(run).OrderBy(known => known.At)];
         while (runs.Count > MostRuns || (runs.Count > 1 && runs.Sum(known => known.Laps.Count) > MostLaps)) runs.RemoveAt(0);
         for (var i = 0; i < runs.Count - 1 && runs.Sum(known => known.Passes.Count) > MostPasses; i++) runs[i] = runs[i] with { Passes = [] };
         Runs = runs;
