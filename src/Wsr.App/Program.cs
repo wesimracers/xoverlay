@@ -47,6 +47,7 @@ internal static class Program
             ["--sound", var folder] => SoundCheck.Run(folder),
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
+            ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
     }

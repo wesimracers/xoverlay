@@ -15,6 +15,7 @@ return args switch
     ["sound", var folder, .. var more] => SoundSheet.Run(folder, Option(more, "voice", "")),
     ["stream", var output, .. var more] => StreamSheet.Run(output, float.Parse(Option(more, "scale", "1")), Option(more, "click", "")),
     ["web", .. var more] => WebLab.Run(int.Parse(Option(more, "port", "8765")), OverlaySheet.Script(Option(more, "scene", "busy")), Option(more, "start", "drive")),
+    ["manuals", var folder, .. var more] => ManualReport.Run(folder, Option(more, "texts", "")),
     _ => Usage(),
 };
 
@@ -34,5 +35,6 @@ static int Usage()
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
     Console.WriteLine("wsr-lab stream <output.png> [scale=1] [click=x,y]");
     Console.WriteLine("wsr-lab web [port=8765] [scene=busy|dry|drying|lmu] [start=drive|garage|stand|close]");
+    Console.WriteLine("wsr-lab manuals <folder with PDFs> [texts=<folder for their text>]");
     return 2;
 }
