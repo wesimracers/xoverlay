@@ -6,6 +6,7 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Wsr.Core/Wsr.Core.csproj" />
+    <ProjectReference Include="../../tools/Wsr.Sign/Wsr.Sign.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/*.cs" LinkBase="Shared" />

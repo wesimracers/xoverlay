@@ -1,0 +1,230 @@
+# Sentences and the numbers in them. language | sentence | value and kind of each number, in order; empty = none. "any" = no unit was said.
+en | Gap ahead, two point three. | 2.3 Seconds
+en | He is four tenths quicker. | 0.4 Seconds
+en | Box in three laps. | 3 Laps
+en | You lost half a second in turn five. | 0.5 Seconds, 5 Corner
+en | Last lap one thirty-two four. | 92.4 LapTime
+en | Last lap was a one thirty two point four. | 92.4 LapTime
+en | One oh five flat. | 65 LapTime
+en | Your best is 1:32.4. | 92.4 LapTime
+en | One minute thirty-two point four. | 92.4 LapTime
+en | One minute five. | 65 LapTime
+en | You're P4, eleven seconds back. | 4 Place, 11 Seconds
+en | P four now. | 4 Place
+en | You're running fourth. | 4 Place
+en | Fuel for six and a half laps. | 6.5 Laps
+en | Fuel for a lap and a half. | 1.5 Laps
+en | Half a lap short. | 0.5 Laps
+en | Two and a half tenths a lap. | 0.25 Seconds
+en | About two laps short. | 2 Laps
+en | Car sixty-three pitted. | 63 Name
+en | Car six three pitted. | 63 Name
+en | Car double-oh seven is ahead. | 007 Name
+en | Forty-one point eight litres. | 41.8 Litres
+en | Fill thirty-eight litres, twenty laps to go. | 38 Litres, 20 Laps
+en | Rear left is at ninety-six degrees. | 96 Celsius
+en | Seventy-two percent tread. | 72 Percent
+en | One hundred and five percent. | 105 Percent
+en | One hour twenty to go. | 80 Minutes
+en | Twenty minutes left. | 20 Minutes
+en | Lap 41, two stops to go. | 41 LapNumber, 2 Stops
+en | You have three points left before a penalty. | 3 Points
+en | Pit on lap twelve or thirteen. | 12 LapNumber, 13 LapNumber
+en | One second and three tenths. | 1.3 Seconds
+en | Zero point four. | 0.4 any
+en | Point four behind. | 0.4 any
+en | Forty-five thousandths. | 0.045 Seconds
+en | He's twelve point oh five back. | 12.05 any
+en | Brake ten metres later. | 10 Metres
+en | Second gear in turn 1. | 2 Gear, 1 Corner
+en | You're second. |
+en | You're in second. | 2 Place
+en | Between ten and twelve laps. | 10 Laps, 12 Laps
+en | One lap left. | 1 Laps
+en | That's a good one, keep it up. |
+en | No one behind, take a breath. |
+en | Save fuel in the first corner. | 1 Corner
+en | Under a second behind. | 1 Seconds
+en | Over thirty seconds clear. | 30 Seconds
+en | Two hundred and forty kilometers per hour. | 240 Speed
+en | Mercedes gained two places. | 2 Places
+en | Three quarters of a lap short. | 0.75 Laps
+pt-BR | Diferença, um e oito. | 1.8 Seconds
+pt-BR | Diferença, um e oito. | 68 LapTime
+pt-BR | Diferença, dois e três. | 2.3 Seconds
+pt-BR | Dois vírgula três atrás. | 2.3 any
+pt-BR | Quatro décimos mais rápido. | 0.4 Seconds
+pt-BR | Três décimos por volta. | 0.3 Seconds
+pt-BR | Última volta, um trinta e dois quatro. | 92.4 LapTime
+pt-BR | Última volta, um e trinta e dois e quatro. | 92.4 LapTime
+pt-BR | Um minuto trinta e dois segundos e quatro décimos. | 92.4 LapTime
+pt-BR | Um minuto e trinta e dois vírgula quatro. | 92.4 LapTime
+pt-BR | Trinta e dois quatro. | 32.4 any
+pt-BR | Um zero cinco cravado. | 65 LapTime
+pt-BR | Combustível para seis voltas e meia. | 6.5 Laps
+pt-BR | Combustível para duas e meia voltas. | 2.5 Laps
+pt-BR | Falta meia volta de combustível. | 0.5 Laps
+pt-BR | Falta uma volta e meia. | 1.5 Laps
+pt-BR | Você perdeu meio segundo na curva cinco. | 0.5 Seconds, 5 Corner
+pt-BR | Segundo e meio atrás. | 1.5 Seconds
+pt-BR | Um segundo e meio. | 1.5 Seconds
+pt-BR | Um segundo e oito. | 1.8 Seconds
+pt-BR | Dois segundos e três décimos. | 2.3 Seconds
+pt-BR | Carro meia três parou. | 63 Name
+pt-BR | Carro sessenta e três parou. | 63 Name
+pt-BR | Carro um meia zero parou. | 160 Name
+pt-BR | Carro zero zero sete na frente. | 007 Name
+pt-BR | Você é P quatro. | 4 Place
+pt-BR | Você está em quarto. | 4 Place
+pt-BR | Você está em segundo. | 2 Place
+pt-BR | Box em três voltas. | 3 Laps
+pt-BR | Vinte e uma voltas para o fim. | 21 Laps
+pt-BR | Cento e vinte e dois litros. | 122 Litres
+pt-BR | Quarenta e um vírgula oito litros. | 41.8 Litres
+pt-BR | Setenta e dois por cento de borracha. | 72 Percent
+pt-BR | Uma hora e vinte para o fim. | 80 Minutes
+pt-BR | Uma hora e meia de corrida. | 90 Minutes
+pt-BR | Dezesseis segundos. | 16 Seconds
+pt-BR | Tem um carro atrás. |
+pt-BR | Calma, um pouco mais de freio. |
+pt-BR | Uma volta para o fim. | 1 Laps
+pt-BR | Quarenta e cinco milésimos. | 0.045 Seconds
+pt-BR | Meia dúzia de voltas. | 6 any
+pt-BR | Menos de um segundo atrás. | 1 Seconds
+pt-BR | Primeira marcha na curva um. | 1 Gear, 1 Corner
+pt-BR | Volta doze, duas paradas. | 12 LapNumber, 2 Stops
+pt-BR | Entre dez e doze voltas. | 10 Laps, 12 Laps
+pt-BR | Você é o carro mais rápido da pista. |
+pt-PT | Diferença, dois vírgula três. | 2.3 Seconds
+pt-PT | Dezasseis segundos. | 16 Seconds
+pt-PT | Faltam dezassete voltas. | 17 Laps
+pt-PT | Mais dezanove décimos. | 1.9 Seconds
+pt-PT | Combustível para catorze voltas. | 14 Laps
+pt-PT | Uma paragem, volta vinte e dois. | 1 Stops, 22 LapNumber
+pt-PT | Estás em quarto. | 4 Place
+pt-PT | Duzentos e quarenta quilómetros por hora. | 240 Speed
+pt-PT | Última volta, um trinta e dois quatro. | 92.4 LapTime
+pt-PT | Terceira mudança na curva seis. | 3 Gear, 6 Corner
+es-ES | Diferencia, uno ocho. | 1.8 Seconds
+es-ES | Diferencia, dos tres. | 2.3 Seconds
+es-ES | Dos coma tres por detrás. | 2.3 any
+es-ES | Dos punto tres. | 2.3 any
+es-ES | Uno con cinco. | 1.5 any
+es-ES | Cuatro décimas más rápido. | 0.4 Seconds
+es-ES | Última vuelta, uno treinta y dos cuatro. | 92.4 LapTime
+es-ES | Un minuto treinta y dos coma cuatro. | 92.4 LapTime
+es-ES | Un minuto treinta y dos segundos y cuatro décimas. | 92.4 LapTime
+es-ES | Uno cero cinco clavado. | 65 LapTime
+es-ES | Combustible para seis vueltas y media. | 6.5 Laps
+es-ES | Falta vuelta y media. | 1.5 Laps
+es-ES | Falta media vuelta. | 0.5 Laps
+es-ES | Perdiste medio segundo en la curva cinco. | 0.5 Seconds, 5 Corner
+es-ES | Segundo y medio por detrás. | 1.5 Seconds
+es-ES | Dos segundos y tres décimas. | 2.3 Seconds
+es-ES | Una décima y media por vuelta. | 0.15 Seconds
+es-ES | Coche sesenta y tres en boxes. | 63 Name
+es-ES | Coche cero cero siete delante. | 007 Name
+es-ES | Vas P cuatro. | 4 Place
+es-ES | Vas en cuarto lugar. | 4 Place
+es-ES | Veintiuna vueltas. | 21 Laps
+es-ES | Veintidós litros. | 22 Litres
+es-ES | Ciento veintidós litros. | 122 Litres
+es-ES | Cuarenta y uno coma ocho litros. | 41.8 Litres
+es-ES | Setenta y dos por ciento. | 72 Percent
+es-ES | Una hora veinte para el final. | 80 Minutes
+es-ES | Una hora y media. | 90 Minutes
+es-ES | Tienes un coche detrás. |
+es-ES | Una vuelta para el final. | 1 Laps
+es-ES | Cuarenta y cinco milésimas. | 0.045 Seconds
+es-ES | Vuelta doce con dos paradas. | 12 LapNumber, 2 Stops
+es-ES | Entre diez y doce vueltas. | 10 Laps, 12 Laps
+es-ES | Menos de un segundo. | 1 Seconds
+es-ES | Segunda marcha en la curva uno. | 2 Gear, 1 Corner
+es-ES | Once segundos. | 11 Seconds
+en | Copy that, box box, fresh slicks are ready. |
+en | Rain is coming, nobody has stopped yet. |
+en | The one ahead is saving fuel. |
+en | Lift a touch earlier into the bus stop. |
+en | You are quicker than him everywhere but the esses. |
+en | Give me a second, checking. |
+en | Not reported in this game. |
+en | First things first, clean exit. |
+en | He won the start and never looked back. |
+en | Keep to the left, car stopped on the right. |
+en | For now stay out. |
+en | Watch the second half of the lap. |
+pt-BR | Entendido, pode entrar no box. |
+pt-BR | Está chovendo, ninguém parou ainda. |
+pt-BR | O da frente está poupando combustível. |
+pt-BR | Você está mais rápido que ele, menos nos esses. |
+pt-BR | Só um segundo, estou verificando. |
+pt-BR | O jogo não informa isso. |
+pt-BR | Fica na pista por enquanto. |
+pt-BR | Um carro parado à direita, cuidado. |
+pt-BR | Na segunda metade da volta você perde tempo. |
+pt-BR | É melhor esperar mais um pouco. |
+pt-PT | Mantém-te em pista, sem pressa. |
+pt-PT | O de trás está a poupar. |
+pt-PT | Um dos teus pneus está quente. |
+pt-PT | Não sei, o jogo não diz. |
+es-ES | Entendido, entra en boxes. |
+es-ES | Está lloviendo, nadie ha parado todavía. |
+es-ES | El de delante está ahorrando combustible. |
+es-ES | Un momento, lo compruebo. |
+es-ES | El juego no lo informa. |
+es-ES | Sigue en pista de momento. |
+es-ES | Uno de tus neumáticos está caliente. |
+es-ES | Coche parado a la derecha, cuidado con él. |
+es-ES | En la segunda mitad de la vuelta pierdes tiempo. |
+es-ES | Con calma, tú marcas el ritmo. |
+en | You're three tenths a lap quicker. | 0.3 SecondsPerLap
+en | Two and a half tenths a lap. | 0.25 SecondsPerLap
+en | You burn two point seven one litres a lap. | 2.71 LitresPerLap
+en | One minute and three tenths. | 60.3 LapTime
+en | Two minutes flat. | 120 LapTime
+en | He did a low one forty-three. | 103.25 LapTime
+en | He is doing one forty-threes. | 103 LapTime
+en | A couple of laps. | 2 Laps
+en | About eleven laps, maybe twelve. | 11 Laps, 12 any
+en | Two or three tenths. | 0.2 Seconds, 0.3 Seconds
+en | A GT3 and an LMP2 behind, 3.4s. | 3.4 Seconds
+en | That's a second stop for him. |
+en | You're P12. | 12 Place
+en | T5 costs you 0.3s. | 5 Corner, 0.3 Seconds
+en | Gap 1.8s, 0.2 s/lap. | 1.8 Seconds, 0.2 SecondsPerLap
+en | 10-12 laps. | 10 Laps, 12 Laps
+en | It's -3 degrees. | -3 Celsius
+en | A third of the tank. | 33.3333333333 Percent
+en | Eighty miles an hour. | 80 Speed
+en | Eleven gallons. | 11 Litres
+en | 1:43.217 is your best. | 103.217 LapTime
+en | Two laps or so. | 2 Laps
+en | One hundred and one litres. | 101 Litres
+pt-BR | Três décimos por volta mais rápido. | 0.3 SecondsPerLap
+pt-BR | Por volta de dez litros. | 10 Litres
+pt-BR | Umas onze voltas. | 11 Laps
+pt-BR | Um quarenta e três cravado. | 103 LapTime
+pt-BR | Um minuto e três décimos. | 60.3 LapTime
+pt-BR | Dois ou três décimos. | 0.2 Seconds, 0.3 Seconds
+pt-BR | Trinta e dois alto. | 32.75 any
+pt-BR | Um quarto de volta. | 0.25 Laps
+pt-BR | Um GT3 atrás, 3,4s. | 3.4 Seconds
+pt-BR | Mais ou menos duas voltas. | 2 Laps
+pt-BR | Você é primeiro. | 1 Place
+pt-BR | Em primeiro, faltam duas voltas. | 1 Place, 2 Laps
+pt-BR | Dois vírgula setenta e um litros por volta. | 2.71 LitresPerLap
+pt-PT | Terceira velocidade na curva sete. | 3 Gear, 7 Corner
+pt-PT | Um trinta e dois zero. | 92 LapTime
+pt-PT | Duas paragens. | 2 Stops
+es-ES | Uno punto ocho. | 1.8 any
+es-ES | Tres décimas por vuelta. | 0.3 SecondsPerLap
+es-ES | Unas once vueltas. | 11 Laps
+es-ES | Uno cuarenta y tres clavado. | 103 LapTime
+es-ES | Un minuto y tres décimas. | 60.3 LapTime
+es-ES | Dos o tres décimas. | 0.2 Seconds, 0.3 Seconds
+es-ES | Un GT3 detrás, a 3,4s. | 3.4 Seconds
+es-ES | Vas primero. | 1 Place
+es-ES | Un tercio del tanque. | 33.3333333333 Percent
+es-ES | Dos coma setenta y uno litros por vuelta. | 2.71 LitresPerLap
+es-ES | Uno veinte coma uno. | 80.1 LapTime
+es-ES | Al menos tres vueltas. | 3 Laps
