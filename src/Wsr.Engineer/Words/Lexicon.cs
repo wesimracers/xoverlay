@@ -29,7 +29,7 @@ internal sealed class Lexicon
         {
             var equals = char.IsWhiteSpace(line[0]) ? -1 : line.IndexOf('=', StringComparison.Ordinal);
             if (equals > 0) name = line[..equals].Trim();
-            var items = line[(equals + 1)..].Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var items = line[(equals + 1)..].Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).SelectMany(Each).ToArray();
             _lists[name] = _lists.TryGetValue(name, out var known) ? [.. known, .. items] : items;
         }
         Same = Pairs("same");
@@ -40,6 +40,8 @@ internal sealed class Lexicon
         Subjects = new PatternSet<Subject>(Named<Subject>());
         Claims = new PatternSet<Claim>(Named<Claim>());
 
+        // "<gaps> * down" is one item for each word of the list "gaps".
+        IEnumerable<string> Each(string item) => item.IndexOf('<', StringComparison.Ordinal) is >= 0 and var open && item.IndexOf('>', open) is var close ? _lists[item[(open + 1)..close]].Select(word => item[..open] + word + item[(close + 1)..]) : [item];
         static HashSet<string> WordsOf(IEnumerable<KeyValuePair<string, string[]>> lists) => [.. lists.SelectMany(list => list.Value).SelectMany(item => item.Split(' ', '=', '/')).Select(word => word.TrimEnd('~')).Where(word => word.Length > 1)];
         FrozenDictionary<string, string> Pairs(string list) => this[list].Select(item => item.Split('=')).ToFrozenDictionary(pair => pair[0], pair => pair[1]);
         IEnumerable<(T, string)> Named<T>() where T : struct, Enum => _lists.Where(list => Enum.TryParse<T>(list.Key.Replace("-", "", StringComparison.Ordinal), ignoreCase: true, out _))

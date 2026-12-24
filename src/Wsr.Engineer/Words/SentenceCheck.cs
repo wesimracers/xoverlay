@@ -149,6 +149,7 @@ public sealed partial class SentenceCheck
         // Only tyres "last" when nobody speaks of fuel, and only a stop brings you back out.
         if (own.HasFlag(Subject.GoodFor) && ((own | before) & (Subject.Fuel | Subject.Energy)) == 0) own |= Subject.Tyres;
         if (own.HasFlag(Subject.AfterStop)) own |= Subject.Stop;
+        if (own.HasFlag(Subject.Save) && ((own | before) & (Subject.Energy | Subject.Tyres)) == 0) own |= Subject.Fuel;
         before &= ~Meaning.Edge;
         // "... and the race has nineteen left": no longer the fuel.
         if (own.HasFlag(Subject.ToGo) && (own & (Meaning.Topic | Subject.Short | Subject.Left)) == 0 && clause.Exists(item => IsKind(item, FactKind.Laps))) before &= ~Meaning.Topic;
@@ -157,8 +158,12 @@ public sealed partial class SentenceCheck
         // A new car or a new topic starts afresh: "car behind is faster, but fuel is fine: eleven laps".
         if (cars != 0 || ((own & Meaning.Topic) != 0 && (before & own & Meaning.Topic) == 0)) before &= Meaning.WhichLap | Subject.AfterStop;
         foreach (var group in Meaning.Groups) if ((own & group) != 0) before &= ~group;
-        return new View(own, before | own, ownCars, Find(clause, "me") is not null, Find(clause, "if") is not null, Find(clause, "not") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster));
+        return new View(own, before | own, ownCars, Find(clause, "me") is not null, IsCondition(clause), Find(clause, "not") is not null, PerLap: clause.Count == 1 && before.HasFlag(Subject.Faster));
     }
+
+    /// <summary>"Se ele parar" is one, "e se afasta do de trás" is not.</summary>
+    private bool IsCondition(List<Item> clause) => Find(clause, "if") is var (from, to)
+        && !(clause[from].Word == "se" && Longest(clause, _lexicon.Claims, null).Exists(claim => claim.From == to && (claim.Meaning & Meaning.Opposites[0]) != 0));
 
     /// <summary>The cars a clause names, or the side it speaks of. "Moreau" may be both the next car for position and on the road: the side decides.</summary>
     private Subject CarsOf(List<Item> clause, Subject own)
@@ -268,7 +273,8 @@ public sealed partial class SentenceCheck
     }
 
     /// <summary>"Uma volta" and "a lap" are one lap when the words around count.</summary>
-    private static bool Counts(FoundNumber number, View view) => !view.Not && (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : Meaning.Counting)) != 0;
+    private static bool Counts(FoundNumber number, View view) =>
+        !view.Not && (view.About & (number.Can(FactKind.Places) ? Subject.Gained | Subject.Lost : number.Can(FactKind.Points) ? Meaning.Counting | Subject.Incidents : Meaning.Counting)) != 0;
 
     /// <summary>Two stops are not two cars.</summary>
     private static bool CountsSame(FoundNumber number, FactEntry entry) => number.Counts == Counted.Something || entry.Fact.Kind != FactKind.Count || Meaning.CountedBy(entry.Fact.Path) == number.Counts;
@@ -289,7 +295,7 @@ public sealed partial class SentenceCheck
     {
         if (entry.Subject.HasFlag(Subject.Unknown)) return false;
         if (IsOthers(entry, view)) return true;
-        return Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save) || Clash(Meaning.Wheel) || (entry.Fact.Kind == FactKind.LapTime && Clash(Meaning.WhichLap))
+        return (entry.Fact.Kind is not (FactKind.Points or FactKind.Count) && Clash(Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Save)) || Clash(Meaning.Wheel) || (entry.Fact.Kind == FactKind.LapTime && Clash(Meaning.WhichLap))
             || (entry.Fact.Kind == FactKind.Place && Clash(Subject.Overall | Subject.Net)) || (entry.Fact.Kind == FactKind.Places && Clash(Subject.Gained | Subject.Lost)) || (entry.Fact.Kind == FactKind.Celsius && Clash(Subject.Air | Subject.Track));
 
         bool Clash(Subject group) => (view.Own & group) != 0 && (view.Own & group & entry.Subject) == 0 && (entry.Subject & (group | Meaning.Topic)) != 0;
@@ -335,7 +341,7 @@ public sealed partial class SentenceCheck
         var kind = entry.Fact.Kind;
         if (IsOthers(entry, view)) return true;
         // "You did a forty-three five" is not the car behind's lap, even when the clause before was about him.
-        if (entry.Cars != 0 && view.Me && view.OwnCars == 0 && kind is FactKind.LapTime or FactKind.Place or FactKind.Laps) return true;
+        if (entry.Cars != 0 && view.Me && view.OwnCars == 0 && kind is FactKind.LapTime or FactKind.Place or FactKind.Laps or FactKind.Count) return true;
         view = view with { About = Plain(view.About, entry) };
         return Clash(Meaning.Topic, false) || Clash(Meaning.Side, false) || Clash(Meaning.Rate, false)
             || (kind == FactKind.LapNumber && Clash(Meaning.Edge, true))
@@ -364,8 +370,8 @@ public sealed partial class SentenceCheck
         // Of tyres, "left" and "more" are the laps they are good for, or the tread.
         if (entry.Subject.HasFlag(Subject.Tyres) && entry.Fact.Kind != FactKind.Laps) about &= ~Meaning.Amount;
         else if (entry.Subject.HasFlag(Subject.Tyres) && (about & (Subject.Left | Subject.ToGo)) != 0) about = (about & ~Meaning.Amount) | Subject.GoodFor;
-        // "Two stops to go" are two stops left; laps to go are those of the race.
-        if (entry.Fact.Kind is FactKind.Count or FactKind.Points && about.HasFlag(Subject.ToGo)) about = (about & ~Subject.ToGo) | Subject.Left;
+        // "Two stops to go" are two stops left, "te faltan cuatro puntos" are left too; laps to go are those of the race.
+        if (entry.Fact.Kind is FactKind.Count or FactKind.Points && (about & (Subject.ToGo | Subject.Short)) != 0) about = (about & ~(Subject.ToGo | Subject.Short)) | Subject.Left;
         if (entry.Fact.Kind is FactKind.Litres) about &= ~Subject.ToGo;
         if (entry.Fact.Kind is FactKind.Laps) about &= ~(Subject.Use | Subject.Add | Subject.Tank);
         // What is "left" is the race, as long as nobody speaks of fuel; fuel is "good for" the laps that are left in it.
@@ -402,9 +408,11 @@ public sealed partial class SentenceCheck
             if (unit != FactKind.SecondsPerLap && !view.PerLap) return Meaning.Rate;
             if ((have & Meaning.Rate) == 0) have |= Meaning.Rate;
         }
-        if ((need & (Subject.Fuel | Subject.Energy | Subject.Tyres)) != 0 || have.HasFlag(Subject.ToGo)) need &= ~Subject.Left;
+        // "Box this lap, thirty litres" is what goes in, not what is left.
+        var filling = have.HasFlag(Subject.Stop) && entry.Fact.Kind == FactKind.Litres && _facts.Entries.Exists(other => other.Subject.HasFlag(Subject.Add));
+        if (((need & (Subject.Fuel | Subject.Energy | Subject.Tyres)) != 0 && !filling) || have.HasFlag(Subject.ToGo)) need &= ~Subject.Left;
         if (unit is FactKind.Litres or FactKind.LitresPerLap) need &= ~Subject.Fuel;
-        if (unit is FactKind.LitresPerLap or FactKind.Litres && entry.Fact.Kind == FactKind.LitresPerLap) need &= ~Subject.Use;
+        if (unit == FactKind.LitresPerLap) need &= ~Subject.Use;
         if (unit == FactKind.Points) need &= ~Subject.Incidents;
         if (have.HasFlag(Subject.Stop) && unit == FactKind.Litres) need &= ~Subject.Add;
         if (view.Me && entry.Cars == 0 && need.HasFlag(Subject.Change)) need &= ~Subject.Pace;

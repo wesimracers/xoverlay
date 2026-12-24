@@ -21,60 +21,113 @@ public sealed class CheckTests
         Assert.Empty(wrong);
     }
 
-    /// <summary>
-    /// 775 answers in the words an AI finds, with right and wrong values. The prototype let 7 of 100 numbers through that belonged to
-    /// something else; its own ten sentences are among these.
-    /// </summary>
+    /// <summary>The words that say the opposite of what a sentence relies on.</summary>
+    private static readonly Dictionary<string, string> Opposites = new()
+    {
+        ["closing"] = "growing", ["growing"] = "closing", ["me"] = "him", ["him"] = "me", ["drying"] = "wetter", ["dry"] = "very wet", ["no"] = "yes", ["box"] = "stay_out", ["stay_out"] = "box",
+    };
+
+    /// <summary>An answer in the words an AI finds, with the facts it speaks of.</summary>
+    private sealed record Answer(Language Language, string Question, string Written, FactSheet Sheet, IReadOnlyDictionary<string, string> Needs, int Seed)
+    {
+        public List<Fact> Facts { get; } = [.. SampleFacts.Paths(Written).Distinct().Select(path => Sheet.Facts.First(fact => fact.Path == path))];
+
+        public bool Passes(string text, FactSheet? sheet = null) => new SentenceCheck(Language, sheet ?? Sheet, Question).Check(text).Ok;
+
+        /// <summary>With the numbers in words, one of them changed.</summary>
+        public string Spoken(Fact? changed = null, float value = 0)
+        {
+            var text = Written;
+            foreach (var fact in Facts) text = text.Replace($"{{{fact.Path}}}", Speaker.For(Language).Say(changed?.Path == fact.Path ? fact with { Value = value } : fact));
+            return text;
+        }
+    }
+
+    /// <summary>All of a language, on another race picture each.</summary>
+    private static IEnumerable<Answer> Answers(Language language)
+    {
+        var phrases = new Phrases(language, Character.CalmPro, new SpeakingTime(language));
+        var seeds = new Random(5);
+        foreach (var line in Picture.Lines("sentences.txt").Where(line => line[0] == language.Code()))
+        {
+            var needs = line[2].Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(need => need.Split('=')[0], need => need.Split('=')[1]);
+            var seed = seeds.Next();
+            var sheet = Picture.Random(new Random(seed), needs);
+            yield return new Answer(language, line[1], phrases.Agree(line[3], sheet), sheet, needs, seed);
+        }
+    }
+
     [Theory]
     [InlineData(Language.English)]
     [InlineData(Language.Brazil)]
     [InlineData(Language.Portugal)]
     [InlineData(Language.Spain)]
     [InlineData(Language.LatinAmerica)]
-    public void Wrong_numbers_are_caught_and_right_ones_pass(Language language)
+    public void True_answers_pass(Language language)
+    {
+        var answers = Answers(language).ToList();
+        Assert.True(answers.Count > 150);
+        Assert.Empty(answers.Where(answer => !answer.Passes(answer.Written)).Select(answer => answer.Written));
+        Assert.InRange(answers.Count(answer => !answer.Passes(answer.Spoken())), 0, answers.Count / 50);
+    }
+
+    /// <summary>The prototype let 7 of 100 numbers through that belonged to something else, in far simpler sentences.</summary>
+    [Theory]
+    [InlineData(Language.English)]
+    [InlineData(Language.Brazil)]
+    [InlineData(Language.Portugal)]
+    [InlineData(Language.Spain)]
+    [InlineData(Language.LatinAmerica)]
+    public void Wrong_numbers_are_caught(Language language)
     {
         var random = new Random(5);
         var speaker = Speaker.For(language);
-        var phrases = new Phrases(language, Character.CalmPro, new SpeakingTime(language));
-        var (sentences, others, near, slotRefused, wordsRefused, otherPassed, nearPassed) = (0, 0, 0, 0, 0, 0, 0);
-        foreach (var line in Picture.Lines("sentences.txt").Where(line => line[0] == language.Code()))
+        var (others, near, otherPassed, nearPassed) = (0, 0, 0, 0);
+        foreach (var answer in Answers(language))
         {
-            var needs = line[2].Split(' ', StringSplitOptions.RemoveEmptyEntries).ToDictionary(need => need.Split('=')[0], need => need.Split('=')[1]);
-            var sheet = Picture.Random(random, needs);
-            var written = phrases.Agree(line[3], sheet);
-            var facts = SampleFacts.Paths(written).Distinct().Select(path => sheet.Facts.First(fact => fact.Path == path)).ToList();
-            sentences++;
-            if (!Passes(written)) slotRefused++;
-            if (!Passes(With(null, 0))) wordsRefused++;
-            var numbers = facts.Where(fact => !float.IsNaN(fact.Value)).ToList();
+            var numbers = answer.Facts.Where(fact => !float.IsNaN(fact.Value)).ToList();
             if (numbers.Count == 0) continue;
             // One value of the sentence becomes that of another fact, then it is a little off.
             var one = numbers[random.Next(numbers.Count)];
-            var strangers = sheet.Facts.Where(fact => fact.Kind == one.Kind && fact.Path != one.Path && fact.Value > 0.35f && !SoundsLike(one, fact.Value)).ToList();
+            var strangers = answer.Sheet.Facts.Where(fact => fact.Kind == one.Kind && fact.Path != one.Path && fact.Value > 0.35f && !SoundsLike(one, fact.Value)).ToList();
             if (strangers.Count > 0)
             {
                 others++;
-                if (Passes(With(one, strangers[random.Next(strangers.Count)].Value))) otherPassed++;
+                if (answer.Passes(answer.Spoken(one, strangers[random.Next(strangers.Count)].Value))) otherPassed++;
             }
-            var off = one.Value + (one.Kind is FactKind.LapTime or FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LitresPerLap && one.Value is < 10 or > 80 ? 0.3f : one.Kind is FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Places ? 1 : MathF.Ceiling(3 + (one.Value * 0.13f)));
+            // "Four seconds" for 3.7 is only rounded, "four point four" is wrong.
+            var off = one.Value + (one.Kind is FactKind.LapTime or FactKind.Seconds or FactKind.SecondsPerLap or FactKind.LitresPerLap && one.Value is < 10 or > 80 ? MathF.Round(one.Value + 0.3f, 1) % 1 == 0 ? 0.7f : 0.3f
+                : one.Kind is FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Places ? 1 : MathF.Ceiling(3 + (one.Value * 0.13f)));
             if (SoundsLike(one, off)) continue;
             near++;
-            if (Passes(With(one, off))) nearPassed++;
-
-            bool Passes(string text) => new SentenceCheck(language, sheet, line[1]).Check(text).Ok;
-            bool SoundsLike(in Fact fact, float value) => speaker.Say(fact with { Value = value }) == speaker.Say(fact);
-            string With(Fact? changed, float value)
-            {
-                var text = written;
-                foreach (var fact in facts) text = text.Replace($"{{{fact.Path}}}", speaker.Say(changed?.Path == fact.Path ? fact with { Value = value } : fact));
-                return text;
-            }
+            if (answer.Passes(answer.Spoken(one, off))) nearPassed++;
         }
-        Assert.True(sentences > 50);
-        Assert.Equal(0, slotRefused);
-        Assert.InRange(wordsRefused, 0, sentences / 50);
         Assert.InRange(otherPassed, 0, others / 25);
         Assert.InRange(nearPassed, 0, near / 25);
+
+        bool SoundsLike(in Fact fact, float value) => speaker.Say(fact with { Value = value }) == speaker.Say(fact);
+    }
+
+    /// <summary>"Closing" while the gap grows, "box" when the call is to stay out.</summary>
+    [Theory]
+    [InlineData(Language.English)]
+    [InlineData(Language.Brazil)]
+    [InlineData(Language.Portugal)]
+    [InlineData(Language.Spain)]
+    [InlineData(Language.LatinAmerica)]
+    public void Wrong_directions_are_caught(Language language)
+    {
+        var passed = new List<string>();
+        var turned = 0;
+        foreach (var answer in Answers(language))
+        {
+            var other = answer.Needs.ToDictionary(need => need.Key, need => Opposites.GetValueOrDefault(need.Value, need.Value));
+            if (answer.Needs.All(need => other[need.Key] == need.Value)) continue;
+            turned++;
+            if (answer.Passes(answer.Written, Picture.Random(new Random(answer.Seed), other))) passed.Add(answer.Written);
+        }
+        Assert.True(turned > 50);
+        Assert.InRange(passed.Count, 0, turned / 25);
     }
 
     [Fact]

@@ -166,3 +166,15 @@ es-ES | yes | Moreau hizo 1:35,4, tú hiciste 1:35,1.
 es-ES | no | Moreau hizo 1:35,1, tú hiciste 1:35,4.
 es-ES | yes | Vas más rápido que él, dos décimas por vuelta. | ¿Cómo va el de delante?
 es-ES | no | Va más rápido que tú. | ¿Cómo va el de delante?
+en | yes | Moreau is three point eight ahead. Open up the corner on entry.
+en | yes | Moreau is three point eight ahead. Hold the brake a little longer.
+pt-BR | yes | O Moreau está a três vírgula oito. Aumenta o ritmo.
+pt-BR | yes | Abre a curva na entrada, o Moreau freia cedo.
+pt-BR | no | O Moreau está aumentando a diferença.
+pt-BR | no | Você se afasta do da frente e se aproxima do de trás.
+pt-BR | yes | Você se aproxima do da frente e se afasta do de trás.
+es-ES | yes | Moreau está a tres coma ocho. Abre la trazada en la entrada.
+es-419 | yes | En la salida se te va de atrás.
+es-419 | no | Moreau se te va.
+en | no | You're half a second a lap quicker than Moreau.
+en | yes | You're two tenths a lap quicker than Moreau.

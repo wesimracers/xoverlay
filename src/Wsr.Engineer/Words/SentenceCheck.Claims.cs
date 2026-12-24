@@ -26,7 +26,7 @@ public sealed partial class SentenceCheck
         foreach (var (word, from, to) in Longest(clause, _lexicon.Claims, null))
         {
             // "The window is closing" is no car, "has already stopped" is not in the pits, "alcanza para" catches nobody.
-            if (Longest(clause, _lexicon.Subjects, Meaning.Group).Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Meaning.Amount)) != 0)) continue;
+            if (Longest(clause, _lexicon.Subjects, Meaning.Group).Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0)) continue;
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && read.Clauses.Exists(part => part.Items.Exists(item => item.Number is { } number && (number.Bare || number.Can(FactKind.LapTime)) || item.Fact?.Fact.Kind == FactKind.LapTime))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
@@ -87,6 +87,8 @@ public sealed partial class SentenceCheck
             case Claim.Leading when cars != 0: // another car leads
             case Claim.PlacesGained or Claim.PlacesLost when view.About.HasFlag(Subject.AfterStop): // "you drop to P15"
             case Claim.Enough when view.About.HasFlag(Subject.Add): // "eighty litres, that gets us home"
+                return Claim.None;
+            case Claim.Closing or Claim.Growing when actor == Actor.Nobody && (view.Own & Meaning.Edge) != 0 && view.About.HasFlag(Subject.Stop): // "the window opening on lap 68"
                 return Claim.None;
             case Claim.Steady when cars == 0 && (view.About & (Subject.Track | Subject.Rain)) != 0:
                 return Claim.SteadyTrack;

@@ -24,7 +24,7 @@ internal static class Matching
             Limit.AtLeast => real >= value - 0.001 && real <= value * 1.5,
             Limit.About when fact.Kind == FactKind.LapTime => off <= Math.Max(step, 0.5),
             Limit.About when fact.Kind == FactKind.LapNumber => off <= 1,
-            Limit.About => off <= Math.Max(step * 0.501, real / (IsHopeful(value, real, fact) ? 25 : 10)) || Near(value, real, step, fact),
+            Limit.About => off <= Math.Max(Slack(value, step, fact.Kind) * (fact.Kind is FactKind.Seconds or FactKind.SecondsPerLap ? 1.5 : 1.002), real / (IsHopeful(value, real, fact) ? 25 : 10)) || Near(value, real, step, fact),
             _ => Near(value, real, step, fact),
         };
     }
@@ -52,9 +52,12 @@ internal static class Matching
             case FactKind.LapTime when step == 1:
                 return said <= real + 0.5 && said > real - 1; // "a forty-three" is anything from 43.0 to 43.9
             default:
-                return Math.Abs(said - real) <= (step / 2) + Hair;
+                return Math.Abs(said - real) <= Slack(said, step, fact.Kind) + Hair;
         }
     }
+
+    /// <summary>What rounding excuses. Of short times less: "half a second" is not 0.3, "one second" not 0.7.</summary>
+    private static double Slack(double said, double step, FactKind kind) => kind is FactKind.Seconds or FactKind.SecondsPerLap ? Math.Min(step / 2, Math.Max(0.05, said / 5)) : step / 2;
 
     /// <summary>The unit that was said, or none, can belong to this fact.</summary>
     public static bool SameKind(NumberMeaning said, in Fact fact)

@@ -321,7 +321,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         var and = _words.And.Contains(T(at).Text);
         if (WholeAt(and ? at + 1 : at) is not { } number) return false;
         if (UnitAt(number.Next) is { Unit: { Kind: FactKind.Seconds, Scale: < 1 } } unit) (seconds, step, at) = (seconds + (number.Value * unit.Unit.Scale), unit.Unit.Scale, unit.Next);
-        else if (and && _words.TensNeedAnd && number is { Digit: true, Article: false } && UnitAt(number.Next) is null) (seconds, step, at) = (seconds + (number.Value / 10.0), 0.1, number.Next);
+        // "Onze segundos e seis vírgula cinco" are two numbers.
+        else if (and && _words.TensNeedAnd && number is { Digit: true, Article: false } && UnitAt(number.Next) is null && !_words.Point.Contains(T(number.Next).Text)) (seconds, step, at) = (seconds + (number.Value / 10.0), 0.1, number.Next);
         else return false;
         return true;
     }
@@ -371,7 +372,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
             var (first, second) = (found[i], found[i + 1]);
             if (second.From - first.To != 1 || !_words.Range.Contains(T(first.To).Text)) continue;
             if (first.Bare && !second.Bare) found[i] = Lend(first, second);
-            else if (second.Bare && !first.Bare && (first.Scale < 1 || first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres || second.Meanings.All(meaning => meaning.Step >= 1))) found[i + 1] = Lend(second, first); // not "car 19 and 3.5"
+            else if (second.Bare && !first.Bare && ((first.Scale == 1 && first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres) || second.Meanings.All(meaning => meaning.Step >= 1))) found[i + 1] = Lend(second, first); // not "car 19 and 3.5"
         }
 
         static FoundNumber Lend(FoundNumber to, FoundNumber from) =>

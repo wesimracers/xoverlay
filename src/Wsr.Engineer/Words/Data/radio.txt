@@ -174,7 +174,8 @@ es    any  La IA ha vuelto. Ya puedes preguntarme de todo.
 en    any  Your spending limit is reached. I keep going with the basics.
 pt-BR any  O limite de gastos foi atingido. Sigo com o básico.
 pt-PT any  O limite de despesa foi atingido. Continuo com o básico.
-es    any  Se alcanzó el límite de gasto. Sigo con lo básico.
+es-ES any  Se ha llegado al límite de gasto. Sigo con lo básico.
+es-419 any  Se llegó al límite de gasto. Sigo con lo básico.
 
 [radio.backup-voice] 2
 en    any  Radio change. This is the backup voice.
