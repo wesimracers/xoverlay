@@ -37,7 +37,7 @@ public sealed class TalkRealTests
         Assert.Contains(car.Radio.Last.Facts, fact => fact.Path == "me.place");
         Assert.Equal([car.Radio.Last.Text], car.Grok.Spoken.Where(text => text != "Checking."));
         // The sound went through mixer and speaker.
-        Assert.True(Tones.Strength(car.Sound.HeardOn("headset")[..], 440) > 0.001);
+        Assert.True(Tones.Strength(car.Sound.HeardOn("headset"), 440) > 0.001);
         Assert.Equal(car.Grok.Bill, car.Costs.Session.Usd, 6);
         Assert.True(car.Costs.Session.Usd > 0);
     }
@@ -184,9 +184,11 @@ internal sealed class PretendGrok : IWeb
 {
     /// <summary>Stands in every sentence that no fact shows.</summary>
     public const string Wrong = "engine trouble";
-    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000, PerTokenRead = 1.25m / 1_000_000;
+    private const decimal PerSecondHeard = 0.20m / 3600, PerLetter = 15m / 1_000_000, PerToken = 1.25m / 1_000_000, PerTokenKnown = 0.20m / 1_000_000;
     private readonly Lock _gate = new();
     private int _ears, _answers;
+    /// <summary>The conversations it still has in its memory, with their length.</summary>
+    private readonly Dictionary<string, int> _known = [];
 
     public double Trouble { get; set; }
     public Random Chance { get; set; } = new(1);
@@ -216,6 +218,7 @@ internal sealed class PretendGrok : IWeb
         await Task.Delay(day.Late ? 2500 : 150, stop);
         if (day.Breaks && Chance.Next(2) == 0) return Wsr.Tests.FakeWeb.Reply(503, """{"error":{"code":"overloaded_error","message":"try later"}}""");
         Interlocked.Increment(ref _answers);
+        var read = PriceOf(call.Body);
         var text = Trouble > 0 && Chance.Next(4) == 0 ? $"You have {Wrong}, two of six cylinders." : "You are {me.place}.";
         var body = new StreamedBody(stop);
         _ = WriteAsync();
@@ -228,8 +231,7 @@ internal sealed class PretendGrok : IWeb
                 body.Write($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
                 await Task.Delay(10, CancellationToken.None);
             }
-            // What it has read it charges for, also when the answer never comes to its end. A token has four letters or fewer.
-            if (day.Silent || day.Breaks) Charge(call.Body.Length / 4 * PerTokenRead);
+            if (day.Silent || day.Breaks) Charge(read);
             if (day.Silent) return;
             if (!day.Breaks)
             {
@@ -238,6 +240,22 @@ internal sealed class PretendGrok : IWeb
                 body.Write($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
             }
             body.End();
+        }
+    }
+
+    /// <summary>
+    /// What it has read it charges for, also when the answer never comes to its end. A token has about four letters, and the
+    /// beginning that it still knows from the last question costs less.
+    /// </summary>
+    private decimal PriceOf(ReadOnlyMemory<byte> question)
+    {
+        using var json = JsonDocument.Parse(question);
+        var name = json.RootElement.GetProperty("prompt_cache_key").GetString()!;
+        lock (_gate)
+        {
+            var known = Math.Min(question.Length, _known.GetValueOrDefault(name));
+            _known[name] = question.Length;
+            return (known / 4 * PerTokenKnown) + ((question.Length - known) / 4 * PerToken);
         }
     }
 

@@ -265,6 +265,15 @@ public sealed class TalkRadioTests
     }
 
     [Fact]
+    public void Where_only_the_deep_brain_works_it_gets_its_time_too()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.Deep.FirstWord) = (false, 20));
+        stage.Deep.Answers = _ => ["Stay out. You keep {me.place}."];
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["Checking.", "Stay out. You keep P four."], stage.Speaker.Said);
+    }
+
+    [Fact]
     public void A_question_that_needs_thought_goes_to_the_deep_brain_and_he_says_that_it_takes_a_moment()
     {
         var stage = new TalkStage();
