@@ -35,11 +35,12 @@ internal sealed class TelemetryTape
     public RaceInfo Info(long session)
     {
         _ = int.TryParse(Fact("TrackNumTurns"), out var turns);
+        var metres = float.TryParse(Fact("TrackLength").Split(' ')[0], out var kilometres) ? kilometres * 1000 : float.NaN;
         var car = Fact("DriverCarIdx") is { Length: > 0 } me && _text.IndexOf($"- CarIdx: {me}", StringComparison.Ordinal) is > 0 and var at ? Fact("CarPath", at) : "unknown";
         return new RaceInfo
         {
             Sim = Sim.IRacing, Version = session, SessionId = session, GameBuild = Fact("BuildVersion"), Sessions = [new SessionItem(0, SessionKind.Practice, "Practice", double.NaN, -1)],
-            Track = new TrackInfo { Key = $"iracing-{Fact("TrackID")}", Name = Fact("TrackName"), Layout = Fact("TrackConfigName"), LengthMetres = float.TryParse(Fact("TrackLength").Split(' ')[0], out var length) ? length * 1000 : float.NaN, TurnCount = turns },
+            Track = new TrackInfo { Key = $"iracing-{Fact("TrackID")}", Name = Fact("TrackName"), Layout = Fact("TrackConfigName"), LengthMetres = metres, TurnCount = turns },
             Drivers = [new DriverEntry { CarIndex = 0, EntryId = 1, ClassId = 1, CarPath = car }], PlayerCar = new PlayerCarInfo { Path = car },
         };
     }
@@ -74,13 +75,15 @@ internal sealed class TelemetryTape
         var player = frame.Player;
         player.Driving = true;
         (player.Speed, player.ForwardSpeed, player.SideSpeed, player.YawRate) = (car.Speed, Number(row, "VelocityX"), Number(row, "VelocityY"), Number(row, "YawRate"));
-        (player.Heading, player.Pitch, player.Steering, player.Throttle, player.Brake) = (Number(row, "YawNorth"), Number(row, "Pitch"), Number(row, "SteeringWheelAngle"), Number(row, "Throttle"), Number(row, "Brake"));
+        (player.Heading, player.Pitch, player.Steering) = (Number(row, "YawNorth"), Number(row, "Pitch"), Number(row, "SteeringWheelAngle"));
+        (player.Throttle, player.Brake) = (Number(row, "Throttle"), Number(row, "Brake"));
         (player.LatAccel, player.LongAccel, player.VertAccel, player.Gear) = (Number(row, "LatAccel"), Number(row, "LongAccel"), Number(row, "VertAccel"), (sbyte)Number(row, "Gear"));
         player.AbsActive = Number(row, "BrakeABSactive") > 0;
         player.FuelLitres = Number(row, "FuelLevel");
         for (var wheel = 0; wheel < Wheels.Length; wheel++)
             player.Ground[wheel] = Number(row, $"Tire{Wheels[wheel]}_RumblePitch") switch { > 0 => GroundKind.Kerb, 0 => GroundKind.Road, _ => GroundKind.Unknown };
-        frame.Weather = WeatherSample.Unknown with { Wetness = (byte)Math.Max(1, Number(row, "TrackWetness") is >= 0 and var wet ? wet : 1), WindSpeed = Number(row, "WindVel"), WindFrom = Number(row, "WindDir") };
+        var wetness = (byte)Math.Max(1, Number(row, "TrackWetness") is >= 0 and var wet ? wet : 1);
+        frame.Weather = WeatherSample.Unknown with { Wetness = wetness, WindSpeed = Number(row, "WindVel"), WindFrom = Number(row, "WindDir") };
     }
 
     private float Number(int row, string channel) => (float)Value(row, channel);
@@ -89,7 +92,13 @@ internal sealed class TelemetryTape
     {
         if (!_channels.TryGetValue(channel, out var one)) return double.NaN;
         var value = _file.AsSpan(_firstRow + (row * _rowLength) + one.At);
-        return one.Type switch { 0 or 1 => value[0], 2 or 3 => BinaryPrimitives.ReadInt32LittleEndian(value), 4 => BinaryPrimitives.ReadSingleLittleEndian(value), _ => BinaryPrimitives.ReadDoubleLittleEndian(value) };
+        return one.Type switch
+        {
+            0 or 1 => value[0],
+            2 or 3 => BinaryPrimitives.ReadInt32LittleEndian(value),
+            4 => BinaryPrimitives.ReadSingleLittleEndian(value),
+            _ => BinaryPrimitives.ReadDoubleLittleEndian(value),
+        };
     }
 
     private int Int(int at) => BinaryPrimitives.ReadInt32LittleEndian(_file.AsSpan(at));

@@ -40,7 +40,8 @@ internal sealed class TrackEvening
 
     static TrackEvening() => Log.Written += line =>
     {
-        if (line.Contains("error TrackModel", StringComparison.Ordinal) || line.Contains("error DrivingAnalysis", StringComparison.Ordinal) || line.Contains("error background work", StringComparison.Ordinal)) Faults.Enqueue(line);
+        foreach (var part in (string[])["TrackModel", "DrivingAnalysis", "background work"])
+            if (line.Contains($"error {part}", StringComparison.Ordinal)) Faults.Enqueue(line);
     };
 
     public RaceInfo Info { get; set; }

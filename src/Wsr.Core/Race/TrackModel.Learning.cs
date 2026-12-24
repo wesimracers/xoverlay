@@ -66,12 +66,14 @@ public sealed partial class TrackModel
     private void Record(PlayerSample player, in CarSample me)
     {
         var before = Trace.Count > 0 ? Trace.Last.Place : 0;
-        var marks = (me.OnPitRoad ? TraceMarks.Pits : 0) | (me.Spot == TrackSpot.OffTrack ? TraceMarks.OffTrack : 0) | (Race.Driving.OnKerb ? TraceMarks.Kerb : 0) | (player.AbsActive ? TraceMarks.Abs : 0)
-            | (player.TractionControlActive ? TraceMarks.TractionControl : 0) | (Race.Driving.InTraffic ? TraceMarks.Traffic : 0) | (Race.Driving.InTow ? TraceMarks.Tow : 0);
+        var driving = Race.Driving;
+        var marks = (me.OnPitRoad ? TraceMarks.Pits : 0) | (me.Spot == TrackSpot.OffTrack ? TraceMarks.OffTrack : 0) | (driving.OnKerb ? TraceMarks.Kerb : 0)
+            | (player.AbsActive ? TraceMarks.Abs : 0) | (player.TractionControlActive ? TraceMarks.TractionControl : 0)
+            | (driving.InTraffic ? TraceMarks.Traffic : 0) | (driving.InTow ? TraceMarks.Tow : 0);
         var isNew = Trace.Add(new TraceSample
         {
-            Time = Frame.SessionTime, Place = Here, Speed = player.Speed, Forward = player.ForwardSpeed, Side = player.SideSpeed, Yaw = player.YawRate, Heading = player.Heading, Pitch = player.Pitch,
-            Steering = player.Steering, Throttle = _effort.ThrottleOf(player), Brake = player.Brake, Gear = player.Gear, Load = Load, Marks = marks,
+            Time = Frame.SessionTime, Place = Here, Speed = player.Speed, Forward = player.ForwardSpeed, Side = player.SideSpeed, Yaw = player.YawRate, Heading = player.Heading,
+            Pitch = player.Pitch, Steering = player.Steering, Throttle = _effort.ThrottleOf(player), Brake = player.Brake, Gear = player.Gear, Load = Load, Marks = marks,
         }, Length);
         if (!isNew) return;
         var place = Trace.Last.Place;
@@ -253,7 +255,8 @@ public sealed partial class TrackModel
     private static string CleanName(string name)
     {
         const int longest = 40;
-        var clean = string.Join(' ', new string([.. name.Select(letter => char.IsControl(letter) || char.IsSurrogate(letter) ? ' ' : letter)]).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var plain = new string([.. name.Select(letter => char.IsControl(letter) || char.IsSurrogate(letter) ? ' ' : letter)]);
+        var clean = string.Join(' ', plain.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return clean.Length > longest ? clean[..longest].TrimEnd() : clean;
     }
 
@@ -286,11 +289,13 @@ public sealed partial class TrackModel
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         _turns = TrackTurns.Of(Info.Sim, Info.Track);
         // Two metres more or less: another track under the same name.
-        if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Names: not null, Shape: not null, PitLines: not null } known && MathF.Abs(known.Length - Length) < 2) Recall(known);
+        if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Names: not null, Shape: not null, PitLines: not null } known
+            && MathF.Abs(known.Length - Length) < 2) Recall(known);
         var steps = TrackLap.StepsFor(Length);
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
         {
-            if (Race.Knowledge.Load(KeyOf(road.Topic, Info.PlayerCar.Path), TrackJson.Default.PaceDocument) is not { Seconds: { } seconds, Work: { } work } || seconds.Length != steps || work.Length != steps || !seconds.All(step => step > 0)) continue;
+            if (Race.Knowledge.Load(KeyOf(road.Topic, Info.PlayerCar.Path), TrackJson.Default.PaceDocument) is not { Seconds: { } seconds, Work: { } work }
+                || seconds.Length != steps || work.Length != steps || !seconds.All(step => step > 0)) continue;
             var lap = new TrackLap(Length / steps, seconds, work);
             road.Add(lap, lap);
         }
@@ -300,17 +305,20 @@ public sealed partial class TrackModel
     private void Recall(TrackDocument known)
     {
         var steps = TrackLap.StepsFor(Length);
-        _bends = [.. known.Corners.Select(corner => new RoadBend((int)MathF.Round(corner.Start * steps), (int)MathF.Round(corner.Tightest * steps), (int)MathF.Round(corner.End * steps), corner.Degrees))];
+        _bends = [.. known.Corners.Select(corner => new RoadBend(StepAt(corner.Start), StepAt(corner.Tightest), StepAt(corner.End), corner.Degrees))];
         _fromLastTime = [.. known.Corners.Select((corner, i) => new Corner
         {
-            Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit, Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees),
-            ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
+            Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
+            Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees), ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
         })];
         _names.AddRange(known.Names);
         _restsOn = known.Laps;
         Ready = _recalled = _bends.Count > 0;
-        if (known.Shape.Count == 2 * TrackOutline.Points) _outline.Take([.. Enumerable.Range(0, TrackOutline.Points).Select(i => new TrackPoint(known.Shape[i], known.Shape[TrackOutline.Points + i]))]);
+        if (known.Shape.Count == 2 * TrackOutline.Points)
+            _outline.Take([.. Enumerable.Range(0, TrackOutline.Points).Select(i => new TrackPoint(known.Shape[i], known.Shape[TrackOutline.Points + i]))]);
         _lane.Lines = known.PitLines;
+
+        int StepAt(float place) => (int)MathF.Round(place * steps);
     }
 
     public override void Store()
@@ -318,20 +326,26 @@ public sealed partial class TrackModel
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         // A draft is not kept: it can be any lap.
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
-            if (road is { Normal: { } normal, Laps.Count: > 0 } && Info.PlayerCar.Path.Length > 0)
-                Race.Knowledge.Save(KeyOf(road.Topic, Info.PlayerCar.Path), new PaceDocument([.. normal.Seconds.Select(seconds => MathF.Round(seconds, 4))], normal.Work) { GameBuild = Info.GameBuild }, TrackJson.Default.PaceDocument);
+        {
+            if (road is not { Normal: { } normal, Laps.Count: > 0 } || Info.PlayerCar.Path.Length == 0) continue;
+            var pace = new PaceDocument([.. normal.Seconds.Select(seconds => MathF.Round(seconds, 4))], normal.Work) { GameBuild = Info.GameBuild };
+            Race.Knowledge.Save(KeyOf(road.Topic, Info.PlayerCar.Path), pace, TrackJson.Default.PaceDocument);
+        }
         var restsOn = Math.Max(_laps.Count, _restsOn);
         if (restsOn == 0 && Outline.Count == 0 && float.IsNaN(PitEntry) && float.IsNaN(PitExit)) return;
         // More laps than the corners in use rest on: next time these are better.
-        var (bends, corners) = restsOn == 0 ? ([], []) : _laps.Count <= _restsOn ? (_bends, Corners) : (_found, TrackCorners.Drive(_found, (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal)!));
-        Race.Knowledge.Save(KeyOf("track"), new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], [.. _names],
-            [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))], _lane.Lines) { GameBuild = Info.GameBuild }, TrackJson.Default.TrackDocument);
+        var (bends, corners) = restsOn == 0 ? ([], []) : _laps.Count <= _restsOn ? (_bends, Corners)
+            : (_found, TrackCorners.Drive(_found, (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal)!));
+        float[] shape = [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))];
+        var known = new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], [.. _names], shape, _lane.Lines) { GameBuild = Info.GameBuild };
+        Race.Knowledge.Save(KeyOf("track"), known, TrackJson.Default.TrackDocument);
     }
 
     private KeptCorner Kept(Corner corner, in RoadBend bend)
     {
         var steps = (float)TrackLap.StepsFor(Length);
-        return new KeptCorner(Place(bend.Start / steps), Place(bend.Tightest / steps), Place(bend.End / steps), MathF.Round(bend.Degrees, 1), Place(corner.BrakingStart), Place(corner.Apex), MathF.Round(corner.ApexSpeed, 2), Place(corner.Exit), corner.Slows);
+        return new KeptCorner(Place(bend.Start / steps), Place(bend.Tightest / steps), Place(bend.End / steps), MathF.Round(bend.Degrees, 1),
+            Place(corner.BrakingStart), Place(corner.Apex), MathF.Round(corner.ApexSpeed, 2), Place(corner.Exit), corner.Slows);
 
         static float Place(float place) => MathF.Round(place, 5);
     }

@@ -10,6 +10,9 @@ public sealed class TrackTests
 {
     private const float Metres = 5423;
 
+    /// <summary>Three corners on 2.2 km.</summary>
+    internal static readonly DemoTrack Small = new("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+
     private static void AssertBends(TrackModel track)
     {
         var bends = DemoTrack.Default.Bends;
@@ -103,7 +106,8 @@ public sealed class TrackTests
     public void A_track_that_was_rebuilt_is_learned_anew()
     {
         var shelf = new TrackShelf();
-        var before = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = new DemoTrack("Demo Park", Metres, new Bend(0.1f, 90, 45), new Bend(0.3f, 90, 50), new Bend(0.6f, 100, -60), new Bend(0.8f, 80, 40)) }, shelf);
+        var old = new DemoTrack("Demo Park", Metres, new Bend(0.1f, 90, 45), new Bend(0.3f, 90, 50), new Bend(0.6f, 100, -60), new Bend(0.8f, 80, 40));
+        var before = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = old }, shelf);
         before.RunLaps(3.1);
         Assert.Equal(4, before.Race.Track.Corners.Count);
         before.Race.End();
@@ -142,7 +146,8 @@ public sealed class TrackTests
     [InlineData(Sim.LeMansUltimate, 20, 12)]
     public void The_pit_lane_begins_and_ends_where_the_cars_drive_in_and_out(Sim sim, double rate, double metres)
     {
-        var evening = new TrackEvening(new DemoScript { Sim = sim, Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)), Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Formation = 10, RaceSeconds = 260, FuelAtStart = 0.14f, Player = 1 }, perSecond: rate);
+        var script = new DemoScript { Sim = sim, Track = Small, Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Formation = 10, RaceSeconds = 260, FuelAtStart = 0.14f, Player = 1 };
+        var evening = new TrackEvening(script, perSecond: rate);
         evening.Run(20);
         Assert.True(float.IsNaN(evening.Race.Track.PitEntry));
         evening.Run(240);
@@ -159,9 +164,11 @@ public sealed class TrackTests
         stage.Stop(0, 0);
         stage.Run(1);
         var (entry, exit) = (stage.Race.Track.PitEntry, stage.Race.Track.PitExit);
-        Assert.Equal((0.95, 0.05), (entry, exit), Near);
+        Assert.Equal(0.95f, entry, 0.002f);
+        Assert.Equal(0.05f, exit, 0.002f);
         // Towed: it stands in its box from one moment to the next.
-        (stage.Cars[1].Distance, stage.Cars[1].Spot, stage.Cars[1].OnPitRoad, stage.Cars[1].Stands) = (Math.Floor(stage.Cars[1].Distance) + 1.02, TrackSpot.PitStall, true, true);
+        var towed = stage.Cars[1];
+        (towed.Distance, towed.Spot, towed.OnPitRoad, towed.Stands) = (Math.Floor(towed.Distance) + 1.02, TrackSpot.PitStall, true, true);
         stage.Run(1);
         // Online the flag of a car can come at any place.
         stage.Cars[2].OnPitRoad = true;
@@ -170,8 +177,6 @@ public sealed class TrackTests
         stage.Run(1);
         Assert.Equal((entry, exit), (stage.Race.Track.PitEntry, stage.Race.Track.PitExit));
     }
-
-    private static readonly IEqualityComparer<(double, double)> Near = EqualityComparer<(double, double)>.Create((a, b) => Math.Abs(a.Item1 - b.Item1) < 0.002 && Math.Abs(a.Item2 - b.Item2) < 0.002);
 
     [Fact]
     public void Official_numbers_come_from_the_list_of_the_circuit_or_not_at_all()

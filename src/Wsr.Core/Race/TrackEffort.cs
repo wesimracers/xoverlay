@@ -70,6 +70,7 @@ internal sealed class TrackEffort
         else if (double.IsNaN(_freeSince)) _freeSince = now;
         SecondsSinceExit = (float)(now - _freeSince);
         var drivesOut = player.LongAccel > 0.5f && player.Throttle > TrackLap.BrakeOn;
-        Zone = pits ? TrackZone.PitLane : braking ? TrackZone.Braking : share > Bend || (lifting && Zone != TrackZone.Straight) ? drivesOut ? TrackZone.Exit : TrackZone.Corner : TrackZone.Straight;
+        var turns = share > Bend || (lifting && Zone != TrackZone.Straight);
+        Zone = pits ? TrackZone.PitLane : braking ? TrackZone.Braking : !turns ? TrackZone.Straight : drivesOut ? TrackZone.Exit : TrackZone.Corner;
     }
 }

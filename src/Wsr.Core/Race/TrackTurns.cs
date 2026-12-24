@@ -80,8 +80,8 @@ internal static class TrackTurns
                 if (i == 0 || j == 0 || turns[i - 1].Left != bends[j - 1].Left) continue;
                 for (var more = 0; more < MostInOne && i - more > 0 && turns[i - 1 - more].Left == bends[j - 1].Left; more++)
                     Try(more + 1, 1, more > 0 ? 0.08f * more : Alike(turns[i - 1], bends[j - 1]));
-                for (var more = 1; more < MostInOne && j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left && (bends[j - 1].Tightest - bends[j - 1 - more].Tightest) * metres < FarthestParts; more++)
-                    Try(1, more + 1, 0.1f * more);
+                for (var more = 1; more < MostInOne && j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left; more++)
+                    if ((bends[j - 1].Tightest - bends[j - 1 - more].Tightest) * metres < FarthestParts) Try(1, more + 1, 0.1f * more);
 
                 void Try(int ofTurns, int ofBends, float price)
                 {

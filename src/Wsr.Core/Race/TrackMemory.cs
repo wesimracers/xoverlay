@@ -14,7 +14,8 @@ internal sealed record KeptName(float Place, string Name);
 /// <param name="Laps">Clean laps the corners rest on. Once there are enough they are never touched again: a corner keeps its number for years.</param>
 /// <param name="Shape">All x of the outline, then all y; or empty.</param>
 /// <param name="PitLines">Between which places the pit lane begins, and between which it ends.</param>
-internal sealed record TrackDocument(float Length, int Laps, IReadOnlyList<KeptCorner> Corners, IReadOnlyList<KeptName> Names, IReadOnlyList<float> Shape, float[] PitLines) : KnowledgeDocument;
+internal sealed record TrackDocument(float Length, int Laps, IReadOnlyList<KeptCorner> Corners, IReadOnlyList<KeptName> Names, IReadOnlyList<float> Shape, float[] PitLines)
+    : KnowledgeDocument;
 
 /// <summary>A normal lap of one car, see <see cref="TrackLap"/>.</summary>
 internal sealed record PaceDocument(float[] Seconds, byte[] Work) : KnowledgeDocument;

@@ -14,8 +14,8 @@ public sealed class DrivingTests
     /// <summary>One simulated car that has been measured on an earlier evening.</summary>
     private static TrackEvening Measured(DemoScript script, double perSecond = 20)
     {
-        var shelf = new TrackShelf();
-        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([new(ToRear, Steering, 60), new(ToRear, Steering, 60)], [], [], [], [], []), DrivingJson.Default.SlipDocument);
+        var (shelf, turn) = (new TrackShelf(), new SlowTurn(ToRear, Steering, 60));
+        shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], [], [], [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
         evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
         return evening;
@@ -120,11 +120,13 @@ public sealed class DrivingTests
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         evening.RunLaps(3.2);
-        var (lap, pass) = (evening.Race.Driving.LastLap!, evening.Race.Driving.LastPasses[0]);
-        Assert.False(evening.Race.Driving.Calibrated);
-        Assert.All((float[])[evening.Race.Driving.RearSlip, evening.Race.Driving.FrontSlip, lap.Balance, lap.FrontOverSlip, lap.AbsSeconds, lap.TractionControlSeconds, lap.KerbSeconds, pass.BalanceMiddle, pass.AbsSeconds, pass.KerbSeconds],
-            value => Assert.True(float.IsNaN(value)));
-        Assert.Equal((Trust.Unknown, Trust.Unknown, CarCheck.Unknown), (evening.Race.Driving.Balance(CornerSpeed.Slow).Trust, evening.Race.Driving.BestFrontSlip(CornerSpeed.Fast).Trust, evening.Race.Driving.Health));
+        var driving = evening.Race.Driving;
+        var (lap, pass) = (driving.LastLap!, driving.LastPasses[0]);
+        Assert.False(driving.Calibrated);
+        Assert.All((float[])[driving.RearSlip, driving.FrontSlip, lap.Balance, lap.FrontOverSlip], value => Assert.True(float.IsNaN(value)));
+        Assert.All((float[])[lap.AbsSeconds, lap.TractionControlSeconds, lap.KerbSeconds], value => Assert.True(float.IsNaN(value)));
+        Assert.All((float[])[pass.BalanceMiddle, pass.AbsSeconds, pass.TractionControlSeconds, pass.KerbSeconds], value => Assert.True(float.IsNaN(value)));
+        Assert.Equal((Trust.Unknown, Trust.Unknown, CarCheck.Unknown), (driving.Balance(CornerSpeed.Slow).Trust, driving.BestFrontSlip(CornerSpeed.Fast).Trust, driving.Health));
         // The same laps in a game that tells it. The simulated car brakes with ABS at full pedal.
         evening.Edit = frame =>
         {
@@ -132,7 +134,7 @@ public sealed class DrivingTests
             Array.Fill(frame.Player.Ground, frame.PlayerCar.LapFraction is > 0.08f and < 0.085f ? GroundKind.Kerb : GroundKind.Road);
         };
         evening.RunLaps(5.2);
-        (lap, pass) = (evening.Race.Driving.LastLap!, evening.Race.Driving.LastPasses[0]);
+        (lap, pass) = (driving.LastLap!, driving.LastPasses[0]);
         Assert.True(lap.AbsSeconds > 3 && pass.AbsSeconds > 0.5f);
         Assert.Equal(0, lap.TractionControlSeconds);
         Assert.InRange(pass.KerbSeconds, 0.3f, 1.2f);
@@ -187,8 +189,8 @@ public sealed class DrivingTests
     /// <summary>A slow turn as a car makes it that rolls without slip.</summary>
     private static void Turn(DrivingCalibration calibration, ref double time, float speed, float yaw, int readings, float slip = 0, bool slipped = false)
     {
-        for (var i = 0; i < readings; i++)
-            calibration.Take(new TraceSample { Time = time += 1 / 60.0, Speed = speed, Forward = speed, Side = (ToRear * yaw) - (slip * speed), Yaw = yaw, Steering = Steering * yaw / speed }, speed * yaw, slipped);
+        var turning = new TraceSample { Speed = speed, Forward = speed, Side = (ToRear * yaw) - (slip * speed), Yaw = yaw, Steering = Steering * yaw / speed };
+        for (var i = 0; i < readings; i++) calibration.Take(turning with { Time = time += 1 / 60.0 }, speed * yaw, slipped);
         for (var i = 0; i < 30; i++) calibration.Take(new TraceSample { Time = time += 1 / 60.0, Speed = 20, Forward = 20 }, 0, false);
     }
 
@@ -215,7 +217,8 @@ public sealed class DrivingTests
 
     // ---- slides ----
 
-    private static List<(double From, double Until, float Place, float Peak, SlideCause Cause, bool Spin)> Slides(params (double Seconds, float Rear, float Steering, float Throttle, float Brake, bool Kerb)[] moments)
+    private static List<(double From, double Until, float Place, float Peak, SlideCause Cause, bool Spin)> Slides(
+        params (double Seconds, float Rear, float Steering, float Throttle, float Brake, bool Kerb)[] moments)
     {
         var watch = new DrivingSlides();
         watch.Reset();
@@ -224,9 +227,12 @@ public sealed class DrivingTests
         for (var speed = 0; speed < 3; speed++) (normal[(speed * DrivingReview.SlipSteps) + 8], normal[(speed * DrivingReview.SlipSteps) + 11]) = (900, 100);
         watch.Learn(normal);
         var (time, slides) = (0.0, new List<(double, double, float, float, SlideCause, bool)>());
-        foreach (var moment in moments)
-            for (var i = 0; i < moment.Seconds * 60; i++)
-                if (watch.Take(new TraceSample { Time = time += 1 / 60.0, Speed = 40, Throttle = moment.Throttle, Brake = moment.Brake, Marks = moment.Kerb ? TraceMarks.Kerb : 0 }, moment.Rear, moment.Steering, 0.4f, out var slide)) slides.Add(slide);
+        foreach (var (seconds, rear, steering, throttle, brake, kerb) in moments)
+        {
+            var sample = new TraceSample { Speed = 40, Throttle = throttle, Brake = brake, Marks = kerb ? TraceMarks.Kerb : 0 };
+            for (var i = 0; i < seconds * 60; i++)
+                if (watch.Take(sample with { Time = time += 1 / 60.0 }, rear, steering, 0.4f, out var slide)) slides.Add(slide);
+        }
         return slides;
     }
 
@@ -238,7 +244,8 @@ public sealed class DrivingTests
     public void A_slide_is_told_with_the_reason_at_its_beginning(float throttle, float brake, bool kerb, SlideCause cause)
     {
         // Whatever the driver does to catch it, the reason is what he did when it began.
-        var slide = Assert.Single(Slides((1, 2, 0.5f, throttle, brake, false), (0.1, 2, 0.5f, throttle, brake, kerb), (0.3, 7, 0.1f, throttle, brake, kerb), (0.2, 5, -0.2f, 0.2f, 0, false), (1, 2, 0.5f, 1, 0, false)));
+        var slide = Assert.Single(Slides((1, 2, 0.5f, throttle, brake, false), (0.1, 2, 0.5f, throttle, brake, kerb),
+            (0.3, 7, 0.1f, throttle, brake, kerb), (0.2, 5, -0.2f, 0.2f, 0, false), (1, 2, 0.5f, 1, 0, false)));
         Assert.Equal((cause, 7, false), (slide.Cause, slide.Peak, slide.Spin));
         Assert.Equal(0.5, slide.Until - slide.From, 0.04);
     }
@@ -344,8 +351,10 @@ public sealed class DrivingTests
         else Assert.Equal(0, health.SecondsPerLap);
     }
 
-    private static void Lap(DrivingHealth health, int number, float speed, float wind = 0, float fuel = 50, byte wetness = 1, int power = 0, LapMarks marks = 0, bool isFree = true) => health.Take(
-        new LapRecord(number, 100, marks, 0, 'D', wetness, 5, 5, 3, fuel, float.NaN, 30, 0), [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], power, 0.5f);
+    private static LapRecord LapOf(int number, LapMarks marks = 0, byte wetness = 1, float fuel = 50) => new(number, 100, marks, 0, 'D', wetness, 5, 5, 3, fuel, float.NaN, 30, 0);
+
+    private static void Lap(DrivingHealth health, int number, float speed, float wind = 0, float fuel = 50, byte wetness = 1, int power = 0, LapMarks marks = 0, bool isFree = true) =>
+        health.Take(LapOf(number, marks, wetness, fuel), [new(speed, 0.2f, 0, isFree), new(speed - 3, 0, 0, isFree), default], [wind, wind, wind], power, 0.5f);
 
     [Fact]
     public void Whatever_else_makes_a_car_slower_does_not_count_as_damage()
@@ -392,7 +401,7 @@ public sealed class DrivingTests
         var health = new DrivingHealth();
         health.Reset();
         // The longest one ends in a bend. How fast the car is on the other one also depends on the corner before it.
-        void Drive(int lap, float shorter, float steering) => health.Take(new LapRecord(lap, 100, 0, 0, 'D', 1, 5, 5, 3, 50, float.NaN, 30, 0), [new(80, float.NaN, 0, true), new(shorter, steering, 0, true), default], [0, 0, 0], 0, 0.5f);
+        void Drive(int lap, float shorter, float steering) => health.Take(LapOf(lap), [new(80, float.NaN, 0, true), new(shorter, steering, 0, true), default], [0, 0, 0], 0, 0.5f);
         for (var lap = 1; lap < 6; lap++) Drive(lap, 70, 1);
         health.Contact(6);
         for (var lap = 7; lap < 10; lap++) Drive(lap, 68, 4);
@@ -422,7 +431,8 @@ public sealed class DrivingTests
         Assert.Equal((Trust.Measured, 1.1f, 0.55f), (health.Check.Trust, health.Check.TopSpeedLoss, health.Check.SecondsPerLap), Nearly);
     }
 
-    private static readonly IEqualityComparer<(Trust, float, float)> Nearly = EqualityComparer<(Trust, float, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.11f && Math.Abs(a.Item3 - b.Item3) < 0.11f);
+    private static readonly IEqualityComparer<(Trust, float, float)> Nearly =
+        EqualityComparer<(Trust, float, float)>.Create((a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.11f && Math.Abs(a.Item3 - b.Item3) < 0.11f);
 
     // ---- the race thread ----
 
@@ -473,12 +483,13 @@ public sealed class DrivingTests
         {
             if (frame.PlayerCar.LapFraction is not (> 0.2f and < 0.22f)) return;
             slow++;
-            (frame.Player.Speed, frame.Player.ForwardSpeed, frame.Player.YawRate, frame.Player.SideSpeed, frame.Player.Steering, frame.Player.LatAccel) = (5, 5, 0.4f, ToRear * 0.4f, Steering * 0.08f, 2);
+            var player = frame.Player;
+            (player.Speed, player.ForwardSpeed, player.YawRate, player.SideSpeed, player.Steering, player.LatAccel) = (5, 5, 0.4f, ToRear * 0.4f, Steering * 0.08f, 2);
         };
         first.RunLaps(3.2);
         Assert.True(slow > 60 && first.Race.Driving.Calibrated);
         first.Race.End();
-        var other = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = new DemoTrack("Small Park", 2200, new Demo.Bend(0.2f, 60, 40), new Demo.Bend(0.45f, 90, -70), new Demo.Bend(0.75f, 60, 45)) }, shelf);
+        var other = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = TrackTests.Small }, shelf);
         other.Info = other.Info with { Track = other.Info.Track with { Key = "small-park" } };
         other.Run(12);
         Assert.True(other.Race.Driving.Calibrated);

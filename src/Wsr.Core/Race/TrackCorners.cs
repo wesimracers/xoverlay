@@ -10,7 +10,10 @@ internal readonly record struct RoadBend(int Start, int Tightest, int End, float
 /// <summary>Finds corners in the way a car has turned. The recipe was measured on real laps of nine circuits.</summary>
 internal static class TrackCorners
 {
-    /// <summary>Metres: a wider radius is a straight; the window that smooths the hands of the driver; pieces closer than Together are one bend; peaks farther apart than Apart can be two.</summary>
+    /// <summary>
+    /// Metres: a wider radius is a straight; the window that smooths the hands of the driver; pieces closer than Together are one
+    /// bend; peaks farther apart than Apart can be two.
+    /// </summary>
     private const float Widest = 350, Smooth = 24, Together = 30, Shortest = 20, Apart = 50;
     /// <summary>Degrees. A smaller turn is a wiggle; a flat-out bend below NoCorner is a kink in the straight, unless the circuit gives it a number.</summary>
     private const float LeastTurn = 8, NoCorner = 15;
@@ -141,8 +144,8 @@ internal static class TrackCorners
             if (slows is null) apex = bend.Tightest;
             corners[i] = new Corner
             {
-                Number = i + 1, BrakingStart = Place(slows ?? bend.Start), Entry = Place(bend.Start), Apex = Place(apex), Exit = Place(exit), Left = bend.Left, Turn = MathF.Abs(bend.Degrees),
-                ApexSpeed = SpeedAt(apex), Slows = slows is not null,
+                Number = i + 1, BrakingStart = Place(slows ?? bend.Start), Entry = Place(bend.Start), Apex = Place(apex), Exit = Place(exit),
+                Left = bend.Left, Turn = MathF.Abs(bend.Degrees), ApexSpeed = SpeedAt(apex), Slows = slows is not null,
             };
         }
         for (var i = 0; i < corners.Length && corners.Length > 1; i++)

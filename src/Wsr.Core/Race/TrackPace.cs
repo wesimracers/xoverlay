@@ -39,7 +39,8 @@ internal sealed class TrackPace
 
     /// <summary>The longest stretches at full throttle, by the place where the driver begins to brake at their end.</summary>
     public IEnumerable<float> LongestStraights(IReadOnlyList<Corner> corners, int count, float leastSeconds) => corners.Where(corner => corner.Slows)
-        .Select(corner => (corner.BrakingStart, Seconds: Straight(corners, corner))).Where(straight => straight.Seconds >= leastSeconds).OrderByDescending(straight => straight.Seconds).Take(count).Select(straight => straight.BrakingStart);
+        .Select(corner => (corner.BrakingStart, Seconds: Straight(corners, corner))).Where(straight => straight.Seconds >= leastSeconds)
+        .OrderByDescending(straight => straight.Seconds).Take(count).Select(straight => straight.BrakingStart);
 
     private float Straight(IReadOnlyList<Corner> corners, Corner corner)
     {

@@ -73,16 +73,27 @@ internal static class TrackSheet
 
     private static void Print(RaceState race)
     {
-        var (track, length) = (race.Track, race.Track.Length);
-        Console.WriteLine($"{race.Info.Track.Name} {race.Info.Track.Layout}, {length:F0} m, {track.Corners.Count} corners{(track.Ready ? "" : " (draft)")}, the game counts {race.Info.Track.TurnCount}; pit entry {track.PitEntry * length:F1} m, exit {track.PitExit * length:F1} m");
+        var (track, length, info) = (race.Track, race.Track.Length, race.Info.Track);
+        Console.WriteLine($"{info.Name} {info.Layout}, {length:F0} m, {track.Corners.Count} corners{(track.Ready ? "" : " (draft)")}, the game counts {info.TurnCount}; "
+            + $"pit entry {track.PitEntry * length:F1} m, exit {track.PitExit * length:F1} m");
         foreach (var corner in track.Corners)
-            Console.WriteLine($"  {corner.Number,2}  T{(corner.Official > 0 ? corner.Official : "-"),-2} {(corner.Left ? "left " : "right")} {corner.Turn,3:F0} deg  brakes {corner.BrakingStart * length,6:F0}  entry {corner.Entry * length,6:F0}  apex {corner.Apex * length,6:F0}  exit {corner.Exit * length,6:F0} m  {corner.ApexSpeed * 3.6f,3:F0} km/h {corner.Speed,-6} {(corner.Slows ? "" : "flat out ")}{corner.Name}");
+        {
+            Console.WriteLine($"  {corner.Number,2}  T{(corner.Official > 0 ? corner.Official : "-"),-2} {(corner.Left ? "left " : "right")} {corner.Turn,3:F0} deg  "
+                + $"brakes {corner.BrakingStart * length,6:F0}  entry {corner.Entry * length,6:F0}  apex {corner.Apex * length,6:F0}  exit {corner.Exit * length,6:F0} m  "
+                + $"{corner.ApexSpeed * 3.6f,3:F0} km/h {corner.Speed,-6} {(corner.Slows ? "" : "flat out ")}{corner.Name}");
+        }
         var driving = race.Driving;
         if (driving.LastLap is not { } lap) return;
-        Console.WriteLine($"lap {lap.Lap}: {lap.Time:F2} s, full throttle {lap.FullThrottle:P0}, braking {lap.Braking:P0}, coasting {lap.Coasting:P1}, balance {lap.Balance:F2}, {lap.Slides} slides, too much wheel {lap.FrontOverSlip:F1} s, kerbs {lap.KerbSeconds:F1} s; {(driving.Calibrated ? "calibrated" : "not calibrated")}");
+        Console.WriteLine($"lap {lap.Lap}: {lap.Time:F2} s, full throttle {lap.FullThrottle:P0}, braking {lap.Braking:P0}, coasting {lap.Coasting:P1}, balance {lap.Balance:F2}, "
+            + $"{lap.Slides} slides, too much wheel {lap.FrontOverSlip:F1} s, kerbs {lap.KerbSeconds:F1} s; {(driving.Calibrated ? "calibrated" : "not calibrated")}");
         foreach (var pass in driving.LastPasses)
-            Console.WriteLine($"  {pass.Corner,2}  {pass.Time,6:F2} s  lost {pass.Lost,5:F2}  {pass.EntrySpeed * 3.6f,3:F0} > {pass.ApexSpeed * 3.6f,3:F0} > {pass.ExitSpeed * 3.6f,3:F0} km/h  gear {pass.Gear}  brakes {pass.BrakePoint,4:F0} m before, {pass.PeakBrake:P0}, trail {pass.TrailBraking,4:F2}  throttle {pass.ThrottlePoint,4:F0} m  coasts {pass.CoastSeconds:F2}  balance {pass.BalanceEntry,5:F2} {pass.BalanceMiddle,5:F2} {pass.BalanceExit,5:F2}{(pass.Traffic ? "  traffic" : "")}");
-        foreach (var slide in driving.Slides) Console.WriteLine($"  slide in lap {slide.Lap} at {slide.Fraction * length:F0} m, {slide.Cause}, {slide.Seconds:F2} s, {slide.PeakAngle:F1} degrees{(slide.Spin ? ", spin" : "")}");
+        {
+            Console.WriteLine($"  {pass.Corner,2}  {pass.Time,6:F2} s  lost {pass.Lost,5:F2}  {pass.EntrySpeed * 3.6f,3:F0} > {pass.ApexSpeed * 3.6f,3:F0} > {pass.ExitSpeed * 3.6f,3:F0} km/h"
+                + $"  gear {pass.Gear}  brakes {pass.BrakePoint,4:F0} m before, {pass.PeakBrake:P0}, trail {pass.TrailBraking,4:F2}  throttle {pass.ThrottlePoint,4:F0} m  "
+                + $"coasts {pass.CoastSeconds:F2}  balance {pass.BalanceEntry,5:F2} {pass.BalanceMiddle,5:F2} {pass.BalanceExit,5:F2}{(pass.Traffic ? "  traffic" : "")}");
+        }
+        foreach (var slide in driving.Slides)
+            Console.WriteLine($"  {(slide.Spin ? "spin" : "slide")} in lap {slide.Lap} at {slide.Fraction * length:F0} m, {slide.Cause}, {slide.Seconds:F2} s, {slide.PeakAngle:F1} degrees");
     }
 
     private static void Draw(string output, RaceState race, bool[] calm, bool[] busy)
@@ -109,9 +120,11 @@ internal static class TrackSheet
         foreach (var corner in track.Corners)
         {
             var (x, y) = Beside(corner.Apex, corner.Left ? -30 : 30);
-            list.Text(new Box((int)x - 40, (int)y - 14, 80, 28), corner.Official > 0 ? $"{corner.Official}" : $"({corner.Number})", number, corner.Slows ? theme.Key : theme.Label, TextAlign.Center);
+            var text = corner.Official > 0 ? $"{corner.Official}" : $"({corner.Number})";
+            list.Text(new Box((int)x - 40, (int)y - 14, 80, 28), text, number, corner.Slows ? theme.Key : theme.Label, TextAlign.Center);
         }
-        list.Text(new Box(20, 14, 900, 24), $"{race.Info.Track.Name}   {track.Length:F0} m   green: a call of {Call:F0} s may begin   red: braking   brackets: our own number", small, theme.Label);
+        var legend = $"{race.Info.Track.Name}   {track.Length:F0} m   green: a call of {Call:F0} s may begin   red: braking   brackets: our own number";
+        list.Text(new Box(20, 14, 900, 24), legend, small, theme.Label);
         using var surface = new Surface(list.Width, list.Height);
         Painter.PaintAll(surface, list, fonts);
         Png.Save(output, surface);

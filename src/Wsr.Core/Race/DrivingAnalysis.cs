@@ -59,7 +59,8 @@ public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLos
 }
 
 /// <summary>One whole lap in a few numbers.</summary>
-public sealed record LapDriving(int Lap, float Time, float FullThrottle, float Braking, float Coasting, float Balance, float SlideSeconds, int Slides, float FrontOverSlip, float KerbSeconds, float AbsSeconds, float TractionControlSeconds, float FuelUsed);
+public sealed record LapDriving(int Lap, float Time, float FullThrottle, float Braking, float Coasting, float Balance, float SlideSeconds, int Slides, float FrontOverSlip, float KerbSeconds,
+    float AbsSeconds, float TractionControlSeconds, float FuelUsed);
 
 /// <summary>
 /// Reads the driving out of steering, pedals, speed and rotation. The steering ratio and the car's centre are measured in
@@ -113,7 +114,10 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     public LapDriving? LastLap { get; private set; }
     /// <summary>The fastest clean lap of the session.</summary>
     public LapDriving? BestLap { get; private set; }
-    /// <summary>Corner passes of the last finished lap in driving order. The last corner ends half way down the next straight, so they come some seconds after the line: LapAnalysed is raised then.</summary>
+    /// <summary>
+    /// Corner passes of the last finished lap in driving order. The last corner ends half way down the next straight, so they come
+    /// some seconds after the line: LapAnalysed is raised then.
+    /// </summary>
     public IReadOnlyList<CornerPass> LastPasses { get; private set; } = [];
     /// <summary>Every corner of the track seen over the session, in conditions like now.</summary>
     public IReadOnlyList<CornerSummary> Corners { get; private set; } = [];
@@ -128,7 +132,10 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     internal bool InTraffic { get; private set; }
     internal bool InTow { get; private set; }
 
-    /// <summary>Front slip angle in degrees at which this car grips best in this speed range, learned on this kind of tyre. Unknown until the force has been seen to fall behind the peak.</summary>
+    /// <summary>
+    /// Front slip angle in degrees at which this car grips best in this speed range, learned on this kind of tyre. Unknown until the
+    /// force has been seen to fall behind the peak.
+    /// </summary>
     public Reading BestFrontSlip(CornerSpeed speed) => AsReading((Race.Track.IsWet ? _wet : _dry).Best(speed));
 
     /// <summary>Balance over the session for one speed range, degrees; positive = understeer.</summary>
@@ -197,8 +204,9 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         if (Info.PlayerCar.Path.Length == 0 || (_calibration.Turns.Count == 0 && LastLap is null)) return;
         // Old readings make room for new ones, or a driver could not change any more.
         var many = (_rearSlip.Sum() / 100_000) + 1;
-        Race.Knowledge.Save(SlipKey, new SlipDocument([.. _calibration.Turns], [.. _rearSlip.Select(count => count / many)], Rounded(_dry.Count), Rounded(_dry.Force), Rounded(_wet.Count), Rounded(_wet.Force)) { GameBuild = Info.GameBuild },
-            DrivingJson.Default.SlipDocument);
+        int[] rearSlip = [.. _rearSlip.Select(count => count / many)];
+        var known = new SlipDocument([.. _calibration.Turns], rearSlip, Rounded(_dry.Count), Rounded(_dry.Force), Rounded(_wet.Count), Rounded(_wet.Force)) { GameBuild = Info.GameBuild };
+        Race.Knowledge.Save(SlipKey, known, DrivingJson.Default.SlipDocument);
 
         static float[] Rounded(float[] values) => [.. values.Select(value => MathF.Round(value, 1))];
     }
@@ -321,7 +329,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         for (var i = 0; i < Frame.ReportCount; i++)
         {
             ref readonly var report = ref Frame.Reports[i];
-            var isContact = report.Kind is GameReportKind.Contact or GameReportKind.Damage || (report.Kind == GameReportKind.Incident && report.Cause is IncidentCause.CarContact or IncidentCause.WallContact);
+            var isContact = report.Kind is GameReportKind.Contact or GameReportKind.Damage
+                || (report.Kind == GameReportKind.Incident && report.Cause is IncidentCause.CarContact or IncidentCause.WallContact);
             if (isContact && Race.Me >= 0 && (report.Car == Race.Me || report.Other == Race.Me)) _health.Contact(Frame.PlayerCar.Lap);
         }
         while (Race.Events.TryNext(ref _seen, out var happened))
@@ -367,8 +376,9 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         var version = _version;
         var hasCorners = version == track.Version && _cuts.Length == track.Corners.Count;
         var curve = TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wet : _dry;
-        var input = new LapToReview(samples, (int)(from - first), (int)(until - 1 - first), lap, track.Length, hasCorners ? track.Corners : [], _cuts, _ruler, [curve.Best(CornerSpeed.Slow), curve.Best(CornerSpeed.Medium), curve.Best(CornerSpeed.Fast)],
-            [.. _slideTimes], track.HardestForce, _knowsGround, (Frame.Known & KnownFacts.Abs) != 0, (Frame.Known & KnownFacts.TractionControl) != 0, hasCorners ? _watched : []);
+        var input = new LapToReview(samples, (int)(from - first), (int)(until - 1 - first), lap, track.Length, hasCorners ? track.Corners : [], _cuts, _ruler,
+            [curve.Best(CornerSpeed.Slow), curve.Best(CornerSpeed.Medium), curve.Best(CornerSpeed.Fast)], [.. _slideTimes], track.HardestForce, _knowsGround,
+            (Frame.Known & KnownFacts.Abs) != 0, (Frame.Known & KnownFacts.TractionControl) != 0, hasCorners ? _watched : []);
         // What happened since the line belongs to the next lap.
         _slideTimes.RemoveAll(slide => slide.Until < samples[from - first].Time);
         Race.InBackground(() => DrivingReview.Of(input), review => Take(review, lap, version));
@@ -385,11 +395,14 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         if (version == _version) TakePasses(review.Passes, DrivingConditions.Of(lap));
         if (Race.Track.Pace is { } pace)
         {
-            var controls = Frame.Player.Controls;
-            var power = HashCode.Combine(controls[(int)InCarControl.EngineMap], controls[(int)InCarControl.FuelMixture], controls[(int)InCarControl.BoostLevel], controls[(int)InCarControl.HybridMode], controls[(int)InCarControl.HybridRegen]);
-            _health.Take(lap, review.Straights, [.. review.Straights.Select(run => Frame.Weather.WindSpeed * MathF.Cos(Frame.Weather.WindFrom - run.Heading))], power, pace.TopSpeedCosts);
+            var weather = Frame.Weather;
+            var power = HashCode.Combine(Setting(InCarControl.EngineMap), Setting(InCarControl.FuelMixture), Setting(InCarControl.BoostLevel),
+                Setting(InCarControl.HybridMode), Setting(InCarControl.HybridRegen));
+            _health.Take(lap, review.Straights, [.. review.Straights.Select(run => weather.WindSpeed * MathF.Cos(weather.WindFrom - run.Heading))], power, pace.TopSpeedCosts);
         }
         Race.Events.Add(RaceEventKind.LapAnalysed, Race.Me, lap: lap.Number);
+
+        float Setting(InCarControl control) => Frame.Player.Controls[(int)control];
     }
 
     private void TakePasses(CornerPass[] passes, DrivingConditions now)
@@ -405,20 +418,20 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
             drives[^1] = drives[^1] with { Pass = passes[i] };
         }
         LastPasses = passes;
-        Corners = [.. Race.Track.Corners.Where(corner => _drives.ContainsKey(corner.Number)).Select(corner => Summary(corner.Number, _drives[corner.Number].FindAll(drive => drive.On.AreLike(now)))).OfType<CornerSummary>()];
+        Corners = [.. Race.Track.Corners.Select(corner => Summary(corner.Number, now)).OfType<CornerSummary>()];
     }
 
     /// <summary>A pass that says what the driver can do here.</summary>
     private static bool IsClean(Drive drive) => !drive.Pass.Traffic && !(drive.Pass.SlideSeconds > 0.5f);
 
-    private CornerSummary? Summary(int corner, List<Drive> drives)
+    private CornerSummary? Summary(int corner, DrivingConditions now)
     {
-        if (drives.Count == 0) return null;
+        if (_drives.GetValueOrDefault(corner)?.FindAll(drive => drive.On.AreLike(now)) is not { Count: > 0 } drives) return null;
         var clean = drives.FindAll(IsClean);
         if (clean.Count == 0) clean = drives;
         float[] times = [.. clean.Select(drive => drive.Pass.Time)];
-        var (typical, best) = (TrackLap.MiddleOf([.. times]), times.Min());
-        return new CornerSummary(corner, drives.Count, typical, best, Spread(times), typical - best, Spread([.. Known(drive => drive.Pass.BrakePoint)]), _slides.Count(slide => slide.Corner == corner),
+        var (typical, best, slides) = (TrackLap.MiddleOf([.. times]), times.Min(), _slides.Count(slide => slide.Corner == corner));
+        return new CornerSummary(corner, drives.Count, typical, best, Spread(times), typical - best, Spread([.. Known(drive => drive.Pass.BrakePoint)]), slides,
             TrackLap.MiddleOf([.. Known(drive => drive.Pass.BalanceMiddle)]));
 
         IEnumerable<float> Known(Func<Drive, float> part) => clean.Select(part).Where(value => !float.IsNaN(value));

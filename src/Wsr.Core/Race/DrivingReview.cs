@@ -123,7 +123,8 @@ internal sealed class DrivingReview
         for (var i = smooth.Length - 1; i >= 0; i--) smooth[i] = value = Next(value, smooth[i], i + 1 < smooth.Length ? _seconds[i + 1] : 0);
         return smooth;
 
-        static float Next(float before, float now, float seconds) => float.IsNaN(before) || float.IsNaN(now) || seconds == 0 ? now : before + ((now - before) * (1 - MathF.Exp(-MathF.Tau * Cutoff * seconds)));
+        static float Next(float before, float now, float seconds) =>
+            float.IsNaN(before) || float.IsNaN(now) || seconds == 0 ? now : before + ((now - before) * (1 - MathF.Exp(-MathF.Tau * Cutoff * seconds)));
     }
 
     // ---- one corner ----
@@ -272,9 +273,10 @@ internal sealed class DrivingReview
         var (from, until) = (_lap.LineFrom + 1, _lap.LineUntil);
         var time = Math.Max(0.1f, Seconds(from, until, _ => true));
         var slides = _lap.Slides.Count(slide => slide.From >= _samples[from].Time && slide.From < _samples[until].Time);
-        return new LapDriving(_lap.Lap.Number, _lap.Lap.Time, Seconds(from, until, i => _samples[i].Throttle >= FullThrottle) / time, Seconds(from, until, i => _samples[i].Brake > BrakeOn) / time,
-            Seconds(from, until, Coasts) / time, Mean(from, until), Angled(from, until, i => _slides[i]), slides, OverSlip(from, until), Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
-            Known(_lap.KnowsAbs, from, until, TraceMarks.Abs), Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl), _lap.Lap.FuelUsed);
+        var (full, brakes) = (Seconds(from, until, i => _samples[i].Throttle >= FullThrottle), Seconds(from, until, i => _samples[i].Brake > BrakeOn));
+        return new LapDriving(_lap.Lap.Number, _lap.Lap.Time, full / time, brakes / time, Seconds(from, until, Coasts) / time, Mean(from, until),
+            Angled(from, until, i => _slides[i]), slides, OverSlip(from, until), Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb), Known(_lap.KnowsAbs, from, until, TraceMarks.Abs),
+            Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl), _lap.Lap.FuelUsed);
     }
 
     private (float Sum, float Seconds)[] BalanceBySpeed()
@@ -302,11 +304,12 @@ internal sealed class DrivingReview
     private DrivingTyreCurve TyreCurve()
     {
         const float mostPull = 6;
+        const TraceMarks elsewhere = TraceMarks.Kerb | TraceMarks.OffTrack | TraceMarks.Pits | TraceMarks.Gap;
         var curve = new DrivingTyreCurve();
         for (var i = Math.Max(2, _lap.LineFrom + 1); i <= _lap.LineUntil; i++)
         {
             var pull = (_samples[i].Speed - _samples[i - 2].Speed) / Math.Max(0.01f, _seconds[i] + _seconds[i - 1]);
-            if (!_slides[i] && MathF.Abs(pull) < mostPull && Force(i) > 4 && !_samples[i].Is(TraceMarks.Kerb | TraceMarks.OffTrack | TraceMarks.Pits | TraceMarks.Gap)) curve.Note(_samples[i].Speed, _front[i], Force(i));
+            if (!_slides[i] && MathF.Abs(pull) < mostPull && Force(i) > 4 && !_samples[i].Is(elsewhere)) curve.Note(_samples[i].Speed, _front[i], Force(i));
         }
         return curve;
     }

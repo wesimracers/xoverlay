@@ -73,7 +73,8 @@ internal sealed class DrivingCalibration
     public bool Take(in TraceSample sample, float sideForce, bool slipped)
     {
         if (float.IsNaN(sample.Forward + sample.Side + sample.Yaw + sample.Steering)) return false;
-        if (float.IsNaN(_forward) || sample.Is(TraceMarks.Gap)) (_forward, _side, _yaw, _steering, _force, _lastAt) = (sample.Forward, sample.Side, sample.Yaw, sample.Steering, sideForce, sample.Time);
+        if (float.IsNaN(_forward) || sample.Is(TraceMarks.Gap))
+            (_forward, _side, _yaw, _steering, _force, _lastAt) = (sample.Forward, sample.Side, sample.Yaw, sample.Steering, sideForce, sample.Time);
         var fresh = 1 - MathF.Exp(-MathF.Tau * Cutoff * (float)Math.Clamp(sample.Time - _lastAt, 0, 0.25));
         _lastAt = sample.Time;
         _forward += (sample.Forward - _forward) * fresh;
