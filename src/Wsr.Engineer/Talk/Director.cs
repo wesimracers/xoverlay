@@ -48,8 +48,6 @@ public sealed partial class Director
     /// <summary>The talk about the setup, and about the race that is over. Null when nobody keeps the setups.</summary>
     private readonly GarageDesk? _desk;
     private readonly Moment _moment = new();
-    /// <summary>Kinds the driver does not want to hear in this session.</summary>
-    private readonly HashSet<string> _off = [];
     private RaceState? _race;
     private int _epoch = -1;
     private long _event;
@@ -145,7 +143,6 @@ public sealed partial class Director
         }
         Calls.Begin(race);
         _moment.Reset();
-        _off.Clear();
         (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
         // What he is saying just now belongs to nobody any more.
         (_for, _remark) = (null, null);
@@ -236,7 +233,7 @@ public sealed partial class Director
         {
             var notice = _notices[i];
             if (notice.Waits is not { Fate: Fate.Waits } remark) continue;
-            if (Veto(notice, remark, settings.Engineer, race.Frame.Sim) is { } never) KeepBack(race, settings, notice, remark, never);
+            if (Veto(race, notice, remark, settings.Engineer) is { } never) KeepBack(race, settings, notice, remark, never);
             else if (_now > remark.Until) KeepBack(race, settings, notice, remark, remark.Why.Length > 0 ? remark.Why : NoPlace);
             else
             {
@@ -276,14 +273,14 @@ public sealed partial class Director
     }
 
     /// <summary>Why this will not be said in this session, null when it may.</summary>
-    private string? Veto(Notice notice, Remark remark, EngineerSettings settings, Sim game)
+    private string? Veto(RaceState race, Notice notice, Remark remark, EngineerSettings settings)
     {
         // "Tell me when he pits": the order and the news are the same sentence.
         if (_spokenOf is { Remark: { } before } && before.Call == remark.Call && before.Subject.Car == remark.Subject.Car && _now - _spokenOf.At < Twice && !ReferenceEquals(_spokenOf.Notice, notice)) return "he had just said it";
         if (_desk?.KeepsTimesBack == true && TellsTimes(remark.Call)) return "a setup test was running: first he feels, then he hears times";
-        if (settings.LeaveFlagsToGame && game == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
+        if (settings.LeaveFlagsToGame && race.Frame.Sim == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
-        if (_off.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
+        if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }

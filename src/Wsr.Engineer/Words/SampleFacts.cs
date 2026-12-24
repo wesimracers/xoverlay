@@ -32,7 +32,7 @@ public static class SampleFacts
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_traction", "bouncy", "locks_front"]),
-        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "dry"]),
+        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
     ];
 
     private static readonly (string Setting, string Way)[] Changes = [("front-bar", "soften"), ("rear-wing", "lower"), ("front-ride-height", "raise"), ("diff-preload", "increase"), ("brake-bias", "rearward"), ("rear-spring", "stiffen")];

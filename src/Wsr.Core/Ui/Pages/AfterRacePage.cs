@@ -82,8 +82,9 @@ public sealed class AfterRacePage : Page
         if (_words.Has(app, race))
             using (ui.Card("Your engineer about this race")) _words.Draw(ui, app, race);
         var wide = ui.Width >= ui.Px(760);
-        var cards = new List<Action>(3);
+        var cards = new List<Action>(4);
         if (bill is not null && BillWords.OnTheLap(bill) is { Length: > 0 } where) cards.Add(() => DrawLap(ui, bill, where));
+        if (race.Marks.Count > 0) cards.Add(() => DrawMoments(ui, race, memory.IsRecorded(race)));
         if (race.Smoothness is { } smooth) cards.Add(() => DrawSmoothness(ui, smooth));
         if (race.Calls.Count > 0) cards.Add(() => DrawCalls(ui, race.Calls));
         foreach (var row in cards.Chunk(wide ? 2 : 1))
@@ -248,6 +249,20 @@ public sealed class AfterRacePage : Page
             taken.Add((from, from + width));
             ui.List.Text(new Box(from, line.Y, width, line.Height), words, ui.Small, ink);
         }
+    }
+
+    // ---- the moments ----
+
+    /// <summary>When they were on the clock that a replay shows too: he finds them there himself.</summary>
+    private static void DrawMoments(Ui ui, SessionRecord race, bool isRecorded)
+    {
+        using var card = ui.Card("Moments you marked");
+        Span<char> buffer = stackalloc char[16];
+        foreach (var mark in race.Marks)
+            OnLap(ui, mark.Lap, $"Session time {Format.Clock(buffer, mark.SessionTime)}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $", {place}" : "")}", UiTheme.Text);
+        if (race.Sim != Sim.IRacing || !isRecorded) return;
+        ui.Space(4);
+        ui.Paragraph("Go to this time in iRacing's replay: the overlays then show your pedals, fuel and gaps of that moment, and you can ask the engineer about it.", UiTheme.Soft, ui.Small);
     }
 
     // ---- the engineer ----

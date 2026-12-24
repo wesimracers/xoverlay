@@ -39,7 +39,7 @@ public sealed class GarageDesk
 
     private FactSheet Picture(RaceState race, PictureRules rules)
     {
-        var picture = _lookups.Beside(RacePicture.Whole(race, rules), _setup);
+        var picture = _lookups.Beside(Knowledge.Everything.Picture(race, rules), _setup);
         _race.Tell(picture, race);
         return picture;
     }
@@ -48,7 +48,7 @@ public sealed class GarageDesk
     {
         var feelsFirst = _setup.FeelsFirst;
         if (feelsFirst && GarageLookups.IsAboutTimes(call)) return GarageLookups.FeelFirst(new FactSheet(rules.Units, rules.Names));
-        var sheet = await (_lookups.AnswerAsync(call, race, rules) ?? Lookups.AnswerAsync(call, race, rules, stop)).ConfigureAwait(false);
+        var sheet = await (_lookups.AnswerAsync(call, race, rules) ?? Knowledge.Everything.LookUpAsync(call, race, rules, stop)).ConfigureAwait(false);
         return feelsFirst ? GarageLookups.WithoutTimes(sheet) : sheet;
     }
 
