@@ -30,7 +30,7 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     private string[] _otherGames = [];
     private ButtonPlan _always = ButtonPlan.Empty;
     private double _watchedUntil;
-    private bool _chatOff;
+    private bool _chatOff, _fellOver;
     private string _said = "";
     private int _changed;
     // Race thread.
@@ -40,9 +40,10 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
 
     /// <param name="post">Runs something on the window thread soon.</param>
     /// <param name="games">Program names without ".exe", so that profiles can follow the game.</param>
-    public ButtonService(IAppModel app, Action<Action> post, IEnumerable<(string Program, Sim Game)> games)
+    /// <param name="fellOver">See <see cref="InputLoop"/>.</param>
+    public ButtonService(IAppModel app, Action<Action> post, IEnumerable<(string Program, Sim Game)> games, bool fellOver)
     {
-        (_app, _post) = (app, post);
+        (_app, _post, _fellOver) = (app, post, fellOver);
         foreach (var (program, game) in games) _games.TryAdd(program, game);
         _hotKeys = new HotKeys(HotKeyMoved);
         KeySender.ReadTitles();
@@ -85,7 +86,8 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
     {
         if (_loop is { Failed: false }) return;
         _loop?.Dispose();
-        _loop = new InputLoop(this, Games(), _settings, _situation);
+        _loop = new InputLoop(this, Games(), _settings, _situation, _fellOver);
+        _fellOver = false;
     }
 
     private Dictionary<string, Sim> Games()

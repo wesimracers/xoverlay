@@ -201,8 +201,7 @@ public sealed partial class Ui
         }
         var most = Math.Max(1, Math.Min(titles.Length, 10));
         var width = owner.Width;
-        // The tick before a line, the edge around all of them and the bar for scrolling.
-        foreach (var title in titles) width = Math.Max(width, (int)MathF.Ceiling(Body.Measure(title)) + Px(26 + 4 + 8 + 12 + 2));
+        foreach (var title in titles) width = Math.Max(width, (int)Body.Measure(title) + Px(40));
         var height = (most * row) + Px(8);
         var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
         _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);

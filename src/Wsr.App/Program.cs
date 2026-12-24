@@ -71,6 +71,7 @@ internal static class Program
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
         {
+            Input.KeySender.LastWords();
             var error = crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown");
             Crash.Fell(error);
             Log.Error("crash", error);
