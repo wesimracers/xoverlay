@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/shops tools/tmp
+mkdir -p out/race tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,58 +106,36 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/shops.ps1 <<'EOF_FIRST'
+cat > tools/tmp/race.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
-$user = (Resolve-Path 'out/user').Path
-$docs = "$env:USERPROFILE/Documents"; $down = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $down | Out-Null
-Copy-Item "$user/Documents/*" $docs -Recurse -Force
-$setups = "$docs/iRacing/setups"
-function Places($title) { Write-Output "--- $title"; Get-ChildItem $setups -Recurse -File | ForEach-Object { $_.FullName.Substring($setups.Length + 1) } }
-$first = Get-ChildItem "$user/Downloads" -File | Select-Object -First 3; $first | ForEach-Object { Copy-Item $_.FullName $down }
+$user = (Resolve-Path 'out/user').Path; Copy-Item "$user/Documents/*" "$env:USERPROFILE/Documents" -Recurse -Force
 $data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
-@{ general = @{ firstRunDone = $true }; engineer = @{ on = $false } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
-Places 'setups before'
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 3
-# downloads arrive the way a browser writes them
-Get-ChildItem "$user/Downloads" -File | Select-Object -Skip 3 | ForEach-Object { Copy-Item $_.FullName $down }
-Wait-For 'Yes, sort my setups' 60; Shot 'offer'; List 'offer'
-Click 'Yes, sort my setups'; Start-Sleep 1; Shot 'clicked'
-Wait-For 'Undo' 60; Start-Sleep 5; Shot 'home-sorted'; List 'home sorted'; Places 'setups after'
-Write-Output "downloads still there: $(@(Get-ChildItem $down -File).Count) of $(@(Get-ChildItem "$user/Downloads" -File).Count)"
-Click 'Answer'; Start-Sleep 1; Shot 'questions'; List 'questions'
-# the answers a driver would give: the first likely one
-for ($i = 0; $i -lt 8; $i++) {
-    $all = @(Nodes); $at = -1
-    for ($k = 0; $k -lt $all.Count; $k++) { if ($all[$k].Current.Name -in 'Another car', 'Another track' -and $all[$k].Current.ControlType.ProgrammaticName -eq 'ControlType.Button') { $at = $k; break } }
-    if ($at -lt 1) { break }
-    while ($at -gt 0 -and $all[$at - 1].Current.ControlType.ProgrammaticName -eq 'ControlType.Button') { $at-- }
-    Write-Output "answer: $($all[$at].Current.Name)"; $r = $all[$at].Current.BoundingRectangle; ClickAt ([int]($r.X + 20)) ([int]($r.Y + 12)); Start-Sleep 2
-}
-Shot 'answered'; List 'questions left'
-Wheel 60 1000 600; Shot 'bottom'
-Top; Seek 'VRS'; Start-Sleep 1; Shot 'my-shop'; List 'my shop'
-Top; Seek 'Undo'; Start-Sleep 3; Shot 'undone'; Places 'setups after one undo'
-Click 'Home'; Start-Sleep 1; Shot 'home-week'; List 'home with a shop'
-Click 'VRS'; Start-Sleep 6; Shot 'shop-opened'; Write-Output "browser: $([W]::Text([W]::GetForegroundWindow()))"
-Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-List 'home after the visit'
-# a new one, while the car stands in the garage of the game: the note beside the clock
-Copy-Item (Get-ChildItem "$user/Downloads/*.sto" | Select-Object -First 1).FullName "$down/VRS_26S4_296GT3_Spa_R9.sto"; Start-Sleep 25; Shot 'one-more'; List 'home with one more'
-# the week after
-Stop-Process $p; $p.WaitForExit(); Get-Content "$data/shops.json" | Select-String 'eminded'
-(Get-Content "$data/shops.json" -Raw) -replace '("reminded"\s*:\s*")[0-9-]+"', '${1}2026-12-15"' | Set-Content -Encoding ascii "$data/shops.json"
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 4; Shot 'next-week'; List 'home a week later'
-Click 'Not this week'; Start-Sleep 2; Shot 'not-this-week'
-Stop-Process $p; $p.WaitForExit()
-Get-Content "$data/logs/*.log"
+@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1; talks = 'talkative' } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 3; Shot 'start'
+function ToFront { [W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1 }
+# a whole race of an hour in ten minutes, from the first lap on
+Play 'iracing' @('scene=dry', 'at=5', 'minutes=13', 'speed=6') 20; Shot 'race-early'
+Start-Sleep 60; Shot 'race-1'
+ToFront; foreach ($page in 'Before the race', 'Setup', 'Engineer') { Click $page; Start-Sleep 1; Shot "during-$page"; List "$page during the race" }
+for ($i = 2; $i -lt 10; $i++) { Start-Sleep 55; [W]::MoveWindow((Window), 700, 100, 1180, 820, $true) | Out-Null; Shot "race-$i" }
+Start-Sleep 100; Shot 'finish'
+End-Game; Start-Sleep 5; ToFront
+foreach ($page in 'Home', 'After the race', 'Races', 'Before the race', 'Setup') { Click $page; Start-Sleep 2; Shot "after-$page"; List "$page after the race"; Wheel 60 1000 600; Shot "after-$page-end"; Top }
+Click 'Races'; Start-Sleep 1; $row = @(Nodes | Where-Object { $_.Current.Name -like 'When *' })[0]; if ($row) { $r = $row.Current.BoundingRectangle; ClickAt ([int]($r.X + 40)) ([int]($r.Y + 10)); Start-Sleep 1; Shot 'one-race'; List 'one race' }
+# the second game with the same data
+Play 'lmu' @('scene=dry', 'at=5', 'minutes=5', 'speed=6') 20; Shot 'lmu'; Start-Sleep 150; Shot 'lmu-later'; End-Game; ToFront
+foreach ($page in 'After the race', 'Races', 'Setup', 'Before the race') { Click $page; Start-Sleep 1; Shot "lmu-$page"; List "$page after LMU" }
+Stop-Process $p; $p.WaitForExit(); Get-Content "$data/logs/*.log"
+Get-ChildItem $data -Recurse -File | ForEach-Object { '{0} {1}' -f $_.Length, $_.FullName.Substring($data.Length + 1) }
+Remove-Item "$data/recordings" -Recurse -Force -ErrorAction SilentlyContinue
 EOF_FIRST
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/shops.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/shops  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/race.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/race  2>&1
 rm -rf out/user out/app

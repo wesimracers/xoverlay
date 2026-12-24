@@ -194,7 +194,7 @@ The pulse comes from the app Pulsoid.
 
 ## Sharing a PC
 
-Several Windows accounts can use one setup: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+Several Windows accounts can share their settings and laps: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
 
 ## When something is wrong
 
