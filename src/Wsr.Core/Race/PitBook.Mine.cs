@@ -22,7 +22,7 @@ public enum StopStep : byte
 }
 
 /// <summary>The driver's own stop at this moment. NaN = not known, or not the time for it.</summary>
-/// <param name="ToBox">Metres to the box.</param>
+/// <param name="ToBox">Metres to the box. Unknown when he stands in it.</param>
 /// <param name="ToBrake">Seconds until he has to brake for it, below 0 when he should be on the brakes. A count of three ends at 0.</param>
 /// <param name="WorkLeft">Seconds until the crew is done, an estimate. Unknown where the game does not tell what was ordered.</param>
 /// <param name="ToExit">Metres to the end of the lane.</param>
@@ -76,6 +76,9 @@ public sealed partial class PitBook
     /// <summary><see cref="OwnStop.ToBox"/> is measured on a way he has driven before. Else it is taken from the track beside the lane.</summary>
     internal bool KnowsTheWay => _wayPoints > 0;
 
+    /// <summary>iRacing tells what is ordered, and it is neither fuel nor tyres.</summary>
+    public bool NothingOrdered => (Frame.Known & KnownFacts.PitRequest) != 0 && (Frame.Player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.AutoFuel)) == 0;
+
     private void ForgetMine()
     {
         (Mine, Lost) = (OwnStop.None, StopLoss.Unknown);
@@ -107,7 +110,7 @@ public sealed partial class PitBook
         Mine = OwnStop.None with
         {
             Step = step, Enough = step == StopStep.Go && CrewAtWork,
-            ToBox = step == StopStep.In ? Math.Max(0, _toBox) : float.NaN,
+            ToBox = step == StopStep.In && !(player.InPitStall && player.Speed < Stands) ? Math.Max(0, _toBox) : float.NaN,
             ToBrake = step == StopStep.In && player.Speed > 3 ? (_toBox / player.Speed) - (player.Speed / (2 * _braking)) : float.NaN,
             WorkLeft = step switch { StopStep.Work => WorkLeft(player), StopStep.Optional => player.OptionalRepairSeconds, _ => float.NaN },
             ToExit = step == StopStep.Out && Race.Track.PitExit - sample.LapFraction is var share ? (share - MathF.Floor(share)) * Race.Track.Length : float.NaN,

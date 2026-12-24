@@ -1,7 +1,10 @@
 using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -96,15 +99,16 @@ public sealed class CockpitStopTests
     /// <summary>The player alone, with a hand on everything the game says about his stop. He sees the stop as it was one picture ago.</summary>
     private sealed class Crew
     {
-        public readonly LapsStage Stage = LapsStage.Started(1);
+        public readonly LapsStage Stage;
         public readonly List<OwnStop> Seen = [];
         public PitService Wishes = PitService.Fuel | PitService.AllTyres;
         public PitStallStatus Status;
         public float Fuel = 30, Optional = float.NaN, Lane = 1;
 
-        public Crew(string series = "IMSA")
+        public Crew(string series = "IMSA", SessionKind kind = SessionKind.Race, float box = 0.02f)
         {
-            Stage.Info = Stage.Info with { Rules = new EventRules { SeriesTag = series }, PlayerCar = new PlayerCarInfo { TankLitres = 100 }, Track = Stage.Info.Track with { PitStallFraction = 0.02f } };
+            Stage = LapsStage.Started(1, kind: kind);
+            Stage.Info = Stage.Info with { Rules = new EventRules { SeriesTag = series }, PlayerCar = new PlayerCarInfo { TankLitres = 100 }, Track = Stage.Info.Track with { PitStallFraction = box } };
             Stage.Known = KnownFacts.PitRequest;
             Stage.Cockpit = player =>
             {
@@ -117,6 +121,14 @@ public sealed class CockpitStopTests
         }
 
         public OwnStop Now => Stage.Race.Pits.Mine;
+
+        /// <summary>What the panel says about it.</summary>
+        public string Panel()
+        {
+            Stage.Run(0.3);
+            var panel = new NowOverlay();
+            return CockpitStage.TextsOf(CockpitStage.Draw(new OverlayContext(Stage.Race), panel, CockpitStage.Dress(panel, Stage.Info), new DisplayList()));
+        }
 
         public void DriveIn()
         {
@@ -236,6 +248,55 @@ public sealed class CockpitStopTests
         Assert.Equal(StopStep.Go, crew.Now.Step);
         crew.DriveOut();
         Assert.Equal(StopLoss.Unknown, crew.Stage.Race.Pits.Lost);
+    }
+
+    /// <summary>Everything cleared and nothing chosen after it: he would stand there for nothing. The windscreen ticks itself.</summary>
+    [Theory]
+    [InlineData(SessionKind.Race, true, "no fuel, no tyres ordered")]
+    [InlineData(SessionKind.Practice, true, "")]
+    [InlineData(SessionKind.Race, false, "")]       // the game does not tell what is ordered
+    public void Whoever_comes_in_with_nothing_ordered_reads_it_while_there_is_time(SessionKind kind, bool isTold, string expected)
+    {
+        var crew = new Crew(kind: kind, box: 0.04f) { Wishes = PitService.Windscreen };
+        if (!isTold) crew.Stage.Known = KnownFacts.None;
+        crew.Stage.RunTo(1.5);
+        crew.DriveIn();
+        Assert.Equal(expected, string.Join(" | ", crew.Panel().Split(" | ").Where(text => text.Contains("order", StringComparison.Ordinal))));
+        crew.Wishes |= PitService.Fuel;
+        Assert.StartsWith("BOX", crew.Panel());
+        Assert.DoesNotContain("order", crew.Panel());
+    }
+
+    /// <summary>He stands where he should and nobody works: there are no metres left to drive.</summary>
+    [Fact]
+    public void In_the_box_there_are_no_metres_to_the_box()
+    {
+        var crew = new Crew(box: 0.03f) { Wishes = PitService.None };
+        crew.Stage.RunTo(1.5);
+        crew.DriveIn();
+        Assert.Contains(" m", crew.Panel());
+        crew.Stand(3);
+        Assert.Equal("BOX | no fuel, no tyres ordered", crew.Panel());
+        crew.Wishes = PitService.Fuel;
+        crew.Stand(0.5);
+        Assert.StartsWith("WORK | ", crew.Panel());
+    }
+
+    /// <summary>In recorded stops the crew needed a second longer than we thought. Whoever goes at "0 s" leaves litres behind.</summary>
+    [Fact]
+    public void As_long_as_the_crew_works_it_never_says_zero()
+    {
+        var crew = new Crew { Wishes = PitService.Fuel };
+        WorkBegun(crew);
+        crew.Fuel += 39.9f;
+        crew.Stand(1);
+        Assert.Equal("WORK | ~ | 1 s", crew.Panel());
+        crew.Fuel += 0.1f;
+        crew.Stand(1);
+        Assert.Equal("WORK | ~ | 1 s", crew.Panel());
+        (crew.Wishes, crew.Status) = (PitService.None, PitStallStatus.Complete);
+        crew.Stand(0.5);
+        Assert.Equal("GO", crew.Panel());
     }
 
     [Fact]

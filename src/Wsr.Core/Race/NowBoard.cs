@@ -31,7 +31,7 @@ public enum NowKind : byte
     Changed,
     /// <summary>Value = seconds per lap the other kind of tyre would bring, Before = (float)<see cref="TyreKind"/> of it, Count = cars on it.</summary>
     OtherTyres,
-    /// <summary>Any lap from Before to Value is as good as the other.</summary>
+    /// <summary>Any lap from Before to Value is as good as the other. Told for some seconds when it opens.</summary>
     StopWindow,
 }
 
@@ -58,8 +58,9 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     /// <summary>
     /// Seconds. A duel is one from DuelFrom on and ends after DuelBreak. Two cars can drive behind each other for an hour, and the
     /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
+    /// The stop window is told when it opens; for the laps until it closes it stands in the quiet line.
     /// </summary>
-    private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180;
+    private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180, ShowWindow = 20;
     /// <summary>
     /// Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an
     /// accident, and slower cars nearer than InSight he sees himself.
@@ -70,7 +71,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f, WorthChanging = 0.3f;
     /// <summary>Until when each car was told as a duel.</summary>
     private readonly double[] _toldUntil = new double[Frame.MaxCars];
-    private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen;
+    private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen, _windowUntil;
     private long _seen;
     private int _duel = -1, _quickerSince = -1;
     private Place _quicker;
@@ -84,7 +85,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Topic = NowTopic.None;
-        (Since, _next, _changedAt, _changeUntil, _duelSince, _duelSeen) = (0, 0, 0, 0, 0, 0);
+        (Since, _next, _changedAt, _changeUntil, _duelSince, _duelSeen, _windowUntil) = (0, 0, 0, 0, 0, 0, double.NaN);
         (_seen, _duel, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, default, float.NaN);
         _beforeStop = _beforeYellow = _before = default;
         Array.Fill(_toldUntil, double.NegativeInfinity);
@@ -171,7 +172,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         var stop = Race.Pits.Mine;
         // In practice nobody hurries him out of his box.
         if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && Race.Session.Kind is not (SessionKind.Race or SessionKind.Qualifying))) return false;
-        var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Ceiling(stop.WorkLeft) };
+        // The crew often needs a second longer than we think. Whoever goes at "0 s" leaves litres behind.
+        var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Max(1, MathF.Ceiling(stop.WorkLeft)) };
         topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = stop.Step == StopStep.In && Race.Pits.KnowsTheWay ? Trust.Measured : Trust.Estimated };
         return true;
 
@@ -389,10 +391,12 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
 
     private bool IsWindow(out NowTopic topic)
     {
-        var (first, last) = Race.Strategy.Window;
-        topic = NowTopic.None with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
-        if (first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last) return true;
         topic = NowTopic.None;
-        return false;
+        var (first, last) = Race.Strategy.Window;
+        if (!(first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last)) _windowUntil = double.NaN;
+        else if (double.IsNaN(_windowUntil) && !Race.Track.Busy) _windowUntil = Race.Now + ShowWindow;
+        if (!(Race.Now < _windowUntil)) return false;
+        topic = topic with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
+        return true;
     }
 }

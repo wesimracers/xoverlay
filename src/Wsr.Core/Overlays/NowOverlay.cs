@@ -67,9 +67,10 @@ public sealed class NowOverlay : Overlay
 
         if (topic.Kind == NowKind.PitLane && race.Pits.Mine.Step == StopStep.In)
         {
-            // Only the metres count now.
+            // Only the metres count now, unless he would stand there for nothing.
             Ground(style, list, middle);
-            WayToTheBox(race, style, list, middle, topic);
+            if (race.Session.IsRace && race.Pits.NothingOrdered) list.Text(middle.Inset(2 * style.Unit, 0), "no fuel, no tyres ordered", style.ValueBold, style.Theme.Caution);
+            else WayToTheBox(race, style, list, middle, topic);
             if (HasQuietLine) Quiet(race, style, list, middle.Offset(0, middle.Height), _next);
             return;
         }

@@ -1,4 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30
-for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$|MethodBaseInvoker" | cut -c1-500 | tail -40; done; true
+dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u | head; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u; G=$(dirname $(find tools/Wsr.Pretender/bin/Release -name Wsr.Pretender.exe | head -1)); powershell -File tools/look.ps1 -App out/app/wesimracers.exe -Game $G -Out out/look; powershell -File tools/look.ps1 -App out/app/wesimracers.exe -Game $G -Out out/look -Kind lmu -Program "Le Mans Ultimate"; rm -rf out/app
