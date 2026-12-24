@@ -32,6 +32,17 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
 
     /// <summary>
+    /// The same for the game's own reference lap of the car's model, whoever drives it. iRacing makes it slower when the track
+    /// is wet, but by less than cars really lose: good for comparing cars at one moment. Unknown in the other games.
+    /// </summary>
+    public Reading ByModel(int car, float from, float to)
+    {
+        var distance = to - from;
+        distance -= MathF.Floor(distance);
+        return Info.Driver(car) is { } driver && _references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+    }
+
+    /// <summary>
     /// Time per cell in seconds for one car (index = cell), empty when nothing is known yet. The sum is one lap.
     /// Valid until the next frame.
     /// </summary>
