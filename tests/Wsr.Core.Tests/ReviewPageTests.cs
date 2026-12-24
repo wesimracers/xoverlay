@@ -112,16 +112,33 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = After(ReviewStage.Race());
         stage.ScrollTo("Who was there, and all your other races", 600, 600).Click("Who was there, and all your other races");
-        Assert.True(stage.Shows("Marked drivers") || stage.Shows("Races"));
-        Assert.False(stage.Shows("Where the time went"));
+        Assert.True(stage.Shows("Who was there"));
+        Assert.False(stage.Shows("96.4 s behind the winner."));
+    }
+
+    [Fact]
+    public void An_old_race_is_opened_from_the_list_of_all_races_and_one_that_is_erased_meanwhile_is_not_waited_for()
+    {
+        SessionRecord[] many = [.. Enumerable.Range(1, 20).Select(day => ReviewStage.Race() with { Id = $"2611{day:00}-203015", Track = $"Track {day:00}", At = new DateTimeOffset(2026, 11, day, 20, 30, 15, default), ClassPlace = day == 2 ? 9 : 4 })];
+        var stage = After(many);
+        Assert.True(stage.Shows("Track 20, "));
+        stage.Open("Races").ScrollTo("Track 02", 600, 200).Click("Track 02").Send(default);
+        stage.ScrollTo("Where the time went", 600, 700).Click("Where the time went").Send(default);
+        Assert.True(stage.Shows("P9"), stage.Read());
+        Assert.True(stage.Shows("Track 02, "));
+        _memory.Erase(_memory.History.All.Single(race => race.Track == "Track 02"));
+        stage.Send(default).Send(default);
+        Assert.True(stage.Shows("P4"), stage.Read());
+        Assert.True(stage.Shows("Track 20, "));
     }
 
     [Fact]
     public void A_race_that_ended_early_says_when()
     {
-        var stage = After(ReviewStage.Race() with { End = SessionEnd.Retired, Laps = 45 });
+        var stage = After(ReviewStage.Out());
         Assert.True(stage.Shows("Your race ended on lap 46."));
-        Assert.True(stage.Shows("At that time: 96.4 s behind the winner."));
+        Assert.True(stage.Shows("At that time: 12.8 s behind P3."));
+        Assert.True(stage.Shows("The other car drove 67 more laps after that."));
     }
 
     [Fact]
@@ -189,7 +206,7 @@ public sealed class ReviewPageTests : IDisposable
         var preparation = new StandInPreparation(ReviewStage.Practice());
         var stage = Open("Before the race", app => app.Extras.Add(preparation));
         Assert.True(stage.Shows("Three things would help me."));
-        Assert.True(stage.Shows("First: drive through the pit lane once. All of it takes about 9 minutes."));
+        Assert.True(stage.Shows("First: drive through the pit lane once. In all about 9 minutes."));
         Assert.True(stage.Shows("2 of 5 laps"));
         Assert.True(stage.Shows("measured, 3 December") || stage.Shows("measured, 3 Dec 2026"));
         preparation.Now = ReviewStage.Practice() with { Needs = [new(NeedKind.Fuel, new(Trust.Estimated, 4), 5, 12), new(NeedKind.PitLane, new(Trust.Measured, 1), 1, 0)] };
@@ -301,7 +318,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         Func<Stage>[] scenes =
         [
-            () => After([ReviewStage.Race()], null, width, height, scale), () => After([ReviewStage.Won()], null, width, height, scale), () => After([ReviewStage.Race() with { End = SessionEnd.Left }], null, width, height, scale),
+            () => After([ReviewStage.Race()], null, width, height, scale), () => After([ReviewStage.Won()], null, width, height, scale), () => After([ReviewStage.Out()], null, width, height, scale),
             () => After([], null, width, height, scale), () => Before(ReviewStage.Practice(), null, width, height, scale), () => Before(ReviewStage.Grid(), app => app.Settings.Race.OwnRules = ReviewStage.Rules(), width, height, scale), () => Before(null, null, width, height, scale),
         ];
         foreach (var scene in scenes)
