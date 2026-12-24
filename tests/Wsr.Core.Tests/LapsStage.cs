@@ -36,9 +36,9 @@ internal sealed class LapsStage
     }
 
     /// <summary>A race that has just been started: the cars reach the line six seconds after the green flag.</summary>
-    public static LapsStage Started(int cars, Sim sim = Sim.IRacing)
+    public static LapsStage Started(int cars, Sim sim = Sim.IRacing, IKnowledge? knowledge = null)
     {
-        var stage = new LapsStage(cars, sim: sim, at: -0.3);
+        var stage = new LapsStage(cars, sim: sim, at: -0.3, knowledge: knowledge);
         stage.Run(12);
         stage.Phase = SessionPhase.Racing;
         return stage;
@@ -111,8 +111,8 @@ internal sealed class StageCar
     public TrackSpot Spot = TrackSpot.OnTrack;
     public CarFlags Flags;
     public char Tyre = 'D';
-    public float LastLap = float.NaN, BestLap = float.NaN, Energy = float.NaN;
-    public int PitStops = -1, Penalties = -1;
+    public float LastLap = float.NaN, BestLap = float.NaN, Energy = float.NaN, Behind = float.NaN;
+    public int PitStops = -1, Penalties = -1, Place, ClassPlace;
     public CarOutcome Outcome = CarOutcome.Running;
     /// <summary>What the game counts when that is not what the car has driven.</summary>
     public int? Laps;
@@ -131,9 +131,10 @@ internal sealed class StageCar
         _line = at;
     }
 
-    public CarSample Sample(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap } : CarSample.Unknown : CarSample.Unknown with
+    public CarSample Sample(double time) => Away ? Reported ? CarSample.Unknown with { LapsCompleted = Laps ?? (int)Math.Floor(Distance), LastLap = LastLap, TimeBehindLeader = Behind, Position = Place, ClassPosition = ClassPlace } : CarSample.Unknown : CarSample.Unknown with
     {
         Spot = Spot, OnPitRoad = OnPitRoad, SeenAt = time, LapFraction = (float)(Distance - Math.Floor(Distance)), LapsCompleted = Laps ?? (int)Math.Floor(Distance), Lap = (Laps ?? (int)Math.Floor(Distance)) + 1,
         LastLap = LastLap, BestLap = BestLap, Flags = Flags, Tyre = Tyre, PitStops = PitStops, PenaltyCount = Penalties, EnergyFraction = Energy, Outcome = Outcome,
+        TimeBehindLeader = Behind, Position = Place, ClassPosition = ClassPlace,
     };
 }
