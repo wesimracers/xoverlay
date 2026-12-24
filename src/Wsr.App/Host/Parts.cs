@@ -34,7 +34,8 @@ internal sealed class Parts : IDisposable
     public Parts(AppHost app, string folder, string ownFolder, bool demo)
     {
         // What others need: logins, internet, sound, the background thread.
-        var secrets = new SecretStore(ownFolder);
+        var ownSecrets = new SecretStore(ownFolder);
+        var secrets = new SharedLogins(ownSecrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"]);
         var sound = new CoreAudio();
         var microphone = new Microphone(sound);
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
@@ -59,7 +60,7 @@ internal sealed class Parts : IDisposable
         var pages = new WebService(Loop, Overlays, secrets);
         var quiet = new QuietRace(app.Post, ownFolder);
         var doctor = new DoctorService(app, Loop, Worker, NoKnowledge.Instance);
-        doctor.Add(() => [Checks.Logins(secrets.Problem)]);
+        doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [buttons, chat, pages, lmu, quiet, doctor, updates];
 
@@ -71,7 +72,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IQuietList>(quiet);
         app.Offer<IEngineerDesk>(missing);
         app.Offer<IPlanSignIn>(missing);
-        app.Offer<IDataHome>(new DataHome(app, new SharedLogins(secrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"])));
+        app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, NotConnectedYet.KeepMarks));
         Pages = [new InstallPage(), new FirstRunPage(), new HomePage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(), new GeneralPage(), new UpdatesPage()];
