@@ -1,6 +1,7 @@
 using System.Text;
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -75,6 +76,19 @@ public sealed class ChatYouTubeTests : IDisposable
         Assert.Equal(0, Budget("another key").Used);
         _time.Set(_time.GetUtcNow().AddDays(1));
         Assert.Equal(0, Budget().Used);
+    }
+
+    [Fact]
+    public void Reading_and_answering_at_the_same_time_are_both_counted()
+    {
+        var budget = Budget();
+        var faults = 0;
+        void Count(string line) => faults += line.Contains("YouTube count", StringComparison.Ordinal) ? 1 : 0;
+        Log.Written += Count;
+        Parallel.For(0, 400, _ => budget.Spend(YouTubeBudget.PerOpening));
+        Log.Written -= Count;
+        Assert.Equal((2000, 0), (budget.Used, faults));
+        Assert.InRange(Budget().Used, 2000, 2050);
     }
 
     [Fact]
@@ -252,8 +266,8 @@ public sealed class ChatYouTubeTests : IDisposable
         StreamIsLive();
         _web.On(Api + "liveChat/messages/stream", 200, "[]");
         var run = Chat().RunAsync(_stop.Token);
-        await _time.Until(() => _web.Calls.Count == 12, step: 20);
-        Assert.Equal(goesOn, _web.Calls.Last().Address.Contains("pageToken=p1", StringComparison.Ordinal));
+        await _time.Until(() => _web.Calls.Count >= 12, step: 20);
+        Assert.Equal(goesOn, _web.Calls.ElementAt(11).Address.Contains("pageToken=p1", StringComparison.Ordinal));
         await _stop.CancelAsync();
         await run;
     }
@@ -319,6 +333,22 @@ public sealed class ChatYouTubeTests : IDisposable
         var run = chat.RunAsync(_stop.Token);
         await _time.Until(() => !_to.Messages.IsEmpty);
         Assert.EndsWith("To answer, please sign in again.", _to.State);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Theory]
+    [InlineData("@Driver")]
+    [InlineData("https://www.youtube.com/channel/UC1234567890123456789012")]
+    public async Task His_own_channel_needs_no_search_once_he_has_signed_in(string where)
+    {
+        var secrets = new MemorySecrets();
+        secrets.Write("youtube", """{"access":"a1","renew":"r1","client":"c","clientSecret":"s","rights":""}""");
+        _web.On(Api + "channels?part=id,snippet&mine=true", 200, """{"items":[{"id":"UC1234567890123456789012","snippet":{"customUrl":"@driver"}}]}""");
+        _web.On(Api + "liveBroadcasts?part=id,snippet&broadcastStatus=active", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Unlisted","liveChatId":"chat1"}}]}""");
+        _web.On(Api + "liveChat/messages/stream", 200, "[]");
+        var run = new YouTubeChat(_web, Login.Load(_web, secrets, "YouTube", "youtube", GoogleSignIn.TokenAt), "", where, BudgetInMemory, () => double.NaN, _to, _time).RunAsync(_stop.Token);
+        await _time.Until(() => _to.State == "Good: Reads the chat of \"Unlisted\".", step: 0);
         await _stop.CancelAsync();
         await run;
     }

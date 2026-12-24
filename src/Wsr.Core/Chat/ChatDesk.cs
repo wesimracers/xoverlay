@@ -17,7 +17,7 @@ namespace Wsr.Core.Chat;
 public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
 {
     private const int PanelLines = 12;
-    private const double PictureEvery = 0.5, SeenAfter = 1.5, AnswerEvery = 2, DraftLasts = 120;
+    private const double PictureEvery = 0.5, SeenAfter = 1.5, Reaction = 0.8, AnswerEvery = 2, DraftLasts = 120;
     private readonly ChatSurroundings _world;
     private readonly Channel<Action> _work = Channel.CreateUnbounded<Action>(new UnboundedChannelOptions { SingleReader = true });
     private readonly CancellationTokenSource _over = new();
@@ -29,7 +29,8 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     private string _rules = "";
     private volatile ChatView _view = ChatView.Empty;
 
-    private ChatTarget? _target;
+    private ChatTarget? _target, _targetBefore;
+    private double _targetSince = double.NegativeInfinity;
     /// <summary>The driver has picked the target himself.</summary>
     private bool _picked;
     private string _draft = "", _note = "";
@@ -95,6 +96,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
 
     public void Write(string draft) => Post(() =>
     {
+        HoldTarget();
         if (draft != _draft) (_draft, _draftUntil, _changed) = (draft, double.PositiveInfinity, true);
     });
 
@@ -200,10 +202,20 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         if (found == _target) return later;
         // While he brakes or turns the panel keeps still, and so must the target: he answers the one he sees there.
         var still = Volatile.Read(ref _busyAt) + SeenAfter;
-        if (now < still && _target is { } shown && (shown.MessageId.Length == 0 || _feed.Find(shown.Platform, shown.MessageId) >= 0)) return still;
-        (_target, _changed) = (found, true);
+        if (now < still && IsThere(_target)) return still;
+        (_targetBefore, _target, _targetSince, _changed) = (_target, found, now, true);
         return later;
     }
+
+    /// <summary>The driver begins an answer. It goes to the one who was marked when he decided to: a new mark that is only a moment old he has not seen yet.</summary>
+    private void HoldTarget()
+    {
+        if (TargetHeld) return;
+        if (Now - _targetSince < Reaction && IsThere(_targetBefore)) _target = _targetBefore;
+        _hurry = true;
+    }
+
+    private bool IsThere(ChatTarget? target) => target is not null && CanWrite(target.Platform) && (target.MessageId.Length == 0 || _feed.Find(target.Platform, target.MessageId) >= 0);
 
     /// <summary>
     /// As long as the driver has not chosen, an answer goes to the message he heard last, or to the newest one he can have
@@ -254,8 +266,8 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
 
     private void Send()
     {
-        if (_answer is { OnItsWay: true }) return;
-        if (_draft.Trim().Length == 0) Say("There is nothing to send yet. Record an answer first.");
+        if (_answer is { OnItsWay: true }) Say("Sending.", double.PositiveInfinity);
+        else if (_draft.Trim().Length == 0) Say("There is nothing to send yet. Record an answer first.");
         else if (_target is not { } target || !CanWrite(target.Platform)) Say(WhyNobody());
         else if (Now - _sentAt < AnswerEvery) Say("One moment: one answer every two seconds.");
         else

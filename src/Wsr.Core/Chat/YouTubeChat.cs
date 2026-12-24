@@ -122,8 +122,11 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         }
     }
 
-    /// <summary>Only a name is known. A search is dear; looking at a known stream or at one's own costs next to nothing.</summary>
-    private bool Searches => _place.Video.Length == 0 && where.Length > 0;
+    /// <summary>His own channel, also when he has written its name. It needs no search, and streams that are not listed are found as well.</summary>
+    private bool IsOwn => where.Length == 0 || (SignedIn is not null && _me.Length > 0 && (_place.ChannelId == _me || (_place.Handle.Length > 0 && _place.Handle.Equals(_myName.TrimStart('@'), StringComparison.OrdinalIgnoreCase))));
+
+    /// <summary>A search is dear; looking at a known stream or at one's own costs next to nothing.</summary>
+    private bool Searches => _place.Video.Length == 0 && !IsOwn;
 
     private async Task PauseAsync(CancellationToken stop)
     {
@@ -143,7 +146,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
 
     private async Task<(string Chat, string Title)> LookAsync(CancellationToken stop)
     {
-        if (where.Length == 0)
+        if (IsOwn)
         {
             if (login is null) throw new ChatException("Which channel? Write its name, or paste the link of the stream.");
             var mine = (await GetAsync("liveBroadcasts?part=id,snippet&broadcastStatus=active&broadcastType=all", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault();

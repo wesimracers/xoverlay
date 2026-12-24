@@ -208,6 +208,7 @@ public sealed partial class ChatDesk
             return;
         }
         if (released) return;
+        HoldTarget();
         if (_world.Ears is not { } ears) Say("Nobody can write down what you say yet. Choose who listens on the engineer page.");
         else if (_target is null) Say(WhyNobody());
         else

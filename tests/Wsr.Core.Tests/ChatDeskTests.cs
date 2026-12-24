@@ -77,11 +77,13 @@ public sealed class ChatDeskTests : IDisposable
 
     private static string Deleted(string id) => $$"""{"metadata":{"message_type":"notification","subscription_type":"channel.chat.message_delete"},"payload":{"event":{"message_id":"{{id}}"} } }""";
 
-    /// <summary>Lets a message arrive and waits until the driver can have seen it.</summary>
+    /// <summary>Lets a message arrive and waits until the driver has seen that it gets the answer.</summary>
     private async Task Seen(FakeSocket line, string id, string name, string text)
     {
         line.Arrive(Message(id, name, text));
         await _time.Until(() => _panel.ReplyTo == $"{name} on Twitch");
+        _time.Advance(1);
+        await _desk.DoneAsync();
     }
 
     /// <summary>Lets something arrive and waits for its effect without moving the clock.</summary>
@@ -391,6 +393,22 @@ public sealed class ChatDeskTests : IDisposable
         _desk.Address(null);
         await _desk.DoneAsync();
         Assert.Equal("Anna on Twitch", _panel.ReplyTo);
+    }
+
+    [Theory]
+    [InlineData(0.5, "Mark on Twitch")]
+    [InlineData(1.2, "Anna on Twitch")]
+    public async Task A_press_right_after_the_mark_has_moved_means_the_one_who_was_marked_before(double later, string who)
+    {
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "how are the tyres?");
+        await Arrives(line, Message("2", "Anna", "hi"), () => View.Messages.Count == 2);
+        _time.Advance(1.51);
+        await _time.Until(() => _panel.ReplyTo == "Anna on Twitch", step: 0);
+        _time.Advance(later);
+        Press(CommandKind.RecordReply);
+        await _time.Until(() => _panel.Recording, step: 0);
+        Assert.Equal(who, _panel.ReplyTo);
     }
 
     [Fact]
