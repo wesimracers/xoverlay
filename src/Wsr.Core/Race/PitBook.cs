@@ -248,8 +248,9 @@ public sealed partial class PitBook : RaceModule
         return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample);
     }
 
-    /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
+    /// <summary>It has come as far as at its best pace: there was no time for the pits. The laps that nobody saw may have been its best, so the word of the game counts too.</summary>
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) =>
+        Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * float.MinNumber(Race.Laps[car].Best, sample.BestLap))) < LeastLost;
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;

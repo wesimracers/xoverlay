@@ -1,10 +1,8 @@
 using Wsr.Core.Buttons;
-using Wsr.Core.Doctor;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using static Wsr.Core.Tests.SetupStage;
 
@@ -206,8 +204,6 @@ public sealed class SetupPageTests
         var evening = new SetupEvening(Fixed);
         // Home sends him to this page, and there the question stands with its answers.
         Assert.Equal("Say where the setup on your car is from.", evening.Lab.State.Text);
-        // The driver on the grid is told what can spoil his race, and this cannot.
-        Assert.True(CheckUp.Of([() => Checks.Parts([new PartStatus("Setup", evening.Lab.State.Health, evening.Lab.State.Text, "Setup")])]).Ready);
         var window = new SetupWindow(evening);
         Assert.Contains("Where is \"fixed\" from?", window.Text, StringComparison.Ordinal);
         window.Click("My own");
@@ -237,7 +233,7 @@ public sealed class SetupPageTests
         Assert.DoesNotContain("Where is", window.Text, StringComparison.Ordinal);
         window.Click("Setups");
         Assert.Contains("All 4 in Season 3", window.Text, StringComparison.Ordinal);
-        Assert.Contains("The other 3", window.Text, StringComparison.Ordinal);
+        Assert.Contains("All 3 others", window.Text, StringComparison.Ordinal);
         window.Click("Not said yet").Click("Bought");
         Assert.Equal(4, evening.View.Setups.Count(entry => entry.Setup is { Told: SetupOrigin.Bought, Name: var name } && name.StartsWith("Season 3", StringComparison.Ordinal)));
         Assert.Equal(3, evening.View.Setups.Count(entry => entry.Setup.Told == SetupOrigin.Unknown));

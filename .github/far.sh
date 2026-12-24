@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
-for part in App Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | tail -60 || bad=1; done
-[ -z "$bad" ]
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; export WSR_NIGHTS=200 WSR_NIGHT=${CASE}000; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~RaceNightGameTests"

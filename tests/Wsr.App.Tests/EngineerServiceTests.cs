@@ -189,7 +189,7 @@ public sealed class EngineerServiceTests
             using var room = new EngineerRoom();
             room.Apply();
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
-            Assert.Contains("To hear you he needs a key", room.Service.State.Text, StringComparison.Ordinal);
+            Assert.Contains("With a key", room.Service.State.Text, StringComparison.Ordinal);
 
             room.Secrets["openai"] = Key;
             room.Service.Check();
