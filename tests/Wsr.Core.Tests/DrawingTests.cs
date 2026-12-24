@@ -55,6 +55,22 @@ public sealed class DrawingTests
         Assert.Equal(0xFF00FF00u, surface.Row(0)[0]);
     }
 
+    [Fact]
+    public void A_line_leaves_out_only_pixels_it_does_not_touch()
+    {
+        var random = new Random(3);
+        using var surface = new Surface(60, 40);
+        for (var i = 0; i < 200; i++)
+        {
+            float x0 = random.Next(-20, 80), y0 = random.Next(-20, 60), x1 = i % 9 == 0 ? x0 : random.NextSingle() * 60, y1 = i % 7 == 0 ? y0 : random.NextSingle() * 40, thickness = 0.5f + (random.NextSingle() * 9);
+            surface.Erase(surface.Bounds, Rgba.Transparent);
+            surface.Line(x0, y0, x1, y1, thickness, Rgba.White);
+            for (var y = 0; y < surface.Height; y++)
+                for (var x = 0; x < surface.Width; x++)
+                    Assert.Equal(Surface.Coverage((thickness / 2) + 0.5f - Surface.Distance(x + 0.5f, y + 0.5f, x0, y0, x1, y1)), surface.Row(y)[x] >> 24);
+        }
+    }
+
     private static DisplayList Picture(string time)
     {
         var list = new DisplayList();
