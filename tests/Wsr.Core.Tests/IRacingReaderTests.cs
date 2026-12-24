@@ -75,6 +75,28 @@ public sealed class IRacingReaderTests
     }
 
     [Fact]
+    public void Laps_and_stops_are_the_same_as_with_the_simulated_race_itself()
+    {
+        // Short laps and little fuel: everybody stops within a few minutes.
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 4)], Player = 2, FuelAtStart = 0.22f, Formation = 10 });
+        var direct = new RaceState(NoKnowledge.Instance);
+        evening.Until(330, 0.2, () =>
+        {
+            (evening.Truth.Clock, evening.Truth.Known) = (evening.Truth.SessionTime, evening.Frame.Known);
+            direct.Update(evening.Truth, evening.Info);
+        });
+        for (var car = 0; car < evening.Truth.CarCount; car++)
+        {
+            Assert.True(evening.Race.Laps[car].All.Length > 6);
+            Assert.Equal(direct.Laps[car].All.ToArray(), evening.Race.Laps[car].All.ToArray());
+            Assert.Equal(evening.Simulator.Stops(car), evening.Race.Pits[car].Stops.Length);
+            Assert.Equal(direct.Pits[car].Stops.ToArray(), evening.Race.Pits[car].Stops.ToArray());
+        }
+        Assert.Contains(Enumerable.Range(0, evening.Truth.CarCount), car => evening.Simulator.Stops(car) > 0);
+    }
+
+    [Fact]
     public void Out_of_the_car_nothing_of_the_own_car_is_known()
     {
         var evening = new IRacingEvening().StartAt(100);

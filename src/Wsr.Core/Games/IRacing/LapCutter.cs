@@ -97,7 +97,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
     /// <summary>Compared with the middle one of the laps in the same conditions that nothing else explains.</summary>
     private bool IsSlow(LapRecord lap)
     {
-        var usual = RunLaps.Select(other => other.Lap).Where(other => (other.Marks & ~LapMarks.Slow) == 0 && other.Wetness == lap.Wetness && other.Tyre == lap.Tyre).Select(other => other.Time).Order().ToArray();
+        var usual = RunLaps.Select(other => other.Lap).Where(other => (other.Marks & LapRecord.Explained) == 0 && other.Wetness == lap.Wetness && other.Tyre == lap.Tyre).Select(other => other.Time).Order().ToArray();
         return usual.Length >= 3 && lap.Time > usual[usual.Length / 2] * Slow;
     }
 

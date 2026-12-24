@@ -241,18 +241,18 @@ public sealed class IRacingFileTests : IDisposable
     [Fact]
     public async Task Laps_with_trouble_are_marked()
     {
-        Drive("one.ibt", 200, row: (game, frame, number) =>
+        Drive("one.ibt", 230, row: (game, frame, _) =>
         {
-            var lap = frame.PlayerCar.LapsCompleted;
-            game.Set("PlayerCarMyIncidentCount", lap >= 2 && frame.PlayerCar.LapFraction > 0.5f || lap > 2 ? 4 : 0);
-            if (lap == 3 && frame.PlayerCar.LapFraction is > 0.5f and < 0.7f) game.Set("PlayerTrackSurface", 0);
+            var (lap, place) = (frame.PlayerCar.Lap, frame.PlayerCar.LapFraction);
+            game.Set("PlayerCarMyIncidentCount", lap > 2 || (lap == 2 && place > 0.5f) ? 4 : 0);
+            if (lap == 3 && place is > 0.5f and < 0.7f) game.Set("PlayerTrackSurface", 0);
             if (lap == 4) game.Set("SessionFlags", 0x4000);
-            if (lap >= 5) game.Set("FuelLevel", frame.Player.FuelLitres + Math.Min(5, (number / 60.0) - 120));
+            if (lap >= 5) game.Set("FuelLevel", frame.Player.FuelLitres + 12);
+            if (lap > 6 || (lap == 6 && place > 0.3f)) game.Set("TrackWetness", 3);
         });
         var marks = (await Run()).Laps.ToDictionary(lap => lap.Lap.Number, lap => lap.Lap.Marks);
-        Assert.True(marks[3].HasFlag(LapMarks.Incident) && !marks[2].HasFlag(LapMarks.Incident) && !marks[4].HasFlag(LapMarks.Incident));
-        Assert.True(marks[4].HasFlag(LapMarks.OffTrack) && !marks[3].HasFlag(LapMarks.OffTrack));
-        Assert.True(marks[5].HasFlag(LapMarks.Neutralised) && !marks[6].HasFlag(LapMarks.Neutralised));
+        const LapMarks mine = LapMarks.Incident | LapMarks.OffTrack | LapMarks.Neutralised | LapMarks.Refuelled | LapMarks.TrackChanged;
+        Assert.Equal([0, LapMarks.Incident, LapMarks.OffTrack, LapMarks.Neutralised, LapMarks.Refuelled, LapMarks.TrackChanged], Enumerable.Range(1, 6).Select(lap => marks[lap] & mine));
     }
 
     [Fact]

@@ -110,13 +110,19 @@ public sealed class IRacingSessionTests
     {
         var evening = new IRacingEvening().StartAt(200);
         var id = evening.Frame.SessionId;
-        evening.Wait(5, truth => truth.SessionTime -= 100);
-        Assert.Equal(ReadResult.Fresh, evening.Wait(130));
+        Assert.Equal(ReadResult.Nothing, evening.Wait(5, truth => truth.SessionTime -= 100));
+        Assert.Equal(ReadResult.Fresh, evening.Step());
         Assert.Equal(id, evening.Frame.SessionId);          // a hiccup
-        Assert.Equal(ReadResult.Fresh, evening.Wait(130, truth => truth.SessionTime -= 100));
+        // The same while we are in doubt for another reason.
+        evening.Game.Tick = 20;
+        evening.Wait(60);
+        evening.Wait(5, truth => truth.SessionTime -= 100);
+        Assert.Equal(ReadResult.Fresh, evening.Wait(70));
+        Assert.Equal(id, evening.Frame.SessionId);
+        Assert.Equal(ReadResult.Fresh, evening.Wait(160, truth => truth.SessionTime -= 100));
         var again = evening.Frame.SessionId;
         Assert.NotEqual(id, again);                         // started again
-        Assert.Equal(ReadResult.Fresh, evening.Wait(130, truth => truth.SessionTime -= 180));
+        Assert.Equal(ReadResult.Fresh, evening.Wait(160, truth => truth.SessionTime -= 180));
         Assert.NotEqual(again, evening.Frame.SessionId);
         Assert.NotEqual(id, evening.Frame.SessionId);
     }

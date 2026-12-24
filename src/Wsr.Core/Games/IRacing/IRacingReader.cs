@@ -14,8 +14,12 @@ public sealed class IRacingReader : IGameReader
     public const string MemoryName = @"Local\IRSDKMemMapFileName", EventName = @"Local\IRSDKDataValidEvent";
 
     private const int NotSeen = -1;
-    /// <summary>Counted in rows, 60 per second: a text that nobody has renewed for so long is the right one; longer than this we never hold numbers back; a clock that goes back must stay there.</summary>
-    private const int CalmText = 120, LongestDoubt = 600, RealRestart = 30;
+    // In rows, 60 per second. A text that nobody has renewed for so long belongs to the new numbers too.
+    private const int CalmText = 120;
+    /// <summary>After so many rows the numbers are handed out with the text there is.</summary>
+    private const int LongestDoubt = 600;
+    /// <summary>A clock that went back by more than five seconds and stays back for so long has started again.</summary>
+    private const int RealRestart = 30;
     private const double RestartSeconds = 5;
     private readonly IGameMemory _memory;
     private readonly IWorker _worker;
@@ -39,7 +43,7 @@ public sealed class IRacingReader : IGameReader
 
     // Which session this is.
     private SessionFacts? _facts, _factsBefore;
-    private int _factsNumber = NotSeen, _numberBefore = NotSeen, _doubtRows, _restarts;
+    private int _factsNumber = NotSeen, _numberBefore = NotSeen, _doubtRows, _backRows, _restarts;
     private bool _sure;
     private (int Session, int Counter, int Car) _mark;
     private (int Event, string Track, int Session, int Player, string Car) _key;
@@ -83,7 +87,7 @@ public sealed class IRacingReader : IGameReader
         Notice(row);
         FollowText(memory, _mark.Session);
         if (!_sure) _doubtRows++;
-        if (_facts is not { IsReplay: false } facts || !(_sure || Settle(row, facts))) return ReadResult.Nothing;
+        if (_facts is not { IsReplay: false } facts || !(_sure ? _backRows == 0 : Settle(facts))) return ReadResult.Nothing;
         _rows.Fill(frame, row, Info, facts);
         _time = frame.SessionTime;
         _readings += _tick > _givenTick ? _tick - _givenTick : 2;
@@ -158,7 +162,9 @@ public sealed class IRacingReader : IGameReader
     private void Notice(in Row row)
     {
         var mark = (row.Whole("SessionNum"), row.Whole("SessionUniqueID"), row.Whole("PlayerCarIdx"));
-        if (mark != _mark || (_sure && row.Double("SessionTime") < _time - RestartSeconds)) Doubt();
+        // A clock that is back for a few rows only was a hiccup.
+        _backRows = row.Double("SessionTime") < _time - RestartSeconds ? _backRows + 1 : 0;
+        if (mark != _mark || (_sure && _backRows == RealRestart)) Doubt();
         _mark = mark;
     }
 
@@ -232,7 +238,7 @@ public sealed class IRacingReader : IGameReader
     private (int Event, string Track, int Session, int Player, string Car) KeyOf(SessionFacts facts) => (facts.Event, facts.Info.Track.Key, _mark.Session, facts.Player, facts.Info.PlayerCar.Path);
 
     /// <summary>Decides which session this is once the text fits the numbers. The same event, session and car is the same session, whatever happened to the game in between.</summary>
-    private bool Settle(in Row row, SessionFacts facts)
+    private bool Settle(SessionFacts facts)
     {
         var key = KeyOf(facts);
         if (_doubtRows < LongestDoubt)
@@ -242,9 +248,8 @@ public sealed class IRacingReader : IGameReader
             var isNew = _factsBefore is not { } before || _factsNumber != _numberBefore || facts.Session != before.Session || KeyOf(before) != key;
             if (!isNew && _doubtRows < CalmText) return false;
         }
-        var restarted = row.Double("SessionTime") < _time - RestartSeconds;
-        if (key == _key && restarted && _doubtRows < RealRestart) return false;
-        if (key != _key || restarted)
+        if (key == _key && _backRows is > 0 and < RealRestart) return false;
+        if (key != _key || _backRows > 0)
         {
             _restarts = key == _key ? _restarts + 1 : 0;
             _key = key;

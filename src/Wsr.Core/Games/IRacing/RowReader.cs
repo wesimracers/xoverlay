@@ -21,9 +21,8 @@ internal sealed class RowReader
     private const float OldLapClock = 5;
     private const float LineAhead = 0.9999999f;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
-    private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Surface = Each("tempL", "tempM", "tempR"), Tread = Each("wearL", "wearM", "wearR"),
-        Pressure = Each("pressure"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"), RideHeight = Each("rideHeight"), Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"),
-        FastShockSpeed = Each("shockVel_ST"), WheelSpeed = Each("speed");
+    private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
+        Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST");
 
     /// <summary>The game tells the names of the compounds only for the player's car. Sports cars have one dry tyre and then the wet one.</summary>
     private static readonly char[] UsualTyres = ['D', 'W'];
@@ -223,18 +222,14 @@ internal sealed class RowReader
         CarTrouble One(uint bit, CarTrouble trouble) => (warnings & bit) != 0 ? trouble : CarTrouble.None;
     }
 
+    /// <summary>Ride heights, hot pressures, surface temperatures and wheel speeds are only in the telemetry files.</summary>
     private void FillTyres(PlayerSample player, in Row row)
     {
         Copy(row, Carcass, player.CarcassTemp);
-        Copy(row, Surface, player.SurfaceTemp);
         Copy(row, Tread, player.TyreWear);
-        Copy(row, Pressure, player.TyrePressure);
         Copy(row, Distance, player.TyreDistance);
-        Copy(row, RideHeight, player.RideHeight);
         Copy(row, Shock, player.ShockDeflection);
         Copy(row, ShockSpeed, player.ShockVelocity);
-        Copy(row, WheelSpeed, player.WheelSpeed);
-        player.SplitterHeight = row.Single("CFSRrideHeight");
         player.FrontHeaveDeflection = row.Single("HFshockDefl");
         player.RearHeaveDeflection = row.Single("HRshockDefl");
         Copy(row, BrakePressure, player.BrakePressure);
