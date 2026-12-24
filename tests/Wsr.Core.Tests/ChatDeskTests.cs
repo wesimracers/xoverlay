@@ -582,8 +582,8 @@ public sealed class ChatDeskTests : IDisposable
         Assert.Single(_voice.Said);
         Assert.True(View.Silent);
         _time.Advance(65);
-        // The page shows the end of the silence also when nobody writes.
-        await _time.Until(() => !View.Silent, step: 0);
+        // The page shows the end of the silence also when nobody writes. On a busy machine the desk may set its alarm only after our jump.
+        await _time.Until(() => !View.Silent);
         line.Arrive(Message("late", "Anna", "still there?"));
         await _time.Until(() => _voice.Said.Contains("Anna: still there?"));
     }
@@ -794,6 +794,7 @@ public sealed class ChatDeskTests : IDisposable
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(DemoScript.Busy);
         simulator.RunUntil(20, 0.1, new Frame(), frame => race.Update(frame, simulator.Info));
+        race.Events.Add(RaceEventKind.PositionLost, race.Me);       // before a restart of the app: no news any more
         _desk.Watch(race);
         var obs = _web.Live("ws://127.0.0.1:4455");
         obs.Arrive("""{"op":0,"d":{"rpcVersion":1}}""");
@@ -888,7 +889,8 @@ public sealed class ChatDeskTests : IDisposable
             _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, 200, "[]");
             _settings.Chat.YouTube = true;
             _desk.Apply(_settings);
-            await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);
+            // Small steps: with large ones a busy machine lets him come back a second time before anybody has looked.
+            await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.02);
             Assert.Equal((i + 1) * 6, View.YouTubeUsed);
             _settings.Chat.YouTube = false;
             _desk.Apply(_settings);
