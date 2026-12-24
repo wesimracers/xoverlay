@@ -40,7 +40,7 @@ public sealed partial class Ui
     public SizedFont BodyBold { get; private set; } = null!;
     public SizedFont Heading { get; private set; } = null!;
     public SizedFont Title { get; private set; } = null!;
-    public UiCursor Cursor { get; private set; }
+    public UiCursor Cursor { get; set; }
     /// <summary>A control changed something, so the page should run once more to show it.</summary>
     public bool Again { get; private set; }
     /// <summary>When set, only rows that mention these words appear. Cards without any stay away.</summary>
@@ -258,11 +258,18 @@ public sealed partial class Ui
     private string _cardTitle = "";
     private Box _reveal;
 
+    /// <summary>How far the page is scrolled down.</summary>
+    public float ScrollOffset { get; private set; }
+
+    /// <summary>Set it while drawing to go somewhere else on the page, for example to the top when the page shows something new.</summary>
+    public float? ScrollTo { get; set; }
+
     /// <summary>A part of the page with its own scroll position. Everything until dispose scrolls.</summary>
     public Scoped Scroll(string name, Box view)
     {
         var id = Id(name);
         _scroll.TryGetValue(id, out var offset);
+        ScrollOffset = offset;
         _regions.Push(_region);
         var bar = Px(12);
         _region = new Region { Box = new Box(view.X, view.Y - (int)offset, view.Width - bar, int.MaxValue / 4) };
@@ -291,6 +298,7 @@ public sealed partial class Ui
             else if (_reveal.Bottom > view.Bottom) offset += _reveal.Bottom - view.Bottom + Px(16);
             _reveal = default;
         }
+        if (ScrollTo is { } wish) (offset, ScrollTo) = (wish, null);
         if (most > 0)
         {
             var track = new Box(view.Right - Px(8), view.Y + Px(2), Px(6), view.Height - Px(4));
