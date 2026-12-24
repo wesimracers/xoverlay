@@ -90,7 +90,7 @@ public sealed class EngineerServiceTests
         room.Apply();
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "fuel")));
         room.Until(() => room.Voice.Spoken.Count == 1, "a word");
-        room.Until(() => room.Screen.Card.Text == "No game is running yet.", "the reason on the card");
+        Assert.StartsWith("There is no game running.", room.Voice.Spoken.Single(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -138,7 +138,7 @@ internal sealed class EngineerShift : IAsyncDisposable
             case CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt or CommandKind.Confirm:
                 OnRaceThread(race =>
                 {
-                    if (!_director.Handle(command, race) && command.Kind == CommandKind.QuickAsk) _radio.DoesNotKnow(race.Live ? "" : "No game is running yet.");
+                    if (!_director.Handle(command, race) && command.Kind == CommandKind.QuickAsk) _radio.Tell(race.Live ? "radio.unknown" : "radio.no-game");
                 });
                 return true;
             case CommandKind.Mark:

@@ -50,8 +50,8 @@ public sealed partial class Radio
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
-    /// <summary>Nobody can answer that now. The card says why.</summary>
-    public void DoesNotKnow(string why) => Post(() => Go(() => FixedAsync("radio.unknown", why)));
+    /// <summary>One of the sentences that need no facts: "radio.no-game".</summary>
+    public void Tell(string call) => Post(() => Go(() => FixedAsync(call)));
 
     private async Task PrepareAsync(Call call)
     {
