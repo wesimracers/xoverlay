@@ -22,6 +22,7 @@ public sealed class DirectorEveningTests
         12 after T11  Three.
         12 after T11  Two.
         12 after T11  One.
+        12 after T11  Eleven laps to go, sixteen minutes on the clock.
         12 after T11  Go, go, go.
         13 after T1   Out in P fourteen.
         13 after T6   You lost eight seconds waiting at the box.

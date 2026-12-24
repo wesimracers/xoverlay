@@ -68,7 +68,10 @@ public sealed class FirstRunPage : Page
                 case Step.Engineer: DrawEngineer(ui, app); break;
             }
         }
+        var before = _at;
         DrawFoot(ui, app, foot);
+        // Another question: with the keyboard the answers come first, and not the button that goes past them.
+        if (_at != before) ui.StartOver();
     }
 
     private void Prepare(IAppModel app)
@@ -303,15 +306,18 @@ public sealed class FirstRunPage : Page
         var grid = ui.Take(ticks);
         var before = _pointed;
         _pointed = "";
-        for (var i = 0; i < app.Overlays.Count; i++)
+        using (ui.OneStop("overlays"))
         {
-            var spec = app.Overlays[i].Spec;
-            var cell = new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * ui.Px(30)), (grid.Width / across) - ui.Px(8), ui.Px(30));
-            if (cell.Contains(ui.Pointer.X, ui.Pointer.Y)) _pointed = spec.Id;
-            var chosen = settings.Overlay(spec).On;
-            if (!ui.TickAt(cell, spec.Title, ref chosen)) continue;
-            settings.EditOverlay(spec).On = chosen;
-            app.Save();
+            for (var i = 0; i < app.Overlays.Count; i++)
+            {
+                var spec = app.Overlays[i].Spec;
+                var cell = new Box(grid.X + (i % across * grid.Width / across), grid.Y + (i / across * ui.Px(30)), (grid.Width / across) - ui.Px(8), ui.Px(30));
+                if (cell.Contains(ui.Pointer.X, ui.Pointer.Y)) _pointed = spec.Id;
+                var chosen = settings.Overlay(spec).On;
+                if (!ui.TickAt(cell, spec.Title, ref chosen)) continue;
+                settings.EditOverlay(spec).On = chosen;
+                app.Save();
+            }
         }
         if (before != _pointed) ui.Changed();
         if (ui.Slider("Distance to the screen", ref settings.Look.EyeDistance, 40, 250, "cm", LookPage.DistanceHelp)) app.Save(ui.SameStep);
