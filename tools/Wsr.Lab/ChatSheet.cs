@@ -9,24 +9,32 @@ using Wsr.Core.Util;
 
 namespace Wsr.Lab;
 
-/// <summary>Invented chats for pictures of the page and the overlay.</summary>
+/// <summary>Draws the chat page in its three moments (untouched, half set up, in use) and the chat overlay in the situations of a race.</summary>
 internal static class ChatSheet
 {
-    /// <summary>The chat overlay in the situations of a race.</summary>
-    public static int Run(string output)
+    public static int Run(string folder)
     {
-        Overlays(output);
+        Directory.CreateDirectory(folder);
+        Page(Path.Combine(folder, "page-1-untouched.png"), new AppSettings { Chat = { Replies = true } }, ChatView.Empty, 1000);
+        Page(Path.Combine(folder, "page-2-half.png"), Everything(), HalfDone(), 2300);
+        Page(Path.Combine(folder, "page-2b-not-registered.png"), Everything(), HalfDone() with { SignIn = null, TwitchClosed = true, PulsoidClosed = true, Services = new Dictionary<ChatPlatform, PartStatus>
+        {
+            [ChatPlatform.Twitch] = new("Twitch", Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Off, "This version is not registered at Pulsoid yet. It needs a token from there."),
+        } }, 2200);
+        var used = Everything();
+        used.Chat.HiddenWords = ["pineapple", "wall*"];
+        Page(Path.Combine(folder, "page-3-in-use.png"), used, InUse(), 2300);
+        Overlays(Path.Combine(folder, "overlays.png"));
         return 0;
     }
 
-    internal static void SwitchOn(AppSettings settings)
+    private static AppSettings Everything() => new()
     {
-        settings.Chat = new() { Twitch = true, YouTube = true, Discord = true, ReadAloud = true, TwitchMarks = true, YouTubeChannel = "@driver", HiddenWords = ["pineapple", "wall*"] };
-        settings.Stream.ObsAddress = "127.0.0.1:4455";
-        foreach (var overlay in (Overlay[])[new HeartOverlay(), new ChatOverlay()]) settings.EditOverlay(overlay.Spec).On = true;
-    }
+        Chat = { Twitch = true, YouTube = true, Discord = true, ReadAloud = true, TwitchMarks = true, YouTubeChannel = "@driver" },
+        Stream = { ObsAddress = "127.0.0.1:4455" }, Overlays = { ["heart"] = new() { On = true }, ["chat"] = new() { On = true } },
+    };
 
-    internal static ChatView HalfDone() => new()
+    private static ChatView HalfDone() => new()
     {
         TwitchNeedsLogin = true, SignIn = new SignInStep(ChatPlatform.Twitch, "https://www.twitch.tv/activate", "ABCDEFGH"),
         Services = new Dictionary<ChatPlatform, PartStatus>
@@ -37,7 +45,7 @@ internal static class ChatSheet
         Note = "This could not be saved. Is the disk full?",
     };
 
-    internal static ChatView InUse()
+    private static ChatView InUse()
     {
         var text = new ChatText([], "en");
         ChatMessage[] raw =
@@ -62,6 +70,21 @@ internal static class ChatSheet
             Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
             DiscordRooms = [new("d", "#team", "Night Shift Racing"), new("e", "#general", "Night Shift Racing", Read: false), new("f", "#results", "League")], Obs = "Connected to OBS 32.2.0. The replay buffer is running.",
         };
+    }
+
+    private static void Page(string output, AppSettings settings, ChatView view, int height)
+    {
+        const int width = 1180;
+        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        var model = new Model(settings, view);
+        var ui = new Ui(fonts, model, 1);
+        var shell = new Shell([new HomePage(), new ChatPage()]);
+        shell.Open("Chat");
+        var list = new DisplayList();
+        for (var pass = 0; pass < 3; pass++) shell.Draw(ui, model, list, width, height, default);
+        using var surface = new Surface(width, height);
+        Painter.PaintAll(surface, list, fonts);
+        Png.Save(output, surface);
     }
 
     private static void Overlays(string output)
@@ -99,14 +122,28 @@ internal static class ChatSheet
         }
     }
 
-    internal sealed class Desk(ChatView view) : IChatDesk
+    private sealed class Model(AppSettings settings, ChatView view) : IAppModel, IUiHost, IChatDesk
     {
+        public AppSettings Settings => settings;
+        public AppStatus Status => AppStatus.Empty;
+        public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
         public ChatView View => view;
+        public double Clock => 0;
+
+        public T Service<T>() where T : class => (T)(object)this;
+        public void Save(bool sameStep = false) { }
+        public void Undo() { }
+        public void Do(AppCommand command) { }
         public void Address(ChatTarget? target) { }
         public void Write(string draft) { }
         public void SignIn(ChatPlatform platform, string clientFile = "") { }
         public void StopSignIn() { }
         public void Keep(string secret, string value) { }
         public void TestObs() { }
+        public string ReadClipboard() => "";
+        public void WriteClipboard(string text) { }
+        public void OpenLink(string address) { }
+        public string? PickFile(string title, string filter) => null;
+        public string? PickFolder(string title) => null;
     }
 }

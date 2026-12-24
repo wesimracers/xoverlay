@@ -216,7 +216,7 @@ public sealed class ChatPage : Page
         }
         if (view.SignIn is { } failed && failed.Platform == platform) ui.Notice(failed.Trouble, UiTheme.Warn, Shapes.Warning);
         if (needed && ui.Button(secret.Length > 0 ? "Sign in again" : $"Sign in with {platform}", ButtonLook.Primary)) desk.SignIn(platform);
-        if (secret.Length > 0 && ui.RowButton($"Your login at {platform}", "Kept encrypted on this PC.", "Sign out")) desk.Keep(secret, "");
+        if (secret.Length > 0 && ui.Row($"Your login at {platform}", "Kept encrypted on this PC.", 180, out var place) && ButtonIn(ui, place, "Sign out")) desk.Keep(secret, "");
     }
 
     private void YouTube(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
@@ -238,14 +238,12 @@ public sealed class ChatPage : Page
         if (!chat.Replies || !(hasKey || signedIn)) return;
         if (!signedIn)
         {
-            const string answers = "Answer on YouTube", why = "YouTube wants you to sign in for that, through the same Google project.";
-            if (_setsUpAnswers) ui.Value(answers, "", help: why);
-            else if (ui.RowButton(answers, why, "Set up")) _setsUpAnswers = true;
+            if (ui.Row("Answer on YouTube", "YouTube wants you to sign in for that, through the same Google project.", 180, out var place) && !_setsUpAnswers && ButtonIn(ui, place, "Set up")) _setsUpAnswers = ui.Changed();
             if (_setsUpAnswers)
             {
                 Open(ui, "1. Allow yourself to sign in", "Choose Personal: only you can sign in then, and it does not end after a week.", "https://console.cloud.google.com/auth/overview/personal");
                 Open(ui, "2. Create a client of the type Desktop app", "Then download its file.", "https://console.cloud.google.com/auth/clients");
-                if (ui.RowButton("3. Choose the file and sign in", "", "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
+                if (ui.Row("3. Choose the file and sign in", "", 180, out place) && ButtonIn(ui, place, "Choose the file") && ui.Host.PickFile("The file of your Google client", "Google client|*.json") is { } file) desk.SignIn(ChatPlatform.YouTube, file);
             }
         }
         SignIn(ui, desk, view, ChatPlatform.YouTube, view.YouTubeNeedsLogin, signedIn ? YouTubeChat.Secret : "");
@@ -347,9 +345,16 @@ public sealed class ChatPage : Page
 
     // ---- rows ----
 
+    private static bool ButtonIn(Ui ui, Box place, string text)
+    {
+        var width = ui.ButtonWidth(text, -1);
+        return ui.ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - ui.Px(34)) / 2), width, ui.Px(34)), text);
+    }
+
     private static void Open(Ui ui, string title, string help, string link, string button = "Open")
     {
-        if (ui.RowButton(title, help, button)) ui.Host.OpenLink(link);
+        using var own = ui.Scope(title);
+        if (ui.Row(title, help, 180, out var place) && ButtonIn(ui, place, button)) ui.Host.OpenLink(link);
     }
 
     /// <summary>A key, a token or a password. What is stored is never shown again.</summary>

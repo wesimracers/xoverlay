@@ -87,8 +87,7 @@ public sealed unsafe class Surface : IDisposable
         }
         Fill(Box.FromEdges(box.X, box.Y + corner, box.Right, box.Bottom - corner), color);
         Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + corner), color);
-        // Half circles at both ends of an odd height share its middle row, and the piece above has painted it.
-        Fill(Box.FromEdges(box.X + corner, Math.Max(box.Y + corner, box.Bottom - corner), box.Right - corner, box.Bottom), color);
+        Fill(Box.FromEdges(box.X + corner, box.Bottom - corner, box.Right - corner, box.Bottom), color);
         var source = Premultiply(color);
         for (var y = 0; y < corner; y++)
         {

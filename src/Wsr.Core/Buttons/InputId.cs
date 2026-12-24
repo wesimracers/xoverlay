@@ -26,10 +26,6 @@ public readonly record struct InputId(InputKind Kind, int Code, string Device = 
     /// <summary>A notch of the mouse wheel: it is over the moment it happens.</summary>
     public bool IsNotch => Kind == InputKind.Mouse && Code >= (int)MouseButton.WheelUp;
 
-    /// <summary>The other direction of the same knob or wheel. The two buttons of a knob are always neighbours.</summary>
-    public bool TurnsBack(InputId other) => Kind == other.Kind && Device == other.Device
-        && (IsNotch ? Code + other.Code is (int)MouseButton.WheelUp + (int)MouseButton.WheelDown or (int)MouseButton.WheelLeft + (int)MouseButton.WheelRight : Math.Abs(Code - other.Code) == 1 && Code < FirstHat);
-
     public override string ToString() => Kind switch
     {
         InputKind.Mouse => $"Mouse:{(MouseButton)Code}",

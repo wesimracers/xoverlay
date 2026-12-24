@@ -80,7 +80,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
 
     public string ReadClipboard() => WindowsDesktop.ReadClipboard(Handle);
     public void OpenLink(string address) => WindowsDesktop.OpenLink(address);
-    public void OpenFile(string path) => WindowsDesktop.OpenFile(path);
     public string? PickFolder(string title) => PickFile(title, "");
 
     public string? PickFile(string title, string filter)

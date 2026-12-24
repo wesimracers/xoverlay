@@ -74,47 +74,6 @@ public sealed partial class Ui
         return Changed();
     }
 
-    /// <summary>A row with a button at its right end. The row gives the button its name for the keyboard, so many may say "Open".</summary>
-    public bool RowButton(string title, string help, string button, ButtonLook look = ButtonLook.Normal, bool enabled = true)
-    {
-        using var own = Scope(title);
-        var width = ButtonWidth(button, -1);
-        return Row(title, help, (int)MathF.Ceiling(width / Scale), out var place) && ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - Px(34)) / 2), width, Px(34)), button, look, enabled: enabled);
-    }
-
-    /// <summary>A row that goes away with a click on its bin.</summary>
-    public bool RowRemove(string title, string help) =>
-        Row(title, help, 32, out var place) && IconAt(place.Inset(0, (place.Height - Px(32)) / 2), $"Remove {title}", Shapes.Trash);
-
-    /// <summary>Words to choose from, side by side in as many lines as they need. Returns the one that was clicked, or -1.</summary>
-    public int Chips(string name, IReadOnlyList<string> titles, Func<int, bool> isChosen)
-    {
-        var (clicked, x) = (-1, 0);
-        var line = Take(Px(38));
-        for (var i = 0; i < titles.Count; i++)
-        {
-            var width = (int)MathF.Ceiling(BodyBold.Measure(titles[i])) + Px(26);
-            if (x > 0 && x + width > line.Width) (line, x) = (Take(Px(38)), 0);
-            if (ChipAt(new Box(line.X + x, line.Y + Px(3), width, Px(32)), HashCode.Combine(Id(name), i), titles[i], isChosen(i))) clicked = i;
-            x += width + Px(8);
-        }
-        return clicked;
-    }
-
-    /// <summary>One of them, placed by the caller.</summary>
-    public bool ChipAt(Box box, int id, string title, bool chosen)
-    {
-        var touch = Interact(id, box);
-        Describe(id, UiRole.Switch, title, box, on: chosen);
-        if (touch.Hover) Cursor = UiCursor.Hand;
-        List.Fill(box, chosen ? UiTheme.Selection : touch.Hover ? UiTheme.Hover : UiTheme.Input, box.Height / 2f);
-        List.Stroke(box, chosen ? UiTheme.Accent : UiTheme.InputBorder.Mix(UiTheme.Card, 0.45f), Math.Max(1, Px(1)), box.Height / 2f);
-        if (touch.Focused) FocusRing(box, box.Height / 2f);
-        List.Text(box, title, chosen ? BodyBold : Body, chosen || touch.Hover ? UiTheme.Strong : UiTheme.Text, TextAlign.Center);
-        Again |= touch.Clicked;
-        return touch.Clicked;
-    }
-
     /// <summary>The surface of a line or tile that can be chosen or opened. The caller writes on it.</summary>
     /// <param name="spare">Pixels at the right end that belong to another control.</param>
     public bool SurfaceAt(Box box, string name, bool chosen, Rgba idle = default, int spare = 0)

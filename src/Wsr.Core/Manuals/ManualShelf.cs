@@ -83,9 +83,6 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         return problem;
     }
 
-    /// <summary>The PDF itself.</summary>
-    public string PathOf(Manual manual) => Place(manual.File);
-
     /// <summary>Empty when it has no readable text or its file is gone.</summary>
     public string TextOf(Manual manual)
     {

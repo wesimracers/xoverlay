@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
@@ -487,7 +486,7 @@ public sealed class OverlaysPage : Page
             changed |= DrawSessions(ui, when.Sessions);
             foreach (var car in when.Cars.ToArray())
             {
-                if (!ui.RowRemove(app.Service<CarLibrary>().Find(car)?.Name ?? car, "Only in this car.")) continue;
+                if (!ui.Row("Only in this car", car, 32, out var place) || !ui.IconAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Remove " + car, Shapes.Trash)) continue;
                 changed |= when.Cars.Remove(car);
             }
             var mine = app.Status.CarPath;
