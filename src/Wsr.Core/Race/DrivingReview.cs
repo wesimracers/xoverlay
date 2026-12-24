@@ -44,8 +44,8 @@ internal sealed class DrivingReview
 {
     /// <summary>Pedals: from here on they are used; a braking worth the name reaches Hard.</summary>
     private const float BrakeOn = 0.05f, BrakeOff = 0.03f, Hard = 0.15f, ThrottleOn = 0.1f, ThrottleOff = 0.05f, FullThrottle = 0.95f;
-    /// <summary>Hertz. Steering and rotation tremble faster than a car can react.</summary>
-    private const float Cutoff = 6;
+    /// <summary>Hertz. Hands and sensors tremble faster than a car can react.</summary>
+    public const float Cutoff = 6;
     /// <summary>10 degrees of the steering wheel: the driver has turned in.</summary>
     private const float TurnedIn = 0.175f;
     /// <summary>Share of the hardest side force from which on the tyres work enough to tell something.</summary>
@@ -127,7 +127,7 @@ internal sealed class DrivingReview
         return smooth;
 
         static float Next(float before, float now, float seconds) =>
-            float.IsNaN(before) || float.IsNaN(now) || seconds == 0 ? now : before + ((now - before) * (1 - MathF.Exp(-MathF.Tau * Cutoff * seconds)));
+            float.IsNaN(before) || float.IsNaN(now) || seconds == 0 ? now : before + ((now - before) * SmoothMotion.Fresh(Cutoff, seconds));
     }
 
     // ---- one corner ----

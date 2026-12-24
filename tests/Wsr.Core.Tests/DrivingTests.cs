@@ -12,9 +12,10 @@ public sealed class DrivingTests
     private const float Wheelbase = 3.1f, ToRear = 1.5f, Steering = 13 * Wheelbase;
 
     /// <summary>One simulated car that has been measured on an earlier evening.</summary>
-    private static TrackEvening Measured(DemoScript script, double perSecond = 20)
+    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null)
     {
-        var (shelf, turn) = (new TrackShelf(), new SlowTurn(ToRear, Steering, 60));
+        shelf ??= new TrackShelf();
+        var turn = new SlowTurn(ToRear, Steering, 60);
         shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], "12.0", [], [], [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
         evening.Info = evening.Info with { PlayerCar = evening.Info.PlayerCar with { Wheelbase = Wheelbase } };
@@ -385,6 +386,20 @@ public sealed class DrivingTests
         var unmeasured = new DrivingTyreCurve();
         unmeasured.Note(40, float.NaN, 20);
         Assert.Equal(0, unmeasured.Count.Sum());
+    }
+
+    [Fact]
+    public void Dry_tyres_in_the_rain_teach_nothing_about_dry_grip()
+    {
+        // At the same angle a wet road gives less: mixed with dry laps that would look like a tyre that gives up.
+        var shelf = new TrackShelf();
+        var evening = Measured(TrackEvening.Alone(DemoScript.Gtp) with { Weather = [new(0, 3, 0.2f)] }, shelf: shelf);
+        evening.RunLaps(2.2);
+        Assert.Equal('D', evening.Race.Laps[0].All[^1].Tyre);
+        evening.Race.End();
+        var known = shelf.Load(new KnowledgeKey("slip", Sim.IRacing, Car: DemoScript.Gtp.CarPath), DrivingJson.Default.SlipDocument)!;
+        Assert.Equal(0, known.DryCount.Sum());
+        Assert.True(known.WetCount.Sum() > 100);
     }
 
     // ---- damage ----

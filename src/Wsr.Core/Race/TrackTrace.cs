@@ -44,8 +44,9 @@ internal sealed class TrackTrace
 {
     /// <summary>Seconds between two samples: closer is too much, farther apart is a hole.</summary>
     private const double Closest = 0.0125, Farthest = 0.5;
-    private const int Smallest = 1 << 13, Largest = 1 << 16;
-    private TraceSample[] _ring = new TraceSample[Smallest];
+    /// <summary>Two laps of two minutes fit into the first ring: then nothing has to grow while the driver races.</summary>
+    private const int Smallest = 1 << 14, Largest = 1 << 16;
+    private TraceSample[] _ring = [];
     private bool _broken = true;
 
     /// <summary>The number of the next sample.</summary>
@@ -89,10 +90,10 @@ internal sealed class TrackTrace
         return true;
     }
 
-    /// <summary>A long lap needs a larger ring: once per session.</summary>
+    /// <summary>With the first sample, and once more where the lap is long.</summary>
     private void Grow()
     {
-        var larger = new TraceSample[_ring.Length * 2];
+        var larger = new TraceSample[Math.Max(Smallest, _ring.Length * 2)];
         for (var number = First; number < Count; number++) larger[(int)(number & (larger.Length - 1))] = this[number];
         _ring = larger;
     }

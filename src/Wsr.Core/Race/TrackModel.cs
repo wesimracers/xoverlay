@@ -180,8 +180,10 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         SecondsToBraking = !LooksAhead(out var pace, out var slower, out var earlier) ? float.NaN : Zone == TrackZone.Braking ? 0 : Math.Max(0, (pace.ToBraking(Here) * slower) - earlier);
     }
 
-    /// <summary>A wet track or wet tyres. The driver brakes elsewhere then.</summary>
-    internal bool IsWet => Frame.Weather.Wetness >= 3 || (Race.Me >= 0 && TyreMark.KindOf(Frame.PlayerCar.Tyre) == TyreKind.Wet);
+    internal bool IsWet => Wet(Frame.Weather.Wetness, Race.Me >= 0 ? Frame.PlayerCar.Tyre : TyreMark.Unknown);
+
+    /// <summary>A wet track or wet tyres: the driver brakes elsewhere then, and the tyres grip otherwise.</summary>
+    internal static bool Wet(int wetness, char tyre) => wetness >= 3 || TyreMark.KindOf(tyre) == TyreKind.Wet;
 
     private void WatchField()
     {

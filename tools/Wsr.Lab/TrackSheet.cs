@@ -26,7 +26,7 @@ internal static class TrackSheet
         void Watch(Frame frame)
         {
             if (!race.Track.Ready || race.Me < 0 || frame.PlayerCar is not { InWorld: true } me) return;
-            var point = (int)(me.LapFraction * calm.Length);
+            var point = (int)(me.LapFraction * calm.Length) % calm.Length;
             calm[point] = race.Track.NextQuiet(Call).StartsIn == 0;
             busy[point] = race.Track.Zone == TrackZone.Braking;
         }

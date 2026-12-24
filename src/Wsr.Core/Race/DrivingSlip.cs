@@ -20,6 +20,34 @@ internal readonly record struct SlipRuler(float ToRear, float Steering, float Wh
     private static float Angle(float side, float forward) => float.RadiansToDegrees(MathF.Atan2(side, MathF.Max(forward, 1)));
 }
 
+/// <summary>How the car moves and how its wheel is turned, without the trembling of hands and sensors.</summary>
+/// <param name="hertz">Whatever changes faster is smoothed away.</param>
+internal struct SmoothMotion(float hertz)
+{
+    private double _at;
+
+    public float Forward { get; private set; } = float.NaN;
+    public float Side { get; private set; } = float.NaN;
+    public float Yaw { get; private set; } = float.NaN;
+    public float Steering { get; private set; } = float.NaN;
+
+    /// <summary>The next reading does not belong to the ones before.</summary>
+    public void Stop() => Forward = float.NaN;
+
+    /// <returns>The share of the new reading in the result, for whoever smooths something else in the same way.</returns>
+    public float Take(in TraceSample now)
+    {
+        var isFirst = float.IsNaN(Forward + Side + Yaw + Steering) || now.Is(TraceMarks.Gap);
+        var fresh = isFirst ? 1 : Fresh(hertz, now.Time - _at);
+        _at = now.Time;
+        (Forward, Side, Yaw, Steering) = isFirst ? (now.Forward, now.Side, now.Yaw, now.Steering)
+            : (Forward + ((now.Forward - Forward) * fresh), Side + ((now.Side - Side) * fresh), Yaw + ((now.Yaw - Yaw) * fresh), Steering + ((now.Steering - Steering) * fresh));
+        return fresh;
+    }
+
+    public static float Fresh(float hertz, double seconds) => 1 - MathF.Exp(-MathF.Tau * hertz * (float)Math.Clamp(seconds, 0, 0.25));
+}
+
 /// <summary>One slow turn: out of the box, round a hairpin.</summary>
 /// <param name="Readings">At 60 per second.</param>
 internal sealed record SlowTurn(float ToRear, float Steering, int Readings);
@@ -35,9 +63,9 @@ internal sealed class DrivingCalibration
     private const int FewestTurns = 2, FewestReadings = 60, FewestInOne = 20, EnoughSlow = 40, MostTurns = 12;
     private readonly (float Speed, float ToRear, float Steering)[] _readings = new (float, float, float)[300];
     private readonly List<SlowTurn> _turns = [];
-    private float _forward = float.NaN, _side, _yaw, _steering, _force;
+    private SmoothMotion _motion = new(Cutoff);
+    private float _force;
     private int _count;
-    private double _lastAt;
 
     public IReadOnlyList<SlowTurn> Turns => _turns;
     /// <summary>At least two slow turns that agree with what a car can be.</summary>
@@ -47,7 +75,8 @@ internal sealed class DrivingCalibration
     {
         _turns.Clear();
         if (known is not null) _turns.AddRange(known);
-        (_count, _forward) = (0, float.NaN);
+        _count = 0;
+        _motion.Stop();
         Evaluate();
     }
 
@@ -73,17 +102,11 @@ internal sealed class DrivingCalibration
     public bool Take(in TraceSample sample, float sideForce, bool slipped)
     {
         if (float.IsNaN(sample.Forward + sample.Side + sample.Yaw + sample.Steering)) return false;
-        if (float.IsNaN(_forward) || sample.Is(TraceMarks.Gap))
-            (_forward, _side, _yaw, _steering, _force, _lastAt) = (sample.Forward, sample.Side, sample.Yaw, sample.Steering, sideForce, sample.Time);
-        var fresh = 1 - MathF.Exp(-MathF.Tau * Cutoff * (float)Math.Clamp(sample.Time - _lastAt, 0, 0.25));
-        _lastAt = sample.Time;
-        _forward += (sample.Forward - _forward) * fresh;
-        _side += (sample.Side - _side) * fresh;
-        _yaw += (sample.Yaw - _yaw) * fresh;
-        _steering += (sample.Steering - _steering) * fresh;
+        var fresh = _motion.Take(sample);
         if (!float.IsNaN(sideForce)) _force += (sideForce - _force) * fresh;
-        var fits = !slipped && _forward is > Slowest and < Fastest && MathF.Abs(_yaw) > LeastYaw && MathF.Abs(_force) < MostForce;
-        if (fits && _count < _readings.Length) _readings[_count++] = (_forward, _side / _yaw, _steering * _forward / _yaw);
+        var (forward, yaw) = (_motion.Forward, _motion.Yaw);
+        var fits = !slipped && forward is > Slowest and < Fastest && MathF.Abs(yaw) > LeastYaw && MathF.Abs(_force) < MostForce;
+        if (fits && _count < _readings.Length) _readings[_count++] = (forward, _motion.Side / yaw, _motion.Steering * forward / yaw);
         return !fits && _count > 0 && Finish();
     }
 
@@ -108,7 +131,7 @@ internal sealed class DrivingCalibration
 }
 
 /// <summary>
-/// How hard one car pushes sideways at which front slip angle, on one kind of tyre: up to the best angle more, behind it
+/// How hard one car pushes sideways at which front slip angle, in the dry or in the wet: up to the best angle more, behind it
 /// less. Speed changes the force by far more than the angle does, so readings are only compared with others at the same speed.
 /// </summary>
 internal sealed class DrivingTyreCurve

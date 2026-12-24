@@ -463,22 +463,35 @@ public sealed class TrackTests
         Assert.Equal((2, TrackZone.Corner), (track.Load, track.Zone));
     }
 
-    [Fact]
-    public void Missing_speed_costs_what_a_car_with_more_drag_really_loses()
+    /// <summary>Speed at every step of the demo lap: as fast as the grip allows in the bends, hard on the brakes before them, and as fast as watts per kilogram and air allow behind them.</summary>
+    private static float[] Drive(float power, float drag)
     {
-        // The same car twice, once with more air against it: slower only where the air decides.
-        var (track, type) = (DemoTrack.Default, DemoScript.Gtp);
-        var hurt = type with { Id = 77, TopSpeed = type.TopSpeed - 4 };
-        var (fast, slow, steps) = (track.SpeedOf(type), track.SpeedOf(hurt), TrackLap.StepsFor(Metres));
-        float SpeedAt(int step) => track.At(fast, (step % steps) / (float)steps);
-        var seconds = Enumerable.Range(0, steps).Select(step => Metres / steps / SpeedAt(step)).ToArray();
-        var work = Enumerable.Range(0, steps).Select(step => SpeedAt(step + 1) < SpeedAt(step) - 0.01f || track.At(track.Curve, step / (float)steps) != 0 ? TrackLap.Lifting : (byte)0).ToArray();
-        var pace = new TrackPace(new TrackLap(Metres / steps, seconds, work), []);
-        // Fifty metres before the end of the longest straight, where the damage check looks.
-        var place = (Array.IndexOf(fast, fast.Max()) / (float)DemoTrack.Points) - (50 / Metres);
-        var truth = (track.LapTimeOf(hurt) - track.LapTimeOf(type)) / (track.At(fast, place) - track.At(slow, place));
-        Assert.InRange(pace.CostOfSpeed(place) / truth, 0.75f, 1.25f);
-        Assert.True(float.IsNaN(pace.CostOfSpeed(0.475f)));
+        var steps = TrackLap.StepsFor(Metres);
+        var speed = Enumerable.Range(0, steps).Select(step => MathF.Sqrt(25 / MathF.Max(MathF.Abs(DemoTrack.Default.At(DemoTrack.Default.Curve, step / (float)steps)), 1e-3f))).ToArray();
+        for (var i = 2 * steps; i > 0; i--) speed[(i - 1) % steps] = Math.Min(speed[(i - 1) % steps], MathF.Sqrt(MathF.Pow(speed[i % steps], 2) + (2 * 20 * Metres / steps)));
+        for (var i = 0; i < 2 * steps; i++)
+        {
+            var before = speed[i % steps];
+            speed[(i + 1) % steps] = Math.Min(speed[(i + 1) % steps], MathF.Sqrt((before * before) + (2 * ((power / before) - (drag * before * before)) * Metres / steps)));
+        }
+        return speed;
+    }
+
+    [Theory]
+    [InlineData(360, 4.6e-4f)]
+    [InlineData(220, 6e-4f)]
+    public void Missing_speed_costs_what_a_car_with_more_drag_really_loses(float power, float drag)
+    {
+        // Two prototypes as measured on real laps, and the same ones with a dent that the air feels.
+        var (sound, hurt) = (Drive(power, drag), Drive(power, drag * 1.06f));
+        var (steps, metres) = (sound.Length, Metres / sound.Length);
+        var work = sound.Select((speed, i) => sound[(i + 1) % steps] > speed ? (byte)0 : TrackLap.Lifting).ToArray();
+        var pace = new TrackPace(new TrackLap(metres, [.. sound.Select(speed => metres / speed)], work), []);
+        // Forty metres before the end of the longest straight, where the damage check looks.
+        var end = Array.IndexOf(sound, sound.Max()) - (int)(40 / metres);
+        var truth = (hurt.Sum(speed => metres / speed) - sound.Sum(speed => metres / speed)) / (sound[end] - hurt[end]);
+        Assert.InRange(pace.CostOfSpeed(end / (float)steps) / truth, 0.85f, 1.15f);
+        Assert.True(float.IsNaN(pace.CostOfSpeed(Array.IndexOf(sound, sound.Min()) / (float)steps)));
     }
 
     [Fact]

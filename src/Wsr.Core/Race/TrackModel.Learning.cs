@@ -13,8 +13,8 @@ public sealed partial class TrackModel
     /// <summary>A lap the game calls invalid still shows how the driver gets round.</summary>
     private const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow
         | LapMarks.TrackChanged;
-    /// <summary>m/s2. A lap that never pushes the car harder to the side says nothing about what is hard.</summary>
-    private const float LeastForce = 10;
+    /// <summary>m/s2. A lap that never pushes the car harder to the side says nothing about what is hard. Road cars in the rain still reach 6.</summary>
+    private const float LeastForce = 5;
 
     private readonly Road _dryRoad = new("lap-dry"), _wetRoad = new("lap-wet");
     /// <summary>The first clean laps of this session in any weather: the road is always the same.</summary>
@@ -118,7 +118,7 @@ public sealed partial class TrackModel
     private void Learn(in LapRecord lap)
     {
         if ((lap.Marks & NotNormal) != 0 || !TryLap(lap, out var from, out var until)) return;
-        var road = lap.Wetness >= 3 || TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wetRoad : _dryRoad;
+        var road = Wet(lap.Wetness, lap.Tyre) ? _wetRoad : _dryRoad;
         var (samples, length, turns) = (Trace.Borrow(from, until), Length, _turns);
         TrackLap[] recent = [.. road.Laps], before = [.. _laps];
         Race.InBackground(() => Study(samples, length, recent, before, turns), lesson => Take(lesson, road));

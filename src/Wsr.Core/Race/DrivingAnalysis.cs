@@ -12,8 +12,8 @@ public sealed record CornerPass
     /// <summary>Time from the middle of the straight before to the middle of the straight after.</summary>
     public float Time { get; init; }
     /// <summary>
-    /// Time lost against the driver's own best pass of this session on the same kind of tyre, as wet, and with a tank as full.
-    /// NaN until there are three clean ones, and behind the safety car.
+    /// Time lost against the driver's own best clean pass of this session on the same kind of tyre, as wet, and with a tank as
+    /// full; below 0 when he was quicker, for example in a tow. NaN until there are three clean ones, and behind the safety car.
     /// </summary>
     public float Lost { get; init; }
     public float EntrySpeed { get; init; }
@@ -62,7 +62,7 @@ public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, fl
 /// <param name="Laps">Free laps since then that can be compared with laps before. From three on there is an answer.</param>
 /// <param name="TopSpeedLoss">m/s at the end of the longest straight that could be compared; less than about 0.6 counts as none.</param>
 /// <param name="Pull">Degrees of the steering wheel that are needed to go straight, compared with before; less than about 1 counts as none. NaN on a track without a real straight.</param>
-/// <param name="SecondsPerLap">What the lost speed costs, NaN when it cannot be told.</param>
+/// <param name="SecondsPerLap">What the lost speed costs, estimated from a normal lap as if the car had more drag. NaN when it cannot be told.</param>
 public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLoss, float Pull, float SecondsPerLap, Trust Trust)
 {
     public static readonly CarCheck Unknown = new(-1, 0, float.NaN, float.NaN, float.NaN, Trust.Unknown);
@@ -84,8 +84,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 {
     /// <summary>Metres between the axles of a car we have no manual for: then angles are estimates.</summary>
     private const float UsualWheelbase = 2.75f;
-    /// <summary>Hertz. Hands tremble faster than a car can react.</summary>
-    private const float Cutoff = 6;
     private const int MostSlides = 200, MostPasses = 100, FewestPasses = 3;
     /// <summary>Samples before a lap that belong to its first corner.</summary>
     private const int BeforeTheLap = 1500;
@@ -109,7 +107,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     private float[] _cuts = [], _watched = [];
     private LapRecord? _waiting;
     private double _waitingSince, _nextLook, _takenAt, _kerbAt, _slidAt;
-    private float _forward, _side, _yaw, _steering, _weight, _lowest, _deepest;
+    private float _weight, _lowest, _deepest;
+    private SmoothMotion _motion = new(DrivingReview.Cutoff);
     private int _version = -1;
     private long _seen;
     private bool _knowsGround;
@@ -150,10 +149,12 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     internal bool InTow { get; private set; }
 
     /// <summary>
-    /// Front slip angle in degrees at which this car grips best in this speed range, learned on this kind of tyre. Unknown until the
-    /// force has been seen to fall behind the peak.
+    /// Front slip angle in degrees at which this car grips best in this speed range, learned on a track as dry or wet as now. Unknown
+    /// until the force has been seen to fall behind the peak.
     /// </summary>
     public Reading BestFrontSlip(CornerSpeed speed) => AsReading((Race.Track.IsWet ? _wet : _dry).Best(speed));
+
+    private DrivingTyreCurve CurveOf(in LapRecord lap) => TrackModel.Wet(lap.Wetness, lap.Tyre) ? _wet : _dry;
 
     /// <summary>Balance over the session for one speed range, degrees; positive = understeer.</summary>
     public Reading Balance(CornerSpeed speed) => _balance[(int)speed] is { Seconds: >= EnoughSeconds } known ? AsReading(known.Sum / known.Seconds) : Reading.Unknown;
@@ -267,25 +268,20 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     private void Rest()
     {
-        (RearSlip, FrontSlip, _forward) = (float.NaN, float.NaN, float.NaN);
+        (RearSlip, FrontSlip) = (float.NaN, float.NaN);
+        _motion.Stop();
         OnKerb = Bottoming = InTraffic = InTow = false;
     }
 
     private void Feel(in TraceSample sample)
     {
-        var passed = double.IsNaN(_takenAt) ? 0 : sample.Time - _takenAt;
         _takenAt = sample.Time;
         if (_calibration.Take(sample, Frame.Player.LatAccel, Race.Now - _slidAt < AfterASlide)) Measure();
-        if (float.IsNaN(_forward + _side + _yaw + _steering) || sample.Is(TraceMarks.Gap)) (_forward, _side, _yaw, _steering) = (sample.Forward, sample.Side, sample.Yaw, sample.Steering);
-        var fresh = 1 - MathF.Exp(-MathF.Tau * Cutoff * (float)Math.Clamp(passed, 0, 0.25));
-        _forward += (sample.Forward - _forward) * fresh;
-        _side += (sample.Side - _side) * fresh;
-        _yaw += (sample.Yaw - _yaw) * fresh;
-        _steering += (sample.Steering - _steering) * fresh;
-        var rear = _ruler.Rear(_forward, _side, _yaw);
+        _motion.Take(sample);
+        var rear = _ruler.Rear(_motion.Forward, _motion.Side, _motion.Yaw);
         if (Sliding) _slidAt = Race.Now;
-        (RearSlip, FrontSlip) = Calibrated ? (rear, _ruler.Front(_forward, _side, _yaw, _steering)) : (float.NaN, float.NaN);
-        if (!_slideWatch.Take(sample, rear, _steering, _yaw, out var slide)) return;
+        (RearSlip, FrontSlip) = Calibrated ? (rear, _ruler.Front(_motion.Forward, _motion.Side, _motion.Yaw, _motion.Steering)) : (float.NaN, float.NaN);
+        if (!_slideWatch.Take(sample, rear, _motion.Steering, _motion.Yaw, out var slide)) return;
         if (_slides.Count == MostSlides) _slides.RemoveAt(0);
         _slides.Add(new Slide(Race.Now - (sample.Time - slide.From), Frame.PlayerCar.Lap - (slide.Place > sample.Place + 0.5f ? 1 : 0), slide.Place, CornerOf(slide.Place), slide.Cause,
             (float)(slide.Until - slide.From), slide.Peak, slide.Spin));
@@ -408,7 +404,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         if (samples.Count == 0) return;
         var version = _version;
         var hasCorners = version == track.Version && _cuts.Length == track.Corners.Count;
-        var curve = TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wet : _dry;
+        var curve = CurveOf(lap);
         var input = new LapToReview(samples, (int)(from - first), (int)(until - 1 - first), lap, track.Length, hasCorners ? track.Corners : [], _cuts, _ruler,
             [curve.Best(CornerSpeed.Slow), curve.Best(CornerSpeed.Medium), curve.Best(CornerSpeed.Fast)], [.. _slideTimes], track.HardestForce, _knowsGround,
             (Frame.Known & KnownFacts.Abs) != 0, (Frame.Known & KnownFacts.TractionControl) != 0, hasCorners ? _watched : []);
@@ -424,9 +420,9 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         for (var i = 0; i < _balance.Length; i++) _balance[i] = (_balance[i].Sum + review.Balance[i].Sum, _balance[i].Seconds + review.Balance[i].Seconds);
         for (var i = 0; i < _rearSlip.Length; i++) _rearSlip[i] += review.RearSlip[i];
         _slideWatch.Learn(_rearSlip);
-        if (Calibrated) (TyreMark.KindOf(lap.Tyre) == TyreKind.Wet ? _wet : _dry).Add(review.Curve);
+        if (Calibrated) CurveOf(lap).Add(review.Curve);
         if (version == _version) TakePasses(review.Passes, lap);
-        if (Race.Track.Pace is { } pace)
+        if (version == _version && Race.Track.Pace is { } pace)
         {
             var weather = Frame.Weather;
             var power = HashCode.Combine(Setting(InCarControl.EngineMap), Setting(InCarControl.FuelMixture), Setting(InCarControl.BoostLevel),
