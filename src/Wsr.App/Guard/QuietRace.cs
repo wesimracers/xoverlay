@@ -232,7 +232,9 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
 
     private void Note(string program, string path, string title, InterruptionResult result)
     {
-        var known = _list.FindIndex(item => item.Program == program && item.Result == result);
+        // One line per program: that it was hidden says more than that it also took the keyboard.
+        var known = _list.FindIndex(item => item.Program == program);
+        if (known >= 0 && result == InterruptionResult.FocusReturned) result = _list[known].Result;
         var entry = new Interruption(DateTimeOffset.Now, program, path, title, result, known < 0 ? 1 : _list[known].Times + 1);
         if (known >= 0) _list.RemoveAt(known);
         _list.Insert(0, entry);

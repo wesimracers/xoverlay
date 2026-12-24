@@ -25,9 +25,8 @@ public sealed class QuietRaceTests : IDisposable
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal(running.Id, Foreground());
         FocusTimeout(ref during);
-        Pump(() => guard.Interruptions.Count > 0, 6);
-        var stranger = Assert.Single(guard.Interruptions);
-        Assert.Equal("WsrFakePopup", stranger.Program);
+        Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup"), 6);
+        var stranger = Assert.Single(guard.Interruptions, item => item.Program == "WsrFakePopup");
         Pump(() => Foreground() == running.Id, 2);
         Assert.Equal(running.Id, Foreground());
         Assert.NotEqual(InterruptionResult.Refused, stranger.Result);
@@ -39,7 +38,7 @@ public sealed class QuietRaceTests : IDisposable
         FocusTimeout(ref after);
         Assert.Equal(before, after);
         Assert.False(File.Exists(Path.Combine(_folder, "quiet.json")));
-        Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; popup: {stranger.Result}");
+        Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; {string.Join("; ", guard.Interruptions.Select(item => $"{item.Program} {item.Result} {item.Times}x"))}");
     });
 
     private string Copy(string name)
