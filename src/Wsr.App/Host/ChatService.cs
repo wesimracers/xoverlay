@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Threading.Channels;
 using Wsr.App.Windows;
 using Wsr.Core.Chat;
@@ -10,6 +9,7 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
 
@@ -32,11 +32,13 @@ internal sealed class ChatService : IAppService
     /// <param name="folder">The user's folder, for the count of YouTube's free units.</param>
     public ChatService(AppHost app, RaceLoop loop, OverlayHost overlays, IWeb web, ISecretStore secrets, string folder, ChatSound? sound = null)
     {
+        // The overlays compare with the clock of the race, which can be ahead of that of the PC.
+        IRaceAccess race = loop;
         _desk = new ChatDesk(new ChatSurroundings
         {
             Web = web, Secrets = secrets, Folder = folder, OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)),
-            ShowPanel = panel => overlays.Context.Chat = panel, ShowHeart = rate => overlays.Context.Heart = rate,
-            ShowNotice = text => overlays.Context.Notice = new Notice(text, Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency),
+            ShowPanel = panel => overlays.Context.Chat = panel, ShowHeart = rate => overlays.Context.Heart = rate.Beats > 0 ? rate with { Clock = race.Clock } : rate,
+            ShowNotice = text => overlays.Context.Notice = new Notice(text, race.Clock),
             Ears = sound is null ? null : new ChatEars(sound, () => _settings.Engineer), Voice = sound is null ? null : new ChatVoice(sound, () => _settings.Engineer),
         });
         app.Offer<IChatDesk>(_desk);

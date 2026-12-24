@@ -11,19 +11,23 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
     public static RaceInputs Of(RaceState race) => new(race.Settings, [.. race.Orders.Open], race.Weather.Forecast);
 
     /// <summary>Compares without allocating: it runs with every frame.</summary>
-    public bool Are(RaceState race)
+    public bool Are(RaceState race) => ReferenceEquals(Settings, race.Settings) && PromisesAre(race);
+
+    /// <summary>The same for what the driver said himself: he will not say it again after a restart.</summary>
+    public bool PromisesAre(RaceState race)
     {
         var open = race.Orders.Open;
-        if (!ReferenceEquals(Settings, race.Settings) || !ReferenceEquals(Forecast, race.Weather.Forecast) || Orders.Count != open.Count) return false;
+        if (!ReferenceEquals(Forecast, race.Weather.Forecast) || Orders.Count != open.Count) return false;
         for (var i = 0; i < open.Count; i++)
             if (!ReferenceEquals(Orders[i], open[i])) return false;
         return true;
     }
 
     /// <param name="before">What was given to the race state last.</param>
-    public void GiveTo(RaceState race, RaceInputs? before)
+    /// <param name="withSettings">False = the driver's settings of now stay.</param>
+    public void GiveTo(RaceState race, RaceInputs? before, bool withSettings)
     {
-        race.Settings = Settings;
+        if (withSettings) race.Settings = Settings;
         if (before is null ? Forecast.Count > 0 : !Forecast.SequenceEqual(before.Forecast)) race.Weather.Take(Forecast);
         foreach (var gone in race.Orders.Open.Except(Orders).ToList()) race.Orders.Remove(gone);
         foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.Add(added);
