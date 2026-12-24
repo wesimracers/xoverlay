@@ -370,6 +370,7 @@ public sealed class OverlaysPage : Page
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
+                if (option.Id == spec.OtherSize.Option) (changed.Width, changed.Height) = (0, 0);
             }, ui.SameStep);
         }
         var percent = (int)MathF.Round(now.TextSize * 100);
@@ -378,7 +379,8 @@ public sealed class OverlaysPage : Page
         {
             var look = app.Settings.Look;
             var size = PixelsOn(app, now) * look.TextSize * now.TextSize / 15;
-            int startWidth = (int)(spec.FreeSize.Width * size), startHeight = (int)(spec.FreeSize.Height * size);
+            var start = spec.StartSize(now.Options);
+            int startWidth = (int)(start.Width * size), startHeight = (int)(start.Height * size);
             var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
             if (ui.Slider("Width", ref width, startWidth / 3, startWidth * 3, "px")) it.Change(changed => changed.Width = width, ui.SameStep);
             if (ui.Slider("Height", ref height, Math.Max(4, startHeight / 3), startHeight * 3, "px")) it.Change(changed => changed.Height = height, ui.SameStep);

@@ -43,8 +43,6 @@ public sealed partial class ButtonsPage : Page
     /// <summary>A driver with one set of buttons for everything never meets the word profile.</summary>
     private bool HasProfiles => Settings.Profiles.Count > 1 || !ProfileChooser.IsManual(Settings.Profiles[0]);
 
-    private string ListTitle => HasProfiles ? Shown.Name : "Your buttons";
-
     public override void Draw(Ui ui, IAppModel app)
     {
         (_ui, _app, _desk) = (ui, app, app.Service<IButtonDesk>());
@@ -73,7 +71,7 @@ public sealed partial class ButtonsPage : Page
             DrawProfiles();
             DrawNotes();
         }
-        DrawLines(ListTitle, Shown.Mappings, always: false);
+        DrawLines(HasProfiles ? Shown.Name : "Your buttons", Shown.Mappings, always: false);
         DrawLines("Works everywhere", Settings.Always, always: true);
         DrawControllers();
         DrawMore();
@@ -177,29 +175,19 @@ public sealed partial class ButtonsPage : Page
             _ui.Space(always || lines.Count == 0 ? 6 : 10);
         }
         if (!always && lines.Count == 0) DrawFirstSteps();
-        var order = Enumerable.Range(0, lines.Count).Where(index => IsFound(lines[index])).OrderBy(index => InputId.TryParse(lines[index].Input, out var input) ? (input.Kind == InputKind.Controller ? 0 : 1, PlaceOf(input), input.Code) : (2, "", 0)).ToArray();
+        var order = Enumerable.Range(0, lines.Count).OrderBy(index => InputId.TryParse(lines[index].Input, out var input) ? (input.Kind == InputKind.Controller ? 0 : 1, ButtonWords.PlaceOf(input, Settings.Devices), input.Code) : (2, "", 0)).ToArray();
         for (var layer = 0; layer <= ButtonSettings.MaxLayer; layer++)
         {
             var first = true;
             foreach (var index in order)
             {
                 if ((always ? 0 : Math.Clamp(lines[index].Layer, 0, ButtonSettings.MaxLayer)) != layer) continue;
-                if (first && layer > 0) DrawLayerTitle(layer);
+                if (first && layer > 0 && !searching) DrawLayerTitle(layer);
                 first = false;
                 DrawLine(lines, index, always, inLayer: layer > 0);
             }
         }
     }
-
-    /// <summary>The search looks for the button, its job, where it is and the driver's own note.</summary>
-    private bool IsFound(Mapping line) => _ui.Matches($"{NameOf(line)} {ButtonWords.Does(line.Action, _jobs)}", $"{PlaceOf(line)} {line.Note}");
-
-    /// <summary>What cannot be read is shown as it is.</summary>
-    private static string NameOf(Mapping line) => InputId.TryParse(line.Input, out var input) ? ButtonWords.NameOf(input) : line.Input;
-
-    private string PlaceOf(Mapping line) => InputId.TryParse(line.Input, out var input) ? PlaceOf(input) : "";
-
-    private string PlaceOf(InputId input) => ButtonWords.PlaceOf(input, Settings.Devices.Concat(_now.Controllers.Select(controller => controller.Entry)));
 
     private void DrawFirstSteps()
     {
@@ -226,7 +214,7 @@ public sealed partial class ButtonsPage : Page
     private string LayerName(int layer)
     {
         var lines = Shown.Mappings.Where(line => line.On && line.Action.Layer == layer);
-        string Names(ActionKind kind) => string.Join(" or ", lines.Where(line => line.Action.Kind == kind).Select(NameOf).Distinct());
+        string Names(ActionKind kind) => string.Join(" or ", lines.Where(line => line.Action.Kind == kind && InputId.TryParse(line.Input, out _)).Select(line => ButtonWords.NameOf(InputId.TryParse(line.Input, out var input) ? input : default)).Distinct());
         var (held, switched) = (Names(ActionKind.ShiftHold), Names(ActionKind.ShiftToggle));
         return held.Length > 0 ? $"While {held} is held" : switched.Length > 0 ? $"After {switched}, until it is pressed again" : $"Second jobs that no button brings yet (layer {layer})";
     }
@@ -234,30 +222,36 @@ public sealed partial class ButtonsPage : Page
     private void DrawLine(List<Mapping> lines, int index, bool always, bool inLayer)
     {
         var line = lines[index];
-        var problem = ButtonCheck.Problem(line, Settings, always) ?? (ButtonCheck.IsDouble(lines, line) ? "This button is there twice. Only the first line works." : null) ?? ReplacedBy(line, always);
+        var known = InputId.TryParse(line.Input, out var input);
+        var problem = ButtonCheck.Problem(line, Settings, always) ?? (ButtonCheck.IsDouble(lines, line) ? "This button is there twice. Only the first line works." : null);
+        var (name, place, job) = (known ? ButtonWords.NameOf(input) : line.Input, known ? ButtonWords.PlaceOf(input, Settings.Devices) : "", ButtonWords.Does(line.Action, _jobs));
+        if (!_ui.Matches($"{name} {job}", $"{place} {line.Note}")) return;
+
         var row = _ui.Take(_ui.Px(40));
         // Not the jobs that the same button has in other layers.
         var lit = line.On && _lit.Exists(acting => acting.Always == always && lines[acting.Index].Layer == line.Layer && lines[acting.Index].Input == line.Input);
         var open = row with { Width = row.Width - _ui.Px(58) };
         var touch = _ui.Interact(HashCode.Combine(_ui.Id("line"), always, index), open);
-        _ui.Describe(HashCode.Combine(_ui.Id("line"), always, index), UiRole.Button, $"{NameOf(line)} {PlaceOf(line)}: {ButtonWords.Does(line.Action, _jobs)}. {problem}", open);
+        _ui.Describe(HashCode.Combine(_ui.Id("line"), always, index), UiRole.Button, $"{name} {place}: {job}. {problem}", open);
         if (lit) _ui.List.Fill(row, UiTheme.Accent.WithAlpha(0.16f), _ui.Px(5));
         else if (touch.Hover) _ui.List.Fill(row, UiTheme.Hover, _ui.Px(5));
         else _ui.List.Fill(new Box(row.X, row.Bottom - 1, row.Width, 1), UiTheme.Border.WithAlpha(0.5f));
         if (touch.Focused) _ui.List.Stroke(row.Inset(_ui.Px(1)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(5));
         if (inLayer) _ui.List.Fill(new Box(row.X + _ui.Px(16), row.Y, _ui.Px(2), row.Height), UiTheme.Accent.WithAlpha(0.45f));
 
-        var (x, second, third, end) = (row.X + _ui.Px(inLayer ? 34 : 12), row.X + (row.Width * 31 / 100), row.X + (row.Width * 58 / 100), open.Right - _ui.Px(8));
-        var remark = problem is not null && line.On ? problem : IsChatOff && AppCommand.Parse(line.Action.Command).IsForChat ? "The chat is off." : line.Note;
+        var x = row.X + _ui.Px(inLayer ? 34 : 12);
         DrawLamp(new Box(x, row.Y, _ui.Px(10), row.Height), lit, 10);
-        var name = Box.FromEdges(x + _ui.Px(22), row.Y, second, row.Bottom);
-        if (InputId.TryParse(line.Input, out var input)) DrawName(name, input, line.On ? UiTheme.Strong : UiTheme.Off);
-        else _ui.List.Text(name, line.Input, _ui.BodyBold, UiTheme.Off);
-        DrawJob(Box.FromEdges(second + _ui.Px(8), row.Y, remark.Length > 0 ? third : end, row.Bottom), line, line.On ? UiTheme.Strong : UiTheme.Off);
-        _ui.List.Text(Box.FromEdges(third + _ui.Px(12), row.Y, end, row.Bottom), remark, _ui.Small, remark == problem ? UiTheme.Warn : UiTheme.Soft);
+        var names = Box.FromEdges(x + _ui.Px(22), row.Y, row.X + (row.Width * 31 / 100), row.Bottom);
+        if (known) DrawName(names, input, line.On ? UiTheme.Strong : UiTheme.Off);
+        else _ui.List.Text(names, line.Input, _ui.BodyBold, UiTheme.Off);
+        var middle = Box.FromEdges(names.Right + _ui.Px(8), row.Y, row.X + (row.Width * 58 / 100), row.Bottom);
+        DrawJob(middle, line, line.On ? UiTheme.Strong : UiTheme.Off);
+        var rest = Box.FromEdges(middle.Right + _ui.Px(12), row.Y, open.Right - _ui.Px(8), row.Bottom);
+        if (problem is not null && line.On) _ui.List.Text(rest, problem, _ui.Small, UiTheme.Warn);
+        else _ui.List.Text(rest, line.Note, _ui.Small, UiTheme.Soft);
 
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
-        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), $"{NameOf(line)} on", line.On))
+        if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), $"{name} on", line.On))
         {
             line.On = !line.On;
             _app.Save();
@@ -265,11 +259,6 @@ public sealed partial class ButtonsPage : Page
         }
         if (touch.Clicked) OpenLine(always, index);
     }
-
-    private bool IsChatOff => _app.Settings.Chat is { Twitch: false, YouTube: false, Discord: false };
-
-    /// <summary>Without this hint a button would seem dead: the profile goes first.</summary>
-    private string? ReplacedBy(Mapping line, bool always) => always && ButtonCheck.IsReplaced(line, Shown, Settings) ? $"Another job under \"{ListTitle}\" goes first." : null;
 
     /// <summary>A switch without colour: in a long list every line is on, and that is nothing special.</summary>
     private bool Switched(Box box, int id, string name, bool on)
@@ -292,9 +281,8 @@ public sealed partial class ButtonsPage : Page
         var name = ButtonWords.NameOf(input);
         var width = Math.Min(box.Width, (int)MathF.Ceiling(_ui.BodyBold.Measure(name)) + 1);
         _ui.List.Text(box with { Width = width }, name, _ui.BodyBold, color);
-        var place = PlaceOf(input);
+        var place = ButtonWords.PlaceOf(input, _now.Controllers.Select(controller => controller.Entry).Concat(Settings.Devices));
         var rest = Box.FromEdges(box.X + width + _ui.Px(10), box.Y + _ui.Px(1), box.Right, box.Bottom);
-        if (rest.Width < _ui.Px(40)) return box.X + width;
         _ui.List.Text(rest, place, _ui.Small, UiTheme.Soft);
         return Math.Min(box.Right, rest.X + (int)MathF.Ceiling(_ui.Small.Measure(place)));
     }
@@ -366,22 +354,18 @@ public sealed partial class ButtonsPage : Page
         var line = _ui.Take(_ui.Px(38));
         for (var i = 0; i < titles.Count; i++)
         {
+            var chosen = isChosen(i);
             var width = (int)MathF.Ceiling(_ui.BodyBold.Measure(titles[i])) + _ui.Px(26);
             if (x > 0 && x + width > line.Width) (line, x) = (_ui.Take(_ui.Px(38)), 0);
-            if (Chip(new Box(line.X + x, line.Y + _ui.Px(3), width, _ui.Px(32)), HashCode.Combine(_ui.Id(name), i), titles[i], isChosen(i))) clicked = i;
+            var chip = new Box(line.X + x, line.Y + _ui.Px(3), width, _ui.Px(32));
+            var touch = _ui.Interact(HashCode.Combine(_ui.Id(name), i), chip);
+            _ui.Describe(HashCode.Combine(_ui.Id(name), i), UiRole.Switch, titles[i], chip, on: chosen);
+            _ui.List.Fill(chip, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
+            if (touch.Focused) _ui.List.Stroke(chip.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
+            _ui.List.Text(chip, titles[i], chosen ? _ui.BodyBold : _ui.Body, chosen ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
+            if (touch.Clicked) clicked = i;
             x += width + _ui.Px(8);
         }
         return clicked;
-    }
-
-    private bool Chip(Box box, int id, string title, bool chosen)
-    {
-        var touch = _ui.Interact(id, box);
-        _ui.Describe(id, UiRole.Switch, title, box, on: chosen);
-        if (touch.Hover) _ui.Cursor = UiCursor.Hand;
-        _ui.List.Fill(box, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
-        if (touch.Focused) _ui.List.Stroke(box.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
-        _ui.List.Text(box, title, chosen ? _ui.BodyBold : _ui.Body, chosen ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
-        return touch.Clicked;
     }
 }

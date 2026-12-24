@@ -603,8 +603,6 @@
       "class": "CUP", "paths": ["porsche9922cup"], "abs": true, "tractionControl": true, "wheelbase": 2469, "kg": 1288, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Porsche-Cup-992.2-V1.pdf",
       "settings": {
-        "front-bar": { "choices": ["1", "2", "3", "4", "7", "5", "6"], "checked": true, "note": "From soft to stiff it goes 1, 2, 3, 4, 7, 5, 6." },
-        "rear-bar": { "choices": ["1", "2", "3", "4", "5", "7", "6"], "checked": true, "note": "From soft to stiff it goes 1, 2, 3, 4, 5, 7, 6." },
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
         "throttle-shape": { "step": 1, "min": 1, "max": 2, "checked": true, "effect": "1 starts gently, 2 is sharper." }
       },

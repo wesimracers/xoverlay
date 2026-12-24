@@ -35,7 +35,7 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
                 using var text = JsonDocument.Parse(await answer.ReadAllAsync(stop));
                 return text.RootElement.Text("text").Trim();
             }
-            catch (Exception error) when (error is AiException or IOException or JsonException)
+            catch (Exception error) when (error is AiException or WebFault or JsonException)
             {
                 var fault = error is AiException known ? known.Error : OpenAiErrors.CutOff;
                 if (!await _calls.WaitAsync(fault, tries, stop)) throw new AiException(fault);
