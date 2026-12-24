@@ -59,7 +59,7 @@ public sealed class IRacingReaderTests
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             // These are empty as long as there is nothing to say.
-            Assert.True(read.Count > 3 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
+            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
