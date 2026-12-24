@@ -105,15 +105,13 @@ internal sealed class TrackTrace
     public ArraySegment<TraceSample> Borrow(long from, long until)
     {
         if (from < First || until > Count || until <= from) return ArraySegment<TraceSample>.Empty;
-        var copy = Rent((int)(until - from));
+        var copy = new ArraySegment<TraceSample>(ArrayPool<TraceSample>.Shared.Rent((int)(until - from)), 0, (int)(until - from));
         var start = (int)(from & (_ring.Length - 1));
         var first = Math.Min(copy.Count, _ring.Length - start);
         _ring.AsSpan(start, first).CopyTo(copy);
         _ring.AsSpan(0, copy.Count - first).CopyTo(copy.AsSpan(first));
         return copy;
     }
-
-    public static ArraySegment<TraceSample> Rent(int count) => new(ArrayPool<TraceSample>.Shared.Rent(count), 0, count);
 
     public static void GiveBack(ArraySegment<TraceSample> copy)
     {
