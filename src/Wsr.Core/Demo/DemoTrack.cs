@@ -19,8 +19,8 @@ public sealed class DemoTrack
 {
     /// <summary>Points along the lap.</summary>
     public const int Points = 2000;
-    private readonly Dictionary<DemoClass, float[]> _speed = [];
-    private readonly Dictionary<DemoClass, float> _lapTime = [];
+    private readonly Dictionary<int, float[]> _speed = [];
+    private readonly Dictionary<int, float> _lapTime = [];
 
     public DemoTrack(string name, float length, params Bend[] bends)
     {
@@ -57,7 +57,7 @@ public sealed class DemoTrack
     {
         lock (_speed)
         {
-            if (_speed.TryGetValue(car, out var known)) return known;
+            if (_speed.TryGetValue(car.Id, out var known)) return known;
             var step = Length / Points;
             var speed = new float[Points];
             for (var i = 0; i < Points; i++)
@@ -81,7 +81,7 @@ public sealed class DemoTrack
                     speed[i] = Math.Min(speed[i], MathF.Sqrt((before * before) + (2 * pull * step)));
                 }
             }
-            return _speed[car] = speed;
+            return _speed[car.Id] = speed;
         }
     }
 
@@ -89,10 +89,10 @@ public sealed class DemoTrack
     {
         lock (_speed)
         {
-            if (_lapTime.TryGetValue(car, out var known)) return known;
+            if (_lapTime.TryGetValue(car.Id, out var known)) return known;
             var sum = 0f;
             foreach (var speed in SpeedOf(car)) sum += Length / Points / speed;
-            return _lapTime[car] = sum;
+            return _lapTime[car.Id] = sum;
         }
     }
 
