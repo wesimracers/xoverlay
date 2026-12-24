@@ -39,7 +39,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         var distance = to - from;
         distance -= MathF.Floor(distance);
-        return Info.Driver(car) is { } driver && _references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+        if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
+        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
     }
 
     /// <summary>Somebody of its class has driven a whole clean lap before our eyes.</summary>
@@ -163,9 +164,11 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         /// <summary>When it came past this place on its present way without a gap, NaN = not seen there.</summary>
         public double WasAt(float place)
         {
-            var at = place * (double)Cells;
+            var (at, here) = (place * (double)Cells, _fraction * (double)Cells);
             var border = Math.Min((int)at, Cells - 1);
-            var since = (int)(_fraction * (double)Cells) - (border + 1);
+            var since = (int)here - (border + 1);
+            // It is still in the same piece of the lap: what stands at the end of that is from the lap before.
+            if (since == -1) return _unbroken > 0 && at <= here ? _passed[border] + ((_time - _passed[border]) * (at - border) / (here - border)) : double.NaN;
             if (since < 0) since += Cells;
             if (since + 2 > _unbroken) return double.NaN;
             var (before, after) = (_passed[border], _passed[(border + 1) % Cells]);
