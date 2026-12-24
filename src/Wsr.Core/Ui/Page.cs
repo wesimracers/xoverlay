@@ -40,15 +40,15 @@ public sealed record AppStatus
 {
     public static readonly AppStatus Empty = new();
 
-    /// <summary>The game that runs, also while the driver is only in its menu.</summary>
     public Sim Sim { get; init; }
     /// <summary>Its name for the driver.</summary>
     public string Game { get; init; } = "";
-    /// <summary>It gives data: a session is loaded.</summary>
     public bool Connected { get; init; }
     public string Problem { get; init; } = "";
     /// <summary>The newest problem that has gone away again, with the time it was last seen. Empty = none since the start.</summary>
     public string PastProblem { get; init; } = "";
+    /// <summary>Something worth knowing about the running session, in one line. Usually empty.</summary>
+    public string Note { get; init; } = "";
     public string Track { get; init; } = "";
     public string Session { get; init; } = "";
     public string Car { get; init; } = "";

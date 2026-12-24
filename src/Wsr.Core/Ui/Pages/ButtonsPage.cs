@@ -27,8 +27,6 @@ public sealed partial class ButtonsPage : Page
     private readonly List<(bool Always, int Index)> _lit = [];
     private string _shownProfile = "", _usedProfile = "";
     private float _listScroll;
-    /// <summary>The line in the list that was opened: the keyboard goes back there.</summary>
-    private int _openedAt;
 
     public override string Title => "Buttons";
     public override int Icon => Shapes.Keys;
@@ -86,7 +84,16 @@ public sealed partial class ButtonsPage : Page
         var on = Settings.On;
         var key = Settings.Always.Find(line => line.On && AppCommand.Parse(line.Action.Command).Kind == CommandKind.ToggleButtons && InputId.TryParse(line.Input, out _));
         var help = key is null || !InputId.TryParse(key.Input, out var input) ? "" : $"{ButtonWords.NameOf(input)} does this too.";
-        if (_ui.PageSwitch("Buttons", "Buttons on", ref on, help)) SwitchOn(on);
+        if (_ui.Filter.Length > 0)
+        {
+            using (_ui.Card("Buttons"))
+                if (_ui.Toggle("Buttons on", ref on, help)) SwitchOn(on);
+            return;
+        }
+        var line = _ui.Take(_ui.Px(40));
+        _ui.List.Text(line, Title, _ui.Title, UiTheme.Strong);
+        if (_ui.ToggleAt(new Box(line.Right - _ui.Px(42), line.Y, _ui.Px(42), line.Height), "Buttons on", ref on)) SwitchOn(on);
+        _ui.List.Text(new Box(line.X, line.Y, line.Width - _ui.Px(54), line.Height), on ? "On" : "Off", _ui.BodyBold, on ? UiTheme.Strong : UiTheme.Soft, TextAlign.Right);
         _ui.Paragraph("Give the buttons of your wheel, keyboard and mouse a job: press a key in the game, talk to the engineer, show an overlay, start a program.", UiTheme.Soft);
         if (!on) _ui.Paragraph($"Off now: only the lines under \"Works everywhere\" do something. {help}", UiTheme.Warn);
         _ui.Space();
@@ -171,7 +178,6 @@ public sealed partial class ButtonsPage : Page
         }
         if (!always && lines.Count == 0) DrawFirstSteps();
         var order = Enumerable.Range(0, lines.Count).Where(index => IsFound(lines[index])).OrderBy(index => InputId.TryParse(lines[index].Input, out var input) ? (input.Kind == InputKind.Controller ? 0 : 1, PlaceOf(input), input.Code) : (2, "", 0)).ToArray();
-        using var stop = _ui.OneStop(title);
         for (var layer = 0; layer <= ButtonSettings.MaxLayer; layer++)
         {
             var first = true;
@@ -229,28 +235,26 @@ public sealed partial class ButtonsPage : Page
     {
         var line = lines[index];
         var problem = ButtonCheck.Problem(line, Settings, always) ?? (ButtonCheck.IsDouble(lines, line) ? "This button is there twice. Only the first line works." : null) ?? ReplacedBy(line, always);
-        var (row, id) = (_ui.Take(_ui.Px(40)), HashCode.Combine(_ui.Id("line"), always, index));
+        var row = _ui.Take(_ui.Px(40));
         // Not the jobs that the same button has in other layers.
         var lit = line.On && _lit.Exists(acting => acting.Always == always && lines[acting.Index].Layer == line.Layer && lines[acting.Index].Input == line.Input);
         var open = row with { Width = row.Width - _ui.Px(58) };
-        var touch = _ui.Interact(id, open);
-        _ui.Describe(id, UiRole.Button, $"{NameOf(line)} {PlaceOf(line)}: {ButtonWords.Does(line.Action, _jobs)}. {problem}", open);
+        var touch = _ui.Interact(HashCode.Combine(_ui.Id("line"), always, index), open);
+        _ui.Describe(HashCode.Combine(_ui.Id("line"), always, index), UiRole.Button, $"{NameOf(line)} {PlaceOf(line)}: {ButtonWords.Does(line.Action, _jobs)}. {problem}", open);
         if (lit) _ui.List.Fill(row, UiTheme.Accent.WithAlpha(0.16f), _ui.Px(5));
         else if (touch.Hover) _ui.List.Fill(row, UiTheme.Hover, _ui.Px(5));
         else _ui.List.Fill(new Box(row.X, row.Bottom - 1, row.Width, 1), UiTheme.Border.WithAlpha(0.5f));
-        if (touch.Focused) _ui.FocusRing(row.Inset(_ui.Px(3)), _ui.Px(3));
+        if (touch.Focused) _ui.List.Stroke(row.Inset(_ui.Px(1)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(5));
         if (inLayer) _ui.List.Fill(new Box(row.X + _ui.Px(16), row.Y, _ui.Px(2), row.Height), UiTheme.Accent.WithAlpha(0.45f));
 
-        var (x, second, third, end) = (row.X + _ui.Px(inLayer ? 34 : 12), row.X + (row.Width * 34 / 100), row.X + (row.Width * 58 / 100), open.Right - _ui.Px(8));
+        var (x, second, third, end) = (row.X + _ui.Px(inLayer ? 34 : 12), row.X + (row.Width * 31 / 100), row.X + (row.Width * 58 / 100), open.Right - _ui.Px(8));
         var remark = problem is not null && line.On ? problem : IsChatOff && AppCommand.Parse(line.Action.Command).IsForChat ? "The chat is off." : line.Note;
         DrawLamp(new Box(x, row.Y, _ui.Px(10), row.Height), lit, 10);
         var name = Box.FromEdges(x + _ui.Px(22), row.Y, second, row.Bottom);
         if (InputId.TryParse(line.Input, out var input)) DrawName(name, input, line.On ? UiTheme.Strong : UiTheme.Off);
         else _ui.List.Text(name, line.Input, _ui.BodyBold, UiTheme.Off);
-        // A long job may take what the remark leaves free.
-        var room = remark.Length == 0 ? end : Math.Max(third, end - _ui.Px(12) - (int)MathF.Ceiling(_ui.Small.Measure(remark)));
-        var after = Math.Max(third, DrawJob(Box.FromEdges(second + _ui.Px(8), row.Y, room, row.Bottom), line, line.On ? UiTheme.Strong : UiTheme.Off)) + _ui.Px(12);
-        _ui.List.Text(Box.FromEdges(after, row.Y, end, row.Bottom), remark, _ui.Small, remark == problem ? UiTheme.Warn : UiTheme.Soft);
+        DrawJob(Box.FromEdges(second + _ui.Px(8), row.Y, remark.Length > 0 ? third : end, row.Bottom), line, line.On ? UiTheme.Strong : UiTheme.Off);
+        _ui.List.Text(Box.FromEdges(third + _ui.Px(12), row.Y, end, row.Bottom), remark, _ui.Small, remark == problem ? UiTheme.Warn : UiTheme.Soft);
 
         if (touch.Hover) _ui.Cursor = UiCursor.Hand;
         if (Switched(new Box(row.Right - _ui.Px(44), row.Y, _ui.Px(36), row.Height), HashCode.Combine(_ui.Id("switch"), always, index), $"{NameOf(line)} on", line.On))
@@ -259,9 +263,7 @@ public sealed partial class ButtonsPage : Page
             _app.Save();
             _ui.Changed();
         }
-        if (!touch.Clicked) return;
-        _openedAt = id;
-        OpenLine(always, index);
+        if (touch.Clicked) OpenLine(always, index);
     }
 
     private bool IsChatOff => _app.Settings.Chat is { Twitch: false, YouTube: false, Discord: false };
@@ -280,7 +282,7 @@ public sealed partial class ButtonsPage : Page
         if (on) _ui.List.Fill(place, touch.Hover ? UiTheme.InputBorder : UiTheme.InputBorder.Mix(UiTheme.Card, 0.5f), radius);
         else _ui.List.Stroke(place, touch.Hover ? UiTheme.Soft : UiTheme.InputBorder.Mix(UiTheme.Card, 0.3f), Math.Max(1, _ui.Px(1)), radius);
         _ui.List.Fill(new Box(on ? place.Right - knob - _ui.Px(3) : place.X + _ui.Px(3), place.Y + _ui.Px(3), knob, knob), on ? UiTheme.Strong : UiTheme.Off, knob / 2f);
-        if (touch.Focused) _ui.FocusRing(place, radius);
+        if (touch.Focused) _ui.List.Stroke(place.Inset(-_ui.Px(3)), UiTheme.Strong, _ui.Px(1.5f), radius + _ui.Px(3));
         return touch.Clicked;
     }
 
@@ -292,18 +294,15 @@ public sealed partial class ButtonsPage : Page
         _ui.List.Text(box with { Width = width }, name, _ui.BodyBold, color);
         var place = PlaceOf(input);
         var rest = Box.FromEdges(box.X + width + _ui.Px(10), box.Y + _ui.Px(1), box.Right, box.Bottom);
-        var wanted = (int)MathF.Ceiling(_ui.Small.Measure(place));
-        // Half the name of a controller still helps. That a key is on the keyboard everybody knows.
-        if (rest.Width < (input.Kind == InputKind.Controller ? _ui.Px(40) : wanted)) return box.X + width;
+        if (rest.Width < _ui.Px(40)) return box.X + width;
         _ui.List.Text(rest, place, _ui.Small, UiTheme.Soft);
-        return Math.Min(box.Right, rest.X + wanted);
+        return Math.Min(box.Right, rest.X + (int)MathF.Ceiling(_ui.Small.Measure(place)));
     }
 
-    /// <summary>What the button does. Returns where the text ends.</summary>
-    private int DrawJob(Box box, Mapping line, Rgba color)
+    private void DrawJob(Box box, Mapping line, Rgba color)
     {
         var x = box.X;
-        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.DoublePress => "pressed twice", Trigger.Release => "let go", _ => "" };
+        var moment = line.When switch { Trigger.LongPress => "held long", Trigger.Release => "let go", _ => "" };
         var icon = _ui.Px(18);
         _ui.List.Shape(new Box(x, box.Y + ((box.Height - icon) / 2), icon, icon), IconOf(line.Action), color == UiTheme.Off ? UiTheme.Off : UiTheme.Soft);
         x += icon + _ui.Px(10);
@@ -313,11 +312,8 @@ public sealed partial class ButtonsPage : Page
             _ui.List.Text(new Box(x, box.Y, width + 1, box.Height), moment, _ui.Small, UiTheme.Soft);
             x += width + _ui.Px(10);
         }
-        var rest = Box.FromEdges(x, box.Y, box.Right, box.Bottom);
-        if (line.Action.Kind == ActionKind.SendKeys && Chord.Parse(line.Action.Keys) is { } chord) return DrawKeys(rest, chord, color, 24, _ui.Small);
-        var does = ButtonWords.Does(line.Action, _jobs);
-        _ui.List.Text(rest, does, _ui.Body, color);
-        return Math.Min(box.Right, x + (int)MathF.Ceiling(_ui.Body.Measure(does)));
+        if (line.Action.Kind == ActionKind.SendKeys && Chord.Parse(line.Action.Keys) is { } chord) DrawKeys(Box.FromEdges(x, box.Y, box.Right, box.Bottom), chord, color, 24, _ui.Small);
+        else _ui.List.Text(Box.FromEdges(x, box.Y, box.Right, box.Bottom), ButtonWords.Does(line.Action, _jobs), _ui.Body, color);
     }
 
     private int IconOf(ButtonAction action) => action.Kind switch
@@ -332,16 +328,15 @@ public sealed partial class ButtonsPage : Page
         _ => _jobs.FirstOrDefault(job => job.Command == AppCommand.Parse(action.Command)).Group switch { "Engineer" => Shapes.Microphone, "Overlays" => Shapes.Eye, "Chat" => Shapes.Chat, "Setup tests" => Shapes.Wrench, _ => Shapes.Gear },
     };
 
-    /// <summary>Keys as they look on a keyboard, in words when there is no room for that. Returns where they end.</summary>
-    private int DrawKeys(Box box, Chord chord, Rgba ink, int size, SizedFont font)
+    /// <summary>Keys as they look on a keyboard, in words when there is no room for that.</summary>
+    private void DrawKeys(Box box, Chord chord, Rgba ink, int size, SizedFont font)
     {
         var (x, height, gap) = (box.X, _ui.Px(size), _ui.Px(5));
         int WidthOf(byte key) => Math.Max(height, (int)MathF.Ceiling(font.Measure(Keys.TitleOf(key))) + _ui.Px(size * 0.7f));
         if (chord.Down.Sum(key => WidthOf(key) + gap) - gap > box.Width)
         {
-            var words = string.Join(" + ", chord.Down.Select(key => Keys.TitleOf(key)));
-            _ui.List.Text(box, words, font, ink);
-            return Math.Min(box.Right, box.X + (int)MathF.Ceiling(font.Measure(words)));
+            _ui.List.Text(box, string.Join(" + ", chord.Down.Select(key => Keys.TitleOf(key))), font, ink);
+            return;
         }
         foreach (var key in chord.Down)
         {
@@ -353,7 +348,6 @@ public sealed partial class ButtonsPage : Page
             _ui.List.Text(cap with { Height = cap.Height - edge }, Keys.TitleOf(key), font, ink, TextAlign.Center);
             x += width + gap;
         }
-        return x - gap;
     }
 
     private void DrawLamp(Box box, bool on, int size)
@@ -363,5 +357,31 @@ public sealed partial class ButtonsPage : Page
         if (on) _ui.List.Fill(lamp.Inset(-_ui.Px(size * 0.3f)), UiTheme.Card.Mix(UiTheme.Accent, 0.35f), _ui.Px(size));
         _ui.List.Fill(lamp, on ? UiTheme.Accent : UiTheme.Input, diameter / 2f);
         if (!on) _ui.List.Stroke(lamp, UiTheme.InputBorder.Mix(UiTheme.Card, 0.3f), Math.Max(1, _ui.Px(1)), diameter / 2f);
+    }
+
+    /// <summary>Words to choose from, all visible at once. Returns the one that was clicked, or -1.</summary>
+    private int Chips(string name, IReadOnlyList<string> titles, Func<int, bool> isChosen)
+    {
+        var (clicked, x) = (-1, 0);
+        var line = _ui.Take(_ui.Px(38));
+        for (var i = 0; i < titles.Count; i++)
+        {
+            var width = (int)MathF.Ceiling(_ui.BodyBold.Measure(titles[i])) + _ui.Px(26);
+            if (x > 0 && x + width > line.Width) (line, x) = (_ui.Take(_ui.Px(38)), 0);
+            if (Chip(new Box(line.X + x, line.Y + _ui.Px(3), width, _ui.Px(32)), HashCode.Combine(_ui.Id(name), i), titles[i], isChosen(i))) clicked = i;
+            x += width + _ui.Px(8);
+        }
+        return clicked;
+    }
+
+    private bool Chip(Box box, int id, string title, bool chosen)
+    {
+        var touch = _ui.Interact(id, box);
+        _ui.Describe(id, UiRole.Switch, title, box, on: chosen);
+        if (touch.Hover) _ui.Cursor = UiCursor.Hand;
+        _ui.List.Fill(box, chosen ? UiTheme.Accent : touch.Hover ? UiTheme.Pressed : UiTheme.Hover, _ui.Px(16));
+        if (touch.Focused) _ui.List.Stroke(box.Inset(-_ui.Px(2)), UiTheme.Strong, _ui.Px(1.5f), _ui.Px(18));
+        _ui.List.Text(box, title, chosen ? _ui.BodyBold : _ui.Body, chosen ? UiTheme.OnAccent : UiTheme.Text, TextAlign.Center);
+        return touch.Clicked;
     }
 }

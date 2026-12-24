@@ -35,8 +35,6 @@ public sealed class EdgesWebTests : WebContract
             {
                 using var live = await visitor.AcceptLiveAsync();
                 await live.ReceiveAsync(new byte[100], default);
-                // Hanging up at once would sometimes be quicker than Windows' report that the message has left.
-                await live.ReceiveAsync(new byte[100], default);
                 return;
             }
             await visitor.WriteAsync("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");

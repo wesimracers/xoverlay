@@ -10,17 +10,16 @@ using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Recording;
-using Wsr.Core.Review;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
-using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Talk;
 
@@ -38,13 +37,13 @@ internal sealed class Parts : IDisposable
     /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     /// <param name="replay">Play this recording instead, in real time.</param>
-    /// <param name="noSound">Speak into nothing, for a trial run on a machine without a sound card.</param>
-    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay, bool noSound)
+    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay)
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
         var secrets = new SharedLogins(ownSecrets, DataHome.Shared, ["openai", "anthropic", "google", "xai"]);
-        ISoundSystem sound = noSound ? new NoSound() : new CoreAudio();
+        var sound = new CoreAudio();
+        var microphone = new Microphone(sound);
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
         app.Offer<IWeb>(_web);
@@ -52,65 +51,54 @@ internal sealed class Parts : IDisposable
 
         // Memory and games. What is played teaches nothing about the driver: it gets a memory of its own.
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
-        var memory = new RaceMemory(demo || played is not null ? Path.Combine(folder, "demo") : folder, Worker);
-        var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
+        var isReal = !demo && played is null;
+        var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
+        var memory = new RaceMemory(memoryFolder, Worker);
+        ICarLibrary cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays);
-
-        // The minutes before and after a race.
-        var preparation = new PreparationWatch();
-        Loop.Watch(preparation.Follow);
-        app.Offer<IPreparation>(preparation);
-        _ = new Smoothness(memory, Loop, Overlays, Worker, readers.SelectMany(reader => reader.ProcessNames));
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, isReal ? memory.Comeback : null, new ReplayRace(memory.Recorder, Worker));
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);
         var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
         Loop.Watch(buttons.Follow);
-        var pit = new IRacingPitCommands(Loop);
-        var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
-        var engineer = new EngineerService(new EngineerSurroundings
-        {
-            Race = Loop, Screen = Overlays.Context, Pits = pit, Worker = Worker, Notes = Path.Combine(ownFolder, "notes"), Send = app.Do, Change = change => app.Post(() =>
-            {
-                change(app.Settings);
-                app.Save();
-            }),
-        }, sound, voice, _web, logins, folder);
-        memory.Calls = () => engineer.Calls;
-        var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
+        var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(microphone, _ => null, voice, new Speaker(sound), () => false));
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
-        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
+        var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge);
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
-        Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, quiet, doctor, updates];
+        var slow = new SlowWorker();
+        var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
+        var learning = new LearningService(new Learning(memoryFolder, memory.Knowledge, oldFiles, cars, slow), slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
+            () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
+        Services = [recording, buttons, chat, pages, telemetry, lmu, .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
+        var missing = new NotConnectedYet();
         app.Offer(cars);
-        app.Offer<ICarLibrary>(cars);
         app.Offer(Manuals);
-        app.Offer<IPitCommands>(pit);
+        app.Offer<IPitCommands>(new IRacingPitCommands(Loop));
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
         app.Offer<IDesktop>(new Desktop());
         app.Offer<IButtonDesk>(buttons);
         app.Offer<IStreamPages>(pages);
         app.Offer<IQuietList>(quiet);
-        app.Offer<IEngineerDesk>(engineer);
-        app.Offer<IPlanSignIn>(logins);
+        app.Offer<IEngineerDesk>(missing);
+        app.Offer<IPlanSignIn>(missing);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
+        app.Offer<IOldTelemetry>(learning);
         app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
         Pages =
         [
-            new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new CarPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(),
-            new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
+            new InstallPage(), new FirstRunPage(), new HomePage(), new RacesPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
             new GeneralPage(), new UpdatesPage(),
         ];
     }
