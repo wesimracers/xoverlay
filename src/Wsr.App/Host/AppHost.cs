@@ -183,6 +183,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.Flush();
         var loop = _parts.Loop.Status;
         _usage.Measure();
+        _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
         var parts = new List<PartStatus>(_parts.Services.Count);
         var trouble = "";
