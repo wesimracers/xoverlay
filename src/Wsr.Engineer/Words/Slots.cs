@@ -47,7 +47,7 @@ internal static class Slots
             // "Car {ahead.car}" must not become "car car eight", "P{me.place}" not "p primeiro".
             if (words.IndexOf(' ', StringComparison.Ordinal) is > 0 and var first && EndsWith(text, words[..first])) text.Length = text.ToString().TrimEnd().Length - first;
             else if (entry.Fact.Kind == FactKind.Place && EndsWith(text, "p")) text.Length = text.ToString().TrimEnd().Length - 1;
-            at += Repeated(sentence[at..], words, lexicon);
+            at += Repeated(sentence[at..(sentence.IndexOf('{', at) is >= 0 and var next ? next : sentence.Length)], words, lexicon);
             if (EndsWith(text, "a") && speaker.Language == Language.English && words.StartsWith("eight", StringComparison.Ordinal) | words.StartsWith("eleven", StringComparison.Ordinal)) text.Append('n');
             if (text.Length > 0 && char.IsLetterOrDigit(text[^1])) text.Append(' ');
             if (IsStart(text)) words = char.ToUpperInvariant(words[0]) + words[1..];
@@ -74,7 +74,7 @@ internal static class Slots
         static bool Starts(List<Token> tokens, string[] phrase) => tokens.Count >= phrase.Length && phrase.Index().All(word => tokens[word.Index].Text == word.Item);
     }
 
-    /// <summary>"Four laps to eight laps" becomes "four to eight laps", and "between four laps and four laps" "in four laps".</summary>
+    /// <summary>"Four laps to eight laps" becomes "four to eight laps", and "between four laps and four laps" "in four laps". "From lap 28 to lap 32" stays as it is.</summary>
     private static void JoinRange(StringBuilder text, List<Filled> filled, Lexicon lexicon)
     {
         var (first, second) = (filled[^2], filled[^1]);
@@ -93,6 +93,7 @@ internal static class Slots
             }
             return;
         }
+        if (first.Fact.Fact.Kind == FactKind.LapNumber) return;
         var units = lexicon.Numbers.Units;
         var words = Token.Split(from, lexicon);
         if (lexicon["half"].Contains(words[0].Text) || words.FindLastIndex(word => units.ContainsKey(word.Text)) is not (>= 0 and var at)
