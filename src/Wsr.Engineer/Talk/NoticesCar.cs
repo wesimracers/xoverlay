@@ -57,7 +57,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
     public override void Hear(RaceState race, in RaceEvent happened)
     {
         if (happened.Car != race.Me || race.Me < 0) return;
-        if (happened.Kind == RaceEventKind.PenaltyServed) Want(race, "penalty.served", 90, new(-1, Event: happened));
+        if (happened.Kind == RaceEventKind.PenaltyServed) Want(race, "penalty.served", 90, new(-1, Event: happened), urgency: 2);
         if (happened.Kind != RaceEventKind.PenaltyGiven) return;
         (_givenOn, _reminders) = (LapOf(race), 0);
         if (race.Status.LastPenalty(race.Me).Kind == PenaltyKind.Disqualified) Want(race, "flag.disqualified", 60);
@@ -87,7 +87,10 @@ internal sealed class PenaltyNotice() : Notice("penalties")
     }
 }
 
-/// <summary>Does it last to the flag? Only when no other stop is planned: before that the strategist has it in his plan.</summary>
+/// <summary>
+/// Does it last to the flag? Only when no other stop is planned: before that the strategist has it in his plan. A number is only told
+/// when the length of the race is sure. As long as one more lap is possible it is "tight": a lap that never comes must not cost him the race.
+/// </summary>
 internal sealed class FuelNotice() : Notice("fuel")
 {
     private const float Missing = 0.3f, Spare = 0.5f, Worse = 0.5f;
@@ -105,9 +108,9 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (happened.Car != race.Me || !IsRacing(race)) return;
         if (happened.Kind == RaceEventKind.PitExited) (_short, _shortOn, _good) = (0, -1, false);
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
-        // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in.
+        // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in. Without any the finish counts, see below.
         var left = Scarcer(race).LapsLeft;
-        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
+        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || race.Strategy.Plan is { Stops.Count: 0 } || (race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
             || race.Strategy.Window is { First: > 0 and var first } && first <= LapOf(race)) return;
         Want(race, Name(race, "fuel.low", "energy.low"), 90);
     }
@@ -127,12 +130,15 @@ internal sealed class FuelNotice() : Notice("fuel")
         var lap = LapOf(race);
         // The use of every lap varies a little, and over many laps to go that adds up.
         var doubt = 2 * plan.Noise / plan.PerLap * MathF.Sqrt(Math.Max(1, race.Finish.LapsToGo));
-        // The margin is for the longest race that is still possible. He hears of it only when the likely one is too long as well.
-        var likely = plan.Margin + (race.Finish.LapsTotalSafe - race.Finish.LapsTotal);
-        if (likely < -float.MaxNumber(Missing, doubt))
+        var isSure = race.Finish.LapsTotalSafe == race.Finish.LapsTotal;
+        // "Save fuel, so we reach the flag": then the strategist has said it.
+        if (race.Strategy.Goal.Kind == GoalKind.Save) Drop();
+        else if (isSure && plan.Margin < -float.MaxNumber(Missing, doubt))
         {
             if (_shortOn < 0 || (lap - _shortOn >= AgainAfter && -plan.Margin > _short + Worse)) Want(race, Name(race, "fuel.short", "energy.short"), 150);
+            else Drop();
         }
+        else if (plan.Margin < -Missing && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), 150);
         else if (plan.Margin > Spare && !_good && _shortOn >= 0)
             Want(race, Name(race, "fuel.good", "energy.good"), 200, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
         else Drop();
@@ -141,6 +147,8 @@ internal sealed class FuelNotice() : Notice("fuel")
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Call is "fuel.short" or "energy.short") (_short, _shortOn) = (-Scarcer(race).Margin, LapOf(race));
+        // No number was told yet: the next one is news.
+        else if (remark.Call is "fuel.tight" or "energy.tight") (_short, _shortOn) = (0, LapOf(race));
         else if (remark.Call is "fuel.low" or "energy.low") _lowOn = LapOf(race);
         else (_good, _shortOn) = (true, -1);
     }
@@ -194,7 +202,7 @@ internal sealed class RuleNotice() : Notice("own-rules")
 
     public override void Look(RaceState race)
     {
-        var rules = race.Settings.OwnRules;
+        var (rules, track) = (race.Settings.OwnRules, race.Info.Track.Key);
         if (!IsRacing(race))
         {
             Drop();
@@ -206,7 +214,7 @@ internal sealed class RuleNotice() : Notice("own-rules")
         for (var i = 0; i < Math.Min(rules.Count, MostRules); i++)
         {
             var (times, at) = _told[i];
-            if (times >= MostTimes || race.Now - at < Between || !IsAtStake(race, rules[i], out var lasts)) continue;
+            if (times >= MostTimes || race.Now - at < Between || !rules[i].HoldsAt(track) || !IsAtStake(race, rules[i], out var lasts)) continue;
             Want(race, "rule.due", lasts, new(-1, Event: new RaceEvent { Number = i + 1 }, Rule: rules[i]));
             break;
         }

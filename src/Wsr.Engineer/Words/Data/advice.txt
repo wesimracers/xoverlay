@@ -136,18 +136,18 @@ es-ES any  Te lleva una vuelta. No es tu pelea.
 es-419 any  Te lleva una vuelta. No es tu pelea.
 
 [race.yours] 3 fight.place fight.where
-en    calm  Your best place is {fight.where}. | This one is for {fight.place}. Your best place is {fight.where}.
-en    warm  Make it count {fight.where}. | This one counts, it's for {fight.place}. Make it count {fight.where}.
-en    tough Go for it {fight.where}. | This is for {fight.place}. Go for it {fight.where}.
+en    calm  You are strongest {fight.where}. | This one is for {fight.place}. You are strongest {fight.where}.
+en    warm  You're strongest {fight.where}. Use it. | This one counts, it's for {fight.place}. You're strongest {fight.where}, use it.
+en    tough You're strongest {fight.where}. Go for it there. | This is for {fight.place}. You're strongest {fight.where}. Go for it there.
 pt-BR calm  O seu ponto forte é {fight.where}. | Essa vale {fight.place}. O seu ponto forte é {fight.where}.
-pt-BR warm  Aproveita {fight.where}. | Essa conta, vale {fight.place}. Aproveita {fight.where}.
-pt-BR tough Ataca {fight.where}. | Essa vale {fight.place}. Ataca {fight.where}.
+pt-BR warm  O seu ponto forte é {fight.where}. Aproveita. | Essa conta, vale {fight.place}. O seu ponto forte é {fight.where}, aproveita.
+pt-BR tough O seu ponto forte é {fight.where}. Ataca ali. | Essa vale {fight.place}. O seu ponto forte é {fight.where}. Ataca ali.
 pt-PT calm  O teu ponto forte é {fight.where}. | Esta vale {fight.place}. O teu ponto forte é {fight.where}.
-pt-PT warm  Aproveita {fight.where}. | Esta conta, vale {fight.place}. Aproveita {fight.where}.
-pt-PT tough Ataca {fight.where}. | Esta vale {fight.place}. Ataca {fight.where}.
+pt-PT warm  O teu ponto forte é {fight.where}. Aproveita. | Esta conta, vale {fight.place}. O teu ponto forte é {fight.where}, aproveita.
+pt-PT tough O teu ponto forte é {fight.where}. Ataca aí. | Esta vale {fight.place}. O teu ponto forte é {fight.where}. Ataca aí.
 es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
-es    warm  Aprovecha {fight.where}. | Esta cuenta, vale {fight.place}. Aprovecha {fight.where}.
-es    tough Ataca {fight.where}. | Esta vale {fight.place}. Ataca {fight.where}.
+es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
+es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
 [race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
