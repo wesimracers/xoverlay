@@ -50,11 +50,23 @@ public sealed class SmallCarPanelTests : IDisposable
         Assert.True(stage.Shows("softer"));         // the dampers of this car count backwards
         Assert.True(stage.Shows("more toe-in"));
         Assert.True(stage.Shows("checked"));
-        Assert.False(stage.Shows("Throttle shape: "));
+        const string about = "3 is linear, 1 starts gently, 2 is in between.";
+        Assert.False(stage.Shows(about));
         stage.Click("Throttle shape");
-        Assert.True(stage.Shows("Throttle shape: 3 is linear, 1 starts gently, 2 is in between."));
+        var (row, below) = (stage.Find("Throttle shape")!.Value, stage.Find(about)!.Value);
+        Assert.True(below.Y >= row.Bottom && below.Bottom < row.Bottom + 40, $"{row} {below}");
         stage.Click("Throttle shape");
-        Assert.False(stage.Shows("Throttle shape: "));
+        Assert.False(stage.Shows(about));
+    }
+
+    [Fact]
+    public void Many_choices_are_told_below_their_line()
+    {
+        var stage = Open("acuraarx06gtp", "Acura ARX-06 GTP");
+        stage.Click("All ");
+        Assert.True(stage.Shows("Disconnected to Stiff"));
+        stage.Click("Front anti-roll bar size");
+        Assert.True(stage.Shows("To choose from: Disconnected, Soft, Medium, Stiff."));
     }
 
     [Fact]

@@ -17,7 +17,10 @@ public sealed class CarPanel
         ("abs control slip steering", "more help", "less help"), ("duct radiator", "more closed", "more open"), ("pressure", "more pressure", "less pressure"),
     ];
 
-    /// <summary>The setting that is explained below the table.</summary>
+    /// <summary>More of them do not fit into the table.</summary>
+    private const int FewChoices = 3;
+
+    /// <summary>The setting that is explained in the table.</summary>
     private SettingFacts? _open;
     private Task<string>? _adding;
     private string _trouble = "";
@@ -81,17 +84,16 @@ public sealed class CarPanel
     {
         ReadOnlySpan<ListColumn> columns = [new("Setting", 4.1f), new("A higher number is", 3), new("Range", 4.1f), new("", 1.8f, TextAlign.Right)];
         var all = facts.Settings;
+        ui.Paragraph("Click one to read what it does.", UiTheme.Soft, ui.Small);
+        var about = _open is null ? "" : $"{_open.Effect}{(_open.Note.Length > 0 ? $" {_open.Note}" : "")}{(_open.Choices.Count > FewChoices ? $" To choose from: {string.Join(", ", _open.Choices)}." : "")}";
         var clicked = ui.Table(facts.Name, columns, all.Count, _open is null ? -1 : all.ToList().IndexOf(_open), (row, column) => column switch
         {
             0 => (all[row].Name, UiTheme.Strong),
             1 => (HigherIs(all[row]), all[row].Amount == Direction.Unknown ? UiTheme.Soft : UiTheme.Text),
             2 => (RangeOf(all[row]), UiTheme.Text),
             _ => (all[row].Checked ? "checked" : "", UiTheme.Soft),
-        });
+        }, note: about);
         if (clicked >= 0) (_open, _) = (all[clicked] == _open ? null : all[clicked], ui.Changed());
-        if (_open is null || !all.Contains(_open)) return;
-        ui.Space(8);
-        ui.Paragraph($"{_open.Name}: {_open.Effect} {_open.Note}".TrimEnd());
     }
 
     private static string HigherIs(SettingFacts it)
@@ -110,7 +112,7 @@ public sealed class CarPanel
     private static string RangeOf(SettingFacts it)
     {
         var unit = it.Unit is "" or "clicks" ? "" : $" {it.Unit}";
-        if (it.Choices.Count > 0) return $"{string.Join(", ", it.Choices)}{unit}";
+        if (it.Choices.Count > 0) return $"{(it.Choices.Count > FewChoices ? $"{it.Choices[0]} to {it.Choices[^1]}" : string.Join(", ", it.Choices))}{unit}";
         var parts = new List<string>();
         var hasRange = !float.IsNaN(it.Min + it.Max);
         if (hasRange) parts.Add($"{it.Min:0.##} to {it.Max:0.##}{unit}");

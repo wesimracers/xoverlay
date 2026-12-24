@@ -74,7 +74,8 @@ public sealed partial class Ui
     /// A table. Only the visible rows are asked for. <paramref name="cell"/> gives text and colour of one cell. Returns the
     /// row that was clicked, or -1.
     /// </summary>
-    public int Table(string name, ReadOnlySpan<ListColumn> columns, int rows, int selected, Func<int, int, (string Text, Rgba Color)> cell, string empty = "Nothing here yet.")
+    /// <param name="note">More about the selected row. It stands right below it.</param>
+    public int Table(string name, ReadOnlySpan<ListColumn> columns, int rows, int selected, Func<int, int, (string Text, Rgba Color)> cell, string empty = "Nothing here yet.", string note = "")
     {
         if (Filter.Length > 0) return -1;
         var id = Id(name);
@@ -94,13 +95,19 @@ public sealed partial class Ui
             return -1;
         }
         var height = Px(32);
-        var all = Take(rows * height);
+        var below = note.Length == 0 || selected < 0 ? 0 : (CountLines(note, Small, Width - (2 * pad)) * Px(18)) + Px(10);
+        var all = Take((rows * height) + below);
         var clicked = -1;
         using var stop = OneStop(name);
         for (var row = 0; row < rows; row++)
         {
-            var line = new Box(all.X, all.Y + (row * height), all.Width, height);
+            var line = new Box(all.X, all.Y + (row * height) + (row > selected ? below : 0), all.Width, height);
             var touch = Interact(HashCode.Combine(id, row), line, chosen: row == selected);
+            if (row == selected && below > 0)
+            {
+                List.Fill(line with { Height = height + below }, UiTheme.Card.Mix(UiTheme.Selection, 0.45f), Px(4));
+                Lines(new Box(line.X + pad, line.Bottom + Px(4), line.Width - (2 * pad), below), note, Small, UiTheme.Text, Px(18));
+            }
             // The keyboard can go there, but nobody sees it now.
             if (!line.Overlaps(List.Clip)) continue;
             if (row == selected) List.Fill(line, UiTheme.Selection, Px(4));
@@ -113,7 +120,7 @@ public sealed partial class Ui
                 List.Text(new Box(line.X + starts[i] + pad, line.Y, starts[i + 1] - starts[i] - (2 * pad), line.Height), text, Body, color, columns[i].Align);
                 if (text.Length > 0) spoken?.Add($"{columns[i].Title} {text}".TrimStart());
             }
-            if (spoken is not null) Describe(HashCode.Combine(id, row), UiRole.Entry, string.Join(", ", spoken), line, on: row == selected, parent: id);
+            if (spoken is not null) Describe(new UiNode(HashCode.Combine(id, row), id, UiRole.Entry, string.Join(", ", spoken), line) { On = row == selected, Focusable = true, Help = row == selected ? note : "" });
             if (touch.Clicked) clicked = row;
         }
         return clicked;
