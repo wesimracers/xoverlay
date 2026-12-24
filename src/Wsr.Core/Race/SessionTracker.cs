@@ -117,7 +117,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     /// LMU says it for every car. iRacing shows the flag some seconds before the leader is at the line, so his crossing counts:
     /// a car that crosses the line before him has another lap to go. A leader who has just begun a lap when the flag appears
     /// has won already: it came with him, or the game stood still. So has one who is anywhere but before the line when somebody
-    /// looks again: the flag and he came while nobody looked.
+    /// looks again or for the first time: the flag and he came while nobody looked.
     /// </summary>
     private void LookForWinner()
     {
@@ -133,17 +133,20 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
             }
             if (sample.RaceDistance > farthest) (first, farthest) = (car, sample.RaceDistance);
         }
-        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (Away > 0 ? 0.9f : 0.3f)) WonAt = LineOf(first);
+        if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (NobodyLooked ? 0.9f : 0.3f)) WonAt = LineOf(first);
         // Compared with the leader of the frame before: position and lap count may change a moment apart.
         else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
     }
 
+    /// <summary>Right before this frame, or before the app was started at all.</summary>
+    private bool NobodyLooked => Away > 0 || Settling;
+
     /// <summary>When a car that has just begun a lap crossed the line: in this frame or, as the lap book has seen it, some seconds ago. While nobody looked: worked out from where it is now.</summary>
     private double LineOf(int car)
     {
         if (Race.Passed(car, 0, out var at)) return at;
-        if (Away > 0)
+        if (NobodyLooked)
         {
             WonLaps = Frame.Cars[car].LapsCompleted;
             return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
