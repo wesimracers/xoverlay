@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v m -p:RunAnalyzers=false --filter "FullyQualifiedName~Review" 2>&1 | grep -v "Determining\|restored\|Restored\| -> \|up-to-date" | tail -90
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -60; dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll tables out/t scale=1.27 only=busy,garage,lmu-garage,start,grid,late,flag,pits,unknown,names,everything,rain
