@@ -48,16 +48,20 @@ public sealed class IRacingReaderTests
         var direct = new RaceState(NoKnowledge.Instance);
         // iRacing gives no rating to the drivers it invents itself.
         evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver! with { IsAi = false })] };
+        // The invented race knows nothing of rubber, the text of the game does.
+        var known = evening.Info with { RubberText = new Dictionary<int, string> { [0] = "moderate usage" } };
         evening.Until(200, 0.25, () =>
         {
             evening.Truth.Clock = evening.Truth.SessionTime;
-            direct.Update(evening.Truth, evening.Info);
+            direct.Update(evening.Truth, known);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        foreach (var overlay in AllOverlays.Create())
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
-            Assert.True(read.Count > 3);
+            // These are empty as long as there is nothing to say.
+            Assert.True(read.Count > 2 || overlay is NowOverlay or AlertsOverlay or RadarOverlay);
             Assert.Equal(TextsOf(original), TextsOf(read));
             Assert.True(original.Commands.ToArray().Select(command => command.Hash).SequenceEqual(read.Commands.ToArray().Select(command => command.Hash)), overlay.Spec.Id);
         }
@@ -175,13 +179,38 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         var player = evening.Frame.Player;
         Assert.False(player.Driving);
-        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.CarcassTemp[0]));
+        Assert.True(float.IsNaN(player.FuelLitres) && float.IsNaN(player.Speed) && float.IsNaN(player.Throttle) && float.IsNaN(player.ShockDeflection[0]));
+        Assert.True(player.CarcassTemp[0] > 20 && player.TyreWear[0] > 0.5f);       // measured last, and still there
         Assert.True(evening.Frame.Cars[2].InWorld);
         // The first row back in the car still says nonsense: a stop is not made of it.
         Assert.Equal(ReadResult.Fresh, evening.Step());
         Assert.False(evening.Frame.Player.Driving);
         evening.Step();
         Assert.True(evening.Frame.Player is { Driving: true, FuelLitres: > 10 });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Who_gets_out_in_his_box_still_sees_the_crew_work_until_a_teammate_sits_in_the_car(bool teammate)
+    {
+        var evening = new IRacingEvening(new DemoScript { Field = [(DemoScript.Gtp, 2)], Player = 0, Formation = 3 }).StartAt(60);
+        evening.Game.PitServices = 0x1F;
+        while (!evening.Truth.Player.PitServiceActive) evening.Step(0.2);
+        evening.Wait(3);
+        var before = evening.Frame.Player.FuelLitres;
+        Assert.True(evening.Race.Pits.CrewAtWork);
+        if (teammate)
+        {
+            evening.Info = evening.Info with { Drivers = [.. evening.Info.Drivers.Select(driver => driver?.CarIndex == evening.Truth.PlayerIndex ? driver with { DriverId = 777, Name = "Somebody else" } : driver)] };
+            evening.Game.WriteText(evening.Text());
+        }
+        evening.Wait(120, truth => truth.Player.Driving = false);
+        var player = evening.Frame.Player;
+        Assert.False(player.Driving);
+        Assert.Equal(teammate, float.IsNaN(player.FuelLitres));
+        Assert.Equal(teammate, (evening.Frame.Known & KnownFacts.PitRequest) == 0);
+        Assert.Equal(!teammate, player.PitServiceActive && player.FuelLitres > before + 0.5f);
     }
 
     [Fact]
@@ -425,6 +454,25 @@ public sealed class IRacingReaderTests
         Assert.Equal((0.17f, 4.4f, 6450f, 12.5f), (weather.SunHeight, weather.SunFrom, player.ShiftRpm, player.RepairSeconds));
         Assert.True(player is { RepairNeeded: true, OptionalRepairNeeded: true, Trouble: CarTrouble.WaterHot });
         Assert.Equal(-1, player.FastRepairsLeft);       // 255 = no limit
+    }
+
+    [Fact]
+    public void A_tyre_that_rumbles_is_on_a_kerb_whatever_is_under_the_middle_of_the_car()
+    {
+        var evening = new IRacingEvening(game: new FakeIRacing(72, "TireLF_RumblePitch", "TireRF_RumblePitch", "TireLR_RumblePitch", "TireRR_RumblePitch"))
+        {
+            Also = game =>
+            {
+                game.Set("PlayerTrackSurfaceMaterial", 1);
+                game.Set("TireRF_RumblePitch", 87);
+            },
+        };
+        evening.Wait(10);
+        Assert.Equal([GroundKind.Road, GroundKind.Kerb, GroundKind.Road, GroundKind.Road], evening.Frame.Player.Ground);
+        // An older car without these variables: only the ground of the car is known.
+        var old = new IRacingEvening { Also = game => game.Set("PlayerTrackSurfaceMaterial", 11) };
+        old.Wait(10);
+        Assert.All(old.Frame.Player.Ground, ground => Assert.Equal(GroundKind.Kerb, ground));
     }
 
     // ---- the memory ----

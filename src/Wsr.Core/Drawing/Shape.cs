@@ -16,8 +16,13 @@ public sealed class Shape
     public Shape(string path, float pen = 0)
     {
         _pen = pen;
+        Path = path;
         Parse(path);
     }
+
+    /// <summary>The outline as it was written. With the pen width it is all a browser needs to draw it too.</summary>
+    public string Path { get; }
+    public float PenWidth => _pen;
 
     /// <summary>Writes the coverage of the shape, turned clockwise by <paramref name="turn"/> radians.</summary>
     internal void Render(Rasterizer rasterizer, byte[] mask, int width, int height, float turn)

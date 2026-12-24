@@ -30,6 +30,11 @@ public interface ITextToSpeech
     /// <summary>Start this long before the clip is needed.</summary>
     TimeSpan LeadTime { get; }
 
+    /// <summary>The driver has pressed the button, so in a few seconds something will be said: open the line now. Returns at once, costs nothing, never fails.</summary>
+    void GetReady(string voice, string language)
+    {
+    }
+
     /// <summary>Every piece is only valid until the next one is read.</summary>
     IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, CancellationToken stop);
 }
