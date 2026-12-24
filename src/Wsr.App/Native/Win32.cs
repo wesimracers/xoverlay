@@ -286,9 +286,6 @@ internal static partial class Kernel32
     public static partial nint GetCurrentThread();
 
     [LibraryImport("kernel32")]
-    public static partial int SetThreadPriority(nint thread, int priority);
-
-    [LibraryImport("kernel32")]
     public static unsafe partial int SetThreadInformation(nint thread, int kind, void* information, uint size);
 
     [LibraryImport("kernel32", EntryPoint = "K32GetProcessMemoryInfo", SetLastError = true)]

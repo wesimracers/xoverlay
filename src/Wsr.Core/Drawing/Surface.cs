@@ -57,15 +57,6 @@ public sealed unsafe class Surface : IDisposable
         for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
     }
 
-    /// <summary>The whole picture goes back to four tenths of its strength. What is transparent stays so.</summary>
-    public void Dim()
-    {
-        const uint keep = 102, odd = 0x00FF00FF;
-        for (var y = 0; y < Height; y++)
-            foreach (ref var pixel in new Span<uint>(Pixels + ((long)y * Stride), Width))
-                pixel = ((((pixel & odd) * keep) >> 8) & odd) | (((pixel >> 8) & odd) * keep & ~odd);
-    }
-
     public void Fill(Box box, Rgba color)
     {
         if (color.A == 255)
@@ -96,7 +87,8 @@ public sealed unsafe class Surface : IDisposable
         }
         Fill(Box.FromEdges(box.X, box.Y + corner, box.Right, box.Bottom - corner), color);
         Fill(Box.FromEdges(box.X + corner, box.Y, box.Right - corner, box.Y + corner), color);
-        Fill(Box.FromEdges(box.X + corner, box.Bottom - corner, box.Right - corner, box.Bottom), color);
+        // Half circles at both ends of an odd height share its middle row, and the piece above has painted it.
+        Fill(Box.FromEdges(box.X + corner, Math.Max(box.Y + corner, box.Bottom - corner), box.Right - corner, box.Bottom), color);
         var source = Premultiply(color);
         for (var y = 0; y < corner; y++)
         {

@@ -172,7 +172,9 @@ public sealed class DemoPlantTests
         Assert.True(Assert.Single(race.Happened).At is > 450 and < 700);
         Assert.InRange(flag, 1500, 4000);
         Assert.Equal(reports, told.Count);
-        if (reports > 0) Assert.Equal((GameReportKind.PenaltyGiven, PenaltyKind.DriveThrough, PenaltyReason.PitSpeeding, GameReportKind.PenaltyServed), (told[0].Kind, told[0].Penalty, told[0].Reason, told[1].Kind));
+        if (reports == 0) return;
+        Assert.Equal((GameReportKind.PenaltyGiven, PenaltyKind.DriveThrough, PenaltyReason.PitSpeeding), (told[0].Kind, told[0].Penalty, told[0].Reason));
+        Assert.Equal(GameReportKind.PenaltyServed, told[1].Kind);
     }
 
     [Fact]

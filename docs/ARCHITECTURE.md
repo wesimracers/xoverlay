@@ -44,11 +44,8 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 
 - **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
-- **RaceState**: everything worked out from it. One instance for the running session, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
-- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file. Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home. What nobody saw stays a hole: those laps are `Incomplete`.
-- **While iRacing shows a replay** (`ReplayRace`): a second race state is fed from our recording up to the moment in the picture. `RaceState.OnScreen` is the one the driver is looking at: overlays and answers take it. Whatever acts for him (pit orders, checks) takes the running one.
+- **RaceState**: everything worked out from it. One instance, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
-- **Old telemetry** (`Learning`): the files that the games wrote before this app came are cut into laps, and those laps are driven once more through a race state of its own. So the same code finds the same things as on the track: fuel, corners, map, the normal lap. What was learned live is never replaced; an older game version is only a hint; for a car that was rebuilt since (`CarFacts.RebuiltIn`) only the map counts.
 - Numbers of the game and texts of the game arrive at different moments. Facts of another session are never mixed with this one: `RaceInfo.SessionId` must match.
 - **Overlay**: turns the race state into a list of drawing commands, complete every time. Comparing it with the previous list gives the few rectangles to paint.
 
@@ -60,9 +57,9 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
-| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
+| Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
 
@@ -87,7 +84,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`, `old-telemetry.txt` (which old files were read). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`. Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -98,6 +95,12 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 ## Before a race
 
 `DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
+The page "Before the race" shows that line large. Below it stands what the app still has to learn about the car on this track (`Knowledge/Readiness`): it asks only for laps that a module really learns from, or a line would never be ticked.
+
+## After a race
+
+`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
+A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms and files from 50 ms are told as our own fault.
 
 ## Overlays
 
@@ -109,6 +112,14 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
 
+## Settings pages
+
+- One way for one thing: `RowButton` and `RowRemove` for a row with a button or a bin, `Chips` for several answers, `PageSwitch` for a page that can be switched off, `WhenRows` for "when it comes by itself".
+- What can be taken back happens at once and offers "Undo". Red, and asked a second time, is only what is lost for good.
+- Everything works with the keyboard alone. Things of one kind are one stop for Tab and have the arrow keys inside (`OneStop`), and what is scrolled away stays reachable.
+- Two controls with the same name in one place would be one control: give each part a `Scope`.
+- A new page also goes into `WholeApp` of the tests. They walk through it in every size and with the keyboard, and `wsr-lab pages` takes its picture.
+
 ## The engineer
 
 - Code calculates and notices; the AI explains and chooses words.
@@ -116,3 +127,7 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
 - Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.
+- Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.
+- What goes wrong with a service ends in one short honest sentence, the reason on the card, and the answer that this PC knows itself.
+- Switched off, nothing of it exists. Everything that lives is in `Host/EngineerShift.cs`, which comes and goes with the switch.
+- To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took.
