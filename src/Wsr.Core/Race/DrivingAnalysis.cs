@@ -33,9 +33,8 @@ public sealed record CornerPass
     public float BalanceEntry { get; init; }
     public float BalanceMiddle { get; init; }
     public float BalanceExit { get; init; }
-    /// <summary>Seconds with the front tyres turned past their best angle, and how many degrees past it on average in this time, NaN when it never was.</summary>
+    /// <summary>Seconds with the front tyres turned past their best angle.</summary>
     public float FrontOverSlip { get; init; }
-    public float FrontOverAngle { get; init; } = float.NaN;
     public float SlideSeconds { get; init; }
     public float KerbSeconds { get; init; }
     public float AbsSeconds { get; init; }
@@ -119,7 +118,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     /// <param name="IsClean">Says what the driver can do here.</param>
     private readonly record struct Drive(CornerPass Pass, DrivingConditions On, bool IsClean);
-    private DrivingConditions _now;
 
     /// <summary>Angles can be trusted for this car.</summary>
     public bool Calibrated => _calibration.IsDone;
@@ -440,7 +438,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     {
         // On cold tyres, on the way to the box, behind the safety car or rolling home nobody shows what he can do.
         const LapMarks easy = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.First | LapMarks.Slow;
-        var now = _now = DrivingConditions.Of(lap);
+        var now = DrivingConditions.Of(lap);
         for (var i = 0; i < passes.Length; i++)
         {
             var pass = passes[i];
@@ -452,22 +450,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         }
         LastPasses = passes;
         Corners = [.. Race.Track.Corners.Select(corner => Summary(corner.Number, now)).OfType<CornerSummary>()];
-    }
-
-    /// <summary>
-    /// The driver's quickest clean pass through a corner in conditions like those of the last lap, and how he usually takes it: the
-    /// middle of his speeds, brake and throttle points. Null with fewer than three clean ones.
-    /// </summary>
-    public (CornerPass Best, CornerPass Usual)? BestAndUsual(int corner)
-    {
-        if (_drives.GetValueOrDefault(corner)?.FindAll(drive => drive.IsClean && drive.On.AreLike(_now)) is not { Count: >= FewestPasses } clean) return null;
-        return (clean.MinBy(drive => drive.Pass.Time).Pass, new CornerPass
-        {
-            Corner = corner, Time = Middle(pass => pass.Time), EntrySpeed = Middle(pass => pass.EntrySpeed), ApexSpeed = Middle(pass => pass.ApexSpeed), ExitSpeed = Middle(pass => pass.ExitSpeed),
-            BrakePoint = Middle(pass => pass.BrakePoint), ThrottlePoint = Middle(pass => pass.ThrottlePoint), BalanceMiddle = Middle(pass => pass.BalanceMiddle),
-        });
-
-        float Middle(Func<CornerPass, float> part) => TrackLap.MiddleOf([.. clean.Select(drive => part(drive.Pass)).Where(value => !float.IsNaN(value))]);
     }
 
     private CornerSummary? Summary(int corner, DrivingConditions now)

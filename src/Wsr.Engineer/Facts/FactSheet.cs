@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -24,8 +23,6 @@ public enum FactKind : byte
     Word, Name, Setting, NotReported,
     /// <summary>A place on the lap, see <see cref="Fact.Where"/>.</summary>
     Where,
-    /// <summary>A setting of the garage by its id, "front-bar", or what to do with it, "front-bar: soften". The driver hears it in his language.</summary>
-    Change,
 }
 
 /// <param name="Path">Its name in the JSON with the unit, "fuel.left_l". The AI writes {fuel.left_l}, we speak the value in the driver's language.</param>
@@ -39,8 +36,6 @@ public readonly record struct Fact(string Path, FactKind Kind, float Value, stri
 /// </summary>
 public sealed class FactSheet(Units units, bool sendNames)
 {
-    /// <summary>Accents stay letters: written as numbers a name is three times as long, and the AI reads it worse.</summary>
-    private static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly List<Fact> _facts = [];
     private string _block = "";
 
@@ -56,7 +51,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     /// <summary>Never a negative number: say the direction as a word beside it ("closing", "slower").</summary>
     public FactSheet Add(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured, float ageSeconds = 0)
     {
-        if (!float.IsFinite(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
+        if (float.IsNaN(value) || trust == Trust.Unknown) return Keep(key, FactKind.NotReported, float.NaN, "");
         value = kind switch
         {
             FactKind.Share => value * 100,
@@ -92,57 +87,17 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     public FactSheet Setting(string key, string value) => Keep(key, FactKind.Setting, float.NaN, value);
 
-    /// <param name="setting">See <see cref="Core.Setup.SettingFacts.Id"/>.</param>
-    /// <param name="way">One of the list "way" in Words/Data: "soften". Empty = only its name.</param>
-    public FactSheet Change(string key, string setting, string way = "") => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
-
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
     public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
 
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));
 
-    /// <summary>A longer text from outside that a brain shall understand and put into words of its own. It is never spoken as it is.</summary>
-    public FactSheet Read(string key, string text, int most) => Keep(key, FactKind.Word, float.NaN, Clean(text, most));
-
-    /// <summary>Something nobody can know from this game: the AI is told so, and to a sentence it is the same as missing.</summary>
-    public FactSheet Unknown(string key) => Keep(key, FactKind.NotReported, float.NaN, "");
-
-    /// <summary>A fact of another sheet, as it is.</summary>
-    public FactSheet Take(in Fact fact)
-    {
-        _facts.Add(fact);
-        return this;
-    }
-
-    /// <summary>Takes a fact out again, for a call that knows it better.</summary>
-    public FactSheet Drop(string path)
-    {
-        _facts.RemoveAll(fact => fact.Path == path);
-        return this;
-    }
-
-    /// <summary>
-    /// Adds what a look-up has found: everything the AI has seen for one answer, in one sheet. The newer value of a path that is there
-    /// twice comes first. When a block is about another car now, the older one goes: his gap must not stand beside another name.
-    /// </summary>
-    public FactSheet Join(FactSheet newer)
-    {
-        foreach (var fact in newer._facts)
-        {
-            if (!fact.Path.EndsWith(".car", StringComparison.Ordinal) || !_facts.Exists(old => old.Path == fact.Path && old.Text != fact.Text)) continue;
-            var block = fact.Path[..^"car".Length];
-            _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
-        }
-        _facts.InsertRange(0, newer._facts);
-        return this;
-    }
-
     /// <summary>Not on the race thread.</summary>
     public string ToJson()
     {
         var bytes = new ArrayBufferWriter<byte>(4096);
-        using var json = new Utf8JsonWriter(bytes, Plain);
+        using var json = new Utf8JsonWriter(bytes);
         json.WriteStartObject();
         var open = "";
         foreach (var fact in _facts)
@@ -159,14 +114,12 @@ public sealed class FactSheet(Units units, bool sendNames)
             var key = fact.Path.AsSpan(dot + 1);
             if (fact.Kind == FactKind.LapTime) json.WriteString(key, LapTime(fact.Value));
             else if (float.IsNaN(fact.Value)) json.WriteString(key, fact.Text);
-            else json.WriteNumber(key, fact.Value);
+            else json.WriteNumber(key, (decimal)fact.Value);
         }
         if (open.Length > 0) json.WriteEndObject();
-        List(json, "estimated", Trust.Estimated);
-        List(json, "old", Trust.Old);
-        json.WriteStartArray("not_reported");
-        foreach (var fact in _facts) if (fact.Kind == FactKind.NotReported) json.WriteStringValue(fact.Path);
-        json.WriteEndArray();
+        List(json, "estimated", _facts.Where(fact => fact.Trust == Trust.Estimated));
+        List(json, "old", _facts.Where(fact => fact.Trust == Trust.Old));
+        List(json, "not_reported", _facts.Where(fact => fact.Kind == FactKind.NotReported));
         json.WriteEndObject();
         json.Flush();
         return Encoding.UTF8.GetString(bytes.WrittenSpan);
@@ -203,16 +156,10 @@ public sealed class FactSheet(Units units, bool sendNames)
         return clean.ToString();
     }
 
-    /// <summary>The numbers that are not measured now, "stop.*" when it is all of a block.</summary>
-    private void List(Utf8JsonWriter json, string name, Trust trust)
+    private static void List(Utf8JsonWriter json, string name, IEnumerable<Fact> facts)
     {
         json.WriteStartArray(name);
-        foreach (var block in _facts.Where(fact => !float.IsNaN(fact.Value)).GroupBy(fact => fact.Path[..(fact.Path.IndexOf('.', StringComparison.Ordinal) + 1)]))
-        {
-            var such = block.Where(fact => fact.Trust == trust).ToList();
-            if (such.Count > 1 && such.Count == block.Count()) json.WriteStringValue(block.Key + "*");
-            else foreach (var fact in such) json.WriteStringValue(fact.Path);
-        }
+        foreach (var fact in facts) json.WriteStringValue(fact.Path);
         json.WriteEndArray();
     }
 

@@ -30,8 +30,6 @@ public static class SafeFile
                 if (!File.Exists(candidate)) continue;
                 byte[] content = [];
                 Patiently(() => content = File.ReadAllBytes(candidate));
-                // Some editors put a mark in front of the text. It belongs to nobody.
-                if (content is [0xEF, 0xBB, 0xBF, ..]) content = content[3..];
                 if (read(content) is { } value) return value;
             }
             catch (Exception error)

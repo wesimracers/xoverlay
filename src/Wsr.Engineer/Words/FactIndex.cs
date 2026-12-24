@@ -1,4 +1,3 @@
-using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -12,10 +11,7 @@ internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves)
 /// <summary>The sheet prepared for checking sentences: every fact with its meaning, and the cars by number, name and class.</summary>
 internal sealed class FactIndex
 {
-    private const Subject Front = Subject.Ahead | Subject.RoadAhead, Rear = Subject.Behind | Subject.RoadBehind;
     private readonly Dictionary<string, Subject> _numbers = [], _names = [];
-    /// <summary>For each car the places it has in the sheet: the leader may be the car ahead too, and one from a look-up is in front or behind.</summary>
-    private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
     private readonly HashSet<string> _given = [];
 
@@ -26,21 +22,10 @@ internal sealed class FactIndex
             ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["road_ahead"] = Subject.RoadAhead, ["road_behind"] = Subject.RoadBehind, ["me"] = Subject.None,
         };
         // Every "x.car" or "x_name" makes a car of all facts that start with x, "stop.now_ahead" for example.
-        var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4, Subject.Car5, Subject.Car6, Subject.Car7]);
-        var (mine, myClass) = (Text("me.car"), Text("me.class"));
+        var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4]);
         foreach (var fact in sheet.Facts)
-        {
-            if (Ending(fact.Path) is not (var owner, "car" or "name") || known.ContainsKey(owner)) continue;
-            // In a list of cars the driver's own may be one of them.
-            if (Text(owner + ".is") == "me" || (mine is not null && fact.Text == mine)) known[owner] = Subject.None;
-            else if (others.TryDequeue(out var other))
-            {
-                known[owner] = other;
-                // "slower_ahead" is where it is, "stop.now_ahead" where it would be after a stop.
-                _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
-            }
-        }
-        var classes = new Dictionary<Subject, string?>();
+            if (Ending(fact.Path) is (var owner, "car" or "name") && !known.ContainsKey(owner) && others.TryDequeue(out var other)) known[owner] = other;
+        var myClass = sheet.Facts.FirstOrDefault(fact => fact.Path == "me.class").Text;
         foreach (var fact in sheet.Facts)
         {
             var owner = known.Keys.Where(name => fact.Path.StartsWith(name, StringComparison.Ordinal) && fact.Path.Length > name.Length && fact.Path[name.Length] is '.' or '_').MaxBy(name => name.Length);
@@ -56,49 +41,22 @@ internal sealed class FactIndex
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
                 case "name": foreach (var token in tokens.Where(token => token.Length > 2)) _names[token] = _names.GetValueOrDefault(token) | car; break;
-                case "side" when car != 0: _sides[car] = fact.Text == "ahead" ? Front : Rear; break;
-                case "class" when car != 0 || fact.Path == "me.class":
-                    classes[car] = fact.Text;
-                    if (car == 0 || fact.Text != myClass) _classes.Add((tokens, car)); // "P4 in GTP" is no car when that is his own class
-                    break;
+                case "class" when car == 0 ? fact.Path == "me.class" : fact.Text != myClass: _classes.Add((tokens, car)); break;
             }
         }
         // The same number twice is the same car: the one behind may also be the one behind after a stop.
         foreach (var name in _names.Keys) foreach (var cars in _numbers.Values) if ((cars & _names[name]) != 0) _names[name] |= cars;
-        // Two classes may use the same number.
-        foreach (var cars in _numbers.Values)
-            foreach (var car in Each(cars))
-                _same[car] = Each(cars).Where(other => classes.GetValueOrDefault(other, myClass) == classes.GetValueOrDefault(car, myClass)).Aggregate(Subject.None, (all, other) => all | other);
         NameWorstTyre();
-        // A forecast of who would be ahead after a stop puts nobody there now.
-        var (isAhead, isBehind) = (Has("ahead."), Has("behind."));
-        HasRivals = isAhead || isBehind || !(Has("road_ahead.") || Has("road_behind."));
+        HasRivals = Entries.Exists(entry => (entry.Subject & (Subject.Ahead | Subject.Behind)) != 0) || !Entries.Exists(entry => (entry.Subject & (Subject.RoadAhead | Subject.RoadBehind)) != 0);
         HasRejoin = Entries.Exists(entry => entry.Subject.HasFlag(Subject.AfterStop));
-        if (Entries.Find(entry => entry.Fact.Path == "me.place") is { Fact.Value: >= 1 } place)
+        if (Entries.Find(entry => entry.Fact.Path == "me.place") is { Fact.Value: >= 1 } mine)
         {
-            if (place.Fact.Value > 1 && isAhead) Add("ahead.place", place.Fact.Value - 1, Subject.Ahead);
-            if (isBehind) Add("behind.place", place.Fact.Value + 1, Subject.Behind);
+            if (mine.Fact.Value > 1 && Entries.Exists(entry => entry.Subject.HasFlag(Subject.Ahead))) Add("ahead.place", mine.Fact.Value - 1, Subject.Ahead);
+            if (Entries.Exists(entry => entry.Subject.HasFlag(Subject.Behind))) Add("behind.place", mine.Fact.Value + 1, Subject.Behind);
         }
 
-        // "lap_9_time" and "stop_on_lap_12.lane_s" have the number of a lap in their names: whoever speaks of them may say "lap nine".
-        foreach (var lap in sheet.Facts.Select(fact => LapIn(fact.Path)).Where(lap => lap > 0).ToHashSet()) Entries.Add(new FactEntry(new Fact($"lap_{lap}", FactKind.LapNumber, lap, "", Trust.Measured), Subject.None, Claim.None));
-
         // Who is P4 has P3 ahead and P5 behind.
-        void Add(string path, float value, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, value, "", place.Fact.Trust), car, Claim.None));
-
-        bool Has(string block) => sheet.Facts.Any(fact => fact.Path.StartsWith(block, StringComparison.Ordinal));
-
-        string? Text(string path) => sheet.Facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
-    }
-
-    private static int LapIn(string path)
-    {
-        const string name = "lap_";
-        var at = path.IndexOf(name, StringComparison.Ordinal);
-        if (at < 0 || (at > 0 && path[at - 1] is not ('.' or '_'))) return 0;
-        var end = at + name.Length;
-        while (end < path.Length && char.IsAsciiDigit(path[end])) end++;
-        return end < path.Length && path[end] is '_' or '.' && int.TryParse(path.AsSpan(at + name.Length, end - at - name.Length), out var lap) ? lap : 0;
+        void Add(string path, float place, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, place, "", mine.Fact.Trust), car, Claim.None));
     }
 
     /// <summary>The worst tyre has a name too: "rear right, seventy percent" and "the worst is at seventy percent" are the same fact.</summary>
@@ -131,22 +89,18 @@ internal sealed class FactIndex
     /// <summary>The cars with this number, or null when the sheet has none. The driver's own car gives <see cref="Subject.None"/>.</summary>
     public Subject? CarsNumbered(string digits) => _numbers.TryGetValue(digits, out var cars) ? cars : null;
 
+    /// <summary>The side a car is on: that of the block with its name or number, "stop.now_ahead_car" is ahead.</summary>
+    public Subject SideOf(Subject cars) => Entries.Where(entry => (entry.Cars & cars & Meaning.OtherCars) != 0).Aggregate(cars, (side, entry) => side | entry.Cars) & ~Meaning.OtherCars;
+
     /// <summary>The cars a {path} names. "stop.now_ahead_car" is that car and not the one ahead now, unless both have the same number.</summary>
-    public Subject CarsCalled(FactEntry entry) => Ending(entry.Fact.Path).Key is not ("car" or "name" or "place") ? Subject.None
-        : Same((entry.Cars & Meaning.OtherCars) is not Subject.None and var other ? other : entry.Cars);
+    public Subject CarsCalled(FactEntry entry)
+    {
+        if (Ending(entry.Fact.Path).Key is not ("car" or "name")) return Subject.None;
+        var car = (entry.Cars & Meaning.OtherCars) is not Subject.None and var other ? other : entry.Cars;
+        return _numbers.Values.Where(cars => (cars & car) != 0).Aggregate(car, (all, cars) => all | cars);
+    }
 
     public Subject? CarsNamed(string word) => _names.TryGetValue(word, out var cars) ? cars : null;
-
-    /// <summary>The same cars under all the names they have in the sheet.</summary>
-    public Subject Same(Subject cars) => Each(cars).Aggregate(cars, (all, car) => all | _same.GetValueOrDefault(car));
-
-    /// <summary>Where these cars are: ahead, behind, or leading. None when nobody knows.</summary>
-    public Subject SidesOf(Subject cars) => Each(cars).Aggregate(cars & (Front | Rear | Subject.Leader), (all, car) => all | _sides.GetValueOrDefault(car));
-
-    private static IEnumerable<Subject> Each(Subject cars)
-    {
-        for (var rest = (ulong)(cars & Meaning.Who); rest != 0; rest &= rest - 1) yield return (Subject)(rest & (~rest + 1));
-    }
 
     /// <summary>A class that starts at this token, "GT3". The driver's own has no cars.</summary>
     public (Subject Cars, int Length)? ClassAt(List<Token> tokens, int at)

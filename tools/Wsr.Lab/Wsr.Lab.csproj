@@ -7,8 +7,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../tests/Shared/*Stage.cs;../../tests/Shared/Exam/*.cs;../../tests/Wsr.Engineer.Tests/DirectorStage.cs;../../tests/Wsr.Engineer.Tests/GarageStage.cs;../../tests/Wsr.Engineer.Tests/GarageDriverStage.cs" LinkBase="Shared" />
-    <EmbeddedResource Include="../../tests/Shared/Exam/*.txt" LogicalName="exam.%(Filename)%(Extension)" />
+    <Compile Include="../../tests/Shared/*Stage.cs" LinkBase="Shared" />
     <ProjectReference Include="../../src/Wsr.Core/Wsr.Core.csproj" />
     <ProjectReference Include="../../src/Wsr.Engineer/Wsr.Engineer.csproj" />
   </ItemGroup>

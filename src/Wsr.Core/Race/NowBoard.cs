@@ -295,11 +295,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         if (_duel < 0 || Race.Now - _duelSince < DuelFrom || !Race.Relative.TryRow(_duel, out var row)) return false;
-        var place = Race.Standings.PlaceOf(_duel);
+        var place = Frame.Cars[_duel].ClassPosition;
         var threat = Race.Strategy.PlanOf(_duel).Threat;
         topic = topic with { Kind = NowKind.Fight, Car = _duel, Seconds = row.Interval, Value = place > 0 ? place : float.NaN, Before = row.LapsApart, Trust = row.Trust };
         // Without the strategist only the next car for position is sure to be his race, and of nobody can be said that he is not.
-        if (threat >= 0.1f || (float.IsNaN(threat) && row.LapsApart == 0 && place > 0 && Math.Abs(place - Race.Standings.PlaceOf(Race.Me)) == 1))
+        if (threat >= 0.1f || (float.IsNaN(threat) && row.LapsApart == 0 && place > 0 && Math.Abs(place - Frame.PlayerCar.ClassPosition) == 1))
         {
             topic = topic with { Place = Quicker(_duel) };
             if (IsNews(_duel, ShowFight)) return true;
@@ -365,7 +365,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         {
             if (me < 0 || !Race.Session.IsRace) return default;
             var leader = Race.Standings.Mine is { Rows: [var first, ..] } ? first.Car : -1;
-            return (Race.Standings.PlaceOf(Race.Me), leader == me ? -1 : leader, at);
+            return (Frame.PlayerCar.ClassPosition, leader == me ? -1 : leader, at);
         }
 
         void Tell(ref (int, int, double) before)
@@ -378,9 +378,9 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private bool IsChange(out NowTopic topic)
     {
         topic = NowTopic.None;
-        if (Race.Now >= _changeUntil || Race.Standings.PlaceOf(Race.Me) <= 0) return false;
+        if (Race.Now >= _changeUntil || Frame.PlayerCar.ClassPosition <= 0) return false;
         var hasStopped = _before.Leader >= 0 && Race.Pits[_before.Leader].EnteredAt > _before.At - ShowChange;
-        topic = topic with { Kind = NowKind.Changed, Car = hasStopped ? _before.Leader : -1, Value = Race.Standings.PlaceOf(Race.Me), Before = _before.Place, Trust = Trust.Measured };
+        topic = topic with { Kind = NowKind.Changed, Car = hasStopped ? _before.Leader : -1, Value = Frame.PlayerCar.ClassPosition, Before = _before.Place, Trust = Trust.Measured };
         return true;
     }
 

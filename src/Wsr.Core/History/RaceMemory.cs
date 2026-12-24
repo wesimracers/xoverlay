@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -11,42 +10,18 @@ using Wsr.Core.Util;
 
 namespace Wsr.Core.History;
 
-/// <summary>What the engineer needs of the sessions that are over. All of it reads or writes files: only on the worker.</summary>
-public interface IRaceArchive
-{
-    /// <summary>Goes up whenever a session is written down. Any thread.</summary>
-    int Version { get; }
-
-    /// <summary>With everything in them, the newest first, without the one that still goes on.</summary>
-    IReadOnlyList<SessionRecord> Newest(int count);
-
-    /// <summary>Its entry stays as it is. After a flag the others still come home, and that changes places and gaps.</summary>
-    bool IsSettled(SessionRecord session);
-
-    /// <summary>Its numbers as they stand in the file, null when there are none.</summary>
-    string? NumbersOf(SessionRecord session);
-
-    /// <summary>Its recording, null when there is none any more.</summary>
-    string? RecordingOf(SessionRecord session);
-
-    bool HasSummary(SessionRecord session);
-
-    /// <summary>Puts a text beside the numbers, for people: the same name with another ending.</summary>
-    void KeepSummary(SessionRecord session, string text);
-}
-
 /// <summary>
 /// Everything the app remembers, in one folder: what it learned (knowledge), recordings, the list of past sessions
 /// (history), numbers for summaries, marked drivers and reports. It follows the race on the race thread and writes on the worker.
 /// </summary>
-public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
+public sealed class RaceMemory : IPastRaces, IDisposable
 {
     private const int LeastLapsForNumbers = 11, MostReports = 30;
     /// <summary>Seconds. After the driver's own flag the others come home one after the other, so the entry is brought up to date more often for a while.</summary>
     private const double ReportSeconds = 120, EntryEvery = 300, EntryAfterFlag = 10, FlagFor = 180;
     private readonly string _folder;
     private readonly IWorker _worker;
-    private readonly SessionNotes _notes;
+    private readonly SessionNotes _notes = new();
     private readonly SectionNotes _sections = new();
     private RaceState? _race;
     private long _seenEvent;
@@ -58,37 +33,29 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     private volatile IReadOnlyDictionary<string, long>? _files;
     private volatile bool _keep = true, _numbers = true;
 
-    /// <param name="time">For the tests.</param>
-    public RaceMemory(string folder, IWorker worker, TimeProvider? time = null)
+    public RaceMemory(string folder, IWorker worker)
     {
         (_folder, _worker) = (folder, worker);
         Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
-        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker, time);
-        _notes = new SessionNotes(() => Recorder.Now);
+        Recorder = new Recorder(Path.Combine(folder, "recordings"), worker);
         History = new HistoryStore(Path.Combine(folder, "history"), worker);
         Marks = new DriverMarks(folder, worker);
-        Comeback = new Comeback(Recorder, worker, time) { Each = Note, Done = GoOn };
     }
 
     public KnowledgeStore Knowledge { get; }
     public Recorder Recorder { get; }
     public HistoryStore History { get; }
     public DriverMarks Marks { get; }
-    /// <summary>Brings the running session back after a restart of the app.</summary>
-    public Comeback Comeback { get; }
 
     /// <summary>What the engineer has said in the running session, and how smooth it was. Asked on the race thread for every entry; whoever knows it puts it here at the start.</summary>
     public Func<IReadOnlyList<CallNote>>? Calls { get; set; }
     public Func<SmoothnessReport?>? Smoothness { get; set; }
 
-    /// <summary>What to call a setup in a file that others may read: its label on the shelf, which says nothing about a bought one. Whoever keeps the setups puts it here at the start. On the worker.</summary>
-    public Func<SetupSheet, string>? NameOfSetup { get; set; }
-
     /// <summary>The driver wants the data of his races kept.</summary>
     public bool Keeps => _keep;
 
     /// <summary>Without the one that is running: it has an entry too, but until the driver has finished only for the case that the PC fails.</summary>
-    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !IsRunning(session))] : History.All;
+    IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex))] : History.All;
     bool IPastRaces.IsComplete => History.IsComplete;
     SessionRecord? IPastRaces.Open(string id) => History.Open(id);
     RecorderStatus IPastRaces.Recording => Recorder.Status;
@@ -139,7 +106,6 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     {
         if (session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex)) ForgetPresent();
         History.Erase(session.Id);
-        _texts.TryRemove(session.Id, out _);
         _worker.Run(() =>
         {
             foreach (var name in FilesOf(session)) RecordingFolder.TryDelete(Path.Combine(Recorder.Folder, name));
@@ -163,7 +129,6 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     {
         if (_race is not { Live: true }) ForgetPresent();
         History.EraseAll();
-        _texts.Clear();
         _worker.Run(() =>
         {
             RecordingFolder.MakeRoom(Recorder.Folder, 0, inUse: Recorder.Status.File);
@@ -233,7 +198,8 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>Every frame, when the race state is up to date.</summary>
     public void After(RaceState race)
     {
-        Note(race);
+        _notes.Follow(race, _keep);
+        if (_keep) _sections.Follow(race);
         (_present, _me) = (race.Info, race.Me);
         while (race.Events.TryNext(ref _seenEvent, out var happened))
             if (happened.Kind == RaceEventKind.DriverMark) Mark(race);
@@ -242,20 +208,6 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         if (race.Now < _nextEntry) return;
         _nextEntry = race.Now + (race.Now - _homeSince < FlagFor ? EntryAfterFlag : EntryEvery);
         Store(race);
-    }
-
-    /// <summary>Also for the frames of an earlier run of the app.</summary>
-    private void Note(RaceState race)
-    {
-        _notes.Follow(race, _keep);
-        if (_keep) _sections.Follow(race);
-    }
-
-    /// <summary>The race state is where an earlier run of the app has left it. What happened then has been noted then.</summary>
-    private void GoOn(RaceState race, RecordingAbout began)
-    {
-        _notes.Began(began.At, began.Clock);
-        (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
     }
 
     /// <summary>
@@ -274,7 +226,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>The last half minute goes into a file of its own, so that it is there also when nothing is recorded or the recording is gone one day.</summary>
     private void Mark(RaceState race)
     {
-        var clip = RecordingFolder.ClipFor(DateTimeOffset.Now);
+        var clip = $"{DateTime.Now:yyMMdd-HHmmss}_moment_marked{RecordingFile.Ending}";
         _notes.Mark(race, clip);
         Recorder.Save(Path.Combine(Recorder.Folder, clip), SessionNotes.MarkSeconds, nameless: false);
         _nextEntry = 0;     // into the entry at once
@@ -293,7 +245,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         var session = race.Info.SessionId;
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
-        else Comeback.Leave(session);
+        else Recorder.Drop(session);
     }
 
     /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>
@@ -316,69 +268,8 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)], Bills = bills = make() });
         _hasResult = race.Now >= _homeSince;
         CountFiles();
-        if (numbers is null) return;
-        var (name, sheet) = (NameOfSetup, race.Info.Setup);
-        _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), (numbers with { Setup = sheet is null ? "" : name?.Invoke(sheet) ?? "" }).ToJson(bills), keepOld: false));
+        if (numbers is not null) _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), numbers.ToJson(bills), keepOld: false));
     }
-
-    // ---- the text that somebody has written about a session: beside its numbers, with the same name ----
-
-    /// <summary>By the id of the session. Null = still being read, empty = there is none.</summary>
-    private readonly ConcurrentDictionary<string, string?> _texts = new();
-
-    int IRaceArchive.Version => History.Version;
-
-    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session))];
-
-    public bool IsSettled(SessionRecord session) => !IsRunning(session) || (_hasResult && _race!.Now - _homeSince > FlagFor);
-
-    /// <summary>The game shows this one.</summary>
-    private bool IsRunning(SessionRecord session) => _race is { Live: true } && session.IsAbout(_notes.Id, _present.EventKey, _notes.SessionIndex);
-
-    public string? RecordingOf(SessionRecord session) => session.Recordings.Select(name => Path.Combine(Recorder.Folder, Path.GetFileName(name))).LastOrDefault(File.Exists);
-
-    public string? NumbersOf(SessionRecord session)
-    {
-        try
-        {
-            return session.Numbers is [.., var newest] && Path.Combine(_folder, "summaries", newest) is var file && File.Exists(file) ? File.ReadAllText(file) : null;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Log.Error("reading the numbers of a session", error);
-            return null;
-        }
-    }
-
-    public string? SummaryOf(SessionRecord session)
-    {
-        if (session.Numbers.Count == 0) return "";
-        if (_texts.TryAdd(session.Id, null)) _worker.Run(() =>
-        {
-            var text = "";
-            try
-            {
-                if (File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
-            }
-            finally
-            {
-                _texts.TryUpdate(session.Id, text, null);
-            }
-        });
-        return _texts.GetValueOrDefault(session.Id);
-    }
-
-    public bool HasSummary(SessionRecord session) => session.Numbers.Count > 0 && File.Exists(TextFileOf(session));
-
-    public void KeepSummary(SessionRecord session, string text)
-    {
-        // Without its numbers the driver has erased the session meanwhile.
-        if (session.Numbers.Count == 0 || !File.Exists(Path.Combine(_folder, "summaries", session.Numbers[^1]))) return;
-        File.WriteAllText(TextFileOf(session), text);
-        _texts[session.Id] = text;
-    }
-
-    private string TextFileOf(SessionRecord session) => Path.ChangeExtension(Path.Combine(_folder, "summaries", session.Numbers[^1]), ".txt");
 
     /// <summary>
     /// "This looks wrong": the last two minutes and what the overlays said, in a folder that can be given to others. Nothing

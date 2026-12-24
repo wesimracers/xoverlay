@@ -102,15 +102,8 @@ internal static class Judge
     public static List<LapRecord> Counted(TestRun run)
     {
         var laps = run.Laps.Where(lap => lap.CountsForPace && (lap.Marks & LapMarks.Traffic) == 0 && lap.TyreLaps is < 0 or > 1).ToList();
-        var usual = UsualOf(laps.Select(lap => lap.Time));
-        return [.. laps.Where(lap => lap.Time < usual * 1.03f)];
-    }
-
-    /// <summary>The middle one, of an even number the quicker of the two in the middle: in a quick test with two laps a messed-up one must not count.</summary>
-    public static float UsualOf(IEnumerable<float> times)
-    {
-        var sorted = times.Order().ToList();
-        return sorted.Count == 0 ? float.NaN : sorted[(sorted.Count - 1) / 2];
+        var middle = MiddleOf(laps.Select(lap => (double)lap.Time));
+        return [.. laps.Where(lap => lap.Time < middle * 1.03)];
     }
 
     /// <summary>The middle one, NaN when there are none.</summary>

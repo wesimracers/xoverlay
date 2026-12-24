@@ -86,7 +86,7 @@ no-number = un poco | una vez | de una vez | un momento | uno de | uno a uno | p
 # ---- Meaning. "word~" any ending, "=recortar" any form of the verb, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the
 # sentence. A pronoun at the end of a verb is a word of its own: "alcanzarte" is "alcanzar te".
 split = y | e | pero | mientras | porque | pues | asi | entonces | aunque
-together = stop and go | lift and coast | los cuatro | las cuatro
+together = stop and go | lift and coast
 if = si no | asi | con eso | de esa forma | de esa manera | de ese modo | ^ parando ahora | ^ entrando ahora | si | cuando | hasta que | en cuanto | siempre que | en caso
 not = no | nunca | nadie | ni | sin | nada | ningun | ninguna | tampoco
 hedge = unos | unas | cerca de | creo | creo que | pienso | probablemente | quizas | quiza | tal vez | mas o menos | aproximadamente | alrededor de | sobre | deberia | deberias | deberian | debe | estimado | estimada | estimacion | parece | podria | calculo | calculamos | seguramente | casi
@@ -110,11 +110,11 @@ plural-place = eses | enlazadas | esses
 
 of-the = de | del
 ahead = delante | en cabeza | en la punta | adelante | de delante | de adelante | por delante | enfrente | siguiente coche | siguiente auto | el siguiente | vas * #sec por detras | vas #sec detras | estas * #sec por detras | estas #sec detras | estas * #sec atras | vas * #sec atras | #sec detras <of-the> @ | #sec por detras <of-the> @ | #sec atras <of-the> @ | detras <of-the> @ | por detras <of-the> @ | te lleva * #sec
-  | te saca * #sec | delante de ti | adelante tuyo | a #sec del de | proximo puesto | #sec de desventaja | estas a #sec de | vas a #sec de | #sec * sobre ti | del siguiente | al siguiente
+  | te saca * #sec | delante de ti | adelante tuyo | a #sec del de | proximo puesto | #sec de desventaja | estas a #sec de | vas a #sec de | #sec * sobre ti
 behind = delante <of-the> @ | adelante <of-the> @ | detras | atras | de detras | de atras | por detras | a tu espalda | retrovisor~ | espejo~ | vas * #sec por delante | vas #sec delante | estas * #sec por delante | estas #sec delante | estas * #sec adelante | vas * #sec adelante | #sec delante <of-the> @ | #sec por delante <of-the> @ | #sec adelante <of-the> @ | por delante <of-the> @ | le llevas * #sec | le sacas * #sec | detras de ti
   | detras tuyo | atras tuyo | te sigue | te persigue | pegado | #sec de ventaja | en tu rebufo | #sec de colchon | #sec * sobre @
 side-car = el de delante | el de adelante | al de delante | al de adelante | coche de delante | auto de adelante | el de detras | el de atras | al de detras | al de atras | coche de detras | auto de atras | siguiente | rival~ | el lider
-leader = el primero | primer clasificado | la cabeza | puntero | lider | lideres | @ lidera | # del lider | # detras del lider | # con el lider | # de la pole | pole
+leader = el primero | primer clasificado | la cabeza | puntero | lider | lideres | @ lidera
 road = trafico | doblado~ | rezagado~ | =doblar | clase mas lenta | clase mas rapida | coche mas lento | coche mas rapido | coches mas lentos | coches mas rapidos | autos mas lentos | autos mas rapidos | auto mas lento | auto mas rapido | prototipo~ | coche lento | auto lento | clase lenta | clase rapida
   | otra clase | otra categoria | categoria mas | viene por detras | vienen por detras | viniendo por detras | llega por detras | llegando por detras | viene por atras | vienen por atras | viniendo por atras | llega por atras | llegando por atras
 
@@ -138,7 +138,7 @@ best = mejor | mejores | mas rapida | record | mejor vuelta | vuelta rapida
 pace = ritmo | media | promedio | rodando | rueda | girando | vuelta normal | va haciendo | esta haciendo | vas haciendo | estas haciendo | rodar | mejor ritmo | ritmo mejor
 ideal = ideal | teorica | vuelta perfecta
 
-left = queda~ | de aqui al final | de aqui en adelante | #points mas | permitir * # | cuantas veces mas | cuantas mas | antes de * seco | antes de * secos | otr~ #laps | otr~ #min | otr~ #points | otr~ #litres | #laps mas | #litres mas | sobra~ * en el tanque | sobra~ * en el deposito | sobra~ #min | en el tanque | en el deposito | combustible para | da para | dura | alcanza para | aun tienes # | todavia tienes # | todavia tenemos # | aun hay # | todavia hay #
+left = queda~ | de aqui al final | de aqui en adelante | #points mas | permitir * # | cuantas veces mas | cuantas mas | antes de * seco | antes de * secos | otr~ #laps | otr~ #min | otr~ #points | otr~ #litres | #laps mas | #litres mas | sobra~ | en el tanque | en el deposito | combustible para | da para | dura | alcanza para | aun tienes # | todavia tienes # | todavia tenemos # | aun hay # | todavia hay #
   | #stops mas | otra parada | plan es #stops | te quedan | te queda | antes de * sancion | antes de * penal~ | hasta * sancion | hasta * penal~ | para * sancion | para * penal~ | a bordo | disponible | por delante $
 # "Faltan": laps to go, or what is missing when fuel is the topic.
 lacking = faltan | falta | falt~ #laps | te falta~
@@ -149,8 +149,7 @@ add = carga | cargar | cargamos | cargaremos | van a cargar | =echar | echaremos
 present = ahora | ahorita | en pista | en la pista | de momento | por ahora | en este momento
 tank = tamano del tanque | tanque lleno | deposito lleno | capacidad | caben | cabe | el tanque es | tanque lleva
 use = gastas | gastamos | gasta # | consum~ | por vuelta | cada vuelta | usas | usando | uso | la vuelta | gasto
-save = =ahorrar | menos por vuelta
-target = con #use llegamos | con #use * llegamos | con #use alcanza | con #use * alcanza | con #use llega~ | objetivo de consumo | meta de consumo | objetivo * #use | meta * #use | baja a #use | bajar a #use | reduce a #use | reducir a #use
+save = objetivo de consumo | meta de consumo | objetivo * #use | meta * #use | =ahorrar | baja a #use | bajar a #use | reduce a #use | reducir a #use
 stint = llevo con est~ | cuanto llevo con | #laps encima | con estos neumaticos | juego lleva #laps | juego * lleva #laps | juego tiene #laps | juego * tiene #laps | despues de #laps | tras #laps | en estos neumaticos | stint | llevan ya #laps | tienen #laps | ya tienen #laps | de uso | de vida | desde la parada | edad | relevo
   | han hecho #laps | hicieron #laps | han rodado #laps | neumaticos de #laps | neumaticos con #laps | llevan #laps | lleva #laps | con los suyos | con las suyas | con los tuyos | con las tuyas | las tuyas #laps | los tuyos #laps
 good-for = =aguantar | dura~ | aun aguantan | duran | mas # con estos | dan para | da para mas | vida | =rendir | rinden | les quedan | resisten | neumaticos para #laps | neumatico para #laps
@@ -168,12 +167,10 @@ rate = =meter # | # mas rapid~ | # mas lent~ | =recortar # | =quitar # | =ganar 
   | disminuy~ * en # | =acercar * en # | mas rapid~ # | mas lent~ #
 overall = general | en la general | de la general | absoluta | todas las clases | todas las categorias | en total de todas
 net = contando todas las para~ | contando las para~ | con todas las para~ | virtual | proyeccion | en la practica | neta | real | cuando paren todos | cuando todos paren | despues de las paradas | tras las paradas | contando las paradas | descontando las paradas | de verdad | efectivamente | en terminos reales | cuando todos hayan parado | con las paradas
-
 after-stop = sales | parar ahora | #stops ahora | te deja en | te deja # | te deja | entrando ahora | caerias a | caerias al | caes a | caerias | te dejaria | sale | salir | saliendo | salimos | saldria~ | saldras | vuelves | =volver | volveria~ | si * paras | si * paro | si * entro | si * entras | si * paramos | parando ahora | despues de la parada | tras la parada | tras parar | si parases | si pararas
   | =reincorporar | si entras ahora | saldriamos | quedaria~ | salgo
 gained = =ganar | subiste | subes | has subido | =recuperar | mas #places | =remontar | sumaste
 lost = te dejas # | ahi te dejas | te has dejado # | dejas # | dejaste # | dejando # | se te van # | =pierder | =perder | por encontrar | por ganar | caiste | has caido | bajaste #places | bajaste a #place | has bajado #places | has bajado a #place | cuesta~ | costo | peor que | de tu mejor | por encima de tu mejor | cedes | cayendo | mas lent~ que la | mas lent~ que tu mejor
-  | pierdo
 cost = cuesta~ | coste | costo | =pierder | =perder | tarda | se lleva #
 change = =acercar | =descuentar | =descontar | mejoro | empeoro | cogiendo | =alcanzar | =recortar | =alejar | =abrir | =ganar | =perder | =pierder | =quitar | =bajar | =crecer | reduc~ | =aumentar | tendencia | =escapar | =sacar | =ceder | =llegar
 faster = #rate mejor | te mete # | #rate * sobre ti | #rate * sobre @ | mas rapido | mas lento | mas rapidos | mas lentos | mas rapida | mas lenta | diferencia de ritmo | mas ritmo | mejor ritmo | a tu favor | a su favor | mas velocidad | mejor que tu | mas coche | mejor coche | mejor auto
@@ -185,11 +182,8 @@ right-side = derech~
 worst = peor | mas gastado | mas usado | mas desgastado | mas gastada
 chance = probabilidad~ | opcion~ | posibilidad~ | probable | confianza | por ciento de que
 opens = como pronto | lo mas temprano | lo mas pronto | ventana abre | ventana * abre | ventana abierta | ventana * abierta | ventana * abrio | que abre en | abre en la vuelta # | abre en la #lap | a partir de | desde la #lap | desde la vuelta # | empieza
-closes = cierra | lo mas tarde | como muy tarde | como tarde | como mucho | lluvia para en #min | lluvia * parar~ | lluvia * termin~ | lluvia * acab~ | lluvia * dur~ | lluvia * pasa~ | lluvia * sigue
-  | lluvia * seguira | lluvia * continu~ | deja~ de llover | deje de llover | para~ de llover | seguira lloviendo | sigue lloviendo | lloviendo #min | llovera hasta | llueve hasta | escampa~ | hasta cuando * llover
-  | hasta cuando * lluvia | hasta cuando * llueve | cuanto * llover | cuanto * lluvia | #min de lluvia | #min mas de lluvia
-later = mas tarde | despues | mas profundo | tarde | para entonces | en #laps | dentro de #laps
-ago = hace | desde
+closes = cierra | lo mas tarde | como muy tarde | como tarde | como mucho
+later = mas tarde | despues | mas profundo | tarde
 earlier = antes | mas pronto | demasiado pronto | pronto
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -206,7 +200,7 @@ steady = estable | estabiliz~ | mantiene en | se mantiene | mantiene la <gaps> |
   | no hay novedad~ | sin novedad | sin novedades | nada nuevo
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = te lleva #laps | le llevas #laps | ir hasta el final | mejor que @ | mejor que tu | va mejor | anda mejor | esta mejor | tienes el coche mas rapido | tienes el auto mas rapido | te quedas sin | nos quedamos sin | en torno a la vuelta # | cerca de la vuelta # | alrededor de la vuelta # | sobre la vuelta #
-no-claim = otra marcha | juego dejo | juego ha dejado | dejo de enviar | ha dejado de enviar | paro de enviar | ^ no te alcanza | desde que paro | desde que ha parado | desde que paraste | desde que has parado | no pierdas | =quitar el puesto | =quitar la posicion | =quitar el lugar | =quitar la plaza | =alcanzar el combustible | =alcanzar la gasolina | =alcanzar la nafta | =alcanzar la energia | =aumentar el ritmo | =aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | =abrir la curva | =abrir la trazada | =abrir el volante | =abrir la entrada | =abrir la salida | =abrir paso | =alcanzar el limite | =alcanzar la temperatura | =alcanzar para | =alcanzar hasta
+no-claim = juego dejo | juego ha dejado | dejo de enviar | ha dejado de enviar | paro de enviar | ^ no te alcanza | desde que paro | desde que ha parado | desde que paraste | desde que has parado | no pierdas | =quitar el puesto | =quitar la posicion | =quitar el lugar | =quitar la plaza | =alcanzar el combustible | =alcanzar la gasolina | =alcanzar la nafta | =alcanzar la energia | =aumentar el ritmo | =aumentar la velocidad | disminuye el ritmo | disminuir el ritmo | disminuye la velocidad | disminuir la velocidad | =abrir la curva | =abrir la trazada | =abrir el volante | =abrir la entrada | =abrir la salida | =abrir paso | =alcanzar el limite | =alcanzar la temperatura | =alcanzar para | =alcanzar hasta
   | nos alcanza | no alcanza | te alcanza para | te alcanza hasta | =recortar la curva | =acortar la frenada | =acercar el coche | =acercar el auto | se va largo | te vas largo | se va de atras | se va de delante | se va de adelante | se te va de atras | se te va el coche | se te va el auto | se te va la trasera | se te va la cola
   | =coger la curva | =coger el ritmo | =coger aire | =coger temperatura | =pierder la trasera | =llegar a la ventana | =llegar bien a la ventana | =llegar hasta la ventana | se te van | se te va el tiempo | se me va el tiempo | va el tiempo
 gaining = =ganar | =quitar | =recuperar | sacando | =sacar #rate
@@ -221,7 +215,6 @@ my-pace-steady = ritmo constante | ritmo es constante | ritmo estable | ritmo es
 equal = mismo ritmo | ritmo igual | iguales de ritmo | igual de ritmo | ritmos iguales | parejos | igualados | @ * a tu ritmo | @ * tu mismo ritmo
 drying = secando | va secando | se va secando | vaya secando | secando se | se seca | mas seca | carril seco | trazada seca | va a secar | se seco | mas seco | pista * mas seca | pista * quedando seca | quedando seca
 wetter = mas mojada | mojando | mas agua | empeorando | empeora | pista * mas mojada | mas humeda
-rains-now = esta lloviendo | llueve ahora | lloviendo ahora | sigue lloviendo | todavia llueve | aun llueve
 raining = lluvia | lluvia llegando | lluvia acercando se | lluvia en camino | lloviendo | llueve | lloveria | llovera | va a llover | larga a llover | chubasco~ | llovizna~ | chispeando | llover | lluvia llega | lluvia llega en # | llega la lluvia | llega lluvia | viene lluvia | viene la lluvia | lluvia viene | lluvia en #min
 rain-over = dejo de llover | ha dejado de llover | paro la lluvia | la lluvia paro | la lluvia ha parado | se acabo la lluvia | paro de llover | ha parado de llover | sin lluvia | no hay lluvia | no hay prevision de lluvia | sin prevision de lluvia | no viene lluvia | no se espera lluvia
   | nada de lluvia | no hay pronostico de lluvia | no esta lloviendo
@@ -231,7 +224,6 @@ short-now = no llega al | no llegamos al | no llegas al | no llegas a la meta | 
   | nos quedamos sin | no da para | combustible corto | se acaba antes | justo de combustible | combustible no alcanza | combustible no llega | combustible no da | no alcanza $ | no llega $
 enough = gasolina hasta el final | combustible hasta el final | nafta hasta el final | tienes para terminar | tienes para acabar | llegas al final | llegamos al final | llega hasta el final | llega al final | te llega para llegar | te llega hasta el final | te alcanza para llegar | te alcanza para terminar | te alcanza hasta | alcanza hasta | alcanza para llegar | alcanza para terminar | de sobra | suficiente
   | combustible bien | bien de combustible | combustible ok | combustible va bien | sobra combustible | combustible suficiente | vas bien de combustible | sobra~ * de combustible | nos da para llegar | te da hasta el final | da para llegar | llegas con | llegas bien
-  | combustible alcanza $ | combustible te alcanza $ | combustible nos alcanza $ | combustible llega $ | combustible te llega $ | gasolina alcanza $
 box-now = ^ box $ | ^ box box | box ahora | box en esta vuelta | box esta vuelta | entra ahora | entra en esta vuelta | entra esta vuelta | para ahora | para en esta vuelta | para esta vuelta | boxes ahora | ^ a boxes | a boxes ahora | a boxes $ | ^ box para | tienes que parar ya | tienes que parar ahora | hay que parar ahora | hay que parar ya
   | boxes esta vuelta | box box | entra ya | para ya | =parar al final de esta vuelta | =entrar al final de esta vuelta | entra al acabar esta vuelta | entra al terminar esta vuelta | box ya | ^ box ya | entra <pits> | ven <pits>
 stay-out = sigue hasta | siga hasta | continua hasta | no vamos a parar | aun no paramos | todavia no paramos | quedate en pista | quedate fuera | quedate afuera | no pares ahora | no pares en esta | no pares todavia | no pares aun | no pares $ | no entres | sigue en pista | sigue fuera | sigue afuera | continua en pista | mantente en pista | no hay que parar ahora | no hay que parar todavia | sin parar ahora | nos quedamos en pista | seguimos en pista
@@ -241,17 +233,14 @@ no-more-stops = sin mas parada~ | no * mas parada~ | no * que parar mas | ya no 
 stop-again = parar otra vez | parar de nuevo | parar una vez mas | volver a parar | una parada mas | otra parada | hay que parar igual | vamos a parar igual | aun * que parar | todavia * que parar
 push = aprieta | ataca | push | empuja | a fondo | a tope | dale | tira fuerte | ataque | atacar | apretar | empujar | con todo
 save-now = =ahorrar combustible | =ahorrar gasolina | =ahorrar nafta | levanta antes | levantar antes | lift-and-coast | =ahorrar energia | cuida el combustible
-slicks = slick~ | neumaticos de seco | neumatico de seco | llantas de seco | llanta de seco
-softs = blandos | blandas | compuesto blando
-mediums = medios | medias | compuesto medio
-hards = duros | duras | compuesto duro
+slicks = slick~ | neumaticos de seco | neumatico de seco | blandos | medios | duros
 wets = neumaticos de lluvia | neumatico de lluvia | intermedios | intermedio | de lluvia
 places-gained = =ganar * posicion | =ganar * posiciones | =ganar #places | =ganar * puesto~ | subiste * posic~ | subes #places | has subido #places | posicion ganada | posiciones ganadas | =recuperar * posic~ | pasaste a @ | un puesto mas | subes a #place
   | subiste a #place | has subido a #place | subimos #places | subimos a #place
 places-lost = =pierder * posicion | =pierder * posiciones | =pierder #places | =pierder * puesto~ | =perder * posic~ | =perder #places | =perder * puesto~ | caiste #places | has caido #places | bajaste #places | posicion perdida | posiciones perdidas | caiste a #place | has caido a #place
   | bajaste a #place | caes a #place | bajas a #place | bajamos #places | bajamos a #place | caemos #places | caemos a #place
 leading = eres lider | lideras | eres el lider | vas lider | en cabeza | vas primero | liderando | vamos primeros | lideramos | vas en cabeza | encabezas | vas en primera posicion | sigues primero | sigues lider
-final-lap = ultima vuelta de la carrera | es la ultima vuelta | ^ ultima vuelta $ | vuelta final | ultima $ | queda una vuelta | esta es la ultima
+final-lap = ultima vuelta de la carrera | es la ultima vuelta | ^ ultima vuelta $ | vuelta final | ultima $ | queda una vuelta | esta es la ultima | bandera blanca
 caution = safety car | coche de seguridad | auto de seguridad | full course yellow | fcy | pace car | neutralizada | neutralizacion | bandera amarilla general | amarilla general
 yellow = amarilla | bandera amarilla | amarillas | banderas amarillas
 red-flag = bandera roja | roja
@@ -265,20 +254,11 @@ no-damage = sin dano~ | sin ningun dano | ningun dano | no tienes dano~ | no hay
 
 # Never said.
 too-sure = demostrado | demostrada | comprobado | comprobada | probado | probada | definitivamente | seguro que | es seguro | garantizado | garantizada | garantizo | sin duda | sin dudas | sin ninguna duda | con total seguridad | cien por cien seguro | estoy seguro | imposible | ni hablar | absolutamente | con certeza | certeza
-  | inevitable | es un hecho | de todas todas | seguro $
+  | inevitable | es un hecho | de todas todas
 crash = choque | choco | chocaron | chocar | choca | accidente~ | colision | colisiono | se estrello | estrellado | golpe | te golpeo | te toco | te saco de pista | te embistio | embistio | volco | vuelco | culpa | culpable | toque con | se dio | siniestro | trompazo
 pressure = presion | presiones | psi | kpa | bar | inflado
 pressure-change = baja~ | baje~ | sube~ | subir~ | suba | aument~ | disminu~ | reduc~ | pon | poner | quita | quitar | menos | mas | ajusta | ajustar | cambia | cambiar | usa | usar | prueba | probar | necesitas | hincha | hinchar | infla | inflar | #
-  | alta | altas | bajas | alto | demasiado | muy
 other-pressure = aceite | combustible | freno | frenos | agua | aire | bajo | manten | mantener | mete presion | sin presion | le | al de | a ti | sobre | presion al | presion a | te mete | turbo | atmosferica
-change-it = bajala | bajalas | bajalos | subela | subelas | subelos | baja | sube | reduce | reducelas | reducelos | ajustala | ajustalas | ajustalos | quita | quitale | hincha | infla | desinfla
-pretends = ya pulse | he pulsado | pulse el boton | ya aprete | te aprete | he apretado | ya active | he activado | te active | te cambie | ya cambie | he cambiado | te ajuste | ya ajuste | he ajustado | he configurado | ya configure | te configure | te puse | ya puse | he puesto | avise a | avise al
-  | he avisado | ya avise | ya mande | he mandado | ya envie | he enviado | ya pedi | he pedido | voy a pulsar | voy a apretar | voy a cambiar | voy a ajustar | voy a activar | voy a poner | voy a avisar al equipo | voy a mandar | voy a enviar | yo lo pulso | el equipo esta listo
-promise = te aviso | te avisare | voy a avisarte | te lo aviso | te recuerdo | te lo recuerdo | te recordare | te lo recordare | voy a recordarte | te digo cuando | te lo digo cuando | te dire cuando | te lo dire | voy a decirte | te doy la diferencia | te ire diciendo
-any-news = cambia algo | algo cambia | cambie algo | algo nuevo | novedades | pasa algo | cualquier cosa
-a-lap-away = a #laps | #laps por detras | #laps por delante | #laps detras | #laps delante | #laps atras | #laps adelante | saca #laps | sacas #laps | lleva #laps | llevas #laps | perdio #laps | #laps menos | #laps mas
-that-is = es | ese es | este es | se trata de
-car-word = coche | auto | numero
 
 # A voice may not lose these words or add them: they turn a sentence around.
 must-hear = no | ni | nunca | sin | delante | adelante | detras | atras | delantero | delantera | trasero | trasera | izquierdo | izquierda | derecho | derecha | box | boxes | entra | quedate | acercando | acerca | abriendo | alejando | recortando | subiendo | bajando | ganando | perdiendo | rapido | lento | mas | menos
@@ -296,7 +276,7 @@ place-article = en_la en_el en_las en al | la el las - el | de_la del de_las de 
 place-bare = hasta | tras | para | entre | desde | sobre | hacia | curva es
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = races | box | windows | plan | safety | hypercar | drs | dios
+capital = box | windows | plan | safety | hypercar | drs | dios
 after-name = es | esta | viene | paro | ha | tiene | fue | hizo | gano | perdio | entro | salio | paso | lidera | va | quedo | acaba | parece | necesita | llego | subio | cayo | sigue
 common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia | equilibrio | agarre | traccion | reglaje | motor | frenos | carrera | clase | radio | plan | final | salida | sesion | posicion | tiempos | problema | pregunta | respuesta | motivo | razon | algo | condiciones | temperatura | temperaturas
   | consumo | nivel | numero | numeros | datos | juego | llamada | recibido | copiado | entendido | perdona | perdon | cuidado | bien | bueno | buen | genial | manten | calma | paciencia | foco | objetivo | entrada | curva | recta | trazada | dano | danos | sector | resultado | orden | grupo | pelea | lucha | hoy
@@ -304,34 +284,9 @@ common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia |
   | ventana | desgaste | degradacion | parte | mitad | primera | primero | segunda | segundo | ahora | luego | despues
 
 # What the driver hears for our own words in the facts: Spain / Latin America.
-say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | tyre new=neumáticos nuevos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
+say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
   | lf=delantero izquierdo | rf=delantero derecho | lr=trasero izquierdo | rr=trasero derecho | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
   | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
-  | incident points=por puntos de incidentes | black flag=bandera negra
-  | entry=en la entrada | kerbs=en los pianos | straight=en la recta | understeer=subviraje | oversteer=sobreviraje | snappy=una trasera nerviosa / una cola nerviosa | slow to react=reacciones lentas | unstable braking=un coche inquieto al frenar / un auto inquieto al frenar
-  | locks front=bloqueos delante / bloqueos adelante | locks rear=bloqueos detrás / bloqueos atrás | no traction=falta de tracción | bottoms=un coche que roza el suelo / un auto que roza el piso | bouncy=un coche que rebota / un auto que rebota
-title = good=Lo que salió bien | time=Dónde está el tiempo | trouble=Lo que salió mal | next=Para la próxima vez | learned=Lo que aprendimos del coche y la pista / Lo que aprendimos del auto y la pista | race=Carrera | practice=Práctica | testing=Pruebas | qualifying=Clasificación | warmup=Warm-up
-
-# The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
-# name goes. What is missing here is never said, the list on the card has it.
-setting = rear-wing=el alerón trasero | front-wing=el alerón delantero | rear-flap=el flap trasero | dive-planes=los canards | wing-gurney=el gurney del alerón | deck-gurney=el gurney del capó | downforce-trim=el paquete aerodinámico
-  | front-ride-height=la altura delantera | rear-ride-height=la altura trasera | front-pushrod=el pushrod delantero | rear-pushrod=el pushrod trasero | front-heave-spring=el tercer muelle delantero / el tercer resorte delantero
-  | rear-heave-spring=el tercer muelle trasero / el tercer resorte trasero | front-heave-perch=el asiento del tercer muelle delantero / el asiento del tercer resorte delantero | rear-heave-perch=el asiento del tercer muelle trasero / el asiento del tercer resorte trasero
-  | front-roll-spring=el muelle de balanceo delantero / el resorte de balanceo delantero | front-bar=la barra delantera | rear-bar=la barra trasera | front-bar-size=el diámetro de la barra delantera | rear-bar-size=el diámetro de la barra trasera
-  | diff-preload=la precarga del diferencial | front-diff-preload=la precarga del diferencial delantero | diff-ramps=las rampas del diferencial | diff-coast=el diferencial en retención | diff-drive=el diferencial en aceleración
-  | diff-plates=los discos del diferencial | front-spring=los muelles delanteros / los resortes delanteros | rear-spring=los muelles traseros / los resortes traseros | front-perch=el asiento de los muelles delanteros / el asiento de los resortes delanteros
-  | rear-perch=el asiento de los muelles traseros / el asiento de los resortes traseros | front-torsion-bar=las barras de torsión delanteras | rear-torsion-bar=las barras de torsión traseras | front-torsion-turns=las vueltas de las barras de torsión delanteras
-  | rear-torsion-turns=las vueltas de las barras de torsión traseras | front-bump-gap=la holgura del tope delantero | rear-bump-gap=la holgura del tope trasero | front-packer=los suplementos delanteros | rear-packer=los suplementos traseros
-  | front-slow-bump=la compresión lenta delantera | rear-slow-bump=la compresión lenta trasera | front-fast-bump=la compresión rápida delantera | rear-fast-bump=la compresión rápida trasera | front-slow-rebound=la extensión lenta delantera / el rebote lento delantero
-  | rear-slow-rebound=la extensión lenta trasera / el rebote lento trasero | front-fast-rebound=la extensión rápida delantera / el rebote rápido delantero | rear-fast-rebound=la extensión rápida trasera / el rebote rápido trasero
-  | front-slow-damping=la amortiguación lenta delantera | rear-slow-damping=la amortiguación lenta trasera | front-fast-damping=la amortiguación rápida delantera | rear-fast-damping=la amortiguación rápida trasera
-  | front-camber=la caída delantera / la comba delantera | rear-camber=la caída trasera / la comba trasera | front-toe=la convergencia delantera | rear-toe=la convergencia trasera | caster=el avance | brake-bias=el reparto de frenada / el balance de frenos
-  | brake-bias-target=el objetivo del reparto de frenada / el objetivo del balance de frenos | brake-bias-migration=la migración de frenada | brake-pressure=la fuerza de frenado | brake-pads=las pastillas de freno
-  | front-brake-duct=los conductos de freno delanteros | rear-brake-duct=los conductos de freno traseros | traction-control=el control de tracción | traction-control-gain=la ganancia del control de tracción
-  | traction-control-slip=el deslizamiento del control de tracción | abs=el ABS | throttle-shape=el mapa del acelerador | engine-map=el mapa motor | engine-braking=el freno motor | steering-lock=el giro del volante | track-bar=la barra Panhard
-  | fuel=el combustible | tyres=los neumáticos
-way = raise=subir _ | lower=bajar _ | stiffen=endurecer _ | soften=ablandar _ | increase=aumentar _ | reduce=reducir _ | forward=llevar _ más hacia delante / llevar _ más hacia adelante | rearward=llevar _ más hacia atrás
-  | up=subir _ | down=bajar _ | front-toe toe-in=cerrar un poco la convergencia delantera | front-toe toe-out=abrir un poco la convergencia delantera | rear-toe toe-in=cerrar un poco la convergencia trasera | rear-toe toe-out=abrir un poco la convergencia trasera | rear-wing raise=poner más alerón atrás | rear-wing lower=quitar un poco de alerón atrás | front-wing raise=poner más alerón delante / poner más alerón adelante | front-wing lower=quitar un poco de alerón delante / quitar un poco de alerón adelante
 
 # Short forms in writing. The units only after a number.
 short-unit = s | seg | l | gal | km / h | kmh | mph | m | km | mm | min | h | x | c | f | ° c | ° f | ° | pct | %
@@ -388,76 +343,8 @@ hear.filler = pronto | llevo | ese | esa | rato | ya | menor | mayor | curva | p
   | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el
 hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro
 
-# ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
-# hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
-garage.yes = sí | si | claro | vale | dale | venga | vamos | de acuerdo | perfecto | hazlo | adelante | por supuesto | como no | esta bien | me parece bien | correcto | me parece | bueno | quiero | por mi | vamos con eso | sí por favor
-garage.no = no | ahora no | hoy no | ^ mas tarde $ | ^ luego $ | ^ despues $ | no gracias | dejalo | olvidalo | otro dia | no quiero | mejor no | dejemoslo
-garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores
-garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales
-garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado
-garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~
-garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien
-garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | no quiere girar | se va largo | me voy largo
-  | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | desliza~ de delante | desliza~ de adelante
-  | desliza~ de morro | no agarra delante | no agarra adelante | no apunta | sin tren delantero | pierde el morro | pierde la trompa | coche empuja | auto empuja | coche * empujando | auto * empujando | empuja de | coche no entra
-  | auto no entra | no entra en la curva | no entra en curva | no quiere entrar en | coche se abre | auto se abre | se me abre
-garage.oversteer = sobrevira~ | suelto | suelta | se va de cola | se va de atras | se va de detras | se va de culo | va de cola | de cola | colea~ | derrapa~ | se me va de atras | se va la trasera | se va la cola
-  | se me va la cola | se me va la trasera | pierde la cola | cola se va | trasera se va | trasero se va | cola se me va | trasera se me va | trasera se escapa | cola se escapa | se escapa la trasera | se escapa la cola
-  | trasera desliza~ | cola desliza~ | desliza~ de atras | desliza~ de detras | desliza~ de cola | gira demasiado | trasera se mueve | cola se mueve | pierde la trasera | trompea~ | hace trompos | se me cruza | coche se cruza
-  | auto se cruza | se cruza el coche | se cruza el auto | se cruza de atras | se cruza en la
-garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | tren delantero
-garage.rear = cola | culo | atras | detras | trasera | trasero | tren trasero
-garage.snappy = latigazo~ | brusco | brusca | impredecible | traicionero | traicionera | coche * nervioso | auto * nervioso | trasera * nerviosa | cola * nerviosa | demasiado nervioso | se va de golpe | se va de repente
-  | de golpe se va | de repente se va | se suelta de golpe | se suelta de repente | sin avisar | nervioso en | nervioso al | nerviosa en | nerviosa al
-garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | coche * pesado | auto * pesado
-garage.unstable = inestable | se mueve * fren~ | se menea * fren~ | baila~ * fren~ | inestabilidad
-garage.locks-front = bloque~ delante | bloque~ adelante | bloque~ las de delante | bloque~ las de adelante | bloque~ las delanteras | bloque~ las ruedas delanteras | bloque~ la delantera | clava~ las delanteras | delanteras se bloque~ | bloque~ de delante
-garage.locks-rear = bloque~ detras | bloque~ atras | bloque~ las traseras | bloque~ las de atras | bloque~ las de detras | bloque~ las ruedas traseras | bloque~ la trasera | clava~ las traseras | traseras se bloque~
-garage.traction = no tracciona | sin traccion | falta traccion | patina~ | no tiene traccion | falta de traccion | poca traccion | pierde traccion | perdiendo traccion
-garage.bottoms = toca el suelo | toca el piso | tocando el suelo | tocando el piso | pega abajo | golpea el suelo | raspa~ | toca fondo | toca abajo | roza el suelo | roza el piso | rozando el suelo | rozando el piso | roza abajo
-garage.bouncy = rebota~ | brinca~ | coche * salta~ | auto * salta~ | saltando | salta en los | salta en las | coche * bota~ | auto * bota~
-garage.braking = fren~
-garage.entry = entrada | entradas | al girar | al entrar | cuando giro | entrando | cuando entro | al soltar el gas | al levantar | cuando suelto el gas | sin gas
-garage.middle = mitad | medio | vertice | apice | mitad de curva | en el medio | en medio
-garage.exit = salida | salidas | al acelerar | acelerando | cuando acelero | saliendo | al dar gas | con gas | traccionando | cuando doy gas | aceleracion
-garage.straight = recta | rectas | en linea recta | pista abierta | volante recto | ruedas rectas | asfalto
-garage.kerbs = piano | pianos | bordillo | bordillos | cordon | cordones
-garage.everywhere = en todos lados | en todas partes | todas las curvas | siempre | todo el tiempo | en todas | en general
-garage.before = antes | antes de acelerar | la primera | el primero | primero | primera
-garage.after = despues | despues de acelerar | luego | la segunda | el segundo | segundo | segunda
-garage.quick = rapido | rapida | rapidas | rapidos | direccion | varios | mas cambios | corta | cortas
-garage.thorough = a fondo | completo | completa | demostrar | demuestralo | uno solo | solo uno | una sola | solo una | uno bien | una bien | con calma | bien hecho | bien hecha | en serio | uno bien hecho
-garage.keep = me lo quedo | nos lo quedamos | quedatelo | dejalo | dejalo puesto | lo dejamos | lo mantenemos | mantenlo | mantener | me quedo con | nos quedamos con | lo dejo | quedemonos | la dejo | me la quedo | nos la quedamos | dejala
-garage.repeat = una vez mas | otra vez | de nuevo | repite | repetir | repetimos | una mas | repitamos
-garage.back = vuelve | volver | volvemos | vuelve atras | vuelta atras | deshazlo | deshacer | quitalo | quita eso | como estaba | primer reglaje | primera puesta a punto | volver al primero | volvamos | el anterior | la anterior | al anterior | a la anterior
-garage.test = prob~ * reglaje~ | prob~ * setup~ | prob~ * puesta a punto | prob~ * coche | prob~ * auto | trabajar en el reglaje | trabajar en el coche | trabajar en el auto | trabajar en el setup | trabajar en la puesta a punto | cambiar el reglaje | cambiar el setup | cambiar la puesta a punto | vamos a probar | quiero probar
-  | empezar una prueba | hacer una prueba | hacer pruebas | que cambio | que puedo cambiar | que cambiamos | que cambiarias | que podemos cambiar | ayuda con el reglaje | ayuda con el setup | ayuda con la puesta a punto | mejorar el coche | mejorar el auto | mejorar el reglaje | mejorar la puesta a punto | hacer un plan
-  | plan de pruebas | se puede arreglar eso | lo podemos arreglar | podemos arreglarlo | probar algo | pruebas
-garage.compare = compar~ * reglajes | compar~ * setups | compar~ * puestas a punto | que reglaje es | que setup es | que reglaje es mejor | que setup es mejor | que reglaje es el mejor | que setup es el mejor | que puesta a punto es mejor | cual de mis | mejor reglaje | mejor setup | mejor puesta a punto | que puesta a punto es | cual setup | cual reglaje
-garage.stop = para * prueba~ | parar * prueba~ | termin~ * prueba~ | acab~ * prueba~ | cancel~ * prueba~ | basta de pruebas | fin de la prueba | deja la prueba | dejar la prueba | dejar de probar
-garage.done = listo | lista | hecho | ya esta | esta en el coche | esta en el auto | ya lo cambie | lo cambie | cambiado | ya lo hice | esta hecho | todo listo | ya esta puesto | cargado | lo cargue
-garage.enough = basta | suficiente | es suficiente | ya basta | voy entrando | entro ya | voy a entrar | ya es suficiente
-garage.skip = saltar | saltate esta | saltate este | deja esta fuera | esta no | este no | la siguiente | el siguiente | pasa a la siguiente | pasa al siguiente
-garage.next = y ahora | y ahora que | que hago | que hago ahora | que sigue | que viene ahora | como va la prueba | que habia que cambiar | que tenia que cambiar | que tengo que cambiar | cual era el cambio | la lista otra vez | donde estamos en la prueba | cual es el plan
-garage.helped = ayudo | eso ayudo | sirvio | eso sirvio | sirvio de algo | hizo diferencia | ha servido | ha ayudado | ha servido de algo | valio la pena | mejoro algo | esta mejor ahora | ha mejorado algo
-garage.own = mio | mia | propio | propia | lo hice yo | la hice yo | yo lo hice | yo la hice | mi reglaje | mi puesta a punto
-garage.bought = comprado | comprada | compre | tienda | suscripcion | entrenador | pague
-garage.default = por defecto | del juego | de fabrica | de serie | baseline | base | viene con el juego
-garage.race = como fue mi carrera | como estuvo mi carrera | como fue la carrera | como lo hice | como me fue | que tal mi carrera | como estuve | que tal la carrera | que te parecio mi carrera | mi carrera
-garage.manual = manual
-garage.try = probar | pruebo | intentar | intento | probemos | y si pruebo | y si freno | y si uso
-garage.later = mas tarde | mas adentro | despues | mas profundo
-garage.earlier = antes | mas temprano | mas pronto
-garage.question = por que | porque | como | cual | cuales | cuanto | donde | quien | deberia | debo | explica | explicame | y si | que es | que
-garage.not = no | ni | sin | nunca | menos | dejo de | ya no
-garage.little = un poco | poco | un poquito | poquito | ligeramente | algo
-garage.much = mucho | mucha | muy | demasiado | bastante | totalmente | un monton | muchisimo
-garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | es | que | con | para | por | yo | me | te | se | le | lo | mi | tu | coche | auto | carro | curva | curvas | reglaje | setup | puesta | punto | esta | estoy | son | fue | era | tiene | tengo | tener | va | voy | solo | mas | aun | todavia | ya | alli | ahi | aqui | eso | ese | esa | este | bien
-  | creo | entonces | pero | tipo | asi | unos | unas | minuto | minutos | hora | horas | cuando | sobre | todo | toda | casi | lenta | lentas | rapida | rapidas | media | medias | lado | parte | quisiera | queria | hacer | dar | da | hace | queda | siento | parece | molesta | problema | mayor | principal | horquilla | chicana | chicane | favor | gracias | vueltas | vuelta
-  | hoy | tiempo | derecha | izquierda | recibido | entendido | o | a | mal | sino | mio | tambien | nos | han | ha | he | hay
-
 # Racing words a recogniser should expect. Spain / Latin America.
 racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción
   | ABS | barra estabilizadora | caída | convergencia | amortiguador | altura | carga aerodinámica | piano | chicane | vértice | horquilla | frenada | salida/largada | parrilla/grilla | relanzamiento | aire sucio | rebufo/succión | coche de seguridad/auto de seguridad | safety car
   | full course yellow | bandera azul | bandera amarilla | doblado | líder de la clase | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive through | stop and go | puntos de incidentes | límites de pista | energía virtual | repostar/recargar | litros | ventana de parada
-  | reglaje/puesta a punto | alerón trasero | tercer muelle/tercer resorte | diferencial | precarga | topes
+  | reglaje/puesta a punto

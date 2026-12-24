@@ -18,8 +18,6 @@ public sealed class RacePage : Page
         var changed = DrawFuel(ui, race, new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius));
         changed |= DrawShiftPoint(ui, app, race);
         changed |= DrawClosing(ui, race);
-        using (ui.Card("Gaps in the standings", "iRacing measures them at the line, so its numbers are up to a lap old."))
-            changed |= ui.Segments("Show them", ref race.LiveGaps, [(false, "As in iRacing"), (true, "As they are now")], "On the line both say the same. In between, live gaps go on, and iRacing's own list does not.");
         using (ui.Card("Le Mans Ultimate"))
             changed |= ui.Toggle("Read its rain forecast and pit times", ref race.LmuLocalPage, "From the page the game itself offers on this PC. At most twice per session and only in the garage, never while you drive.");
         if (changed) app.Save(ui.SameStep);
