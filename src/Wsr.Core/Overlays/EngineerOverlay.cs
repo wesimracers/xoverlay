@@ -57,9 +57,10 @@ public sealed class EngineerOverlay : Overlay
             _ => (Shapes.Chat, theme.Label, card.Speaker.Length > 0 ? card.Speaker : "ENGINEER", theme.Label, style.Label),
         };
         list.Shape(new Box(row.X, row.Y, row.Height, row.Height).Inset(font == style.Key ? 0 : 1), icon, tint);
-        list.Text(Box.FromEdges(row.X + row.Height + style.Unit, row.Y, row.Right, row.Bottom), text, font, ink);
         Span<char> buffer = stackalloc char[16];
-        if (card is { Listening: false, Thinking: false, Text.Length: > 0 }) list.Text(row, Ago(buffer, age), style.Label, theme.Label, TextAlign.Right);
+        var ago = card is { Listening: false, Thinking: false, Text.Length: > 0 } ? Ago(buffer, age) : "";
+        list.Text(Box.FromEdges(row.X + row.Height + style.Unit, row.Y, row.Right - (int)style.Label.Measure(ago) - (2 * style.Unit), row.Bottom), text, font, ink);
+        list.Text(row, ago, style.Label, theme.Label, TextAlign.Right);
     }
 
     /// <summary>In few steps, the first two together with the colour of the sentence, so that nothing counts seconds in the corner of the driver's eye.</summary>

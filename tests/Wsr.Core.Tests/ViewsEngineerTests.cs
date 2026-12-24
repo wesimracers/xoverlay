@@ -68,6 +68,10 @@ public sealed class ViewsEngineerTests
         Assert.Equal(["THINKING", _said.Text], Rows(_said with { Thinking = true }));
         Assert.Equal(["ENGINEER", "Nothing said yet"], Rows(EngineerCard.Empty));
         Assert.Equal("Klaus|now", Rows(_said with { Speaker = "Klaus" })[0]);
+        // A long name does not run into the age.
+        var list = Draw(_said with { Speaker = string.Join(' ', Enumerable.Repeat("Klaus-Dieter", 9)), Clock = _stage.Race.Now - 40 });
+        var (age, name) = (list.Commands.ToArray().Single(command => list.TextOf(command).SequenceEqual("30 s ago")), list.Commands.ToArray().Single(command => list.TextOf(command).StartsWith("Klaus-Dieter")));
+        Assert.True(name.Box.Right < age.Box.Right - _stage.Fonts.ById(age.Resource).Measure("30 s ago"));
     }
 
     [Fact]

@@ -88,7 +88,7 @@ internal static class ViewSheet
         Both("Two wrecks and the safety car", Trouble(busy), default);
         Both("One class", Play(DemoScript.Dry with { Field = [(DemoScript.Gt3, 24)], Player = 7 }, 700), default, stop: 35);
         Both("First lap", Play(busy, 100), default);
-        Add("See-through, a quarter turned", Play(busy, 900), wet, 35, new OverlaySettings { Options = { ["corners"] = "off", ["turned"] = "90" }, SeeThrough = true });
+        Add("See-through, a quarter turned", Play(busy, 900), wet, 35, new OverlaySettings { Options = { ["turned"] = "90" }, SeeThrough = true });
         Add("Strip, see-through", Play(busy, 900), wet, 35, new OverlaySettings { Options = { ["shape"] = "strip" }, SeeThrough = true });
         return pictures;
 

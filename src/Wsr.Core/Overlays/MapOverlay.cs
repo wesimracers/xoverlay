@@ -221,9 +221,14 @@ public sealed class MapOverlay : Overlay
         list.Line(a.X, a.Y, b.X, b.Y, Math.Max(2, size * 0.14f), theme.Key);
 
         // Beside the road: there no car drives over them.
-        Number(style.Switch("corners") ? track.Corners : [], size);
+        PlaceNumbers(style.Switch("corners") ? track.Corners : [], size);
         Span<char> buffer = stackalloc char[8];
-        for (var i = 0; i < _numbers; i++) list.Text(Square((_beside[i].X, _beside[i].Y), size), Format.Whole(buffer, _beside[i].Turn), style.Label, theme.Label, TextAlign.Center);
+        for (var i = 0; i < _numbers; i++)
+        {
+            var box = Square((_beside[i].X, _beside[i].Y), size);
+            if (style.SeeThrough) list.Fill(box, theme.Glass, size);
+            list.Text(box, Format.Whole(buffer, _beside[i].Turn), style.Label, style.SeeThrough ? theme.Key : theme.Label, TextAlign.Center);
+        }
         foreach (ref readonly var stretch in track.Slippery) Stand(stretch.From, Shapes.TriangleUp, theme.Caution);
         for (var part = 0; IsDampAhead(track.Damp, ref part, out var from, out var to);) Stand((from + to) / 2, Shapes.Drop, theme.Wet);
         foreach (ref readonly var trap in track.Traps) Stand(trap.Fraction, Shapes.TriangleUp, theme.Text);
@@ -236,7 +241,7 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>Every turn has its number once, on its outside or where there is room. One that finds no place is left out.</summary>
-    private void Number(IReadOnlyList<Corner> corners, int size)
+    private void PlaceNumbers(IReadOnlyList<Corner> corners, int size)
     {
         if (ReferenceEquals(corners, _corners))
         {

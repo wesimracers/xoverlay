@@ -274,7 +274,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
             return new Outlook(lap, random.Next(3) == 0 ? -1 : lap + random.Next(0, 40))
             {
                 Plan = plan, Options = plan is null ? [] : [plan, .. others], Window = random.Next(3) == 0 ? (-1, -1) : (lap + random.Next(-4, 12), lap + random.Next(0, 25)), NetPosition = random.Next(0, 61),
-                Rejoin = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => Back(random.Next(0, 61), random.NextSingle() * 2, random.Next(0, 13), (Trust)random.Next(0, 4)) with { GapAhead = random.NextSingle() * 60 })],
+                Rejoin = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => Back(random.Next(0, 61), random.NextSingle() * 2, random.Next(0, 13), (Trust)random.Next(0, 4)) with { GapAhead = random.Next(40) == 0 ? float.PositiveInfinity : random.NextSingle() * 60 })],
                 Next = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => lap + random.Next(-6, 18)).Select(first => new NextMark((NextKind)random.Next(0, 6), first, first + random.Next(-1, 12), cars[random.Next(cars.Length)]))],
                 Doors = [.. Enumerable.Range(0, random.Next(0, 4)).Select(_ => new Door((DoorKind)random.Next(0, 5), lap + random.Next(0, 16), random.Next(5, 200), random.Next(2) == 0 ? float.NaN : random.NextSingle() * 0.08f, cars[random.Next(cars.Length)]))],
                 Letters = plan is null ? [] : [('A', plan), ('B', others[0]), ('C', others[1]), ('D', others[2])],

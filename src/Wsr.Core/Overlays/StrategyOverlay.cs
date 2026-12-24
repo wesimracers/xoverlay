@@ -193,17 +193,17 @@ public sealed class StrategyOverlay : Overlay
     {
         if (back.TrafficCost < FreeRoad) return "clean air";
         if (race.Info.Driver(back.CarAhead) is not { } ahead) return float.IsNaN(back.TrafficCost) ? "" : "in traffic";
-        Span<char> number = stackalloc char[12];
+        Span<char> number = stackalloc char[16];
         var cars = ClassPlates.For(ahead, style.Plates, 1).Word;
         if (back.TrainAhead > 1) return Format.Line(buffer, $"behind {back.TrainAhead} {cars}");
-        return float.IsNaN(back.GapAhead) ? Format.Line(buffer, $"behind {cars}") : Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {cars}");
+        return float.IsFinite(back.GapAhead) ? Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {cars}") : Format.Line(buffer, $"behind {cars}");
     }
 
     /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
     private static void Service(in PlannedStop stop, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, right) = (style.Theme, row.Right);
-        Span<char> buffer = stackalloc char[16], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[16], number = stackalloc char[16];
         if (TyreMark.KindOf(stop.Tyres) == TyreKind.Unknown) right -= Right("no tyres", style.Label, theme.Label);
         else
         {
@@ -235,7 +235,7 @@ public sealed class StrategyOverlay : Overlay
     private static int Goal(in PaceGoal goal, RaceState race, OverlayStyle style, DisplayList list, Box row)
     {
         if (goal.Kind == GoalKind.None) return row.Right;
-        Span<char> buffer = stackalloc char[32], one = stackalloc char[10], two = stackalloc char[10];
+        Span<char> buffer = stackalloc char[32], one = stackalloc char[16], two = stackalloc char[16];
         var why = goal.Reason switch
         {
             GoalReason.CarBehindIsAThreat => Format.Line(buffer, $"{Place(one, race, goal.Car)} is coming"),
@@ -373,7 +373,7 @@ public sealed class StrategyOverlay : Overlay
     private static void Closing(in Door door, in Outlook now, RaceState race, OverlayStyle style, DisplayList list, Box row)
     {
         var theme = style.Theme;
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[24], number = stackalloc char[16];
         var name = door.Kind switch
         {
             DoorKind.SkipAStop => "SKIP A STOP",
@@ -415,7 +415,7 @@ public sealed class StrategyOverlay : Overlay
     /// <summary>Seconds against the plan in use, always worked out by us: minus = faster, as everywhere.</summary>
     private static void Cost(DisplayList list, OverlayStyle style, Box cell, float seconds)
     {
-        Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
+        Span<char> buffer = stackalloc char[24], number = stackalloc char[16];
         TableParts.Value(list, style, cell, Format.Line(buffer, $"{Format.Signed(number, seconds, 0)} s"), Trust.Estimated, seconds < 0 ? style.Theme.Gain : style.Theme.Text);
     }
 
@@ -445,7 +445,7 @@ public sealed class StrategyOverlay : Overlay
 
         static void Name(Order order, Span<char> text, ref int used)
         {
-            Span<char> buffer = stackalloc char[32], number = stackalloc char[12];
+            Span<char> buffer = stackalloc char[32], number = stackalloc char[16];
             var who = order.Side switch { Side.Ahead => " ahead", Side.Behind => " behind", Side.Leader => " to P1", _ => "" };
             Add(text, order.Words.Length > 0 ? order.Words : order.When switch
             {
