@@ -196,6 +196,15 @@ internal sealed class GarageStage
         Live(1);
     }
 
+    /// <summary>The game begins its next session, and he sits in the garage.</summary>
+    public void NextSession()
+    {
+        ComeIn();
+        _info = _info with { SessionId = _info.SessionId + 1, Version = _info.Version + 1 };
+        _time = 100;
+        Live(8);
+    }
+
     /// <summary>He changes something in the garage. In LMU the game shows it only after he has left the garage.</summary>
     public void Change(params (string Path, string Value)[] changes)
     {

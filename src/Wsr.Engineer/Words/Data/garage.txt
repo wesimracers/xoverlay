@@ -250,6 +250,12 @@ es-419 any  Ahora carga la puesta a punto que ves en tu pantalla.
 
 # The game shows that it is done.
 [test.ready] 1
+# The game does not show it.
+? test.run_laps test.seen=never
+en    any  {test.run_laps}, then tell me how it feels.
+pt-BR any  {test.run_laps}, depois me conta como ficou.
+pt-PT any  {test.run_laps}, depois diz-me como ficou.
+es    any  {test.run_laps}, y luego me cuentas cómo va.
 ? test.run_laps test.watch=fast_corners
 en    any  That's on the car. {test.run_laps}. Watch the fast corners.
 pt-BR any  Está no carro. {test.run_laps}. Repara nas curvas rápidas.
@@ -319,6 +325,13 @@ pt-BR any  Você mudou mais do que eu pedi. Então a gente testa tudo junto.
 pt-PT any  Mudaste mais do que eu pedi. Então testamos tudo junto.
 es-ES any  Has cambiado más de lo que pedí. Entonces lo probamos todo junto.
 es-419 any  Cambiaste más de lo que pedí. Entonces lo probamos todo junto.
+
+# He has driven off, and the list is not done, or not only.
+[test.part] 2 test.run_laps
+en    any  That's not quite the list. We test it as it is: {test.run_laps}. | That's not quite what is on the list. Then we test it as it is: {test.run_laps}.
+pt-BR any  Não é bem o que está na lista. A gente testa assim: {test.run_laps}.
+pt-PT any  Não é bem o que está na lista. Testamos assim: {test.run_laps}.
+es    any  No es del todo lo de la lista. Lo probamos así: {test.run_laps}.
 
 [test.wrong] 2
 ? test.other=old
@@ -801,6 +814,21 @@ en    any  That's on page {manual.page} of the manual. The text is on your scree
 pt-BR any  Está na página {manual.page} do manual. O texto está na sua tela.
 pt-PT any  Está na página {manual.page} do manual. O texto está no teu ecrã.
 es    any  Está en la página {manual.page} del manual. El texto está en tu pantalla.
+? manual.about=pressures
+en    any  The manual has something on that. I give no advice on pressures.
+pt-BR any  O manual fala disso. Sobre pressões eu não dou conselho.
+pt-PT any  O manual fala disso. Sobre pressões não dou conselhos.
+es    any  El manual habla de eso. Sobre presiones no doy consejos.
+? manual.driving=yes
+en    any  The manual has something on that. You can read it in the garage.
+pt-BR any  O manual fala disso. Você lê na garagem.
+pt-PT any  O manual fala disso. Podes ler na garagem.
+es    any  El manual habla de eso. Lo lees en el garaje.
+?
+en    any  The manual has something on that. The text is on your screen.
+pt-BR any  O manual fala disso. O texto está na sua tela.
+pt-PT any  O manual fala disso. O texto está no teu ecrã.
+es    any  El manual habla de eso. El texto está en tu pantalla.
 
 [manual.silent] 1
 en    any  I find nothing about that in the manual.

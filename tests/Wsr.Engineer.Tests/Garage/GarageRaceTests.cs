@@ -26,7 +26,8 @@ public sealed class GarageRaceTests : IDisposable
     private readonly GarageDesk _desk;
     private readonly Director _director;
     private readonly Frame _frame = new();
-    private bool _isOut;
+    private readonly Counted _files;
+    private bool _isOut, _keepsNothing;
 
     public GarageRaceTests()
     {
@@ -35,7 +36,7 @@ public sealed class GarageRaceTests : IDisposable
         _truth = new RaceSimulator(DemoScript.Busy with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 9)], Player = 8, RaceSeconds = 1500, Seed = 7 });
         _race = new RaceState(_memory.Knowledge);
         var lab = new SetupLab(_memory.Knowledge, new CarLibrary(), RunAtOnce.Instance);
-        _desk = new GarageDesk(lab, () => _settings, archive: _memory) { Hears = true };
+        _desk = new GarageDesk(lab, () => _settings, archive: _files = new Counted(_memory)) { Hears = true };
         _director = new Director(_line, new StageDesk(), () => _settings, _desk);
     }
 
@@ -49,9 +50,9 @@ public sealed class GarageRaceTests : IDisposable
     {
         frame.Player.Beside = SideBySide.Clear;
         if (_isOut) (frame.Player.Driving, frame.Player.InGarage) = (false, true);
-        _memory.Before(_race, frame, _truth.Info);
+        if (!_keepsNothing) _memory.Before(_race, frame, _truth.Info);
         _race.Update(frame, _truth.Info);
-        _memory.After(_race);
+        if (!_keepsNothing) _memory.After(_race);
         _line.Step(_race.Now);
         _director.Watch(_race);
     });
@@ -69,6 +70,7 @@ public sealed class GarageRaceTests : IDisposable
     private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English) with { Car = GarageWords.Read(words, Language.English) }, _race);
 
     private string Heard => string.Join('\n', _line.Heard.Select(heard => heard.Text));
+    private IEnumerable<string> Calls => _line.Heard.Select(heard => heard.Call.Name);
 
     // ---- the talk ----
 
@@ -83,6 +85,44 @@ public sealed class GarageRaceTests : IDisposable
         Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next"], _line.Heard.Select(heard => heard.Call.Name));
         Assert.StartsWith("P two, two places gained since the start.", _line.Heard[1].Text, StringComparison.Ordinal);
         Assert.Contains("behind the winner.", _line.Heard[2].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void What_he_says_about_his_car_is_noted_and_is_an_answer_too()
+    {
+        Race();
+        Run(40);
+        Assert.True(Tell("The rear was loose on entry the whole race."));
+        Run(60);
+        Assert.Equal(["debrief.ask", "feel.noted", "debrief.result", "race.bill", "debrief.next"], Calls);
+        Assert.Equal("Noted. Oversteer on the way in.", _line.Heard[1].Text);
+    }
+
+    [Theory]
+    [InlineData("Not now.")]
+    [InlineData("No.")]
+    [InlineData("One moment.")]
+    public void Whoever_does_not_want_to_talk_about_it_is_left_alone_until_he_asks(string said)
+    {
+        Race();
+        Run(40);
+        Assert.True(Tell(said));
+        Run(300);
+        Assert.Equal(["debrief.ask", "radio.copy"], Calls);
+        Assert.True(Tell("How was my race?"));
+        Run(20);
+        Assert.Contains("debrief.result", Calls);
+    }
+
+    /// <summary>He looks for the entry of the race that is over. Whoever keeps no races has none, however long the app runs beside the results.</summary>
+    [Fact]
+    public void An_entry_that_never_comes_is_not_looked_for_all_evening()
+    {
+        _keepsNothing = true;
+        Race();
+        Run(1800);
+        Assert.Empty(Calls);
+        Assert.InRange(_files.Looks, 1, 12);
     }
 
     [Fact]

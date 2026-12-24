@@ -84,7 +84,9 @@ public sealed class GarageEveningTests
         var driver = new GarageDriver(stage) { Minutes = 120, Offer = "One, properly." };
         driver.Evening(180);
         var offer = stage.Line.Heard.First(heard => heard.Call.Name == "setup.offer").Text;
-        Assert.Contains("properly, to prove", offer, StringComparison.Ordinal);
+        Assert.Contains("one properly, to prove", offer, StringComparison.Ordinal);
+        // One is one: every other change would take laps from its proof.
+        Assert.Single(stage.Lab.ForAi().Test!.Tried);
         Assert.Equal(0, stage.Laps.Count(lap => lap < 0));
         // A planted quarter of a second for every step is proven in two hours, and he says so in these words and no others.
         var result = stage.Line.Heard.Last(heard => heard.Call.Name == "test.result").Text;
@@ -130,8 +132,10 @@ public sealed class GarageEveningTests
         Assert.Equal("3", stage.Values[rearBar]);
     }
 
-    [Fact]
-    public void Who_asks_for_his_lap_time_too_early_hears_when_he_gets_it()
+    [Theory]
+    [InlineData("last-lap")]
+    [InlineData("best-lap")]
+    public void Who_asks_for_his_lap_time_too_early_hears_when_he_gets_it(string question)
     {
         var stage = Garage(WantsSoftBar);
         var asked = false;
@@ -141,7 +145,7 @@ public sealed class GarageEveningTests
         {
             if (asked || stage.Lab.ForAi().Test is not { Run: 2, Phase: TestPhase.Drive, Laps: 1 }) return;
             asked = true;
-            stage.Director.Handle(new AppCommand(CommandKind.QuickAsk, "last-lap"), race);
+            stage.Director.Handle(new AppCommand(CommandKind.QuickAsk, question), race);
         };
         driver.Evening(90);
         Assert.True(asked);
@@ -214,6 +218,7 @@ public sealed class GarageEveningTests
     [Theory]
     [InlineData("I bought it.")]
     [InlineData("I can't tell.")]
+    [InlineData("It's not my own.")]
     public void Nothing_of_a_bought_or_unknown_setup_is_ever_said_or_given_to_a_brain(string origin)
     {
         var stage = Garage(WantsSoftBar);
@@ -258,14 +263,17 @@ public sealed class GarageEveningTests
         string LookUp(string name, string about) => stage.Desk.Knows.LookUpAsync(new ToolCall("1", name, about), stage.Race, rules, CancellationToken.None).GetAwaiter().GetResult().ToJson();
         stage.Modules = race =>
         {
-            if (before.Count >= 8 || stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Ask }) return;
+            if (before.Count >= 10 || stage.Lab.ForAi().Test is not { Run: > 1, Phase: TestPhase.Ask }) return;
             before.Add(stage.Desk.Knows.Picture(race, rules).ToJson());
             before.Add(LookUp("list_laps", """{"car":"me","count":10}"""));
             before.Add(LookUp("get_car", """{"car":"me"}"""));
+            before.Add(LookUp("get_field", """{"class":"mine","from_place":1,"count":10}"""));
             before.Add(LookUp("get_setup", """{"about":"test_results"}"""));
         };
         driver.Evening(100);
-        Assert.Equal(8, before.Count);
+        Assert.Equal(10, before.Count);
+        // Not in other words either: "your last lap was your best".
+        foreach (var hint in new[] { "last_lap_is_best", "pace_trend", "has_fastest_lap", "best_lap" }) Assert.All(before, sheet => Assert.DoesNotContain(hint, sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("lap_time\"", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.DoesNotContain("better_by", sheet, StringComparison.Ordinal));
         Assert.All(before, sheet => Assert.Contains("lap_times\":\"not given now", sheet, StringComparison.Ordinal));

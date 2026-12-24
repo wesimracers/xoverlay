@@ -289,20 +289,24 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         var facts = Sheet().Add("run", test.LapsWanted, FactKind.Laps);
         if (test.Run == 1) return ("test.first-run", facts);
+        if (_lab.OnCar is null) return ("test.ready", facts.Word("seen", "never"));
         return ("test.ready", test.Area is { } area && GarageFacts.WhereToWatch(area) is { Length: > 0 } where ? facts.Word("watch", where) : facts);
     }
 
     /// <summary>On the track: he is out with another setup than the one that was asked for, and laps that were for nothing.</summary>
     private void WatchLaps(RaceState race, TestForAi test)
     {
-        var isOut = test is { Phase: TestPhase.Load, IsUnchanged: true } && race.Now - Math.Max(_wentOutAt, _phaseSince) > SetupIsKnownAfter && _phaseSince < _wentOutAt;
+        // He has driven off, and the list was not done.
+        var isOut = test.Phase == TestPhase.Load && _phaseSince < _wentOutAt && race.Now - _wentOutAt > SetupIsKnownAfter && _lab.OnCar is not null;
         // LMU shows it only now, or he has made the plan on the track.
         if (test is { Phase: TestPhase.Drive, Laps: 0, IsOtherSetup: false } && _phaseSince > _wentOutAt && Once(Told.Ready))
         {
             var (call, facts) = Run(test);
             SayNow(call, facts, 2, InThisRun);
         }
-        else if ((isOut || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", !test.IsUnchanged ? "another" : test.IsWayBack ? "new" : "old"), 2);
+        else if (((isOut && test.IsUnchanged) || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", !test.IsUnchanged ? "another" : test.IsWayBack ? "new" : "old"), 2);
+        // Of a new change it is what he really drives that is tested. An old setup has to be the very same.
+        else if (isOut && test is { IsUnchanged: false, IsWayBack: false, IsWhole: false, IsAgain: false } && Once(Told.Ready)) SayNow("test.part", Run(test).Facts, 2, InThisRun);
         else if (test.Lost > _lost)
         {
             _lost = test.Lost;
