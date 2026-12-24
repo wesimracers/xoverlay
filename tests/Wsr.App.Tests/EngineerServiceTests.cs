@@ -75,7 +75,7 @@ public sealed class EngineerServiceTests
         room.Until(() => room.Race.State is { Live: true, Me: >= 0 } && room.Race.Frames > 30, "the race runs");
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "position")));
         room.Until(() => room.Voice.Spoken.Any(text => text.Contains("P ", StringComparison.Ordinal) || text.Contains("lead", StringComparison.OrdinalIgnoreCase)), "his place");
-        room.Until(() => room.Screen.Card is { Speaker: "Engineer", Text.Length: > 0 }, "the same on the card");
+        room.Until(() => room.Screen.Card is { Speaker: "ENGINEER", Text.Length: > 0 }, "the same on the card");
         room.Until(() => !room.Service.IsBusy, "silence");
         // What it rests on.
         room.Service.Handle(new AppCommand(CommandKind.ProveIt));

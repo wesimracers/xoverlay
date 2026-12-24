@@ -9,7 +9,11 @@ namespace Wsr.Core.Overlays;
 /// <param name="Title">Full name for the settings screen.</param>
 /// <param name="Digits">Width measured in digits of the value font, so it fits every text size.</param>
 /// <param name="Only">The one game that has this data; the column takes no space in others. None = every game.</param>
-public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody);
+/// <param name="Not">The one game that does not have it.</param>
+public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody, Sim Not = Sim.None)
+{
+    public bool IsIn(Sim game) => game == Sim.None || (Not != game && (Only == Sim.None || Only == game));
+}
 
 /// <summary>Who may see it. The stream page leaves the rest out by itself, so no overlay has to remember it.</summary>
 public enum Audience : byte

@@ -9,7 +9,9 @@ namespace Wsr.Engineer.Talk;
 /// <summary>Everything that is said. Calls are clips, made early where that is possible; answers go over the line that has heard the question.</summary>
 public sealed partial class Radio
 {
-    private const string Engineer = "Engineer", Driver = "You", Moment = "radio.checking";
+    /// <summary>Headings on the card.</summary>
+    private const string Engineer = "ENGINEER", Driver = "YOU";
+    private const string Moment = "radio.checking";
     // In seconds.
     /// <summary>An answer waits at most so long for the end of a corner.</summary>
     private const double LongestHold = 3;

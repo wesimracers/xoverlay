@@ -22,8 +22,8 @@ public sealed class TalkRadioTests
         Assert.Equal([true, false], stage.Speaker.Clicks);
         Assert.Equal((Fuel, true), (stage.Radio.Last!.Text, stage.Radio.Last.Whole));
         Assert.Equal(["fuel.left_laps"], stage.Radio.Last.Facts.Select(fact => fact.Path));
-        Assert.Contains(stage.Cards, card => card is { Speaker: "You", Text: Hard });
-        Assert.Equal(("Fuel for 11.5 laps.", "Engineer", false, false), (stage.Radio.Card.Text, stage.Radio.Card.Speaker, stage.Radio.Card.Listening, stage.Radio.Card.Thinking));
+        Assert.Contains(stage.Cards, card => card is { Speaker: "YOU", Text: Hard });
+        Assert.Equal(("Fuel for 11.5 laps.", "ENGINEER", false, false), (stage.Radio.Card.Text, stage.Radio.Card.Speaker, stage.Radio.Card.Listening, stage.Radio.Card.Thinking));
         Assert.Equal((0, 1), (stage.Microphone.Open, stage.Voice.Open));
         Rest(stage, 15);
         Assert.Equal(0, stage.Voice.Open);
