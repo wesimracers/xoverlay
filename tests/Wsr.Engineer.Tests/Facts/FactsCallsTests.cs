@@ -147,7 +147,7 @@ public sealed class FactsCallsTests
         {
             foreach (var wording in cases[holds].Wordings.Where(wording => Enum.GetValues<Character>().Any(character => Phrases.IsFor(wording, language, character))))
                 foreach (var text in new[] { wording.Short, wording.Long }.Distinct().Where(text => SampleFacts.Paths(text).All(path => Phrases.Holds(path, sheet))))
-                    if (new SentenceCheck(language, sheet, isOurs: true).Check(Voices[language].Agree(text, sheet), brief: text == wording.Short) is { Ok: false } wrong) story.Wrong.Add($"{name}: {text} {wrong.Complaint} <- {sheet.ToJson()}");
+                    if (new SentenceCheck(language, sheet).Check(Voices[language].Agree(text, sheet), brief: text == wording.Short) is { Ok: false } wrong) story.Wrong.Add($"{name}: {text} {wrong.Complaint} <- {sheet.ToJson()}");
         }
     }
 
