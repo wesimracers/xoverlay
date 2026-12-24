@@ -14,22 +14,14 @@ public sealed class TimingFinishTests
     {
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(script);
-        var (said, next, seen, events) = (new List<(double At, RaceFinish Finish, Said Said)>(), 0.0, 0L, new List<RaceEvent>());
-        var frame = new Frame();
-        while (simulator.Time < 3000 && (!simulator.Finished(script.Player) || simulator.Time < next))
-        {
-            simulator.Step(0.5, frame);
-            race.Update(frame, simulator.Info);
-            while (race.Events.TryNext(ref seen, out var happened)) events.Add(happened);
-            if (simulator.Time < next || simulator.Finished(script.Player)) continue;
-            next = simulator.Time + 10;
-            var finish = race.Finish;
-            said.Add((simulator.Time, finish, new Said(0, finish.LapsTotal, finish.LapsTotalOther, finish.LapsTotalSafe, finish.Certainty)));
-        }
-        simulator.RunUntil(simulator.Time + 10, 0.5, frame, now =>
+        var (said, events, next, seen) = (new List<(double At, Said Said)>(), new List<RaceEvent>(), 0.0, 0L);
+        simulator.RunUntil(script.Formation + 1200, 0.5, new Frame(), now =>
         {
             race.Update(now, simulator.Info);
             while (race.Events.TryNext(ref seen, out var happened)) events.Add(happened);
+            if (simulator.Time < next || simulator.Finished(script.Player)) return;
+            next = simulator.Time + 10;
+            said.Add((simulator.Time, new Said(0, race.Finish.LapsTotal, race.Finish.LapsTotalOther, race.Finish.LapsTotalSafe, race.Finish.Certainty)));
         });
         var truth = simulator.LapsCompleted(script.Player);
         var end = simulator.LineCrossings(script.Player)[truth];
@@ -46,10 +38,7 @@ public sealed class TimingFinishTests
     private static readonly DemoClass Fast = DemoScript.Gtp with { Tank = 400 }, Slow = DemoScript.Gt3 with { Tank = 400 };
     private static readonly DemoTrack Small = new("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
 
-    /// <summary>
-    /// Two classes, a leader who is not the player: the number has to be right long before the end, and
-    /// where it is not, the second number is.
-    /// </summary>
+    /// <summary>Two classes, seen from three cars: the number has to be right long before the end, and where it is not, the second number is.</summary>
     [Theory]
     [InlineData(1, 0)]
     [InlineData(2, 3)]
@@ -252,6 +241,46 @@ public sealed class TimingFinishTests
             Assert.Equal(before, stage.Race.Finish.LapsTotal);
             Assert.Equal(0, stage.Race.Finish.Leader);
         }
+    }
+
+    [Fact]
+    public void A_player_who_is_not_there_has_no_total()
+    {
+        var stage = new LapsStage(3);
+        stage.Cars[0].Away = true;
+        stage.Run(8);
+        stage.Phase = SessionPhase.Racing;
+        stage.Run(200);
+        var finish = stage.Race.Finish;
+        Assert.Equal((-1, -1, -1, 1), (finish.LapsTotal, finish.LapsTotalOther, finish.LapsTotalSafe, finish.Leader));
+        Assert.True(float.IsNaN(finish.Certainty) && float.IsNaN(finish.LapsToGo));
+        // He starts from the pits, three minutes late.
+        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 0.05);
+        stage.Run(10);
+        Assert.InRange(finish.LapsTotal, 55, 57);
+        Assert.InRange(finish.Certainty, 0.1f, 1);
+        // A lost connection is no reason to forget it, but after some minutes he has left.
+        stage.Cars[0].Away = true;
+        stage.Run(170);
+        Assert.InRange(finish.LapsTotal, 52, 57);
+        stage.Run(20);
+        Assert.Equal((-1, 1), (finish.LapsTotal, finish.Leader));
+        stage.Cars[0].Away = false;
+        stage.Run(2);
+        Assert.InRange(finish.LapsTotal, 50, 55);
+    }
+
+    /// <summary>A car that begins in the pit lane has never been seen to turn in: its time in the lane is unknown.</summary>
+    [Fact]
+    public void A_start_from_the_pit_lane_has_a_total_too()
+    {
+        var stage = Timed(636);
+        stage.Info = stage.Info with { Version = 3, Drivers = [.. stage.Info.Drivers.Select(driver => driver! with { ReferenceLap = 57.7f })] };
+        (stage.Cars[0].Spot, stage.Cars[0].OnPitRoad, stage.Cars[0].Stands) = (TrackSpot.PitStall, true, true);
+        stage.Run(10);
+        Assert.InRange(stage.Race.Finish.LapsTotal, 9, 11);
+        Assert.InRange(stage.Race.Finish.Certainty, 0.1f, 1);
+        Assert.True(stage.Race.Finish.SecondsToGo > 500);
     }
 
     [Fact]

@@ -23,7 +23,7 @@ public sealed class CarPace
     public int CleanLaps { get; internal set; }
     /// <summary>Confirmed change of pace in seconds per lap against the level before; 0 when steady, and again after the next stop.</summary>
     public float Shift { get; internal set; }
-    /// <summary>The mean of one or two clean laps, when there are not more: a first guess.</summary>
+    /// <summary>The mean of one or two clean laps, or the second lap of a race, when there is nothing better: a first guess.</summary>
     internal float Early = float.NaN;
 
     internal void Clear()
@@ -68,12 +68,17 @@ public sealed class PaceBook : RaceModule
     public CarPace this[int car] => _cars[car];
 
     /// <summary>Median of <see cref="CarPace.Now"/> over a class, NaN when unknown.</summary>
-    public float ClassNow(int classId)
+    public float ClassNow(int classId) => MedianOfClass(classId, guess: false);
+
+    /// <summary>The same with the first guesses of the first laps.</summary>
+    internal float ClassGuess(int classId) => MedianOfClass(classId, guess: true);
+
+    private float MedianOfClass(int classId, bool guess)
     {
         Span<float> all = stackalloc float[Frame.MaxCars];
         var count = 0;
         for (var car = 0; car < _cars.Length; car++)
-            if (_cars[car].Now > 0 && Info.Driver(car)?.ClassId == classId) all[count++] = _cars[car].Now;
+            if ((guess ? float.MinNumber(_cars[car].Now, _cars[car].Early) : _cars[car].Now) is > 0 and var pace && Info.Driver(car)?.ClassId == classId) all[count++] = pace;
         return MedianOf(all[..count]);
     }
 
@@ -145,12 +150,17 @@ public sealed class PaceBook : RaceModule
     {
         Span<float> times = stackalloc float[Newest], free = stackalloc float[Newest], stint = stackalloc float[Newest], age = stackalloc float[Newest];
         var (count, freeCount, stintCount) = (0, 0, 0);
+        var second = float.NaN;
         var newest = default(LapRecord);
         for (var i = laps.Length - 1; i >= 0 && count < Newest; i--)
         {
             ref readonly var lap = ref laps[i];
             if (lap.Number < _watches[car].From) break;
-            if (!Counts(lap)) continue;
+            if (!Counts(lap))
+            {
+                if (lap.CountsForPace) second = lap.Time;
+                continue;
+            }
             if (count == 0) newest = lap;
             else if (TyreMark.KindOf(lap.Tyre) != TyreMark.KindOf(newest.Tyre)) break;
             times[count++] = lap.Time;
@@ -163,7 +173,7 @@ public sealed class PaceBook : RaceModule
         (pace.CleanLaps, pace.Shift) = (count, shift);
         if (count < Enough)
         {
-            if (count > 0) pace.Early = Mean(times[..count], 0, float.PositiveInfinity);
+            pace.Early = count == 0 ? second : Mean(times[..count], 0, float.PositiveInfinity);
             return;
         }
         Span<float> sorted = stackalloc float[Newest];
@@ -268,13 +278,13 @@ public sealed class PaceBook : RaceModule
         return count < 4 ? float.NaN : MedianOf(times[..count]);
     }
 
-    /// <summary>How much the others of the class are off their level in these minutes: a warmer track slows everybody. 0 with fewer than three.</summary>
+    /// <summary>How much the others of the class are off their level on this lap: a warmer track slows everybody. 0 with fewer than three.</summary>
     private float ClassDrift(int car, double at)
     {
         Span<float> all = stackalloc float[Frame.MaxCars];
         var (count, mine) = (0, Info.Driver(car)?.ClassId);
         for (var other = 0; other < _cars.Length; other++)
-            if (other != car && at - _watches[other].OffAt < 180 && !float.IsNaN(_watches[other].Off) && Info.Driver(other)?.ClassId == mine) all[count++] = _watches[other].Off;
+            if (other != car && at - _watches[other].OffAt < _cars[car].Typical * 2 && !float.IsNaN(_watches[other].Off) && Info.Driver(other)?.ClassId == mine) all[count++] = _watches[other].Off;
         return count < 3 ? 0 : MedianOf(all[..count]);
     }
 

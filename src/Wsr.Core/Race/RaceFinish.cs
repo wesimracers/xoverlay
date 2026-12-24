@@ -22,6 +22,8 @@ public sealed class RaceFinish : RaceModule
     private const double ShortStop = 0.43, StopNoise = 12;
     /// <summary>How much the pace of the rest of the race can differ from now on a wet track.</summary>
     private const float WetDoubt = 0.03f;
+    /// <summary>Seconds after which a player whose car is gone does not race any more as far as we know. When he comes back everything is known again.</summary>
+    private const double LongAway = 180;
     private readonly (double Distance, double At)[] _seen = new (double, double)[Frame.MaxCars];
     private readonly double[] _chances = new double[Counts];
     /// <summary>The chance of a smaller number than the first one looked at.</summary>
@@ -37,7 +39,7 @@ public sealed class RaceFinish : RaceModule
     public int LapsTotalOther { get; private set; }
     /// <summary>The largest number that is still reached with a chance of more than 3%. Fuel and energy are planned for this one: the extra lap costs a second, running dry costs the race.</summary>
     public int LapsTotalSafe { get; private set; }
-    /// <summary>Chance that <see cref="LapsTotal"/> is right, 0..1.</summary>
+    /// <summary>Chance that <see cref="LapsTotal"/> is right as long as nobody has an accident, 0..1.</summary>
     public float Certainty { get; private set; }
     /// <summary>Laps still to drive including the rest of this one, as a decimal number. NaN when unknown.</summary>
     public float LapsToGo { get; private set; }
@@ -54,7 +56,7 @@ public sealed class RaceFinish : RaceModule
     public override void Reset()
     {
         Array.Fill(_seen, (double.NaN, double.NaN));
-        (_next, _zero) = (0, double.NaN);
+        (_next, _zero, Leader, LeaderLapsToGo) = (0, double.NaN, -1, float.NaN);
         Finished = false;
         Know(-1);
     }
@@ -94,7 +96,7 @@ public sealed class RaceFinish : RaceModule
     private void Know(int total)
     {
         (LapsTotal, LapsTotalOther, LapsTotalSafe, Certainty) = (total, total, total, total < 0 ? float.NaN : 1);
-        (LapsToGo, SecondsToGo, Leader, LeaderLapsToGo, LastLap) = (float.NaN, float.NaN, -1, float.NaN, false);
+        (LapsToGo, SecondsToGo, LastLap) = (float.NaN, float.NaN, false);
     }
 
     /// <summary>
@@ -129,30 +131,33 @@ public sealed class RaceFinish : RaceModule
 
     private void Forecast(int me)
     {
+        var there = me >= 0 && Frame.SessionTime - _seen[me].At < LongAway;
+        if (!there) Know(-1);
         if (!double.IsNaN(Race.Session.WonAt))
         {
             LeaderLapsToGo = 0;
-            if (me >= 0 && !double.IsNaN(_seen[me].Distance)) AfterTheWinner(me);
+            if (there) AfterTheWinner(me);
             return;
         }
         var left = SecondsLeft();
         var limit = Frame.LapLimit > 0 ? Frame.LapLimit : int.MaxValue;
         if (double.IsNaN(left) && limit < int.MaxValue) left = double.PositiveInfinity;
-        var leader = double.IsNaN(left) ? -1 : LeaderAt(left, limit);
-        if (leader < 0)
+        Leader = double.IsNaN(left) ? -1 : LeaderAt(left, limit);
+        if (Leader < 0)
         {
+            LeaderLapsToGo = float.NaN;
             Know(-1);
             return;
         }
-        var first = PlanOf(leader);
-        (Leader, LeaderLapsToGo) = (leader, (float)(EndOf(first, left, limit, 0, out var end) - first.Distance));
-        if (me < 0 || PlanOf(me) is not { Pace: > 0 } mine) return;
+        var first = PlanOf(Leader);
+        LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out var end) - first.Distance);
+        if (!there || PlanOf(me) is not { Pace: > 0 } mine) return;
         var done = (int)Math.Floor(mine.Distance);
         // Numbers around the likely one, never one that is too small already.
-        var likely = leader == me ? first.Distance + LeaderLapsToGo : mine.Distance + LapsIn(mine, end, out _);
+        var likely = Leader == me ? first.Distance + LeaderLapsToGo : mine.Distance + LapsIn(mine, end, out _);
         var least = Math.Max(done, 0) + 1;
         var from = Math.Max(least, (int)Math.Floor(likely) - (Counts / 2));
-        Weigh(first, mine, leader == me, left, limit, from, least);
+        Weigh(first, mine, Leader == me, left, limit, from, least);
         Choose(from);
         LastLap = LapsTotal == done + 1 && done >= 0 && Certainty >= SureOfLastLap;
         CountDown(me, mine);
@@ -296,7 +301,7 @@ public sealed class RaceFinish : RaceModule
         var rival = Race.Strategy.PlanOf(car);
         var owed = car == Race.Me && OwnStops() is >= 0 and var own ? own : rival.Trust == Trust.Unknown ? float.NaN : rival.StopsOwed;
         var noise = Race.Pace[car].Noise > 0 ? Race.Pace[car].Noise : pace * 0.006;
-        return new Plan(distance, pace, doubt, noise, stint, Math.Max(0, stint - age), LossOf(classId), pits.Visiting ? pits.LaneSeconds : 0, owed);
+        return new Plan(distance, pace, doubt, noise, stint, Math.Max(0, stint - age), LossOf(classId), pits is { Visiting: true, LaneSeconds: > 0 } ? pits.LaneSeconds : 0, owed);
     }
 
     /// <summary>
@@ -310,7 +315,7 @@ public sealed class RaceFinish : RaceModule
         doubt = pace.Noise / Math.Sqrt(Math.Max(1, pace.CleanLaps));
         if (!(known > 0))
         {
-            known = pace.Early > 0 ? pace.Early : Race.Pace.ClassNow(classId);
+            known = pace.Early > 0 ? pace.Early : Race.Pace.ClassGuess(classId);
             if (!(known > 0) && !wet) known = Race.Pace.Learned(classId);
             doubt = known * 0.01;
         }

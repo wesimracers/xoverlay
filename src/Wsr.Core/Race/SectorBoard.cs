@@ -5,7 +5,7 @@ namespace Wsr.Core.Race;
 /// <summary>Sector times of every car. Times are per sector, never added up, whatever the game does.</summary>
 public sealed class SectorBoard(RaceState race) : RaceModule(race)
 {
-    public const int MaxSectors = 12;
+    public const int MaxSectors = 20;
     /// <summary>Sectors worth showing, and good laps of the player's class after which the choice is final: columns that change places while driving help nobody.</summary>
     private const int MostShown = 3, LapsToChoose = 10;
     /// <summary>Seconds: how far the sectors may be off the lap time, and how long a lap waits for its time.</summary>
