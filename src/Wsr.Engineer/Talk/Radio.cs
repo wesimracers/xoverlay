@@ -58,6 +58,12 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     /// <summary>Answers what needs no brain, <see cref="Director.Handle(Heard, RaceState)"/>. On the race thread.</summary>
     public Func<Heard, RaceState, bool> Direct { get; set; } = static (_, _) => false;
 
+    /// <summary>What the driver says next is a note for himself: nobody listens but the recorder.</summary>
+    public Func<bool> IsForHimself { get; set; } = static () => false;
+
+    /// <summary>The note he has spoken, with its sample rate.</summary>
+    public event Action<ReadOnlyMemory<byte>, int>? Noted;
+
     /// <summary>The talk button was only touched.</summary>
     public event Action? Tapped;
 

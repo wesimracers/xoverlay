@@ -9,7 +9,6 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
 {
-    private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource<ILiveVoiceSession> _open = new();
     private Task _last = Task.CompletedTask;
 
@@ -19,6 +18,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
     public Speech? Speech { get; private set; }
 
     public bool IsClosed { get; private set; }
+    private CancellationTokenSource Stop { get; } = new();
 
     /// <summary>The service will end it soon: the next talk gets a new one.</summary>
     public bool EndsSoon { get; set; }
@@ -38,9 +38,9 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
         ILiveVoiceSession? session = null;
         try
         {
-            session = await voice.ConnectAsync(request, _stop.Token);
+            session = await voice.ConnectAsync(request, Stop.Token);
             _open.TrySetResult(session);
-            await foreach (var news in session.EventsAsync(_stop.Token))
+            await foreach (var news in session.EventsAsync(Stop.Token))
             {
                 if (IsClosed) return null;
                 happened(news);
@@ -68,7 +68,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
         if (IsClosed) return;
         (IsClosed, Speech) = (true, null);
         _open.TrySetCanceled();
-        _stop.Cancel();
+        Stop.Cancel();
     }
 
     public void Do(Func<ILiveVoiceSession, ValueTask> command) => _last = DoAsync(_last, command);
@@ -80,7 +80,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
         if (Speech != speech) await Task.Yield();
         if (speech.IsOver || IsClosed) return;
         Speech = speech;
-        await session.SayAsync(text, question, _stop.Token);
+        await session.SayAsync(text, question, Stop.Token);
     });
 
     /// <summary>It has said everything.</summary>
@@ -89,7 +89,7 @@ internal sealed class Link(ILiveVoice voice, LiveVoiceRequest request)
     public void Hush(TimeSpan heard)
     {
         Speech = null;
-        Do(session => session.StopSpeakingAsync(heard, _stop.Token));
+        Do(session => session.StopSpeakingAsync(heard, Stop.Token));
     }
 
     private async Task DoAsync(Task before, Func<ILiveVoiceSession, ValueTask> command)

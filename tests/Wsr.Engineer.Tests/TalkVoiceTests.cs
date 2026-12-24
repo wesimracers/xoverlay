@@ -306,6 +306,62 @@ public sealed class TalkVoiceTests
     }
 
     [Fact]
+    public void An_answer_the_director_gives_after_the_corner_still_comes_in_the_live_voice()
+    {
+        var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);
+        stage.Direct = (_, _) => true;
+        stage.Ask("What's the gap ahead?").Until(() => stage.Handled.Count == 1, "the director has it").Run(2.5);
+        Assert.Equal(LineState.Silent, stage.Radio.State);
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
+        stage.UntilSilent();
+        Assert.Empty(stage.Windows.Made);
+        Assert.Single(stage.Speaker.Said);
+    }
+
+    [Fact]
+    public void What_he_says_to_himself_is_recorded_without_any_service()
+    {
+        var stage = new TalkStage(prepare: stage => stage.HasVoice = false);
+        (byte[] Pcm, int Rate) note = default;
+        stage.Radio.Noted += (pcm, rate) => note = (pcm.ToArray(), rate);
+        stage.Radio.IsForHimself = () => true;
+        stage.Ask("Brake earlier into turn one", held: 3).UntilSilent();
+        Assert.Equal(16_000, note.Rate);
+        Assert.InRange(note.Pcm.Length, 155 * 640, 161 * 640);
+        // Too long, or the button sticks: twenty seconds are kept.
+        stage.Ask("and so on and on", held: 25).UntilSilent();
+        Assert.InRange(note.Pcm.Length, 1000 * 640, 1015 * 640);
+        Assert.Equal((0, 0, 0), (stage.Voice.Sessions.Count, stage.Quick.Started, stage.Speaker.Said.Count));
+    }
+
+    [Fact]
+    public void His_own_voice_follows_the_sentence_and_both_are_one()
+    {
+        var stage = new TalkStage();
+        var note = new VoiceNote("", default, stage.SoundOf("Brake a little earlier into turn one."), StageSpeaker.Rate);
+        var call = new Call("note.play", stage.Facts, Line: new Line("note.play", 3, "From you, in March.", [], 2), Note: note);
+        stage.Radio.Say(call);
+        stage.UntilSilent();
+        Assert.Equal(["From you, in March.", "Brake a little earlier into turn one."], stage.Speaker.Said);
+        Assert.Equal(("From you, in March.", true), (stage.Radio.Last!.Text, stage.Radio.Last.Whole));
+
+        stage.Radio.Say(call);
+        stage.Until(() => stage.Speaker.Said.Count == 4, "his own voice").Run(0.7).Radio.Stop();
+        stage.Settle();
+        Assert.Equal(("From you, in March.", false), (stage.Radio.Last!.Text, stage.Radio.Last.Whole));
+        Assert.False(stage.Speaker.IsPlaying);
+    }
+
+    [Fact]
+    public void How_long_a_sentence_takes_is_told_without_the_wait_before_it()
+    {
+        var stage = new TalkStage();
+        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Line: new Line("gap.ahead", 3, "One two three four five.", [], 2)));
+        stage.UntilSilent();
+        Assert.Equal(1.5f, stage.Radio.Last!.Seconds, 0.05f);
+    }
+
+    [Fact]
     public void The_settings_page_lets_him_say_hello_in_the_chosen_voice_however_long_that_takes()
     {
         var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);

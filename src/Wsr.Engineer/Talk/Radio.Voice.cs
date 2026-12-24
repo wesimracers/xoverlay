@@ -69,7 +69,8 @@ public sealed partial class Radio
         {
             var urgency = call.Line?.Urgency ?? Phrases.Find(call.Name).Urgency;
             // What the director says while a question is being worked on is the answer to it, or reads back what a brain has noted.
-            var question = _question is { Id.Length: > 0 } ? _question : null;
+            var question = _question is { Id.Length: > 0 } ? _question : urgency == 1 && _promised is { } promised && Now < promised.Until ? promised.Question : null;
+            if (urgency == 1) _promised = null;
             if (urgency == 1 && question?.Speech is { Sentences.Count: > 0 } answer) await answer.Over;
             if (_press is { } press)
             {
@@ -102,7 +103,10 @@ public sealed partial class Radio
             if (double.IsNaN(patience)) patience = urgency switch { 0 => 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
             // An answer to what he has just asked, in the voice he is talking with. A clip of that one would come too late.
             if (urgency == 1 && ready is null && question is { Line: { IsClosed: false } open } && !open.Voice.Traits.SpeaksExactly) speech.Line = open;
+            if (call.Note is not null) speech.Owed++;
             Give(speech, line.Text, ready, patience);
+            // The driver's own voice belongs to it, and the button ends both.
+            if (call.Note is { } note) speech.Making = DeliverAsync(speech, speech.Making, Task.FromResult<Clip?>(new Clip("", note.Pcm.ToArray(), note.SampleRate, Spare: false)), "");
             await speech.Over;
         }
         finally
@@ -180,7 +184,7 @@ public sealed partial class Radio
             if (!clip.Spare) _toldOfSpare = false;
             else if (!_setup.WindowsSpeaks && _clips.Fault is not null && !_toldOfSpare && speech.Complete && speech.Owed == 1)
             {
-                _toldOfSpare = true;
+                (_toldOfSpare, speech.HasIntroduced) = (true, true);
                 Give(speech, _phrases.Say("radio.backup-voice", NoFacts)!.Text);
             }
         }
@@ -284,7 +288,12 @@ public sealed partial class Radio
         if (speech.Line?.Speech == speech) speech.Line.Release();
         speech.End();
         if (_onAir == speech) _onAir = null;
-        _last = new Spoken(heard, speech.Call, isWhole, _race.Clock) { Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [] };
+        _last = new Spoken(heard, speech.Call, isWhole, _race.Clock)
+        {
+            Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],
+            // With other words around it the time says nothing about the sentence.
+            Seconds = _setup.Speaks && heard.Length > 0 && speech is { IsCorrected: false, HasIntroduced: false, Call.Note: null } ? speech.SecondsUntil(end) : float.NaN,
+        };
         _story.Said(heard, speech.IsKnown);
         // The voice shall not say again what the driver has heard from somebody else.
         if (speech.Line is null && heard.Length > 0 && _link is { IsClosed: false } open) open.Do(session => session.AddSaidAsync(heard, default));

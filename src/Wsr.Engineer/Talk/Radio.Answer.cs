@@ -15,10 +15,15 @@ public sealed partial class Radio
     private const double QuickAnswer = 12, LongAnswer = 45, LongAnswerStanding = 90;
     private const double RaceAnswers = 2;
 
-    private volatile Noted? _noted;
+    /// <summary>How long the director may wait for a quiet moment before he answers.</summary>
+    private const double PromiseHolds = 4;
+
+    /// <summary>The director has taken this question and answers in a moment, over the same line.</summary>
+    private (Question Question, double Until)? _promised;
+    private volatile TakenDown? _forecast;
 
     /// <summary>What stood there before the driver read a forecast aloud, and until when he can take his own back.</summary>
-    private sealed record Noted(IReadOnlyList<RainPoint> Before, double Until);
+    private sealed record TakenDown(IReadOnlyList<RainPoint> Before, double Until);
 
     private async Task AnswerAsync(Question question)
     {
@@ -26,7 +31,7 @@ public sealed partial class Radio
         Settle();
         try
         {
-            if (Hearing.Understand(question.Text, _language) is { Kind: not HeardKind.Unsure } heard && await DirectAsync(heard, question.Stop.Token)) _story.Asked(question.Text);
+            if (Hearing.Understand(question.Text, _language) is { Kind: not HeardKind.Unsure } heard && await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }
@@ -110,22 +115,22 @@ public sealed partial class Radio
     private async Task NearestAsync(Question question, string missing, bool isApologised = false)
     {
         if (_question != question) return;
-        if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic), question.Stop.Token)) return;
+        if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic), question)) return;
         if (!isApologised) await FixedAsync("radio.unknown", missing);
     }
 
     /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there.</summary>
-    private async Task<bool> DirectAsync(Heard heard, CancellationToken stop)
+    private async Task<bool> DirectAsync(Heard heard, Question question)
     {
-        using var patience = new Patience(RaceAnswers, _clock, stop);
+        using var patience = new Patience(RaceAnswers, _clock, question.Stop.Token);
         try
         {
+            _promised = (question, Now + PromiseHolds);
             var isTaken = await _race.AskAsync(race => Direct(heard, race), patience.Token);
-            // What was handed in there for this question is on its way to us, and goes first.
-            await Task.Yield();
+            if (!isTaken) _promised = null;
             return isTaken;
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
             return false;
         }
@@ -136,7 +141,7 @@ public sealed partial class Radio
     /// <summary>Says what was noted. One press of "no" takes it back. On the race thread.</summary>
     private void ReadBack(RaceState race, IReadOnlyList<RainPoint> before)
     {
-        _noted = new Noted(before, Now + 15);
+        _forecast = new TakenDown(before, Now + 15);
         var facts = new FactSheet(_setup.Rules.Units, sendNames: false).Block("weather");
         if (race.Weather.Forecast.FirstOrDefault(point => point.Chance >= 0.2f) is { Chance: > 0 } rain)
             facts.Add("rain_in", (float)Math.Max(60, rain.From - race.Frame.SessionTime), FactKind.Minutes).Add("rain_chance", rain.Chance, FactKind.Share);
@@ -147,9 +152,9 @@ public sealed partial class Radio
     /// <summary>"No" right after a forecast was read back. False when there is nothing of that kind. On the race thread.</summary>
     public bool TakeBack(RaceState race)
     {
-        if (_noted is not { } noted || Now > noted.Until) return false;
-        _noted = null;
-        race.Weather.Take(noted.Before);
+        if (_forecast is not { } taken || Now > taken.Until) return false;
+        _forecast = null;
+        race.Weather.Take(taken.Before);
         Post(() => Go(() => FixedAsync("radio.copy")));
         return true;
     }

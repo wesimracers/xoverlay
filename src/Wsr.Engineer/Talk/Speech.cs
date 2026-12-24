@@ -14,9 +14,8 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     private readonly List<(string Words, TimeSpan From)> _parts = [];
     private readonly Queue<(string Words, byte[] Sound, int Rate)> _early = new();
     private readonly StringBuilder _said = new();
-    private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _begun = new(), _over = new();
-    private TimeSpan _end;
+    private TimeSpan _start, _end;
 
     /// <summary>Null for an answer out of a conversation.</summary>
     public Call? Call => call;
@@ -48,6 +47,9 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     /// <summary>The voice had said something wrong, and that is being put right.</summary>
     public bool IsCorrected { get; set; }
 
+    /// <summary>He has added that this is another voice.</summary>
+    public bool HasIntroduced { get; set; }
+
     /// <summary>No voice could say a part of it.</summary>
     public bool IsLost { get; set; }
 
@@ -60,7 +62,8 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
     public Task Over => _over.Task;
 
     /// <summary>Ends whatever is still being made for it.</summary>
-    public CancellationToken Stop => _stop.Token;
+    public CancellationToken Stop => Stopping.Token;
+    private CancellationTokenSource Stopping { get; } = new();
 
     /// <summary>The clip that is delivered last: the next one waits for it.</summary>
     public Task Making { get; set; } = Task.CompletedTask;
@@ -72,7 +75,7 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
 
     public void Begin()
     {
-        (Begun, _end) = (true, speaker.Heard);
+        (Begun, _start) = (true, _end = speaker.Heard);
         while (_early.TryDequeue(out var part))
             if (part.Words.Length > 0) Words(part.Words);
             else Sound(part.Sound, part.Rate);
@@ -94,6 +97,9 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         else _early.Enqueue(("", pcm.ToArray(), rate));
     }
 
+    /// <summary>Seconds of sound that were heard when it ended here.</summary>
+    public float SecondsUntil(TimeSpan heard) => (float)(heard - _start).TotalSeconds;
+
     /// <summary>The words that were heard when the sound ended here.</summary>
     public string HeardUntil(TimeSpan heard)
     {
@@ -113,7 +119,7 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
         _early.Clear();
         _begun.TrySetResult();
         _over.TrySetResult();
-        _stop.Cancel();
+        Stopping.Cancel();
     }
 
     // What the voice on the line was given, and what it says it has said. A live one is not bound to our words, so somebody has to look.

@@ -16,7 +16,7 @@ public sealed partial class Radio
     private const double LongestPress = 60;
     /// <summary>A little longer than the services are patient themselves.</summary>
     private const double LongestWaitForWords = 16;
-    private const int MostNames = 40;
+    private const int MostNames = 40, NoteRate = 16_000;
 
     private Press? _press;
     private Question? _question;
@@ -29,8 +29,9 @@ public sealed partial class Radio
 
         public double Since => since;
         public IDisposable? Recording { get; set; }
-        /// <summary>What was said before there was a line.</summary>
+        /// <summary>What was said before there was a line, or into his own note.</summary>
         public List<byte[]> Early { get; } = [];
+        public bool IsNote { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
         public bool IsUp { get; set; }
@@ -62,11 +63,12 @@ public sealed partial class Radio
         }
         Interrupt();
         GiveUp();
-        var press = _press = new Press(Now);
+        _promised = null;
+        var press = _press = new Press(Now) { IsNote = IsForHimself() };
         Settle();
-        if (_setup.Line is { } voice)
+        if (press.IsNote || _setup.Line is not null)
         {
-            press.Recording = _microphone.Record(_setup.Settings.Microphone, voice.Traits.SampleRateIn, sound =>
+            press.Recording = _microphone.Record(_setup.Settings.Microphone, press.IsNote ? NoteRate : _setup.Line!.Traits.SampleRateIn, sound =>
             {
                 var copy = sound.ToArray();
                 Post(() => Heard(press, copy));
@@ -82,6 +84,12 @@ public sealed partial class Radio
 
     private async Task ListenAsync(Press press)
     {
+        if (press.IsNote)
+        {
+            await Wait(VoiceNotes.LongestSeconds);
+            if (_press == press && !press.IsUp) LetGo(press);
+            return;
+        }
         var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
         await Wait(Touch);
         // Until now it could have been a touch only. A line is not opened for that.
@@ -128,6 +136,11 @@ public sealed partial class Radio
             if (_press != press || press.Moves != moves) return;
             if (press.Line is { } line) line.Do(session => session.EndListenAsync(answer: true, default));
             End(press);
+            if (press.IsNote)
+            {
+                Noted?.Invoke(press.Early.SelectMany(sound => sound).ToArray(), NoteRate);
+                return;
+            }
             if (press.Line is null)
             {
                 await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
