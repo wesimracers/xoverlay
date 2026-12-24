@@ -7,22 +7,45 @@ public enum ButtonLook : byte { Normal, Primary, Danger, Quiet }
 
 public sealed partial class Ui
 {
-    private const int RowControl = 260;
+    private const int RowControl = 300;
+
+    /// <summary>For the search: how Americans write it.</summary>
+    private static readonly (string Theirs, string Ours)[] Spellings = [("color", "colour"), ("tire", "tyre"), ("licens", "licenc"), ("liter", "litre")];
+
+    /// <summary>For the search: beginnings of words that people know from other programs.</summary>
+    private static readonly (string Theirs, string Ours)[] OtherNames =
+    [
+        ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
+        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+    ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
-    public bool Matches(string title, string help = "")
+    /// <param name="also">Seen elsewhere, for example the choices of a list.</param>
+    public bool Matches(string title, string help = "", string also = "")
     {
         if (Filter.Length == 0) return true;
-        foreach (var word in Filter.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            if (!title.Contains(word, StringComparison.OrdinalIgnoreCase) && !help.Contains(word, StringComparison.OrdinalIgnoreCase) && !_cardTitle.Contains(word, StringComparison.OrdinalIgnoreCase)) return false;
+        var text = $"{title} {help} {_cardTitle} {also}".Replace("-", "", StringComparison.Ordinal);
+        foreach (var word in Filter.Replace("-", "", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var found = Says(word);
+            foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
+            // Already while it is being typed.
+            foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
+            if (!found) return false;
+        }
         return true;
+
+        bool Says(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
     }
 
+    private string Titles<T>(IReadOnlyList<(T Value, string Title)> choices) => Filter.Length == 0 ? "" : string.Join(' ', choices.Select(choice => choice.Title));
+
     /// <summary>A row with a name and one line of help on the left and room for a control on the right.</summary>
-    public bool Row(string title, string help, int controlWidth, out Box control)
+    /// <param name="also">See <see cref="Matches"/>.</param>
+    public bool Row(string title, string help, int controlWidth, out Box control, string also = "")
     {
         control = default;
-        if (!Matches(title, help)) return false;
+        if (!Matches(title, help, also)) return false;
         var wide = Math.Min(Px(controlWidth), Width / 2);
         var textWidth = Width - wide - Px(16);
         var lines = help.Length == 0 ? 0 : CountLines(help, Small, textWidth);
@@ -32,6 +55,7 @@ public sealed partial class Ui
         List.Text(titleBox, title, Body, UiTheme.Strong);
         if (lines > 0) Lines(new Box(row.X, titleBox.Bottom + Px(1), textWidth, lines * Px(17)), help, Small, UiTheme.Soft, Px(17));
         control = new Box(row.Right - wide, row.Y, wide, row.Height);
+        if (Nodes is not null) Describe(new UiNode(HashCode.Combine(_scope, title, "row"), 0, UiRole.Text, title, row) { Help = help });
         return true;
     }
 
@@ -41,6 +65,7 @@ public sealed partial class Ui
         var row = new Box(place.Right - Width, place.Y, Width, place.Height);
         var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = enabled ? Interact(Id(title), row) : default;
+        Describe(Id(title), UiRole.Switch, title, row, on: value, enabled: enabled);
         if (touch.Hover) Cursor = UiCursor.Hand;
         DrawSwitch(box, value, touch.Hover, enabled);
         if (touch.Focused) FocusRing(box, Px(11));
@@ -68,6 +93,7 @@ public sealed partial class Ui
     {
         var place = new Box(box.X, box.Y + ((box.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = Interact(Id(name), place.Inset(-Px(4)));
+        Describe(Id(name), UiRole.Switch, name, place, on: value);
         if (touch.Hover) Cursor = UiCursor.Hand;
         DrawSwitch(place, value, touch.Hover);
         if (touch.Focused) FocusRing(place, Px(11));
@@ -83,10 +109,12 @@ public sealed partial class Ui
         var numberWidth = Px(64);
         var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), place.Width - numberWidth - Px(12), Px(4));
         var touch = Interact(id, new Box(track.X - Px(8), place.Y, track.Width + Px(16), place.Height));
+        if (touch.Focused) _keysOf = id;
         var next = value;
         var keys = !touch.Focused || _event.Kind != UiEventKind.Key ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
         if (touch.Held && track.Width > 0) next = min + ((_mouseX - track.X) / (float)track.Width * (max - min));
-        if (touch.Held || keys != 0) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
+        if (Asked(id, UiActionKind.Set)) next = _asked.Number;
+        if (touch.Held || keys != 0 || next != value) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
         var share = max > min ? Math.Clamp((next - min) / (max - min), 0, 1) : 0;
         var knob = Px(16);
         var at = track.X + (int)(share * track.Width);
@@ -99,6 +127,7 @@ public sealed partial class Ui
         var decimals = step >= 1 ? 0 : step >= 0.1f ? 1 : 2;
         var text = next.ToString("F" + decimals) + (unit.Length > 0 ? " " + unit : "");
         List.Text(new Box(place.Right - numberWidth, place.Y, numberWidth, place.Height), text, Body, UiTheme.Text, TextAlign.Right);
+        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.Slider, title, place) { Value = text, Number = (next, min, max, step), Focusable = true });
         if (next == value) return false;
         value = next;
         (SameStep, _dragReported) = (touch.Held && _dragReported, touch.Held);
@@ -116,7 +145,7 @@ public sealed partial class Ui
     /// <summary>A drop-down list.</summary>
     public bool Choice<T>(string title, ref T value, IReadOnlyList<(T Value, string Title)> choices, string help = "")
     {
-        if (!Row(title, help, RowControl, out var place)) return false;
+        if (!Row(title, help, RowControl, out var place, Titles(choices))) return false;
         var box = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         return ChoiceAt(box, title, ref value, choices);
     }
@@ -128,6 +157,7 @@ public sealed partial class Ui
         for (var i = 0; i < choices.Count; i++)
             if (EqualityComparer<T>.Default.Equals(choices[i].Value, value)) current = i;
         var touch = Interact(id, box);
+        Describe(id, UiRole.Choice, name, box, current >= 0 ? choices[current].Title : "", on: _popup == id);
         DrawInput(box, touch);
         if (touch.Hover) Cursor = UiCursor.Hand;
         List.Text(new Box(box.X + Px(10), box.Y, box.Width - Px(36), box.Height), current >= 0 ? choices[current].Title : "Choose", Body, current >= 0 ? UiTheme.Strong : UiTheme.Soft);
@@ -182,6 +212,7 @@ public sealed partial class Ui
         {
             var line = Take(row);
             var touch = Interact(HashCode.Combine(id, i), line, focusable: false);
+            Describe(HashCode.Combine(id, i), UiRole.Entry, titles[i], line, on: i == current, focusable: false, parent: id);
             if (touch.Hover || i == _popupRow) List.Fill(line, UiTheme.Pressed, Px(4));
             if (i == _popupRow && _event.Kind == UiEventKind.Key) _reveal = line;
             if (i == current) List.Shape(new Box(line.X + Px(6), line.Y + Px(9), Px(14), Px(14)), Shapes.Check, UiTheme.Accent);
@@ -195,17 +226,19 @@ public sealed partial class Ui
     /// <summary>Two to four choices side by side, all visible.</summary>
     public bool Segments<T>(string title, ref T value, IReadOnlyList<(T Value, string Title)> choices, string help = "")
     {
-        if (!Row(title, help, Math.Max(RowControl, choices.Count * 104), out var place)) return false;
+        if (!Row(title, help, Math.Max(RowControl, choices.Count * 100), out var place, Titles(choices))) return false;
         var box = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         List.Fill(box, UiTheme.Input, Px(6));
         List.Stroke(box, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
         var changed = false;
+        using var stop = OneStop(title, follows: true);
         for (var i = 0; i < choices.Count; i++)
         {
             var left = box.X + (box.Width * i / choices.Count);
             var part = new Box(left, box.Y, box.X + (box.Width * (i + 1) / choices.Count) - left, box.Height).Inset(Px(3));
             var on = EqualityComparer<T>.Default.Equals(choices[i].Value, value);
-            var touch = Interact(HashCode.Combine(Id(title), i), part);
+            var touch = Interact(HashCode.Combine(Id(title), i), part, chosen: on);
+            Describe(HashCode.Combine(Id(title), i), UiRole.Radio, choices[i].Title, part, on: on);
             if (on) List.Fill(part, UiTheme.Accent, Px(4));
             else if (touch.Hover) List.Fill(part, UiTheme.Hover, Px(4));
             if (touch.Hover) Cursor = UiCursor.Hand;
@@ -225,7 +258,7 @@ public sealed partial class Ui
         return ButtonAt(new Box(line.X, line.Y + Px(3), ButtonWidth(text, icon), Px(34)), text, look, icon, enabled);
     }
 
-    /// <summary>Several buttons in one line; returns the number of the one that was pressed, or -1.</summary>
+    /// <summary>Several buttons side by side, in a second line where there is no room; returns the number of the one that was pressed, or -1.</summary>
     public int Buttons(params ReadOnlySpan<(string Text, ButtonLook Look)> buttons)
     {
         if (Filter.Length > 0) return -1;
@@ -235,6 +268,7 @@ public sealed partial class Ui
         for (var i = 0; i < buttons.Length; i++)
         {
             var width = ButtonWidth(buttons[i].Text, -1);
+            if (x > line.X && x + width > line.Right) (line, x) = (Take(Px(40)), line.X);
             if (ButtonAt(new Box(x, line.Y + Px(3), width, Px(34)), buttons[i].Text, buttons[i].Look)) pressed = i;
             x += width + Px(8);
         }
@@ -246,6 +280,7 @@ public sealed partial class Ui
     public bool ButtonAt(Box box, string text, ButtonLook look = ButtonLook.Normal, int icon = -1, bool enabled = true)
     {
         var touch = enabled ? Interact(Id(text), box) : default;
+        Describe(Id(text), UiRole.Button, text, box, enabled: enabled);
         if (touch.Hover) Cursor = UiCursor.Hand;
         var ink = look switch { ButtonLook.Primary => UiTheme.OnAccent, ButtonLook.Danger => Rgba.White, _ => UiTheme.Strong };
         var fill = look switch
@@ -269,6 +304,7 @@ public sealed partial class Ui
             inner = new Box(x + size + Px(6), box.Y, textWidth + 2, box.Height);
         }
         List.Text(inner, text, BodyBold, ink, icon >= 0 ? TextAlign.Left : TextAlign.Center);
+        Again |= touch.Clicked;
         return touch.Clicked;
     }
 
@@ -276,6 +312,7 @@ public sealed partial class Ui
     public bool IconAt(Box box, string name, int icon, Rgba? color = null, bool enabled = true)
     {
         var touch = enabled ? Interact(Id(name), box) : default;
+        Describe(Id(name), UiRole.Button, name, box, enabled: enabled);
         if (touch.Hover)
         {
             Cursor = UiCursor.Hand;
@@ -283,19 +320,23 @@ public sealed partial class Ui
         }
         if (touch.Focused) FocusRing(box, Px(4));
         List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, enabled ? color ?? UiTheme.Text : UiTheme.Off);
+        Again |= touch.Clicked;
         return touch.Clicked;
     }
 
     public void DrawInput(Box box, in Touch touch, bool wrong = false)
     {
-        List.Fill(box, touch.Hover ? UiTheme.Hover : UiTheme.Input, Px(6));
+        // While somebody types, a Windows field in the plain colour lies on top.
+        List.Fill(box, touch.Hover && !touch.Focused ? UiTheme.Hover : UiTheme.Input, Px(6));
         List.Stroke(box, wrong ? UiTheme.Bad : touch.Focused ? UiTheme.Accent : UiTheme.InputBorder, Math.Max(1, Px(touch.Focused ? 2 : 1)), Px(6));
     }
 
     /// <summary>A name with a value that cannot be changed here.</summary>
     public void Value(string title, string value, Rgba? color = null, string help = "")
     {
-        if (Row(title, help, RowControl, out var place)) List.Text(place, value, Body, color ?? UiTheme.Text, TextAlign.Right);
+        if (!Row(title, help, (int)MathF.Ceiling((Body.Measure(value) + 1) / Scale), out var place)) return;
+        List.Text(place, value, Body, color ?? UiTheme.Text, TextAlign.Right);
+        DescribeText(title, place, value);
     }
 
     /// <summary>A share of something, for example memory of its limit.</summary>
@@ -307,6 +348,7 @@ public sealed partial class Ui
         List.Fill(bar, UiTheme.Border, Px(3));
         List.Fill(new Box(bar.X, bar.Y, (int)(bar.Width * Math.Clamp(share, 0, 1)), bar.Height), color, Px(3));
         List.Text(new Box(place.Right - textWidth, place.Y, textWidth, place.Height), text, Body, UiTheme.Text, TextAlign.Right);
+        if (Nodes is not null) Describe(new UiNode(Id(title), 0, UiRole.Meter, title, place) { Value = text, Number = (share * 100, 0, 100, 1) });
     }
 
     /// <summary>A short state in colour with a dot, right-aligned in the box. Returns its width.</summary>
@@ -317,6 +359,7 @@ public sealed partial class Ui
         List.Fill(pill, color.WithAlpha(0.16f), Px(12));
         List.Fill(new Box(pill.X + Px(9), pill.Y + Px(9), Px(6), Px(6)), color, Px(3));
         List.Text(new Box(pill.X + Px(20), pill.Y, pill.Width - Px(26), pill.Height), text, Small, color.Mix(Rgba.White, 0.25f));
+        DescribeText(text, pill);
         return width;
     }
 
@@ -330,6 +373,7 @@ public sealed partial class Ui
         List.Fill(new Box(box.X, box.Y, Px(3), box.Height), color, Px(1.5f));
         List.Shape(new Box(box.X + Px(14), box.Y + Px(11), Px(20), Px(20)), icon, color);
         Lines(new Box(box.X + Px(44), box.Y + Px(10), box.Width - Px(52), lines * Px(21)), text, Body, UiTheme.Strong, Px(21));
+        DescribeText(text, box);
         Space(8);
     }
 
