@@ -25,10 +25,18 @@ internal sealed class OrderNotice() : Notice("orders")
         var due = race.Orders.Due;
         for (var i = 0; i < due.Count; i++) _due.Enqueue(due[i]);
         if (Waits is not null || !_due.TryDequeue(out var order)) return;
-        var car = order.Side switch { Side.Ahead => Neighbour(race, -1), Side.Behind => Neighbour(race, 1), Side.Leader => race.Standings.Mine is { Rows: [var leader, ..] } ? leader.Car : -1, _ => -1 };
+        var (ahead, behind) = (Neighbour(race, -1), Neighbour(race, 1));
+        var car = order.Side switch { Side.Ahead => ahead, Side.Behind => behind, Side.Leader => race.Standings.Mine is { Rows: [var leader, ..] } ? leader.Car : -1, _ => -1 };
+        var about = new CallSubject(car, Event: new RaceEvent { Number = race.Events.LastNumber });
+        if (order.When == OrderWhen.RivalPits)
+        {
+            // "When he pits": whoever of the two came in first.
+            if (order.Side == Side.Unsaid) car = ahead >= 0 && race.Pits[ahead].InLane ? ahead : behind;
+            if (car >= 0) about = Pitted(race, car, about.Event);
+        }
         // Drinking and a turn have their moment, a gap or the fuel has some time.
         var lasts = order.When is OrderWhen.CanDrink or OrderWhen.AtTurn ? 4 : 45;
-        Want(race, CallFor(order), lasts, new CallSubject(car, Event: new RaceEvent { Number = race.Events.LastNumber }, Order: order), orElse: "order.due", urgency: 1);
+        Want(race, CallFor(order), lasts, about with { Order = order }, orElse: "order.due", urgency: 1);
     }
 
     private static string CallFor(Order order) => order.When switch

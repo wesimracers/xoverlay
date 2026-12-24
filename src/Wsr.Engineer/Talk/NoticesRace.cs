@@ -126,7 +126,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         if (car < 0 || _told >= PerStint || race.Pits[race.Me].InLane || !race.SameClass(car, race.Me) || !IsRival(race, car)) return;
         switch (happened.Kind)
         {
-            case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, new(car, Event: happened)); break;
+            case RaceEventKind.PitEntered when GapTo(race, car) < Matters: Want(race, "rival.pits", 30, Pitted(race, car, happened)); break;
             case RaceEventKind.PitExited when happened.Before >= 2 && GapTo(race, car) < Beside: Want(race, "rival.back", 25, new(car, Event: happened)); break;
             case RaceEventKind.Retired: Want(race, "rival.retired", 120, new(car, Event: happened)); break;
         }

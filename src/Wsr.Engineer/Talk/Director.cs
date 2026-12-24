@@ -343,6 +343,7 @@ public sealed partial class Director
         var sheet = name switch
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
+            "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
             // What the game has taken, not what would be right by now.
             "pit.set" when _pits.Proposal is { } set => set.Facts,
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
@@ -353,6 +354,13 @@ public sealed partial class Director
     }
 
     private static readonly FactSheet NoFacts = new(default, sendNames: false);
+
+    /// <summary>Who has come in, see <see cref="Notice.Pitted"/>.</summary>
+    private static FactSheet Pitted(in RaceEvent happened)
+    {
+        var sheet = new FactSheet(default, sendNames: false).Block((Side)happened.Value switch { Side.Ahead => "ahead", Side.Behind => "behind", _ => "leader" }).Word("pits", "lane");
+        return happened.Before > 0 ? sheet.Add("stint", happened.Before, FactKind.Laps) : sheet;
+    }
 
     /// <summary>The numbers of the sentence are still what the driver would call the same.</summary>
     private static bool StillRight(Line line, FactSheet now)

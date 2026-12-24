@@ -345,10 +345,10 @@ es    any  Deja pasar a los más rápidos {cheap.where}. | Deja pasar a los más
 
 [grip.low] 2
 ? grip.from_where grip.to_where
-en    any  Low grip from {grip.from_where} to {grip.to_where}.
-pt-BR any  Pouca aderência da {grip.from_where} até a {grip.to_where}.
-pt-PT any  Pouca aderência da {grip.from_where} até à {grip.to_where}.
-es    any  Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
+en    any  Low grip from {grip.from_where}. | Low grip from {grip.from_where} to {grip.to_where}.
+pt-BR any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até a {grip.to_where}.
+pt-PT any  Pouca aderência a partir da {grip.from_where}. | Pouca aderência da {grip.from_where} até à {grip.to_where}.
+es    any  Poco agarre desde la {grip.from_where}. | Poco agarre desde la {grip.from_where} hasta la {grip.to_where}.
 ? grip.where
 en    any  Low grip {grip.where}.
 pt    any  Pouca aderência {grip.where}.

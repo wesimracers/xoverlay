@@ -162,6 +162,13 @@ internal abstract class Notice(string kind)
         return -1;
     }
 
+    /// <summary>
+    /// A rival comes in. While he is in the lane others change places around him, so what counts is who he was for the driver at this moment:
+    /// in Value (a <see cref="Side"/>), and in Before the laps of his stint.
+    /// </summary>
+    protected static CallSubject Pitted(RaceState race, int car, in RaceEvent happened) =>
+        new(car, Event: happened with { Value = (float)(car == Neighbour(race, -1) ? Side.Ahead : car == Neighbour(race, 1) ? Side.Behind : Side.Leader), Before = race.Pits[car].StintLaps });
+
     /// <summary>Seconds between the driver and a car of his class in the race, NaN when they are on different laps or nobody knows.</summary>
     protected static float GapTo(RaceState race, int car)
     {
