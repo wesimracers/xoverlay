@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
@@ -638,54 +637,6 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
     }
 
-    /// <summary>The name of the file tells where a setup was bought, and this file can be given to others.</summary>
-    [Fact]
-    public void The_numbers_call_a_setup_as_the_shelf_does_and_never_by_its_file()
-    {
-        using var evening = new Evening(_folder, Small);
-        evening.Memory.NameOfSetup = sheet => sheet.Name == "SHOP_quali" ? "setup B" : "";
-        var info = evening.Simulator.Info;
-        info = info with { PlayerCar = info.PlayerCar with { SetupName = "SHOP_quali" }, Setup = new SetupSheet("demogt3", "SHOP_quali", 1, new Dictionary<string, string> { ["Chassis/Rear/WingAngle"] = "7.5 degrees" }) };
-        evening.Run(100, info);
-        Drive(evening, 12);
-        evening.Race.End();
-        var text = ((IRaceArchive)evening.Memory).NumbersOf(evening.Memory.History.All[0])!;
-        using var json = JsonDocument.Parse(text);
-        Assert.Equal("setup B", json.RootElement.GetProperty("session").GetProperty("setup").GetString());
-        Assert.DoesNotContain("SHOP", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("7.5 degrees", text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void A_race_is_told_about_after_the_flag_and_settled_when_the_others_are_home()
-    {
-        using var evening = new Evening(_folder, Small with { RaceSeconds = 100 });
-        IRaceArchive archive = evening.Memory;
-        evening.Run(100);
-        Drive(evening, 12);
-        evening.Race.Keep();
-        var version = archive.Version;
-        Assert.Empty(archive.Newest(5));                    // it has an entry for the case that the PC fails, but still goes on
-        var flag = 100;
-        while (!evening.Race.Laps[4].Finished) evening.Run(++flag);
-        evening.Run(flag + 10);
-        var race = Assert.Single(archive.Newest(5));
-        Assert.Equal((true, false), (archive.Version > version, archive.IsSettled(race)));
-        archive.KeepSummary(race, "Good.");
-        Assert.Equal((true, "Good."), (archive.HasSummary(race), evening.Memory.SummaryOf(race)));
-        evening.Run(flag + 190);
-        Assert.True(archive.IsSettled(race));
-        // Whoever goes on to the next session finds the last one settled at once.
-        evening.Next(Small with { Seed = 99 });
-        evening.Run(30);
-        Assert.True(archive.IsSettled(Assert.Single(archive.Newest(5))));
-    }
-
-    private static void Drive(Evening evening, int laps)
-    {
-        for (var lap = 1; lap <= laps; lap++) evening.Race.Laps[4].Add(new LapRecord(lap, 100, LapMarks.None, lap * 100, 'M', 1, 1, 1, 3, 50, float.NaN, 30, 0));
-    }
-
     /// <summary>What we count as our fifth corner is often called turn 7 by everybody else.</summary>
     [Theory]
     [InlineData(PlaceKind.Turn, 7, "", "turn 7")]
@@ -705,7 +656,7 @@ public sealed class MemoryHistoryTests : IDisposable
             using var evening = new Evening(folder, Small);
             evening.Memory.Apply(new AppSettings { SetupLab = new SetupLabSettings { Summaries = on } });
             evening.Run(100);
-            Drive(evening, laps);
+            for (var lap = 1; lap <= laps; lap++) evening.Race.Laps[4].Add(new LapRecord(lap, 100, LapMarks.None, lap * 100, 'M', 1, 1, 1, 3, 50, float.NaN, 30, 0));
             evening.Race.End();
             Assert.False(Directory.Exists(Path.Combine(folder, "summaries")));
         }

@@ -24,4 +24,6 @@ public sealed record RecordedRun(DateTimeOffset At, SessionKind Kind, string Gam
     /// <summary>The car's class as the running game calls it, empty when the file does not say.</summary>
     public string Class { get; init; } = "";
     public SetupSheet? Setup { get; init; }
+    /// <summary>The fastest clean lap on a dry road, as fine as the file is. Null when there is none, or when the file is too coarse for it.</summary>
+    public TargetLap? Best { get; init; }
 }

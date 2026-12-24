@@ -100,10 +100,6 @@ internal sealed class RunBook
     /// <summary>How much faster the second setup is than the first.</summary>
     public Evidence Compare(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf) => TimeOf(SidesOf(first, second, shelf), first, second, shelf);
 
-    /// <summary>The same for another measure, in one phase of the corners.</summary>
-    public Evidence Compare(ShelfSetup first, ShelfSetup second, Measure about, FeelingPhase phase, IReadOnlyList<ShelfSetup> shelf) =>
-        Judge.Compare(SidesOf(first, second, shelf), about, Scale.Of(about).Noise * 2, phase: phase, season: SeasonOf(shelf));
-
     /// <summary>Everything the runs say about the second setup against the first.</summary>
     public SetupResult ResultOf(ShelfSetup first, ShelfSetup second, IReadOnlyList<ShelfSetup> shelf)
     {

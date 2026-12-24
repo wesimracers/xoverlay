@@ -6,7 +6,7 @@ using Wsr.Core.Model;
 namespace Wsr.Core.Race;
 
 /// <summary>Which lap the player is compared with.</summary>
-public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest }
+public enum DeltaAgainst : byte { SessionBest, AllTimeBest, LastLap, ClassBest, Target }
 
 /// <summary>The driver's fastest lap here in this car: seconds since the line at equal steps of the lap.</summary>
 internal sealed record BestLapDocument(float[] Seconds) : KnowledgeDocument;
@@ -185,6 +185,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 
     private float SecondsAt(DeltaAgainst reference, float place)
     {
+        if (reference == DeltaAgainst.Target) return Race.Target.Lap?.SecondsAt(place) ?? float.NaN;
         if (reference == DeltaAgainst.ClassBest)
         {
             var cells = Race.Curves.BestLapCells(Info.Driver(Race.Me)?.ClassId ?? -1);
