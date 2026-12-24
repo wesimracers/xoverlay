@@ -267,6 +267,22 @@ en |  | ahead.gap_trend=closing | Keep pushing, you're {ahead.gap_s} behind More
 en |  | behind.gap_trend=growing | Don't worry about Ruiz, he's losing time. {behind.gap_s} behind.
 en | How's the car behind? | behind.gap_trend=closing | He's coming, {behind.gap_s}.
 en | How's the car ahead? | ahead.gap_trend=growing | He's getting away from us, {ahead.gap_s}.
+en |  | ahead.gap_trend=closing | The gap to the car in front is coming down, {ahead.gap_s} now.
+en |  | ahead.gap_trend=closing | You're gaining on Moreau, about {ahead.gap_change_s_per_lap}.
+en |  | ahead.gap_trend=growing | Moreau is edging away, {ahead.gap_s} now.
+en |  | behind.gap_trend=closing | Ruiz is gaining on you, {behind.gap_s} back.
+en |  | behind.gap_trend=closing | The gap behind is down to {behind.gap_s}, cover the inside.
+en |  | behind.gap_trend=growing | The gap behind is up to {behind.gap_s}, good job.
+en |  | behind.gap_trend=steady | Ruiz is matching your pace, {behind.gap_s} behind.
+en |  | ahead.faster=him | You're losing {ahead.faster_by_s_per_lap} to Moreau.
+en |  | behind.faster=me | Ruiz is slower than you by {behind.faster_by_s_per_lap}.
+en |  | stop.call=box | In this lap, box box. {fuel.add_l} going in.
+en |  | stop.call=stay_out | Don't come in yet, the window opens on {stop.from_lap}.
+en |  | weather.trend=drying | The track is getting drier, keep an eye on the lines.
+en |  | weather.rain=no weather.track=dry | It's dry out there and no rain expected.
+en |  |  | You'll need to save fuel, we're {fuel.short_laps} short.
+en |  |  | Good lap, {me.last_lap_time}. You're {me.place}.
+en |  | ahead.gap_trend=closing behind.gap_trend=closing | You're catching Moreau at {ahead.gap_s}, but Ruiz is catching you at {behind.gap_s}.
 pt-BR |  |  | Combustível para {fuel.left_laps}.
 pt-BR |  |  | O da frente, {ahead.gap_s}.
 pt-BR |  |  | O de trás, {behind.gap_s}.
@@ -534,6 +550,22 @@ pt-BR |  | ahead.gap_trend=closing | Continua acelerando, você está {ahead.gap
 pt-BR |  | behind.gap_trend=growing | Não se preocupa com o Ruiz, ele está perdendo tempo. {behind.gap_s} atrás.
 pt-BR | E o carro de trás? | behind.gap_trend=closing | Ele está vindo, {behind.gap_s}.
 pt-BR | E o carro da frente? | ahead.gap_trend=growing | Ele está indo embora, {ahead.gap_s}.
+pt-BR |  | ahead.gap_trend=closing | A diferença pro da frente está baixando, {ahead.gap_s} agora.
+pt-BR |  | ahead.gap_trend=closing | Você está ganhando do Moreau, cerca de {ahead.gap_change_s_per_lap}.
+pt-BR |  | ahead.gap_trend=growing | O Moreau está se distanciando, {ahead.gap_s} agora.
+pt-BR |  | behind.gap_trend=closing | O Ruiz está tirando diferença, {behind.gap_s} atrás.
+pt-BR |  | behind.gap_trend=closing | A diferença atrás caiu para {behind.gap_s}, protege por dentro.
+pt-BR |  | behind.gap_trend=growing | A diferença atrás subiu para {behind.gap_s}, bom trabalho.
+pt-BR |  | behind.gap_trend=steady | O Ruiz está no mesmo ritmo que você, {behind.gap_s} atrás.
+pt-BR |  | ahead.faster=him | Você perde {ahead.faster_by_s_per_lap} para o Moreau.
+pt-BR |  | behind.faster=me | O Ruiz está mais lento que você, {behind.faster_by_s_per_lap}.
+pt-BR |  | stop.call=box | Box agora, box agora. {fuel.add_l} de combustível.
+pt-BR |  | stop.call=stay_out | Não entra ainda, a janela abre na {stop.from_lap}.
+pt-BR |  | weather.trend=drying | A pista está ficando mais seca, fica de olho no trilho.
+pt-BR |  | weather.rain=no weather.track=dry | Está seco e não há previsão de chuva.
+pt-BR |  |  | Vai ter que economizar, estamos {fuel.short_laps} abaixo do necessário.
+pt-BR |  |  | Boa volta, {me.last_lap_time}. Você é {me.place}.
+pt-BR |  | ahead.gap_trend=closing behind.gap_trend=closing | Você está pegando o Moreau, {ahead.gap_s}, mas o Ruiz está te pegando, {behind.gap_s}.
 pt-PT |  |  | Combustível para {fuel.left_laps}.
 pt-PT |  |  | O da frente, {ahead.gap_s}.
 pt-PT |  |  | O de trás, {behind.gap_s}.
@@ -719,6 +751,22 @@ pt-PT |  | ahead.gap_trend=closing | Continua a atacar, estás a {ahead.gap_s} d
 pt-PT |  | behind.gap_trend=growing | Não te preocupes com o Ruiz, está a perder tempo. {behind.gap_s} atrás.
 pt-PT | E o carro de trás? | behind.gap_trend=closing | Está a vir, {behind.gap_s}.
 pt-PT | E o carro da frente? | ahead.gap_trend=growing | Está a ir-se embora, {ahead.gap_s}.
+pt-PT |  | ahead.gap_trend=closing | A diferença para o da frente está a baixar, {ahead.gap_s} agora.
+pt-PT |  | ahead.gap_trend=closing | Estás a ganhar ao Moreau cerca de {ahead.gap_change_s_per_lap}.
+pt-PT |  | ahead.gap_trend=growing | O Moreau está a distanciar-se, {ahead.gap_s} agora.
+pt-PT |  | behind.gap_trend=closing | O Ruiz está a recuperar terreno, {behind.gap_s} atrás.
+pt-PT |  | behind.gap_trend=closing | A diferença atrás desceu para {behind.gap_s}, protege o interior.
+pt-PT |  | behind.gap_trend=growing | A diferença atrás subiu para {behind.gap_s}, bom trabalho.
+pt-PT |  | behind.gap_trend=steady | O Ruiz anda ao teu ritmo, {behind.gap_s} atrás.
+pt-PT |  | ahead.faster=him | Perdes {ahead.faster_by_s_per_lap} para o Moreau.
+pt-PT |  | behind.faster=me | O Ruiz é mais lento do que tu, {behind.faster_by_s_per_lap}.
+pt-PT |  | stop.call=box | Box agora, box agora. {fuel.add_l} de combustível.
+pt-PT |  | stop.call=stay_out | Não entres ainda, a janela abre na {stop.from_lap}.
+pt-PT |  | weather.trend=drying | A pista está a ficar mais seca, atenção à trajetória.
+pt-PT |  | weather.rain=no weather.track=dry | Está seco e não há previsão de chuva.
+pt-PT |  |  | Vais ter de poupar, faltam {fuel.short_laps} de combustível.
+pt-PT |  |  | Boa volta, {me.last_lap_time}. Estás em {me.place}.
+pt-PT |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás a apanhar o Moreau, {ahead.gap_s}, mas o Ruiz está a apanhar-te, {behind.gap_s}.
 es-ES |  |  | Combustible para {fuel.left_laps}.
 es-ES |  |  | El de delante, {ahead.gap_s}.
 es-ES |  |  | El de detrás, {behind.gap_s}.
@@ -971,6 +1019,22 @@ es-ES |  | ahead.gap_trend=closing | Sigue apretando, estás a {ahead.gap_s} de 
 es-ES |  | behind.gap_trend=growing | No te preocupes por Ruiz, está perdiendo tiempo. {behind.gap_s} por detrás.
 es-ES | ¿Y el coche de detrás? | behind.gap_trend=closing | Viene, {behind.gap_s}.
 es-ES | ¿Y el coche de delante? | ahead.gap_trend=growing | Se nos va, {ahead.gap_s}.
+es-ES |  | ahead.gap_trend=closing | La diferencia con el de delante está bajando, {ahead.gap_s} ahora.
+es-ES |  | ahead.gap_trend=closing | Le estás ganando a Moreau unas {ahead.gap_change_s_per_lap}.
+es-ES |  | ahead.gap_trend=growing | Moreau se está distanciando, {ahead.gap_s} ahora.
+es-ES |  | behind.gap_trend=closing | Ruiz te está recortando, {behind.gap_s} por detrás.
+es-ES |  | behind.gap_trend=closing | La diferencia por detrás ha bajado a {behind.gap_s}, cubre el interior.
+es-ES |  | behind.gap_trend=growing | La diferencia por detrás ha subido a {behind.gap_s}, buen trabajo.
+es-ES |  | behind.gap_trend=steady | Ruiz va a tu ritmo, {behind.gap_s} por detrás.
+es-ES |  | ahead.faster=him | Pierdes {ahead.faster_by_s_per_lap} con Moreau.
+es-ES |  | behind.faster=me | Ruiz es más lento que tú, {behind.faster_by_s_per_lap}.
+es-ES |  | stop.call=box | Box ahora, box ahora. {fuel.add_l} de combustible.
+es-ES |  | stop.call=stay_out | No entres todavía, la ventana abre en la {stop.from_lap}.
+es-ES |  | weather.trend=drying | La pista está cada vez más seca, ojo con la trazada.
+es-ES |  | weather.rain=no weather.track=dry | Está seco y no se espera lluvia.
+es-ES |  |  | Habrá que ahorrar, nos faltan {fuel.short_laps} de combustible.
+es-ES |  |  | Buena vuelta, {me.last_lap_time}. Vas {me.place}.
+es-ES |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás alcanzando a Moreau, {ahead.gap_s}, pero Ruiz te está alcanzando a ti, {behind.gap_s}.
 es-419 |  |  | Combustible para {fuel.left_laps}.
 es-419 |  |  | El de adelante, {ahead.gap_s}.
 es-419 |  |  | El de atrás, {behind.gap_s}.
@@ -1138,3 +1202,19 @@ es-419 |  | ahead.gap_trend=closing | Sigue apretando, estás a {ahead.gap_s} de
 es-419 |  | behind.gap_trend=growing | No te preocupes por Ruiz, está perdiendo tiempo. {behind.gap_s} atrás.
 es-419 | ¿Y el auto de atrás? | behind.gap_trend=closing | Ahí viene, {behind.gap_s}.
 es-419 | ¿Y el auto de adelante? | ahead.gap_trend=growing | Se nos va, {ahead.gap_s}.
+es-419 |  | ahead.gap_trend=closing | La diferencia con el de adelante está bajando, {ahead.gap_s} ahora.
+es-419 |  | ahead.gap_trend=closing | Le estás ganando a Moreau unas {ahead.gap_change_s_per_lap}.
+es-419 |  | ahead.gap_trend=growing | Moreau se está distanciando, {ahead.gap_s} ahora.
+es-419 |  | behind.gap_trend=closing | Ruiz te está descontando, {behind.gap_s} atrás.
+es-419 |  | behind.gap_trend=closing | La diferencia atrás bajó a {behind.gap_s}, cubre la parte interna.
+es-419 |  | behind.gap_trend=growing | La diferencia atrás subió a {behind.gap_s}, buen trabajo.
+es-419 |  | behind.gap_trend=steady | Ruiz va a tu mismo ritmo, {behind.gap_s} atrás.
+es-419 |  | ahead.faster=him | Pierdes {ahead.faster_by_s_per_lap} contra Moreau.
+es-419 |  | behind.faster=me | Ruiz va más lento que tú, {behind.faster_by_s_per_lap}.
+es-419 |  | stop.call=box | Box ya, box ya. {fuel.add_l} de combustible.
+es-419 |  | stop.call=stay_out | No entres todavía, la ventana abre en la {stop.from_lap}.
+es-419 |  | weather.trend=drying | La pista está cada vez más seca, cuida la trazada.
+es-419 |  | weather.rain=no weather.track=dry | Está seco y no se espera lluvia.
+es-419 |  |  | Hay que ahorrar, nos faltan {fuel.short_laps} de combustible.
+es-419 |  |  | Buena vuelta, {me.last_lap_time}. Vas {me.place}.
+es-419 |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás alcanzando a Moreau, {ahead.gap_s}, pero Ruiz te está alcanzando a ti, {behind.gap_s}.

@@ -23,16 +23,22 @@ public sealed partial class SentenceCheck
     /// <param name="before">Who the sentence is about so far.</param>
     private void CheckClaims(Sentence read, List<Item> clause, View view, Actor before, List<Problem> problems)
     {
-        foreach (var (word, from, to) in Longest(clause, _lexicon.Claims, null))
+        foreach (var (word, from, to, _) in Longest(clause, _lexicon.Claims, null))
         {
+            var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
             // "The window is closing" is no car, "has already stopped" is not in the pits, "alcanza para" catches nobody.
-            if (Longest(clause, _lexicon.Subjects, Meaning.Group).Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0)) continue;
+            if (subjects.Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0)) continue;
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && read.Clauses.Exists(part => part.Items.Exists(item => item.Number is { } number && (number.Bare || number.Can(FactKind.LapTime)) || item.Fact?.Fact.Kind == FactKind.LapTime))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
-            var cars = view.Cars;
-            var claim = Resolve(word, ActorOf(clause, from, to) is not Actor.Nobody and var actor ? actor : before, Find(clause, "him") is not null, cars, view);
+            // "He got past, we're down to P6": the place is ours. "You're the leader" names no other car.
+            var cars = (word & OursUnlessNamed) != 0 ? view.OwnCars : view.Cars;
+            if (word == Claim.Leading && subjects.Exists(match => match.Meaning == Subject.Leader && match.From >= from && match.To <= to)) cars &= ~Subject.Leader;
+            var who = ActorOf(clause, from, to) is not Actor.Nobody and var actor ? actor : before;
+            var claim = Resolve(word, who, Find(clause, "him") is not null, cars, view);
             if (claim == Claim.None) continue;
+            // "You're losing three tenths a lap to Moreau": the gap grows, or he is faster.
+            if (word is Claim.Gaining or Claim.Losing && Proves(who == Actor.Other == (word == Claim.Losing) ? Claim.MeFaster : Claim.HimFaster, cars)) continue;
             var group = GroupOf(claim);
             var evidence = _facts.Entries.Where(entry => (entry.Proves & group) != 0 && Concerns(entry, claim, cars)).ToList();
             var proven = evidence.Exists(entry => (entry.Proves & claim) != 0);
@@ -46,10 +52,12 @@ public sealed partial class SentenceCheck
         }
     }
 
+    private bool Proves(Claim claim, Subject cars) => _facts.Entries.Exists(entry => (entry.Proves & claim) != 0 && Concerns(entry, claim, cars));
+
     /// <summary>"You're catching him" is about the car ahead, "he's catching you" about the one behind.</summary>
     private Subject CarsByAction(List<Item> clause)
     {
-        foreach (var (claim, from, to) in Longest(clause, _lexicon.Claims, null))
+        foreach (var (claim, from, to, _) in Longest(clause, _lexicon.Claims, null))
             if (claim is Claim.Closing or Claim.Growing && ActorOf(clause, from, to) is not Actor.Nobody and var actor)
                 return (actor == Actor.Me == (claim == Claim.Closing), _facts.HasRivals) switch { (true, true) => Subject.Ahead, (true, false) => Subject.RoadAhead, (false, true) => Subject.Behind, _ => Subject.RoadBehind };
         return Subject.None;

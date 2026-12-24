@@ -10,12 +10,11 @@ namespace Wsr.Engineer.Words;
 internal readonly record struct Item(string Word, int Start, int End, FoundNumber? Number = null, FactEntry? Fact = null, Subject Cars = Subject.None);
 
 /// <summary>
-/// A few words to look for: "word~" any ending, "*" up to three other words, "#" a number, "#laps" a number of laps, "#sec" seconds
+/// A few words to look for: "word~" any ending, "*" up to three and "**" up to eight other words, "#" a number, "#laps" a number of laps, "#sec" seconds
 /// or no unit, "#rate" seconds and "#use" litres per lap, "@" another car, "^" and "$" the start and the end of the clause.
 /// </summary>
 internal sealed class Pattern
 {
-    private const int MostSkipped = 3;
     private readonly string[] _parts;
     /// <summary>Of a pattern that starts with a word: nearly all are ruled out by it.</summary>
     private readonly char? _letter;
@@ -25,6 +24,9 @@ internal sealed class Pattern
         _parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (char.IsLetter(_parts[0][0])) _letter = _parts[0][0];
     }
+
+    /// <summary>The more it asks for, the more it knows.</summary>
+    public int Parts => _parts.Length;
 
     /// <summary>Where the match that starts here ends, or -1.</summary>
     public int Match(List<Item> items, int at, Pattern[] otherCar) =>
@@ -36,9 +38,9 @@ internal sealed class Pattern
         var wanted = _parts[part];
         if (wanted == "^") return at == 0 ? Match(part + 1, items, at, otherCar) : -1;
         if (wanted == "$") return at == items.Count ? at : -1;
-        if (wanted == "*")
+        if (wanted is "*" or "**")
         {
-            for (var skip = 0; skip <= MostSkipped && at + skip <= items.Count; skip++)
+            for (var skip = 0; skip <= (wanted == "*" ? 3 : 8) && at + skip <= items.Count; skip++)
                 if (Match(part + 1, items, at + skip, otherCar) is >= 0 and var end) return end;
             return -1;
         }

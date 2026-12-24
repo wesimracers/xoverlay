@@ -202,7 +202,7 @@ public sealed partial class SentenceCheck
     private List<Found<T>> Longest<T>(List<Item> clause, PatternSet<T> patterns, Func<T, T>? group) where T : struct, Enum
     {
         var found = patterns.Find(clause, _otherCar);
-        found.RemoveAll(weak => found.Exists(strong => strong.Length > weak.Length && !strong.Meaning.Equals(weak.Meaning)
+        found.RemoveAll(weak => found.Exists(strong => strong.Beats(weak) && !strong.Meaning.Equals(weak.Meaning)
             && (group is null ? strong.From <= weak.From && strong.To >= weak.To : strong.From < weak.To && weak.From < strong.To && (strong.Meaning.Equals(default(T)) || group(strong.Meaning).Equals(group(weak.Meaning))))));
         return found;
     }

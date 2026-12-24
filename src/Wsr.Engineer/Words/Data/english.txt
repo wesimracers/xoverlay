@@ -68,6 +68,7 @@ before-place = in | to | the | for | from | are | p | is
 about = about | around | roughly | nearly | almost | approximately | some | close to | or so | ish | more or less | maybe
 at-most = under | below | within | less than | inside | up to | at most | or less | no more than | fewer than
 at-least = over | above | more than | at least | beyond | or more | no less than
+no-limit = is up to | are up to | gone up to | went up to | goes up to | going up to | now up to | back up to
 filler = the | to | a | is | of | on | in | number | your | plus | by | for | at | just
 per-lap = a lap | per lap | each lap | every lap | / lap | the lap
 flat = flat | dead | exactly
@@ -78,7 +79,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
   | lap down | lap up | the second half | first half | second half | one another | one thing | two things | three things | one moment | two options | two ways | two reasons | one at a time | first of all | first things first
   | one or the other | day one | number one | a bit | a little | a lot | a few | second thoughts | second to none | on second | a second stop | a second stint | one step | one word
 
-# ---- Meaning. "word~" any ending, "*" up to three words, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
+# ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | who | where | plus
 together = out of | so far | stop and go | lift and coast | front left | left front | front right | right front | rear left | left rear | rear right | right rear
 if = if | when | unless | until | once | whenever | as soon as | in case
@@ -151,7 +152,7 @@ gained = gain~ | up # | #places up | #places gained | picked up | made up | won 
 lost = give up # | gives up # | giving up # | leave # | leaving # | left # there | leaves # | lost | lose | loses | losing | dropped | down # | #places down | to find | there is # in | there is # at | there is # on | gave up | giving away | slower in | cost~ | costing | time loss | off your best | off the pace | bleeding
 cost = cost~ | lose~ | losing | loss | takes | took | time in the pits
 change = clos~ | dropped | catch~ | gain~ | tak~ | grow~ | open~ | pull~ | los~ | drop~ | coming | shrink~ | extend~ | stretch~ | cut~ | eat~ | trend | edging | creeping | getting closer
-faster = #rate * on you | #rate * on @ | faster | quicker | slower | #rate up on | off @ | off your pace | off the pace | more speed | more pace | better pace | in your favour | in your favor | in his favour | in his favor | quicker car | faster car
+faster = #rate * on you | #rate * on @ | faster | quicker | slower | #rate up on | off @ | off your pace | off the pace | more speed | more pace | better pace | in your favour | in your favor | in his favour | in his favor | quicker car | faster car | los~ | gain~
 
 left-front = front-left | left-front | fronts
 right-front = front-right | right-front | fronts
@@ -167,21 +168,21 @@ earlier = earlier | sooner | too early | early
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
 gaps = gap | lead | advantage | margin | distance | difference | interval
 closing = closing | clos~ in | clos~ up | clos~ down | clos~ * <gaps> | has closed | closed to #sec | is with you | get to @ | gets to you | reach @ | reaches you | reach you | closer | nearer | nearing | getting near | catch | catching | catches | caught | shrink~ | shrunk | smaller | narrow~
-  | trimm~ | reel~ | haul~ | coming down | comes down | came down | has come down | down to #sec | cut it to | cut that to | cut~ * <gaps> | reduc~ * <gaps> | cutting into | <gaps> * down | <gaps> * dropping | <gaps> * drops | <gaps> * dropped | <gaps> * falling | <gaps> * falls | <gaps> * reduc~
-  | <gaps> * decreas~ | <gaps> * tighten~ | <gaps> * less | chipp~ away | eating into | hunting down | hunt~ down | chasing down | running you down | homing in | gain~ ground | mak~ ground | made ground | mak~ up ground | claw~ back | inroads | coming to you | coming at you | he is coming
+  | trimm~ | reel~ | haul~ | coming down | comes down | came down | has come down | down to #sec | cut it to | cut that to | cut~ * <gaps> | reduc~ * <gaps> | cutting into | <gaps> ** down | <gaps> ** dropping | <gaps> ** drops | <gaps> ** dropped | <gaps> ** falling | <gaps> ** falls | <gaps> ** reduc~
+  | <gaps> ** decreas~ | <gaps> ** tighten~ | <gaps> ** less | chipp~ away | eating into | hunting down | hunt~ down | chasing down | running you down | homing in | gain~ ground | mak~ ground | made ground | mak~ up ground | claw~ back | inroads | coming to you | coming at you | he is coming
   | is coming up on you | here he comes | coming back to you | on the attack | on a charge | charging | bearing down | all over him | all over @ | right on his tail | on his gearbox | right with him | has you in sight | chew~ into | bring~ * <gaps> down | taking time out-of | taking chunks out-of
   | coming back to us | bigger in your mirrors | filling your mirrors | fills your mirrors | on your heels | on his heels | coming with a rush | coming fast
 growing = pull~ away | pull~ clear | edg~ away | edg~ clear | eas~ away | getting away | gets away | going away | drawing away | drawing clear | running away | slipping away | driving away | moving away | moves away | moved away | moving clear | walking away | walks away | falling away | falls away
   | fell away | dropping away | opening | opening up | open up | opens up | opened | opened up | open~ * <gaps> | grow | growing | grows | grew | grown | extending | extended | extend~ * <gaps> | stretching | stretching his legs | stretched | stretch~ * <gaps> | getting bigger | gets bigger | bigger
-  | larger | increasing | increases | increased | increas~ * <gaps> | widen~ | <gaps> * wider | <gaps> * expand~ | <gaps> * going up | <gaps> * up to | up to #sec | gapping | dropping back | drops back | dropped back | falling back | falls back | fell back | drifting back | drifts back
+  | larger | increasing | increases | increased | increas~ * <gaps> | widen~ | <gaps> ** wider | <gaps> ** expand~ | <gaps> ** going up | <gaps> ** up to | up to #sec | gapping | dropping back | drops back | dropped back | falling back | falls back | fell back | drifting back | drifts back
   | slipping back | slips back | sliding back | dropping off | drops off | dropped off | dropping @ | dropped @ | leav~ * behind | shak~ off @ | pull~ # on you | fading | losing touch | losing ground | escaping | breaking away | out-of reach | build~ * <gaps> | build~ a cushion | building the cushion | checking out
   | disappearing
-steady = steady | stable | static | holding at | holding steady | holding station | hold~ * <gaps> | holding | constant | no change | no real change | no difference | nothing changing | nothing changed | not * changed | not * changing | not * moved | not * moving | same <gaps> | <gaps> * the same
-  | <gaps> * consistent | consistent <gaps> | <gaps> * level | staying the same | stays the same | remains the same | about the same | same as before | unchanged | maintain~ * <gaps> | keep~ * <gaps> | nothing changes | nothing has changed | stays at | staying at | remains at | remaining at
+steady = steady | stable | static | holding at | holding steady | holding station | hold~ * <gaps> | holding | constant | no change | no real change | no difference | nothing changing | nothing changed | not * changed | not * changing | not * moved | not * moving | same <gaps> | <gaps> ** the same
+  | <gaps> ** consistent | consistent <gaps> | <gaps> ** level | staying the same | stays the same | remains the same | about the same | same as before | unchanged | maintain~ * <gaps> | keep~ * <gaps> | nothing changes | nothing has changed | stays at | staying at | remains at | remaining at
   | no movement | not much change
 # These say nothing of all that, although shorter words of the other lists are in them.
-none = open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages | opening lap | opening laps | opening stint
-  | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~
+none = open up the corner | open up your line | open up the steering | opening the steering | opening your hands | catch the slide | catch the rear | catch the car | catch a slide | increase the pace | increase your pace | increasing the pace | closing speed | closing laps | closing stages
+  | opening lap | opening laps | opening stint | hold the brake~ | holding the brake~ | hold the wheel | holding the wheel | hold your line | holding your line | holding the line | bigger arc | bigger line | smaller input~ | smaller steering | gear drops | revs drop~ | drive through the
 gaining = gaining | gain | gains | taking | takes | picking up | making up | made up | finding
 losing = losing | lose | loses | giving away | giving up | bleeding | dropping
 faster-now = #rate * on you | #rate * on @ | faster | quicker | more pace | better pace | has the pace on | have the pace on | the quicker car | the faster car | the edge on you | the edge on him | more speed
@@ -191,11 +192,11 @@ him-faster = in his favour | in his favor
 my-pace-up = your pace is up | your pace is coming up | your pace has come up | your pace is getting better | your pace is improving | you are getting faster | you are getting quicker | you are finding pace
 my-pace-down = your pace is down | your pace is dropping | your pace has dropped | your pace dropped | your pace is falling | your pace is fading | you are getting slower | you are slowing | you are losing pace
 my-pace-steady = your pace is steady | your pace is stable | your pace is consistent | your pace is constant | consistent pace | you are consistent
-equal = same pace | equal pace | matching | level on pace | evenly matched | even on pace | nothing in it
-drying = drying | drying out | dries out | drier | getting dry | dry line | coming to you dry
-wetter = wetter | getting wet | more water | getting worse
+equal = same pace | equal pace | matching | level on pace | evenly matched | even on pace | nothing in it | @ * your pace
+drying = drying | drying out | dries out | drier | getting dry | dry line | coming to you dry | track * getting dry | track * drying | nearly dry | track * nearly dry | track * almost dry
+wetter = wetter | getting wet | more water | getting worse | track * getting wet | track * getting wetter
 raining = rain | raining | rains | drizzle | drizzling | shower~ | spitting
-rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone
+rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone | no rain | no sign of rain | no rain expected | no rain in the forecast | dry forecast
 track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry
 track-wet = track is wet | track * wet | wet track | damp | wet out there | standing water | soaked | greasy | conditions are wet
 short-now = short | not enough | run out | runs out | run dry | runs dry | will not make | do not make | can not make | does not make | not going to make | below the finish | not to the end
@@ -217,6 +218,10 @@ red-flag = red flag~
 green = green | green flag~ | racing again | race is back on
 blue = blue flag~ | blue | blues
 in-pits = pitted | pitting | in the pits | in the pit lane | boxed | is boxing | has stopped | just stopped | came in | has come in | in for a stop | is in his box | has boxed | dives in
+drive-through = drive through
+stop-and-go = stop-and-go
+damaged = damaged | have damage | have some damage | there is damage | there is some damage | heavy damage | lot of damage | bent
+no-damage = no damage | without damage | undamaged | not damaged | car is fine | car is ok | car is in one piece
 
 # Never said.
 too-sure = proven | proves | proof | definitely | definite | certain | certainly | guarantee~ | for sure | no doubt | without doubt | without a doubt | undoubtedly | absolutely | one hundred percent sure | hundred percent certain | surely | fact is | impossible | no way | no chance | always works | bound to | beyond doubt | 100 % sure

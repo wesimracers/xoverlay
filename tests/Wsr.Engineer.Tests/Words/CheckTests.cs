@@ -21,6 +21,19 @@ public sealed class CheckTests
         Assert.Empty(wrong);
     }
 
+    [Fact]
+    public void Flags_stops_places_weather_and_damage_are_never_made_up()
+    {
+        var wrong = new List<string>();
+        foreach (var line in Picture.Lines("claims.txt"))
+        {
+            var sheet = SampleFacts.For(new Phrases.Case(line[1].Split(' '), []), 0, new Units(true, true));
+            var result = new SentenceCheck(Languages.Parse(line[0]), sheet).Check(line[3]);
+            if (result.Ok != (line[2] == "yes")) wrong.Add($"{line[1]}: {line[3]} {result.Complaint}");
+        }
+        Assert.Empty(wrong);
+    }
+
     /// <summary>The words that say the opposite of what a sentence relies on.</summary>
     private static readonly Dictionary<string, string> Opposites = new()
     {

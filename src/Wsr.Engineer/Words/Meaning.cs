@@ -49,6 +49,8 @@ internal enum Claim : ulong
     Caution = 0x2000_0000, Yellow = 0x4000_0000, RedFlag = 0x8000_0000, Green = 0x1_0000_0000, Blue = 0x2_0000_0000,
     InPits = 0x4_0000_0000, NotInPits = 0x8_0000_0000,
     MyPaceUp = 0x10_0000_0000, MyPaceDown = 0x20_0000_0000, MyPaceSteady = 0x40_0000_0000,
+    DriveThrough = 0x80_0000_0000, StopAndGo = 0x100_0000_0000,
+    Damaged = 0x200_0000_0000, NoDamage = 0x400_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -77,7 +79,7 @@ internal static class Meaning
     [
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets, Claim.PlacesGained | Claim.PlacesLost,
-        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
+        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
 
     private static readonly ConcurrentDictionary<string, Subject> Known = new();
@@ -114,6 +116,7 @@ internal static class Meaning
         ["last yes"] = Claim.FinalLap, ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag, ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue, ["flag white"] = Claim.FinalLap,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
         ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits, ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
+        ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged, ["body heavy"] = Claim.Damaged, ["repair yes"] = Claim.Damaged, ["body no"] = Claim.NoDamage, ["body none"] = Claim.NoDamage,
     }.ToFrozenDictionary();
 
     /// <param name="words">A path, or its last part. The sheets use the same few hundred again and again.</param>
