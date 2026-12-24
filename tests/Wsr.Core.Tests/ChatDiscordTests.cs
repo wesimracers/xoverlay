@@ -132,7 +132,7 @@ public sealed class ChatDiscordTests : IDisposable
     {
         _web.On(Api + "channels/11/messages", _ => throw new WebFault(WebFaultKind.Timeout, "cut off")).On(Api + "channels/11/messages", 200, """{"id":"500"}""");
         var chat = new DiscordChat(_web, "token", [], _to, _time);
-        var sending = chat.SendAsync(new ChatTarget(ChatPlatform.Discord, "11", "#racing on Discord", "3", "Jo"), "on my way", default);
+        var sending = chat.SendAsync(new ChatTarget(ChatPlatform.Discord, "11", "#racing", "3", "Jo"), "on my way", default);
         await _time.Until(() => sending.IsCompleted);
         Assert.Equal(new SendResult(SendOutcome.Sent, "", "500"), await sending);
         var bodies = _web.Calls.Select(FakeWeb.BodyOf).ToList();

@@ -49,13 +49,14 @@ public sealed record ChatMessage(ChatPlatform Platform, string Id, string Channe
 }
 
 /// <summary>Who gets an answer: one person, or everybody in a room.</summary>
-/// <param name="Room">"Twitch", "YouTube" or "#team on Discord".</param>
+/// <param name="Room">"Twitch", "YouTube" or "#team".</param>
 /// <param name="MessageId">Empty = to everybody.</param>
 public sealed record ChatTarget(ChatPlatform Platform, string Channel, string Room, string MessageId = "", string Author = "")
 {
-    public string InWords => Author.Length > 0 ? $"{Author} on {Room}" : $"everyone on {Room}";
+    /// <summary>"Mark on Twitch", "everyone in #team".</summary>
+    public string InWords => $"{(Author.Length > 0 ? Author : "everyone")} {(Platform == ChatPlatform.Discord ? "in" : "on")} {Room}";
 
-    public static ChatTarget For(ChatMessage message) => new(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? $"{message.Room} on Discord" : message.Platform.ToString(), message.Id, message.Author);
+    public static ChatTarget For(ChatMessage message) => new(message.Platform, message.Channel, message.Platform == ChatPlatform.Discord ? message.Room : message.Platform.ToString(), message.Id, message.Author);
 }
 
 public enum SendOutcome : byte

@@ -202,7 +202,7 @@ internal sealed class SlowBody : Stream
 
     public void Add(byte[] part) => _parts.Writer.TryWrite(part);
 
-    public void End() => _parts.Writer.Complete();
+    public void End(Exception? broken = null) => _parts.Writer.Complete(broken);
 
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {

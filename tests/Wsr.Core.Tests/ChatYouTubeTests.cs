@@ -148,6 +148,51 @@ public sealed class ChatYouTubeTests : IDisposable
     }
 
     [Fact]
+    public async Task The_link_of_last_week_is_noticed()
+    {
+        _web.On(Api + "videos?", 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Last week"},"liveStreamingDetails":{"actualStartTime":"2026-12-17T18:00:00Z","actualEndTime":"2026-12-17T22:00:00Z"}}]}""");
+        await Chat().RunAsync(_stop.Token);
+        Assert.StartsWith("Attention: This YouTube stream is over.", _to.State);
+    }
+
+    [Fact]
+    public async Task A_stream_that_begins_hours_later_is_found_as_soon_as_the_game_runs()
+    {
+        for (var i = 0; i < 40; i++) _web.On(Api + "videos?", 200, """{"items":[{"id":"abcdefghijk","snippet":{},"liveStreamingDetails":{"scheduledStartTime":"2026-12-25T20:00:00Z"}}]}""");
+        var chat = Chat();
+        var run = chat.RunAsync(_stop.Token);
+        await _time.Until(() => _web.Calls.Count > 20, step: 60);
+        var seldom = _web.Calls.Count;
+        _time.Advance(200);
+        await Task.Delay(5);
+        Assert.Equal(seldom, _web.Calls.Count);
+        chat.LookNow();
+        await _time.Until(() => _web.Calls.Count == seldom + 1, step: 0);
+        _time.Advance(61);
+        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 0);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task A_break_in_the_middle_of_an_answer_loses_nothing()
+    {
+        StreamIsLive();
+        var cut = new SlowBody();
+        _web.On(Api + "liveChat/messages/stream", _ => new WebAnswer(200, [], cut));
+        _web.On(Api + "liveChat/messages/stream", 200, $$"""[{"nextPageToken":"p2","items":[{{Item("2", "after the break")}}]}]""");
+        var run = Chat().RunAsync(_stop.Token);
+        cut.Add($$"""[{"nextPageToken":"p1","items":[{{Item("1", "before")}}]},{"nextPageToken":"p1b","it""");
+        await _time.Until(() => _to.Messages.Count == 1, step: 0);
+        cut.End(new IOException("reset"));
+        await _time.Until(() => _to.Messages.Count == 2, step: 2);
+        Assert.Contains("pageToken=p1", _web.Calls.Last().Address);
+        Assert.False(_to.Messages.Last().Earlier);
+        await _stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Hours_without_internet_cost_no_searches()
     {
         _web.On(Api + "channels?", 200, """{"items":[{"id":"UC1"}]}""");

@@ -5,7 +5,7 @@ namespace Wsr.Core.Chat;
 
 public sealed partial class ChatDesk
 {
-    private const double LongestRecording = 30, HeldAfter = 0.6, SilenceLasts = 600, OpeningTakes = 10, WritingTakes = 20, FreshFrame = 2, EngineerPause = 1.5;
+    private const double LongestRecording = 30, HeldAfter = 0.6, SilenceLasts = 600, OpeningTakes = 10, WritingTakes = 20, FreshFrame = 2, LongAway = 60, EngineerPause = 1.5;
     private const int ReadAtOnce = 3, MostTries = 12;
 
     private sealed record Dictation(double Since, TaskCompletionSource Done);
@@ -35,6 +35,7 @@ public sealed partial class ChatDesk
     public void Watch(RaceState race)
     {
         if (!_active) return;
+        if (race.Now - _frameAt > LongAway) Post(() => (_links.GetValueOrDefault(ChatPlatform.YouTube)?.Source as YouTubeChat)?.LookNow());
         var time = ListeningTime.Of(race);
         Volatile.Write(ref _timeToListen, time);
         Volatile.Write(ref _raceLeft, race.Session.TimeLeft);

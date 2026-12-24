@@ -212,7 +212,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
     {
         var all = new List<ChatTarget>();
         foreach (var (platform, link) in _links)
-            if (CanWrite(platform)) all.AddRange(link.Rooms.Where(room => room.Read).Select(room => new ChatTarget(platform, room.Id, platform == ChatPlatform.Discord ? $"{room.Name} on Discord" : room.Name)));
+            if (CanWrite(platform)) all.AddRange(link.Rooms.Where(room => room.Read).Select(room => new ChatTarget(platform, room.Id, room.Name)));
         return all;
     }
 

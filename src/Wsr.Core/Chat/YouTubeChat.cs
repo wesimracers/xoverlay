@@ -47,8 +47,12 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     private readonly YouTubePlace _place = YouTubePlace.From(where);
     /// <summary>Only the key is left, which can read but not write.</summary>
     private volatile bool _loginEnded;
-    private string _channelId = "", _video = "", _me = "", _myName = "", _chat = "";
-    private int _looks;
+    private string _channelId = "", _video = "", _me = "", _myName = "";
+    private volatile string _chat = "";
+    /// <summary>Where the last answer ended. Kept after every piece, so a break in the middle loses nothing.</summary>
+    private string _page = "";
+    private volatile int _looks;
+    private volatile TaskCompletionSource _hurry = new();
     private bool _plain;
 
     /// <summary>An answer begins with the name: YouTube knows no replies.</summary>
@@ -122,10 +126,24 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         }
     }
 
-    private bool Searches => _place.Video.Length == 0 && where.Length > 0;
-
     /// <summary>A search is dear, 95 a day; looking at a known stream or at one's own costs next to nothing.</summary>
-    private Task PauseAsync(CancellationToken stop) => SleepAsync((_looks++ < EagerLooks, Searches) switch { (true, true) => 120, (true, false) => 60, (false, true) => 900, _ => 300 }, stop);
+    private async Task PauseAsync(CancellationToken stop)
+    {
+        var searches = _place.Video.Length == 0 && where.Length > 0;
+        var eager = _looks < EagerLooks;
+        _looks++;
+        _hurry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await _hurry.Task.WaitAsync(TimeSpan.FromSeconds(searches ? eager ? 120 : 900 : eager ? 60 : 300), time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        stop.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>The driver has sat down in the car: if his stream has not been found yet, look often again.</summary>
+    public void LookNow()
+    {
+        if (_chat.Length > 0) return;
+        _looks = 0;
+        _hurry.TrySetResult();
+    }
 
     private async Task<(string Chat, string Title)> LookAsync(CancellationToken stop)
     {
@@ -139,7 +157,9 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         if (_video.Length == 0) return ("", "");
         var stream = (await GetAsync($"videos?part=snippet,liveStreamingDetails&id={_video}", 1, stop).ConfigureAwait(false)).Items("items").FirstOrDefault();
         if (stream.Text("id").Length == 0 && _place.Video.Length > 0) throw new ChatException("YouTube knows no stream under this link. Is it private?");
-        var chat = stream.Get("liveStreamingDetails").Text("activeLiveChatId");
+        var live = stream.Get("liveStreamingDetails");
+        if (_place.Video.Length > 0 && live.Text("actualEndTime").Length > 0) throw new ChatException("This YouTube stream is over. Paste the link of the next one, or the name of your channel.");
+        var chat = live.Text("activeLiveChatId");
         // What a search found and has no chat is old: search again next time.
         if (chat.Length == 0) _video = "";
         return (chat, stream.Get("snippet").Text("title"));
@@ -162,7 +182,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     {
         title = ChatText.Plain(title, 40);
         to.Rooms(SignedIn is null ? [] : [new ChatRoom(_chat, "YouTube")]);
-        var page = "";
+        _page = "";
         var broken = 0;
         while (true)
         {
@@ -172,7 +192,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             budget.Spend(YouTubeBudget.PerOpening);
             try
             {
-                page = await OpenAsync(page, () => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{(cycle < 20 ? "." : $" every {cycle:F0} seconds, so that YouTube's free limit lasts to the end.")}{(_loginEnded ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
+                await OpenAsync(() => to.Tell(Health.Good, $"Reads the chat of \"{title}\"{Pace(cycle)}{(_loginEnded ? " To answer, please sign in again." : "")}"), stop).ConfigureAwait(false);
                 broken = 0;
             }
             catch (IOException) when (++broken < 8)
@@ -184,12 +204,17 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         }
     }
 
-    /// <summary>One opening: everything since the last one, and what comes in the next ten seconds.</summary>
-    /// <param name="page">Where the last one ended, empty at the start.</param>
-    /// <returns>Where this one ended.</returns>
-    private async Task<string> OpenAsync(string page, Action works, CancellationToken stop)
+    private static string Pace(double cycle) => cycle switch
     {
-        var address = $"{Api}liveChat/messages{(_plain ? "" : "/stream")}?part=id,snippet,authorDetails&liveChatId={Uri.EscapeDataString(_chat)}&maxResults=200&profileImageSize=16{(page.Length > 0 ? $"&pageToken={Uri.EscapeDataString(page)}" : "")}";
+        < 20 => ".",
+        < 600 => $" every {cycle:F0} seconds, so that YouTube's free limit lasts to the end.",
+        _ => " seldom now: YouTube's free limit for today is nearly used up.",
+    };
+
+    /// <summary>One opening: everything since the last one, and what comes in the next ten seconds.</summary>
+    private async Task OpenAsync(Action works, CancellationToken stop)
+    {
+        var address = $"{Api}liveChat/messages{(_plain ? "" : "/stream")}?part=id,snippet,authorDetails&liveChatId={Uri.EscapeDataString(_chat)}&maxResults=200&profileImageSize=16{(_page.Length > 0 ? $"&pageToken={Uri.EscapeDataString(_page)}" : "")}";
         using var answer = await SendAsync(WebCall.Get(address), stop).ConfigureAwait(false);
         if (answer.Good) works();
         await foreach (var piece in Json.PiecesAsync(answer.Body, stop).ConfigureAwait(false))
@@ -197,21 +222,25 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
             if (!answer.Good || piece.Get("error").ValueKind == JsonValueKind.Object)
             {
                 var reason = Reason(piece.Get("error"));
-                if (reason.Contains("pageTokenInvalid", StringComparison.Ordinal)) return "";
+                if (reason.Contains("pageTokenInvalid", StringComparison.Ordinal))
+                {
+                    _page = "";
+                    return;
+                }
                 // The stream address is new. The old one gives the same, a little later.
                 if (!_plain && answer.Status is 400 or 404 or 501 && !reason.Contains("liveChat", StringComparison.Ordinal) && !reason.Contains("KEY", StringComparison.OrdinalIgnoreCase))
                 {
                     _plain = true;
-                    return page;
+                    return;
                 }
                 throw Fault(answer.Status, piece.Get("error"));
             }
             // The first answer without a page brings up to 75 messages from before.
-            var over = Take(piece, earlier: page.Length == 0);
-            if (piece.Text("nextPageToken") is { Length: > 0 } next) page = next;
+            var over = Take(piece, earlier: _page.Length == 0);
+            if (piece.Text("nextPageToken") is { Length: > 0 } next) _page = next;
             if (over) throw new ChatOver("The YouTube stream has ended.");
         }
-        return answer.Good ? page : throw Fault(answer.Status, default);
+        if (!answer.Good) throw Fault(answer.Status, default);
     }
 
     private bool Take(JsonElement piece, bool earlier)

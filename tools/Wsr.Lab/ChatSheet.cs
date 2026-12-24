@@ -61,7 +61,7 @@ internal static class ChatSheet
         return new ChatView
         {
             Messages = [.. raw.Select(text.Clean)], Target = target, TargetHeld = true, Draft = "about thirty litres, it will be tight", Note = "Press send, or record again.",
-            Everyone = [new(ChatPlatform.Twitch, "c", "Twitch"), new(ChatPlatform.Discord, "d", "#team on Discord")],
+            Everyone = [new(ChatPlatform.Twitch, "c", "Twitch"), new(ChatPlatform.Discord, "d", "#team")],
             Services = new Dictionary<ChatPlatform, PartStatus>
             {
                 [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver."), [ChatPlatform.YouTube] = new("YouTube", Health.Good, "Reads the chat of \"Spa 24 hours\" every 32 seconds, so that YouTube's free limit lasts to the end."),
@@ -97,7 +97,7 @@ internal static class ChatSheet
             usual, usual with { Draft = "", Note = "" }, usual with { Draft = "", Recording = true, Note = "Speak now." },
             usual with { ReplyTo = "", Draft = "", Note = "" }, usual with { Draft = "thanks a lot, we box in two laps, take new tyres on the left side only and fuel to the end of the race", Note = "Not sent: the moderators have warned you, look at twitch.tv first." },
             new([], "", false, "", ""), ChatPanel.Empty,
-            new([new("Discord", "#a-very-long-channel-name", "a_name_that_never_ends_123", "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung", false, false), new("", "", "", "12 seconds of chat are missing here", false, false), new("YouTube", "", "ЖеняRacing", "Αυτό ήταν απίθανο! Отлично!", false, false)], "", false, "everyone on Twitch", "Sent to a_name_that_never_ends_123 on #a-very-long-channel-name on Discord."),
+            new([new("Discord", "#a-very-long-channel-name", "a_name_that_never_ends_123", "Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichenverordnung", false, false), new("", "", "", "12 seconds of chat are missing here", false, false), new("YouTube", "", "ЖеняRacing", "Αυτό ήταν απίθανο! Отлично!", false, false)], "", false, "everyone on Twitch", "Sent to a_name_that_never_ends_123 in #a-very-long-channel-name."),
         ];
         var sheet = new DisplayList();
         sheet.Begin(1640, 660, Rgba.Rgb(0x55606B));
