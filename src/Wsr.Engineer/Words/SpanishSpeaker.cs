@@ -30,6 +30,7 @@ internal sealed class SpanishSpeaker : Speaker
     private protected override Noun Position => new("posición", "posiciones", true);
     private protected override Noun Stop => new("parada", "paradas", true);
     private protected override Noun Car => _spain ? new("coche", "coches") : new("auto", "autos");
+    private protected override Noun Changed => new("cambio", "cambios");
     private protected override Noun MetricSpeed => new("kilómetro por hora", "kilómetros por hora");
     private protected override Noun ImperialSpeed => new("milla por hora", "millas por hora", true);
 

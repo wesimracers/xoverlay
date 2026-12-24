@@ -72,11 +72,13 @@ internal sealed class Parts : IDisposable
         Loop.Watch(buttons.Follow);
         var lab = new SetupLab(memory.Knowledge, cars, Worker);
         Loop.Watch(lab.Follow);
+        memory.NameOfSetup = sheet => lab.Shelf.ForAi(sheet).Label;
+        Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = Loop, Screen = Overlays.Context, Pits = pit, Shelf = lab.Shelf, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
+            Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
                 app.Save();
@@ -91,7 +93,6 @@ internal sealed class Parts : IDisposable
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         var updates = new UpdateService(app, Loop, doctor, _web);
         Services = [recording, buttons, engineer, chat, pages, telemetry, lmu, new SetupService(lab), quiet, doctor, updates];
-        Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
 
         // What the settings pages ask for.
         app.Offer(cars);
@@ -106,6 +107,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IStreamPages>(pages);
         app.Offer<IQuietList>(quiet);
         app.Offer<IEngineerDesk>(engineer);
+        app.Offer<IRaceQuestions>(engineer);
         app.Offer<IPlanSignIn>(logins);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
