@@ -42,29 +42,27 @@ internal sealed partial class Blocks
         Put("faster_by", MathF.Abs(crossover.Gain), FactKind.SecondsPerLap, 1, Trust.Estimated);
     }
 
-    /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list.</summary>
+    /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list. And how far the forecast looks when it does not say.</summary>
     private void Forecast()
     {
         const float likely = 0.5f, dry = 0.2f;
         var (now, trust, age) = (Frame.SessionTime, race.Weather.ForecastTrust, (float)(race.Now - race.Weather.ForecastAt));
         var coming = race.Weather.Forecast.Where(point => point.To > now).ToList();
         if (coming.Count == 0) return;
-        if (coming.FindIndex(point => point.Chance >= likely) is >= 0 and var from)
+        var (from, most, covers) = (coming.FindIndex(point => point.Chance >= likely), coming.Max(point => point.Chance), coming[^1].To - now);
+        // Dry only when it speaks of the whole rest of the session.
+        if (trust != Trust.Old && most < dry && covers >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft))
         {
-            var end = coming.FindIndex(from, point => point.Chance < likely);
-            if (!race.Weather.Raining) Put("rain_in", (float)Math.Max(0, coming[from].From - now), FactKind.Minutes, 0, trust, age);
-            else if (from == 0 && end > 0) Put("rain_ends_in", (float)(coming[end].From - now), FactKind.Minutes, 0, trust, age);
-            Put("rain_chance", coming[from].Chance, FactKind.Share, 0, trust, age);
+            Sheet.Word("forecast", "dry");
             return;
         }
-        var (most, until) = (coming.Max(point => point.Chance), coming[^1].To - now);
-        // Dry only when it speaks of the whole rest of the session.
-        if (trust != Trust.Old && most < dry && until >= (double.IsNaN(race.Session.TimeLeft) ? 0 : race.Session.TimeLeft)) Sheet.Word("forecast", "dry");
-        else
-        {
-            Put("rain_chance", most, FactKind.Share, 0, trust, age);
-            Put("forecast_covers", (float)until, FactKind.Minutes, 0, trust, age);
-        }
+        Put("rain_chance", from >= 0 ? coming[from].Chance : most, FactKind.Share, 0, trust, age);
+        if (from >= 0 && !race.Weather.Raining) Minutes("rain_in", coming[from].From);
+        else if (from != 0) Minutes("forecast_covers", coming[^1].To);
+        else if (coming.FindIndex(point => point.Chance < likely) is > 0 and var end) Minutes("rain_ends_in", coming[end].From);
+        else Minutes("rain_for_at_least", coming[^1].To);
+
+        void Minutes(string name, double until) => Put(name, (float)Math.Max(0, until - now), FactKind.Minutes, 0, trust, age);
     }
 
     // ---- places ----

@@ -5,13 +5,11 @@ namespace Wsr.Engineer.Facts;
 
 /// <summary>
 /// Who is in front of whom at this moment, and by how much. iRacing counts places and gaps only at the line: whoever stops behind it is
-/// told for most of a lap that he leads with the next car a second behind him, while that one is 40 seconds up the road. So while a race
-/// runs the road decides. Side by side, and before the start and after the flag, the game's word counts.
+/// told for most of a lap that he leads with the next car a second behind him, while that one is 40 seconds up the road. So from the green
+/// light until each of them has finished the road decides.
 /// </summary>
 internal sealed class RaceOrder(RaceState race)
 {
-    /// <summary>Of a lap: about the length of a car. Closer than that they are side by side.</summary>
-    private const double Beside = 0.001;
     private static readonly (float, int, Trust) Unknown = (float.NaN, 0, Trust.Unknown);
     private readonly Dictionary<ClassTable, Line> _classes = [];
     private Line? _all;
@@ -60,9 +58,9 @@ internal sealed class RaceOrder(RaceState race)
         var laps = Distance(front) - Distance(back);
         if (double.IsNaN(laps) || race.Laps[front].Finished || race.Laps[back].Finished) return AtTheLine(front, back);
         if (laps >= 1) return (float.NaN, (int)laps, Trust.Measured);
-        if (laps < -Beside || race.Pits[front].InLane || race.Pits[back].InLane) return Unknown;
+        if (laps < 0 || race.Pits[front].InLane || race.Pits[back].InLane) return Unknown;
         if ((front == race.Me || back == race.Me) && race.Relative.TryRow(front == race.Me ? back : front, out var road) && road.LapsApart == 0) return (MathF.Abs(road.Interval), 0, road.Trust);
-        var gap = laps < 0 ? race.Curves.Gap(front, back) : race.Curves.Gap(back, front);
+        var gap = race.Curves.Gap(back, front);
         return (gap.Value, 0, gap.Trust);
     }
 
@@ -91,19 +89,14 @@ internal sealed class RaceOrder(RaceState race)
         return line;
     }
 
-    /// <summary>Cars that are not on the road keep the place the game gives them, the others change places among themselves.</summary>
+    /// <summary>Cars that have finished or are not on the road keep the place the game gives them, the others change places among themselves.</summary>
     private Line Sort(int[] game)
     {
-        int[] cars = [.. game];
-        if (race.Session is not { IsRace: true, Phase: SessionPhase.Racing } || !double.IsNaN(race.Session.WonAt)) return new Line(game, cars);
-        int[] places = [.. Enumerable.Range(0, cars.Length).Where(at => !double.IsNaN(Distance(cars[at])))];
-        for (var i = 1; i < places.Length; i++)
-        {
-            var (car, at) = (cars[places[i]], i);
-            for (; at > 0 && Distance(car) - Distance(cars[places[at - 1]]) > Beside; at--) cars[places[at]] = cars[places[at - 1]];
-            cars[places[at]] = car;
-        }
-        return new Line(game, cars);
+        int[] road = [.. game];
+        if (race.Session is not { IsRace: true, Phase: SessionPhase.Racing or SessionPhase.Checkered }) return new Line(game, road);
+        var places = Enumerable.Range(0, game.Length).Where(at => !double.IsNaN(Distance(game[at])) && !race.Laps[game[at]].Finished).ToList();
+        foreach (var (at, car) in places.Zip(places.Select(at => game[at]).OrderByDescending(Distance).ToList())) road[at] = car;
+        return new Line(game, road);
     }
 
     private double Distance(int car) => race.Frame.Cars[car].RaceDistance;

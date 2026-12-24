@@ -143,6 +143,35 @@ public sealed class FactsPlansTests : IDisposable
         Assert.False(plans.Has("plan_a.next_stop_on_lap"));
     }
 
+    /// <summary>What goes in is said once: by the strategist when he has a plan, else by how much is missing.</summary>
+    [Fact]
+    public void With_a_plan_nobody_hears_two_amounts_of_fuel()
+    {
+        PlantPlan(new PlannedStop(Lap + 3, 40, float.NaN, 'D'));
+        var sheet = Play.Whole();
+        Assert.Equal(40, sheet.Value("stop.add_l"));
+        Assert.False(sheet.Has("fuel.add_l"));
+        PlantPlan(new PlannedStop(Lap + 3, 0, float.NaN, 'D'));
+        Assert.False(Play.Whole().Has("stop.add_l"));
+    }
+
+    /// <summary>On the grid the plan is there and can be asked for. "Stay out" would be no advice yet.</summary>
+    [Fact]
+    public async Task Before_the_start_he_hears_the_plan_but_no_order()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 7200 });
+        Assert.True(play.Until(() => play.Race.Session is { IsRace: true, Racing: false } && play.Race.Me >= 0, 5));
+        var plan = new StopOption { Stops = [new PlannedStop(24, 60, float.NaN, 'D')] };
+        FactsRace.Plant(play.Race.Strategy, "Plan", plan);
+        FactsRace.Plant(play.Race.Strategy, "Letters", new (char, StopOption)[] { ('A', plan) });
+        var sheet = play.Whole();
+        Assert.Equal((24, 60), (sheet.Value("stop.on_lap"), sheet.Value("stop.add_l")));
+        Assert.False(sheet.Has("stop.call"));
+        var asked = await Lookups.AnswerAsync(new ToolCall("1", "test_plan", """{"stop_in_laps":3,"tyres":"best","fuel":-1}"""), play.Race, FactsRace.Rules, CancellationToken.None);
+        Assert.Equal(24, asked.Value("plan_a.next_stop_on_lap"));
+        Assert.False(asked.Has("problem.why"));
+    }
+
     [Fact]
     public void What_a_stop_brings_is_said_as_a_forecast()
     {
@@ -232,7 +261,7 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("No rain in the forecast.", Say("answer.forecast"));
         // Ten minutes of dry weather say nothing about the whole race.
         Race.Weather.Take([new RainPoint(now, now + 600, 0.1f, 0, false)]);
-        Assert.Equal("As far as I can see, the chance of rain is about ten percent at most.", Say("answer.forecast"));
+        Assert.Equal("As far as the forecast goes, the chance of rain is ten percent at most.", Say("answer.forecast"));
         Race.Weather.Take([new RainPoint(now - 900, now - 1, 0.9f, 0, false)]);
         Assert.Equal("I don't have a forecast.", Say("answer.forecast"));
     }
@@ -249,7 +278,7 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("I think the rain goes on for twenty-five minutes.", Say());
         Assert.False(play.Whole().Has("weather.rain_in_min"));
         play.Race.Weather.Take([new RainPoint(now - 60, now + 600, 0.8f, 0.3f, true)]);
-        Assert.Equal("It's raining, and the forecast shows no end of it.", Say());
+        Assert.Equal("I think it rains for at least ten minutes.", Say());
     }
 
     [Fact]

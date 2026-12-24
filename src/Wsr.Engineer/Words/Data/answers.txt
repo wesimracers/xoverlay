@@ -474,11 +474,11 @@ es    any  Creo que lloverá en {weather.rain_in_min}. | Creo que lloverá en {w
 en    any  No rain in the forecast.
 pt    any  Sem chuva na previsão.
 es    any  Sin lluvia en la previsión.
-? weather.rain=yes weather.rain_chance_pct
-en    any  It's raining, and the forecast shows no end of it.
-pt-BR any  Está chovendo, e a previsão não mostra o fim.
-pt-PT any  Está a chover, e a previsão não mostra o fim.
-es    any  Está lloviendo, y la previsión no muestra el final.
+? weather.rain=yes weather.rain_for_at_least_min
+en    any  I think it rains for at least {weather.rain_for_at_least_min}.
+pt-BR any  Acho que ainda chove por pelo menos {weather.rain_for_at_least_min}.
+pt-PT any  Acho que ainda chove durante pelo menos {weather.rain_for_at_least_min}.
+es    any  Creo que seguirá lloviendo al menos {weather.rain_for_at_least_min}.
 ? weather.rain_chance_pct
 en    any  The chance of rain is {weather.rain_chance_pct} at most. | As far as the forecast goes, the chance of rain is {weather.rain_chance_pct} at most.
 pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo. | Até onde vai a previsão, a chance de chuva é de {weather.rain_chance_pct} no máximo.

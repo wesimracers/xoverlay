@@ -152,7 +152,8 @@ public sealed class FactsPictureTests
     [Fact]
     public void A_gap_is_never_zero_after_a_stop_and_a_lap_is_said_as_a_lap()
     {
-        var play = new FactsRace(Script);
+        // The one behind him has lost a lap.
+        var play = new FactsRace(Script with { Player = 6 }) { Twist = frame => frame.Cars[7].LapsCompleted = Math.Max(-1, frame.Cars[7].LapsCompleted - (frame.SessionTime > 900 ? 1 : 0)) };
         play.To(300);
         var (zero, laps) = (0, 0);
         play.To(2900, 0.25, each: () =>
@@ -161,12 +162,12 @@ public sealed class FactsPictureTests
             foreach (var block in new[] { "ahead", "behind", "leader" })
             {
                 if (sheet.Find(block + ".gap_s") is { Value: > 100 } wide) Assert.Fail($"{block} {wide.Value} s at {play.Truth.Time:0}");
-                if (sheet.Has(block + ".apart_laps")) laps++;
+                if (sheet.Find(block + ".apart_laps") is { } apart) laps += apart.Value >= 1 && !sheet.Has(block + ".gap_s") ? 1 : throw new InvalidOperationException(sheet.ToJson());
                 if (play.Race.Pits[play.Race.Me].InLane && sheet.Find(block + ".gap_s") is { Value: 0 }) zero++;
             }
         });
         Assert.Equal(0, zero);
-        Assert.True(laps >= 0);
+        Assert.True(laps > 0, "nobody was a lap away");
     }
 
     /// <summary>The car behind spins once and loses twenty seconds. "You're pulling away by five seconds a lap" would be nonsense for the next four laps.</summary>
@@ -281,8 +282,79 @@ public sealed class FactsPictureTests
         Assert.DoesNotContain("shop_secret", all, StringComparison.Ordinal);
         // A click away from the value of the setup gives it away, and a click there and back is the value itself.
         Assert.Equal(isTold, all.Contains("\"traction_control\":\"9\"", StringComparison.Ordinal));
-        var changed = await Lookups.AnswerAsync(new ToolCall("1", "get_settings", """{"which":"changed"}"""), play.Race, rules, CancellationToken.None);
+        var asked = new ToolCall("1", "get_settings", """{"which":"changed"}""");
+        var changed = await Lookups.AnswerAsync(asked, play.Race, rules, CancellationToken.None);
         Assert.Equal(isTold ? null : "private_setup", changed.Text("problem.why"));
+        Assert.Equal(isTold ? "8.6" : null, changed.Text("settings.traction_control_at_the_start"));
+        // With another setup in the car the values of the old one are no "at the start" any more.
+        play.Info = play.Info with { Setup = new SetupSheet(play.Info.PlayerCar.Path, "own_quali", 2, new Dictionary<string, string> { ["DriveBrake/BrakeBias"] = "55.0%" }), PlayerCar = play.Info.PlayerCar with { SetupName = "own_quali.sto" } };
+        play.To(930, 0.25);
+        Assert.Null((await Lookups.AnswerAsync(asked, play.Race, rules, CancellationToken.None)).Text("settings.traction_control_at_the_start"));
+    }
+
+    /// <summary>"Your best is 1:31.9" when that lap was cut and every table shows 1:32.6: the driver would laugh.</summary>
+    [Fact]
+    public void A_lap_that_does_not_count_is_not_his_best()
+    {
+        var play = new FactsRace(Script with { Sim = Sim.LeMansUltimate });
+        play.Twist = frame =>
+        {
+            ref var me = ref frame.Cars[Script.Player];
+            // Lap 6 is two seconds quicker than all others and does not count.
+            if (me.LapsCompleted == 5) me.Flags |= CarFlags.LapInvalid;
+            if (me.LapsCompleted < 6) return;
+            var lines = play.Truth.LineCrossings(Script.Player);
+            me.BestLap = lines.Zip(lines.Skip(1), (from, to) => (float)(to - from)).Where((_, lap) => lap is > 0 and not 5).Min();
+            if (me.LapsCompleted == 6) me.LastLap = me.BestLap - 2;
+        };
+        Assert.True(play.Until(() => play.Race.Laps[Script.Player].Best < play.Frame.Cars[Script.Player].BestLap - 1, 900, 0.5), "the lap book never saw the quicker lap");
+        var sheet = play.Whole();
+        Assert.Equal(play.Frame.Cars[Script.Player].BestLap, sheet.Value("me.best_lap_time"), 0.06);
+        Assert.False(sheet.Has("me.last_lap_is_best"));
+    }
+
+    /// <summary>After the flag nobody closes in any more, there is nothing to stop for, and the places are the final ones.</summary>
+    [Fact]
+    public void After_the_flag_nothing_is_told_that_only_a_race_has()
+    {
+        var play = new FactsRace(Script with { RaceSeconds = 900 });
+        Assert.True(play.Until(() => play.Race.Finish.Finished, 1300, 0.25));
+        play.To(play.Truth.Time + 5, 0.25);
+        var sheet = play.Whole();
+        Assert.Equal(("finished", "yes"), (sheet.Text("session.phase"), sheet.Text("me.finished")));
+        Assert.True(sheet.Has("ahead.car") && sheet.Has("behind.car"));
+        foreach (var path in new[] { "ahead.gap_trend", "behind.gap_trend", "ahead.catch_from_laps", "stop.call", "stop.stops_left", "fuel.short_laps", "fuel.spare_laps", "session.to_go_laps", "me.net_place" }) Assert.False(sheet.Has(path), path);
+        Assert.Equal(play.Frame.Cars[Script.Player].ClassPosition, sheet.Value("me.place"));
+    }
+
+    /// <summary>A broken number of a game or of a plan is no number at all, and never breaks the page for everybody else.</summary>
+    [Theory]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(float.NegativeInfinity)]
+    [InlineData(float.NaN)]
+    public void What_is_no_number_is_left_out(float broken)
+    {
+        var play = new FactsRace(Script) { Twist = frame => (frame.Player.FuelLitres, frame.Weather.TrackTemp, frame.Weather.WindSpeed) = frame.SessionTime < 880 ? (frame.Player.FuelLitres, frame.Weather.TrackTemp, frame.Weather.WindSpeed) : (broken, broken, broken) };
+        play.To(900);
+        FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(20, broken, broken, 'D')], Cost = broken, Position = broken, Chance = broken });
+        foreach (var sheet in Everything(play, FactsRace.Rules))
+        {
+            using var json = JsonDocument.Parse(sheet.ToJson());
+            Assert.DoesNotContain(sheet.Facts, fact => float.IsInfinity(fact.Value));
+        }
+    }
+
+    /// <summary>He is last of those who still race: nobody is behind him, and no place either that a sentence could speak of.</summary>
+    [Fact]
+    public void Behind_the_last_one_there_is_nobody()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 1800 }).To(600);
+        Assert.True(play.Until(() => play.Whole().Has("me.nobody_behind"), 900, 1));
+        var sheet = play.Whole();
+        Assert.Equal((3, 3), (sheet.Value("me.place"), sheet.Value("me.class_cars")));
+        Assert.False(sheet.Has("behind.car"));
+        Assert.Equal("Nobody behind you in your class.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.gap-behind", play.For("answer.gap-behind"))?.Text);
+        Assert.NotEqual("", new SentenceCheck(Language.English, sheet).Check("P4 is right behind you.").Complaint);
     }
 
     [Fact]
@@ -320,6 +392,7 @@ public sealed class FactsPictureTests
     [Fact]
     public void A_silent_game_and_the_garage_are_told()
     {
+        Assert.Equal("none, no game is running", new FactsRace(Script).Whole().Text("session.data"));
         var play = new FactsRace(Script).To(600);
         Assert.False(play.Whole().Has("session.data"));
         play.Race.GoSilent();

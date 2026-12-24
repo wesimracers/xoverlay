@@ -202,6 +202,7 @@ internal sealed partial class Blocks
             Put("from", (float)Math.Max(0, point.From - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             Put("rain_chance", point.Chance, FactKind.Share, 0, Trust.Estimated);
+            Word("rain", point.Rain switch { >= 0.6f => "heavy", >= 0.25f => "medium", > 0 => "light", _ => null });
             Yes("read_by_the_driver", point.FromDriver);
         }
         if (minutes > 0 && number == 0)
@@ -244,9 +245,10 @@ internal sealed partial class Blocks
             return;
         }
         Sheet.Block("settings");
+        var turned = Turned();
         foreach (var (control, name) in Controls)
         {
-            var (now, before) = (Frame.Player.Control(control), Before(control));
+            var (now, before) = (Frame.Player.Control(control), turned.GetValueOrDefault(control, float.NaN));
             if (float.IsNaN(now) || (float.IsNaN(before) && !all)) continue;
             Sheet.Setting(name, Text(now));
             if (!float.IsNaN(before)) Sheet.Setting(name + "_at_the_start", Text(before));
@@ -257,17 +259,17 @@ internal sealed partial class Blocks
         static string Text(float value) => value.ToString("0.##");
     }
 
-    /// <summary>The value of a control before the driver has turned it with this setup, NaN when he has not.</summary>
-    private float Before(InCarControl control)
+    /// <summary>The controls the driver has turned with this setup, each with its value before the first time.</summary>
+    private Dictionary<InCarControl, float> Turned()
     {
-        var before = float.NaN;
+        var turned = new Dictionary<InCarControl, float>();
         var number = BeforeOldest;
         while (race.Events.TryNext(ref number, out var next))
         {
-            if (next.Kind is RaceEventKind.SessionStarted or RaceEventKind.SetupChanged) before = float.NaN;
-            else if (next.Kind == RaceEventKind.ControlChanged && next.Other == (int)control && float.IsNaN(before)) before = next.Before;
+            if (next.Kind is RaceEventKind.SessionStarted or RaceEventKind.SetupChanged) turned.Clear();
+            else if (next.Kind == RaceEventKind.ControlChanged) turned.TryAdd((InCarControl)next.Other, next.Before);
         }
-        return before;
+        return turned;
     }
 
     public void Events(int minutes, string about)
