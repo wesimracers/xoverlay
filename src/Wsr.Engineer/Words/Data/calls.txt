@@ -502,7 +502,7 @@ es-419 warm  El líder paró. Sigue así.
 es-419 tough El líder paró. Aprovecha.
 
 [rival.back] 2
-? behind.pits=out_lap
+? behind.pits=out_lap behind.gap_s
 en    calm  Car behind is back out, {behind.gap_s}. | The car that stopped is out, {behind.gap_s} behind you.
 en    warm  Car behind is back out, {behind.gap_s}. | The car that stopped is out, {behind.gap_s} behind you. Nicely done.
 en    tough Car behind is back out, {behind.gap_s}. Keep him there.
@@ -518,7 +518,7 @@ es-ES tough El de detrás ha salido de boxes, {behind.gap_s}. Que siga ahí.
 es-419 calm  El de atrás salió de boxes, {behind.gap_s}. | El que paró sale {behind.gap_s} detrás de ti.
 es-419 warm  El de atrás salió de boxes, {behind.gap_s}. | El que paró sale {behind.gap_s} detrás de ti. Muy bien hecho.
 es-419 tough El de atrás salió de boxes, {behind.gap_s}. Que siga ahí.
-? ahead.pits=out_lap
+? ahead.pits=out_lap ahead.gap_s
 en    calm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out, {ahead.gap_s} ahead of you.
 en    warm  Car ahead is back out, {ahead.gap_s}. | The car that stopped is out, {ahead.gap_s} ahead of you. Have a look.
 en    tough Car ahead is back out, {ahead.gap_s}. Go get him.
@@ -1079,7 +1079,17 @@ es    warm  {me.place}. Respira y vamos otra vez. | {me.place}, pierdes {event.l
 es    tough {me.place}. Recupérala. | {me.place}, pierdes {event.lost}. Recupérala.
 es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. Pelea por ella.
 
-[lap.time] 3 me.last_lap_time
+[lap.time] 3
+? me.last_lap_time me.last_lap_counts=no
+en    any  Last lap, {me.last_lap_time}, but it doesn't count.
+en    any  That was a {me.last_lap_time}, but it doesn't count.
+pt    any  Última volta, {me.last_lap_time}, mas não conta.
+pt-BR any  Você fez {me.last_lap_time}, mas não conta.
+pt-PT any  Fizeste {me.last_lap_time}, mas não conta.
+es    any  Última vuelta, {me.last_lap_time}, pero no cuenta.
+es-ES any  Has hecho {me.last_lap_time}, pero no cuenta.
+es-419 any  Hiciste {me.last_lap_time}, pero no cuenta.
+? me.last_lap_time
 en    calm  Last lap, {me.last_lap_time}. | Last lap, {me.last_lap_time}. Your best is {me.best_lap_time}.
 en    calm  That was a {me.last_lap_time}. | That was a {me.last_lap_time}, best {me.best_lap_time}.
 en    warm  {me.last_lap_time} last lap. Keep it flowing. | {me.last_lap_time} last lap, your best is {me.best_lap_time}. Keep it flowing.

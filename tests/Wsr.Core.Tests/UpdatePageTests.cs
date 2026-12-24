@@ -157,6 +157,15 @@ public sealed class UpdatePageTests
         Assert.True(stage.Click("The code for the others").Shows("7KQF2-9M2XA"));
     }
 
+    /// <summary>The licence of the font asks for it.</summary>
+    [Fact]
+    public void The_licences_of_the_font_and_of_NET_can_be_read_in_the_app()
+    {
+        var stage = new Stage(new StandInApp(), [new GeneralPage()], height: 5000).Click("More").Click("Licences of others");
+        Assert.True(stage.Shows("SIL OPEN FONT LICENSE Version 1.1"));
+        Assert.True(stage.Shows("Copyright (c) .NET Foundation and Contributors"));
+    }
+
     [Fact]
     public void Starting_with_Windows_is_asked_of_Windows_and_not_offered_where_it_cannot_work()
     {

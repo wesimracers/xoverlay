@@ -138,7 +138,7 @@ best = mejor | mejores | mas rapida | record | mejor vuelta | vuelta rapida
 pace = ritmo | media | promedio | rodando | rueda | girando | vuelta normal | va haciendo | esta haciendo | vas haciendo | estas haciendo | rodar | mejor ritmo | ritmo mejor
 ideal = ideal | teorica | vuelta perfecta
 
-left = queda~ | de aqui al final | de aqui en adelante | #points mas | permitir * # | cuantas veces mas | cuantas mas | antes de * seco | antes de * secos | otr~ #laps | otr~ #min | otr~ #points | otr~ #litres | #laps mas | #litres mas | sobra~ | en el tanque | en el deposito | combustible para | da para | dura | alcanza para | aun tienes # | todavia tienes # | todavia tenemos # | aun hay # | todavia hay #
+left = queda~ | de aqui al final | de aqui en adelante | #points mas | permitir * # | cuantas veces mas | cuantas mas | antes de * seco | antes de * secos | otr~ #laps | otr~ #min | otr~ #points | otr~ #litres | #laps mas | #litres mas | sobra~ * en el tanque | sobra~ * en el deposito | sobra~ #min | en el tanque | en el deposito | combustible para | da para | dura | alcanza para | aun tienes # | todavia tienes # | todavia tenemos # | aun hay # | todavia hay #
   | #stops mas | otra parada | plan es #stops | te quedan | te queda | antes de * sancion | antes de * penal~ | hasta * sancion | hasta * penal~ | para * sancion | para * penal~ | a bordo | disponible | por delante $
 # "Faltan": laps to go, or what is missing when fuel is the topic.
 lacking = faltan | falta | falt~ #laps | te falta~
@@ -185,8 +185,11 @@ right-side = derech~
 worst = peor | mas gastado | mas usado | mas desgastado | mas gastada
 chance = probabilidad~ | opcion~ | posibilidad~ | probable | confianza | por ciento de que
 opens = como pronto | lo mas temprano | lo mas pronto | ventana abre | ventana * abre | ventana abierta | ventana * abierta | ventana * abrio | que abre en | abre en la vuelta # | abre en la #lap | a partir de | desde la #lap | desde la vuelta # | empieza
-closes = cierra | lo mas tarde | como muy tarde | como tarde | como mucho
-later = mas tarde | despues | mas profundo | tarde
+closes = cierra | lo mas tarde | como muy tarde | como tarde | como mucho | lluvia para en #min | lluvia * parar~ | lluvia * termin~ | lluvia * acab~ | lluvia * dur~ | lluvia * pasa~ | lluvia * sigue
+  | lluvia * seguira | lluvia * continu~ | deja~ de llover | deje de llover | para~ de llover | seguira lloviendo | sigue lloviendo | lloviendo #min | llovera hasta | llueve hasta | escampa~ | hasta cuando * llover
+  | hasta cuando * lluvia | hasta cuando * llueve | cuanto * llover | cuanto * lluvia | #min de lluvia | #min mas de lluvia
+later = mas tarde | despues | mas profundo | tarde | para entonces | en #laps | dentro de #laps
+ago = hace | desde
 earlier = antes | mas pronto | demasiado pronto | pronto
 
 # What the words claim. Who does it comes from the words around. "<gaps>" stands for each word of that list.
@@ -218,6 +221,7 @@ my-pace-steady = ritmo constante | ritmo es constante | ritmo estable | ritmo es
 equal = mismo ritmo | ritmo igual | iguales de ritmo | igual de ritmo | ritmos iguales | parejos | igualados | @ * a tu ritmo | @ * tu mismo ritmo
 drying = secando | va secando | se va secando | vaya secando | secando se | se seca | mas seca | carril seco | trazada seca | va a secar | se seco | mas seco | pista * mas seca | pista * quedando seca | quedando seca
 wetter = mas mojada | mojando | mas agua | empeorando | empeora | pista * mas mojada | mas humeda
+rains-now = esta lloviendo | llueve ahora | lloviendo ahora | sigue lloviendo | todavia llueve | aun llueve
 raining = lluvia | lluvia llegando | lluvia acercando se | lluvia en camino | lloviendo | llueve | lloveria | llovera | va a llover | larga a llover | chubasco~ | llovizna~ | chispeando | llover | lluvia llega | lluvia llega en # | llega la lluvia | llega lluvia | viene lluvia | viene la lluvia | lluvia viene | lluvia en #min
 rain-over = dejo de llover | ha dejado de llover | paro la lluvia | la lluvia paro | la lluvia ha parado | se acabo la lluvia | paro de llover | ha parado de llover | sin lluvia | no hay lluvia | no hay prevision de lluvia | sin prevision de lluvia | no viene lluvia | no se espera lluvia
   | nada de lluvia | no hay pronostico de lluvia | no esta lloviendo
@@ -247,7 +251,7 @@ places-gained = =ganar * posicion | =ganar * posiciones | =ganar #places | =gana
 places-lost = =pierder * posicion | =pierder * posiciones | =pierder #places | =pierder * puesto~ | =perder * posic~ | =perder #places | =perder * puesto~ | caiste #places | has caido #places | bajaste #places | posicion perdida | posiciones perdidas | caiste a #place | has caido a #place
   | bajaste a #place | caes a #place | bajas a #place | bajamos #places | bajamos a #place | caemos #places | caemos a #place
 leading = eres lider | lideras | eres el lider | vas lider | en cabeza | vas primero | liderando | vamos primeros | lideramos | vas en cabeza | encabezas | vas en primera posicion | sigues primero | sigues lider
-final-lap = ultima vuelta de la carrera | es la ultima vuelta | ^ ultima vuelta $ | vuelta final | ultima $ | queda una vuelta | esta es la ultima | bandera blanca
+final-lap = ultima vuelta de la carrera | es la ultima vuelta | ^ ultima vuelta $ | vuelta final | ultima $ | queda una vuelta | esta es la ultima
 caution = safety car | coche de seguridad | auto de seguridad | full course yellow | fcy | pace car | neutralizada | neutralizacion | bandera amarilla general | amarilla general
 yellow = amarilla | bandera amarilla | amarillas | banderas amarillas
 red-flag = bandera roja | roja

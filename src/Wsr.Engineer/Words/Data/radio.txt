@@ -165,10 +165,10 @@ pt    any  Os dados voltaram.
 es    any  Los datos han vuelto.
 
 [radio.offline] 2
-en    any  No connection to the AI. I keep going with the basics.
-pt-BR any  Sem conexão com a IA. Sigo com o básico.
-pt-PT any  Sem ligação à IA. Continuo com o básico.
-es    any  Sin conexión con la IA. Sigo con lo básico.
+en    any  The AI isn't answering. I keep going with the basics.
+pt-BR any  A IA não está respondendo. Sigo com o básico.
+pt-PT any  A IA não está a responder. Continuo com o básico.
+es    any  La IA no responde. Sigo con lo básico.
 
 [radio.online] 3
 en    any  The AI is back. Ask me anything again.

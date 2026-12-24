@@ -1,3 +1,4 @@
+using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -183,6 +184,45 @@ public sealed class DirectorReasonTests
         Assert.Empty(pointed);
     }
 
+    [Theory]
+    // The strategist changes his mind every third lap: the driver hears a new word every nine minutes at most.
+    [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, true)]
+    // After "hold this pace" somebody comes from behind, or the tank does not reach the flag: that cannot wait so long.
+    [InlineData(GoalKind.Push, GoalReason.CarBehindIsAThreat, false)]
+    [InlineData(GoalKind.Save, GoalReason.SavingReachesTheFlag, false)]
+    public void How_hard_to_drive_does_not_change_with_every_mood_of_the_strategist(GoalKind kind, GoalReason reason, bool waits)
+    {
+        var race = new DirectorRace(Lonely with { RaceSeconds = 6000 });
+        race.To(Lap, 0.02f);
+        var from = race.Race.Now;
+        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Goal),
+            (state.Frame.PlayerCar.Lap / 3) % 2 == 0 ? new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, Lap) : new PaceGoal(kind, reason, -1, 9, 9, 0.1f, Lap));
+        race.Run(2700);
+        var told = race.Director.Calls.All.Where(remark => remark is { Kind: "how-hard-to-drive", Fate: Fate.Said }).ToList();
+        Assert.InRange(told.Count, 4, waits ? 5 : 8);
+        Assert.All(told.Skip(1).Zip(told), pair => Assert.True(pair.First.Clock - pair.Second.Clock > 540 || (pair.First.Call != "goal.hold" && !waits), race.Story()));
+    }
+
+    // ---- after the flag ----
+
+    [Theory]
+    [InlineData(5, 6)]
+    [InlineData(6, 5)]
+    public void After_the_flag_he_hears_by_how_much_and_what_cost_him_the_most(int player, int other)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 2)], Player = player, RaceSeconds = 900 });
+        Assert.True(race.Until(() => race.Times("race.bill") == 1, 1500), race.Story());
+        var (mine, theirs) = (race.Race.Laps[race.Race.Me].All[^1], race.Race.Laps[other].All[^1]);
+        Assert.Equal(mine.Number, theirs.Number);
+        var gap = (float)(mine.EndedAt - theirs.EndedAt);
+        var facts = race.Director.Facts("race.bill", race.Race, new Engineer.Facts.PictureRules(new Units(true, true), Names: false, BoughtSetups: false), new Engineer.Facts.CallSubject(other)).Facts;
+        Assert.Contains(facts, fact => fact.Path == (gap > 0 ? "bill.behind_s" : "bill.won_by_s") && MathF.Abs(fact.Value - MathF.Abs(gap)) <= 0.5f);
+        Assert.Matches(gap > 0 ? " behind the winner\\. .* cost .*the most" : "^You won by .*\\.$", race.Line.Heard[^1].Text);
+        // First the flag, then the bill, and each of them once.
+        race.Run(200);
+        Assert.Equal(["flag.finish", "race.bill"], race.Said.Where(call => call is "flag.finish" or "race.bill"));
+    }
+
     // ---- the car that is close ----
 
     private static Action<RaceState> Topic(NowKind kind, int car, Place place = default) => race =>
@@ -234,6 +274,69 @@ public sealed class DirectorReasonTests
         race.Then = _ => wanted += fights.Waits is null ? 0 : 1;
         race.Run(60);
         Assert.Equal(0, wanted);
+    }
+
+    [Fact]
+    public void A_rival_who_has_just_stopped_must_not_stop_any_more()
+    {
+        // The strategist sees him come in on this lap, and half a minute later he has done it.
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        var (rival, left) = (race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me), 1f);
+        var rivals = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "rivals");
+        typeof(RivalNotice).GetProperty(nameof(RivalNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown(car) with { LapsUntilStop = car == rival ? left : 20 }));
+        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
+        race.Run(20);
+        Assert.Equal("rival.must-stop", rivals.Waits?.Call);
+        left = 25;
+        race.Run(5);
+        Assert.Null(rivals.Waits);
+    }
+
+    [Theory]
+    [InlineData(2, 4, true)]
+    // "In one to nine laps" says nothing, and who is there within a lap is in sight.
+    [InlineData(1, 9, false)]
+    [InlineData(1, 1, false)]
+    public void That_two_will_meet_is_told_only_as_long_as_somebody_can_say_when(float earliest, float latest, bool isNews)
+    {
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        var pace = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "pace");
+        var forecast = new CatchForecast(4, 1, latest, earliest, latest, 10, 0, 0, 0, 0.9f, 8, Trust.Estimated);
+        typeof(PaceNotice).GetProperty(nameof(PaceNotice.Catch), BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(pace, (Func<RaceState, int, int, CatchForecast>)((_, _, _) => forecast));
+        Assert.Equal(isNews, race.Until(() => pace.Waits?.Call == "catch", 200));
+        // The car in front has come in: nobody can say any more when.
+        forecast = default;
+        race.Run(2);
+        Assert.Null(pace.Waits);
+    }
+
+    [Theory]
+    // He has seen him stand beside the road, and it takes the game a while until it calls him out.
+    [InlineData(60, "rival.retired")]
+    // Ten minutes later nobody asks for him.
+    [InlineData(600, "")]
+    public void A_rival_who_is_out_is_named_also_when_he_was_passed_before(double later, string call)
+    {
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        var rival = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me);
+        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
+        race.Run(20);
+        var (place, laps) = (race.Race.Frame.Cars[rival].LapFraction, race.Race.Frame.Cars[rival].LapsCompleted);
+        var isOut = false;
+        race.Game = frame =>
+        {
+            ref var car = ref frame.Cars[rival];
+            (car.LapFraction, car.LapsCompleted, car.Speed, car.Spot) = (place, laps, 0, TrackSpot.OffTrack);
+            if (isOut) car.Outcome = CarOutcome.Retired;
+        };
+        race.Run(later);
+        isOut = true;
+        race.Run(60);
+        Assert.Equal(call.Length > 0 ? 1 : 0, race.Times("rival.retired"));
     }
 
     [Fact]
