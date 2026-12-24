@@ -141,8 +141,9 @@ internal sealed class OldRecording(string path)
         player.InGarage = Bool(s, "IsInGarage");
         player.Speed = Single(s, "Speed");
         // Without a driver in the car the game writes 0 litres.
-        player.FuelLitres = player.Driving ? Single(s, "FuelLevel") : float.NaN;
-        player.FuelFraction = player.Driving ? Single(s, "FuelLevelPct") : float.NaN;
+        var seesTank = player.Driving || Bool(s, "PlayerCarInPitStall");
+        player.FuelLitres = seesTank ? Single(s, "FuelLevel") : float.NaN;
+        player.FuelFraction = seesTank ? Single(s, "FuelLevelPct") : float.NaN;
         player.FuelUseKgPerHour = Single(s, "FuelUsePerHour");
         player.Incidents = Int(s, "PlayerCarMyIncidentCount");
         player.TeamIncidents = Int(s, "PlayerCarTeamIncidentCount");
