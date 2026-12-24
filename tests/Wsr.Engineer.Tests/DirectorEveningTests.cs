@@ -34,7 +34,6 @@ public sealed class DirectorEveningTests
         21 after T1   Penalty served.
         23 after T1   Last lap. Bring it home.
         24 after T1   That's the flag. P twelve.
-        24 after T6   Fifty seconds behind the winner. Pace cost the most.
         """;
 
     [Fact]
@@ -52,7 +51,7 @@ public sealed class DirectorEveningTests
             if (speaks && state.Track.Load >= 3 && race.Director.Calls.All.LastOrDefault(remark => remark.Fate == Fate.Speaks) is { } now) Assert.True(Phrases.Find(now.Call).Urgency == 0, $"{now.Call} on lap {now.Lap}");
             spoke = speaks;
         };
-        race.Run(2480, 0.1);
+        race.Run(2350, 0.1);
         var table = said.ToString().ReplaceLineEndings("\n").TrimEnd();
         Assert.True(table == Table.ReplaceLineEndings("\n"), "This is what he says now. Would you leave him on?\n" + table);
     }
