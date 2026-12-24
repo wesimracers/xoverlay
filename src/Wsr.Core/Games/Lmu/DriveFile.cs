@@ -1,6 +1,5 @@
 using System.Globalization;
 using Wsr.Core.Model;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Games.Lmu;
 
@@ -30,28 +29,29 @@ internal sealed class DriveFile : IDisposable
     }
 
     /// <summary>
-    /// Null when the file is not for us: the game still writes it and lets nobody in, it was never finished because the game
-    /// crashed (then a second file with the ending ".wal" is left over), or it is damaged. Only the last goes to the log.
+    /// Null when the file is not for us: the game still writes it and lets nobody in, or it was never finished because the game
+    /// crashed (then a second file with the ending ".wal" is left over). A damaged one is an <see cref="InvalidDataException"/>.
     /// </summary>
     public static DriveFile? Open(string path)
     {
         if (new FileInfo(path + ".wal") is { Exists: true, Length: > 0 }) return null;
-        FileStream? stream = null;
+        FileStream stream;
         try
         {
             stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
-            return new DriveFile(stream);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            stream?.Dispose();
             return null;
         }
-        catch (InvalidDataException error)
+        try
         {
-            stream?.Dispose();
-            Log.Warn($"an LMU recording cannot be read: {error.Message}");
-            return null;
+            return new DriveFile(stream);
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
         }
     }
 

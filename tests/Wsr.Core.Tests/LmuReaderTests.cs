@@ -218,6 +218,27 @@ public sealed class LmuReaderTests
     }
 
     [Fact]
+    public void Whoever_starts_from_the_pit_lane_does_not_lead_the_race()
+    {
+        // His box lies just before the line, at the end of a lap that he has not driven.
+        var (me, late) = (Me(distance: -30), Rival(distance: 4980));
+        (me.Laps, late.Laps, late.InPits, late.Speed) = (0, 0, true, 0);
+        var game = Game(me, late);
+        game.Phase = 3;
+        game.Step();
+        (game.Phase, me.LapStart, late.LapStart, game.End) = (5, game.Clock, game.Clock, game.Clock + 3600);
+        for (var i = 0; i < 50; i++)
+        {
+            me.Distance += 10;
+            game.Step();
+        }
+        Assert.Equal((-1, -20 / 5000.0), (game.Car("Rival").LapsCompleted, game.Car("Rival").RaceDistance), (one, two) => one.Item1 == two.Item1 && Math.Abs(one.Item2 - two.Item2) < 1e-6);
+        late.Distance = 4;
+        game.Step();
+        Assert.Equal(0.0008, game.Car("Rival").RaceDistance, 1e-6);
+    }
+
+    [Fact]
     public void A_race_lasts_from_its_first_green_flag()
     {
         // The slower class starts 20 s later, and a guest comes 10 minutes after the start.

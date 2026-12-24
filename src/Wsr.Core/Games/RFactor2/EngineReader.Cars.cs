@@ -131,9 +131,11 @@ public abstract partial class EngineReader
             driven -= Math.Floor(driven) + 1;
             return true;
         }
-        var apart = !parked && _clock - entry.FollowedAt < 2 ? Math.Round(entry.Driven - driven) : 0;
+        // Whoever stands at the end of the lap when the green flag falls, as in the pit lane, has still to cross the line once.
+        var isStart = double.IsNaN(entry.FollowedAt) && laps == 0 && _race && _clock - _greenAt < 5;
+        var apart = !parked && _clock - entry.FollowedAt < 2 ? Math.Round(entry.Driven - driven) : isStart ? -1 : 0;
         entry.FollowedAt = parked ? double.NaN : _clock;
-        if (apart == -1 && place > 0.9) driven--;
+        if (apart == -1 && place > 0.8) driven--;
         // What is not counted soon is not counted at all, or only behind the pit lane: until then the car waits at the line.
         else if (((apart == 1 && driven >= 0) || (place >= 1 && entry.Driven < laps + AlmostALap)) && _clock - entry.DrivenAt < 0.5) return false;
         driven = Math.Min(driven, laps + AlmostALap);

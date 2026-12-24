@@ -26,10 +26,8 @@ public abstract partial class EngineReader
     /// <summary>Something others rely on is new: the facts are written again with the next timing table.</summary>
     private protected void FactsChanged() => _factsOld = true;
 
-    private protected const int ByBestLaps = -1;
-
-    /// <summary>How fast a class is by its name, 0 = unknown. <see cref="ByBestLaps"/> when names mean nothing in this game.</summary>
-    private protected abstract int SpeedOf(string className);
+    /// <summary>How fast a class is by its name, 0 = unknown. Null when names mean nothing in this game: then the best laps tell.</summary>
+    private protected abstract int? SpeedOf(string className);
 
     /// <summary>The car as the game calls it, the same for every livery.</summary>
     private protected abstract string CarNameOf(Grid.Entry entry);
@@ -45,7 +43,7 @@ public abstract partial class EngineReader
             if (text.SequenceEqual(_classes[id].Text)) return id;
         if (text.IsEmpty || _classes.Count > MostClasses) return 0;
         var name = Raw.Decode(text);
-        _classes.Add(new ClassFacts(text.ToArray(), name) { Speed = Math.Max(0, SpeedOf(name)) });
+        _classes.Add(new ClassFacts(text.ToArray(), name) { Speed = SpeedOf(name) ?? 0 });
         return _classes.Count - 1;
     }
 
@@ -77,7 +75,7 @@ public abstract partial class EngineReader
     /// <summary>What can change without any name being new.</summary>
     private void CheckFacts()
     {
-        if (SpeedOf("") == ByBestLaps) RankClasses();
+        if (SpeedOf("") is null) RankClasses();
         if (LengthOfSession() is var length && (double.IsNaN(length) != double.IsNaN(_sessionLength) || Math.Abs(length - _sessionLength) > 1)) (_sessionLength, _factsOld) = (length, true);
         if (!_hasMine) return;
         var own = (Raw.Positive(_mine, CarAt.Limiter), Raw.Positive(_mine, CarAt.Tank), _mine[CarAt.Gears]);

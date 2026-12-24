@@ -77,7 +77,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
         catch (Exception error) when (error is InvalidDataException or IOException or JsonException)
         {
-            Log.Warn($"an LMU recording cannot be read: {error.Message}");
+            Log.Error("an LMU recording cannot be read", error);
             return null;
         }
     }

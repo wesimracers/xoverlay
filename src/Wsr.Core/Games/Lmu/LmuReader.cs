@@ -126,7 +126,7 @@ public sealed class LmuReader : EngineReader
         return name;
     }
 
-    private protected override int SpeedOf(string className) => className switch
+    private protected override int? SpeedOf(string className) => className switch
     {
         "Hyper" => 100, "LMP2" => 80, "LMP2_ELMS" => 75, "LMP3" => 70, "Innovative" => 65, "GTE" => 60, "GT3" => 50, _ => 0,
     };

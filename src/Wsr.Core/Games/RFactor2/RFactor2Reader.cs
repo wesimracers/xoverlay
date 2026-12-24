@@ -108,7 +108,7 @@ public sealed class RFactor2Reader : EngineReader
     /// <summary>There is no name of the model, only that of the entry.</summary>
     private protected override string CarNameOf(Grid.Entry entry) => TakeApart(entry.Vehicle.ToString()).Team;
 
-    private protected override int SpeedOf(string className) => ByBestLaps;
+    private protected override int? SpeedOf(string className) => null;
 
     private protected override string GameBuild => "";
 

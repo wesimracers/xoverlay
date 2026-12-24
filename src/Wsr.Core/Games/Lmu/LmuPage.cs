@@ -209,7 +209,7 @@ public sealed class LmuPage(IWeb web, Func<double> now)
         var stops = new PitTimes
         {
             TwoTyres = Of("TwoTireChange"), FourTyres = Of("FourTireChange"), LitresPerSecond = Of("FuelFillRate"), FuelHose = Of("FuelInsert") + Of("FuelRemove"),
-            EnergyPerSecond = Of("virtualEnergyFillRate"), EnergyHose = Of("virtualEnergyInsert") + Of("virtualEnergyRemove"), DriverChange = Of("DriverChange"), Brakes = Of("BrakeChange"),
+            EnergyPerSecond = Of("virtualEnergyFillRate") is > 0 and var rate ? rate : float.NaN, EnergyHose = Of("virtualEnergyInsert") + Of("virtualEnergyRemove"), DriverChange = Of("DriverChange"), Brakes = Of("BrakeChange"),
             RepairBody = Of("FixAeroDamage"), RepairAll = Of("FixAllDamage"), TyresBesideFuel = Of("TireTimeConcurrent") > 0,
             FuelDelay = Of("FuelRandomDelay"), TyreDelay = Of("RandomTireDelay"), RepairDelay = Of("FixRandomDelay"),
         };
