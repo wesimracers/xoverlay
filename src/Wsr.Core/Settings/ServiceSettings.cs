@@ -16,7 +16,6 @@ public sealed class ShieldSettings
     public bool ReturnFocus = true;
     /// <summary>Windows setting that stops programs from taking the foreground.</summary>
     public bool LockFocus = true;
-    public bool MuteNotifications = true;
     /// <summary>Nobody may come to the front: the list below is kept but ignored.</summary>
     public bool BlockAll;
     /// <summary>Programs that may come to the front.</summary>

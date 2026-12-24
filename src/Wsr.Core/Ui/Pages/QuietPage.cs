@@ -34,6 +34,7 @@ public sealed class QuietPage : Page
         {
             ui.Paragraph("Questions of Windows about security, passwords and administrator rights are never suppressed. If one appears during a race, the list above says so, and what usually causes it.");
             ui.Paragraph("Windows mutes notifications by itself while a game fills the screen. The switch is called \"When playing a game\", under Notifications, Do not disturb.");
+            if (ui.Button("Open notification settings")) ui.Host.OpenLink("ms-settings:notifications");
         }
         if (changed) app.Save(ui.SameStep);
     }
