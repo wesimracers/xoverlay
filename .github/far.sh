@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE '^\s*$|^  Passed '; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE '^\s*$|^  Passed '
+EVENINGS=1-600 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter 'FullyQualifiedName~DayOneSearch' 2>&1 | grep 'bad, \|BAD\|error' | cut -c1-300 | head -60
+dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo -v m --filter 'FullyQualifiedName!~DayOneSearch' 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | tail -40
