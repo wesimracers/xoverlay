@@ -110,6 +110,211 @@ public sealed class DayOneLearningTests : IDisposable
             [.. new TrackPace(new TrackLap(length / lap.Seconds.Length, lap.Seconds, lap.Work), []).Calm.Where(calm => calm.Until - calm.From > 2 && calm.From > 1 && calm.Until < lap.Seconds.Sum() - 1)];
     }
 
+    // ---- which files, how many, and when ----
+
+    [Fact]
+    public async Task The_newest_three_drives_that_are_worth_it_count_and_those_he_drove_last_come_first()
+    {
+        var files = new Files();
+        files.Add("Spa", "gt3", days: 40, laps: 9);
+        files.Add("Spa", "gt3", days: 30, laps: 9);
+        files.Add("Spa", "gt3", days: 20, laps: 1);        // to the pits and back
+        files.Add("Spa", "gt3", days: 10, laps: 9);
+        files.Add("Spa", "gt3", days: 9, laps: 9);
+        files.Add("Monza", "gt3", days: 3, laps: 9);
+        files.Add("Monza", "gtp", days: 90, laps: 9);
+        files.Add("Monza", "gt3", days: -2, laps: 9);      // since the app is there it learns while he drives
+        var (learner, driven) = (Learner(files), new List<string>());
+        learner.Driven = (_, run) => driven.Add($"{run.Track.Name} {run.Car.Path} {(Installed - run.At).TotalDays}");
+        await learner.GoOnAsync(200, default);
+        Assert.Equal(["Monza 3", "Spa 9", "Spa 10", "Spa 20", "Spa 30", "Monza 90"], files.Read);
+        Assert.Equal(["Monza gt3 3", "Spa gt3 30", "Spa gt3 10", "Spa gt3 9", "Monza gtp 90"], driven);     // the oldest teaches first
+        Assert.Equal("7 sessions, 2 cars, 2 tracks. All of it is read.", learner.State!.Text);
+
+        // The next start of the app has nothing to do, and a new drive is no old one.
+        files.Read.Clear();
+        await Learner(files).GoOnAsync(200, default);
+        Assert.Empty(files.Read);
+    }
+
+    [Fact]
+    public async Task Two_gigabytes_are_enough_for_one_evening()
+    {
+        var files = new Files();
+        for (var i = 0; i < 5; i++) files.Add($"Track {i}", "gt3", days: 1 + i, laps: 9, bytes: 900L << 20);
+        files.Add("Track 9", "gt3", days: 50, laps: 9, bytes: 3L << 30);       // nobody drives so long
+        var learner = Learner(files);
+        await learner.GoOnAsync(200, default);
+        Assert.Equal(2, files.Read.Count);
+        Assert.Equal("6 sessions, 1 car, 6 tracks. 33 % is read, that is enough for today.", learner.State!.Text);
+        await learner.GoOnAsync(200, default);
+        _now += TimeSpan.FromHours(6);      // two in the morning is still the same evening
+        await Learner(files).GoOnAsync(200, default);
+        Assert.Equal(2, files.Read.Count);
+        _now += TimeSpan.FromHours(16);
+        learner = Learner(files);
+        await learner.GoOnAsync(200, default);
+        Assert.Equal(4, files.Read.Count);
+        _now += TimeSpan.FromHours(24);
+        await learner.GoOnAsync(200, default);
+        Assert.Equal((5, true), (files.Read.Count, learner.State!.IsDone));
+    }
+
+    /// <summary>What he did with this app counts more than what is in old files.</summary>
+    [Fact]
+    public async Task What_the_app_has_learned_itself_stays()
+    {
+        var key = new KnowledgeKey("fuel", Sim.IRacing, "spa", "gt3");
+        _shelf.Save(key, new UseNote { Dry = new LapUse(3.3f, 0.1f, 12), GameBuild = "2026.12.16.02" }, ResourceJson.Default.UseNote);
+        var files = new Files();
+        files.Add("Spa", "gt3", days: 5, laps: 9);
+        files.Add("Spa", "gt4", days: 6, laps: 9);
+        await Learner(files).GoOnAsync(200, default);
+        Assert.Equal((3.3f, 12), (_shelf.Load(key, ResourceJson.Default.UseNote)!.Dry.PerLap, _shelf.Load(key, ResourceJson.Default.UseNote)!.Dry.Laps));
+        Assert.Equal(2f, _shelf.Load(key with { Car = "gt4" }, ResourceJson.Default.UseNote)!.Dry.PerLap, 0.01f);
+    }
+
+    /// <summary>With an older version of the game a number is only a hint, and after new tyres or another suspension it is worth nothing.</summary>
+    [Fact]
+    public async Task Of_a_car_that_was_changed_since_only_the_map_is_used()
+    {
+        Write("old.ibt", laps: 4, new Shelf(), Installed.AddDays(-150), build: "2026.07.20.01");
+        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.09" })).GoOnAsync(20, default);
+        Assert.Equal([new KnowledgeKey("track", Sim.IRacing, "iracing-900")], _shelf.Keys);
+
+        File.Delete(Path.Combine(_folder, "old-telemetry.txt"));
+        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.06" })).GoOnAsync(20, default);
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "lap-dry", Car: "demogtp" });
+        Assert.DoesNotContain(_shelf.Keys, key => key.Topic == "best-lap");     // no measure for today
+        var race = new RaceState(_shelf);
+        var (simulator, frame) = (new RaceSimulator(Script()), new Frame());
+        simulator.RunUntil(20, 0.1, frame, _ => race.Update(frame, Facts(simulator)));
+        Assert.True(race.Fuel is { LapsKnown: 0, PerLap: > 1 });
+    }
+
+    [Fact]
+    public async Task A_broken_file_is_left_out_with_one_line()
+    {
+        Write("good.ibt", laps: 4, new Shelf(), Installed.AddDays(-3));
+        var bytes = File.ReadAllBytes(Path.Combine(_folder, "good.ibt"));
+        File.WriteAllBytes(Path.Combine(_folder, "cut.ibt"), bytes[..100]);
+        var (said, thread) = (new List<string>(), Environment.CurrentManagedThreadId);
+        void Hear(string line)
+        {
+            // Other tests break their own files at the same time.
+            if (line.Contains("telemetry file", StringComparison.Ordinal) && Environment.CurrentManagedThreadId == thread) said.Add(line);
+        }
+        Log.Written += Hear;
+        var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
+        await learner.GoOnAsync(20, default);
+        Log.Written -= Hear;
+        Assert.Single(said);
+        Assert.Equal("1 session, 1 car, 1 track. All of it is read.", learner.State!.Text);
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+    }
+
+    /// <summary>A file that breaks our own code must not keep the others from being read, now or tomorrow.</summary>
+    [Fact]
+    public async Task A_file_that_nobody_understands_is_not_tried_again_and_again()
+    {
+        var files = new Files();
+        files.Add("Spa", "gt3", days: 5, laps: 9);
+        files.Add("Monza", "gt3", days: 6, laps: 9);
+        files.Harmful = "Spa";
+        await Learner(files).GoOnAsync(200, default);
+        Assert.Equal(["Spa 5", "Monza 6"], files.Read);
+        files.Read.Clear();
+        await Learner(files).GoOnAsync(200, default);
+        Assert.Empty(files.Read);
+        Assert.Contains(_shelf.Keys, key => key.Track == "monza");
+    }
+
+    /// <summary>He starts the game while a file is being read: within a second the disk and the processor are his. Later it goes on.</summary>
+    [Fact]
+    public async Task A_game_that_starts_stops_the_work_within_a_second()
+    {
+        for (var i = 0; i < 3; i++) Write($"{i}.ibt", laps: 3, NoKnowledge.Instance, Installed.AddDays(-3 - i), seed: i);
+        using var worker = new OwnThread();
+        var files = new IbtFiles(_folder, NoCars.Instance, worker);
+        var learner = new Learning(_folder, _shelf, files, NoCars.Instance, worker, new Clock(() => _now));
+        foreach (var wait in (int[])[5, 60, 200])
+        {
+            using var stop = new CancellationTokenSource();
+            var work = learner.GoOnAsync(20, stop.Token);
+            Thread.Sleep(wait);
+            stop.Cancel();
+            var stopped = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                await work;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            Assert.True(stopped.Elapsed.TotalSeconds < 1, $"It took {stopped.Elapsed.TotalSeconds:F1} s.");
+        }
+        await learner.GoOnAsync(20, default);
+        Assert.True(learner.State!.IsDone);
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+    }
+
+    [Fact]
+    public async Task Races_teach_too_but_are_no_test_of_a_setup()
+    {
+        Write("race.ibt", laps: 5, new Shelf(), Installed.AddDays(-3), session: 1);
+        var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
+        learner.Driven = (_, _) => Assert.Fail("A race is no test.");
+        await learner.GoOnAsync(20, default);
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+        Assert.Contains(_shelf.Keys, key => key.Topic == "track");
+    }
+
+    /// <summary>Telemetry files that exist only as heads and as invented laps.</summary>
+    private sealed class Files : ITelemetryFiles
+    {
+        private readonly Dictionary<string, (TelemetryHead Head, int Laps)> _files = [];
+
+        public List<string> Read { get; } = [];
+        public string Harmful { get; set; } = "";
+
+        public void Add(string track, string car, double days, int laps, long bytes = 1000)
+        {
+            var at = Installed.AddDays(-days);
+            var head = new TelemetryHead(Sim.IRacing, at, at.AddMinutes(-5), track, car, true, $"{track} {days}", bytes);
+            _files[head.File] = (head, laps);
+        }
+
+        public Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<TelemetryHead>>([.. _files.Values.Select(file => file.Head).OrderByDescending(head => head.At)]);
+
+        public Task<IReadOnlyList<RecordedRun>> RunsAsync(RecordedSession session, CancellationToken stop)
+        {
+            var (head, laps) = _files[Assert.Single(session.Files)];
+            Read.Add(head.File);
+            if (head.Track == Harmful) throw new InvalidOperationException("Nobody thought of this.");
+            var driven = Enumerable.Range(1, laps).Select(lap => new RunLap(new LapRecord(lap, 100, LapMarks.None, lap * 100, 'D', 1, (short)lap, (short)lap, 2, 90 - (2 * lap), float.NaN, 30, 0), [])).ToList();
+            return Task.FromResult<IReadOnlyList<RecordedRun>>([new RecordedRun(head.At, SessionKind.Practice, "2026.12.16.02", new TrackInfo { Key = head.Track.ToLowerInvariant(), Name = head.Track, LengthMetres = 5000 }, new PlayerCarInfo { Path = head.Car }, 7, driven)]);
+        }
+
+        public Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<RecordedLap>> LapsAsync(RecordedSession session, CancellationToken stop) => throw new NotSupportedException();
+    }
+
+    /// <summary>As in the app: one job after the other on a thread that nobody waits for.</summary>
+    private sealed class OwnThread : IWorker, IDisposable
+    {
+        private readonly System.Collections.Concurrent.BlockingCollection<Action> _jobs = [];
+
+        public OwnThread() => new Thread(() =>
+        {
+            foreach (var job in _jobs.GetConsumingEnumerable()) job();
+        }) { IsBackground = true, Priority = ThreadPriority.Lowest }.Start();
+
+        public void Run(Action job) => _jobs.Add(job);
+
+        public void Dispose() => _jobs.CompleteAdding();
+    }
+
     private static DemoScript Script(int seed = 1) => new() { Track = Park, Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0.002f, Seed = seed };
 
     private static RaceInfo Facts(RaceSimulator race, string build = "2026.12.16.02") =>
@@ -122,7 +327,7 @@ public sealed class DayOneLearningTests : IDisposable
         var game = new FakeIRacing(1, "Lat", "Lon", "LFodometer") { LapMetres = Park.Length };
         race.Step(1 / 60.0, frame);
         var info = Facts(race, build);
-        using var file = new FakeIbt(Path.Combine(_folder, name), game, FakeIRacing.Describe(info, frame, 0, session: session), at);
+        using var file = new FakeIbt(Path.Combine(_folder, name), game, FakeIRacing.Describe(info, frame, 0, session: session).Replace("2026.12.16.02", build, StringComparison.Ordinal), at);
         var watching = new RaceState(live);
         // He sat in the car for a while: in the first seconds nothing counts.
         var begin = (Session: frame.SessionTime, Seen: frame.PlayerCar.SeenAt);

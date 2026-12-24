@@ -72,7 +72,8 @@ public sealed class Learning(string folder, IKnowledge knowledge, ITelemetryFile
             var runs = new List<RecordedRun>();
             foreach (var head in pair.Files.Take(MostFiles))
             {
-                if (runs.Count == Drives || head.Bytes > PerEvening) break;
+                if (runs.Count == Drives) break;
+                if (head.Bytes > PerEvening) continue;
                 if (_log.ReadOn(_time.GetLocalNow()) + head.Bytes > PerEvening)
                 {
                     if (runs.Count > 0) break;
@@ -80,14 +81,28 @@ public sealed class Learning(string folder, IKnowledge knowledge, ITelemetryFile
                     return;
                 }
                 _log.Note(_time.GetLocalNow(), head.Bytes);
-                var session = new RecordedSession(head.At, head.Track, head.Car, "", [head.File]);
-                runs.AddRange((await files.RunsAsync(session, stop).ConfigureAwait(false)).Where(LearningDrive.IsWorthIt));
+                runs.AddRange(await RunsOf(head, stop).ConfigureAwait(false));
             }
             runs.Reverse();
             await worker.RunAsync(() => Teach(pair.Sim, runs, mostFuel, stop), stop).ConfigureAwait(false);
             _log.Finish(pair.Name);
         }
         _state = _state! with { Read = _pairs.Count, EnoughForToday = false };
+    }
+
+    /// <summary>A file that nobody understands must not keep the others from being read.</summary>
+    private async Task<IEnumerable<RecordedRun>> RunsOf(TelemetryHead head, CancellationToken stop)
+    {
+        try
+        {
+            var runs = await files.RunsAsync(new RecordedSession(head.At, head.Track, head.Car, "", [head.File]), stop).ConfigureAwait(false);
+            return runs.Where(LearningDrive.IsWorthIt);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            Log.Error("reading old telemetry", error);
+            return [];
+        }
     }
 
     private static int SessionsIn(List<TelemetryHead> heads)
@@ -105,7 +120,6 @@ public sealed class Learning(string folder, IKnowledge knowledge, ITelemetryFile
         return sessions;
     }
 
-    /// <summary>What a file teaches wrongly or not at all must not keep the others from being read.</summary>
     private bool Teach(Sim sim, List<RecordedRun> runs, float mostFuel, CancellationToken stop)
     {
         try
