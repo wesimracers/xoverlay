@@ -22,7 +22,7 @@ internal sealed class RowReader
     private const float LineAhead = 0.9999999f;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
     private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
-        Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST");
+        Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST"), Rumble = [.. Wheels.Select(wheel => $"Tire{wheel}_RumblePitch")];
 
     /// <summary>The game tells the names of the compounds only for the player's car. Sports cars have one dry tyre and then the wet one.</summary>
     public static readonly char[] UsualTyres = ['D', 'W'];
@@ -186,8 +186,9 @@ internal sealed class RowReader
         player.BatteryFraction = row.Single("EnergyERSBatteryPct");
         player.WaterTemp = row.Single("WaterTemp");
         player.OilTemp = row.Single("OilTemp");
+        // The game names the ground for one point of the car: in a recorded race that found a third of the kerbs. Where a tyre rumbles it is on one.
         var ground = GroundOf(row.Whole("PlayerTrackSurfaceMaterial"));
-        Array.Fill(player.Ground, ground);
+        for (var wheel = 0; wheel < PlayerSample.Wheels; wheel++) player.Ground[wheel] = row.Single(Rumble[wheel]) > 0 ? GroundKind.Kerb : ground;
         foreach (var (name, control) in _controls)
             if (row.Single(name) is > -100_000 and < 100_000 and var value) player.Controls[(int)control] = value;
         FillWarnings(frame, row);

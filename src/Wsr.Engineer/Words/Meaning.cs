@@ -25,6 +25,8 @@ internal enum Subject : ulong
     Gained = 0x10_0000_0000, Lost = 0x20_0000_0000, Cost = 0x40_0000_0000,
     Change = 0x100_0000_0000, Faster = 0x200_0000_0000,
     LeftFront = 0x1000_0000_0000, RightFront = 0x2000_0000_0000, LeftRear = 0x4000_0000_0000, RightRear = 0x8000_0000_0000, Worst = 0x1_0000_0000_0000,
+    /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
+    Target = 0x2_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
     /// <summary>A path with a word nobody has explained here: such a number can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
@@ -64,9 +66,9 @@ internal static class Meaning
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
     public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save |
-        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar;
+        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Target;
     /// <summary>Said with these, "a lap" is a number.</summary>
-    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank);
+    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank | Subject.Target);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
     public const Subject Move = Subject.Gained | Subject.Lost | Subject.Cost;
     public const Subject Rate = Subject.Change | Subject.Faster;
@@ -94,7 +96,7 @@ internal static class Meaning
         ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
         ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
-        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["stint"] = Subject.Stint,
+        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
         ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
         ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster,
@@ -170,7 +172,7 @@ internal static class Meaning
         var subject = Of(path);
         return subject.HasFlag(Subject.ToGo) ? Rounding.WholeUp
             : (subject & (Subject.Short | Subject.Add | Subject.Save)) != 0 ? Rounding.Up
-            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor)) != 0 ? Rounding.Down : Rounding.Nearest;
+            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor | Subject.Target)) != 0 ? Rounding.Down : Rounding.Nearest;
     }
 
     public static bool IsImperial(string path) => Parts(path) is [.., "gal" or "f" or "mph"] or [.., "gal", "per", "lap"];
