@@ -25,9 +25,10 @@ internal sealed partial class Blocks
                 NotMeasured();
                 return;
             }
-            if (CornerNumbered(turn) is not { } asked)
+            if (race.Track.Corners.FirstOrDefault(corner => race.Track.PlaceAt(corner.Apex).Turn == turn) is not { } asked)
             {
-                UnknownCorner();
+                var known = race.Track.Corners.Select(corner => race.Track.PlaceAt(corner.Apex).Turn).Where(number => number > 0).Distinct().ToList();
+                Problem("unknown_corner", "I do not know this corner by its number.", known.Count > 0 ? "turns I know: " + string.Join(", ", known) : "ask for corner 0: where he loses most");
                 return;
             }
             Turn(asked.Number, "corner", everything: true);

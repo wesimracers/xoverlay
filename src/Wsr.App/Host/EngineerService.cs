@@ -62,7 +62,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         {
             if (_shift is not { } shift || _parts is not { } parts) return ServiceState.Off;
             var engineer = _settings.Engineer;
-            if (!shift.MayTalk) return Attention("Silent until you have read the note on its page.");
+            if (!shift.MayTalk) return Attention("He stays silent until you have read the note on his page.");
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
             if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
@@ -80,7 +80,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 { } => $"{speaks}. {parts.Ears.Missing}",
-                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. With a key it also answers your questions.",
+                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. To hear you he needs a key.",
                 _ => $"{speaks}, only fixed sentences",
             });
 
@@ -95,14 +95,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public IMicrophone Microphone => _microphone;
 
-    // ---- for the ticks before a corner ----
-
-    /// <summary>The device and the volume that he has chosen, also while the engineer is off.</summary>
-    public Speaker Speaker => _speaker;
-
-    /// <summary>On the race thread.</summary>
-    public bool SaysUrgent => _shift?.SaysUrgent ?? false;
-
     /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
     public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
 
@@ -116,10 +108,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         _settings = settings;
         var engineer = settings.Engineer;
+        if (!engineer.On)
+        {
+            _ = End();
+            return;
+        }
         _speaker.Configure(engineer.Speaker, engineer.Volume, engineer.RadioSound);
-        _speaker.Delays = engineer.SpeakerDelays;
-        if (engineer.On) Arrange(settings);
-        else _ = End();
+        Arrange(settings);
     }
 
     /// <summary>A key may have come or gone, and Windows takes a moment until it knows its voices.</summary>

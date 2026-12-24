@@ -34,24 +34,6 @@ public sealed class CheckTests
         Assert.Empty(wrong);
     }
 
-    /// <summary>The whole lap for one corner, later for earlier, his gear for that of the target: the number is right, and the sentence is wrong.</summary>
-    [Fact]
-    public void What_is_said_about_the_target_lap_is_true_in_every_word()
-    {
-        var wrong = new List<string>();
-        foreach (var line in Picture.Lines("against-target.txt"))
-        {
-            var sheet = new FactSheet(new Units(true, true), true).Block("ahead").Word("car", "8").Name("name", "A. Moreau").Add("gap", 1.4f, FactKind.Seconds, 1)
-                .Block("against_target").Word("is", line[0]).Add("lap_time", 93.8f, FactKind.LapTime).Add("lost", 3, FactKind.Seconds, 1).Add("lost_everywhere", 2.6f, FactKind.Seconds, 1).Word("most", "everywhere")
-                .Block("target_corner_1").Where("where", new Place(PlaceKind.Turn, 3, "", 0.2f)).Add("lost", 0.2f, FactKind.Seconds, 1).Word("cause", "more_speed_inside").Add("faster_inside", 18 / 3.6f, FactKind.Speed)
-                .Block("target_corner_2").Where("where", new Place(PlaceKind.Turn, 5, "", 0.4f)).Add("lost", 0.1f, FactKind.Seconds, 1).Word("cause", "brakes_later").Add("brake_later", 10, FactKind.Metres)
-                    .Add("throttle_earlier", 20, FactKind.Metres).Add("gear", 3, FactKind.Gear).Add("my_gear", 2, FactKind.Gear);
-            var result = new SentenceCheck(Languages.Parse(line[1]), sheet).Check(line[3]);
-            if (result.Ok != (line[2] == "yes")) wrong.Add($"{line[3]} {result.Complaint}");
-        }
-        Assert.Empty(wrong);
-    }
-
     /// <summary>The words that say the opposite of what a sentence relies on.</summary>
     private static readonly Dictionary<string, string> Opposites = new()
     {

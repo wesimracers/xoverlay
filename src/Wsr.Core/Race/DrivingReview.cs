@@ -84,25 +84,18 @@ internal sealed class DrivingReview
         foreach (var (from, until) in lap.Slides)
             for (var i = 0; i < count; i++)
                 if (_samples[i].Time >= from && _samples[i].Time <= until) _slides[i] = true;
+        FindAngles();
     }
 
     public static LapReview Of(LapToReview lap)
     {
         var review = new DrivingReview(lap);
-        review.FindAngles();
         var passes = new List<CornerPass>();
         for (var i = 0; i < lap.Corners.Count; i++)
             if (review.Pass(i) is { } pass) passes.Add(pass);
         var found = new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
         TrackTrace.GiveBack(lap.Samples);
         return found;
-    }
-
-    /// <summary>Only the corners, null for one that was not driven as a whole; without anything that needs the angles of the tyres.</summary>
-    public static CornerPass?[] PassesOf(LapToReview lap)
-    {
-        var review = new DrivingReview(lap);
-        return [.. lap.Corners.Select((_, i) => review.Pass(i))];
     }
 
     /// <summary>1 when the car came over the line just before this sample.</summary>
@@ -161,9 +154,7 @@ internal sealed class DrivingReview
             if (_samples[i].Brake > _samples[hardest].Brake) hardest = i;
         var brakes = _samples[hardest].Brake >= Hard;
         var brakeFrom = hardest;
-        // Back to where the foot came down. For a blink it may have been off meanwhile.
-        for (var i = hardest - 1; brakes && i > 0 && (i == brakeFrom - 1 || _samples[brakeFrom].Time - _samples[i].Time < TargetBraking.Blink) && _samples[hardest].Time - _samples[i].Time < 8; i--)
-            if (_samples[i].Brake >= BrakeOn) brakeFrom = i;
+        while (brakes && brakeFrom > 1 && _samples[brakeFrom - 1].Brake >= BrakeOn && _samples[hardest].Time - _samples[brakeFrom].Time < 8) brakeFrom--;
         var turnedIn = slowest;
         var side = corner.Left ? 1 : -1;
         while (turnedIn > from && _samples[turnedIn - 1].Steering * side > TurnedIn) turnedIn--;
@@ -175,7 +166,7 @@ internal sealed class DrivingReview
         return new CornerPass
         {
             Corner = corner.Number, Lap = _lap.Lap.Number, Time = (float)(TimeAt(ends, until) - TimeAt(begins, from)), Lost = float.NaN,
-            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, SlowestAt = _samples[slowest].Place, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
+            EntrySpeed = SpeedAt(entry), ApexSpeed = _samples[slowest].Speed, Gear = _samples[slowest].Gear, ExitSpeed = SpeedAt(exit),
             BrakePoint = brakes ? entry - Where(brakeFrom, sample => sample.Brake, BrakeOn) : float.NaN, PeakBrake = _samples[hardest].Brake,
             TrailBraking = Share(turnedIn, slowest, i => _samples[i].Brake > BrakeOn),
             ThrottlePoint = opens < 0 ? float.NaN : Where(opens, sample => sample.Throttle, ThrottleOn) - _metres[slowest],
