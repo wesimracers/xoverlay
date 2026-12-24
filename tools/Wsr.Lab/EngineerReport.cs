@@ -116,7 +116,7 @@ internal static class EngineerReport
             {
                 if (remark.Fate != Fate.Waits || remark.Why == _open[remark]) continue;
                 _open[remark] = remark.Why;
-                Tell(race, race.Now, "waits", remark.Call, $"{remark.Why}; load {race.Track.Load}, needs {remark.Needs:0.0} s");
+                Tell(race, race.Now, "waits", remark.Call, $"{remark.Why}; load {race.Track.Load}");
             }
             foreach (var remark in _open.Keys.Where(remark => remark.Fate is Fate.HeldBack or Fate.Said or Fate.CutOff).ToList())
             {
