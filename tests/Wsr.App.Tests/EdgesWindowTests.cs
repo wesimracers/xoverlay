@@ -65,6 +65,15 @@ public sealed unsafe partial class EdgesWindowTests
     });
 
     [Fact]
+    public void Something_like_a_key_in_the_wrong_box_is_noticed_but_nobody_claims_to_know() => OnWindowThread(page =>
+    {
+        page.Open("Name");
+        WindowsDesktop.WriteClipboard(page.Window, "sk-abcdefgh123456789");
+        User32.SendMessage(page.Field, User32.WM_PASTE, 0, 0);
+        Assert.StartsWith("That looks like a key.", page.Message, StringComparison.Ordinal);
+    });
+
+    [Fact]
     public void Whoever_pastes_a_key_and_presses_Enter_at_once_still_gets_the_offer_to_clear_the_clipboard() => OnWindowThread(page =>
     {
         page.Open("Key");

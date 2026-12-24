@@ -201,7 +201,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private void Pasted(string text, bool tooLong)
     {
         if (tooLong) _ui.Toast($"That is too long. This box takes {_wanted?.Most} letters.");
-        else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text))) OfferToClear("Your key is still in the clipboard, where every program can read it.", User32.GetClipboardSequenceNumber());
+        else if (text.Length > 0 && (_wanted is { Secret: true } || Ui.LooksLikeKey(text)))
+            OfferToClear($"{(_wanted is { Secret: true } ? "Your key" : "That looks like a key. It")} is still in the clipboard, where every program can read it.", User32.GetClipboardSequenceNumber());
         Draw(default);
     }
 
