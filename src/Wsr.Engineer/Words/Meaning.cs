@@ -9,8 +9,9 @@ namespace Wsr.Engineer.Words;
 internal enum Subject : ulong
 {
     None = 0,
-    /// <summary>The next cars for position, the leader, the next cars on the road, and up to four others from look-ups.</summary>
+    /// <summary>The next cars for position, the leader, the next cars on the road, and up to eight others from look-ups.</summary>
     Ahead = 1, Behind = 2, Leader = 4, RoadAhead = 8, RoadBehind = 0x800_0000_0000, Car1 = 0x1000_0000_0000_0000, Car2 = 0x2000_0000_0000_0000, Car3 = 0x4000_0000_0000_0000, Car4 = 0x200_0000_0000_0000,
+    Car5 = 0x4_0000_0000_0000, Car6 = 0x8_0000_0000_0000, Car7 = 0x400_0000_0000_0000, Car8 = 0x800_0000_0000_0000,
     /// <summary>Only in sentences: the car is traffic, not a rival.</summary>
     Road = 0x400_0000_0000,
     Fuel = 0x10, Energy = 0x20, Tyres = 0x40, Stop = 0x80, Air = 0x100, Track = 0x200, Rain = 0x400, Wind = 0x800, Incidents = 0x1000, Penalty = 0x2000, Catch = 0x4000,
@@ -25,6 +26,8 @@ internal enum Subject : ulong
     Gained = 0x10_0000_0000, Lost = 0x20_0000_0000, Cost = 0x40_0000_0000,
     Change = 0x100_0000_0000, Faster = 0x200_0000_0000,
     LeftFront = 0x1000_0000_0000, RightFront = 0x2000_0000_0000, LeftRear = 0x4000_0000_0000, RightRear = 0x8000_0000_0000, Worst = 0x1_0000_0000_0000,
+    /// <summary>What a lap may use, not how much less that is: "fuel target is 2.9" and "save 0.2 a lap".</summary>
+    Target = 0x2_0000_0000_0000,
     Chance = 0x10_0000_0000_0000, Opens = 0x20_0000_0000_0000, Closes = 0x40_0000_0000_0000, Later = 0x80_0000_0000_0000, Earlier = 0x100_0000_0000_0000,
     /// <summary>A path with a word nobody has explained here: such a number can only be said through its {path}.</summary>
     Unknown = 0x8000_0000_0000_0000,
@@ -60,13 +63,13 @@ internal enum Counted : byte { Something, Stops, Cars, Laps }
 /// <summary>Reads what a fact is about out of its path, "ahead.gap_s" or "fuel.short_laps".</summary>
 internal static class Meaning
 {
-    public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4;
+    public const Subject Who = Subject.Ahead | Subject.Behind | Subject.Leader | Subject.RoadAhead | Subject.RoadBehind | Subject.Car1 | Subject.Car2 | Subject.Car3 | Subject.Car4 | Subject.Car5 | Subject.Car6 | Subject.Car7 | Subject.Car8;
     public const Subject Topic = Subject.Fuel | Subject.Energy | Subject.Tyres | Subject.Stop | Subject.Air | Subject.Track | Subject.Rain | Subject.Wind | Subject.Incidents | Subject.Penalty | Subject.Now;
     public const Subject WhichLap = Subject.Last | Subject.Best | Subject.Pace | Subject.Ideal;
     public const Subject Amount = Subject.Left | Subject.Short | Subject.Spare | Subject.Add | Subject.Tank | Subject.Use | Subject.Save |
-        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar;
+        Subject.Stint | Subject.GoodFor | Subject.ToGo | Subject.Total | Subject.Limit | Subject.SoFar | Subject.Target;
     /// <summary>Said with these, "a lap" is a number.</summary>
-    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank);
+    public const Subject Counting = Amount & ~(Subject.Save | Subject.Add | Subject.Use | Subject.Tank | Subject.Target);
     public const Subject WhichPlace = Subject.Overall | Subject.Net | Subject.AfterStop | Subject.InClass;
     public const Subject Move = Subject.Gained | Subject.Lost | Subject.Cost;
     public const Subject Rate = Subject.Change | Subject.Faster;
@@ -94,13 +97,13 @@ internal static class Meaning
         ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
         ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
         ["catch"] = Subject.Catch, ["meets"] = Subject.Catch, ["last"] = Subject.Last, ["best"] = Subject.Best, ["pace"] = Subject.Pace, ["ideal"] = Subject.Ideal,
-        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["stint"] = Subject.Stint,
+        ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
         ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
-        ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster,
+        ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
-        ["chance"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
+        ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
     }.ToFrozenDictionary();
 
     /// <summary>Words of a path that add nothing: units, and what the kind already says.</summary>
@@ -108,7 +111,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run", "count",
+        "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -170,7 +173,7 @@ internal static class Meaning
         var subject = Of(path);
         return subject.HasFlag(Subject.ToGo) ? Rounding.WholeUp
             : (subject & (Subject.Short | Subject.Add | Subject.Save)) != 0 ? Rounding.Up
-            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor)) != 0 ? Rounding.Down : Rounding.Nearest;
+            : (subject & (Subject.Left | Subject.Spare | Subject.GoodFor | Subject.Target)) != 0 ? Rounding.Down : Rounding.Nearest;
     }
 
     public static bool IsImperial(string path) => Parts(path) is [.., "gal" or "f" or "mph"] or [.., "gal", "per", "lap"];

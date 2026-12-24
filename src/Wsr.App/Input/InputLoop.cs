@@ -30,7 +30,8 @@ internal interface IInputHost
 /// <param name="HotKeys">Combinations of <paramref name="Plan"/> to reserve at Windows at this moment.</param>
 /// <param name="Barrier">Why keys do not reach the game <paramref name="Program"/>.</param>
 /// <param name="HooksRefused">Windows did not let us listen to keyboard or mouse.</param>
-internal sealed record InputState(ButtonsNow Now, ButtonPlan Plan, IReadOnlyList<InputId> HotKeys, KeyBarrier Barrier, string Program, bool HooksRefused);
+/// <param name="Refused">Names of the driver's controllers that Windows did not let us listen to.</param>
+internal sealed record InputState(ButtonsNow Now, ButtonPlan Plan, IReadOnlyList<InputId> HotKeys, KeyBarrier Barrier, string Program, bool HooksRefused, IReadOnlyList<string> Refused);
 
 /// <summary>
 /// The input thread. It sleeps until a key, a mouse button or a controller has news, asks the engine what to do and does
@@ -38,7 +39,8 @@ internal sealed record InputState(ButtonsNow Now, ButtonPlan Plan, IReadOnlyList
 /// </summary>
 internal sealed unsafe class InputLoop : IDisposable
 {
-    private const double ListenSeconds = 15, WatchSeconds = 3, GlowSeconds = 0.3, MouseCheckSeconds = 5;
+    public const double WatchSeconds = 3;
+    private const double ListenSeconds = 15, GlowSeconds = 0.3, MouseCheckSeconds = 5, FrontSettlesSeconds = 0.25;
     private const int MostHandles = 62, ErrorsBeforeEnd = 20, WheelNotch = 120;
     private const byte All = ButtonPlan.Tell | ButtonPlan.Block;
     private static readonly byte[] NoKey = new byte[256 * 16], EveryKey = [.. NoKey.Select(_ => All)], EveryButtonButLeft = [0, All, All, All, All, All, All, All, All];
@@ -72,7 +74,7 @@ internal sealed unsafe class InputLoop : IDisposable
     private InputId _turning;
     private int _turned, _mouseMoves;
     private nint _frontWindow;
-    private double _now, _listenUntil, _watchUntil, _mouseCheckAt, _timerAt;
+    private double _now, _listenUntil, _watchUntil, _mouseCheckAt, _frontAgainAt, _timerAt;
     private Point32 _cursor;
     private List<ControllerNow> _shown = [];
     private bool _keysHooked, _mouseHooked, _hooksLeave, _lookAgain = true, _news, _lostSight;
@@ -84,8 +86,12 @@ internal sealed unsafe class InputLoop : IDisposable
     public InputLoop(IInputHost host, IReadOnlyDictionary<string, Sim> games, ButtonSettings settings, Situation race)
     {
         const uint highResolution = 2, allRights = 0x1F0003;
-        (_host, _front, _race) = (host, new FrontWatch(games), race);
-        _posts.Enqueue(() => Take(settings, onlyProfile: false));
+        (_host, _front) = (host, new FrontWatch(games));
+        _posts.Enqueue(() =>
+        {
+            Take(settings, onlyProfile: false);
+            Meet(race);
+        });
         _timer = InputApi.CreateTimer(0, 0, highResolution, allRights);
         if (_timer == 0) _timer = InputApi.CreateTimer(0, 0, 0, allRights);
         _thread = new Thread(Run) { Name = "input", IsBackground = true, Priority = ThreadPriority.AboveNormal };
@@ -114,13 +120,13 @@ internal sealed unsafe class InputLoop : IDisposable
     });
 
     /// <summary>Session and car, from the race thread.</summary>
-    public void Follow(Situation race) => Post(() =>
-    {
-        _race = race;
-        LookAtFront();
-    });
+    public void Follow(Situation race) => Post(() => Meet(race));
 
-    public void HotKey(InputId key, bool down) => Post(() => Move(key, down));
+    public void HotKey(InputId key, bool down) => Post(() =>
+    {
+        // Windows does not tell a hand from this app. A key that answers itself would never stop.
+        if (!down || !_sender.Holds(key.Plain.Code)) Move(key, down);
+    });
 
     /// <summary>The page is visible: listen to everything for a few seconds.</summary>
     public void Watch() => Post(() => _watchUntil = _now + WatchSeconds);
@@ -164,8 +170,8 @@ internal sealed unsafe class InputLoop : IDisposable
             }
         }
         if (_failed) _host.Changed();
-        _engine.LetGo(_ => true, Clock);
         _engine.KeysUp(Clock);
+        _engine.LetGo(_ => true, Clock);
         CarryOut();
         _sender.AllUp();
         _hooks?.Dispose();
@@ -207,6 +213,7 @@ internal sealed unsafe class InputLoop : IDisposable
         if (_needs.Watching) due = Math.Min(due, _watchUntil);
         foreach (var until in _lit.Values) due = Math.Min(due, until);
         if (_mouseHooked) due = Math.Min(due, _mouseCheckAt);
+        if (_frontAgainAt > _now) due = Math.Min(due, _frontAgainAt);
         return _sender.Owes ? Math.Min(due, _now + 1) : due;
     }
 
@@ -393,8 +400,17 @@ internal sealed unsafe class InputLoop : IDisposable
         _news = true;
     }
 
+    private void Meet(Situation race)
+    {
+        _race = race;
+        if (_front.Game == Sim.None && race.Game != Sim.None) _front.Find(race.Game);
+        LookAtFront();
+    }
+
     private void LookAtFront()
     {
+        // The notice may come while Windows is still changing over. Then the second look finds the right window.
+        if (_frontChanged) _frontAgainAt = _now + FrontSettlesSeconds;
         (_frontChanged, _frontWindow) = (false, User32.GetForegroundWindow());
         _front.Look(_frontWindow);
         _chooser.Situation = _front.Game == Sim.None ? Situation.None : _race.Game == _front.Game ? _race : new Situation(_front.Game);
@@ -416,8 +432,8 @@ internal sealed unsafe class InputLoop : IDisposable
     private void LetKeyboardGo()
     {
         _lostSight = false;
-        _engine.LetGo(input => input.Kind != InputKind.Controller, _now);
         _engine.KeysUp(_now);
+        _engine.LetGo(input => input.Kind != InputKind.Controller, _now);
         _hooks?.ForgetKeys();
     }
 
@@ -509,7 +525,8 @@ internal sealed unsafe class InputLoop : IDisposable
             Controllers = _shown, Lit = _lit.Keys.ToHashSet(), Last = _last, Profile = _engine.Plan.Profile?.Name ?? "", Layer = _engine.Layer, Situation = _chooser.Situation,
             Listening = _listener?.What ?? ListenFor.Nothing, KeysSoFar = _listener?.SoFar ?? "",
             Missing = [.. _engine.Plan.Devices.Where(id => id != InputId.AnyDevice && !_shown.Exists(controller => controller.Known && controller.Entry.Id == id))],
-        }, _engine.Plan, [.. _engine.Plan.HotKeys(_engine.MayType)], _engine.Plan.Sends ? _front.Barrier : KeyBarrier.None, _front.GameName, _needs.Refused);
+        }, _engine.Plan, [.. _engine.Plan.HotKeys(_engine.MayType)], _engine.Plan.Sends ? _front.Barrier : KeyBarrier.None, _front.GameName, _needs.Refused,
+            [.. _shown.Where(shown => shown.Known && _controllers.Present.Any(controller => controller.Refused && controller.Id == shown.Entry.Id)).Select(shown => shown.Entry.Name)]);
         _host.Changed();
     }
 

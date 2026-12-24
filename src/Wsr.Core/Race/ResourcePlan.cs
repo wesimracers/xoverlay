@@ -1,3 +1,7 @@
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
+using Wsr.Core.Settings;
+
 namespace Wsr.Core.Race;
 
 public enum ResourceKind : byte
@@ -10,11 +14,36 @@ public enum ResourceKind : byte
 
 /// <summary>
 /// What is left in the tank, what a lap costs, and what it takes to finish. The same rules serve fuel and virtual energy.
-/// Use per lap comes from the last laps that count for fuel, as the driver chose in the race settings. The finish is always
-/// <see cref="RaceFinish.LapsTotalSafe"/>. All values NaN until known.
+/// Use per lap comes from the last laps on this kind of tyre that count for fuel, as the driver chose in the race settings;
+/// as long as there are fewer, earlier sessions here fill the gap. The finish is always <see cref="RaceFinish.LapsTotalSafe"/>.
+/// All values NaN until known.
 /// </summary>
 public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule(race)
 {
+    private const int ThirstyLaps = 10, MostLaps = 50;
+    /// <summary>Percent. A car without energy stands for 100 seconds in LMU.</summary>
+    private const float EnergyReserve = 1;
+    /// <summary>Fuel for a lap behind the pace car as a share of a racing lap, measured: 0.4 to 0.63. Energy is not counted before the green flag.</summary>
+    private const float FormationLap = 0.6f;
+    private const float MostSaving = 0.15f;
+    /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>
+    private const float SomethingElse = 0.1f;
+    /// <summary>In one half of the lap more flows than in the other. Without some play the rounded number would jump up and down.</summary>
+    private const float Play = 0.3f;
+    private const float LowLaps = 2;
+    /// <summary>Seconds. A lap more in the forecast counts at once, a lap less when it has stayed so: the refill must not jump to and fro.</summary>
+    private const double CalmTotal = 15;
+
+    private UseNote _earlier = new();
+    private KnowledgeKey? _key;
+    private KnowledgeKey _classKey;
+    private RaceSettings? _settings;
+    private int _me = -1, _seen;
+    private float _level = float.NaN, _thirsty = float.NaN;
+    /// <summary>What the finish forecast has said for a while, and whether the car is on the way of its formation lap.</summary>
+    private Steady<int> _total;
+    private bool _met, _wet, _low, _rolling;
+
     public ResourceKind Kind { get; } = kind;
     /// <summary>The car has this resource and we know its level.</summary>
     public bool Available { get; private set; }
@@ -26,15 +55,18 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public float PerLap { get; private set; } = float.NaN;
     /// <summary>Spread of the use per lap.</summary>
     public float Noise { get; private set; } = float.NaN;
-    /// <summary>Laps behind <see cref="PerLap"/>; 0 means it comes from an earlier session (an estimate).</summary>
+    /// <summary>Laps of this session behind <see cref="PerLap"/>; 0 means it comes from an earlier session or from the other kind of tyre (an estimate).</summary>
     public int LapsKnown { get; private set; }
-    /// <summary>Total used in this session.</summary>
+    /// <summary>Total used in this session. NaN when a part of it was not seen: we came late, or a teammate drove.</summary>
     public float Used { get; private set; } = float.NaN;
     /// <summary>Laps the current level lasts after taking off the reserve.</summary>
     public float LapsLeft { get; private set; } = float.NaN;
     /// <summary>Laps too many (+) or too few (-) at the finish without another stop.</summary>
     public float Margin { get; private set; } = float.NaN;
-    /// <summary>What to add at the next stop to reach the finish: leans to the thirsty laps, plus reserve, rounded up, never more than fits. 0 when enough.</summary>
+    /// <summary>
+    /// What to add at the next stop to reach the finish: leans to the thirsty laps, plus reserve, rounded up, never more than
+    /// fits. On track that means a tank driven empty first, in the pit lane the room there is now. 0 when enough.
+    /// </summary>
     public float ToAdd { get; private set; } = float.NaN;
     /// <summary>The finish needs more than the tank can take, so another stop is unavoidable.</summary>
     public bool ToAddIsFullTank { get; private set; }
@@ -47,9 +79,143 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
 
     public override void Reset()
     {
+        (_earlier, _key) = (new UseNote(), null);
+        (_settings, _me, _seen, _level, _thirsty, _total) = (null, -1, 0, float.NaN, float.NaN, default);
+        _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
+        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
+        LapsKnown = 0;
+    }
+
+    /// <summary>
+    /// The car may only be known when the driver sits in it, and after the race the game may have forgotten it again. In a new
+    /// car the last one of its class gives a first idea, after a big update of the game the old number does.
+    /// </summary>
+    private void Recall()
+    {
+        if (Info is not { Track.Key.Length: > 0, PlayerCar.Path.Length: > 0 }) return;
+        _key = new KnowledgeKey(Kind == ResourceKind.Fuel ? "fuel" : "energy", Info.Sim, Info.Track.Key, Info.PlayerCar.Path);
+        _classKey = _key.Value with { Car = Info.Driver(_me)?.ClassName ?? "" };
+        if (Race.Knowledge.Load(_key.Value, ResourceJson.Default.UseNote) is { } note) _earlier = GameUpdate.Between(Info.Sim, note.GameBuild, Info.GameBuild) ? note.AsHint() : note;
+        else if (Race.Knowledge.Load(_classKey, ResourceJson.Default.UseNote) is { } hint) _earlier = hint.AsHint();
+        _settings = null;       // work it out again
+    }
+
+    /// <summary>What was loaded stays as it was: storing twice counts nothing twice.</summary>
+    public override void Store()
+    {
+        if (_me < 0 || _key is not { } key) return;
+        var note = _earlier.With(Race.Laps[_me].All, Kind, Race.Settings.MostFuelPerLap);
+        if (ReferenceEquals(note, _earlier)) return;
+        note = note with { GameBuild = Info.GameBuild };
+        Race.Knowledge.Save(key, note, ResourceJson.Default.UseNote);
+        if (_classKey.Car.Length > 0) Race.Knowledge.Save(_classKey, note, ResourceJson.Default.UseNote);
     }
 
     public override void Update()
     {
+        if (Race.Me < 0)
+        {
+            Available = false;
+            Level = _level = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
+            return;
+        }
+        if (Race.Me != _me) (_me, _seen, _met) = (Race.Me, 0, false);
+        if (_key is null) Recall();
+        var level = Kind == ResourceKind.Fuel ? Frame.Player.FuelLitres : Frame.PlayerCar.EnergyFraction * 100;
+        Available = level >= 0;
+        Level = Available ? level : float.NaN;
+        if (Available)
+        {
+            Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : Level / Frame.Player.FuelFraction;
+            if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
+            if (_level > Level) Used += _level - Level;
+        }
+        // In the garage the driver changes the filling himself.
+        _level = Frame.Player.Driving ? Level : float.NaN;
+        Learn(Race.Laps[_me].All, Race.Settings);
+        Plan(Race.Settings);
+    }
+
+    /// <summary>After a lap, a change of the settings or of the kind of tyre: what does a lap cost?</summary>
+    private void Learn(ReadOnlySpan<LapRecord> laps, RaceSettings settings)
+    {
+        var wet = Race.Tyres.Kind(_me) == TyreKind.Wet;
+        if (laps.Length == _seen && wet == _wet && ReferenceEquals(settings, _settings)) return;
+        (_wet, _settings) = (wet, settings);
+        for (; _seen < laps.Length; _seen++)
+        {
+            if (!laps[_seen].CountsForFuel) continue;
+            var use = UseNote.Of(laps[_seen], Kind);
+            if (float.IsNaN(use)) Used = float.NaN;     // a teammate drove it
+            else if (use > 0 && use < settings.MostFuelPerLap) LastLap = use;
+        }
+        Span<float> own = stackalloc float[MostLaps];
+        var wanted = Math.Clamp(settings.FuelLaps, 1, MostLaps);
+        var known = UseNote.Newest(laps, Kind, wet, settings.MostFuelPerLap, own[..Math.Max(wanted, ThirstyLaps)]);
+        var (earlier, margin) = (Earlier(laps, wet, own[..known]), 1 + (settings.FuelMargin / 100));
+        LapsKnown = Math.Min(known, wanted);
+        PerLap = Pick(own[..LapsKnown], wanted, earlier.PerLap, settings.FuelPercentile) * margin;
+        _thirsty = Math.Max(PerLap, Pick(own[..Math.Min(known, ThirstyLaps)], ThirstyLaps, earlier.PerLap, (settings.FuelPercentile + 100) / 2) * margin);
+        Noise = known >= 3 ? UseNote.SpreadOf(own[..Math.Min(known, ThirstyLaps)]) : earlier.Noise;
+    }
+
+    /// <summary>What stands in for the laps that are still missing: this kind of tyre in earlier sessions, else the other kind.</summary>
+    private LapUse Earlier(ReadOnlySpan<LapRecord> laps, bool wet, ReadOnlySpan<float> own)
+    {
+        var note = wet ? _earlier.Wet : _earlier.Dry;
+        if (own.Length >= 2 && MathF.Abs((Pick(own, own.Length, float.NaN, 50) / note.PerLap) - 1) > SomethingElse) return LapUse.Unknown;
+        if (note.Laps > 0) return note;
+        if (own.Length > 0) return LapUse.Unknown;
+        Span<float> others = stackalloc float[5];
+        var known = UseNote.Newest(laps, Kind, !wet, Race.Settings.MostFuelPerLap, others);
+        return known > 0 ? new LapUse(Pick(others[..known], known, float.NaN, 50), float.NaN, 0) : !float.IsNaN(note.PerLap) ? note : wet ? _earlier.Dry : _earlier.Wet;
+    }
+
+    /// <summary>The lap at this percentile of <paramref name="wanted"/> laps, the missing ones filled up with <paramref name="filler"/> when there is one. Between two laps the thirstier one.</summary>
+    private static float Pick(ReadOnlySpan<float> laps, int wanted, float filler, int percentile)
+    {
+        Span<float> all = stackalloc float[MostLaps];
+        laps.CopyTo(all);
+        all[laps.Length..].Fill(filler);
+        all = all[..(float.IsNaN(filler) ? laps.Length : wanted)];
+        if (all.Length == 0) return float.NaN;
+        all.Sort();
+        return all[((Math.Clamp(percentile, 0, 100) * (all.Length - 1)) + 99) / 100];
+    }
+
+    private void Plan(RaceSettings settings)
+    {
+        var reserve = Kind == ResourceKind.Fuel ? settings.FuelReserve : EnergyReserve;
+        var toGo = LapsToGo();
+        LapsLeft = Math.Max(0, Level - reserve) / PerLap;
+        Margin = LapsLeft - toGo;
+        var target = (Level - reserve) / toGo;
+        SaveTarget = target < PerLap && target > PerLap * (1 - MostSaving) ? target : float.NaN;
+
+        var need = (toGo * _thirsty) + reserve - Level;
+        var room = Capacity - (Race.Pits[_me].InLane ? Level : Math.Min(Level, reserve));
+        ToAddIsFullTank = need > room - (ToAddIsFullTank ? Play : 0);
+        if (need > room) need = room;
+        if (!(need <= ToAdd && need > ToAdd - 1 - Play)) ToAdd = Math.Max(0, MathF.Ceiling(need));
+
+        if (LapsLeft > LowLaps * 2) _low = false;
+        if (_low || !(LapsLeft < LowLaps) || Margin >= 0 || Race.Laps[_me].Finished) return;
+        _low = true;
+        Race.Events.Add(RaceEventKind.TankLow, _me, (int)Kind, LapsLeft);
+    }
+
+    /// <summary>Laps to the latest flag that is still likely, with the rest of this one and of the formation lap. NaN outside of races and while nobody knows.</summary>
+    private float LapsToGo()
+    {
+        ref readonly var car = ref Frame.PlayerCar;
+        var total = Race.Finish.LapsTotalSafe;
+        // Who waits on the grid right before the line has a whole formation lap to come, who waits half a lap away only the rest.
+        _rolling = car.LapFraction < 0.9f || (_rolling && Race.Session.Phase == SessionPhase.Formation);
+        if (!Race.Session.IsRace || total < 0 || !car.InWorld) return float.NaN;
+        if (Race.Laps[_me].Finished) return 0;
+        _total.Take(total, Race.Now, total > _total.Value ? 0 : CalmTotal, out _);
+        // In the formation lap iRacing counts a lap at the line and takes it back some seconds later.
+        if (Race.Session.Phase < SessionPhase.Racing) return _total.Value + (Kind == ResourceKind.Fuel ? FormationLap * (1 - car.LapFraction + (_rolling ? 0 : 1)) : 0);
+        return Math.Max(0, _total.Value - car.LapsCompleted - car.LapFraction);
     }
 }

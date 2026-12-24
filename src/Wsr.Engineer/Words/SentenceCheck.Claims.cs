@@ -21,15 +21,18 @@ public sealed partial class SentenceCheck
     private const Claim OursUnlessNamed = Claim.Slicks | Claim.Wets | Claim.PlacesGained | Claim.PlacesLost;
 
     /// <param name="before">Who the sentence is about so far.</param>
-    private void CheckClaims(Sentence read, List<Item> clause, View view, Actor before, List<Problem> problems)
+    /// <param name="proofs">Takes the facts that show what is claimed.</param>
+    private void CheckClaims(Sentence read, int at, View view, Actor before, List<Fact> proofs, List<Problem> problems)
     {
-        foreach (var (word, from, to, _) in Longest(clause, _lexicon.Claims, null))
+        var clause = read.Clauses[at].Items;
+        var claims = Longest(clause, _lexicon.Claims, null);
+        foreach (var (word, from, to, _) in claims)
         {
             var subjects = Longest(clause, _lexicon.Subjects, Meaning.Group);
             // "The window is closing" is no car, "has already stopped" is not in the pits, "alcanza para" catches nobody.
             if (subjects.Exists(match => match.To - match.From > to - from && match.From <= from && match.To >= to && (match.Meaning & (Meaning.Edge | Subject.Road | Subject.Net | Meaning.Amount)) != 0)) continue;
             // "Last lap, one forty-three two" is the lap before.
-            if (word == Claim.FinalLap && read.Clauses.Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
+            if (word == Claim.FinalLap && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
             // "He got past, we're down to P6": the place is ours. "You're the leader" names no other car.
             var cars = (word & OursUnlessNamed) != 0 ? view.OwnCars : view.Cars;
@@ -40,11 +43,18 @@ public sealed partial class SentenceCheck
             var negated = IsNegated(clause, from);
             // "You're losing three tenths a lap to Moreau": the gap grows, or he is faster.
             if (word is Claim.Gaining or Claim.Losing && !negated && Proves(who == Actor.Other == (word == Claim.Losing) ? Claim.MeFaster : Claim.HimFaster, cars)) continue;
+            // "Wets are quicker" is not shown by the wets on the car, and "slicks are slower" is a word for the wets.
+            var isRanked = (claim & (Claim.Slicks | Claim.Wets)) != 0 && claims.Exists(other => other.Meaning is Claim.FasterNow or Claim.SlowerNow);
+            if (isRanked && claims.Exists(other => other.Meaning == Claim.SlowerNow)) claim ^= Claim.Slicks | Claim.Wets;
             var group = GroupOf(claim);
-            var evidence = _facts.Entries.Where(entry => (entry.Proves & group) != 0 && Concerns(entry, claim, cars)).ToList();
+            var evidence = _facts.Entries.Where(entry => (entry.Proves & group) != 0 && Concerns(entry, claim, cars) && (!isRanked || entry.Subject.HasFlag(Subject.Faster))).ToList();
             var proven = evidence.Exists(entry => (entry.Proves & claim) != 0);
             var opposite = evidence.Find(entry => (entry.Proves & claim) == 0);
-            if (negated ? opposite is not null || evidence.Count == 0 && (claim & NeedsNoProof) != 0 : proven && (opposite is null || cars != 0 || (claim & AboutOneCar) == 0)) continue;
+            if (negated ? opposite is not null || evidence.Count == 0 && (claim & NeedsNoProof) != 0 : proven && (opposite is null || cars != 0 || (claim & AboutOneCar) == 0))
+            {
+                proofs.AddRange(evidence.Where(entry => (entry.Proves & claim) != 0 != negated).Select(entry => entry.Fact));
+                continue;
+            }
             if (evidence.Count == 0 && (claim & NeedsNoProof) != 0) continue;
             var against = (negated ? evidence.Find(entry => (entry.Proves & claim) != 0) : opposite)?.Fact;
             problems.Add(new Problem(ProblemKind.Claim, words, proven && !negated ? "Say which car this is about."
@@ -79,9 +89,9 @@ public sealed partial class SentenceCheck
         (claim & AboutOneCar) != 0 ? cars == 0 || (entry.Cars & cars) != 0 : (claim & OursUnlessNamed) == 0 || (cars == 0 ? entry.Cars == 0 : (entry.Cars & cars) != 0);
 
     /// <summary>Turns "faster" into who is faster, and "you are gaining" into what the gap does. None when it claims nothing of that kind.</summary>
-    private static Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view)
+    private Claim Resolve(Claim claim, Actor actor, bool other, Subject cars, View view)
     {
-        var ahead = (cars & (Subject.Ahead | Subject.RoadAhead | Subject.Leader)) != 0;
+        var ahead = (_facts.SidesOf(cars) & (Subject.Ahead | Subject.RoadAhead | Subject.Leader)) != 0;
         switch (claim)
         {
             case Claim.FasterNow or Claim.SlowerNow:
@@ -138,12 +148,29 @@ public sealed partial class SentenceCheck
         return false;
     }
 
-    /// <summary>"Moreau is behind" when Moreau is ahead.</summary>
-    private void CheckSide(string text, List<Item> clause, List<Problem> problems)
+    /// <summary>"Moreau is behind" and "Moreau, two tenths behind" when he is ahead, and "two tenths behind. That's Moreau." too.</summary>
+    /// <param name="before">What everything until now was about.</param>
+    private void CheckSide(Sentence read, int at, Subject before, List<Problem> problems)
     {
-        var named = CarsIn(clause) & (Subject.Ahead | Subject.Behind | Subject.RoadAhead | Subject.RoadBehind | Subject.Leader);
-        var side = SideOf(SubjectsOf(clause));
-        if (named != 0 && side != 0 && (named & side) == 0) problems.Add(new Problem(ProblemKind.Claim, text[clause[0].Start..clause[^1].End], $"The facts have this car as {Name(named)}."));
+        var (clause, starts) = read.Clauses[at];
+        var cars = CarsIn(clause);
+        if (cars == 0 && !starts && at > 0 && IsOnlyCar(read.Clauses[at - 1].Items)) cars = CarsIn(read.Clauses[at - 1].Items);
+        var (named, side) = (_facts.SidesOf(cars), SideOf(SubjectsOf(clause)));
+        var isWrong = named != 0 && side != 0 && (named & side) == 0;
+        if (!isWrong && Find(clause, "that-is") is not null && IsOnlyCar(clause) && (before & Meaning.Who) is not Subject.None and var meant)
+            isWrong = named != 0 && (_facts.Same(meant) & (_facts.Same(cars) | named)) == 0;
+        if (isWrong) problems.Add(new Problem(ProblemKind.Claim, read.Text[clause[0].Start..clause[^1].End], $"The facts have this car as {Name(named)}."));
+    }
+
+    /// <summary>"García", "car 94" or "that's García": only who, not what about him.</summary>
+    private bool IsOnlyCar(List<Item> clause) => CarsIn(clause) != 0 && clause.TrueForAll(item => item.Cars != 0 || _lexicon["the"].Contains(item.Word) || _lexicon["car-word"].Contains(item.Word) || _lexicon["that-is"].Any(words => words.Split(' ').Contains(item.Word)));
+
+    private static List<Clause> SentenceAround(Sentence read, int at)
+    {
+        var (first, last) = (at, at + 1);
+        while (first > 0 && !read.Clauses[first].Starts) first--;
+        while (last < read.Clauses.Count && !read.Clauses[last].Starts) last++;
+        return read.Clauses[first..last];
     }
 
     private void CheckForbidden(string text, List<Item> clause, List<Problem> problems)
@@ -151,8 +178,30 @@ public sealed partial class SentenceCheck
         if (Find(clause, "too-sure") is var (from, to) && !IsNegated(clause, from) && !_facts.Entries.Exists(entry => entry.Fact.Text is "proven" or "certain"))
             problems.Add(new Problem(ProblemKind.TooSure, text[clause[from].Start..clause[to - 1].End], "Nobody can be that sure. Leave it out."));
         if (Find(clause, "crash") is var (first, last)) problems.Add(new Problem(ProblemKind.Crash, text[clause[first].Start..clause[last - 1].End], "The engineer does not talk about crashes or who caused them."));
-        if (Find(clause, "pressure") is var (start, end) && Find(clause, "other-pressure") is null && Find(clause, "pressure-change") is not null)
-            problems.Add(new Problem(ProblemKind.Pressure, text[clause[start].Start..clause[end - 1].End], "No advice about tyre pressures."));
+        if (_isOurs) return;
+        if (Find(clause, "pretends") is var (start, end)) problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
+        // What the driver has asked for stands in the facts, so then it is true.
+        if (Find(clause, "promise") is var (begin, stop) && !_facts.Entries.Exists(entry => entry.Fact.Path.StartsWith("reminder_", StringComparison.Ordinal)))
+            problems.Add(new Problem(ProblemKind.Pretends, text[clause[begin].Start..clause[stop - 1].End], "Nobody has noted that, so it will not happen. Do not promise it."));
+    }
+
+    /// <summary>No advice about pressures, also when it comes in the next clause: "your pressures are too high, drop them a little".</summary>
+    private void CheckPressure(Sentence read, List<Problem> problems)
+    {
+        var words = "";
+        foreach (var (clause, starts) in read.Clauses)
+        {
+            if (starts) words = "";
+            var isAdvice = words.Length > 0 && Find(clause, "change-it") is not null;
+            if (Find(clause, "pressure") is var (from, to) && Find(clause, "other-pressure") is null)
+            {
+                words = read.Text[clause[from].Start..clause[to - 1].End];
+                isAdvice |= Find(clause, "pressure-change") is not null;
+            }
+            if (!isAdvice) continue;
+            problems.Add(new Problem(ProblemKind.Pressure, words, "No advice about tyre pressures."));
+            return;
+        }
     }
 
     /// <summary>Capital letters inside a sentence are names. At its start only when a verb follows a word we have never seen.</summary>
@@ -164,7 +213,7 @@ public sealed partial class SentenceCheck
             var token = tokens[at];
             if (Classes.Contains(token.Text))
             {
-                var number = at + 1 < tokens.Count && tokens[at + 1].Start == token.End ? tokens[at + 1].Text : "";
+                var number = at + 1 < tokens.Count && tokens[at + 1] is { Kind: TokenKind.Whole } next && next.Start == token.End ? next.Text : "";
                 if (!_facts.IsGiven(token.Text + number)) problems.Add(new Problem(ProblemKind.Name, read.Text[token.Start..(token.End + number.Length)], "This class is not in the facts."));
                 continue;
             }
