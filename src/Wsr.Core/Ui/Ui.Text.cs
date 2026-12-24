@@ -47,7 +47,8 @@ public sealed partial class Ui
         DescribeText(text, box);
     }
 
-    private int CountLines(string text, SizedFont font, int width)
+    /// <summary>How many lines the text needs at this width.</summary>
+    public int CountLines(string text, SizedFont font, int width)
     {
         Wrap(text, font, width);
         return _lines.Count;

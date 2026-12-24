@@ -29,11 +29,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Tray _tray;
     private readonly Parts _parts;
     private readonly Shell _shell;
+    private readonly bool _demo;
     private int _savedMark;
+    private bool _arranging, _hidden;
+    private string _pastProblem = "";
 
     public AppHost(string folder, bool demo)
     {
         _instance = this;
+        _demo = demo;
         _store = new SettingsStore(folder);
         Bus = new CommandBus();
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
@@ -146,18 +150,32 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             case CommandKind.OpenSettings: Post(OpenSettings); return true;
             case CommandKind.Quit: Post(() => User32.PostQuitMessage(0)); return true;
-            case CommandKind.EditLayout: _parts.Loop.Post(() => _parts.Overlays.Editing = !_parts.Overlays.Editing); return true;
+            case CommandKind.EditLayout: Post(() => Arrange(!_arranging, command.Argument)); return true;
             case CommandKind.ToggleOverlay:
                 _parts.Loop.Post(() => _parts.Overlays.Toggle(command.Argument));
                 return true;
             case CommandKind.SwitchLayout:
                 Post(() => SwitchLayout(command.Argument));
                 return true;
-            case CommandKind.ToggleAllOverlays:
-                _parts.Loop.Post(() => _parts.Overlays.Hidden = !_parts.Overlays.Hidden);
-                return true;
+            case CommandKind.ToggleAllOverlays: Post(() => Hide(!_hidden)); return true;
             default: return false;
         }
+    }
+
+    private void Arrange(bool on, string layout)
+    {
+        _arranging = on;
+        _parts.Loop.Post(() => _parts.Overlays.Edit(on, layout));
+        Status = Status with { Arranging = on };
+        MainWindow.Current?.Refresh();
+    }
+
+    private void Hide(bool hidden)
+    {
+        _hidden = hidden;
+        _parts.Loop.Post(() => _parts.Overlays.Hidden = hidden);
+        Status = Status with { Hidden = hidden };
+        MainWindow.Current?.Refresh();
     }
 
     private void OpenSettings()
@@ -182,6 +200,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     {
         _store.Flush();
         var loop = _parts.Loop.Status;
+        // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race.
+        if (_arranging && loop.Moving && !_demo) Arrange(false, "");
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
@@ -191,14 +211,16 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         {
             service.Check();
             var state = service.State;
-            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text));
+            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
+        var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
+        if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
             Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
-            Connected = loop.Connected, Problem = loop.Problem.Length > 0 ? loop.Problem : _store.Problem, Track = loop.Track, Session = loop.Session, Car = loop.Car,
-            CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, trouble.Length > 0 ? $"wesimracers: {trouble}" : loop.Connected ? $"wesimracers: {Status.Game}" : "wesimracers: waiting for a game");

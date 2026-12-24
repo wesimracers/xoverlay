@@ -1,0 +1,328 @@
+using Wsr.Core.Drawing;
+using Wsr.Core.Settings;
+using Wsr.Core.Util;
+
+namespace Wsr.Core.Ui.Pages;
+
+/// <summary>Who works for the driver with the present choices and keys, by name.</summary>
+/// <param name="Missing">What keeps a part from working and what to do about it. Empty = everybody is there.</param>
+public sealed record Crew(string Voice, string Ears, string Quick, string Deep, string Missing);
+
+/// <summary>What the page needs from the engineer. The app implements it; everything answers at once from what is known already.</summary>
+public interface IEngineerDesk
+{
+    Crew Crew { get; }
+
+    /// <summary>Voices of the service that speaks now, in the driver's language.</summary>
+    IReadOnlyList<(string Id, string Title)> Voices { get; }
+
+    IReadOnlyList<(string Id, string Title)> Microphones { get; }
+
+    IReadOnlyList<(string Id, string Title)> Speakers { get; }
+
+    /// <summary>US dollars.</summary>
+    (decimal Session, decimal Month) Spent { get; }
+
+    /// <summary>Asks the service whether it takes the key, with a call that costs nothing. The answer comes with <see cref="KeyNote"/>.</summary>
+    void TryKey(string service);
+
+    /// <summary>What the service said about the key and what to do. Empty = nobody has asked yet.</summary>
+    string KeyNote(string service);
+
+    /// <summary>Says one sentence with the chosen voice.</summary>
+    void SayHello();
+}
+
+/// <summary>Signing in with the driver's ChatGPT plan instead of a key.</summary>
+public interface IPlanSignIn
+{
+    bool SignedIn { get; }
+
+    /// <summary>Waiting for the browser, or what went wrong and what to do. Empty = nothing to say.</summary>
+    string Note { get; }
+
+    /// <summary>Opens the browser and returns at once.</summary>
+    void Begin();
+
+    void SignOut();
+}
+
+/// <summary>
+/// The talking engineer: one key, how it talks, what it may tell the AI service, what it costs. A driver who has pasted one
+/// key needs nothing else here.
+/// </summary>
+public sealed class EngineerPage : Page
+{
+    /// <summary>Goes up when the text of the warning changes, so that everybody reads the new one once.</summary>
+    public const int WarningVersion = 1;
+
+    private static readonly (string, string)[] Languages =
+        [("en", "English"), ("pt-BR", "Portugu\u00EAs (Brasil)"), ("pt-PT", "Portugu\u00EAs (Portugal)"), ("es-ES", "Espa\u00F1ol (Espa\u00F1a)"), ("es-419", "Espa\u00F1ol (Latinoam\u00E9rica)")];
+
+    private static readonly (float, string)[] SessionLimits = [(0, "No limit"), (0.5f, "$0.50"), (1, "$1"), (2, "$2"), (5, "$5"), (10, "$10")];
+    private static readonly (float, string)[] MonthLimits = [(0, "No limit"), (5, "$5"), (10, "$10"), (20, "$20"), (50, "$50"), (100, "$100")];
+
+    private readonly KeyBox _keyBox = new();
+    /// <summary>The service whose key goes with one more click.</summary>
+    private string _removing = "";
+
+    public override string Title => "Engineer";
+    public override int Icon => Shapes.Microphone;
+    public override double RefreshEvery => 1;
+
+    public override void Draw(Ui ui, IAppModel app)
+    {
+        var engineer = app.Settings.Engineer;
+        var changed = false;
+        if (ui.Filter.Length > 0)
+        {
+            using (ui.Card()) changed |= ui.Toggle("Engineer", ref engineer.On, "Off: no microphone, no connection, no cost.");
+        }
+        else
+        {
+            var head = ui.Rest with { Height = ui.Px(40) };
+            ui.PageTitle("Engineer");
+            changed |= ui.ToggleAt(Box.FromEdges(head.Right - ui.Px(42), head.Y, head.Right, head.Bottom), "Engineer on", ref engineer.On);
+            if (!engineer.On) ui.Paragraph("Off: no microphone, no connection, no cost.", UiTheme.Soft);
+        }
+        if (engineer.On)
+        {
+            changed |= DrawWarning(ui, engineer);
+            DrawKeys(ui, app);
+            changed |= DrawManner(ui, app, engineer);
+            changed |= DrawPrivacy(ui, engineer);
+            changed |= DrawCost(ui, app, engineer);
+            using (ui.Card())
+                if (ui.More("Who does what, devices")) changed |= DrawCrew(ui, app, engineer);
+        }
+        if (changed) app.Save(ui.SameStep);
+    }
+
+    private static bool DrawWarning(Ui ui, EngineerSettings engineer)
+    {
+        if (engineer.WarningAccepted >= WarningVersion || ui.Filter.Length > 0) return false;
+        using var card = ui.Card("Before you race with it");
+        ui.Paragraph(WarningText);
+        ui.Space(6);
+        if (!ui.Button("I understand", ButtonLook.Primary)) return false;
+        engineer.WarningAccepted = WarningVersion;
+        return true;
+    }
+
+    public const string WarningText = "The engineer reads, calculates and talks. It never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI among the "
+        + "software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using it in official races is your own decision.";
+
+    // ---- keys ----
+
+    private void DrawKeys(Ui ui, IAppModel app)
+    {
+        var secrets = app.Service<ISecretStore>();
+        var plan = app.Service<IPlanSignIn>();
+        var known = AiService.All.Where(service => secrets.Has(service.Id)).ToArray();
+        var first = known.Length == 0 && !plan.SignedIn;
+        using var card = ui.Card(first ? "Give it a brain" : "Its brain", first ? "Without a key it reads out facts with a Windows voice: free and without internet." : "");
+        if (!first && app.Service<IEngineerDesk>().Crew.Missing is { Length: > 0 } missing) ui.Notice(missing, UiTheme.Warn, Shapes.Info);
+        foreach (var service in known)
+        {
+            var note = app.Service<IEngineerDesk>().KeyNote(service.Id);
+            if (!ui.Row(service.Name, $"{service.Does}. {(note.Length > 0 ? note : "Key saved.")} {service.Note}".TrimEnd(), 90, out var place)) continue;
+            place = place.Inset(0, (place.Height - ui.Px(32)) / 2);
+            if (_removing != service.Id)
+            {
+                if (ui.IconAt(Box.FromEdges(place.Right - ui.Px(32), place.Y, place.Right, place.Bottom), $"Remove the key of {service.Name}", Shapes.Trash)) _removing = service.Id;
+            }
+            else if (ui.ButtonAt(place, "Remove", ButtonLook.Danger)) secrets.Write(service.Id, null);
+            else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
+        }
+        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Its voice needs a key.", 220, out var end))
+        {
+            var manage = ui.LinkAt(end.X, end.Y, end.Height, "Manage usage", out var open);
+            if (open) ui.Host.OpenLink("https://chatgpt.com/settings/usage");
+            if (ui.ButtonAt(Box.FromEdges(end.X + manage + ui.Px(16), end.Y, end.Right, end.Bottom).Inset(0, (end.Height - ui.Px(32)) / 2), "Sign out")) plan.SignOut();
+        }
+        if (ui.Filter.Length > 0 || (!first && !ui.More("Add another key"))) return;
+        _keyBox.Draw(ui, app);
+        if (plan.SignedIn) return;
+        ui.Space(6);
+        const string button = "Sign in with ChatGPT";
+        var width = ui.ButtonWidth(button, -1);
+        var beside = ui.Width - width - ui.Px(14);
+        var about = plan.Note.Length > 0 ? plan.Note : "Instead of a key: uses the ChatGPT plan you already pay, for thinking only.";
+        var lines = ui.CountLines(about, ui.Small, beside);
+        var line = ui.Take(Math.Max(ui.Px(36), lines * ui.Px(18)));
+        if (ui.ButtonAt(line with { Width = width, Height = ui.Px(34) }, button)) plan.Begin();
+        using (ui.Column(new Box(line.Right - beside, line.Y + Math.Max(0, (ui.Px(34) - (lines * ui.Px(18))) / 2), beside, line.Height))) ui.Paragraph(about, UiTheme.Soft, ui.Small);
+    }
+
+    // ---- how it talks ----
+
+    private static bool DrawManner(Ui ui, IAppModel app, EngineerSettings engineer)
+    {
+        using var card = ui.Card("How it talks");
+        var changed = ui.Choice("Voice", ref engineer.Voice.Provider, Offers(app, talks: true, automatic: false), VoiceCost(engineer));
+        changed |= ui.Choice("Language", ref engineer.Language, Languages);
+        changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
+            engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
+        changed |= ui.Segments("How much", ref engineer.TalkLevel, [(TalkLevel.Quiet, "Quiet"), (TalkLevel.Normal, "Normal"), (TalkLevel.Talkative, "Talkative")],
+            engineer.TalkLevel switch { TalkLevel.Quiet => "Speaks first about once in five laps, and when something cannot wait.", TalkLevel.Talkative => "Speaks first up to once per lap.", _ => "Speaks first about once in two laps." });
+        changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
+            engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
+        if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0.5f, 4, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
+        foreach (var kind in engineer.SilentKinds.ToArray())
+        {
+            var words = string.Concat(kind.Select(letter => letter == '-' ? " " : char.IsUpper(letter) ? $" {char.ToLowerInvariant(letter)}" : $"{letter}")).Trim();
+            if (ui.Row($"Silent about {words}", "You switched it off while driving.", 110, out var place) && ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(32)) / 2), "Talk again")) changed |= engineer.SilentKinds.Remove(kind);
+        }
+        var volume = (int)MathF.Round(engineer.Volume * 100);
+        if (ui.Slider("Volume", ref volume, 0, 100, "%"))
+        {
+            engineer.Volume = volume / 100f;
+            changed = true;
+        }
+        if (ui.Button("Let me hear it", icon: Shapes.Play)) app.Service<IEngineerDesk>().SayHello();
+        return changed;
+    }
+
+    /// <summary>Measured on seven laps at Hockenheim and Portimao: how long a call waits for a free place on the track.</summary>
+    private static string WaitInWords(float delay) => delay switch
+    {
+        <= 0.7f => "A short call then finds its place within about 12 seconds.",
+        <= 1.2f => "A short call waits about 22 seconds for its place, a long one 45.",
+        _ => "The longer the wait, the fewer calls fit before you brake again.",
+    };
+
+    private static string VoiceCost(EngineerSettings engineer) => engineer.Voice.Provider switch
+    {
+        "openai" => engineer.StayConnected ? "The most natural one. About $2.25 for a 45-minute race." : "The most natural one. About 30 cents for a 45-minute race with 15 talks.",
+        "google" or "xai" => "Says every number exactly. About 5 cents for a 45-minute race with 15 talks.",
+        "none" => "Only text on the screen.",
+        _ => "Free and without internet.",
+    };
+
+    private static List<(string, string)> Offers(IAppModel app, bool talks, bool automatic, string now = "")
+    {
+        var secrets = app.Service<ISecretStore>();
+        List<(string, string)> offers = automatic ? [("", now.Length > 0 ? $"Automatic: {now}" : "Automatic")] : [("windows", "Windows voice")];
+        foreach (var service in AiService.All)
+            if (service.Id != "anthropic" || !talks) offers.Add((service.Id, secrets.Has(service.Id) ? service.Name : $"{service.Name} (needs a key)"));
+        return offers;
+    }
+
+    private static bool DrawPrivacy(Ui ui, EngineerSettings engineer)
+    {
+        using var card = ui.Card("What the AI service gets to know");
+        return ui.Toggle("Names of drivers", ref engineer.SendNames,
+            "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
+    }
+
+    // ---- money ----
+
+    private static bool DrawCost(Ui ui, IAppModel app, EngineerSettings engineer)
+    {
+        var (session, month) = app.Service<IEngineerDesk>().Spent;
+        using var card = ui.Card("Cost", "You pay the AI company directly, nothing to us.");
+        var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, SessionLimits, $"This session: ${session:F2}");
+        changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, MonthLimits, $"This month: ${month:F2}. At the limit it goes on with fixed sentences and the Windows voice.");
+        if (ui.Filter.Length == 0 && ui.More("What it costs"))
+            ui.Document("- An answer while you drive: less than one cent. A long talk about strategy or setup: a few cents.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
+                + "- Live voice of ChatGPT: about 30 cents for the same race, about $2.25 when it stays connected all the time.\n- With a ChatGPT plan thinking costs nothing extra.\nPrices of December 2026. The amounts above are counted by this app; the bill of the company is what counts.");
+        return changed;
+    }
+
+    // ---- who does what ----
+
+    private static bool DrawCrew(Ui ui, IAppModel app, EngineerSettings engineer)
+    {
+        var desk = app.Service<IEngineerDesk>();
+        var crew = desk.Crew;
+        var changed = Role(ui, "Thinks while you drive", "Must be quick.", engineer.QuickBrain, Brains(app, crew.Quick));
+        changed |= Role(ui, "Thinks about strategy and setup", "May take its time.", engineer.DeepBrain, Brains(app, crew.Deep));
+        changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, Offers(app, talks: true, automatic: true, crew.Ears));
+        changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
+        if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
+        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones]);
+        changed |= ui.Choice("Headphones or speakers", ref engineer.Speaker, [("", "As in Windows"), .. desk.Speakers]);
+        changed |= ui.Toggle("Radio sound", ref engineer.RadioSound, "Like the radio in a real car.");
+        changed |= ui.Toggle("Leave flags to Le Mans Ultimate", ref engineer.LeaveFlagsToGame, "Its race director reads out flags and penalties already.");
+        changed |= ui.Toggle("Stay connected", ref engineer.StayConnected, "Answers come sooner. The live voice of ChatGPT then costs $3 an hour, silence included.");
+        return changed;
+    }
+
+    private static List<(string, string)> Brains(IAppModel app, string now)
+    {
+        var offers = Offers(app, talks: false, automatic: true, now);
+        if (app.Service<IPlanSignIn>().SignedIn) offers.Insert(1, ("openai-plan", "ChatGPT plan"));
+        offers.Add(("none", "Nobody: fixed sentences"));
+        return offers;
+    }
+
+    private static bool Role(Ui ui, string title, string help, ProviderChoice choice, List<(string, string)> offers)
+    {
+        var changed = ui.Choice(title, ref choice.Provider, offers, help);
+        if (changed) choice.Model = "";
+        if (choice.Provider is "" or "none") return changed;
+        using (ui.Scope(title)) return changed | ui.TextBox("Model", ref choice.Model, "Recommended");
+    }
+}
+
+/// <summary>One of the AI companies a driver can have a key of.</summary>
+/// <param name="Id">As in the settings, and the name under which its key is stored.</param>
+/// <param name="Note">What the driver must know when he uses its key.</param>
+internal sealed record AiService(string Id, string Name, string Does, string KeyPage, string KeyStart, string Note = "")
+{
+    public static readonly AiService[] All =
+    [
+        new("openai", "ChatGPT", "Thinks, talks and listens", "https://platform.openai.com/settings/organization/api-keys", "sk-"),
+        new("anthropic", "Claude", "Thinks", "https://platform.claude.com/settings/keys", "sk-ant-"),
+        new("google", "Gemini", "Thinks, talks and listens", "https://aistudio.google.com/api-keys", "AIza", "Use a paid one: with a free key people at Google may read along, and it ends after 20 questions a day."),
+        new("xai", "Grok", "Thinks, talks and listens", "https://console.x.ai/team/default/api-keys", "xai-"),
+    ];
+
+    /// <summary>Whose key this looks like, null when it could be anybody's.</summary>
+    public static AiService? OwnerOf(string key) => All.Where(service => key.StartsWith(service.KeyStart, StringComparison.Ordinal)).MaxBy(service => service.KeyStart.Length);
+}
+
+/// <summary>One box for the keys of all companies: it finds out whose key was pasted and stores it. The key is never shown again.</summary>
+internal sealed class KeyBox
+{
+    /// <summary>A key that could be anybody's. Only here until the driver says whose it is.</summary>
+    private string _strange = "";
+
+    public void Draw(Ui ui, IAppModel app)
+    {
+        if (_strange.Length > 0)
+        {
+            ui.Paragraph("Whose key is this?");
+            ui.Space(4);
+            var answer = ui.Buttons([.. AiService.All.Select(service => (service.Name, ButtonLook.Normal)), ("Forget it", ButtonLook.Quiet)]);
+            if (answer < 0) return;
+            if (answer < AiService.All.Length) Keep(ui, app, AiService.All[answer], _strange);
+            _strange = "";
+            return;
+        }
+        var key = "";
+        if (ui.TextBoxAt(ui.Take(ui.Px(36)), "Key", ref key, "Paste a key here. That is all it needs.", secret: true, most: 400))
+        {
+            key = key.Trim().Trim('"', '\'');
+            if (AiService.OwnerOf(key) is { } owner) Keep(ui, app, owner, key);
+            else if (key.Length >= 20 && !key.Contains(' ')) _strange = key;
+            else if (key.Length > 0) ui.Toast("That does not look like a key. Copy it again, all of it.");
+        }
+        var line = ui.Take(ui.Px(36));
+        const string before = "Get a key:";
+        ui.List.Text(line, before, ui.Body, UiTheme.Soft);
+        var x = line.X + (int)ui.Body.Measure(before) + ui.Px(12);
+        foreach (var service in AiService.All)
+        {
+            x += ui.LinkAt(x, line.Y, line.Height, service.Name, out var clicked) + ui.Px(18);
+            if (clicked) ui.Host.OpenLink(service.KeyPage);
+        }
+    }
+
+    private static void Keep(Ui ui, IAppModel app, AiService service, string key)
+    {
+        app.Service<ISecretStore>().Write(service.Id, key);
+        app.Service<IEngineerDesk>().TryKey(service.Id);
+        ui.Toast($"Key of {service.Name} saved. Your engineer is ready.");
+    }
+}

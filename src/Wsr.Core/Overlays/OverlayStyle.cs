@@ -40,7 +40,7 @@ public sealed class OverlayStyle
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
         RowHeight = (int)MathF.Round(size * roomy / 2f) * 2;
         HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
-        DigitWidth = Value.Measure("0");
+        DigitWidth = WidthOfDigit(fonts);
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
         _columns = [.. PlaceColumns(settings.ColumnsInOrder(spec))];
     }
@@ -85,6 +85,18 @@ public sealed class OverlayStyle
 
     /// <summary>The ids that are switched on, in the driver's order. In the file a "-" before an id means off.</summary>
     public IReadOnlyList<string> Order(string id) => _orders[id];
+
+    /// <summary>
+    /// Columns are designed in digits of our own font. A font with wider letters or signs makes them wider, so that whatever
+    /// fits in ours fits in every font.
+    /// </summary>
+    private float WidthOfDigit(FontSet fonts)
+    {
+        var wider = 0.8f;
+        foreach (var (font, weight, text) in (ReadOnlySpan<(SizedFont, int, string)>)[(Key, 600, "+12.3"), (Value, 500, "1:41.4"), (Value, 500, "BMW"), (Label, 500, "POS")])
+            wider = Math.Max(wider, font.Measure(text) / fonts.Get("", weight, font.Size).Measure(text));
+        return fonts.Get("", 500, Value.Size).Measure("0") * wider;
+    }
 
     private void Resolve(OptionSpec option, string? text)
     {

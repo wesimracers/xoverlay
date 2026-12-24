@@ -7,7 +7,7 @@ public enum ButtonLook : byte { Normal, Primary, Danger, Quiet }
 
 public sealed partial class Ui
 {
-    private const int RowControl = 260;
+    private const int RowControl = 300;
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
     public bool Matches(string title, string help = "")
@@ -202,7 +202,7 @@ public sealed partial class Ui
     /// <summary>Two to four choices side by side, all visible.</summary>
     public bool Segments<T>(string title, ref T value, IReadOnlyList<(T Value, string Title)> choices, string help = "")
     {
-        if (!Row(title, help, Math.Max(RowControl, choices.Count * 104), out var place)) return false;
+        if (!Row(title, help, Math.Max(RowControl, choices.Count * 100), out var place)) return false;
         var box = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         List.Fill(box, UiTheme.Input, Px(6));
         List.Stroke(box, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
@@ -278,6 +278,7 @@ public sealed partial class Ui
             inner = new Box(x + size + Px(6), box.Y, textWidth + 2, box.Height);
         }
         List.Text(inner, text, BodyBold, ink, icon >= 0 ? TextAlign.Left : TextAlign.Center);
+        Again |= touch.Clicked;
         return touch.Clicked;
     }
 
@@ -293,6 +294,7 @@ public sealed partial class Ui
         }
         if (touch.Focused) FocusRing(box, Px(4));
         List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, enabled ? color ?? UiTheme.Text : UiTheme.Off);
+        Again |= touch.Clicked;
         return touch.Clicked;
     }
 
