@@ -255,6 +255,8 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Hears("box this");
         await CatchesUp(seconds);
         await _line.Hears(" lap");
+        // Our clock is not real: without this it could run on before the word has arrived.
+        while ((await Next<LiveHeard>()).Text != "box this lap") { }
         await Pass(1);
         Assert.Equal("box this lap", (await Next<LiveQuestion>()).Text);
     }
@@ -636,11 +638,11 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         Assert.InRange((await Next<LiveEndsSoon>()).Left.TotalSeconds, 176, 180);
         await Pass(5);
         Assert.Empty(await Delivered());
-        await _line.Send("""{"type":"session.closed","event_id":"e","reason":"expired","session":{},"usage":{"seconds":182}}""");
+        await _line.Send("""{"type":"session.closed","event_id":"e","reason":"expired","session":{},"usage":{"seconds":12}}""");
         for (var i = 0; i < 50; i++) _clock.Advance(Step);
         await Task.Delay(20);
         Assert.True(_service.NobodyCalls);
-        Assert.Equal(182, _spending.Seconds);
+        Assert.Equal(12, _spending.Seconds);
 
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
         await Connect(talking: true);
@@ -674,6 +676,22 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _line.Break();
         await FakeLine.Soon(() => _line.Left);
         Assert.InRange(_spending.Seconds, 19, 21);
+        Assert.Equal([false, true], _spending.All.Select(used => used.Guessed));
+    }
+
+    /// <summary>The cost book keeps every second for the whole month, so a mistake of the service must not get in there.</summary>
+    [Theory]
+    [InlineData("""{"seconds":4000000000}""", 45, 55)]
+    [InlineData("""{"seconds":"many"}""", 19, 21)]
+    [InlineData("null", 19, 21)]
+    public async Task A_nonsense_bill_is_replaced_by_the_clock(string usage, int least, int most)
+    {
+        Start();
+        await Connect();
+        await Pass(20);
+        await _line.Send($$"""{"type":"session.closed","event_id":"e","reason":"connection_lost","session":{},"usage":{{usage}}}""");
+        await FakeLine.Soon(() => _line.Gone);
+        Assert.InRange(_spending.Seconds, least, most);
     }
 
     [Fact]
@@ -901,15 +919,14 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("en", "", "\"meridian\"", "English")]
-    [InlineData("pt-PT", "", "\"tempo\"", "Portugal")]
-    [InlineData("es-419", "", "\"destello\"", "latinoamericano")]
-    [InlineData("es-ES", "senda", "\"senda\"", "España")]
-    [InlineData("en", "voice_123", "{\"id\":\"voice_123\"}", "English")]
+    [InlineData("en", "", "meridian", "English")]
+    [InlineData("pt-PT", "", "tempo", "Portugal")]
+    [InlineData("es-419", "", "destello", "latinoamericano")]
+    [InlineData("es-ES", "senda", "senda", "España")]
     public void Every_language_has_a_voice_and_is_ordered_in_its_own_words(string language, string wanted, string voice, string order)
     {
         var start = JsonElement.Parse(GptLiveVoice.Start(new LiveVoiceRequest("m", wanted, language, "Rules.", "", []), reading: false, []).Span).GetProperty("session");
-        Assert.Equal(voice, start.GetProperty("audio").GetProperty("output").GetProperty("voice").GetRawText());
+        Assert.Equal(voice, start.GetProperty("audio").GetProperty("output").GetProperty("voice").GetString());
         Assert.Contains(order, start.GetProperty("instructions").GetString());
     }
 

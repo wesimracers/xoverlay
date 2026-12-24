@@ -21,8 +21,6 @@ public sealed partial class RaceSimulator
     private int _incidentPoints, _nextIncident, _finishers;
     private bool _clockOver;
     private float _lastSpeed;
-    /// <summary>The weather of this moment.</summary>
-    private DemoWeather _weather;
 
     public RaceSimulator(DemoScript script)
     {
@@ -32,7 +30,6 @@ public sealed partial class RaceSimulator
         _luck = new Random(script.Seed + 1_000_003);
         _plants = [.. script.Plants];
         _given = new bool[_plants.Length];
-        _weather = script.Weather[0];
         _cars = BuildField();
         DrawShape();
         Info = BuildInfo();
@@ -64,9 +61,6 @@ public sealed partial class RaceSimulator
     /// <summary>Session time of every line crossing, the first one at the start of the formation lap.</summary>
     public IReadOnlyList<double> LineCrossings(int car) => _cars[car].Lines;
 
-    /// <summary>A place of the lap on the map, metres to the east and north of the line.</summary>
-    public (float X, float Y) PointAt(float fraction) => (_x[(int)(fraction * DemoTrack.Points)], _y[(int)(fraction * DemoTrack.Points)]);
-
     /// <summary>Every finished visit to the pits.</summary>
     public IReadOnlyList<DemoStop> PitVisits(int car) => _cars[car].Visits;
 
@@ -96,7 +90,7 @@ public sealed partial class RaceSimulator
         const double finest = 1 / 50.0;
         var pieces = Math.Max(1, (int)Math.Ceiling((seconds / finest) - 1e-6));
         for (var i = 0; i < pieces; i++) Advance(seconds / pieces);
-        Write(frame, (float)seconds, _weather);
+        Write(frame, (float)seconds, WeatherNow());
     }
 
     private void Advance(double seconds)
@@ -104,9 +98,9 @@ public sealed partial class RaceSimulator
         _time += seconds;
         var racing = _time >= _script.Formation;
         if (racing && Phase == SessionPhase.Formation) Phase = SessionPhase.Racing;
-        _weather = WeatherNow();
+        var weather = WeatherNow();
         HandOut();
-        foreach (var car in _cars) Move(car, (float)seconds, _weather, racing);
+        foreach (var car in _cars) Move(car, (float)seconds, weather, racing);
         Meet(racing);
         CheckFinish();
     }
@@ -136,7 +130,7 @@ public sealed partial class RaceSimulator
 
     private float SpeedAt(Car car, float fraction) => SpeedAt(car, fraction, out _);
 
-    private float Unhindered(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, _weather.Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
+    private float Unhindered(Car car, float fraction) => _track.At(car.Speed, fraction) / (car.Pace * car.LapFactor * Slowdown(car.Wet, WeatherNow().Wetness) * (1 + (car.TyreLaps * 0.0005f) + (car.Fuel * 0.00025f)));
 
     private void Move(Car car, float seconds, DemoWeather weather, bool racing)
     {
@@ -286,9 +280,8 @@ public sealed partial class RaceSimulator
         if (lapsOfFuel < 1.6f || (planned ? car.Wet != WantsWet(car, weather) : wrongTyre && car.TyreLaps >= car.Patience) || (car.Damaged && _time >= car.RepairAfter)) car.WantsStop = true;
         if (racing && !car.InLane && !car.WantsStop && car.Punished && _time >= car.ServesAfter) car.WantsStop = car.Serving = true;
         if (!racing || car.Finished) return;
-        // Over laps the first car that has driven them all wins, and everybody else finishes at the next line too.
-        _clockOver |= _script.RaceLaps > 0 && car.Distance >= _script.RaceLaps;
-        if (!_clockOver) return;
+        var over = _script.RaceLaps > 0 ? car.Distance >= _script.RaceLaps : _clockOver;
+        if (!over) return;
         car.Finished = true;
         car.FinishDistance = Math.Floor(car.Distance);
         car.FinishOrder = ++_finishers;
@@ -354,7 +347,6 @@ public sealed partial class RaceSimulator
         _measuredAt = _time;
         var order = _cars.OrderBy(car => car.Finished ? car.FinishOrder : int.MaxValue).ThenByDescending(car => car.Distance).ToArray();
         var leader = order[0];
-        var places = new Dictionary<int, int>();
         for (var i = 0; i < order.Length; i++)
         {
             var car = order[i];
@@ -374,7 +366,9 @@ public sealed partial class RaceSimulator
             sample.LastLap = car.LastLap;
             sample.BestLap = car.BestLap;
             sample.Position = i + 1;
-            sample.ClassPosition = places[car.Class.Id] = places.GetValueOrDefault(car.Class.Id) + 1;
+            sample.ClassPosition = 1;
+            for (var ahead = 0; ahead < i; ahead++)
+                if (order[ahead].Class.Id == car.Class.Id) sample.ClassPosition++;
             var wet = ShowsWet(car);
             sample.TyreIndex = wet ? 1 : 0;
             sample.Flags = (car.Damaged ? CarFlags.Repair : 0) | (car.Punished ? CarFlags.Black : 0);
@@ -437,8 +431,7 @@ public sealed partial class RaceSimulator
         player.SideSpeed = (toRear * player.YawRate) - (rearSlip * speed);
         player.Steering = ratio * ((wheelbase * curve) + (player.LatAccel / 9.81f * 0.004f));
         player.SteeringLock = 7.8f;
-        // The nose points a little into the corner.
-        player.Heading = (_heading[(int)(fraction * DemoTrack.Points) % DemoTrack.Points] + MathF.Atan2(player.SideSpeed, Math.Max(1, speed)) + MathF.Tau) % MathF.Tau;
+        player.Heading = _heading[(int)(fraction * DemoTrack.Points) % DemoTrack.Points];
         player.Throttle = pull > -0.6f && speed > 1 ? Math.Clamp(0.55f + (pull * 0.35f), 0.25f, 1) : 0;
         if (pull > -0.6f && pull < 0.05f && MathF.Abs(curve) < 0.001f) player.Throttle = 1;
         player.Brake = pull < -1.5f ? Math.Clamp(-pull / car.Class.Brakes, 0, 1) : 0;
@@ -517,43 +510,20 @@ public sealed partial class RaceSimulator
         return [.. cars];
     }
 
-    /// <summary>
-    /// The bends do not lead back to the start by themselves. A little more curve in two gentle waves over the whole lap closes
-    /// the loop; how much of each is found from how far each of them moves the end.
-    /// </summary>
     private void DrawShape()
     {
-        const double little = 1e-3;
-        var (a, b) = (0.0, 0.0);
-        for (var round = 0; round < 12; round++)
-        {
-            var (x, y) = Draw(a, b);
-            if (Math.Abs(x) + Math.Abs(y) < 0.01) return;
-            var ((ax, ay), (bx, by)) = (Draw(a + little, b), Draw(a, b + little));
-            (ax, ay, bx, by) = ((ax - x) / little, (ay - y) / little, (bx - x) / little, (by - y) / little);
-            var area = (ax * by) - (bx * ay);
-            (a, b) = (a - (((x * by) - (bx * y)) / area), b - (((ax * y) - (x * ay)) / area));
-        }
-        // A track that cannot be closed like this keeps its gap.
-        Draw(0, 0);
-    }
-
-    /// <summary>Draws the lap and gives back where it ends: at 0, 0 when it is closed.</summary>
-    private (double X, double Y) Draw(double cosine, double sine)
-    {
         var step = _track.Length / DemoTrack.Points;
-        var total = _track.Curve.Sum() * step;
-        var rest = (total < 0 ? -Math.Tau : Math.Tau) - total;
-        double heading = 0, x = 0, y = 0;
+        var total = 0f;
+        foreach (var curve in _track.Curve) total += curve * step;
+        var correction = (-MathF.Tau - total) / DemoTrack.Points;
+        float heading = 0, x = 0, y = 0;
         for (var i = 0; i < DemoTrack.Points; i++)
         {
-            (_heading[i], _x[i], _y[i]) = ((float)(((-heading % Math.Tau) + Math.Tau) % Math.Tau), (float)x, (float)y);
-            var (sin, cos) = Math.SinCos(i * Math.Tau / DemoTrack.Points);
-            heading += (_track.Curve[i] * step) + ((rest + (cosine * cos) + (sine * sin)) / DemoTrack.Points);
-            x -= Math.Sin(heading) * step;
-            y += Math.Cos(heading) * step;
+            (_heading[i], _x[i], _y[i]) = (((-heading % MathF.Tau) + MathF.Tau) % MathF.Tau, x, y);
+            heading += (_track.Curve[i] * step) + correction;
+            x += MathF.Sin(-heading) * step;
+            y += MathF.Cos(heading) * step;
         }
-        return (x, y);
     }
 
     private RaceInfo BuildInfo()
