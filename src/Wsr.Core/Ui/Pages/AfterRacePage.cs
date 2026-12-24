@@ -79,9 +79,8 @@ public sealed class AfterRacePage : Page
         DrawResult(ui, race);
         if (bill is not null) DrawBill(ui, memory, race, bill);
         var wide = ui.Width >= ui.Px(760);
-        var cards = new List<Action>(4);
+        var cards = new List<Action>(3);
         if (bill is not null && BillWords.OnTheLap(bill) is { Length: > 0 } where) cards.Add(() => DrawLap(ui, bill, where));
-        if (race.Marks.Count > 0) cards.Add(() => DrawMoments(ui, race, memory.IsRecorded(race)));
         if (race.Smoothness is { } smooth) cards.Add(() => DrawSmoothness(ui, smooth));
         if (race.Calls.Count > 0) cards.Add(() => DrawCalls(ui, race.Calls));
         foreach (var row in cards.Chunk(wide ? 2 : 1))
@@ -248,20 +247,6 @@ public sealed class AfterRacePage : Page
         }
     }
 
-    // ---- the moments ----
-
-    /// <summary>When they were on the clock that a replay shows too: he finds them there himself.</summary>
-    private static void DrawMoments(Ui ui, SessionRecord race, bool isRecorded)
-    {
-        using var card = ui.Card("Moments you marked");
-        Span<char> buffer = stackalloc char[16];
-        foreach (var mark in race.Marks)
-            OnLap(ui, mark.Lap, $"Session time {Format.Clock(buffer, mark.SessionTime)}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $", {place}" : "")}", UiTheme.Text);
-        if (race.Sim != Sim.IRacing || !isRecorded) return;
-        ui.Space(4);
-        ui.Paragraph("Go to this time in iRacing's replay: the overlays then show your pedals, fuel and gaps of that moment, and you can ask the engineer about it.", UiTheme.Soft, ui.Small);
-    }
-
     // ---- the engineer ----
 
     private static void DrawCalls(Ui ui, IReadOnlyList<CallNote> calls)
@@ -310,7 +295,8 @@ public sealed class AfterRacePage : Page
 
     // ---- words ----
 
-    private static string When(DateTimeOffset at)
+    /// <summary>"today 20:14", "yesterday 9:30", "3 Dec 18:00".</summary>
+    internal static string When(DateTimeOffset at)
     {
         var days = (DateTime.Now.Date - at.LocalDateTime.Date).Days;
         return days switch { 0 => $"today {at.LocalDateTime:HH:mm}", 1 => $"yesterday {at.LocalDateTime:HH:mm}", _ => at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMM HH:mm" : "d MMM yyyy") };
