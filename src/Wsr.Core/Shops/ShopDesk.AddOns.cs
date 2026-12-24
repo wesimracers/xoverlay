@@ -191,7 +191,7 @@ public sealed partial class ShopDesk
         }
         catch (OperationCanceledException)
         {
-            end = new AddOnEnd(-1, running.IsInTheWay ? "It was stopped, because a game has started. It goes on later." : "You have stopped it.");
+            end = new AddOnEnd(-1, running.IsInTheWay ? $"It was stopped, because a game has started.{(TimeOf(addOn).On ? " It goes on later." : "")}" : "You have stopped it.");
         }
         catch (Exception error)
         {

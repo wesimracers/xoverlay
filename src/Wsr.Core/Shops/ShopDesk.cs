@@ -72,13 +72,14 @@ public sealed partial class ShopDesk : IDisposable
 
     public void Apply(ShopSettings settings)
     {
+        var isStart = _view == ShopView.Empty;
         var before = _settings;
         _settings = settings;
         _sorter.ShortNames = settings.ShortNames;
         if (settings.SortDownloads == false) _offered = 0;
         // What has arrived while the app was closed, or while it was not wanted.
-        else if (double.IsPositiveInfinity(_lookAt) && (before.SortDownloads != settings.SortDownloads || _view == ShopView.Empty)) _lookAt = Clock;
-        Do(() => { });
+        else if (double.IsPositiveInfinity(_lookAt) && (isStart || before.SortDownloads != settings.SortDownloads)) _lookAt = Clock;
+        Do(isStart ? ReadAddOns : () => { });
     }
 
     /// <summary>Something has changed in the downloads. Any thread.</summary>
@@ -153,7 +154,7 @@ public sealed partial class ShopDesk : IDisposable
                 var before = _offered;
                 _offered = found.Sum(download => download.Parcels.Count);
                 foreach (var download in found.Where(download => download.Parcels.Count == 0)) _downloads.Done(download);
-                if (_offered > before && !more) Told?.Invoke("New setups", $"{Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put them in place.");
+                if (_offered > before && !more) Told?.Invoke("New setups", $"{Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
                 Save();
                 return;
             }
@@ -255,7 +256,8 @@ public sealed partial class ShopDesk : IDisposable
     public string ShopOf(Sim sim, string car, string setup)
     {
         if (setup.Length == 0) return "";
-        foreach (var batch in _book.Placed)
+        // The newest first: "Q1" can come from a shop today and has come from another one last year.
+        foreach (var batch in _book.Placed.AsEnumerable().Reverse())
             if (batch.Lmu == (sim == Sim.LeMansUltimate) && (batch.Lmu || batch.Car.Equals(car, StringComparison.OrdinalIgnoreCase)) && batch.Files.Exists(file => (batch.Lmu ? Path.GetFileNameWithoutExtension(file.Name) : file.Name).Equals(setup, StringComparison.OrdinalIgnoreCase)))
                 return FromOf(batch) is { Length: > 0 } from ? from : "a download";
         var facts = NameFacts.Of(SetupName.StemOf(setup));

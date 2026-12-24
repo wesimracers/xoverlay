@@ -106,7 +106,13 @@ internal sealed class SetupSorter(SorterBook book, SetupPlaces places, string st
         // What an add-on says, or a zip that is built like iRacing's own folders.
         if (item.Parcel.Around.Prepend(item.Parcel.Car).Select(folder => places.CarFolder(folder)?.Name ?? SetupCars.ByFolder(folder, book.NewCars)).FirstOrDefault(folder => folder is not null) is { } exact) return item with { Car = exact };
         var said = facts.Append(NameFacts.Of(item.Parcel.Car, item.Shop, book.NewCars, places.IsUsed)).Where(one => one.Cars.Count > 0).ToList();
-        if (said.Count == 0) return Learned(book.CarWords, item.Shop, unknown) is { Length: > 0 } known ? item with { Car = known } : item with { CarWord = facts.Exists(one => one.Track is not null) && unknown.Count == 1 ? unknown[0] : "" };
+        if (said.Count == 0)
+        {
+            // "Late Model Stock": each word alone is an ordinary one, all together are a car.
+            var together = string.Join(' ', unknown.Where(SetupCars.IsWord));
+            if (Learned(book.CarWords, item.Shop, [.. unknown, together]) is { Length: > 0 } known) return item with { Car = known };
+            return item with { CarWord = !facts.Exists(one => one.Track is not null) ? "" : unknown.Count == 1 ? unknown[0] : together.Contains(' ') ? together : "" };
+        }
         IEnumerable<string> possible = said[0].Cars;
         foreach (var one in said) possible = possible.Intersect(one.Cars);
         var cars = possible.ToList();

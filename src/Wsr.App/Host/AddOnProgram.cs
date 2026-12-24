@@ -31,6 +31,8 @@ internal sealed class AddOnProgram : IAddOnRunner
                 Environment = { ["PYTHONDONTWRITEBYTECODE"] = "1", ["PYTHONUTF8"] = "1", ["PYTHONUNBUFFERED"] = "1" },
             },
         };
+        // Whoever has started us from PowerShell 7 would hand its modules to the older one, which cannot use them.
+        process.StartInfo.Environment.Remove("PSModulePath");
         var isRefused = false;
         try
         {

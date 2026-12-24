@@ -303,6 +303,18 @@ public sealed class ShopsSorterTests : IDisposable
     }
 
     [Fact]
+    public void A_car_that_has_only_ordinary_words_in_its_name_is_asked_about_once()
+    {
+        foreach (var car in new[] { "latemodel2023", "superlatemodel" }) Directory.CreateDirectory(Path.Combine(_stage.Setups, car));
+        _stage.Download("GO 26S1 Late Model Stock SouthBoston R.sto", ShopStage.Sto(1), ShopStage.Go).Pass(300);
+        _stage.Desk.Answer(Assert.Single(_stage.View.Waiting).Id, "latemodel2023", "");
+        _stage.Download("GO 26S2 Late Model Stock Martinsville Q.sto", ShopStage.Sto(2), ShopStage.Go).Pass(300);
+        Assert.Equal(["latemodel2023/MRV/GO 26S2 Late Model Stock Martinsville Q.sto", "latemodel2023/SBO/GO 26S1 Late Model Stock SouthBoston R.sto"], _stage.InPlace);
+        _stage.Download("GO 26S2 Super Late Model Martinsville Q.sto", ShopStage.Sto(3), ShopStage.Go).Pass(300);
+        Assert.Single(_stage.View.Waiting);
+    }
+
+    [Fact]
     public void An_answer_that_is_taken_back_is_forgotten()
     {
         _stage.Download("GO 26S4 GTS 992GT3 Suzuka R.sto", ShopStage.Sto(1), ShopStage.Go).Pass(300);

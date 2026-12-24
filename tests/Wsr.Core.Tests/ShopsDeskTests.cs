@@ -20,7 +20,7 @@ public sealed class ShopsDeskTests : IDisposable
         _stage.Set(sort: null).Download("VRS_296GT3_Monza_R1.sto", ShopStage.Sto(1)).Download("holiday.zip", ShopStage.Zip(("beach.jpg", [1]))).Pass(30);
         Assert.Empty(_stage.InPlace);
         Assert.Equal(1, _stage.View.Offered);
-        Assert.Equal("New setups: 1 setup in your downloads. Click here if wesimracers shall put them in place.", Assert.Single(_stage.Told));
+        Assert.Equal("New setups: 1 setup in your downloads. Click here if wesimracers shall put it in place.", Assert.Single(_stage.Told));
         Assert.Equal(["ferrari296gt3/MON/VRS_296GT3_Monza_R1.sto"], _stage.Set(sort: true).Pass().InPlace);
         Assert.Equal(0, _stage.View.Offered);
     }
@@ -199,7 +199,7 @@ public sealed class ShopsDeskTests : IDisposable
         // The PC was off for three weeks: once is enough.
         _stage.Now = new DateTimeOffset(2027, 1, 14, 18, 0, 0, TimeSpan.Zero);
         _stage.Program = (_, _, _, _) => Task.FromResult(new AddOnEnd(0));
-        _stage.Start().Look();
+        _stage.Start();
         _stage.Pass(3000);
         Assert.Equal(2, _stage.Starts);
         Assert.Equal("It found nothing for this week.", One.Result);
@@ -304,7 +304,7 @@ public sealed class ShopsDeskTests : IDisposable
             return Task.FromResult(new AddOnEnd(1));
         };
         _stage.Now = new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero);
-        Ready().Pass(125);
+        Ready().Pass(130);
         Assert.Equal((1, "It did not work: No connection to the shop."), (_stage.Starts, One.Result));
         Assert.Equal(1, _stage.Pass(3600).Starts);
         Assert.Equal(2, _stage.Pass(4000).Starts);

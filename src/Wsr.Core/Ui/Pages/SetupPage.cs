@@ -41,7 +41,7 @@ public sealed partial class SetupPage : Page
             _car.Draw(ui, app, view.Place?.Sim ?? Sim.None, view.Place?.Car ?? "", view.Place?.CarName ?? "");
             return;
         }
-        if (_tab != Tab.Shops) DrawPlace(ui, lab, view, place);
+        DrawPlace(ui, lab, view, place);
         DrawTabs(ui, shops, Enum.GetValues<Tab>());
         if (_tab != Tab.Shops && view.GarageNews is var (more, gone) && more.Count + gone.Count > 0) ui.Notice(NewsOf(more, gone), UiTheme.Warn, Shapes.Info);
         switch (_tab)

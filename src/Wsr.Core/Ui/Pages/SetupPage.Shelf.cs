@@ -39,6 +39,8 @@ public sealed partial class SetupPage
         var name = entry.Title;
         using var scope = ui.Scope(entry.Setup.Print.ToString());
         var words = SetupName.Of(entry.Setup.Name).InWords(look.MetricUnits, look.Celsius);
+        // "race_v3" says it itself.
+        if (!words.Contains(',') && name.Contains(words.Split(' ')[0], StringComparison.OrdinalIgnoreCase)) words = "";
         if (!ui.Row(name, $"{words}{(words.Length > 0 ? ". " : "")}{AboutOf(entry, view)}", 250, out var place)) return;
         var height = ui.Px(32);
         var line = place with { Y = place.Y + ((place.Height - height) / 2), Height = height };
