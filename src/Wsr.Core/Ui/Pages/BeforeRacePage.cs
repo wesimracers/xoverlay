@@ -165,7 +165,7 @@ public sealed class BeforeRacePage : Page
         var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
-            Trust.Measured => $"measured{when}",
+            Trust.Measured => $"measured{(need.Known.Laps > 0 ? $" on {need.Known.Laps} laps" : "")}{when}",
             Trust.Unknown => "missing",
             _ => when.Length == 0 && need.Known.Laps > 0 ? $"{need.Known.Laps} of {need.Wanted} laps" : $"estimated{when}",
         };

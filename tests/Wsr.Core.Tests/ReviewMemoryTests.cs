@@ -45,6 +45,59 @@ public sealed class ReviewMemoryTests : IDisposable
         Assert.All(Opened(page).Bills, bill => Assert.Equal(race.Laps, bill.Laps));
     }
 
+    /// <summary>Some games know no player any more when nobody sits in the car.</summary>
+    [Fact]
+    public void Who_gets_out_after_the_flag_still_finds_his_race()
+    {
+        using var evening = new Evening(_folder);
+        evening.Run(until: () => evening.Race.Laps[4].Finished);
+        evening.Run(8);
+        var place = Opened(evening.Memory).ClassPlace;
+        evening.Change = frame => (frame.PlayerIndex, frame.Player.Driving) = (-1, false);
+        evening.Run(30);
+        Assert.Equal(place, Opened(evening.Memory).ClassPlace);
+    }
+
+    /// <summary>In LMU the table holds only those who are there, so everybody moves up when somebody goes home.</summary>
+    [Fact]
+    public void Who_goes_home_after_his_flag_takes_no_place_with_him_and_who_led_and_left_has_not_won()
+    {
+        using var evening = new Evening(_folder, sim: Sim.LeMansUltimate);
+        var info = evening.Simulator.Info;
+        evening.Run(500);
+        var leader = Enumerable.Range(2, 5).Single(car => evening.Frame.Cars[car].ClassPosition == 1);
+        Assert.NotEqual(4, leader);
+        List<int> gone = [leader];
+        evening.Change = frame => Leave(frame, gone);
+        evening.Run(until: () => evening.Race.Laps[4].Finished);
+        // The winner does not even wait for the driver to come home.
+        var winner = Enumerable.Range(2, 5).First(car => evening.Race.Laps[car].Finished && car != 4);
+        gone.Add(winner);
+        evening.Run(8);
+        var place = Opened(evening.Memory).ClassPlace;
+        Assert.Equal(1 + Enumerable.Range(2, 5).Count(car => car != 4 && car != leader && Finish(car) < Finish(4)), place);
+        evening.Run(until: () => Enumerable.Range(2, 5).All(car => gone.Contains(car) || evening.Race.Laps[car].Finished));
+        evening.Run(8);
+        gone.AddRange([2, 3, 5, 6]);
+        evening.Run(30);
+        var race = Opened(evening.Memory);
+        Assert.Equal((place, 5), (race.ClassPlace, race.CarsInClass));
+        Assert.Equal(info.Driver(winner)!.CarNumber, race.Bills[0].Number);
+        Assert.Equal([1, 2, 3, 4], race.Bills.Select(bill => bill.Place).Append(place).Where(known => known > 0).Order());
+        Assert.Equal((0, 1), (Place(leader), Place(winner)));
+
+        double Finish(int car) => evening.Simulator.LineCrossings(car).ElementAtOrDefault(8) is > 0 and var at ? at : double.MaxValue;
+        int Place(int car) => race.People.Single(person => person.Number == info.Driver(car)!.CarNumber).Place;
+    }
+
+    private static void Leave(Frame frame, List<int> gone)
+    {
+        foreach (var car in gone) frame.Cars[car] = CarSample.Unknown;
+        var places = new Dictionary<int, int>();
+        foreach (var (car, place) in Enumerable.Range(0, frame.CarCount).Where(car => frame.Cars[car].Position > 0).OrderBy(car => frame.Cars[car].Position).Select((car, i) => (car, i + 1)).ToList())
+            (frame.Cars[car].Position, frame.Cars[car].ClassPosition) = (place, places[car < 2 ? 0 : 1] = places.GetValueOrDefault(car < 2 ? 0 : 1) + 1);
+    }
+
     [Fact]
     public void Next_week_it_is_still_the_same()
     {
@@ -122,9 +175,9 @@ public sealed class ReviewMemoryTests : IDisposable
     {
         private double _before;
 
-        public Evening(string folder, float raceSeconds = 800)
+        public Evening(string folder, float raceSeconds = 800, Sim sim = Sim.IRacing)
         {
-            Simulator = new RaceSimulator(Sprint with { RaceSeconds = raceSeconds });
+            Simulator = new RaceSimulator(Sprint with { RaceSeconds = raceSeconds, Sim = sim });
             Memory = new RaceMemory(folder, RunAtOnce.Instance);
             Memory.Apply(new AppSettings { Recording = new RecordingSettings { On = true } });
             Race = new RaceState(Memory.Knowledge);
@@ -133,7 +186,9 @@ public sealed class ReviewMemoryTests : IDisposable
         public RaceMemory Memory { get; }
         public RaceState Race { get; }
         public RaceSimulator Simulator { get; private set; }
-        private Frame Frame { get; } = new();
+        public Frame Frame { get; } = new();
+        /// <summary>What becomes of every frame before the app sees it.</summary>
+        public Action<Frame>? Change { get; set; }
 
         public void Run(double seconds, RaceInfo? info = null) => Simulator.RunUntil(Simulator.Time + seconds, 0.2, Frame, _ => Take(info));
 
@@ -151,6 +206,7 @@ public sealed class ReviewMemoryTests : IDisposable
         private void Take(RaceInfo? info)
         {
             Frame.Clock += _before;
+            Change?.Invoke(Frame);
             Memory.Before(Race, Frame, info ?? Simulator.Info);
             Race.Update(Frame, info ?? Simulator.Info);
             Memory.After(Race);

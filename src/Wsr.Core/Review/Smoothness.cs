@@ -12,24 +12,25 @@ public enum OwnWork : byte
     /// <summary>It had something longer to do, but it was kept waiting itself: the whole PC stood.</summary>
     KeptWaiting,
     // One of these took long at that moment.
-    Drawing, Reading, Saving, CleaningUp,
+    Drawing, Reading, InBackground, CleaningUp,
 }
 
 /// <summary>A moment in which the game did not run smoothly, and what else went on then. At the same time, never because of it: nobody can know that.</summary>
-/// <param name="Rate">Pictures per second in that second, NaN where the game does not tell.</param>
+/// <param name="Rate">Pictures per second in that second, NaN where the game does not tell or when they were as many as always.</param>
 /// <param name="Usual">Pictures per second in the half minute before.</param>
 /// <param name="Stood">Seconds the clock of the game stood still, NaN where the game tells its pictures per second.</param>
 /// <param name="OwnMs">Milliseconds of the longest piece of work of this app.</param>
 /// <param name="Memory">How full the memory of the PC was, percent; 0 = not known.</param>
 /// <param name="Program">Another program that was busy, empty = none.</param>
-public sealed record Hitch(int Lap, float Rate, float Usual, float Stood, OwnWork Own, float OwnMs, int Memory = 0, string Program = "")
+/// <param name="Paging">The game fetched much of its memory from the disk.</param>
+public sealed record Hitch(int Lap, float Rate, float Usual, float Stood, OwnWork Own, float OwnMs, int Memory = 0, string Program = "", bool Paging = false)
 {
     public bool WeWereBusy => Own >= OwnWork.Drawing;
 
     /// <summary>"84 fps instead of 120, memory 94 % full, OBS busy".</summary>
     public string Detail => string.Join(", ", new[]
     {
-        Stood > 0 ? $"the game stood for {Stood:F2} s" : Rate > 0 && Usual > 0 ? $"{Rate:F0} fps instead of {Usual:F0}" : "the game was out of step",
+        Stood > 0 ? $"the game stood for {Stood:F2} s" : !float.IsNaN(Rate) ? $"{Rate:F0} fps instead of {Usual:F0}" : Paging ? "the game waited for memory from the disk" : "the clock of the game jumped",
         Memory > 0 ? $"memory {Memory} % full" : "", Program.Length > 0 ? $"{(Program.StartsWith("The ", StringComparison.Ordinal) ? $"t{Program[1..]}" : Program)} busy" : "", WeWereBusy ? $"this app {SmoothnessReport.Doing(Own)} for {OwnMs:F0} ms" : "",
     }.Where(part => part.Length > 0));
 }
@@ -83,5 +84,5 @@ public sealed record SmoothnessReport(float Minutes, IReadOnlyList<Hitch> Hitche
     /// <summary>" both times", " once", " 3 times"; nothing when there was only one hitch.</summary>
     private string Times(int count) => Hitches.Count == 1 ? "" : (count == Hitches.Count, count) switch { (true, 2) => " both times", (true, _) => " every time", (_, 1) => " once", (_, 2) => " twice", _ => $" {count} times" };
 
-    internal static string Doing(OwnWork work) => work switch { OwnWork.Drawing => "drawing", OwnWork.Reading => "reading the game", OwnWork.Saving => "saving a file", _ => "tidying up its memory" };
+    internal static string Doing(OwnWork work) => work switch { OwnWork.Drawing => "drawing", OwnWork.Reading => "reading the game", OwnWork.InBackground => "working in the background", _ => "tidying up its memory" };
 }

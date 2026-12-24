@@ -24,7 +24,7 @@ internal sealed class Smoothness
     private string _track = "";
     private int _epoch = -1;
     private double _before, _second, _askAgain = double.PositiveInfinity;
-    private TimeSpan _files, _cleanUp, _processor;
+    private TimeSpan _background, _cleanUp, _processor;
     /// <summary>The first look at the other programs, only for the background thread.</summary>
     private (Dictionary<string, TimeSpan> Programs, long At, int Memory) _first = ([], 0, 0);
 
@@ -63,10 +63,10 @@ internal sealed class Smoothness
 
     private void TakeSecond(double now)
     {
-        var (files, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime);
+        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime);
         // After a break without a game the difference would be more than a second's work.
-        if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.MicrosecondsPerSecond) / 1000), Since(files, _files), Since(cleanUp, _cleanUp), Since(processor, _processor)));
-        (_files, _cleanUp, _processor, _second) = (files, cleanUp, processor, now);
+        if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.MicrosecondsPerSecond) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
+        (_background, _cleanUp, _processor, _second) = (background, cleanUp, processor, now);
 
         static float Since(TimeSpan now, TimeSpan before) => (float)(now - before).TotalMilliseconds;
     }

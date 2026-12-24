@@ -59,6 +59,43 @@ public sealed class ReviewPageTests : IDisposable
         Assert.False(stage.Shows("Watkins Glen, today"));
     }
 
+    /// <summary>In LMU everybody may drive the same livery, and the number belongs to that.</summary>
+    [Fact]
+    public void Two_cars_with_the_same_number_are_not_mixed_up()
+    {
+        var race = ReviewStage.Race();
+        var stage = After(race with { Bills = [.. race.Bills.Select(bill => bill with { Number = "61" })] });
+        stage.Click("P1  #61  Bernhard Keller").Click("P2  #61  Eva Silva");
+        Assert.True(stage.Shows("+41.2 s"));
+        Assert.True(stage.Shows("P2  #61  Eva Silva"));
+    }
+
+    /// <summary>Every part of the bill can cost the most and every other one can work against it, over 24 hours too.</summary>
+    [Fact]
+    public void Whatever_decided_a_race_fits_into_the_picture()
+    {
+        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+        var parts = Enum.GetValues<BillPart>().Where(part => part < BillPart.Traffic).ToList();
+        foreach (var end in (SessionEnd[])[SessionEnd.Finished, SessionEnd.Retired])
+        {
+            foreach (var (most, back) in parts.SelectMany(most => parts.Where(back => back != most).Select(back => (most, back))))
+            {
+                var bill = new RaceBill { Place = 11, Laps = 812, TheirLaps = 813, Gap = 700.4f, Lines = [new(most, 1234.5f, 101.4f, 100.9f, 12, 31), new(back, -534.1f, 99.4f, 120.9f, 101, 112)] };
+                AssertFits(ReviewPicture.Compose(ReviewStage.Race() with { End = end, Laps = 812, ClassPlace = 14, Track = "Autodromo Internazionale Enzo e Dino Ferrari Grand Prix", Car = "Lamborghini Hurac\u00E1n GT3 EVO", Bills = [bill] }, bill, fonts), fonts);
+            }
+        }
+    }
+
+    private static void AssertFits(DisplayList list, FontSet fonts)
+    {
+        foreach (ref readonly var command in list.Commands)
+        {
+            if (command.Kind != DrawKind.Text) continue;
+            Assert.True(fonts.ById(command.Resource).Measure(list.TextOf(command)) <= command.Box.Width + 1, list.TextOf(command).ToString());
+            Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, list.Width, list.Height)));
+        }
+    }
+
     [Fact]
     public void The_picture_for_others_names_nobody()
     {
@@ -67,14 +104,10 @@ public sealed class ReviewPageTests : IDisposable
         foreach (var bill in race.Bills)
         {
             var list = ReviewPicture.Compose(race, bill, fonts);
+            AssertFits(list, fonts);
             var texts = new List<string>();
             foreach (ref readonly var command in list.Commands)
-            {
-                if (command.Kind != DrawKind.Text) continue;
-                texts.Add(list.TextOf(command).ToString());
-                Assert.True(fonts.ById(command.Resource).Measure(list.TextOf(command)) <= command.Box.Width + 1, texts[^1]);
-                Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, list.Width, list.Height)));
-            }
+                if (command.Kind == DrawKind.Text) texts.Add(list.TextOf(command).ToString());
             var all = string.Join('\n', texts);
             Assert.Contains("P4", all, StringComparison.Ordinal);
             Assert.All(race.People, person => Assert.DoesNotContain(person.Name, all, StringComparison.OrdinalIgnoreCase));
