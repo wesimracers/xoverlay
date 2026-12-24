@@ -36,7 +36,6 @@ internal sealed class OverlayHost : IDisposable
     private int _first;
     private double _nextCost;
     private bool _editing;
-    private string _arranged = "";
 
     public OverlayHost(IEnumerable<Overlay> overlays)
     {
@@ -73,16 +72,15 @@ internal sealed class OverlayHost : IDisposable
 
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
-    public bool Editing => _editing;
-
-    /// <summary>Lets the driver move the overlays, or ends it.</summary>
-    /// <param name="layout">See <see cref="CommandKind.EditLayout"/>.</param>
-    public void Edit(bool on, string layout)
+    public bool Editing
     {
-        (_editing, _arranged, Context.Example) = (on, on ? layout : "", on);
-        if (on && _sample is null) Task.Run(() => _sample = SampleRace.Make());
-        Apply(_settings);
-        foreach (var item in _items) item.Window?.SetMovable(on);
+        get => _editing;
+        set
+        {
+            _editing = value;
+            foreach (var item in _items) item.Window?.SetMovable(value);
+            if (value && _sample is null) Task.Run(() => _sample = SampleRace.Make());
+        }
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it.</summary>
@@ -102,8 +100,7 @@ internal sealed class OverlayHost : IDisposable
         var race = Context.Race;
         race.Settings = settings.Race;
         _laidOut = (race.Info.Version, race.Session.Kind);
-        var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
-            : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
+        var layout = settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
         Layout = layout;
         var game = Screens.Primary(_screens);
@@ -215,8 +212,6 @@ internal sealed class OverlayHost : IDisposable
     {
         var theme = item.Style.Theme;
         list.Stroke(new Box(0, 0, list.Width, list.Height), theme.Caution, 2);
-        // Lower than its own name, as the RPM bar: half a name says less than none.
-        if (list.Height < item.Style.HeaderHeight) return;
         var width = (int)item.Style.Label.Measure(item.Overlay.Spec.Title) + (2 * item.Style.Unit);
         var tag = new Box(0, 0, Math.Min(width, list.Width), item.Style.HeaderHeight);
         list.Fill(tag, theme.Caution);
