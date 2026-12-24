@@ -30,7 +30,6 @@ public sealed class SetupTestDriveTests
             return Evidence.Nothing(Measure.LapTime) with { Verdict = Says, Gain = Says is Verdict.LeaningBetter or Verdict.LikelyBetter or Verdict.ProvenBetter ? 0.2f : -0.2f };
         }
 
-        public Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase) => null;
         public float SizeOf(Feeling complaint, FeelingPhase phase, ShelfSetup setup) => Complaints.GetValueOrDefault(setup.Print, float.NaN);
         public Contender? OnTopOf(Contender change, SetupSheet setup) => Recipes.Make(setup, change.SettingId, change.Up, Facts);
         public void Note(Feeling feeling, FeelingPhase phase) => Notes.Add((feeling, phase));

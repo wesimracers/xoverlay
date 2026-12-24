@@ -9,13 +9,13 @@ namespace Wsr.Engineer.Words;
 public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<Fact> Facts, float Seconds);
 
 /// <summary>
-/// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, advice.txt, answers.txt, radio.txt and garage.txt,
-/// one block per call with all languages below each other; how to read them stands at the top of calls.txt. A call is said only when the
+/// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, advice.txt, answers.txt and radio.txt, one block
+/// per call with all languages below each other; how to read them stands at the top of calls.txt. A call is said only when the
 /// facts it speaks of are in the sheet, so it can never claim more than they do.
 /// </summary>
 public sealed class Phrases(Language language, Character character, SpeakingTime time)
 {
-    private static readonly string[] Characters = ["calm", "warm", "tough"], Files = ["calls.txt", "advice.txt", "answers.txt", "radio.txt", "garage.txt"];
+    private static readonly string[] Characters = ["calm", "warm", "tough"], Files = ["calls.txt", "advice.txt", "answers.txt", "radio.txt"];
     private static readonly Lazy<Dictionary<string, Call>> All = new(Read);
     private readonly Dictionary<string, int> _said = [];
 
@@ -64,14 +64,6 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
             }
         }
         return null;
-    }
-
-    /// <summary>Everything urgent that needs no number, in the words of this character: a voice can make that long before.</summary>
-    public IEnumerable<string> CannotWait()
-    {
-        var check = new SentenceCheck(language, new FactSheet(default, sendNames: false));
-        return All.Value.Values.Where(call => call.Urgency == 0).SelectMany(call => call.Cases).SelectMany(part => part.Wordings).Where(IsMine)
-            .SelectMany(wording => (string[])[wording.Short, wording.Long]).Where(text => !text.Contains('{')).Select(text => check.Say(text, brief: true)!.Value.Text).Distinct();
     }
 
     private bool IsMine(Wording wording) => IsFor(wording, language, character);

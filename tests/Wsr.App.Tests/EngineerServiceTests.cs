@@ -4,13 +4,11 @@ using System.Runtime.CompilerServices;
 using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Demo;
-using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
@@ -229,12 +227,10 @@ internal sealed class EngineerRoom : IDisposable
     public EngineerLogins Logins { get; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
-    public bool Drives { get; set; }
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
-        Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
-        Lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance), Cars = NoCars.Instance, Manual = _ => "", Races = new RaceMemory(_folder, RunAtOnce.Instance), Drives = () => Drives,
+        Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Notes = Path.Combine(_folder, "notes"), Change = change => change(Settings), Send = Sent.Enqueue,
     }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)

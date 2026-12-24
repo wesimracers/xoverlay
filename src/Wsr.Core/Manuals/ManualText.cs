@@ -5,8 +5,7 @@ namespace Wsr.Core.Manuals;
 
 /// <summary>What a manual says about one thing.</summary>
 /// <param name="Title">Its chapter and heading, as the manual writes them: "FRONT CORNERS, RIDE HEIGHT".</param>
-/// <param name="Page">Of the PDF, from 1: where the heading stands.</param>
-public sealed record ManualSection(string Title, string Text, int Page = 0);
+public sealed record ManualSection(string Title, string Text);
 
 /// <summary>Finds the descriptions of the settings in the text of a manual, and which numbers a new version has changed.</summary>
 public static class ManualText
@@ -21,8 +20,8 @@ public static class ManualText
     public static List<ManualSection> Sections(string text)
     {
         var sections = new List<ManualSection>();
-        var (part, chapter, title, body, page) = ("", "", "", new StringBuilder(), 0);
-        foreach (var (number, line) in text.Split('\f').Index().SelectMany(sheet => sheet.Item.Split('\n').Select(line => (sheet.Index + 1, line))))
+        var (part, chapter, title, body) = ("", "", "", new StringBuilder());
+        foreach (var line in text.Split('\n', '\f'))
         {
             // At the bottom of each page stands "ACURA ARX-06 GTP | USER MANUAL", in the table of contents "Dampers » 17".
             if (line.Length == 0 || line.Contains('»') || line.Contains("USER MANUAL", StringComparison.Ordinal)) continue;
@@ -38,7 +37,7 @@ public static class ManualText
             {
                 if (body.Length == 0) chapter = title;
                 Finish();
-                (title, page) = (line.TrimEnd(':'), number);
+                title = line.TrimEnd(':');
             }
         }
         Finish();
@@ -46,35 +45,10 @@ public static class ManualText
 
         void Finish()
         {
-            if (body.Length > 0 && title.Length > 0) sections.Add(new ManualSection(chapter.Length > 0 ? $"{chapter}, {title}" : title, body.ToString().TrimEnd(), page));
+            if (body.Length > 0 && title.Length > 0) sections.Add(new ManualSection(chapter.Length > 0 ? $"{chapter}, {title}" : title, body.ToString().TrimEnd()));
             body.Clear();
         }
     }
-
-    /// <summary>Words that the manuals and the drivers use for the same thing. The first is the one that is looked for.</summary>
-    private static readonly string[][] SameThing =
-    [
-        ["heave", "third", "3rd"], ["arb", "anti-roll", "antiroll", "sway", "roll-bar"], ["damper", "shock", "damping", "bump", "rebound", "compression"], ["differential", "diff"], ["bias", "balance"], ["traction", "tc"],
-        ["wing", "spoiler", "aerofoil"], ["toe", "toe-in", "toe-out"], ["pressure", "pressures"], ["tyre", "tire", "tyres", "tires"],
-    ];
-
-    /// <summary>The sections that are about this, the best first. Empty when none is.</summary>
-    /// <param name="about">In English, as the manuals are: "third spring".</param>
-    public static List<ManualSection> Find(string text, string about, int most = 2)
-    {
-        string[] asked = [.. WordsIn(about).Where(word => word.Length > 1 && word is not ("the" or "what" or "does" or "say" or "says" or "about" or "manual" or "of" or "in" or "on" or "is" or "to" or "my" or "car" or "and" or "for" or "how" or "do" or "it")).Distinct()];
-        if (asked.Length == 0) return [];
-        return [.. Sections(text).Select(section =>
-        {
-            var (title, body) = (WordsIn(section.Title).ToHashSet(), WordsIn(section.Text).ToHashSet());
-            var inTitle = asked.Count(title.Contains);
-            return (Section: section, InTitle: inTitle, Score: (3 * inTitle) + asked.Count(body.Contains), All: asked.All(word => title.Contains(word) || body.Contains(word)));
-        }).Where(found => found.InTitle > 0 || found.All).OrderByDescending(found => found.Score).ThenByDescending(found => found.All).Take(most).Select(found => found.Section)];
-    }
-
-    /// <summary>In small letters, one of a kind for each thing, without the s of the plural.</summary>
-    private static IEnumerable<string> WordsIn(string text) => text.ToLowerInvariant().Split([' ', ',', '.', ';', ':', '(', ')', '/', '?', '!', '"', '\''], StringSplitOptions.RemoveEmptyEntries).Select(word =>
-        SameThing.FirstOrDefault(same => same.Contains(word) || same.Contains(word.TrimEnd('s')))?[0] ?? (word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal) ? word[..^1] : word));
 
     /// <summary>What another version of the same manual has changed in its numbers, one plain line for each setting.</summary>
     public static List<string> Changes(string before, string now)

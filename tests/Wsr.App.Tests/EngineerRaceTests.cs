@@ -5,12 +5,10 @@ using Wsr.App.Host;
 using Wsr.App.Windows;
 using Wsr.App.Sound;
 using Wsr.Core.Demo;
-using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai.OpenAi;
@@ -57,8 +55,7 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(new FakeWeb(), secrets, _ => { }));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Folder = folder, Change = _ => { }, Send = _ => { },
-            Lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, worker), Cars = NoCars.Instance, Manual = _ => "", Races = new RaceMemory(folder, worker), Drives = () => loop.Status.Driving,
+            Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Notes = Path.Combine(folder, "notes"), Change = _ => { }, Send = _ => { },
         }, new NoSound(), new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()), new FakeWeb(), logins, folder);
         Log.Written += Read;
         try

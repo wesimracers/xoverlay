@@ -1,5 +1,4 @@
 using Wsr.Core.Race;
-using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
@@ -86,88 +85,6 @@ public sealed class TalkVoiceTests
         stage.UntilSilent();
         Assert.InRange(stage.Speaker.Words[0].At, 1.5, 1.6);
         Assert.Single(stage.Mouth.Made);
-    }
-
-    /// <summary>"Go" half a second late costs half a second, and in a long race its clip was forgotten long before the stop.</summary>
-    [Fact]
-    public void What_cannot_wait_is_made_when_he_drives_and_never_again()
-    {
-        var folder = Directory.CreateTempSubdirectory("wsr-clips-").FullName;
-        try
-        {
-            var stage = new TalkStage(prepare: stage => stage.Store = new ClipStore(folder, RunAtOnce.Instance));
-            Rest(stage, 5);
-            Assert.Empty(stage.Mouth.Made);
-            stage.Radio.InCar = true;
-            // In the middle of it the service breaks down for a while.
-            stage.Mouth.OnSentence = () => stage.Mouth.Made.Count == 9 ? Trouble.Hangs : Trouble.None;
-            Rest(stage, 120);
-            Assert.InRange(stage.Mouth.Made.Distinct().Count(), 20, 40);
-            Assert.Equal(stage.Mouth.Made.Distinct().Count(), Directory.GetFiles(folder).Length);
-            Assert.DoesNotContain(stage.Mouth.Made, text => text.Contains('{'));
-            // Many other sentences later.
-            for (var i = 0; i < 30; i++)
-            {
-                stage.Radio.Prepare(new Call("gap.ahead", new FactSheet(new(true, true), true), Line: new Line("gap.ahead", 3, $"This is sentence number {(char)('a' + i)}.", [], 2)));
-                stage.Run(1);
-            }
-            Go(stage);
-
-            // The next evening everything is there already.
-            var next = new TalkStage(prepare: stage => stage.Store = new ClipStore(folder, RunAtOnce.Instance));
-            // The sound of a text carries its number.
-            next.Texts.AddRange(stage.Texts);
-            next.Radio.InCar = true;
-            Rest(next, 2);
-            Go(next);
-            Assert.Empty(next.Mouth.Made);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
-
-        static void Go(TalkStage stage)
-        {
-            var (words, windows) = (stage.Speaker.Words.Count, stage.Windows.Made.Count);
-            foreach (var (name, count) in (ReadOnlySpan<(string, int)>)[("stop.count", 3), ("stop.go", 0)])
-            {
-                stage.Radio.Say(new Call(name, new FactSheet(new(true, true), true).Block("stop").Add("count", count, FactKind.Count)));
-                var at = stage.Now;
-                stage.UntilSilent();
-                Assert.InRange(stage.Speaker.Words[words].At - at, 0, 0.03);
-                words = stage.Speaker.Words.Count;
-            }
-            Assert.Equal(["Three.", "Go, go, go."], stage.Speaker.Said.TakeLast(2));
-            Assert.Equal(windows, stage.Windows.Made.Count);
-        }
-    }
-
-    [Fact]
-    public void A_sentence_that_this_voice_cannot_say_is_tried_once_and_not_all_evening()
-    {
-        var folder = Directory.CreateTempSubdirectory("wsr-clips-").FullName;
-        var stage = new TalkStage(prepare: stage => (stage.Store, stage.Mouth.Exact) = (new ClipStore(folder, RunAtOnce.Instance), false));
-        stage.Mouth.OnSentence = () => Trouble.Lies;
-        stage.Radio.InCar = true;
-        Rest(stage, 200);
-        Directory.Delete(folder, recursive: true);
-        Assert.Equal(2, stage.Mouth.Made.Count(text => text == "Three."));
-        // It costs money, so a service that is down is left alone after some tries.
-        var down = new TalkStage(prepare: stage => stage.Store = new ClipStore(folder, RunAtOnce.Instance));
-        down.Mouth.OnSentence = () => Trouble.Fails;
-        down.Radio.InCar = true;
-        Rest(down, 600);
-        Assert.InRange(down.Mouth.Made.Count, 3, 6);
-    }
-
-    private static void Rest(TalkStage stage, int seconds)
-    {
-        for (var second = 0; second < seconds; second++)
-        {
-            stage.Radio.Tick();
-            stage.Run(1);
-        }
     }
 
     [Fact]

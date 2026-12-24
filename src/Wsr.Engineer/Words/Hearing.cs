@@ -1,6 +1,5 @@
 using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Garage;
 
 namespace Wsr.Engineer.Words;
 
@@ -22,9 +21,6 @@ public enum HeardKind : byte
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
 {
     public static readonly Heard Unsure = new(HeardKind.Unsure);
-
-    /// <summary>What it may mean in the garage: about the car, a setup test or the race that is over. Null when nothing.</summary>
-    public GarageWords? Car { get; init; }
 }
 
 /// <summary>
