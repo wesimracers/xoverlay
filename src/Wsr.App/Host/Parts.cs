@@ -76,7 +76,7 @@ internal sealed class Parts : IDisposable
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Race = Loop, Screen = Overlays.Context, Pits = pit, Shelf = lab.Shelf, Worker = Worker, Notes = Path.Combine(ownFolder, "notes"), Send = app.Do, Change = change => app.Post(() =>
+            Race = Loop, Screen = Overlays.Context, Pits = pit, Shelf = lab.Shelf, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
                 app.Save();
