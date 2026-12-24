@@ -101,6 +101,27 @@ public sealed class StrategyRaceTests
         Assert.True(changes > 0);
     }
 
+    /// <summary>Nobody is sent on a lap that his tank does not last, with what he wants to keep in it.</summary>
+    [Theory]
+    [InlineData(4, Sim.IRacing)]
+    [InlineData(24, Sim.IRacing)]
+    [InlineData(4, Sim.LeMansUltimate)]
+    public void The_stop_is_planned_for_a_lap_that_the_tank_reaches(int me, Sim sim)
+    {
+        var checks = 0;
+        Play(DemoScript.Dry with { Player = me, Sim = sim, RaceSeconds = 6000 }, 5900, null, (race, _) =>
+        {
+            var car = race.Frame.PlayerCar;
+            // Just behind the line the word of the last lap still stands for a moment: everybody who shows it can see that by its lap.
+            if (race.Strategy.Plan is not { Stops: [var next, ..] } || race.Pits[me].InLane || car.LapFraction < 0.08f) return;
+            var left = race.Energy.Limiting ? race.Energy.LapsLeft : race.Fuel.LapsLeft;
+            Assert.True(next.Lap >= car.Lap, $"L{car.Lap}, planned L{next.Lap}");
+            Assert.True(next.Lap - car.Lap + 1 - car.LapFraction <= left + 0.2f, $"L{car.Lap} {car.LapFraction:F2}, planned L{next.Lap}, {left:F2} laps left");
+            checks++;
+        });
+        Assert.True(checks > 1000);
+    }
+
     // ---- is it true? ----
 
     [Fact]
@@ -127,7 +148,8 @@ public sealed class StrategyRaceTests
         }
         Assert.Equal(3, places.Count);
         Assert.InRange(places.Average(), 0, 1);
-        Assert.True(gaps.Count(seconds => seconds < 2.5f) >= 5, string.Join(" ", gaps));
+        // Now and then somebody beside him stops, too. Over many cars nine of ten are right (`wsr-lab strategy busy obey=yes cars=...`).
+        Assert.True(gaps.Count(seconds => seconds < 2.5f) >= 4, string.Join(" ", gaps));
     }
 
     [Fact]

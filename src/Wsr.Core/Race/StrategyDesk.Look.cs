@@ -27,7 +27,7 @@ public sealed partial class StrategyDesk
     private StrategyInput? LookAround()
     {
         var me = Race.Me;
-        if (me < 0 || Info.Driver(me) is not { } driver) return null;
+        if (me < 0 || Info.Driver(me) is not { } driver || IsGuess(Race.Fuel) || IsGuess(Race.Energy)) return null;
         var isRacing = Race.Session is { IsRace: true, Racing: true };
         var pace = _field.PaceOf(me) is > 0 and var own ? own : Race.Pace.Learned(driver.ClassId) is > 0 and var learned ? learned : driver.ReferenceLap * 1.04f;
         ref readonly var car = ref Frame.PlayerCar;
@@ -60,6 +60,9 @@ public sealed partial class StrategyDesk
         };
         return input with { GoalPossible = GoalIsPossible(input, me) };
     }
+
+    /// <summary>One lap says little about the use, and the first of a race least of all: a plan made from it would be another one a lap later. With what earlier sessions say it is enough.</summary>
+    private static bool IsGuess(ResourcePlan plan) => plan is { Available: true, LapsKnown: 1 } && float.IsNaN(plan.Noise);
 
     /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>
     private float ShareOf(int car, float place)
