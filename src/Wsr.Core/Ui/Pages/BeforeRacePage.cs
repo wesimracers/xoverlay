@@ -197,7 +197,7 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Your plans");
         if (now.Plans.Count == 0)
         {
-            ui.Paragraph(now.Stage == RaceStage.Racing ? "There are none: no stop is needed, or I know too little." : "They appear here as soon as I know what a lap needs and how long the race is.");
+            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or I know too little yet." : "They appear here as soon as I know what a lap needs and how long the race is.");
             return;
         }
         var units = new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius);
