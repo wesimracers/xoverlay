@@ -32,24 +32,6 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
 
     /// <summary>
-    /// The same for the game's own reference lap of the car's model, whoever drives it. iRacing makes it slower when the track
-    /// is wet, but by less than cars really lose: good for comparing cars at one moment. Unknown in the other games.
-    /// </summary>
-    public Reading ByModel(int car, float from, float to)
-    {
-        var distance = to - from;
-        distance -= MathF.Floor(distance);
-        if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
-        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
-    }
-
-    /// <summary>Somebody of its class has driven a whole clean lap before our eyes.</summary>
-    public bool Knows(int car) => _runners[car] is { Own.Ready: true } || (Info.Driver(car) is { } driver && _classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready);
-
-    /// <summary>Seconds since this car was at that place, NaN when nobody saw it there. Good a moment after joining a race, when no pace is known yet.</summary>
-    public float Since(int car, float place) => _runners[car] is { } runner ? (float)(Frame.SessionTime - runner.WasAt(place)) : float.NaN;
-
-    /// <summary>
     /// Time per cell in seconds for one car (index = cell), empty when nothing is known yet. The sum is one lap.
     /// Valid until the next frame.
     /// </summary>
@@ -103,12 +85,9 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             return runner.Slower == 1 ? Reading.Measured(seconds) : Reading.Estimated(seconds);
         }
         if (_classes.TryGetValue(driver.ClassId, out var shared) && shared.Ready) return Reading.Estimated(shared.Between(from, distance));
-        ref readonly var sample = ref Frame.Cars[car];
-        // LMU and rFactor 2 do not say what a normal lap is: whoever joins in the middle of a race has only the times on the board.
-        var usual = driver.ReferenceLap > 0 ? driver.ReferenceLap : sample.BestLap > 0 ? sample.BestLap : sample.LastLap;
         // The first lap contains the start and says nothing about pace.
-        var lap = sample.LapsCompleted >= 2 && sample.LastLap > usual * 0.8f && sample.LastLap < usual * 1.3f ? sample.LastLap : usual;
-        if (!(lap > 0)) return Reading.Unknown;
+        var last = Frame.Cars[car].LastLap;
+        var lap = Frame.Cars[car].LapsCompleted >= 2 && last > driver.ReferenceLap * 0.8f && last < driver.ReferenceLap * 1.3f ? last : driver.ReferenceLap;
         if (_references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share)) return Reading.Estimated(share * lap);
         return Reading.Estimated(distance * lap);
     }
@@ -160,18 +139,6 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         }
 
         public void Interrupt() => (_following, _filled, _unbroken) = (false, -1, 0);
-
-        /// <summary>When it came past this place on its present way without a gap, NaN = not seen there.</summary>
-        public double WasAt(float place)
-        {
-            var at = place * (double)Cells;
-            var border = Math.Min((int)at, Cells - 1);
-            var since = (int)(_fraction * (double)Cells) - (border + 1);
-            if (since < 0) since += Cells;
-            if (since + 2 > _unbroken) return double.NaN;
-            var (before, after) = (_passed[border], _passed[(border + 1) % Cells]);
-            return before + ((after - before) * (at - border));
-        }
 
         public void Reset()
         {
@@ -289,10 +256,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         }
     }
 
-    /// <summary>The game's reference curve of one car model as shares of its lap: the newest point of it in every cell. In iRacing it moves with the water on the track.</summary>
+    /// <summary>The game's reference curve of one car model as shares of its lap.</summary>
     private sealed class Reference
     {
-        private readonly float[] _place = new float[Cells], _share = new float[Cells];
+        private readonly float[] _share = new float[Cells];
         private int _known;
 
         public Reference() => Array.Fill(_share, float.NaN);
@@ -300,10 +267,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         public void Note(float fraction, float share)
         {
             var cell = (int)(fraction * Cells);
-            // On the line the game sometimes gives the new place with the time of the old lap.
-            if ((uint)cell >= Cells || !(MathF.Abs(share - fraction) < 0.5f)) return;
+            if ((uint)cell >= Cells || share is < 0 or > 1.2f) return;
             if (float.IsNaN(_share[cell])) _known++;
-            (_place[cell], _share[cell]) = (fraction, share);
+            // Moved to the border of the cell with the average speed: exact enough for a first estimate.
+            _share[cell] = share - (fraction - (cell / (float)Cells));
         }
 
         public bool TryShare(float from, float distance, out float share)
@@ -317,14 +284,13 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             return !float.IsNaN(share) && share >= 0;
         }
 
-        /// <summary>On the straight line between the points before and after. The lap begins with 0 and ends with 1.</summary>
         private float At(float fraction)
         {
-            var cell = Math.Min((int)(fraction * Cells), Cells - 1);
-            if (fraction < _place[cell]) cell--;
-            var (from, low) = cell < 0 ? (0, 0) : (_place[cell], _share[cell]);
-            var (to, high) = cell + 1 == Cells ? (1, 1) : (_place[cell + 1], _share[cell + 1]);
-            return low + ((high - low) * (fraction - from) / (to - from));
+            var place = fraction * Cells;
+            var cell = Math.Min((int)place, Cells - 1);
+            var low = _share[cell];
+            var high = cell + 1 < Cells ? _share[cell + 1] : 1;
+            return low + ((high - low) * (place - cell));
         }
     }
 }

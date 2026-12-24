@@ -205,8 +205,7 @@ internal sealed partial class FakeIRacing : IGameMemory
     private void TakePlayer(Frame frame, PlayerSample player)
     {
         var inCar = player.Driving;
-        // Outside the car iRacing writes 0 into all of these. Only while it stands in its box the crew and the tank go on.
-        string[] inTheBox = ["FuelLevel", "FuelLevelPct", "PlayerCarInPitStall", "PitstopActive"];
+        // Outside the car iRacing writes 0 into all of these.
         (string Name, float Value)[] numbers =
         [
             ("Throttle", player.Throttle), ("Brake", player.Brake), ("Clutch", 1 - player.ClutchPedal), ("SteeringWheelAngle", player.Steering), ("SteeringWheelAngleMax", player.SteeringLock * 2), ("Gear", player.Gear),
@@ -216,7 +215,7 @@ internal sealed partial class FakeIRacing : IGameMemory
             ("FastRepairAvailable", player.FastRepairsLeft), ("dcBrakeBias", player.Control(InCarControl.BrakeBias)), ("dcTractionControl", player.Control(InCarControl.TractionControl)),
             ("CarLeftRight", player.Beside switch { SideBySide.Clear => 1, SideBySide.Left => 2, SideBySide.Right => 3, _ => 0 }),
         ];
-        foreach (var (name, value) in numbers) Set(name, (inCar || (player.InPitStall && inTheBox.Contains(name))) && !float.IsNaN(value) ? value : 0);
+        foreach (var (name, value) in numbers) Set(name, inCar && !float.IsNaN(value) ? value : 0);
         var me = frame.HasPlayer ? frame.PlayerCar : CarSample.Unknown;
         Set("Lap", me.Lap);
         Set("LapCompleted", me.LapsCompleted);
