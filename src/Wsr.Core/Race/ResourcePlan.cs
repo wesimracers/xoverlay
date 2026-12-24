@@ -68,6 +68,9 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// fits. On track that means a tank driven empty first, in the pit lane the room there is now. 0 when enough.
     /// </summary>
     public float ToAdd { get; private set; } = float.NaN;
+    /// <summary>The same without looking at the size of the tank, below 0 when there is more than enough; and what stays in the tank at the end. For the strategist.</summary>
+    internal float Need { get; private set; } = float.NaN;
+    internal float Reserve { get; private set; }
     /// <summary>The finish needs more than the tank can take, so another stop is unavoidable.</summary>
     public bool ToAddIsFullTank { get; private set; }
     /// <summary>Use per lap that would avoid the stop. NaN when already enough, or when it would take more than 15% saving.</summary>
@@ -82,7 +85,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         (_earlier, _key) = (new UseNote(), null);
         (_settings, _me, _seen, _level, _thirsty, _total) = (null, -1, 0, float.NaN, float.NaN, default);
         _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
-        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
+        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = Need = float.NaN;
         LapsKnown = 0;
     }
 
@@ -130,6 +133,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
             Capacity = Kind == ResourceKind.Energy ? 100 : Info.PlayerCar.TankLitres > 0 ? Info.PlayerCar.TankLitres : share > 0 ? Level / share : float.NaN;
             if (!_met) (_met, Used) = (true, Frame.PlayerCar.LapsCompleted > 0 ? float.NaN : 0);
             if (_level > Level) Used += _level - Level;
+            // Perhaps it was filled while nobody looked: then nobody knows what was burnt.
+            if (Race.Session.Away > 0 && !(_level >= Level && Race.Pits[_me].Complete)) Used = float.NaN;
         }
         // In the garage the driver changes the filling himself. Out on the track it may be a teammate who burns it.
         _level = Frame.Player.Driving || !Race.Pits[_me].InLane ? Level : float.NaN;
@@ -194,6 +199,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         SaveTarget = target < PerLap && target > PerLap * (1 - MostSaving) ? target : float.NaN;
 
         var need = (toGo * _thirsty) + reserve - Level;
+        (Need, Reserve) = (need, reserve);
         var room = Capacity - (Race.Pits[_me].InLane ? Level : Math.Min(Level, reserve));
         ToAddIsFullTank = need > room - (ToAddIsFullTank ? Play : 0);
         if (need > room) need = room;
