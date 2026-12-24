@@ -130,20 +130,16 @@ internal sealed class LiveSpeech(bool reading, Action<LiveVoiceEvent> emit)
     }
 
     /// <summary>
-    /// The texts that were left out. The transcript writes numbers and names in its own way, so a text counts as spoken
-    /// when half of its words were heard, or enough words that belong to no other text.
+    /// The texts that were left out. The transcript writes numbers and names in its own way ("2.3" for "two point three"),
+    /// so a text counts as spoken when half of its words were heard. For one that is all numbers, words that belong to no
+    /// other text will do, but only when the model has talked long enough for everything.
     /// </summary>
     public List<Wish> Owed()
     {
         var heard = WordsOf($"{_said}{_early}").ToList();
         if (heard.Count == 0 && _spoken > 0) return [];
         var owed = _wishes.Where(wish => wish.Words.Count(heard.Remove) * 2 < wish.Words.Length).ToList();
-        foreach (var wish in owed.ToArray())
-        {
-            if (heard.Count * 3 < wish.Words.Length) continue;
-            heard.RemoveRange(0, Math.Min(heard.Count, wish.Words.Length));
-            owed.Remove(wish);
-        }
+        if (_spoken >= _wishes.Sum(wish => wish.Seconds) * 0.6) owed.RemoveAll(wish => heard.Count * 3 >= wish.Words.Length);
         return owed;
     }
 

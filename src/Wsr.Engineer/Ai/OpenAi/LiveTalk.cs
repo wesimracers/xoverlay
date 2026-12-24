@@ -469,14 +469,14 @@ internal sealed class LiveTalk : ILiveVoiceSession
 
     private void Say(int turn, string text, string? questionId, double now)
     {
-        // An answer to something the driver has already moved on from.
-        if (text.Length == 0 || turn != _now || (questionId is not null && questionId != _question?.Id)) return;
+        var wish = new Wish(NextId(), text, questionId is not null);
+        // Nothing but signs, or an answer to something the driver has already moved on from.
+        if (wish.Words.Length == 0 || turn != _now || (wish.Answer && questionId != _question?.Id)) return;
         if (_down)
         {
             Emit(new LiveFailed(DriverTalks));
             return;
         }
-        var wish = new Wish(NextId(), text, questionId is not null);
         _speech.Ask(wish, now);
         _repeated = false;
         if (_line is { } line) Put(line, wish);

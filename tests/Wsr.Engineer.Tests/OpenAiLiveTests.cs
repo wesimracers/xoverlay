@@ -619,6 +619,26 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_sentence_the_model_leaves_out_is_asked_for_again_without_the_others()
+    {
+        Start();
+        await Connect();
+        var id = await Asks("how is my fuel");
+        await _talk.SayAsync("Fuel is fine.", id, default);
+        await _talk.SayAsync("Box on lap thirty.", id, default);
+        await _line.Says("Box on lap 30.");
+        await Speaks(1);
+        await Speaks(3, loudness: 0);
+        var again = Assert.Single(_line.Appended("instructions")).GetProperty("content").GetString()!;
+        Assert.Contains("<say>Fuel is fine.</say>", again);
+        await _line.Says(" Fuel is fine.");
+        await Speaks(0.8);
+        await Speaks(8, loudness: 0);
+        Assert.Single(_line.Appended("instructions"));
+        Assert.DoesNotContain(await Delivered(), happened => happened is LiveFailed);
+    }
+
+    [Fact]
     public async Task A_line_on_which_nothing_arrives_any_more_is_replaced()
     {
         Start();
@@ -759,6 +779,31 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await _talk.BeginListenAsync(TimeSpan.Zero, default);
         _clock.Advance(Step);
         Assert.Equal("own_limit", (await Assert.ThrowsAsync<AiException>(() => _reading.WaitAsync(TimeSpan.FromSeconds(5)))).Error.Code);
+    }
+
+    [Theory]
+    [InlineData("en", "", "\"meridian\"", "English")]
+    [InlineData("pt-PT", "", "\"tempo\"", "Portugal")]
+    [InlineData("es-419", "", "\"destello\"", "latinoamericano")]
+    [InlineData("es-ES", "senda", "\"senda\"", "España")]
+    [InlineData("en", "voice_123", "{\"id\":\"voice_123\"}", "English")]
+    public void Every_language_has_a_voice_and_is_ordered_in_its_own_words(string language, string wanted, string voice, string order)
+    {
+        var start = JsonElement.Parse(GptLiveVoice.Start(new LiveVoiceRequest("m", wanted, language, "Rules.", "", []), reading: false, []).Span).GetProperty("session");
+        Assert.Equal(voice, start.GetProperty("audio").GetProperty("output").GetProperty("voice").GetRawText());
+        Assert.Contains(order, start.GetProperty("instructions").GetString());
+    }
+
+    [Fact]
+    public void A_long_text_is_cut_between_sentences_and_never_inside_a_number()
+    {
+        var text = string.Join(' ', Enumerable.Range(1, 60).Select(lap => $"On lap {lap} you had 38.{lap} litres left, and that was enough."));
+        var pieces = LiveTalk.Pieces(text).ToArray();
+        Assert.True(pieces.Length > 3);
+        Assert.All(pieces, piece => Assert.True(piece.Length <= 1000 && piece.StartsWith("On lap", StringComparison.Ordinal) && piece.EndsWith("enough.", StringComparison.Ordinal)));
+        Assert.Equal(text, string.Join(' ', pieces));
+        // Even a text without any sentence gets through.
+        Assert.Equal(2500, LiveTalk.Pieces(new string('a', 2500)).Sum(piece => piece.Length));
     }
 
     [Fact]
