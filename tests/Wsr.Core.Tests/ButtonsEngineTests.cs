@@ -87,7 +87,11 @@ public sealed class ButtonsEngineTests
     public void A_knob_with_waiting_steps_does_not_keep_other_buttons_waiting()
     {
         var bench = new ButtonsBench(Send(One, "Ctrl+K"), Send(Two, "F5"));
-        for (var i = 0; i < 6; i++) bench.Do(engine => engine.Turn(Id(One), 100));
+        for (var i = 0; i < 6; i++)
+        {
+            bench.Press(One);
+            bench.Release(One);
+        }
         bench.Wait(10);
         bench.Press(Two);
         bench.Wait(100);
@@ -211,6 +215,16 @@ public sealed class ButtonsEngineTests
         Assert.Equal("", bench.Click(One, 900));       // held, thought about it, let go
     }
 
+    [Fact]
+    public void A_shift_button_that_is_in_use_does_not_do_its_long_job()
+    {
+        var bench = Layered(Send(One, "Home", when: Trigger.LongPress));
+        Assert.Equal("500 +Home, 900 -Home", bench.Click(One, 900));
+        bench.Press(One);
+        bench.Wait(100);
+        Assert.DoesNotContain("Home", bench.Click(Two));
+    }
+
     // ---- short, long, let go ----
 
     [Fact]
@@ -319,6 +333,17 @@ public sealed class ButtonsEngineTests
         }
         Assert.Equal("", bench.Release("Key:F13"));
         Assert.Contains("+W", bench.Press("Key:F13"));
+    }
+
+    [Fact]
+    public void A_button_that_waited_behind_a_key_gets_its_turn_when_the_key_is_let_go()
+    {
+        var bench = new ButtonsBench(Send("Key:F13", "Ctrl+1"), Send(One, "F5"));
+        bench.Press("Key:F13");
+        bench.Press(One);
+        bench.Wait(10);
+        bench.Do(engine => engine.LetGo(input => input.Kind != InputKind.Controller, 100.01));
+        Assert.Equal("0 +Ctrl, 10 -Ctrl, 10 +F5", bench.Log);
     }
 
     [Fact]
@@ -450,6 +475,20 @@ public sealed class ButtonsEngineTests
         bench.Do(engine => engine.AllowTyping(false, 100));
         Assert.Equal("0 +F13, 80 -F13", bench.Click(One));
         Assert.Equal("", bench.Click(Two));
+    }
+
+    [Fact]
+    public void A_key_that_works_everywhere_stays_down_when_another_program_comes_to_the_front()
+    {
+        var bench = new ButtonsBench(new ButtonSettings { Always = [Send(One, "F13")], Profiles = [new ButtonProfile { Mappings = [Send(Two, "F14"), Send(Three, "VolumeUp")] }] });
+        bench.Press(One);
+        bench.Press(Two);
+        bench.Press(Three);
+        bench.Wait(200);
+        bench.Restart();
+        bench.Do(engine => engine.AllowTyping(false, 100.2));
+        Assert.Equal("200 -F14", bench.Log);
+        Assert.Equal("200 -F13", bench.Release(One));
     }
 
     [Fact]

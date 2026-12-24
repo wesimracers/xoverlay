@@ -68,7 +68,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
         (wording.Character == "any" || wording.Character == Characters[(int)character])
         && (wording.Language == language.Code() || (wording.Language.Length == 2 && language.Code().StartsWith(wording.Language, StringComparison.Ordinal)));
 
-    private static bool Holds(string condition, FactSheet sheet)
+    internal static bool Holds(string condition, FactSheet sheet)
     {
         var split = condition.Split('=');
         var path = split[0].TrimStart('!');
