@@ -94,7 +94,18 @@ internal static unsafe partial class Programs
     private static partial int CloseHandle(nint handle);
 
     /// <param name="names">Names without ".exe".</param>
-    public static bool Runs(IReadOnlyList<string> names)
+    public static bool Runs(IReadOnlyList<string> names) => FirstOf(names, null);
+
+    /// <summary>Those of the names that run now, from one look.</summary>
+    public static IReadOnlyCollection<string> Running(IReadOnlyList<string> names)
+    {
+        var found = new HashSet<string>();
+        FirstOf(names, found);
+        return found;
+    }
+
+    /// <summary>Stops at the first one, unless all are to be collected.</summary>
+    private static bool FirstOf(IReadOnlyList<string> names, HashSet<string>? all)
     {
         const uint processes = 2;
         var list = CreateToolhelp32Snapshot(processes, 0);
@@ -107,9 +118,13 @@ internal static unsafe partial class Programs
                 var file = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.File);
                 if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) file = file[..^4];
                 for (var i = 0; i < names.Count; i++)
-                    if (file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) return true;
+                {
+                    if (!file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) continue;
+                    if (all is null) return true;
+                    all.Add(names[i]);
+                }
             }
-            return false;
+            return all is { Count: > 0 };
         }
         finally
         {
@@ -138,6 +153,14 @@ internal static unsafe partial class Programs
     }
 
     public static bool HasEnded(nint watched) => watched == 0 || Kernel32.WaitForSingleObject(watched, 0) == 0;
+
+    /// <summary>Returns at once when there is no such program (any more).</summary>
+    public static void WaitForEnd(uint process, uint milliseconds)
+    {
+        var watched = Watch(process);
+        if (watched != 0) Kernel32.WaitForSingleObject(watched, milliseconds);
+        Release(watched);
+    }
 
     public static void Release(nint watched)
     {
