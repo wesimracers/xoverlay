@@ -9,16 +9,15 @@ namespace Wsr.Lab;
 /// <summary>Plays an invented race up to a moment and draws every overlay over a picture of a road, one below the other.</summary>
 internal static class OverlaySheet
 {
-    public static DemoScript Script(string scene) => scene switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "rain" => DemoScript.RainBegins, "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, _ => DemoScript.Busy };
-
     public static int Run(string output, string scene, double seconds, float scale, string only)
     {
-        var context = SampleRace.Make(Script(scene), seconds);
+        var script = scene switch { "dry" => DemoScript.Dry, "drying" => DemoScript.Drying, "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, _ => DemoScript.Busy };
+        var context = SampleRace.Make(script, seconds);
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         var pictures = new List<(string Title, DisplayList List)>();
-        foreach (var overlay in (Overlay[])[.. AllOverlays.Create(), new TestCard()])
+        foreach (var overlay in AllOverlays.Create())
         {
-            if (only.Length > 0 ? !only.Split(',').Contains(overlay.Spec.Id) : overlay is TestCard) continue;
+            if (only.Length > 0 && !only.Split(',').Contains(overlay.Spec.Id)) continue;
             var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), context.Race.Info, fonts, 15 * scale);
             var (width, height) = overlay.Measure(context, style);
             var list = new DisplayList();
