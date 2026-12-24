@@ -34,7 +34,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden, _ended;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null)
+    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
     {
         _instance = this;
         _demo = demo;
@@ -44,7 +44,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay);
+        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
