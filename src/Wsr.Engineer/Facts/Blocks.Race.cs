@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Facts;
@@ -21,10 +20,10 @@ internal sealed partial class Blocks
             SessionKind.Testing => "testing", SessionKind.Practice => "practice", SessionKind.Qualifying => "qualifying", SessionKind.WarmUp => "warmup", SessionKind.Race => "race", _ => null,
         });
         Word("phase", PhaseNow());
-        Word("data", race.Live ? null : Frame.SessionId == 0 ? "none, no game is running" : "old, the game has stopped sending");
+        Word("data", race.Live ? null : "old, the game has stopped sending");
         Word("flag", flag ?? FlagNow(Frame.Flags));
         Yes("joined_late", InRace && !session.SawStart);
-        if (!session.IsRace && HasMe) Sheet.Word("places_and_gaps", "by best lap");
+        if (!session.IsRace) Word("places_and_gaps", session.Kind == SessionKind.Testing ? null : "by best lap");
         if (HasMe && session.Racing && !finish.Finished)
         {
             if (Mine.Lap > 0) Sheet.Add("lap", Mine.Lap, FactKind.LapNumber);
@@ -46,8 +45,6 @@ internal sealed partial class Blocks
     private string? PhaseNow()
     {
         var session = race.Session;
-        // The winner is home, the driver is not.
-        if (session.Phase == SessionPhase.Checkered && HasRace) return "the_first_have_finished";
         if (session.Phase >= SessionPhase.Checkered || race.Finish.Finished) return "finished";
         if (session.Phase == SessionPhase.Racing) return (Frame.Flags & TrackFlags.Red) != 0 ? "stopped" : session.Neutralised ? "neutralised" : "green";
         return session.Phase switch { SessionPhase.Formation => "formation", SessionPhase.Garage or SessionPhase.WarmUp => "garage", _ => null };
@@ -73,16 +70,17 @@ internal sealed partial class Blocks
         if (!HasMe) return;
         var (me, session) = (race.Me, race.Session);
         Identity(me, withClass: true);
-        if (race.Standings.Mine is { } table && race.Standings.TryRow(me, out var row))
+        if (race.Standings.Mine is { } table && race.Standings.TryRow(me, out var row) && session.Kind != SessionKind.Testing)
         {
-            var place = Place(me);
+            Sheet.Add("place", row.ClassPosition, FactKind.Place);
             Sheet.Add("class_cars", table.Count, FactKind.Count);
-            if (IsOn && race.Strategy.NetPosition > 0) Sheet.Add("net_place", race.Strategy.NetPosition, FactKind.Place, 0, Trust.Estimated);
-            if (InRace && place > 0 && row.PlacesGained + row.ClassPosition - place is { } gained and not 0) Sheet.Add(gained > 0 ? "places_gained_since_start" : "places_lost_since_start", Math.Abs(gained), FactKind.Places);
-            Yes("nobody_behind", session.IsRace && Next(1) < 0);
+            if (race.Standings.Classes.Length > 1 && row.Position > 0) Sheet.Add("place_all", row.Position, FactKind.Place);
+            if (InRace && !race.Finish.Finished && race.Strategy.NetPosition > 0) Sheet.Add("net_place", race.Strategy.NetPosition, FactKind.Place, 0, Trust.Estimated);
+            if (InRace && row.PlacesGained is { } gained and not 0) Sheet.Add(gained > 0 ? "places_gained_since_start" : "places_lost_since_start", Math.Abs(gained), FactKind.Places);
+            Yes("is_last", session.IsRace && NextInClass(me, 1) < 0);
         }
         Yes("finished", race.Finish.Finished);
-        Word("driving", race.IsPast ? "no, he is looking at a replay, and all of this is about the moment it shows" : Frame.Player.Driving ? null : Frame.Player.InReplay ? "no, a replay is running" : Frame.Player.InGarage ? "no, in the garage" : "no, somebody else drives or he is not in the car");
+        Word("driving", Frame.Player.Driving ? null : Frame.Player.InReplay ? "no, a replay is running" : Frame.Player.InGarage ? "no, in the garage" : "no, somebody else drives or he is not in the car");
         Word("pits", PitsOf(me));
         if (Frame.Player.Driving && !race.Pits[me].InLane && Mine.InWorld) At("where", Mine.LapFraction);
         Word("flag", OwnFlag());
@@ -98,17 +96,25 @@ internal sealed partial class Blocks
 
     private void LapTimes(int car)
     {
-        var (last, best, counts) = (race.Laps[car].Last, TableParts.BestLap(race, car), TableParts.LastCounts(race, car));
-        Put("last_lap_time", last, FactKind.LapTime);
-        if (last > 0 && !counts) Sheet.Word("last_lap_counts", "no");
-        Put("best_lap_time", best, FactKind.LapTime);
-        if (car != race.Me || race.Info.Driver(car) is not { } driver) return;
-        Yes("last_lap_is_best", counts && last <= best + SameTime);
-        Yes("has_fastest_lap", best <= race.Laps.ClassBest(driver.ClassId) + SameTime);
+        var laps = race.Laps[car];
+        Put("last_lap_time", laps.Last, FactKind.LapTime);
+        if (laps.All is [.., var last] && (last.Marks & LapMarks.Invalid) != 0) Sheet.Word("last_lap_counts", "no");
+        Put("best_lap_time", laps.Best, FactKind.LapTime);
+        if (car != race.Me || float.IsNaN(laps.Best)) return;
+        Yes("last_lap_is_best", laps.Last <= laps.Best + SameTime);
+        Yes("has_fastest_lap", FastestOfClass() is var fastest && laps.Best <= fastest + SameTime);
     }
 
     /// <summary>Games round lap times in their own ways.</summary>
     private const float SameTime = 0.0006f;
+
+    private float FastestOfClass()
+    {
+        var fastest = float.PositiveInfinity;
+        if (race.Standings.Mine is { } table)
+            foreach (ref readonly var row in table.Rows) fastest = float.MinNumber(fastest, race.Laps[row.Car].Best);
+        return fastest;
+    }
 
     private void Pace(int car)
     {

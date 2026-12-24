@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-EVENINGS=1-300 dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --logger 'console;verbosity=detailed' --filter FullyQualifiedName~DayOneFuzz 2>&1 | grep -v '^\s*at System\|^\s*at Xunit\|->\|Restored\|Determining\|^\[xUnit' | cut -c1-900 | tail -90
+dotnet build tests/Wsr.Engineer.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u
+for i in 0 1 2 3; do (WSR_FIRST=$((730001 + i * 1500)) WSR_EVENINGS=1500 timeout 800 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --logger 'console;verbosity=normal' --filter FullyQualifiedName~TalkEveningTests > out/ev$i.txt 2>&1; tail -150 out/ev$i.txt | grep -v '^\s*$' | cut -c1-300) & done; wait
