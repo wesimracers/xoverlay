@@ -71,7 +71,9 @@ internal sealed class FakeTime : TimeProvider
     /// </summary>
     public async Task Until(Func<bool> condition, double step = 0.1, int most = 3000)
     {
-        for (var i = 0; i < most; i++)
+        // While our clock stands still, waiting longer changes nothing but the chance of a starved thread.
+        var started = Environment.TickCount64;
+        for (var i = 0; i < most || (step == 0 && Environment.TickCount64 - started < 20_000); i++)
         {
             if (condition()) return;
             // First without moving the clock: most things only need another thread to run.
