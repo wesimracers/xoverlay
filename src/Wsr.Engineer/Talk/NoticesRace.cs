@@ -67,7 +67,7 @@ internal sealed class FightNotice() : Notice("fights")
         else if (race.Now - _since < FightsFor) return;
         else if (OwesAStop(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
         // That he fights for a place he knows himself.
-        else if (topic.Place.Kind != PlaceKind.Unknown) Want(race, "race.yours", NewsFor, about);
+        else if (HasName(topic.Place)) Want(race, "race.yours", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;

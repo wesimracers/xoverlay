@@ -36,7 +36,7 @@ internal static class EngineerReport
         },
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
@@ -48,7 +48,14 @@ internal static class EngineerReport
         {
             var script = Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
-            simulator.RunUntil(script.Formation + script.RaceSeconds + 150, 1 / 20.0, frame, _ => show.Step(race, frame, simulator.Info));
+            // The simulator knows only races. For the others the sign on the door is changed, which is all the engineer goes by.
+            var kind = Enum.Parse<SessionKind>(session, true);
+            var (info, seen) = (simulator.Info, simulator.Info);
+            simulator.RunUntil(script.Formation + script.RaceSeconds + 150, 1 / 20.0, frame, _ =>
+            {
+                if (kind != SessionKind.Race && (seen != simulator.Info || info == simulator.Info)) (seen, info) = (simulator.Info, simulator.Info with { Sessions = [simulator.Info.Sessions[0] with { Kind = kind }] });
+                show.Step(race, frame, kind == SessionKind.Race ? simulator.Info : info);
+            });
         }
         else if (races[0].EndsWith(".wsr", StringComparison.Ordinal))
         {
@@ -66,7 +73,9 @@ internal static class EngineerReport
         private readonly Dictionary<Remark, string> _open = [];
         private int _seen, _heard;
         private double _raced, _last = double.NaN;
-        private int _laps, _part = -1;
+        private int _laps;
+        private string _from = "";
+        private byte _load;
         private RaceState? _race;
 
         public void Step(RaceState race, Frame frame, RaceInfo info)
@@ -80,20 +89,17 @@ internal static class EngineerReport
         {
             _race = race;
             line.Step(race.Now);
+            var silent = line.State != LineState.Speaking;
             director.Watch(race);
+            if (silent && line.State == LineState.Speaking) (_from, _load) = (Place(race), 0);
+            if (line.State == LineState.Speaking) _load = Math.Max(_load, race.Track.Load);
             if (race.Session is { IsRace: true, Phase: SessionPhase.Racing } && race.Now - _last is > 0 and < 5) _raced += race.Now - _last;
             _last = race.Now;
             if (race.Me >= 0) _laps = Math.Max(_laps, race.Frame.PlayerCar.LapsCompleted);
-            if (Environment.GetEnvironmentVariable("QUIET") is { } lap && race.Me >= 0 && race.Frame.PlayerCar.Lap == int.Parse(lap) && (int)(race.Frame.PlayerCar.LapFraction * 50) != _part)
-            {
-                _part = (int)(race.Frame.PlayerCar.LapFraction * 50);
-                var track = race.Track;
-                Console.WriteLine($"{race.Frame.PlayerCar.LapFraction * 100,5:0.0}% load {track.Load} zone {track.Zone,-9} speed {race.Frame.Player.Speed,5:0.0} since exit {track.SecondsSinceExit,5:0.0} to braking {track.SecondsToBraking,5:0.0} quiet 2 s {track.NextQuiet(2)} 3 s {track.NextQuiet(3)} 5 s {track.NextQuiet(5)}");
-            }
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
-                Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
+                Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s from {_from}, load up to {_load}, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
             }
             if (!held) return;
             for (; _seen < director.Calls.All.Count; _seen++) _open[director.Calls.All[_seen]] = "";
@@ -107,9 +113,14 @@ internal static class EngineerReport
         private void Tell(RaceState race, double at, string what, string call, string text)
         {
             var car = race.Me >= 0 ? race.Frame.PlayerCar : default;
-            var where = race.Track.PlaceAt(car.LapFraction);
-            var place = where.Kind switch { PlaceKind.Turn => $"T{where.Turn}", PlaceKind.StraightAfterTurn => $"after T{where.Turn}", _ => $"{car.LapFraction * 100:0}%" };
-            _lines.Add($"{TimeSpan.FromSeconds(Math.Max(0, race.Session.IsRace && !double.IsNaN(race.Session.GreenAt) ? race.Frame.SessionTime - race.Session.GreenAt - (race.Now - at) : at)):h\\:mm\\:ss}  L{car.Lap,-3} P{car.ClassPosition,-3}{place,-10} load {race.Track.Load}  {what,-5}{call,-20}{text}");
+            _lines.Add($"{TimeSpan.FromSeconds(Math.Max(0, race.Session.IsRace && !double.IsNaN(race.Session.GreenAt) ? race.Frame.SessionTime - race.Session.GreenAt - (race.Now - at) : at)):h\\:mm\\:ss}  L{car.Lap,-3} P{car.ClassPosition,-3}{Place(race),-10} {what,-5}{call,-20}{text}");
+        }
+
+        private static string Place(RaceState race)
+        {
+            var fraction = race.Me >= 0 ? race.Frame.PlayerCar.LapFraction : float.NaN;
+            var where = race.Track.PlaceAt(fraction);
+            return where.Kind switch { PlaceKind.Turn => $"T{where.Turn}", PlaceKind.StraightAfterTurn => $"after T{where.Turn}", _ => $"{fraction * 100:0}%" };
         }
 
         /// <summary>The recordings of the old app hold two readings per second and no pedals: the car's speed tells when the driver brakes.</summary>

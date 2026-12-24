@@ -121,6 +121,9 @@ internal abstract class Notice(string kind)
     /// <summary>Seconds until the driver gets to this place of the lap.</summary>
     protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;
 
+    /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
+    protected static bool HasName(Place place) => place.Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
+
     /// <summary>The car so many places in front (-) or behind (+) in the class, -1 when there is none.</summary>
     protected static int Neighbour(RaceState race, int step)
     {

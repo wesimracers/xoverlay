@@ -30,6 +30,9 @@ public sealed partial class Director
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
     /// <summary>Whoever has heard this share of a sentence knows the rest.</summary>
     private const float MostlyHeard = 0.7f;
+    /// <summary>What he can say while the crew works, beyond his share.</summary>
+    private const int MostInBox = 3;
+    private const double PauseInBox = 1.5;
 
     private readonly IVoiceLine _line;
     private readonly IPitDesk _pits;
@@ -60,6 +63,7 @@ public sealed partial class Director
     private double _saidAt, _silentSince = double.NegativeInfinity, _creditAt;
     /// <summary>Calls he may make, and seconds from the decision to the first sound.</summary>
     private float _credit = 1, _lead = 0.3f;
+    private int _toldInBox;
     /// <summary>Why he has stopped himself, null when he has not.</summary>
     private string? _stopped;
 
@@ -102,6 +106,7 @@ public sealed partial class Director
         if (_words != (Languages.Parse(settings.Engineer.Language), settings.Engineer.Character, race.Epoch)) LearnWords(race, settings.Engineer);
         Listen(race);
         _moment.Look(race, settings.Engineer);
+        if (!_moment.InBox) _toldInBox = 0;
         if (_moment.Busy && _remark is { Urgency: > 1 } && settings.Engineer.SpeakPlace != SpeakPlace.Anywhere) StopForDriver();
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
@@ -256,9 +261,11 @@ public sealed partial class Director
     {
         var urgent = remark.Urgency == 0;
         if (urgent ? _remark is { Urgency: 0 } || _line.State == LineState.Listening && _now < remark.Latest : _call is not null || _line.State != LineState.Silent) return true;
-        if (!urgent && (_now - _silentSince < Pause[remark.Urgency] || _now < remark.NotBefore)) return false;
+        var free = _moment.InBox && _toldInBox < MostInBox;
+        if (!urgent && (_now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : Pause[remark.Urgency]) || _now < remark.NotBefore)) return false;
         if (!race.Frame.Player.Driving && !notice.InGarage) return false;
-        if (notice.Counts && remark.Urgency > 1 && _credit < remark.Urgency - 2)
+        var counts = notice.Counts && remark.Urgency > 1 && !free;
+        if (counts && _credit < remark.Urgency - 2)
         {
             remark.Why = "he had said enough in these laps";
             return false;
@@ -277,7 +284,8 @@ public sealed partial class Director
         }
         remark.Needs = line.Seconds;
         if (!urgent && line.Seconds + _lead > room) return Await(race, settings, notice, remark);
-        if (notice.Counts && remark.Urgency > 1) _credit--;
+        if (counts) _credit--;
+        if (free && !urgent) _toldInBox++;
         Say(race, call, notice, remark);
         return true;
     }

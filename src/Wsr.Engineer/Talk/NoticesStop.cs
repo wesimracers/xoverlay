@@ -22,6 +22,7 @@ internal sealed class StopNotice() : Notice("stops")
     private string _toldAs = "";
     /// <summary>What he believes about the next stop: the lap, and how many stops are left. -1 = he has heard nothing yet.</summary>
     private (int Lap, int Left) _plan = (-1, -1);
+    private char _letter;
     private double _planSince;
 
     public override bool MayBeSilenced(Remark remark) => remark.Urgency > 0;
@@ -31,7 +32,7 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>The driver has said "copy".</summary>
     public void Answer() => Waiting = false;
 
-    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, Waiting) = (-1, 0, 0, -1, 0, (-1, -1), false);
+    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, Waiting) = (-1, 0, 0, -1, 0, (-1, -1), '\0', false);
 
     public override void Look(RaceState race)
     {
@@ -83,18 +84,39 @@ internal sealed class StopNotice() : Notice("stops")
         if (_plan.Left < 0 && race.Strategy.Letters.Count > 0) _plan = now;
         var isNew = _plan.Left >= 0 && (now.Left != _plan.Left || Math.Abs(now.Lap - _plan.Lap) >= WorthTelling);
         if (!isNew) _planSince = race.Now;
-        if (next == lap + 1 && _window < 0) Want(race, "box.next", 60);
+        if (LetterOf(race, plan) is var letter && letter != _letter)
+        {
+            // Two words are enough for a plan they have agreed on before the race.
+            if (_letter == '\0') _letter = letter;
+            else if (letter != '\0') Want(race, "plan.letter", 120, urgency: 2);
+        }
+        else if (next == lap + 1 && _window < 0) Want(race, "box.next", 60);
         else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window < 0) Want(race, "window.any", 150);
         else if (isNew && race.Now - _planSince > 20 && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
     }
 
+    /// <summary>The letter of the idea this plan follows: as many stops, on the same kinds of tyres.</summary>
+    private static char LetterOf(RaceState race, StopOption plan)
+    {
+        var letters = race.Strategy.Letters;
+        for (var i = 0; i < letters.Count; i++)
+        {
+            var (letter, agreed) = letters[i];
+            var same = agreed.Stops.Count == plan.Stops.Count;
+            for (var stop = 0; same && stop < plan.Stops.Count; stop++) same = TyreMark.KindOf(agreed.Stops[stop].Tyres) == TyreMark.KindOf(plan.Stops[stop].Tyres);
+            if (same) return letter;
+        }
+        return '\0';
+    }
+
     protected override void Over(RaceState race, Remark remark)
     {
         var plan = race.Strategy.Plan;
-        if (plan is not null) _plan = (plan.Stops is [var next, ..] ? next.Lap : -1, plan.Stops.Count);
+        if (plan is not null) (_plan, _letter) = ((plan.Stops is [var next, ..] ? next.Lap : -1, plan.Stops.Count), LetterOf(race, plan));
         switch (remark.Call)
         {
+            case "plan.letter": break;
             case "window.any" or "box.next": _window = LapOf(race); break;
             case "plan.changed": _changes++; break;
             case "box.changed": break;

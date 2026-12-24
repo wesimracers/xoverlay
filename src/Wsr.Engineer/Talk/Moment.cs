@@ -19,10 +19,12 @@ internal sealed class Moment
     /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again.</summary>
     private const double Spotter = 0.7;
     private const double AfterTrouble = 10, OnlyTheOrder = 20;
+    /// <summary>Nobody knows how long the crew will need, and the silence before "go".</summary>
+    private const float UnknownWork = 5, BeforeGo = 2;
 
     private SideBySide _beside;
     private double _besideAt, _troubleAt, _neutralAt, _closeSince;
-    private float _delay;
+    private float _delay, _boxFor;
     private SpeakPlace _where;
 
     /// <summary>There is nothing to drive: he stands in his box or in the garage, or rolls behind the safety car.</summary>
@@ -35,6 +37,8 @@ internal sealed class Moment
     public bool Traffic { get; private set; }
     /// <summary>He has to brake, or fights with the wheel.</summary>
     public bool Busy { get; private set; }
+    /// <summary>He stands in his box while the crew works: time for what had to wait.</summary>
+    public bool InBox { get; private set; }
     private bool _fight, _arrives;
     private TrackModel _track = null!;
 
@@ -54,6 +58,9 @@ internal sealed class Moment
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
         var standing = pits is { InLane: true, Standing: true } || player.InPitStall;
         Busy = _track.Load >= 3;
+        InBox = player.Driving && race.Pits.Mine.Step == StopStep.Work;
+        // "Go" must not cut off anything.
+        _boxFor = InBox ? float.IsNaN(race.Pits.Mine.WorkLeft) ? UnknownWork : race.Pits.Mine.WorkLeft - BeforeGo : float.PositiveInfinity;
         Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
         Why = player.InReplay ? "a replay was running"
             : !player.Driving || standing ? ""
@@ -91,7 +98,7 @@ internal sealed class Moment
     public float Room(int urgency, float seconds, bool aboutThis)
     {
         if (Shut) return float.NaN;
-        if (Free) return float.PositiveInfinity;
+        if (Free) return seconds <= _boxFor ? _boxFor : float.NaN;
         Why = aboutThis ? "" : _arrives ? "a faster car was coming" : _fight && urgency > 2 ? "he was in a fight" : "";
         if (Why.Length > 0) return float.NaN;
         if (_where == SpeakPlace.Anywhere) return float.PositiveInfinity;
