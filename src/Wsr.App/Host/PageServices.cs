@@ -2,8 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Model;
@@ -75,10 +73,8 @@ internal sealed unsafe partial class Desktop : IDesktop
 }
 
 /// <summary>Finds the files of Overlay Manager and InputForge. Both can also run from any folder with their settings beside them.</summary>
-internal sealed class OldApps(string folder, Func<byte[], (ButtonSettings?, IReadOnlyList<string>)> readInputForge) : IOldApps
+internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<string>)> readInputForge, Action<IReadOnlyList<DriverMark>> keep) : IOldApps
 {
-    private readonly string _marks = Path.Combine(folder, "marks.json");
-
     public IReadOnlyList<string> Folders =>
     [
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OverlayApp", "Settings"),
@@ -88,19 +84,7 @@ internal sealed class OldApps(string folder, Func<byte[], (ButtonSettings?, IRea
 
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => readInputForge(file);
 
-    public void Keep(IReadOnlyList<DriverMark> marks)
-    {
-        var all = SafeFile.Read(_marks, bytes => JsonSerializer.Deserialize(bytes, MarksJson.Default.ListDriverMark)) ?? [];
-        all.AddRange(marks.Where(mark => !all.Exists(known => known.Sim == mark.Sim && known.DriverId == mark.DriverId)));
-        try
-        {
-            SafeFile.Write(_marks, JsonSerializer.SerializeToUtf8Bytes(all, MarksJson.Default.ListDriverMark));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Log.Error("keeping marked drivers", error);
-        }
-    }
+    public void Keep(IReadOnlyList<DriverMark> marks) => keep(marks);
 
     private static List<string> RunsFrom(string program)
     {
@@ -121,13 +105,13 @@ internal sealed class OldApps(string folder, Func<byte[], (ButtonSettings?, IRea
     }
 }
 
-[JsonSerializable(typeof(List<DriverMark>))]
-internal sealed partial class MarksJson : JsonSerializerContext;
-
-/// <summary>Stands in for the engineer, the sign-in, the shared data and the secret store until their own parts are connected in <see cref="Parts"/>.</summary>
+/// <summary>Stands in for parts that are not connected in <see cref="Parts"/> yet: buttons, marked drivers, engineer, sign-in, shared data and the secret store.</summary>
 internal sealed class NotConnectedYet : IEngineerDesk, IPlanSignIn, IDataHome, ISecretStore
 {
     private readonly Dictionary<string, string> _secrets = [];
+
+    public static (ButtonSettings?, IReadOnlyList<string>) ReadInputForge(byte[] file) => (null, []);
+    public static void KeepMarks(IReadOnlyList<DriverMark> marks) => Log.Warn($"{marks.Count} marked drivers have no place to go yet");
 
     public Crew Crew { get; } = new("Windows voice", "", "", "", "");
     public IReadOnlyList<(string Id, string Title)> Voices => [];
