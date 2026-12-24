@@ -22,13 +22,12 @@ public sealed partial class ChatDesk
     private Dictation? _recording;
     private Reading? _reading;
     private Task _voice = Task.CompletedTask;
-    /// <summary>The last message the voice has at least begun to read.</summary>
     private ChatMessage? _heard;
     private double _heardAt, _pauseUntil;
     /// <summary>0 = not silent.</summary>
     private double _silentUntil;
 
-    // Shared with the race thread, one number each: when the last frame came, when he last braked or turned, seconds he can listen, seconds the race still lasts.
+    // Shared with the race thread, one number each. The first two say when it was the last time.
     private double _frameAt = double.NegativeInfinity, _busyAt = double.NegativeInfinity, _timeToListen, _raceLeft = double.NaN;
     /// <summary>How many quiet seconds a waiting message needs, NaN when none waits.</summary>
     private double _wantsSeconds = double.NaN;
@@ -126,13 +125,14 @@ public sealed partial class ChatDesk
         if (!ReferenceEquals(_reading, reading)) return;
         _hurry = true;
         // What was deleted while it waited is not spoken.
-        while (reading.Lines is [{ Message: { } message }, ..] && !_feed.Has(message.Platform, message.Id)) reading.Lines.RemoveAt(0);
+        while (reading.Lines is [{ Message: { } message }, ..] && _feed.Find(message.Platform, message.Id) < 0) reading.Lines.RemoveAt(0);
         if (reading.Lines.Count == 0 || reading.Stop.IsCancellationRequested)
         {
             (_reading, _readsByItself) = (null, false);
             return;
         }
         var line = reading.Lines[0];
+        if (line.Message is { } heard) (_heard, _heardAt) = (heard, Now);
         var before = _voice;
         _voice = Start(SayAsync);
 
@@ -143,7 +143,7 @@ public sealed partial class ChatDesk
             try
             {
                 await before.ConfigureAwait(false);
-                said = !reading.Stop.IsCancellationRequested && await _world.Voice!.SayAsync(line.Text, () => Post(Begins), reading.Stop.Token).ConfigureAwait(false);
+                said = !reading.Stop.IsCancellationRequested && await _world.Voice!.SayAsync(line.Text, reading.Stop.Token).ConfigureAwait(false);
                 if (!said && reading.Asked) await Line.SleepAsync(EngineerPause, _world.Time, reading.Stop.Token).ConfigureAwait(false);
             }
             catch (ChatException error)
@@ -154,11 +154,6 @@ public sealed partial class ChatDesk
             {
                 Post(() => Said(reading, line.Message, said, trouble));
             }
-        }
-
-        void Begins()
-        {
-            if (line.Message is { } message) (_heard, _heardAt) = (message, Now);
         }
     }
 
