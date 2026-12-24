@@ -291,8 +291,11 @@ public sealed partial class Director
         Answer(race, "radio.not-again");
     }
 
+    /// <summary>The panel changes only while the driver has eyes for it, and so does the meaning.</summary>
     private void ChooseTap(RaceState race)
     {
+        if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
+        if (race.Track.Busy && !_moment.Free) return;
         var meaning = _pits.State == PitDeskState.Waiting ? TapMeaning.Confirm
             : _stops.Waiting ? TapMeaning.Copy
             : _puzzle.Kind != RaceEventKind.None && _now - _puzzle.Clock < Unexplained ? TapMeaning.WhatWasThat
@@ -300,7 +303,6 @@ public sealed partial class Director
             : _said is not null && _now - _silentSince < Repeatable ? TapMeaning.SayAgain
             : TapMeaning.Mark;
         if (meaning != _tap) (_tapBefore, _tap, _tapSince) = (_tap, meaning, _now);
-        if (Proof.Count > 0 && _now > _proofUntil) Proof = [];
     }
 
     // ---- what is worth remembering for his next question ----

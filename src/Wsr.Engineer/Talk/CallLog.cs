@@ -101,9 +101,8 @@ public sealed class CallLog
         _changed = _compared = false;
     }
 
-    internal void Store(RaceState race)
+    private void Store(RaceState race)
     {
-        if (!_changed) return;
         _changed = false;
         race.Knowledge.Save(KeyOf(_sim), new CallScores(new(_scores.Calls), new(_scores.SwitchedOff)) { GameBuild = race.Info.GameBuild }, CallJson.Default.CallScores);
     }
@@ -140,7 +139,7 @@ public sealed class CallLog
         return times >= 2;
     }
 
-    /// <summary>Which forecasts have come true, and which have not. Once per second.</summary>
+    /// <summary>Which forecasts have come true, and which have not. Once per second; what is new is kept at once.</summary>
     internal void Judge(RaceState race)
     {
         if (!_compared && race.Info.GameBuild.Length > 0) CompareVersions(race.Info.GameBuild);
@@ -154,7 +153,7 @@ public sealed class CallLog
             }
             catch (Exception error)
             {
-                Core.Util.Log.Error($"engineer, {notice.Kind}", error);
+                Core.Util.Log.Error($"director, {notice.Kind}", error);
                 _open.RemoveAt(i);
                 continue;
             }
@@ -164,6 +163,7 @@ public sealed class CallLog
             (remark.Right, remark.Off, remark.Miss) = (known.Right, known.Off, known.Miss);
             Count(remark.Call, known.Right);
         }
+        if (_changed) Store(race);
     }
 
     internal void Count(string call, bool right)

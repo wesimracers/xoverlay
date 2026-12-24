@@ -147,14 +147,14 @@ internal static class ExamReport
         return all;
     }
 
-    private sealed class OneKey(string service, string key) : ICredentials
+    internal sealed class OneKey(string service, string key) : ICredentials
     {
         public bool Has(string provider) => provider == service;
 
         public ValueTask<string> GetAsync(string provider, CancellationToken stop) => provider == service ? new(key) : throw new InvalidOperationException($"There is only a key for {service}.");
     }
 
-    private sealed class Purse : ISpending
+    internal sealed class Purse : ISpending
     {
         private readonly Lock _gate = new();
 

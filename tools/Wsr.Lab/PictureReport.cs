@@ -21,15 +21,19 @@ internal static class PictureReport
     public static int Run(string scene, string recording, double seconds, string show, string language, bool names)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        var rules = new PictureRules(new Units(true, true), names, BoughtSetups: false);
-        RaceState race;
-        if (recording.Length > 0) race = Play(recording, seconds);
-        else if (char.IsAsciiLetterUpper(scene[0])) (race, rules) = (ExamScenes.Get(scene).Race, ExamScenes.Get(scene).Rules with { Names = names });
-        else race = Play(OverlaySheet.Script(scene), seconds);
+        var (race, rules) = Moment(scene, recording, seconds, names);
         if (show.Contains("picture", StringComparison.Ordinal)) Picture(race, rules);
         if (show.Contains("calls", StringComparison.Ordinal)) Calls(race, rules, Languages.Parse(language));
         if (show.Contains("lookups", StringComparison.Ordinal)) LookUp(race, rules);
         return 0;
+    }
+
+    /// <summary>The race at that moment, and what may be told of it.</summary>
+    internal static (RaceState Race, PictureRules Rules) Moment(string scene, string recording, double seconds, bool names)
+    {
+        var rules = new PictureRules(new Units(true, true), names, BoughtSetups: false);
+        if (recording.Length > 0) return (Play(recording, seconds), rules);
+        return char.IsAsciiLetterUpper(scene[0]) ? (ExamScenes.Get(scene).Race, ExamScenes.Get(scene).Rules with { Names = names }) : (Play(OverlaySheet.Script(scene), seconds), rules);
     }
 
     private static RaceState Play(DemoScript script, double seconds)
