@@ -70,7 +70,7 @@ internal static class ReviewStage
         Smoothness = new SmoothnessReport(161, [new Hitch(14, 84, 120, float.NaN, OwnWork.AsAlways, 0.9f, 94), new Hitch(31, 79, 120, float.NaN, OwnWork.AsAlways, 1.1f, 94, "Windows Update")]),
     };
 
-    public static SessionRecord Out() => Race() with { End = SessionEnd.Retired, Laps = 45, ClassPlace = 12, Stops = 1, Bills = [new RaceBill { Number = "24", Place = 3, Laps = 45, TheirLaps = 112, Gap = 12.8f, Lines = [new(BillPart.Pace, 5.6f, 82.17f, 82.05f, 45, 45), new(BillPart.PitLane, 7.2f, 35.3f, 28.1f, 1, 1)] }], Smoothness = null, Calls = [] };
+    public static SessionRecord Out() => Race() with { End = SessionEnd.Retired, Laps = 45, ClassPlace = 12, Stops = 1, Bills = [Race().Bills[2] with { Laps = 45, TheirLaps = 112 }], Smoothness = null, Calls = [] };
 
     public static SessionRecord Won() => Race() with
     {

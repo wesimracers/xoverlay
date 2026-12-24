@@ -64,7 +64,7 @@ public sealed record RaceBill
     public IReadOnlyList<BillLine> Lines { get; init; } = [];
     /// <summary>Seconds per lap lost to the other car in each twentieth of the lap, empty when unknown.</summary>
     public IReadOnlyList<float> Sections { get; init; } = [];
-    /// <summary>At most two places where much of that loss sits, or of the gain when there is more of it, the largest first; empty when it is spread over the lap.</summary>
+    /// <summary>At most two places where much of it sits, the worst first; empty when it is spread over the lap.</summary>
     public IReadOnlyList<Place> Places { get; init; } = [];
 
     /// <param name="greenAt">Session time of the green flag, NaN when nobody knows it.</param>

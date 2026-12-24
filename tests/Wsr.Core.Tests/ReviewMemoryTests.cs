@@ -12,10 +12,8 @@ namespace Wsr.Core.Tests;
 /// <summary>What became of a race: it is there when the driver has just finished, and it is there next week.</summary>
 public sealed class ReviewMemoryTests : IDisposable
 {
-    /// <summary>Two fast cars and five of the driver's class, eight laps; the last one is two seconds a lap slower than the others.</summary>
-    private static readonly DemoScript Sprint = DemoScript.Dry with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 5)], Player = 4, RaceSeconds = 800, Formation = 20, Plants = [new Plant(PlantKind.SlowPlace, 0, 9999, Car: 6, Length: 1, Strength: 0.02f)] };
-    /// <summary>Until everybody is home.</summary>
-    private const double Whole = 1050;
+    /// <summary>Eleven cars, twelve laps; the last one is two seconds a lap slower than the others.</summary>
+    private static readonly DemoScript Sprint = DemoScript.Dry with { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 7)], Player = 6, RaceSeconds = 1250, Formation = 20, Plants = [new Plant(PlantKind.SlowPlace, 0, 9999, Car: 10, Length: 1, Strength: 0.02f)] };
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
 
     public void Dispose()
@@ -28,20 +26,20 @@ public sealed class ReviewMemoryTests : IDisposable
     {
         using var evening = new Evening(_folder);
         IPastRaces page = evening.Memory;
-        evening.Run(until: () => evening.Race.Laps[4].Finished);
+        evening.Run(until: () => evening.Race.Laps[6].Finished);
         evening.Run(1);
         Assert.Empty(page.Sessions);                // there is an entry, but it is some minutes old
         evening.Run(5);
         var race = Opened(page);
         Assert.Equal(SessionEnd.Finished, race.End);
-        var winner = Enumerable.Range(2, 5).MinBy(car => evening.Simulator.LineCrossings(car).ElementAtOrDefault(race.Laps) is > 0 and var at ? at : double.MaxValue);
+        var winner = Enumerable.Range(4, 7).MinBy(car => evening.Simulator.LineCrossings(car).ElementAtOrDefault(race.Laps) is > 0 and var at ? at : double.MaxValue);
         Assert.Equal((1, evening.Simulator.Info.Driver(winner)!.CarNumber, race.Laps), (race.Bills[0].Place, race.Bills[0].Number, race.Bills[0].Laps));
-        Assert.Equal(evening.Simulator.LineCrossings(4)[race.Laps] - evening.Simulator.LineCrossings(winner)[race.Laps], race.Bills[0].Gap, 0.1);
+        Assert.Equal(evening.Simulator.LineCrossings(6)[race.Laps] - evening.Simulator.LineCrossings(winner)[race.Laps], race.Bills[0].Gap, 0.1);
         Assert.Equal(20, race.Bills[0].Sections.Count);
         // Those behind him come home later: then they are compared over the whole race too.
         Assert.Contains(race.Bills, bill => bill.Laps < race.Laps);
         evening.Run(120);
-        Assert.Equal(Enumerable.Range(1, 5).Where(place => place != race.ClassPlace), Opened(page).Bills.Select(bill => bill.Place));
+        Assert.Equal(Enumerable.Range(1, 7).Where(place => place != race.ClassPlace), Opened(page).Bills.Select(bill => bill.Place));
         Assert.All(Opened(page).Bills, bill => Assert.Equal(race.Laps, bill.Laps));
     }
 
@@ -53,13 +51,13 @@ public sealed class ReviewMemoryTests : IDisposable
         {
             evening.Memory.Calls = () => [new(4, "Hold.", "", null), new(9, "Fuel for two laps.", "", false, "1.5 laps off", 1.5f)];
             evening.Memory.Smoothness = () => new SmoothnessReport(20, [new Hitch(3, 84, 120, float.NaN, OwnWork.Asleep, 0.2f, 94, "OBS")]);
-            evening.Run(Whole);
+            evening.Run(1500);
             evening.Next();                         // the frame of the next session is what ends this one
             now = Opened(evening.Memory, last: true);
         }
         using var later = new RaceMemory(_folder, RunAtOnce.Instance);
         var then = Opened(later, last: true);
-        Assert.Equal(4, then.Bills.Count);
+        Assert.Equal(6, then.Bills.Count);
         foreach (var (before, after) in now.Bills.Zip(then.Bills))
         {
             Assert.Equal((before.Number, before.Place, before.Laps, before.Gap), (after.Number, after.Place, after.Laps, after.Gap));
@@ -76,8 +74,8 @@ public sealed class ReviewMemoryTests : IDisposable
     [Fact]
     public void The_summary_gets_the_bill_too()
     {
-        using var evening = new Evening(_folder, raceSeconds: 1200);       // a summary needs eleven laps
-        evening.Run(1450);
+        using var evening = new Evening(_folder);
+        evening.Run(1500);
         evening.Race.End();
         var race = Opened(evening.Memory, last: true);
         var text = File.ReadAllText(Path.Combine(_folder, "summaries", Assert.Single(race.Numbers)));
@@ -104,7 +102,7 @@ public sealed class ReviewMemoryTests : IDisposable
     public void A_practice_has_no_bill()
     {
         using var evening = new Evening(_folder);
-        evening.Run(500, evening.Simulator.Info with { Sessions = [new SessionItem(0, SessionKind.Practice, "PRACTICE", 3600, -1)] });
+        evening.Run(1000, evening.Simulator.Info with { Sessions = [new SessionItem(0, SessionKind.Practice, "PRACTICE", 3600, -1)] });
         evening.Race.GoSilent();
         evening.Race.End();
         Assert.Empty(Opened(evening.Memory, last: true).Bills);
@@ -122,9 +120,8 @@ public sealed class ReviewMemoryTests : IDisposable
     {
         private double _before;
 
-        public Evening(string folder, float raceSeconds = 800)
+        public Evening(string folder)
         {
-            Simulator = new RaceSimulator(Sprint with { RaceSeconds = raceSeconds });
             Memory = new RaceMemory(folder, RunAtOnce.Instance);
             Memory.Apply(new AppSettings { Recording = new RecordingSettings { On = true } });
             Race = new RaceState(Memory.Knowledge);
@@ -132,7 +129,7 @@ public sealed class ReviewMemoryTests : IDisposable
 
         public RaceMemory Memory { get; }
         public RaceState Race { get; }
-        public RaceSimulator Simulator { get; private set; }
+        public RaceSimulator Simulator { get; private set; } = new(Sprint);
         private Frame Frame { get; } = new();
 
         public void Run(double seconds, RaceInfo? info = null) => Simulator.RunUntil(Simulator.Time + seconds, 0.2, Frame, _ => Take(info));
