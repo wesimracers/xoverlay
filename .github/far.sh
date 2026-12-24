@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~Views" 2>&1 | grep -vE "^\s+at (Xunit|System|Microsoft)|^$|^ *Stack Trace" | grep -vE "^  Passed " | cut -c1-1500 | head -220
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -20; for i in 1 2; do dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=iracing time=900; done; dotnet run --project tools/Wsr.Lab -c Release --no-build -- replay demo scene=lmu time=900
