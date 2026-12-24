@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Wsr.App.Native;
+using Wsr.Core.Drawing;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Windows;
@@ -7,7 +9,7 @@ namespace Wsr.App.Windows;
 /// <summary>Clipboard and links of Windows. Only for the window thread.</summary>
 internal static unsafe class WindowsDesktop
 {
-    private const uint UnicodeText = 13;
+    private const uint UnicodeText = 13, Picture = 8;
 
     /// <summary>Win + V shows what was copied before. Emptying the clipboard does not empty that list.</summary>
     public static bool KeepsClipboardHistory => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Clipboard", "EnableClipboardHistory", 0) is 1;
@@ -36,23 +38,39 @@ internal static unsafe class WindowsDesktop
     }
 
     /// <summary>Empty text only clears it. False when Windows refused; the clipboard is then empty or as before.</summary>
-    public static bool WriteClipboard(nint owner, string text)
+    public static bool WriteClipboard(nint owner, string text) =>
+        Put(owner, UnicodeText, text.Length == 0 ? 0 : (text.Length + 1) * sizeof(char), memory => text.CopyTo(MemoryMarshal.Cast<byte, char>(memory)));
+
+    /// <summary>In the oldest form there is, the last row first: from it Windows makes every other one that a program may ask for.</summary>
+    public static bool WriteClipboard(nint owner, Surface picture)
+    {
+        var row = picture.Width * sizeof(uint);
+        return Put(owner, Picture, sizeof(BitmapHeader) + (row * picture.Height), memory =>
+        {
+            MemoryMarshal.Write(memory, new BitmapHeader { Size = (uint)sizeof(BitmapHeader), Width = picture.Width, Height = picture.Height, Planes = 1, BitCount = 32 });
+            var rest = memory[sizeof(BitmapHeader)..];
+            for (var y = 0; y < picture.Height; y++) MemoryMarshal.AsBytes(picture.Row(picture.Height - 1 - y)).CopyTo(rest[(y * row)..]);
+        });
+    }
+
+    /// <param name="bytes">0 only clears it.</param>
+    /// <param name="fill">Gets memory full of zeros.</param>
+    private static bool Put(nint owner, uint format, int bytes, Action<Span<byte>> fill)
     {
         if (!OpenClipboard(owner)) return false;
         try
         {
             if (!User32.EmptyClipboard()) return false;
-            if (text.Length == 0) return true;
-            const uint movable = 2;
-            var memory = Kernel32.GlobalAlloc(movable, (nuint)((text.Length + 1) * sizeof(char)));
+            if (bytes == 0) return true;
+            const uint movable = 2, zeroed = 0x40;
+            var memory = Kernel32.GlobalAlloc(movable | zeroed, (nuint)bytes);
             var target = memory == 0 ? 0 : Kernel32.GlobalLock(memory);
             if (target != 0)
             {
-                text.CopyTo(new Span<char>((void*)target, text.Length));
-                ((char*)target)[text.Length] = '\0';
+                fill(new Span<byte>((void*)target, bytes));
                 Kernel32.GlobalUnlock(memory);
                 // From here on it belongs to Windows.
-                if (User32.SetClipboardData(UnicodeText, memory) != 0) return true;
+                if (User32.SetClipboardData(format, memory) != 0) return true;
             }
             Kernel32.GlobalFree(memory);
             return false;

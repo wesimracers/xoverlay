@@ -53,6 +53,22 @@ public sealed class ReviewSmoothnessTests
     }
 
     [Fact]
+    public void The_busiest_other_program_is_told_in_words_a_driver_knows()
+    {
+        Dictionary<string, TimeSpan> before = new() { ["MsMpEng"] = Seconds(500), ["iRacingSim64DX11"] = Seconds(900), ["obs64"] = Seconds(300), ["Discord"] = Seconds(20), ["TiWorker"] = Seconds(1) };
+        Dictionary<string, TimeSpan> after = new() { ["MsMpEng"] = Seconds(500.9), ["iRacingSim64DX11"] = Seconds(904), ["obs64"] = Seconds(300.7), ["Discord"] = Seconds(20), ["TiWorker"] = Seconds(1.1), ["TrustedInstaller"] = Seconds(1.2) };
+        // Both programs of Windows Update together are more than the virus scanner; the game is no answer.
+        Assert.Equal("Windows Update", BusyProgram.Between(before, after, Seconds(1), ["iRacingSim64DX11"]));
+        after.Remove("TrustedInstaller");
+        Assert.Equal("Windows' virus scanner", BusyProgram.Between(before, after, Seconds(1), ["iracingsim64dx11"]));
+        Assert.Equal("", BusyProgram.Between(before, after, Seconds(3), ["iRacingSim64DX11"]));     // less than half a core
+        Assert.Equal("Something", BusyProgram.Between(before, new Dictionary<string, TimeSpan> { ["Something"] = Seconds(2) }, Seconds(1), []));
+        Assert.Equal("", BusyProgram.Between(new Dictionary<string, TimeSpan>(), after, Seconds(1), []));       // Windows gave no answer
+
+        static TimeSpan Seconds(double count) => TimeSpan.FromSeconds(count);
+    }
+
+    [Fact]
     public void Of_several_hitches_it_says_how_often_it_was_us()
     {
         var game = new Game();
@@ -178,7 +194,8 @@ public sealed class ReviewSmoothnessTests
         ];
         Assert.Equal("4 calls. 3 could be checked, 1 was right. The worst, on lap 41, was 1.2 laps off. 1 was held back.", CallNote.Sum(calls));
         Assert.Equal("He said nothing on his own. 1 was held back.", CallNote.Sum(calls[4..]));
-        Assert.Equal("One call. All could be checked, 1 was right.", CallNote.Sum(calls[..1]));
+        Assert.Equal("One call. It was right.", CallNote.Sum(calls[..1]));
+        Assert.Equal("One call.", CallNote.Sum(calls[1..2]));
     }
 
     /// <summary>A game whose clock, picture rate and trouble a test sets by the second.</summary>

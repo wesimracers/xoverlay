@@ -9,6 +9,7 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>What became of a race: where every second went, what the engineer's calls were worth, and whether the game ran smoothly.</summary>
 public sealed class AfterRacePage : Page
 {
+    public const string Name = "After the race";
     private const int Listed = 15;
     private string _chosen = "", _newest = "", _against = "";
     private bool _waiting;
@@ -16,7 +17,13 @@ public sealed class AfterRacePage : Page
 
     private enum Saving : byte { None, Running, Done, Failed }
 
-    public override string Title => "After the race";
+    /// <summary>The race that another page has asked to see here. Lives with the window, see <see cref="Ui.Kept"/>.</summary>
+    internal sealed class Wish
+    {
+        public string Race = "";
+    }
+
+    public override string Title => Name;
     public override int Icon => Shapes.Flag;
     public override double RefreshEvery => _waiting || _saving == Saving.Running ? 0.2 : 2;
 
@@ -25,7 +32,7 @@ public sealed class AfterRacePage : Page
         // There is nothing here that could be set, so the search finds nothing.
         if (ui.Filter.Length > 0) return;
         var memory = app.Service<IPastRaces>();
-        List<SessionRecord> races = [.. memory.Sessions.Where(session => session.Kind == SessionKind.Race).Take(Listed)];
+        List<SessionRecord> races = [.. memory.Sessions.Where(session => session.Kind == SessionKind.Race)];
         _waiting = races.Count == 0 && !memory.IsComplete;
         var top = ui.Rest;
         ui.PageTitle(Title);
@@ -37,7 +44,11 @@ public sealed class AfterRacePage : Page
         }
         // After another race that one is what he wants to see.
         if (races[0].Id != _newest) (_newest, _chosen, _against) = (races[0].Id, races[0].Id, "");
-        if (races.Count > 1 && ui.ChoiceAt(new Box(top.Right - ui.Px(300), top.Y + ui.Px(4), ui.Px(300), ui.Px(32)), "Race", ref _chosen, [.. races.Select(race => (race.Id, $"{race.Track}, {When(race.At)}"))])) _against = "";
+        if (ui.Kept<Wish>() is { Race.Length: > 0 } wish) (_chosen, _against, wish.Race) = (wish.Race, "", "");
+        // It may have been erased meanwhile.
+        if (!races.Exists(race => race.Id == _chosen)) (_chosen, _against) = (races[0].Id, "");
+        var listed = races.Where((race, i) => i < Listed || race.Id == _chosen).Select(race => (race.Id, $"{race.Track}, {When(race.At)}")).ToList();
+        if (listed.Count > 1 && ui.ChoiceAt(new Box(top.Right - ui.Px(300), top.Y + ui.Px(4), ui.Px(300), ui.Px(32)), "Race", ref _chosen, listed)) _against = "";
         if (memory.Open(_chosen) is not { } opened)
         {
             _waiting = true;
@@ -160,8 +171,9 @@ public sealed class AfterRacePage : Page
         switch (ui.Buttons(("Copy as a picture", ButtonLook.Normal), ("Save the picture", ButtonLook.Normal)))
         {
             case 0:
-                using (var picture = ReviewPicture.Draw(race, bill, ui.Fonts)) ui.Host.WriteClipboard(picture);
+                // First, because the window says it when another program holds the clipboard.
                 ui.Toast("Copied. No names of others are on it.");
+                using (var picture = ReviewPicture.Draw(race, bill, ui.Fonts)) ui.Host.WriteClipboard(picture);
                 break;
             case 1 when _saving != Saving.Running:
                 _saving = Saving.Running;

@@ -37,18 +37,32 @@ public static class Readiness
         var me = race.Me;
         if (me < 0 || race.Info.Driver(me) is not { } driver || race.Info.Track.Key.Length == 0) return [];
         var (lap, stops, pace) = (LapOf(race, driver), StopsOf(race, driver), race.Pace[me]);
-        var known = new Dictionary<NeedKind, Known>
+        var some = SomeLaps(lap);
+        // Nobody can get more laps out of the fuel book than the driver has asked it to use.
+        var fuel = Math.Min(some, Math.Max(1, race.Settings.FuelLaps));
+        var needs = new List<Need>(5)
         {
-            [NeedKind.Fuel] = InLaps(race.Fuel.LapsKnown, WantedFor(NeedKind.Fuel, lap), race.Fuel.PerLap),
-            [NeedKind.Pace] = InLaps(pace.CleanLaps, WantedFor(NeedKind.Pace, lap), pace.Typical),
-            [NeedKind.Map] = new(race.Track.Ready ? Trust.Measured : Trust.Unknown),
-            [NeedKind.Steering] = new(race.Driving.Calibrated ? Trust.Measured : Trust.Unknown),
+            New(NeedKind.Fuel, InLaps(race.Fuel.LapsKnown, fuel, race.Fuel.PerLap), fuel, stops), New(NeedKind.Pace, InLaps(pace.CleanLaps, some, pace.Typical), some, stops),
+            New(NeedKind.Map, new(race.Track.Ready ? Trust.Measured : Trust.Unknown), 2, stops), New(NeedKind.Steering, new(race.Driving.Calibrated ? Trust.Measured : Trust.Unknown), 1, stops),
         };
-        if (stops > 0) known[NeedKind.PitLane] = LaneOf(race, driver);
-        return Sort(known, stops, lap);
+        if (stops > 0) needs.Add(New(NeedKind.PitLane, LaneOf(race, driver), 1, stops));
+        return Sort(needs, lap);
 
         static Known InLaps(int laps, int wanted, float value) => new(laps >= wanted ? Trust.Measured : laps > 0 || !float.IsNaN(value) ? Trust.Estimated : Trust.Unknown, laps);
     }
+
+    /// <summary>
+    /// The worth is rough on purpose, it only makes the order. A pit lane that is guessed is off by about twelve seconds at every
+    /// stop, with a wrong use of fuel one stop too many is planned, without the pace the number of laps is off by one.
+    /// </summary>
+    internal static Need New(NeedKind kind, Known known, int wanted, int stops)
+    {
+        var worth = kind switch { NeedKind.PitLane => 12 * stops, NeedKind.Fuel => stops > 0 ? 30 : 15, NeedKind.Pace => 10, NeedKind.Map => 1, _ => 0.5f };
+        return new Need(kind, known, wanted, worth * (known.Trust switch { Trust.Measured => 0, Trust.Unknown => 1, _ => 0.4f }));
+    }
+
+    /// <summary>Five laps of a usual track. A long lap says more, two of them are enough.</summary>
+    internal static int SomeLaps(float lapSeconds) => Math.Clamp((int)MathF.Round(5 * UsualLap / (lapSeconds > 0 ? lapSeconds : UsualLap)), 2, 5);
 
     /// <summary>Minutes for all that is open, with the lap out of the pits and the one back. Laps that serve several things count once.</summary>
     public static float MinutesFor(IEnumerable<Need> needs, float lapSeconds)
@@ -64,28 +78,15 @@ public static class Readiness
         return laps == 0 ? 0 : (laps + (lane > 0 ? 1 : 2)) * (lapSeconds > 0 ? lapSeconds : UsualLap) / 60;
     }
 
-    /// <param name="known">Only what the coming race asks for.</param>
-    internal static IReadOnlyList<Need> Sort(IReadOnlyDictionary<NeedKind, Known> known, int stops, float lapSeconds)
+    /// <summary>What comes along with laps that are asked for anyway is always on the list.</summary>
+    internal static IReadOnlyList<Need> Sort(IEnumerable<Need> needs, float lapSeconds)
     {
-        var all = known.Select(one => new Need(one.Key, one.Value, WantedFor(one.Key, lapSeconds), WorthOf(one.Key, one.Value.Trust, stops))).OrderByDescending(need => need.Worth).ThenBy(need => need.Kind).ToList();
+        var all = needs.OrderByDescending(need => need.Worth).ThenBy(need => need.Kind).ToList();
         var open = new List<Need>(all.Count);
         foreach (var need in all.Where(need => need.IsOpen))
-            if (open.Count == 0 || MinutesFor([.. open, need], lapSeconds) <= MostMinutes) open.Add(need);
+            if (open.Count == 0 || MinutesFor([.. open, need], lapSeconds) <= Math.Max(MostMinutes, MinutesFor(open, lapSeconds))) open.Add(need);
         return [.. open, .. all.Where(need => !need.IsOpen)];
     }
-
-    /// <summary>Five laps of a usual track. A long lap says more, two of them are enough.</summary>
-    private static int WantedFor(NeedKind kind, float lapSeconds) => kind switch
-    {
-        NeedKind.Fuel or NeedKind.Pace => Math.Clamp((int)MathF.Ceiling(5 * UsualLap / (lapSeconds > 0 ? lapSeconds : UsualLap)), 2, 5), NeedKind.Map => 2, _ => 1,
-    };
-
-    /// <summary>
-    /// Rough on purpose, it only makes the order. A pit lane that is guessed is off by about twelve seconds at every stop, with a
-    /// wrong use of fuel one stop too many is planned, without the pace the number of laps is off by one.
-    /// </summary>
-    private static float WorthOf(NeedKind kind, Trust trust, int stops) =>
-        (kind switch { NeedKind.PitLane => 12 * stops, NeedKind.Fuel => stops > 0 ? 30 : 15, NeedKind.Pace => 10, NeedKind.Map => 1, _ => 0.5f }) * (trust switch { Trust.Measured => 0, Trust.Unknown => 1, _ => 0.4f });
 
     /// <summary>One look at the lane is enough: the way through it is the same for everybody of a class.</summary>
     private static Known LaneOf(RaceState race, DriverEntry driver)
