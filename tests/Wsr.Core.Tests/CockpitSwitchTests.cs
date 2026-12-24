@@ -102,24 +102,6 @@ public sealed class CockpitSwitchTests
         Assert.Empty(evening.Asked);
     }
 
-    /// <summary>That a car has come in is only sure some seconds after the pit entry. Many drivers turn everything right behind the line.</summary>
-    [Fact]
-    public void What_he_turns_in_the_first_seconds_in_the_lane_is_his_will_too()
-    {
-        var evening = new Evening();
-        evening.Laps(11);
-        var (cockpit, ticks) = (evening.Stage.Cockpit!, 0);
-        evening.Stage.Cockpit = player =>
-        {
-            if (evening.Stage.Cars[0].OnPitRoad && ++ticks == 20) evening.Traction = 6;
-            cockpit(player);
-        };
-        evening.Stop();
-        evening.Laps(4);
-        Assert.Equal(6, evening.Traction);
-        Assert.Empty(evening.Asked);
-    }
-
     [Fact]
     public void A_mixture_for_the_yellow_that_stays_after_it_is_noticed()
     {

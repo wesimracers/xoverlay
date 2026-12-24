@@ -187,10 +187,9 @@ public sealed class CockpitOrderTests
         Ask(OrderWhen.CanDrink);
         Ask(OrderWhen.RivalPits);
         Run(5);
-        Garbage.AssertNone(() => Garbage.Of(() =>
-        {
-            for (var i = 0; i < 100; i++) Orders.Update();
-        }));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) Orders.Update();
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     /// <summary>A prototype on the invented track, whose turns are known after some laps.</summary>

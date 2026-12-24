@@ -11,12 +11,9 @@ public enum NowKind : byte
     /// Value = seconds to stand when the game says it.
     /// </summary>
     Penalty,
-    /// <summary>
-    /// From the pit entry to the exit, see <see cref="PitBook.Mine"/>. Value = metres to the box, then seconds of work left, then metres to the end of the lane.
-    /// Measured = metres of a way he has driven before.
-    /// </summary>
+    /// <summary>From the pit entry to the exit, see <see cref="PitBook.Mine"/>. Value = metres to the box, then seconds of work left, then metres to the end of the lane.</summary>
     PitLane,
-    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
+    /// <summary>The plan says so, or the tank does not last another lap. Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
     BoxThisLap,
     /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
@@ -31,7 +28,7 @@ public enum NowKind : byte
     Changed,
     /// <summary>Value = seconds per lap the other kind of tyre would bring, Before = (float)<see cref="TyreKind"/> of it, Count = cars on it.</summary>
     OtherTyres,
-    /// <summary>Any lap from Before to Value is as good as the other. Told for some seconds when it opens.</summary>
+    /// <summary>Any lap from Before to Value is as good as the other.</summary>
     StopWindow,
 }
 
@@ -49,18 +46,17 @@ public readonly record struct NowTopic(NowKind Kind, int Car, int Count, float S
 /// <summary>
 /// Chooses what the driver should know right now. The panel shows it and the engineer takes his subject from it, so voice
 /// and screen never disagree. A topic stays at least five seconds; only penalty, pit lane, box and faster cars cut in. Its
-/// numbers change once per second at most, in corners every other second, and while the driver brakes only orders change anything.
+/// numbers change once per second at most, and while the driver is busy only orders change anything.
 /// </summary>
 public sealed class NowBoard(RaceState race) : RaceModule(race)
 {
-    /// <summary>Seconds. A topic stays Shortest, and its numbers change once in NumbersEvery or InCorners.</summary>
-    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, InCorners = 2, ShowChange = 8;
+    /// <summary>Seconds. A topic stays Shortest, and its numbers change once in NumbersEvery.</summary>
+    private const double Every = 0.2, Shortest = 5, NumbersEvery = 1, ShowChange = 8;
     /// <summary>
     /// Seconds. A duel is one from DuelFrom on and ends after DuelBreak. Two cars can drive behind each other for an hour, and the
     /// gap is in the Relative all the time: here the duel is told when it begins, and with the same car again only much later.
-    /// The stop window is told when it opens; for the laps until it closes it stands in the quiet line.
     /// </summary>
-    private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180, ShowWindow = 20;
+    private const double DuelFrom = 8, DuelBreak = 2, ShowFight = 20, ShowNotYours = 10, SameDuel = 180;
     /// <summary>
     /// Seconds before a meeting, a slippery stretch and the pit entry. A call for the box later than LastCall would only cause an
     /// accident, and slower cars nearer than InSight he sees himself.
@@ -69,11 +65,9 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     /// <summary>What is on the panel stays until the number is this much past its limit, or it would come and go.</summary>
     private const float Play = 2;
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f, WorthChanging = 0.3f;
-    /// <summary>Until when each car was told as a duel.</summary>
-    private readonly double[] _toldUntil = new double[Frame.MaxCars];
-    private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen, _windowUntil;
+    private double _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _toldUntil;
     private long _seen;
-    private int _duel = -1, _quickerSince = -1;
+    private int _duel = -1, _told = -1, _quickerSince = -1;
     private Place _quicker;
     private float _standFor = float.NaN;
     private (int Place, int Leader, double At) _beforeStop, _beforeYellow, _before;
@@ -85,13 +79,10 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Topic = NowTopic.None;
-        (Since, _next, _changedAt, _changeUntil, _duelSince, _duelSeen, _windowUntil) = (0, 0, 0, 0, 0, 0, double.NaN);
-        (_seen, _duel, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, default, float.NaN);
+        (Since, _next, _numbersAt, _changeUntil, _duelSince, _duelSeen, _toldUntil) = (0, 0, 0, 0, 0, 0, 0);
+        (_seen, _duel, _told, _quickerSince, _quicker, _standFor) = (Race.Events.LastNumber, -1, -1, -1, default, float.NaN);
         _beforeStop = _beforeYellow = _before = default;
-        Array.Fill(_toldUntil, double.NegativeInfinity);
     }
-
-    public override void Forget(int car) => _toldUntil[car] = double.NegativeInfinity;
 
     public override void Update()
     {
@@ -109,25 +100,19 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         Consider(Choose(me));
     }
 
-    private void Show(in NowTopic topic) => (Topic, Since, _changedAt) = (topic, Race.Now, Race.Now);
-
-    /// <summary>
-    /// While he brakes, slides or steers hard nothing moves in the corner of his eye. In corners he spends half of every lap, up to twenty
-    /// seconds in a row: a number that stands through all of them would be wrong at the end, so it may change now and then.
-    /// </summary>
-    private bool KeepsStill => Race.Track.Load > TrackModel.BusyFrom || (Race.Track.Busy && Race.Now - _changedAt < InCorners);
+    private void Show(in NowTopic topic) => (Topic, Since, _numbersAt) = (topic, Race.Now, Race.Now);
 
     private void Consider(in NowTopic wanted)
     {
-        if (KeepsStill && !wanted.IsOrder)
+        if (Race.Track.Busy && !wanted.IsOrder)
         {
             if (Topic.IsOrder) Show(NowTopic.None);
             return;
         }
         if (IsSame(wanted, Topic))
         {
-            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _changedAt < NumbersEvery)) return;
-            (Topic, _changedAt) = (wanted, Race.Now);
+            if (wanted == Topic || (wanted.Kind != NowKind.PitLane && Race.Now - _numbersAt < NumbersEvery)) return;
+            (Topic, _numbersAt) = (wanted, Race.Now);
             return;
         }
         var cutsIn = wanted.Kind is > NowKind.None and <= NowKind.FasterBehind && wanted.Kind < Topic.Kind;
@@ -173,7 +158,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         // In practice nobody hurries him out of his box.
         if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && Race.Session.Kind is not (SessionKind.Race or SessionKind.Qualifying))) return false;
         var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Ceiling(stop.WorkLeft) };
-        topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = stop.Step == StopStep.In && Race.Pits.KnowsTheWay ? Trust.Measured : Trust.Estimated };
+        topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = Trust.Estimated };
         return true;
 
         static float InSteps(float metres) => MathF.Ceiling(metres / 5) * 5;
@@ -186,11 +171,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         // Until the first car has shown the way into the pits: the line.
         var entry = Race.Track.PitEntry is >= 0 and var seen ? seen : 1;
         var way = entry - car.LapFraction;
-        if (!Race.Session.Racing || !Frame.PitsOpen || !(way > 0)) return false;
+        if (!Race.Session.Racing || !(way > 0)) return false;
         var seconds = Race.Curves.Seconds(me, car.LapFraction, entry).Value;
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
         var planned = Race.Strategy.Plan is { Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
-        if (planned == default && !RunsDry(way)) return false;
+        if (planned == default && !RunsDry(Race.Fuel, way) && !RunsDry(Race.Energy, way)) return false;
         topic = topic with
         {
             Kind = NowKind.BoxThisLap, Car = me, Seconds = MathF.Ceiling(seconds), Trust = planned == default ? Trust.Measured : Trust.Estimated,
@@ -201,16 +186,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToAdd > 0 ? plan.ToAdd : float.NaN;
     }
 
-    /// <summary>
-    /// Fuel or energy lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that.
-    /// In qualifying it is that way on purpose, and a call at the end of a fast lap would cost just that lap.
-    /// </summary>
-    private bool RunsDry(float way)
-    {
-        return Race.Session.Kind != SessionKind.Qualifying && (Ends(Race.Fuel) || Ends(Race.Energy));
-
-        bool Ends(ResourcePlan plan) => plan.Available && plan.LapsLeft < way + 1 && !(Race.Finish.LapsToGo <= plan.LapsLeft);
-    }
+    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that.</summary>
+    private bool RunsDry(ResourcePlan plan, float way) => plan.Available && plan.LapsLeft < way + 1 && !(Race.Finish.LapsToGo <= plan.LapsLeft);
 
     // ---- what comes towards him ----
 
@@ -309,9 +286,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     /// <summary>The time for telling runs from the moment at which he can read it.</summary>
     private bool IsNews(int car, double seconds)
     {
-        ref var until = ref _toldUntil[car];
-        if (Race.Now - until > SameDuel && !Race.Track.Busy) until = Race.Now + seconds;
-        return Race.Now < until;
+        if ((car != _told || Race.Now - _toldUntil > SameDuel) && !Race.Track.Busy) (_told, _toldUntil) = (car, Race.Now + seconds);
+        return car == _told && Race.Now < _toldUntil;
     }
 
     /// <summary>The twentieth of the lap where he beats the other by most on their last laps. Looked at once per lap.</summary>
@@ -390,12 +366,10 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
 
     private bool IsWindow(out NowTopic topic)
     {
-        topic = NowTopic.None;
         var (first, last) = Race.Strategy.Window;
-        if (!(first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last)) _windowUntil = double.NaN;
-        else if (double.IsNaN(_windowUntil) && !Race.Track.Busy) _windowUntil = Race.Now + ShowWindow;
-        if (!(Race.Now < _windowUntil)) return false;
-        topic = topic with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
-        return true;
+        topic = NowTopic.None with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
+        if (first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last) return true;
+        topic = NowTopic.None;
+        return false;
     }
 }
