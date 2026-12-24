@@ -22,15 +22,7 @@ public interface IUiHost
 {
     string ReadClipboard();
     void WriteClipboard(string text);
-    /// <summary>A picture for other programs. It is copied: whoever made it disposes it.</summary>
-    void WriteClipboard(Surface picture)
-    {
-    }
     void OpenLink(string address);
-    /// <summary>Shows a document of ours: a PDF in the program the user has for it, everything else in the text editor of Windows.</summary>
-    void OpenFile(string path)
-    {
-    }
     /// <summary>Asks for a file to open. Null when cancelled. Filter: "Setups|*.sto;*.svm".</summary>
     string? PickFile(string title, string filter);
     string? PickFolder(string title);

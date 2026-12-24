@@ -12,11 +12,11 @@ internal sealed class LapCutter(IbtFile file, int stint)
     public static readonly string[] Channels =
     [
         "LapDistPct", "Lap", "LapLastLapTime", "LapBestLapTime", "SessionTime", "OnPitRoad", "PlayerCarInPitStall", "PlayerTrackSurface", "SessionFlags", "PlayerCarMyIncidentCount", "FuelLevel", "PlayerTireCompound", "LFodometer",
-        "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
+        "TrackWetness", "TrackTempCrew", "Speed", "Throttle", "Brake", "SteeringWheelAngle", "LatAccel", "Gear", "Lon", "Lat", "YawRate", "LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight",
     ];
 
     private const int Place = 0, LapNumber = 1, LastTime = 2, BestTime = 3, Clock = 4, PitRoad = 5, Stall = 6, Surface = 7, Flags = 8, Points = 9, Fuel = 10, Tyre = 11, Odometer = 12, Wetness = 13, TrackTemp = 14,
-        Speed = 15, Throttle = 16, Brake = 17, Steering = 18, LatAccel = 19, Gear = 20, East = 21, North = 22, FirstHeight = 23;
+        Speed = 15, Throttle = 16, Brake = 17, Steering = 18, LatAccel = 19, Gear = 20, East = 21, North = 22, YawRate = 23, FirstHeight = 24;
 
     /// <summary>In laps. A car that moves further from one row to the next was towed or reset; a piece shorter than the other is not worth a line.</summary>
     private const double LongestStep = 0.02, ShortestPiece = 0.1;
@@ -138,7 +138,7 @@ internal sealed class LapCutter(IbtFile file, int stint)
             for (var i = 0; i < _between.Length; i++) _between[i] = _before[i] + (share * (now[i] - _before[i]));
             if (double.IsNaN(_origin.East)) _origin = OriginAt(_between[East], _between[North]);
             lap.Trace.Add(new TracePoint((float)((row - 1 + share - lap.Begin) / file.RowsPerSecond), (float)_between[Speed], (float)_between[Throttle], (float)_between[Brake], (float)_between[Steering],
-                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _origin.East) * _origin.MetresEast), (float)((_between[North] - _origin.North) * _origin.MetresNorth)));
+                (float)_between[LatAccel], (sbyte)Math.Round(_between[Gear]), (float)((_between[East] - _origin.East) * _origin.MetresEast), (float)((_between[North] - _origin.North) * _origin.MetresNorth), (float)_between[YawRate]));
         }
     }
 
