@@ -6,10 +6,7 @@ public static class AllOverlays
     public static IReadOnlyList<Overlay> Create() =>
     [
         new RelativeOverlay(),
-        new StrategyOverlay(),
-        new MapOverlay(),
         new RpmOverlay(),
-        new EngineerOverlay(),
         new ChatOverlay(),
         new HeartOverlay(),
     ];

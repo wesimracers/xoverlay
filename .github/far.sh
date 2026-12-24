@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -40; L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; $L pages out only=overlays-strategy,overlays-map,overlays-strip,overlays-engineer,first-overlays size=1180x820; $L views out only=strategy colours=blind
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; for i in 1 2 3 4 5 6; do dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=minimal" | grep -v "Passed Wsr" | grep -v "^$" | head -24; done; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build
