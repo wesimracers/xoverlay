@@ -2,7 +2,7 @@ name: build and test
 
 on:
   push:
-    branches: [wesimracers-v1]
+    branches: [wesimracers-v1, lab2]
   workflow_dispatch:
 
 permissions:
@@ -44,6 +44,13 @@ jobs:
           $p = Start-Process out/app/wesimracers.exe -ArgumentList '--bench', "$pwd/out/bench" -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The benchmark did not finish.' }
           Get-Content out/bench/*.txt
+          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
+      - name: Voices and sound of Windows
+        shell: pwsh
+        run: |
+          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--sound', "$pwd/out/sound" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The sound check did not finish.' }
+          Get-Content out/sound/sound.txt
           if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - name: Self-check of everything the app needs from Windows
         shell: pwsh

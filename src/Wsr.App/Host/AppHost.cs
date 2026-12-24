@@ -39,7 +39,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = Parts.Create(this, folder, demo);
+        _parts = new Parts(this, folder, folder, demo);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -288,7 +288,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             }
         }
         _parts.Loop.Dispose();
-        _parts.Worker.Dispose();
+        _parts.Dispose();
         _store.Flush();
         _tray.Dispose();
         User32.DestroyWindow(_window);
