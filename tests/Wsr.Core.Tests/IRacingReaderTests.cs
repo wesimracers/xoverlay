@@ -419,6 +419,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.False(evening.Frame.Player.InReplay);
         Assert.True(double.IsNaN(evening.Frame.ReplayTime) && evening.Frame.WatchedCar == -1);
+        Assert.Equal(ReplayMoment.None, evening.Reader.Replay);
         evening.Also = game =>
         {
             game.Set("ReplayFrameNumEnd", 3600);
@@ -428,6 +429,7 @@ public sealed class IRacingReaderTests
         evening.Wait(3, truth => truth.Player.Driving = false);
         Assert.True(evening.Frame.Player.InReplay);
         Assert.Equal((40.5, 0, 6), (evening.Frame.ReplayTime, evening.Frame.ReplaySession, evening.Frame.WatchedCar));
+        Assert.Equal(new ReplayMoment(evening.Reader.Info.EventKey, 40.5, 6), evening.Reader.Replay);
         Assert.True(evening.Frame.Cars[2].InWorld);
     }
 
@@ -558,19 +560,17 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        Garbage.AssertNone(() =>
+        long used = 0;
+        for (var i = 0; i < 100; i++)
         {
-            var used = 0L;
-            for (var i = 0; i < 100; i++)
-            {
-                evening.Simulator.Step(1 / 60.0, evening.Truth);
-                evening.Game.Take(evening.Truth);
-                evening.Game.Publish();
-                var result = ReadResult.Nothing;
-                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
-                Assert.Equal(ReadResult.Fresh, result);
-            }
-            return used;
-        });
+            evening.Simulator.Step(1 / 60.0, evening.Truth);
+            evening.Game.Take(evening.Truth);
+            evening.Game.Publish();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var result = evening.Reader.Read(evening.Frame);
+            used += GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(ReadResult.Fresh, result);
+        }
+        Assert.Equal(0, used);
     }
 }
