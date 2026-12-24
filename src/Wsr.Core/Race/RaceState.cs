@@ -163,13 +163,19 @@ public sealed class RaceState
     /// <summary>What was learned goes to the knowledge store. The loop calls it when the game closes: nobody knows whether another session follows.</summary>
     public void Keep()
     {
+        StoreLearned();
+        if (Epoch > 0 && Kept is { } kept) Guard("keeping", () => kept(this));
+    }
+
+    private void StoreLearned()
+    {
         if (_begun == Epoch) Each(static module => module.Store());
     }
 
     /// <summary>The app ends, and with it the last session of the evening.</summary>
     public void End()
     {
-        Keep();
+        StoreLearned();
         if (Epoch > 0 && Ending is { } ending) Guard("end of session", () => ending(this));
     }
 
@@ -266,6 +272,9 @@ public sealed class RaceState
     /// and learning need. Modules and <see cref="Info"/> still belong to the finished session, the frame no longer does.
     /// </summary>
     public event Action<RaceState>? Ending;
+
+    /// <summary>Raised on the race thread when the game has closed. The session may go on in a minute or never: whoever writes files makes them complete now.</summary>
+    public event Action<RaceState>? Kept;
 
     public void Reset()
     {

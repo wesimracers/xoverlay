@@ -55,6 +55,7 @@ public sealed class AppSettings
 public sealed class GeneralSettings
 {
     public bool FirstRunDone;
+    public bool StartWithWindows;
     public bool StartHidden = true;
     /// <summary>Look for a new version once a day. Never during a session, never installs by itself.</summary>
     public bool CheckForUpdates = true;

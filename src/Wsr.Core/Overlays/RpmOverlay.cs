@@ -55,6 +55,7 @@ public sealed class RpmOverlay : Overlay
     {
         var car = context.Race.Info.PlayerCar;
         if (context.Race.Settings.RedlineByCar.TryGetValue(car.Path, out var chosen) && chosen > 0) return chosen;
+        if (context.Race.Frame.Player.ShiftRpm > 0) return context.Race.Frame.Player.ShiftRpm;
         return car.ShiftRpm > 0 ? car.ShiftRpm : car.RedlineRpm > 0 ? car.RedlineRpm : 9000;
     }
 }
