@@ -1,0 +1,176 @@
+using Wsr.Core.Demo;
+using Wsr.Core.Model;
+using Wsr.Core.Race;
+using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
+using Wsr.Engineer.Words;
+
+namespace Wsr.Engineer.Tests.FactTests;
+
+/// <summary>What the strategist and others conclude, planted, and what the engineer makes of it: signs, units, and who is meant.</summary>
+public sealed class FactsPlansTests : IDisposable
+{
+    /// <summary>Lap 10 of a race of 40 minutes, the player third of five in his class.</summary>
+    private static readonly Lazy<FactsRace> Shared = new(() => new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 6)], Player = 2, RaceSeconds = 2400 }).To(900).To(960, 0.1));
+    private readonly List<Action> _undo = [];
+
+    private static FactsRace Play => Shared.Value;
+    private static RaceState Race => Play.Race;
+    private static int Lap => Race.Frame.PlayerCar.Lap;
+
+    private FactsPlansTests Plant(object module, string property, object? value)
+    {
+        var before = module.GetType().GetProperty(property)!.GetValue(module);
+        _undo.Add(() => FactsRace.Plant(module, property, before));
+        FactsRace.Plant(module, property, value);
+        return this;
+    }
+
+    private FactsPlansTests PlantPlan(params PlannedStop[] stops) => Plant(Race.Strategy, "Plan", new StopOption { Stops = stops });
+
+    public void Dispose() => _undo.ForEach(undo => undo());
+
+    private static string? Say(string call, CallSubject? subject = null, float room = float.PositiveInfinity)
+    {
+        var sheet = Play.For(call, subject);
+        foreach (var language in Enum.GetValues<Language>())
+            Assert.Equal(new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call, sheet) is null, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet) is null);
+        return new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet, room)?.Text;
+    }
+
+    [Fact]
+    public void A_stop_at_the_end_of_this_lap_is_box_now_and_a_later_one_is_stay_out()
+    {
+        PlantPlan(new PlannedStop(Lap, 40, float.NaN, 'D'));
+        Assert.Equal("Box, box. Box this lap.", Say("box.now"));
+        Assert.Null(Say("box.stay"));
+        Assert.Null(Say("box.next"));
+        PlantPlan(new PlannedStop(Lap + 1, 40, float.NaN, 'D'));
+        Assert.Equal("Next lap. Box next lap.", Say("box.next"));
+        Assert.Null(Say("box.now"));
+        PlantPlan(new PlannedStop(Lap + 4, 40, float.NaN, 'D'));
+        Assert.Equal("Stay out. Stay out.", Say("box.stay"));
+        Assert.Equal($"Box in four laps, on lap {Speaker.For(Language.English).Number(Lap + 4)}.", Say("box.soon"));
+        Assert.Equal($"New plan. Box on lap {Speaker.For(Language.English).Number(Lap + 4)}, one stop to go.", Say("plan.changed"));
+        PlantPlan();
+        Assert.Equal("New plan. We go to the end without another stop.", Say("plan.changed"));
+        Assert.Equal("No more stops. We go to the end on this fuel.", Say("answer.pit"));
+    }
+
+    [Fact]
+    public void Without_a_plan_nobody_is_told_to_stop_or_to_stay_out()
+    {
+        foreach (var call in new[] { "box.now", "box.stay", "box.next", "box.soon", "box.changed", "plan.changed", "window.open", "box.clean-air", "tyres.free", "pit.ask" }) Assert.Null(Say(call));
+        Assert.Equal("I don't have a plan yet. I need a few clean laps.", Say("answer.pit"));
+        Assert.Equal("the strategist needs some clean laps first", Play.Whole().Text("not_known_yet.plan"));
+    }
+
+    [Fact]
+    public void What_a_stop_brings_is_said_as_a_forecast()
+    {
+        PlantPlan(new PlannedStop(Lap, 40, float.NaN, 'D'), new PlannedStop(Lap + 9, 20, float.NaN, TyreMark.Unknown));
+        Plant(Race.Strategy, "Window", (Lap, Lap + 3)).Plant(Race.Strategy, "FreeTyres", 4);
+        Plant(Race.Strategy, "IfStopNow", new RejoinForecast { ClassPosition = 5, CarAhead = 4, GapAhead = 2.6f, CarBehind = -1, GapBehind = float.NaN, TrafficCost = 0.2f, PitLoss = 41, Trust = Trust.Estimated });
+        Assert.Equal("If you stop now, you come out P five, about two point six behind the next car, I think.", Say("answer.rejoin"));
+        Assert.Equal("Box this lap. Clean air.", Say("box.clean-air"));
+        Assert.Equal("Take new tyres at the stop. They cost no time, the fuel takes longer.", Say("tyres.free"));
+        Assert.Equal($"Pit window is open, until lap {Speaker.For(Language.English).Number(Lap + 3)}.", Say("window.open"));
+        Assert.Equal("For the stop: forty litres and slicks. Press confirm and I'll set it.", Say("pit.ask"));
+        var whole = Play.Whole();
+        Assert.Equal((2, "box"), (whole.Value("stop.stops_left"), whole.Text("stop.call")));
+        Assert.Equal(Race.Info.Driver(4)!.CarNumber, whole.Text("stop.now_ahead_car"));
+        Assert.All(whole.Facts.Where(fact => fact.Path.StartsWith("stop.now_", StringComparison.Ordinal) && !float.IsNaN(fact.Value)), fact => Assert.Equal(Trust.Estimated, fact.Trust));
+    }
+
+    [Theory]
+    [InlineData(GoalKind.Push, GoalReason.CarBehindIsAThreat, "goal.push", "Push now. The car behind can still take your place.")]
+    [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, "goal.push", "Push now. The place ahead is in reach.")]
+    [InlineData(GoalKind.Hold, GoalReason.NobodyNear, "goal.hold", "Hold this pace. With all stops counted it's about thirty-five seconds ahead and about fifty-three seconds behind.")]
+    [InlineData(GoalKind.Hold, GoalReason.PointsNearlyGone, "goal.hold", "Hold this pace and leave room. Any contact is a penalty now.")]
+    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now. Nobody threatens you, and it spares us a stop.")]
+    [InlineData(GoalKind.Save, GoalReason.SavingReachesTheFlag, "goal.save", "Save fuel now. That way we reach the flag without another stop.")]
+    public void The_word_for_the_pace_comes_with_its_reason(GoalKind kind, GoalReason reason, string call, string spoken)
+    {
+        Plant(Race.Strategy, "Goal", new PaceGoal(kind, reason, 1, 35.2f, 52.8f, 0.1f, Lap));
+        Assert.Equal(spoken, Say(call));
+        foreach (var other in new[] { "goal.push", "goal.hold", "goal.save" }.Where(other => other != call))
+            Assert.True(Say(other) is null || other == "goal.hold", other);
+    }
+
+    [Fact]
+    public void Every_door_is_told_by_its_own_call()
+    {
+        Plant(Race.Strategy, "Doors", new Door[] { new(DoorKind.SkipAStop, Lap + 2, 30, 0.03f, -1), new(DoorKind.OtherTyres, Lap + 5, 12, float.NaN, -1), new(DoorKind.CoverRival, Lap + 1, 6, float.NaN, 3) });
+        string At(int laps) => Speaker.For(Language.English).Number(Lap + laps);
+        Assert.Equal("Last chance to skip the stop. Save three percent.", Say("door.skip-stop"));
+        Assert.Equal($"Wets pay only until lap {At(5)}. Decide now, I think.", Say("door.tyres"));
+        Assert.Equal($"To keep him behind we stop by lap {At(1)}, I think.", Say("door.cover"));
+        Assert.Null(Say("door.undercut"));
+        Assert.Equal(Race.Info.Driver(3)!.CarNumber, Play.Whole().Text("door_3.car"));
+    }
+
+    [Fact]
+    public void Saving_is_called_too_dear_only_when_the_laps_to_come_cost_more_than_a_stop()
+    {
+        var toGo = Race.Finish.LapsToGo;
+        Plant(Race.Strategy, "Saving", new SavingBill(50 / toGo, 10, 35, 8, 6, 52, [2, 5], Trust.Estimated));
+        Assert.Equal("While you save we lose more than a stop costs. Drive normally.", Say("saving.too-dear"));
+        Assert.StartsWith("Lift fifty metres earlier", Say("saving.where"), StringComparison.Ordinal);
+        Plant(Race.Strategy, "Saving", new SavingBill(20 / toGo, 90, 35, 8, 6, 52, [], Trust.Estimated));
+        Assert.Null(Say("saving.too-dear"));
+        Assert.Null(Say("saving.where"));
+        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Estimated));
+        Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
+    }
+
+    [Fact]
+    public void The_drivers_own_rules_and_orders_are_read_back_as_he_gave_them()
+    {
+        Assert.Equal("Your rule: calm until lap ten.", Say("rule.due", new CallSubject(-1, Rule: new OwnRule { Kind = OwnRuleKind.CalmUntilLap, Value = 10 })));
+        Assert.Equal("Your rule: careful from eight points on.", Say("rule.due", new CallSubject(-1, Rule: new OwnRule { Kind = OwnRuleKind.CarefulFromPoints, Value = 8 })));
+        Assert.Equal("Your rule: leave room in turn one.", Say("rule.due", new CallSubject(-1, Rule: new OwnRule { Kind = OwnRuleKind.LeaveRoomAtTurn, Value = 1 })));
+        Assert.Equal("Your rule: stop no later than lap twenty-four.", Say("rule.due", new CallSubject(-1, Rule: new OwnRule { Kind = OwnRuleKind.StopNoLaterThanLap, Value = 24 })));
+        Assert.Null(Say("rule.due"));
+        (Order Order, string Spoken)[] orders =
+        [
+            (new Order(OrderWhen.GapUnder, 1, "gap-behind", Side.Behind), "Copy. I'll tell you when he is within one second behind."), (new Order(OrderWhen.GapOver, 2.5f, "gap-ahead", Side.Ahead), "Copy. I'll tell you when the gap ahead is over two point five."),
+            (new Order(OrderWhen.EveryLaps, 1, "gap-behind", Side.Behind, 5), "Copy. Every lap, for five laps."), (new Order(OrderWhen.EveryLaps, 3, "fuel"), "Copy. Every three laps."),
+            (new Order(OrderWhen.OnLap, 20), "Copy. I'll remind you on lap twenty."), (new Order(OrderWhen.InLaps, 3), "Copy. I'll remind you in three laps."), (new Order(OrderWhen.InMinutes, 10), "Copy. I'll remind you in ten minutes."),
+            (new Order(OrderWhen.FuelUnder, 2, "fuel"), "Copy. I'll tell you when there's fuel for two laps."), (new Order(OrderWhen.AtTurn, 5), "Copy. I'll remind you in turn five."), (new Order(OrderWhen.RainStarts), "Copy. I'll tell you."),
+        ];
+        foreach (var (order, spoken) in orders) Assert.Equal(spoken, Say("order.set", new CallSubject(-1, Order: order)));
+        Assert.Equal("Lap twenty. You asked me to remind you.", Say("order.due", new CallSubject(-1, Order: new Order(OrderWhen.OnLap, 20))));
+    }
+
+    [Fact]
+    public void A_forecast_the_driver_has_read_is_told_with_its_chance_and_grows_old()
+    {
+        var now = Race.Frame.SessionTime;
+        Race.Weather.Take([new RainPoint(now, now + 1200, 0.1f, 0, true), new RainPoint(now + 1200, now + 3000, 0.6f, 0.3f, true)]);
+        _undo.Add(() => Race.Weather.Take([]));
+        Assert.Equal("I think rain is coming in twenty minutes. Chance is sixty percent.", Say("answer.forecast"));
+        Assert.Equal(20, Play.Whole().Value("weather.rain_in_min"));
+        Race.Weather.Take([new RainPoint(now, now + 9000, 0.1f, 0, false)]);
+        Assert.Equal("No rain in the forecast.", Say("answer.forecast"));
+        // Ten minutes of dry weather say nothing about the whole race.
+        Race.Weather.Take([new RainPoint(now, now + 600, 0.1f, 0, false)]);
+        Assert.Equal("I don't have a forecast.", Say("answer.forecast"));
+    }
+
+    [Fact]
+    public void Ahead_of_and_behind_the_last_race_are_not_mixed_up()
+    {
+        Plant(Race.Delta, "AgainstLastRace", Reading.Measured(14.2f));
+        Assert.Equal("You are fourteen seconds ahead of your last race here.", Say("last-race"));
+        Plant(Race.Delta, "AgainstLastRace", Reading.Measured(-8.6f));
+        Assert.Equal("You are nine seconds behind your last race here.", Say("last-race"));
+    }
+
+    [Fact]
+    public void A_place_the_game_does_not_call_by_name_is_never_a_turn()
+    {
+        Assert.Equal("Many make mistakes in turn ten today. Leave some margin.", Say("trap", new CallSubject(-1, new Place(PlaceKind.Turn, 10, "", 0.4f))));
+        Assert.Equal("Careful at Raidillon. You've had trouble there before.", Say("hotspot", new CallSubject(-1, new Place(PlaceKind.Turn, 4, "Raidillon", 0.2f))));
+        Assert.Null(Say("hotspot"));
+    }
+}

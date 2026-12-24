@@ -34,6 +34,8 @@ internal sealed partial class Blocks
             if (plan.Margin < 0) Put("short", -plan.Margin, FactKind.Laps, 1, trust);
             else Put("spare", plan.Margin, FactKind.Laps, 1, trust);
             if (IsClose(plan)) Sheet.Word("to_the_end", "too close to call");
+            // The plan is made for the longest race that is still possible.
+            if (race.Finish.LapsTotalSafe > race.Finish.LapsTotal) Sheet.Add("planned_to_lap", race.Finish.LapsTotalSafe, FactKind.LapNumber, 0, Trust.Estimated);
             if (plan.ToAdd > 0)
             {
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
@@ -92,16 +94,17 @@ internal sealed partial class Blocks
         var (desk, plan) = (race.Strategy, race.Strategy.Plan);
         Sheet.Block("stop");
         if (!InRace || !HasMe || race.Finish.Finished || race.Pits[race.Me].InLane) return;
+        // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null)
         {
-            Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count, 0, Trust.Estimated);
+            Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
             Sheet.Word("call", plan.Stops is [var next, ..] && next.Lap <= Mine.Lap ? "box" : "stay_out");
             if (plan.Stops is [var stop, ..]) NextStop(stop);
         }
         if (desk.Window is (> 0, > 0) window)
         {
-            Sheet.Add("from_lap", window.First, FactKind.LapNumber, 0, Trust.Estimated);
-            Sheet.Add("to_lap", window.Last, FactKind.LapNumber, 0, Trust.Estimated);
+            Sheet.Add("from_lap", window.First, FactKind.LapNumber);
+            Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
         }
         if (plan?.Stops.Count > 0 && desk.FreeTyres > 0) Sheet.Word("tyres_free", "yes");
         Put("loss", desk.PitLoss, FactKind.Seconds);
@@ -111,10 +114,10 @@ internal sealed partial class Blocks
 
     private void NextStop(in PlannedStop stop)
     {
-        if (stop.Lap > Mine.Lap) Sheet.Add("in", stop.Lap - Mine.Lap, FactKind.Laps, 0, Trust.Estimated);
-        Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber, 0, Trust.Estimated);
-        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
-        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent, 0, Trust.Estimated);
+        if (stop.Lap > Mine.Lap) Sheet.Add("in", stop.Lap - Mine.Lap, FactKind.Laps);
+        Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber);
+        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
+        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
         Word("tyres", TyreWord(stop.Tyres) ?? "keep");
     }
 
