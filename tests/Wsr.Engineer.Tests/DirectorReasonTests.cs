@@ -183,6 +183,25 @@ public sealed class DirectorReasonTests
         Assert.Empty(pointed);
     }
 
+    [Theory]
+    // The strategist changes his mind every third lap: the driver hears a new word every nine minutes at most.
+    [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, true)]
+    // After "hold this pace" somebody comes from behind, or the tank does not reach the flag: that cannot wait so long.
+    [InlineData(GoalKind.Push, GoalReason.CarBehindIsAThreat, false)]
+    [InlineData(GoalKind.Save, GoalReason.SavingReachesTheFlag, false)]
+    public void How_hard_to_drive_does_not_change_with_every_mood_of_the_strategist(GoalKind kind, GoalReason reason, bool waits)
+    {
+        var race = new DirectorRace(Lonely with { RaceSeconds = 6000 });
+        race.To(Lap, 0.02f);
+        var from = race.Race.Now;
+        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Goal),
+            (state.Frame.PlayerCar.Lap / 3) % 2 == 0 ? new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, Lap) : new PaceGoal(kind, reason, -1, 9, 9, 0.1f, Lap));
+        race.Run(2700);
+        var told = race.Director.Calls.All.Where(remark => remark is { Kind: "how-hard-to-drive", Fate: Fate.Said }).ToList();
+        Assert.InRange(told.Count, 4, waits ? 5 : 8);
+        Assert.All(told.Skip(1).Zip(told), pair => Assert.True(pair.First.Clock - pair.Second.Clock > 540 || (pair.First.Call != "goal.hold" && !waits), race.Story()));
+    }
+
     // ---- the car that is close ----
 
     private static Action<RaceState> Topic(NowKind kind, int car, Place place = default) => race =>
