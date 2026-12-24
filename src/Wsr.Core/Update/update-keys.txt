@@ -1,2 +1,0 @@
-# The public halves of the keys that sign updates, one per line, written here by "Wsr.Sign new-key".
-# An app trusts the keys that were in this file when it was built, and no others.
