@@ -101,9 +101,17 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 - An overlay belongs to a monitor and hangs on one of six points of it. A layout may differ by game, session or car.
 - It says who may see it: everybody, nobody who races against the driver, or only the driver.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
-- The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`).
+- The size never changes while driving. Windows are created once and stay.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
+
+## Settings pages
+
+- One way for one thing: `RowButton` and `RowRemove` for a row with a button or a bin, `Chips` for several answers, `PageSwitch` for a page that can be switched off, `WhenRows` for "when it comes by itself".
+- What can be taken back happens at once and offers "Undo". Red, and asked a second time, is only what is lost for good.
+- Everything works with the keyboard alone. Things of one kind are one stop for Tab and have the arrow keys inside (`OneStop`), and what is scrolled away stays reachable.
+- Two controls with the same name in one place would be one control: give each part a `Scope`.
+- A new page also goes into `WholeApp` of the tests. They walk through it in every size and with the keyboard, and `wsr-lab pages` takes its picture.
 
 ## The engineer
 

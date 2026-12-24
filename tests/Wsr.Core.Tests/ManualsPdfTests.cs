@@ -231,11 +231,11 @@ public sealed class ManualsPdfTests
             // After "%" everything up to the next line is a remark. Here there is no next line, and 50,000 objects before it.
             case "remarks without end": pdf.Pages(good).Raw(string.Concat(Enumerable.Repeat("50 0 obj<<>>%", 50_000))).Raw(new string('x', 20_000_000)); break;
         }
-        var (time, before) = (Stopwatch.StartNew(), GC.GetTotalAllocatedBytes());
-        // A twentieth of the real limits, so that the test is quick.
-        var read = PdfText.Read(pdf.Done(), new PdfLimits(mostWork: 20_000_000, mostValues: 150_000));
-        Assert.True(read.Outcome is PdfOutcome.NoText or PdfOutcome.Good or PdfOutcome.TooHeavy, $"{read.Outcome}");
-        Assert.True((GC.GetTotalAllocatedBytes() - before) >> 20 < 200 && time.Elapsed.TotalSeconds < 20, $"{time.Elapsed}, {(GC.GetTotalAllocatedBytes() - before) >> 20} MB");
+        var (time, outcome) = (Stopwatch.StartNew(), default(PdfOutcome));
+        // A twentieth of the real limits, so that the test is quick. Only the memory of this thread counts: other tests run at the same time.
+        var megabytes = Garbage.Of(() => outcome = PdfText.Read(pdf.Done(), new PdfLimits(mostWork: 20_000_000, mostValues: 150_000)).Outcome) >> 20;
+        Assert.True(outcome is PdfOutcome.NoText or PdfOutcome.Good or PdfOutcome.TooHeavy, $"{outcome}");
+        Assert.True(megabytes < 200 && time.Elapsed.TotalSeconds < 20, $"{time.Elapsed}, {megabytes} MB");
     }
 
     [Fact]
