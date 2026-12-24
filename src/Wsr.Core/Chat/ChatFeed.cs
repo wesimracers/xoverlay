@@ -64,7 +64,9 @@ public sealed class ChatFeed(ChatText text)
         if (Find(message.Platform, message.Id) is >= 0 and var at) _messages[at] = _messages[at] with { Read = true };
     }
 
-    public int Find(ChatPlatform platform, string id) => _messages.FindLastIndex(message => message.Platform == platform && message.Id == id);
+    public bool Has(ChatPlatform platform, string id) => Find(platform, id) >= 0;
+
+    private int Find(ChatPlatform platform, string id) => _messages.FindLastIndex(message => message.Platform == platform && message.Id == id);
 
     private bool Remember(ChatPlatform platform, string id)
     {

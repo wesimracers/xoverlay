@@ -263,7 +263,8 @@ public sealed class ChatPage : Page
         {
             using var own = ui.Scope(room.Id);
             var read = chat.DiscordChannels.Count == 0 || chat.DiscordChannels.Contains(room.Id);
-            if (!ui.Row($"{room.Name}   {room.Group}", "", 60, out var place) || !ui.ToggleAt(new Box(place.Right - ui.Px(42), place.Y, ui.Px(42), place.Height), "read", ref read)) continue;
+            var name = $"{room.Name}   {room.Group}";
+            if (!ui.Row(name, "", 60, out var place) || !ui.ToggleAt(new Box(place.Right - ui.Px(42), place.Y, ui.Px(42), place.Height), name, ref read)) continue;
             // An empty list means all of them, also those that are made later.
             var wanted = view.DiscordRooms.Select(other => other.Id).Where(id => id == room.Id ? read : chat.DiscordChannels.Count == 0 || chat.DiscordChannels.Contains(id)).ToList();
             if (wanted.Count == 0)
@@ -359,7 +360,7 @@ public sealed class ChatPage : Page
         var kept = view.Kept.Contains(secret);
         var typed = "";
         var box = new Box(place.X, place.Y + ((place.Height - ui.Px(32)) / 2), place.Width - (kept ? ui.Px(40) : 0), ui.Px(32));
-        if (ui.TextBoxAt(box, secret, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
-        if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "forget " + secret, Shapes.Trash)) desk.Keep(secret, "");
+        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
+        if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "Forget: " + title, Shapes.Trash)) desk.Keep(secret, "");
     }
 }

@@ -595,10 +595,10 @@ public sealed class ChatDeskTests : IDisposable
         var line = await Connect();
         await Arrives(line, Message("1", "Mark", "how are the tyres?"), () => View.Messages.Count == 1);
         await Arrives(line, Message("2", "Anna", "good luck"), () => View.Messages.Count == 2);
-        // Mark's words take 2.4 seconds and may use 70 percent of a straight.
-        await Drive(seconds: 8, listen: 3.3);
+        // Mark's words take 2.4 seconds and may use 80 percent of the quiet time.
+        await Drive(seconds: 8, listen: 2.9);
         Assert.Empty(_voice.Said);
-        await Drive(seconds: 0.2, listen: 3.6);
+        await Drive(seconds: 0.2, listen: 3.1);
         await _time.Until(() => View.Reading, step: 0);
         await Drive(seconds: 0.2, listen: 0);
         await _time.Until(() => !View.Reading, step: 0);

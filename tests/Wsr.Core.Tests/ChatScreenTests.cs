@@ -27,11 +27,12 @@ public sealed class ChatScreenTests
     // ---- overlays ----
 
     [Theory]
-    [InlineData(360, 210)]
-    [InlineData(900, 80)]
-    [InlineData(150, 60)]
-    [InlineData(150, 1200)]
-    public void Whatever_people_write_stays_in_the_panel_and_the_person_who_gets_the_answer_is_shown(int width, int height)
+    [InlineData(360, 210, 15)]
+    [InlineData(900, 80, 15)]
+    [InlineData(150, 1200, 15)]
+    [InlineData(120, 70, 15)]
+    [InlineData(120, 70, 34)]
+    public void Whatever_people_write_stays_in_the_panel_and_the_person_who_gets_the_answer_is_shown(int width, int height, float pixels)
     {
         const string alphabet = "WWW iii \u0416\u00E9\u4E2D ";
         var chance = new Random(3);
@@ -40,7 +41,7 @@ public sealed class ChatScreenTests
             string Text(int most) => string.Concat(Enumerable.Range(0, chance.Next(most)).Select(_ => alphabet[chance.Next(alphabet.Length)]));
             var lines = Enumerable.Range(0, chance.Next(12)).Select(n => new ChatLine(n % 4 == 0 ? "" : "Twitch", Text(25), Text(25), Text(500), n % 5 == 0, n % 3 == 0, n % 7 == 0)).ToList();
             _context.Chat = new ChatPanel(lines, Text(500), i % 2 == 0, "Mark on Twitch", Text(200));
-            var list = Draw(new ChatOverlay(), _context, width, height);
+            var list = Draw(new ChatOverlay(), _context, width, height, pixels);
             foreach (ref readonly var command in list.Commands) Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, width, height)));
             Assert.Contains("Mark on Twitch", ChatWindow.Texts(list));
         }

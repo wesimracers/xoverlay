@@ -125,7 +125,7 @@ public sealed partial class ChatDesk
         if (!ReferenceEquals(_reading, reading)) return;
         _hurry = true;
         // What was deleted while it waited is not spoken.
-        while (reading.Lines is [{ Message: { } message }, ..] && _feed.Find(message.Platform, message.Id) < 0) reading.Lines.RemoveAt(0);
+        while (reading.Lines is [{ Message: { } message }, ..] && !_feed.Has(message.Platform, message.Id)) reading.Lines.RemoveAt(0);
         if (reading.Lines.Count == 0 || reading.Stop.IsCancellationRequested)
         {
             (_reading, _readsByItself) = (null, false);
