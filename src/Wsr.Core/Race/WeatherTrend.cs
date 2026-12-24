@@ -18,7 +18,7 @@ public readonly record struct Crossover
     /// <summary>Cars on the other kind that this rests on, and their laps. 0 = nobody has tried it: worked out from what such tyres usually cost.</summary>
     public int Cars { get; init; }
     public int Laps { get; init; }
-    /// <summary>Measured with three cars, or two cars for two laps each. Estimated with fewer: not proven.</summary>
+    /// <summary>Measured with three cars, or two cars for two laps each. Estimated with fewer and outside of races: not proven.</summary>
     public Trust Trust { get; init; }
 }
 

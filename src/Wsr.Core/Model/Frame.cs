@@ -152,6 +152,7 @@ public struct CarSample
     /// <summary>
     /// The newest lap time the game has published. It comes later than the line: in iRacing 1.6 s after <see cref="LapsCompleted"/>
     /// went up, up to 3.7 s in our recordings, in LMU sometimes one update. Until it changes it is still the lap BEFORE.
+    /// For a lap that does not count iRacing shows none, or one below <see cref="BestLap"/>, which stays as it was.
     /// </summary>
     public float LastLap;
     public float BestLap;
@@ -164,6 +165,7 @@ public struct CarSample
     public int ClassPosition;
     /// <summary>The compound as the game tells it, see <see cref="Model.TyreMark"/>. iRacing's can be wrong for a while: <see cref="Race.TyreBook"/> judges it.</summary>
     public char Tyre;
+    /// <summary>iRacing tells of a car that it runs, has left or is disqualified, never that it has finished.</summary>
     public CarOutcome Outcome;
     /// <summary>Stops so far as the game counts them (LMU, rFactor 2), else -1.</summary>
     public int PitStops;
@@ -193,7 +195,12 @@ public struct CarSample
     /// <summary>World position in metres (LMU, rFactor 2), for the track map.</summary>
     public float X, Z;
 
-    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction >= 0;
+    public readonly bool InWorld => Spot != TrackSpot.NotInWorld && LapFraction is >= 0 and <= 1;
+    /// <summary>
+    /// The place is stopped just below 1 and says nothing: the car may be well behind the line already. LMU's reader does that
+    /// in the pit lane and while the counter is late, iRacing's for a car a hair before the line.
+    /// </summary>
+    public readonly bool HeldAtLine => LapFraction is > 0.99999f and < 1;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
     public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
 }
@@ -223,6 +230,8 @@ public sealed class PlayerSample
     public float Steering, SteeringLock;
     public sbyte Gear;
     public float Rpm;
+    /// <summary>Revs at which the lights of the game say "shift" in this gear, NaN when it does not tell: then <see cref="PlayerCarInfo.ShiftRpm"/>.</summary>
+    public float ShiftRpm;
     public float Speed;
     /// <summary>Speed along the car and sideways (positive to the left). Together they give the slip angle without guessing.</summary>
     public float ForwardSpeed, SideSpeed;
@@ -250,7 +259,7 @@ public sealed class PlayerSample
     /// <summary>Hot pressure now, kPa. NaN in iRacing: it only publishes the cold value from the garage.</summary>
     public readonly float[] TyrePressure = new float[Wheels];
     public readonly float[] TyreDistance = new float[Wheels];
-    /// <summary>What each wheel runs on, when the game says so.</summary>
+    /// <summary>What each wheel runs on, when the game says so. iRacing knows it for one place under the car: all four are the same there.</summary>
     public readonly GroundKind[] Ground = new GroundKind[Wheels];
     /// <summary>Spring or pushrod force in newtons (LMU, rFactor 2).</summary>
     public readonly float[] SuspensionForce = new float[Wheels];
@@ -288,6 +297,7 @@ public sealed class PlayerSample
     public float WaterTemp, OilTemp;
     /// <summary>Full sets of dry tyres left, -1 = no limit or unknown.</summary>
     public int TyreSetsLeft;
+    /// <summary>-1 = no limit or unknown.</summary>
     public int FastRepairsLeft;
 
     public PlayerSample() => Clear();
@@ -300,7 +310,7 @@ public sealed class PlayerSample
         AbsActive = TractionControlActive = PitLimiter = HasFastData = InPitStall = PitServiceActive = false;
         RepairNeeded = OptionalRepairNeeded = LapInvalid = false;
         Gear = 0;
-        Throttle = Brake = ClutchPedal = Handbrake = Steering = SteeringLock = Rpm = Speed = float.NaN;
+        Throttle = Brake = ClutchPedal = Handbrake = Steering = SteeringLock = Rpm = ShiftRpm = Speed = float.NaN;
         ForwardSpeed = SideSpeed = SteeringTorque = OptimalTyreTemp = float.NaN;
         YawRate = LatAccel = LongAccel = VertAccel = Pitch = Roll = Heading = CurrentLapTime = DeltaToBest = float.NaN;
         FuelLitres = FuelFraction = FuelUseKgPerHour = EnergyFraction = BatteryFraction = float.NaN;

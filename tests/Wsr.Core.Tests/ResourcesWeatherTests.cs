@@ -128,6 +128,36 @@ public sealed class ResourcesWeatherTests
         Assert.Equal((false, TyreKind.Unknown), (Assert.Single(words).Crossover.Active, words[0].Crossover.Better));
     }
 
+    /// <summary>In practice and qualifying everybody rolls through some laps to cool his tyres. That says nothing about wet or dry.</summary>
+    [Theory]
+    [InlineData(SessionKind.Practice, 0, TyreKind.Unknown)]
+    [InlineData(SessionKind.Practice, 2.4, TyreKind.Dry)]
+    [InlineData(SessionKind.Qualifying, -2.4, TyreKind.Wet)]
+    public void Slow_laps_between_the_quick_ones_do_not_decide_in_practice(SessionKind kind, double dryFaster, TyreKind better)
+    {
+        const int cars = 12;
+        var random = new Random(3);
+        var stage = new LapsStage(cars, kind, at: 0.5, phase: SessionPhase.Racing) { Step = 0.5, Weather = Sky(3) };
+        for (var car = 0; car < cars; car++) (stage.Cars[car].Distance, stage.Cars[car].Tyre) = (random.NextDouble(), car % 2 == 0 ? 'D' : 'W');
+        var laps = new int[cars];
+        var (right, wrong) = (0, 0);
+        stage.Run(1500, () =>
+        {
+            for (var car = 0; car < cars; car++)
+            {
+                if ((int)stage.Cars[car].Distance == laps[car]) continue;
+                laps[car]++;
+                stage.Cars[car].LapTime = random.Next(2) == 0 ? 60 + random.NextDouble() - (car % 2 == 0 ? dryFaster : 0) : 70 + (6 * random.NextDouble());
+            }
+            var crossover = stage.Race.Weather.Crossover;
+            Assert.NotEqual(Trust.Measured, crossover.Trust);
+            if (stage.Time < 600) return;
+            if (crossover.Better == better) right++;
+            else wrong++;
+        });
+        Assert.True(right > 9 * wrong, $"{right} looks right, {wrong} wrong");
+    }
+
     [Fact]
     public void What_wets_cost_is_remembered_for_the_class_here_and_everywhere()
     {
