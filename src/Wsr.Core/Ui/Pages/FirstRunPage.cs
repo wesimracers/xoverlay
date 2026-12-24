@@ -178,9 +178,13 @@ public sealed class FirstRunPage : Page
         else if (!_steps.Contains(Step.Import)) _steps.Insert(_at, Step.Import);
     }
 
-    /// <summary>Sharing is done when the driver goes on, not while he still thinks about it. All other answers count at once.</summary>
+    /// <summary>
+    /// Sharing is done when the driver goes on, not while he still thinks about it. Marked drivers wait for that too, because
+    /// Undo could not take them back. All other answers count at once.
+    /// </summary>
     private void Answer(Ui ui, IAppModel app)
     {
+        if (_steps[_at] == Step.Import && _report is { Marks.Count: > 0 } report) app.Service<IOldApps>().Keep(report.Marks);
         var home = app.Service<IDataHome>();
         if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. _others.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
     }
@@ -255,13 +259,11 @@ public sealed class FirstRunPage : Page
 
     private void Import(Ui ui, IAppModel app)
     {
-        var old = app.Service<IOldApps>();
         var report = _overlayManager is null ? new ImportReport([], [], []) : OldImport.Apply(_overlayManager, app.Settings, [.. app.Overlays.Select(overlay => overlay.Spec)], app.Service<IDesktop>().Screens, DateTimeOffset.Now);
         List<string> taken = [.. report.Taken], left = [.. report.Left];
-        if (report.Marks.Count > 0) old.Keep(report.Marks);
         if (_inputForge is not null)
         {
-            var (buttons, notes) = old.ReadInputForge(_inputForge.Value.File);
+            var (buttons, notes) = app.Service<IOldApps>().ReadInputForge(_inputForge.Value.File);
             if (buttons is null) left.Add("The settings of InputForge could not be read.");
             else
             {

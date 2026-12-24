@@ -796,11 +796,13 @@ public sealed class PagesTests
             var app = New(app => app.Folders = [Path.Combine(folder, "nowhere"), folder]);
             var stage = new Stage(app, Pages()).Click("Bring them along");
             Assert.True(stage.Shows("Your old setup is here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
-            Assert.Equal((2f, false, "Racing", 7L), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile, Assert.Single(app.Marks).DriverId));
+            Assert.Equal((2f, false, "Racing"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
             Assert.Equal(files, Directory.GetFiles(folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText));
             stage.Click("Undo");
             Assert.Equal((0.5f, true, "Default"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
+            Assert.Empty(app.Marks);
             stage.Click("Bring them along").Click("Next");
+            Assert.Equal(7, Assert.Single(app.Marks).DriverId);
             Assert.True(stage.Wait().Shows("Pick your overlays"));
         }
         finally
