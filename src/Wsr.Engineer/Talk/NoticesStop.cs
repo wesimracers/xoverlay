@@ -51,9 +51,9 @@ internal sealed class StopNotice() : Notice("stops")
         var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
         var plan = IsOutLap(race) ? null : race.Strategy.Plan;
         var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
-        // The strategist may plan into the reserve. He is overruled only when there is nothing left at all.
+        // The strategist may plan into the reserve, also without any stop to the flag. He is overruled only when there is nothing left at all.
         var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
-        var isDue = empty || (next >= 0 && next <= lap) || (next < 0 && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
+        var isDue = empty || (next >= 0 && next <= lap) || (plan is null && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
         // Whoever comes in while the pits are closed gets a penalty.
         var isOpen = race.Frame.PitsOpen;
         if (isDue && isOpen) CallIn(race, lap, seconds, empty);

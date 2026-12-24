@@ -120,6 +120,22 @@ public sealed class TrackTests
         AssertBends(race.Race.Track);
     }
 
+    /// <summary>In a recorded practice the corners of the first lap were there, and then came laps on which nobody could see one. Every lap ended with an error.</summary>
+    [Fact]
+    public void Laps_without_a_single_corner_take_no_known_ones_away()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
+        var track = evening.Race.Track;
+        evening.RunLaps(2.05);
+        Assert.Equal(11, track.Corners.Count);
+        evening.Edit = frame => frame.Player.YawRate = 0;
+        evening.RunLaps(5.1, _ => Assert.Equal(11, track.Corners.Count));
+        evening.Edit = null;
+        evening.RunLaps(8.1);
+        Assert.True(track.Ready);
+        AssertBends(track);
+    }
+
     [Fact]
     public void A_track_that_was_rebuilt_is_learned_anew()
     {
