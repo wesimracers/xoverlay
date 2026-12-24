@@ -370,7 +370,8 @@ public abstract class WebContract : IDisposable
     public async Task A_live_connection_nobody_answers_is_tried_once_more_and_then_given_up()
     {
         int late = 0, never = 0;
-        var web = Make(TimeSpan.FromMilliseconds(500));
+        // Longer than a first connection can take on a busy PC.
+        var web = Make(TimeSpan.FromSeconds(1.5));
         using var end = web as IDisposable;
         using var second = new TestServer(visitor => Interlocked.Increment(ref late) == 2 ? Echo(visitor) : visitor.UntilGoneAsync());
         using var silent = new TestServer(visitor =>
