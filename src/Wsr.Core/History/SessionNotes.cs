@@ -41,8 +41,6 @@ internal sealed class SessionNotes
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
-    /// <summary>Last known place in class, 0 when the game never said one.</summary>
-    public int ClassPlaceOf(int car) => _cars[car].ClassPlace;
     /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
     public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
 
