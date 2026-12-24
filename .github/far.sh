@@ -1,3 +1,6 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; (dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll comeback demo 21600 falls=10700,21400 away=0 | tail -14)
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40
+dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=detailed" > out/core.txt 2>&1; grep -E "^  Failed|Total tests|     Passed|     Failed" out/core.txt | cut -c1-300
+grep -v "^\s*at System\|^\s*at Xunit" out/core.txt | grep -A12 "Error Message" | cut -c1-600 | head -80
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -12 | cut -c1-600
