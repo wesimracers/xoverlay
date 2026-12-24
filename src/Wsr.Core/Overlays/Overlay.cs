@@ -10,8 +10,6 @@ public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
     public HeartRate Heart { get; set; } = HeartRate.None;
-    /// <summary>Others are watching, and some may be rivals: what comes out of fuel, stops and plans stays away also where it would only change a colour.</summary>
-    public bool HidesPlans { get; set; }
     /// <summary>For the preview and while the driver arranges: an overlay that is mostly empty (alerts, traffic) shows an example.</summary>
     public bool Example { get; set; }
     /// <summary>The driver is out of the car: an overlay may be larger and tell more. Changes only together with the size, see <see cref="Overlay.Measure"/>.</summary>
