@@ -313,8 +313,8 @@ public sealed class IRacingFileTests : IDisposable
             if (lap > 6 || (lap == 6 && place > 0.3f)) game.Set("TrackWetness", 3);
         });
         var marks = (await Run()).Laps.ToDictionary(lap => lap.Lap.Number, lap => lap.Lap.Marks);
-        const LapMarks mine = LapMarks.Incident | LapMarks.OffTrack | LapMarks.Neutralised | LapMarks.Refuelled | LapMarks.TrackChanged;
-        Assert.Equal([0, LapMarks.Incident, LapMarks.OffTrack, LapMarks.Neutralised, LapMarks.Refuelled, LapMarks.TrackChanged], Enumerable.Range(1, 6).Select(lap => marks[lap] & mine));
+        const LapMarks mine = LapMarks.Incident | LapMarks.OffTrack | LapMarks.Neutralised | LapMarks.First | LapMarks.Refuelled | LapMarks.TrackChanged;
+        Assert.Equal([0, LapMarks.Incident, LapMarks.OffTrack, LapMarks.Neutralised, LapMarks.First | LapMarks.Refuelled, LapMarks.TrackChanged], Enumerable.Range(1, 6).Select(lap => marks[lap] & mine));
     }
 
     [Fact]

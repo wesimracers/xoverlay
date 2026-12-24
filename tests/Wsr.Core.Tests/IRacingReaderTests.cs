@@ -139,6 +139,35 @@ public sealed class IRacingReaderTests
     }
 
     [Fact]
+    public void A_lap_that_does_not_count_is_nobodys_best()
+    {
+        // In recorded races one car in ten had a lap that was quicker than what the game calls its best.
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5, Noise = 0 });
+        var best = new float[3];
+        evening.Also = game =>
+        {
+            for (var car = 0; car < 3; car++)
+            {
+                ref var truth = ref evening.Truth.Cars[car];
+                if (truth.LapsCompleted < 3 || car == 2) best[car] = truth.BestLap;
+                if (truth.LapsCompleted < 3 || car == 2) continue;
+                // The third lap of one car is quicker than all others and leaves its best lap as it was, that of another has no time.
+                game.Set("CarIdxBestLapTime", best[car], car);
+                game.Set("CarIdxLastLapTime", car == 0 ? truth.LastLap - 1.5f : -1, car);
+            }
+        };
+        evening.Until(112, 1 / 10.0);
+        for (var car = 0; car < 3; car++)
+        {
+            var laps = evening.Race.Laps[car];
+            Assert.Equal((3, car < 2), (laps.All[2].Number, laps.All[2].Marks.HasFlag(LapMarks.Invalid)));
+            Assert.Equal(best[car], laps.Best, 0.001f);
+        }
+        Assert.Equal(best.Min(), evening.Race.Laps.ClassBest(evening.Info.Driver(0)!.ClassId), 0.001f);
+    }
+
+    [Fact]
     public void Out_of_the_car_nothing_of_the_own_car_is_known()
     {
         var evening = new IRacingEvening().StartAt(100);

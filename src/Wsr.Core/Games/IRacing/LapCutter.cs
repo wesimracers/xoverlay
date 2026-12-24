@@ -25,7 +25,6 @@ internal sealed class LapCutter(IbtFile file, int stint)
     private const double Driving = 10, Refill = 0.2;
     /// <summary>The earth of GPS, which is that of iRacing too: radius at the equator in metres, and how much it is flattened. As a ball it would make a track up to 0.5% too long.</summary>
     private const double Equator = 6_378_137, Flattened = 0.00669438;
-    private const float Slow = 1.07f;
     /// <summary>Yellow for the whole track, or red.</summary>
     private const uint Neutralised = 0xC010;
 
@@ -82,7 +81,9 @@ internal sealed class LapCutter(IbtFile file, int stint)
             Close(line, atLine: true);
             if (_nextIsNew) BeginStint();
             (_stopped, _nextIsNew, _lineAt, _shownTime) = (false, false, row, now[LastTime]);
-            _lap = new Lap(line, fromLine: true, now[Fuel], now[Wetness]);
+            // The first lap after a neutralisation begins behind the safety car.
+            var isRestart = (_lap.Marks & LapMarks.Neutralised) != 0 && ((uint)now[Flags] & Neutralised) == 0;
+            _lap = new Lap(line, fromLine: true, now[Fuel], now[Wetness]) { Marks = isRestart ? LapMarks.First : LapMarks.None };
         }
         if (now[LapNumber] > 0) _number = (int)now[LapNumber];
         TakeOfficialTime(row, now[LastTime], now[BestTime]);
@@ -95,15 +96,14 @@ internal sealed class LapCutter(IbtFile file, int stint)
     public void Finish()
     {
         Close(_row, atLine: false);
+        var (driven, best) = (new CarLaps(), float.NaN);
         for (var i = 0; i < RunLaps.Count; i++)
-            if (IsSlow(RunLaps[i].Lap)) RunLaps[i] = RunLaps[i] with { Lap = RunLaps[i].Lap with { Marks = RunLaps[i].Lap.Marks | LapMarks.Slow } };
-    }
-
-    /// <summary>Compared with the middle one of the laps in the same conditions that nothing else explains.</summary>
-    private bool IsSlow(LapRecord lap)
-    {
-        var usual = RunLaps.Select(other => other.Lap).Where(other => (other.Marks & LapRecord.Explained) == 0 && other.Wetness == lap.Wetness && other.Tyre == lap.Tyre).Select(other => other.Time).Order().ToArray();
-        return usual.Length >= 3 && lap.Time > usual[usual.Length / 2] * Slow;
+        {
+            var lap = RunLaps[i].Lap;
+            if (driven.IsSlow(lap, best)) RunLaps[i] = RunLaps[i] with { Lap = lap with { Marks = lap.Marks | LapMarks.Slow } };
+            driven.Add(lap);
+            if ((lap.Marks & LapMarks.Invalid) == 0) best = float.MinNumber(best, lap.Time);
+        }
     }
 
     private void BeginStint() => (_stint, _stintLap) = (_stint + 1, 0);

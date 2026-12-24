@@ -116,8 +116,11 @@ public sealed class CarLaps
         bool Fits(int lap) => _laps[lap].IsClean && (_laps[lap].Marks & LapMarks.TrackChanged) == 0 && SameConditions(_laps[lap], _laps[newest]);
     }
 
+    /// <summary>More than 7% slower than the car's usual lap or, as long as nobody knows that one, a quarter slower than the best lap.</summary>
+    internal bool IsSlow(in LapRecord lap, float best) => lap.Time > (Usual(lap) is > 0 and var usual ? usual * 1.07f : best * 1.25f);
+
     /// <summary>The middle one of the newest nine laps in the same conditions that nothing explains. NaN when there are fewer than three.</summary>
-    internal float Usual(in LapRecord like)
+    private float Usual(in LapRecord like)
     {
         Span<float> times = stackalloc float[9];
         var count = 0;
@@ -322,7 +325,7 @@ public sealed class LapBook : RaceModule
             if (!(MathF.Abs(sample.LastLap - watch.Shown) < 0.0006f)) (laps.Last, watch.ShownAt) = (sample.LastLap, Frame.SessionTime);
             watch.Shown = sample.LastLap;
         }
-        if (watch.Waiting) Book(car, laps, ref watch);
+        if (watch.Waiting) Book(car, laps, ref watch, sample);
         // The game's best lap gets here with the lap itself. Only one that no lap explains was driven while we did not look.
         if (!(sample.BestLap > 0) || sample.BestLap >= laps.Best) watch.BetterFrom = Frame.SessionTime;
         else if (Frame.SessionTime - watch.BetterFrom > Unexplained) Improve(car, sample.BestLap);
@@ -331,7 +334,7 @@ public sealed class LapBook : RaceModule
     }
 
     /// <summary>Adds the lap that waits for its time, when everything about it is known.</summary>
-    private void Book(int car, CarLaps laps, ref Watch watch)
+    private void Book(int car, CarLaps laps, ref Watch watch, in CarSample sample)
     {
         var waited = Frame.SessionTime - watch.Done.EndedAt;
         if (watch.Count < watch.Done.Number)
@@ -349,13 +352,15 @@ public sealed class LapBook : RaceModule
         // Two laps can take exactly the same time: then the number on show is right although it has not changed.
         var time = published || MathF.Abs(watch.Shown - watch.Own) < 0.02f ? watch.Shown : watch.Own;
         var lap = watch.Done with { Time = time, Marks = watch.Done.Marks | PitMarks(Race.Pits[car], watch.DoneFrom, watch.Done.EndedAt) };
-        var usual = laps.Usual(lap);
-        if (time > (float.IsNaN(usual) ? float.MinNumber(laps.Best, ClassBest(Info.Driver(car)?.ClassId ?? -1)) * 1.25f : usual * 1.07f)) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
+        // For a lap that does not count, for example with a corner cut, iRacing shows no time, or one that it does not take for the best.
+        var counts = Frame.Sim != Sim.IRacing || !sample.InWorld || !(time > 0) || (sample.LastLap > 0 && !(time < sample.BestLap - 0.001f));
+        if (!counts) lap = lap with { Marks = lap.Marks | LapMarks.Invalid };
+        if (laps.IsSlow(lap, float.MinNumber(laps.Best, ClassBest(Info.Driver(car)?.ClassId ?? -1)))) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
         laps.Add(lap);
         Race.Events.Add(RaceEventKind.LapCompleted, car, value: time, lap: lap.Number);
         if (!(time > 0)) return;
         laps.Last = time;
-        Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0, tell: !Race.Session.IsRace || lap.Number > 2);
+        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0, tell: !Race.Session.IsRace || lap.Number > 2);
     }
 
     /// <summary>Keeps the best laps. The lap after the start is always better than the start itself: that is no news. A lap that does not count is only the driver's own best.</summary>
