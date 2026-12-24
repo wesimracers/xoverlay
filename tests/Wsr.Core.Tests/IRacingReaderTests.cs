@@ -54,7 +54,8 @@ public sealed class IRacingReaderTests
             direct.Update(evening.Truth, evening.Info);
         });
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        foreach (var overlay in AllOverlays.Create())
+        // Chat, pulse and what the engineer says do not come from the game.
+        foreach (var overlay in AllOverlays.Create().Where(overlay => overlay is not (ChatOverlay or HeartOverlay or EngineerOverlay)))
         {
             var (read, original) = (Draw(overlay, evening.Race), Draw(overlay, direct));
             Assert.True(read.Count > 3);
@@ -64,7 +65,9 @@ public sealed class IRacingReaderTests
 
         DisplayList Draw(Overlay overlay, RaceState race)
         {
-            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 15));
+            // Turn numbers come from our list of circuits, and iRacing has no number for an invented one.
+            var settings = new OverlaySettings { Options = { ["corners"] = "off" } };
+            var (list, context, style) = (new DisplayList(), new OverlayContext(race), new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, 15));
             var (width, height) = overlay.Measure(context, style);
             list.Begin(width, height, style.Background);
             overlay.Compose(context, style, list);
@@ -557,19 +560,17 @@ public sealed class IRacingReaderTests
     public void Nothing_is_allocated_while_the_race_runs()
     {
         var evening = new IRacingEvening(DemoScript.Busy, new FakeIRacing(128)).StartAt(100);
-        Garbage.AssertNone(() =>
+        long used = 0;
+        for (var i = 0; i < 100; i++)
         {
-            var used = 0L;
-            for (var i = 0; i < 100; i++)
-            {
-                evening.Simulator.Step(1 / 60.0, evening.Truth);
-                evening.Game.Take(evening.Truth);
-                evening.Game.Publish();
-                var result = ReadResult.Nothing;
-                used += Garbage.Of(() => result = evening.Reader.Read(evening.Frame));
-                Assert.Equal(ReadResult.Fresh, result);
-            }
-            return used;
-        });
+            evening.Simulator.Step(1 / 60.0, evening.Truth);
+            evening.Game.Take(evening.Truth);
+            evening.Game.Publish();
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var result = evening.Reader.Read(evening.Frame);
+            used += GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.Equal(ReadResult.Fresh, result);
+        }
+        Assert.Equal(0, used);
     }
 }
