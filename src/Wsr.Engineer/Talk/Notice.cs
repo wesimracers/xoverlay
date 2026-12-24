@@ -119,7 +119,7 @@ internal abstract class Notice(string kind)
         }
         catch (Exception error)
         {
-            Core.Util.Log.Error($"engineer, {Kind}", error);
+            Core.Util.Log.Error($"director, {Kind}", error);
             Faults++;
         }
     }
@@ -128,23 +128,26 @@ internal abstract class Notice(string kind)
 
     protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
 
+    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track.</summary>
+    internal static float LapTime(RaceState race) => race.Me >= 0 && race.Pace[race.Me].Typical is > 0 and var known ? known : 100;
+
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;
 
-    /// <summary>
-    /// It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come. Where the strategist has
-    /// planned into the reserve he is right as long as there is something in the tank.
-    /// </summary>
+    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>
-    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way)
+    /// <param name="toTheLastDrop">The reserve counts as well: then there is really nothing left.</param>
+    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way, bool toTheLastDrop = false)
     {
-        var isPlanned = race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap > LapOf(race);
-        var laps = isPlanned ? plan.Level / plan.PerLap : plan.LapsLeft;
+        var laps = toTheLastDrop ? plan.Level / plan.PerLap : plan.LapsLeft;
         return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
     }
 
-    /// <summary>Share of the lap to the pit entry; until the first car has shown it, to the line. Below 0 when it is behind him.</summary>
-    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 1) - race.Frame.PlayerCar.LapFraction;
+    /// <summary>
+    /// Share of the lap to the pit entry, below 0 when it is behind him. Until the first car has shown where it is, some way before the line:
+    /// a call that comes early costs nothing, one that comes late a lap.
+    /// </summary>
+    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 0.9f) - race.Frame.PlayerCar.LapFraction;
 
     /// <summary>Seconds until the driver gets to this place of the lap.</summary>
     protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;

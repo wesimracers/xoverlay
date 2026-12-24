@@ -127,7 +127,7 @@ public sealed class AfterRacePage : Page
             SessionEnd.Left => $"You left on lap {race.Laps + 1}.",
             _ => "",
         };
-        if (race.Bills is not [var bill, ..]) return (over.Length > 0 ? over : race.CarsInClass < 2 ? "You were alone in your class." : "Too short to say where the time went.", "");
+        if (race.Bills is not [var bill, ..]) return (over.Length > 0 ? over : race.CarsInClass < 2 ? "You were alone in your class." : "I have seen too little of this race.", race.CarsInClass < 2 ? "" : "It takes a few whole laps to say where the time went.");
         var result = $"{BillWords.Result(bill, race.ClassPlace)}.";
         return over.Length > 0 ? (over, $"At that time: {char.ToLowerInvariant(result[0])}{result[1..]} {BillWords.Reason(bill)}") : (result, BillWords.Reason(bill));
     }

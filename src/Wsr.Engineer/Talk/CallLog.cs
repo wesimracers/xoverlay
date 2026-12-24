@@ -154,7 +154,7 @@ public sealed class CallLog
             }
             catch (Exception error)
             {
-                Core.Util.Log.Error($"engineer, {notice.Kind}", error);
+                Core.Util.Log.Error($"director, {notice.Kind}", error);
                 _open.RemoveAt(i);
                 continue;
             }

@@ -101,7 +101,7 @@ internal static class Meaning
         ["left"] = Subject.Left, ["short"] = Subject.Short, ["spare"] = Subject.Spare, ["add"] = Subject.Add, ["tank"] = Subject.Tank, ["use"] = Subject.Use, ["save"] = Subject.Save, ["target"] = Subject.Target, ["stint"] = Subject.Stint,
         ["used"] = Subject.Stint, ["good"] = Subject.GoodFor, ["togo"] = Subject.ToGo, ["total"] = Subject.Total, ["limit"] = Subject.Limit,
         ["all"] = Subject.Overall, ["net"] = Subject.Net, ["now"] = Subject.AfterStop, ["gained"] = Subject.Gained, ["lost"] = Subject.Lost,
-        ["loss"] = Subject.Cost, ["costs"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
+        ["loss"] = Subject.Cost, ["change"] = Subject.Change, ["faster"] = Subject.Faster, ["better"] = Subject.Faster, ["maybe"] = Subject.Faster,
         ["lf"] = Subject.LeftFront | Subject.Tyres, ["rf"] = Subject.RightFront | Subject.Tyres,
         ["lr"] = Subject.LeftRear | Subject.Tyres, ["rr"] = Subject.RightRear | Subject.Tyres, ["worst"] = Subject.Worst | Subject.Tyres,
         ["chance"] = Subject.Chance, ["sure"] = Subject.Chance, ["from"] = Subject.Opens, ["to"] = Subject.Closes, ["until"] = Subject.Closes, ["later"] = Subject.Later, ["earlier"] = Subject.Earlier,
@@ -112,7 +112,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "problem", "tracklimit", "places", "since", "start", "plan", "result",
+        "where", "call", "trend", "kind", "if", "of", "order", "event", "apart", "corner", "brake", "phase", "test", "run", "count", "problem", "tracklimit",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>

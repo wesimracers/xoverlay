@@ -249,10 +249,10 @@ internal sealed partial class Blocks
     };
 
     /// <summary>One car or a group that the driver will meet.</summary>
-    /// <param name="isGroup">All of them are meant, not the first one: "three GTPs" would be wrong when one of them is an LMP2.</param>
-    private void Traffic(in TrafficItem item, bool isGroup = true)
+    public void Traffic(in TrafficItem item)
     {
-        Identity(item.Car, withClass: !isGroup || !item.Mixed);
+        // "Three GTPs" when one of them is an LMP2 would be wrong.
+        Identity(item.Car, withClass: !item.Mixed);
         Put("gap", item.Seconds, FactKind.Seconds, 1);
         Meeting(item);
     }

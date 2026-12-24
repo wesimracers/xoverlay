@@ -144,10 +144,7 @@ internal sealed partial class Blocks
         if (race.Session.IsRace) Number("tyre_used", race.Tyres.LapsOf(car), FactKind.Laps);
         Word("pits", PitsOf(car));
         Word("status", StatusOf(car));
-        // LMU counts contacts. iRacing keeps the points of others to itself, so none that we have seen does not mean none.
-        var incidents = race.Status.Incidents(car);
-        if (Frame.Sim == Sim.LeMansUltimate) Put("contacts", incidents, FactKind.Count);
-        else if (incidents.Trust == Trust.Measured || incidents.Value > 0) Put("incident_points", incidents, FactKind.Points);
+        Put("incident_points", race.Status.Incidents(car), FactKind.Points);
         if (race.Status.OpenPenalties(car) > 0) Sheet.Word("penalty_open", "yes");
         if (HasMe && race.SameClass(car, race.Me)) Plans(car);
     }
@@ -183,7 +180,7 @@ internal sealed partial class Blocks
 
     public void Field(string name, int from, int count)
     {
-        count = Math.Clamp(count, 1, 8);
+        count = Math.Clamp(count, 1, 10);
         if (Token.Fold(name) == "all")
         {
             var next = 1;

@@ -227,7 +227,7 @@ pt-BR any  Box nesta volta. Ar limpo.
 pt-PT any  Box nesta volta. Ar limpo.
 es    any  Box en esta vuelta. Aire limpio.
 
-[tyres.free] 3 stop.new_tyres_cost_no_time=yes
+[tyres.free] 3 stop.tyres_free=yes
 en    any  Take new tyres. They cost no time. | Take new tyres at the stop. They cost no time, the fuel takes longer.
 pt-BR any  Troca os pneus. Não custa tempo. | Troca os pneus na parada. Não custa tempo, o combustível demora mais.
 pt-PT any  Troca os pneus. Não custa tempo. | Troca os pneus na paragem. Não custa tempo, o combustível demora mais.

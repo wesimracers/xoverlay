@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out; dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; for p in Wsr.Core.Tests Wsr.Engineer.Tests; do dotnet test tests/$p -c Release --no-build --nologo -v q --logger "console;verbosity=normal" 2>&1 | grep -E "^ +Failed |Passed:|Failed:|Total tests|^ +(Assert|System)" -A1 | cut -c1-300 | head -40; done
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sed -E "s/ \[.*//" | sort -u | head -70; dotnet publish tools/Wsr.Lab -c Release -v q -o out/lab >/dev/null 2>&1; [ -f out/lab/Wsr.Lab.dll ] || exit 0; dotnet out/lab/Wsr.Lab.dll engineer scene=trouble > out/trouble.txt 2>&1 &  dotnet out/lab/Wsr.Lab.dll engineer scene=busy > out/busy.txt 2>&1 &  dotnet out/lab/Wsr.Lab.dll engineer scene=busy level=talkative > out/talkative.txt 2>&1 &  wait; for f in out/*.txt; do echo "== $f"; tail -4 $f; done
