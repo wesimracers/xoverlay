@@ -136,18 +136,19 @@ public sealed class FactsPictureTests
         foreach (var sim in new[] { Sim.IRacing, Sim.LeMansUltimate })
         {
             var play = new FactsRace(Script with { Sim = sim }).To(1900).To(1960, 0.1);
-            foreach (var sheet in Everything(play, FactsRace.Rules))
-                foreach (var fact in sheet.Facts.Where(fact => !float.IsNaN(fact.Value)))
-                    if (!HasUnit(fact)) wrong.Add($"{fact.Path} is {fact.Kind}");
+            foreach (var units in new[] { new Units(true, true), new Units(false, false) })
+                foreach (var sheet in Everything(play, FactsRace.Rules with { Units = units }))
+                    foreach (var fact in sheet.Facts.Where(fact => !float.IsNaN(fact.Value)))
+                        if (!HasUnit(fact, units.Metric)) wrong.Add($"{fact.Path} is {fact.Kind}");
         }
         Assert.Empty(wrong);
 
-        static bool HasUnit(Fact fact) => fact.Kind switch
+        static bool HasUnit(Fact fact, bool metric) => fact.Kind switch
         {
             FactKind.Seconds => fact.Path.EndsWith("_s", StringComparison.Ordinal), FactKind.SecondsPerLap => fact.Path.EndsWith("_s_per_lap", StringComparison.Ordinal), FactKind.LapTime => fact.Path.EndsWith("_time", StringComparison.Ordinal),
-            FactKind.Laps => fact.Path.EndsWith("_laps", StringComparison.Ordinal), FactKind.LapNumber => fact.Path.EndsWith("lap", StringComparison.Ordinal), FactKind.Litres => fact.Path.EndsWith("_l", StringComparison.Ordinal),
-            FactKind.LitresPerLap => fact.Path.EndsWith("_l_per_lap", StringComparison.Ordinal), FactKind.Percent or FactKind.Share => fact.Path.EndsWith("_pct", StringComparison.Ordinal), FactKind.Celsius => fact.Path.EndsWith("_c", StringComparison.Ordinal),
-            FactKind.Speed => fact.Path.EndsWith("_kmh", StringComparison.Ordinal), FactKind.Metres => fact.Path.EndsWith("_m", StringComparison.Ordinal), FactKind.Minutes => fact.Path.EndsWith("_min", StringComparison.Ordinal),
+            FactKind.Laps => fact.Path.EndsWith("_laps", StringComparison.Ordinal), FactKind.LapNumber => fact.Path.EndsWith("lap", StringComparison.Ordinal), FactKind.Litres => fact.Path.EndsWith(metric ? "_l" : "_gal", StringComparison.Ordinal),
+            FactKind.LitresPerLap => fact.Path.EndsWith(metric ? "_l_per_lap" : "_gal_per_lap", StringComparison.Ordinal), FactKind.Percent or FactKind.Share => fact.Path.EndsWith("_pct", StringComparison.Ordinal), FactKind.Celsius => fact.Path.EndsWith(metric ? "_c" : "_f", StringComparison.Ordinal),
+            FactKind.Speed => fact.Path.EndsWith(metric ? "_kmh" : "_mph", StringComparison.Ordinal), FactKind.Metres => fact.Path.EndsWith("_m", StringComparison.Ordinal), FactKind.Minutes => fact.Path.EndsWith("_min", StringComparison.Ordinal),
             FactKind.Place => fact.Path.Contains("place", StringComparison.Ordinal), FactKind.Points => fact.Path.EndsWith("points", StringComparison.Ordinal), _ => true,
         };
     }

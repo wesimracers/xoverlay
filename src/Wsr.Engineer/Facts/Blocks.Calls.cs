@@ -184,6 +184,8 @@ internal sealed partial class Blocks
         Sheet.Block("event");
         Word("what", happened.Kind == RaceEventKind.Retired ? "retired" : null);
         if (happened.Car >= 0 && happened.Car != race.Me) Identity(happened.Car, withClass: false);
+        // Places and points without a name are the driver's.
+        if (happened.Car != race.Me) return;
         var places = (int)MathF.Abs(happened.Value - happened.Before);
         if (happened.Kind == RaceEventKind.PositionGained) Sheet.Add("gained", places, FactKind.Places);
         if (happened.Kind == RaceEventKind.PositionLost) Sheet.Add("lost", places, FactKind.Places);
