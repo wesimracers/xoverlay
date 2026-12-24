@@ -101,6 +101,19 @@ internal sealed partial class Blocks
         At("where", next);
     }
 
+    /// <summary>For the picture: where many leave the track, and while a faster class comes, where being passed costs least.</summary>
+    public void PlacesToKnow()
+    {
+        if (race.Field.Traps.Length > 0)
+        {
+            Trap();
+            Sheet.Word("why", "many cars leave the track there");
+        }
+        if (!InRace || race.Traffic.FasterBehind is not [{ MeetsIn: >= 0 }, ..]) return;
+        Cheap();
+        if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
+    }
+
     /// <summary>Where the sun stands in the driver's eyes when he brakes: low, and in the direction he drives.</summary>
     public void Sun()
     {
