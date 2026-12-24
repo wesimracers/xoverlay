@@ -174,12 +174,12 @@ public sealed class CockpitSignsTests
     public void Revs_that_swing_do_not_make_the_blocks_flicker()
     {
         var (stage, rpm, revs) = (new CockpitStage(seconds: 90), new RpmOverlay(), 0f);
-        stage.Game = frame => frame.Player.Rpm = revs * frame.Player.ShiftRpm;
+        stage.Game = frame => (frame.Player.Rpm, frame.Player.ShiftRpm) = (revs * 8000, 8000);
         Assert.Equal(0, At(0.5f));
         Assert.Equal(0, At(0.70f));
-        Assert.Equal(12, At(0.85f));
-        // A third of a block up and down.
-        for (var i = 0; i < 10; i++) Assert.Equal(12, At(0.85f - (i % 2 * 0.004f)));
+        Assert.Equal(13, At(0.852f));
+        // A third of a block up and down, over the border of one.
+        for (var i = 0; i < 10; i++) Assert.Equal(13, At(0.852f - (i % 2 * 0.004f)));
         Assert.Equal(11, At(0.83f));
         // Over the shift point the whole shape changes, and it stays while the limiter plays with the revs.
         Assert.Equal((1, Colors.LapDown), (At(1.0f), Whole()));

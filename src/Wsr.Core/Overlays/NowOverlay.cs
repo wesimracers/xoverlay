@@ -106,12 +106,12 @@ public sealed class NowOverlay : Overlay
                 var wet = (TyreKind)(int)topic.Before == TyreKind.Wet;
                 Sign(style, list, line, theme.PanelAlt, wet ? theme.Wet : theme.Key, Shapes.Tyre);
                 var gain = Format.Number(number, topic.Value, 1);
-                Headline(style, list, line, wet ? "WET" : "DRY", "tyres are quicker", topic.Trust == Trust.Measured ? Format.Line(second, $"{gain} s") : Format.Line(second, $"~{gain} s"), "");
-                return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap, {topic.Count} cars show it") : "a lap, not proven yet";
+                Headline(style, list, line, wet ? "WET TYRES" : "DRY TYRES", "", topic.Trust == Trust.Measured ? Format.Line(second, $"{gain} s") : Format.Line(second, $"~{gain} s"), "");
+                return topic.Trust == Trust.Measured ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
             case NowKind.StopWindow:
                 Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
-                Headline(style, list, line, "ANY LAP", "for the stop", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
-                return "they all cost the same";
+                Headline(style, list, line, "ANY LAP", "", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
+                return "for your stop, they all cost the same";
             default: return "";
         }
     }
