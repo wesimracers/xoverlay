@@ -1,6 +1,7 @@
 using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Overlays;
+using Wsr.Core.Setup;
 using Wsr.Core.Ui;
 
 namespace Wsr.App.Host;
@@ -18,7 +19,16 @@ internal sealed record Parts(Worker Worker, RaceLoop Loop, OverlayHost Overlays,
         var loop = new RaceLoop(readers, NoKnowledge.Instance, worker, host);
         var quiet = new Guard.QuietRace(app.Post, folder);
         app.Offer<Core.Guard.IQuietList>(quiet);
-        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage(), new Core.Ui.Pages.QuietPage()];
-        return new Parts(worker, loop, host, overlays, pages, [quiet]);
+        var lab = new SetupLab(NoKnowledge.Instance, new NoCars(), worker);
+        loop.Watch(lab.Follow);
+        app.Offer(lab);
+        IReadOnlyList<Page> pages = [new Core.Ui.Pages.HomePage(), new Core.Ui.Pages.SetupPage(), new Core.Ui.Pages.QuietPage()];
+        return new Parts(worker, loop, host, overlays, pages, [new SetupService(lab), quiet]);
+    }
+
+    /// <summary>Until the car library is joined.</summary>
+    private sealed class NoCars : ICarLibrary
+    {
+        public CarFacts? Find(string carPath) => null;
     }
 }
