@@ -42,7 +42,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
                                                           +--> recorder, knowledge store (background thread)
 ```
 
-- **Frame**: one reading in the same units for every game. Reused, never kept.
+- **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
 - **RaceState**: everything worked out from it. One instance, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
@@ -57,7 +57,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
 | Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
-| Sound | exists only while somebody talks | |
+| Sound | exists only while somebody talks: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
@@ -83,7 +83,17 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `knowledge/`, `summaries/`, `recordings/`, `setups/`, `manuals/`, `logs/`. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `logs/`. Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+
+## The program file
+
+One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
+Once a day, never while a game runs, it asks GitHub for `update.json`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
+Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. A new private file must be added to the list in `Folders`.
+
+## Before a race
+
+`DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
 
 ## Overlays
 

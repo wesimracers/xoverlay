@@ -10,7 +10,7 @@ namespace Wsr.Lab;
 internal sealed class OldRecording(string path)
 {
     private RaceInfo _info = RaceInfo.Empty;
-    private int _driversHash;
+    private int _driversHash, _points = -1;
 
     /// <summary>What the old app showed on the screen at the moment of the frame that was handed out last.</summary>
     public JsonElement Shown { get; private set; }
@@ -28,6 +28,7 @@ internal sealed class OldRecording(string path)
             foreach (var sample in block.RootElement.GetProperty("samples").EnumerateArray())
             {
                 Fill(frame, sample, ++tick);
+                ReportPoints(frame);
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
@@ -35,6 +36,14 @@ internal sealed class OldRecording(string path)
                 yield return (frame, _info);
             }
         }
+    }
+
+    /// <summary>The real reader tells every incident. What it was is shown for a sixtieth of a second: here it is hardly ever caught.</summary>
+    private void ReportPoints(Frame frame)
+    {
+        var points = frame.Player.Incidents;
+        if (_points >= 0 && points > _points) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, points - _points));
+        _points = points;
     }
 
     private void UpdateInfo(JsonElement meta)

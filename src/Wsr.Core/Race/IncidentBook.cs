@@ -418,7 +418,7 @@ public sealed class IncidentBook : RaceModule
         return new IncidentRecord
         {
             At = DateTimeOffset.Now, SessionTime = Math.Round(Frame.SessionTime - (Race.Now - at), 1), Session = Race.Session.Kind, Lap = now.Lap, Fraction = MathF.Round(now.Place, 4) % 1,
-            Car = Info.PlayerCar.Path, GameBuild = Info.GameBuild, Visit = _places.Visit, Conditions = _places.ConditionsNow(me, seen),
+            Corner = Race.Track.CornerAt(now.Place)?.Number ?? 0, Car = Info.PlayerCar.Path, GameBuild = Info.GameBuild, Visit = _places.Visit, Conditions = _places.ConditionsNow(me, seen),
             Wetness = Frame.Weather.Wetness, TrackTemp = Frame.Weather.TrackTemp, HeadWind = now.HeadWind, SideWind = now.SideWind,
             TyreLaps = _places.TyreLaps(me), Tread = _places.WorstTread(), Tyre = TyreMark.KindOf(Frame.Cars[me].Tyre), Fuel = Frame.Player.FuelLitres, StintLap = Race.Pits[me].StintLaps + 1,
             Speed = now.Speed, Throttle = now.Throttle, Brake = now.Brake, OnKerb = (seen & Signs.Kerb) != 0, Bottomed = (seen & Signs.Floor) != 0, GapAhead = now.Ahead, GapBehind = now.Behind,
