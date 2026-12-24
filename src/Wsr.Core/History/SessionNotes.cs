@@ -7,7 +7,8 @@ namespace Wsr.Core.History;
 /// Follows the running session and notes what only the frames show: at the end of a session the race state still has its
 /// laps and stops, but the frame already belongs to the next one. Race thread, no allocation on ordinary frames.
 /// </summary>
-internal sealed class SessionNotes
+/// <param name="now">The time of day.</param>
+internal sealed class SessionNotes(Func<DateTimeOffset> now)
 {
     /// <summary>A car this close when points are given is noted as "was there".</summary>
     private const float Near = 1.5f;
@@ -41,10 +42,13 @@ internal sealed class SessionNotes
     /// <summary>Name of the entry and number of the session in its event.</summary>
     public string Id { get; private set; } = "";
     public int SessionIndex { get; private set; }
-    /// <summary>Last known place in class, 0 when the game never said one.</summary>
-    public int ClassPlaceOf(int car) => _cars[car].ClassPlace;
     /// <summary>Worth an entry and its recording: the driver raced or drove at least one lap, marked a moment or asked for the recording.</summary>
     public bool Counts(RaceState race) => race.Epoch == _epoch && (_wanted || _marks.Count > 0 || (_kept && _driven >= LeastDriven && _me >= 0 && (race.Session.IsRace || _cars[_me].Laps > 0)));
+
+    /// <summary>An earlier run of the app has seen the session first, at this time: its entry is the one for all of it.</summary>
+    public void BeganAt(DateTimeOffset at) => (_at, Id) = (at, NameOf(at));
+
+    private static string NameOf(DateTimeOffset at) => $"{at:yyMMdd-HHmmss}";
 
     /// <summary>The driver has asked for a recording of this session.</summary>
     public void Want() => _wanted = true;
@@ -82,10 +86,10 @@ internal sealed class SessionNotes
         (_epoch, _me, _started, _incidents, SessionIndex, _end) = (race.Epoch, -1, 0, -1, -1, SessionEnd.Left);
         (_began, _last, _nextLook, _driven) = (race.Now, race.Now, 0, 0);
         // An entry is named after its second: a session that begins in the same one as the last would take its place.
-        var now = DateTimeOffset.Now;
-        _at = (now - _at).Duration() < TimeSpan.FromSeconds(1) ? _at.AddSeconds(1) : now;
+        var here = now();
+        _at = (here - _at).Duration() < TimeSpan.FromSeconds(1) ? _at.AddSeconds(1) : here;
         _rain = _kept = _wanted = false;
-        Id = $"{_at:yyMMdd-HHmmss}";
+        Id = NameOf(_at);
         _temperature = (float.NaN, float.NaN, float.NaN);
         _wetness = default;
         _seenEvent = race.Events.LastNumber;
