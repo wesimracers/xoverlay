@@ -25,8 +25,9 @@ internal sealed class RunningGame
     public RaceSimulator Race { get; }
     public Frame Truth { get; } = new();
     public string Key { get; set; }
-    /// <summary>The steady clock of the PC, and the time of day it counts from.</summary>
+    /// <summary>The steady clock of the PC, and what the clock on the wall is ahead of it.</summary>
     public double Clock { get; set; } = 5000;
+    public double Wall { get; private set; }
     /// <summary>Changes a picture before anybody sees it.</summary>
     public Action<Frame>? Twist { get; set; }
     /// <summary>What the game says beside the numbers.</summary>
@@ -38,6 +39,12 @@ internal sealed class RunningGame
         Clock += seconds;
         Twist?.Invoke(Truth);
     }
+
+    /// <summary>The PC starts again: its steady clock begins at zero.</summary>
+    public void Reboot() => (Wall, Clock) = (Wall + Clock, 0);
+
+    /// <summary>The game stands still, the clock on the wall does not.</summary>
+    public void Pause(double seconds) => Clock += seconds;
 
     /// <summary>Until this moment of the session.</summary>
     public void Run(double until, double step, params AppRun[] apps)
@@ -98,6 +105,7 @@ internal sealed class AppRun : IDisposable
     private static long _sessions = 100;
     private readonly Frame _frame = new();
     private readonly Func<double> _clock;
+    private IGameReader _looksAt;
 
     public AppRun(string folder, RunningGame game, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true) : this(folder, new GameWindow(game, ++_sessions), () => game.Clock, worker, time, comesBack)
     {
@@ -105,7 +113,7 @@ internal sealed class AppRun : IDisposable
 
     public AppRun(string folder, IGameReader reader, Func<double> clock, IWorker? worker = null, TimeProvider? time = null, bool comesBack = true)
     {
-        (Reader, _clock) = (reader, clock);
+        (Reader, _looksAt, _clock) = (reader, reader, clock);
         Memory = new RaceMemory(folder, worker ?? RunAtOnce.Instance, time);
         Memory.Apply(new AppSettings());
         Race = new RaceState(Memory.Recorder.Listen(Memory.Knowledge));
@@ -123,12 +131,15 @@ internal sealed class AppRun : IDisposable
 
     private double Clock => _clock() + (Comeback?.Ahead ?? 0);
 
+    /// <summary>The driver starts another game, or goes to another session.</summary>
+    public void Look(IGameReader reader) => _looksAt = reader;
+
     public void Step()
     {
-        if (Reader.Read(_frame) == ReadResult.Fresh)
+        if (_looksAt.Read(_frame) == ReadResult.Fresh)
         {
             _frame.Clock = Clock;
-            if (Comeback?.Holds(Race, Reader, _frame) != true) Show();
+            if (Comeback?.Holds(Race, _looksAt, _frame) != true) Show();
         }
         while (Comeback is { IsFeeding: true })
         {
@@ -142,8 +153,8 @@ internal sealed class AppRun : IDisposable
     {
         _frame.Clock = Clock;
         Assert.True(_frame.Clock >= Race.Now || Race.Epoch == 0, "The clock went back.");
-        Memory.Before(Race, _frame, Reader.Info);
-        Race.Update(_frame, Reader.Info);
+        Memory.Before(Race, _frame, _looksAt.Info);
+        Race.Update(_frame, _looksAt.Info);
         Memory.After(Race);
         Frames++;
     }
@@ -171,7 +182,7 @@ internal sealed class WallClock(RunningGame game) : TimeProvider
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     public override long TimestampFrequency => 1_000_000;
 
-    public override DateTimeOffset GetUtcNow() => Start.AddSeconds(game.Clock + Extra);
+    public override DateTimeOffset GetUtcNow() => Start.AddSeconds(game.Clock + game.Wall + Extra);
 
     public override long GetTimestamp() => (long)((game.Clock + (Extra += Slow)) * 1e6);
 }

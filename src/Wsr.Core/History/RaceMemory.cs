@@ -18,7 +18,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
     private const double ReportSeconds = 120, EntryEvery = 300;
     private readonly string _folder;
     private readonly IWorker _worker;
-    private readonly SessionNotes _notes = new();
+    private readonly SessionNotes _notes;
     private RaceState? _race;
     private long _seenEvent;
     private RaceInfo _present = RaceInfo.Empty;
@@ -33,6 +33,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         (_folder, _worker) = (folder, worker);
         Knowledge = new KnowledgeStore(Path.Combine(folder, "knowledge"), worker);
         Recorder = new Recorder(Path.Combine(folder, "recordings"), worker, time);
+        _notes = new SessionNotes(() => Recorder.Now);
         History = new HistoryStore(Path.Combine(folder, "history"), worker);
         Marks = new DriverMarks(folder, worker);
         Comeback = new Comeback(Recorder, worker, time) { Each = race => _notes.Follow(race, _keep), Done = GoOn };
@@ -210,6 +211,7 @@ public sealed class RaceMemory : IPastRaces, IDisposable
         if (session == race.Frame.SessionId) Recorder.End();
         if (_notes.Counts(race)) Store(race);
         else Recorder.Drop(session);
+        Comeback.AllIsWell();
     }
 
     /// <summary>Starts or stops the recording of the running session, whatever the settings say.</summary>

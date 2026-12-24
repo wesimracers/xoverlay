@@ -33,6 +33,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The session it is about, or was about last.</summary>
     private long _session;
     private long _since, _ticks;
+    private bool _isTried;
     private Task<Find>? _search;
     private Find _found = Find.Nothing;
     /// <summary>From this session time on every frame is taken.</summary>
@@ -64,7 +65,17 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     /// <summary>The race state is where it was. The time says when the session was first seen.</summary>
     public Action<RaceState, DateTimeOffset>? Done { get; set; }
 
+    private string Tried => Path.Combine(recorder.Folder, "taken-up.txt");
+
     // ---- race thread ----
+
+    /// <summary>The session or the app has ended as it should: its recording may be tried again.</summary>
+    public void AllIsWell()
+    {
+        if (!_isTried) return;
+        _isTried = false;
+        worker.Run(() => RecordingFolder.TryDelete(Tried));
+    }
 
     /// <summary>Every frame of the game goes through here first. True = it is kept back, and nobody else may see it.</summary>
     public bool Holds(RaceState race, IGameReader reader, Frame live)
@@ -123,7 +134,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         recorder.KnownThen = replay.Knowledge;
         reader.GoOnFrom(_found.Facts, _found.Places);
         _fineFrom = replay.Step > 0 ? replay.EndSessionTime - LastPart : double.PositiveInfinity;
-        (_stage, _since, _note) = (Stage.Feeding, _time.GetTimestamp(), "Catching up with the session so far.");
+        (_stage, _since, _isTried, _note) = (Stage.Feeding, _time.GetTimestamp(), true, "Catching up with the session so far.");
         Log.Info("an earlier part of this session is taken up");
     }
 
@@ -233,17 +244,16 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     }
 
     /// <summary>
-    /// A recording is tried once: if this app falls over it, the next start must not fall over it again. When it has gone on
-    /// since, all was well. What cannot be noted is not tried.
+    /// A recording is tried once: if this app falls over it, the next start must not fall over it again. When the app has ended
+    /// as it should or the recording has gone on since, all was well. What cannot be noted is not tried.
     /// </summary>
     private string WhyNot(ReplayReader replay, string file)
     {
         if (replay.About.App != RecordingAbout.ThisApp) return "its first part was recorded by another version of this app";
-        var note = Path.Combine(recorder.Folder, "taken-up.txt");
         var (name, end) = (RecordingFolder.WithoutMark(file), replay.EndSessionTime);
-        if (File.Exists(note) && File.ReadAllText(note).Split('\n') is [var before, var until, ..] && before == name && double.TryParse(until, out var tried) && end < tried + LeastGrowth)
+        if (File.Exists(Tried) && File.ReadAllText(Tried).Split('\n') is [var before, var until, ..] && before == name && double.TryParse(until, out var tried) && end < tried + LeastGrowth)
             return "reading its first part failed last time";
-        SafeFile.Write(note, Encoding.UTF8.GetBytes($"{name}\n{end:R}\n"), keepOld: false);
+        SafeFile.Write(Tried, Encoding.UTF8.GetBytes($"{name}\n{end:R}\n"), keepOld: false);
         return "";
     }
 
