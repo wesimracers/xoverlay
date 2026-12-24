@@ -7,6 +7,7 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>The exam without any service: what a good brain says must get through, and not one wrong sentence of a bad one.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsExamTests
 {
     private static readonly Language[] Languages = Enum.GetValues<Language>();

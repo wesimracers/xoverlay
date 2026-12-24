@@ -14,6 +14,7 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>The picture against the truth of the invented race, and what must never be in it.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsPictureTests
 {
     private static readonly DemoScript Script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 8), (DemoScript.Lmp2, 6), (DemoScript.Gt3, 9)], Player = 4, RaceSeconds = 3000 };

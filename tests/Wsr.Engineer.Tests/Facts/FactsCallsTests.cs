@@ -9,6 +9,7 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>Whole races, and at every moment the calls that can come up then: each must find its facts and become a true sentence in every language.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsCallsTests
 {
     private static readonly Language[] Languages = Enum.GetValues<Language>();

@@ -6,6 +6,7 @@ using Wsr.Tests;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>The exam on the way every question takes in the app, with brains of our own: a good one, a bad one and none at all.</summary>
+[Collection(FactsCollection.Name)]
 public sealed class FactsExamRunTests
 {
     private static readonly Language[] Languages = Enum.GetValues<Language>();
