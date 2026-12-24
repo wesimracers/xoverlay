@@ -13,6 +13,25 @@ public sealed class OwnRule
     public bool HoldsAt(string track) => Track.Length == 0 || Track == track;
 }
 
+/// <summary>What is heard before a corner.</summary>
+public enum CueSound : byte { Off, Brake, BrakeAndThrottle }
+
+/// <summary>Where the sound asks him to brake: a little later each time he manages it, or at once where the target brakes.</summary>
+public enum CuePace : byte { StepByStep, LikeTheTarget }
+
+/// <summary>Driving against another lap.</summary>
+public sealed class TargetSettings
+{
+    /// <summary>Empty = the fastest lap file that fits, otherwise his own best lap. "off" = none. Anything else: <see cref="Race.TargetChoice.Id"/>.</summary>
+    public string Lap = "";
+    public CueSound Sound = CueSound.Off;
+    public CuePace Pace = CuePace.StepByStep;
+    /// <summary>Only in the corners that cost him most, so that he works on something and is not led by the hand. Off = everywhere.</summary>
+    public bool OnlyTheWorst = true;
+    /// <summary>He has read the rules of whoever sold the lap: what is found with it may go to an AI.</summary>
+    public bool BoughtAllowed;
+}
+
 /// <summary>The driver's own choices for the calculations. The race state gets a fresh copy after every change.</summary>
 public sealed class RaceSettings
 {
@@ -28,6 +47,7 @@ public sealed class RaceSettings
     public float ClosingRate = 0.8f, ClosingGap = 5, ClosingTime = 2;
     /// <summary>Read rain forecast and pit-stop times from the page LMU serves on this PC, at most twice per session, only in the garage.</summary>
     public bool LmuLocalPage;
+    public TargetSettings Target = new();
     /// <summary>At most four.</summary>
     public List<OwnRule> OwnRules = [];
     /// <summary>Shift points the driver set, by car path.</summary>
