@@ -74,9 +74,10 @@ public sealed class PhrasesTests
     public void There_is_a_long_form_when_there_is_room_and_a_short_one_when_not()
     {
         var sheet = SampleFacts.For("fuel.short", 0, Metric)[0];
-        var phrases = new Phrases(Language.Brazil, Character.CalmPro, new SpeakingTime(Language.Brazil));
-        Assert.Equal("Faltam onze voltas e meia de combustível.", phrases.Say("fuel.short", sheet, room: 3)!.Text);
-        Assert.Equal("Faltam onze voltas e meia de combustível. Tira o pé um pouco antes nas freadas fortes.", phrases.Say("fuel.short", sheet, room: 8)!.Text);
+        Assert.Equal("Faltam onze voltas e meia de combustível.", Say(3));
+        Assert.Equal("Faltam onze voltas e meia de combustível. Tira o pé um pouco antes nas freadas fortes.", Say(8));
+
+        string Say(float room) => new Phrases(Language.Brazil, Character.CalmPro, new SpeakingTime(Language.Brazil)).Say("fuel.short", sheet, room)!.Text;
     }
 
     [Fact]
@@ -88,14 +89,26 @@ public sealed class PhrasesTests
         Assert.All(lines, line => Assert.Equal(["behind.gap_s"], line.Facts.Select(fact => fact.Path)));
     }
 
-    [Fact]
-    public void What_comes_often_does_not_always_sound_the_same()
+    [Theory]
+    [InlineData("gap.ahead")]
+    [InlineData("gap.behind")]
+    [InlineData("traffic.faster")]
+    [InlineData("traffic.slower")]
+    [InlineData("flag.blue")]
+    [InlineData("lap.time")]
+    [InlineData("fuel.short")]
+    [InlineData("limits.count")]
+    [InlineData("praise.clean")]
+    [InlineData("all-good")]
+    public void What_comes_often_does_not_always_sound_the_same(string call)
     {
-        var sheet = SampleFacts.For("gap.ahead", 0, Metric)[0];
-        var phrases = new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English));
-        var said = Enumerable.Range(0, 4).Select(_ => phrases.Say("gap.ahead", sheet)!.Text).ToList();
-        Assert.NotEqual(said[0], said[1]);
-        Assert.Equal(said[0], said[2]);
+        var sheet = SampleFacts.For(call, 0, Metric)[0];
+        foreach (var language in Enum.GetValues<Language>())
+            foreach (var character in Enum.GetValues<Character>())
+            {
+                var phrases = new Phrases(language, character, new SpeakingTime(language));
+                Assert.NotEqual(phrases.Say(call, sheet)!.Text, phrases.Say(call, sheet)!.Text);
+            }
     }
 
     [Fact]

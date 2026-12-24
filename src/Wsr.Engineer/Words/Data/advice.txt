@@ -112,6 +112,10 @@ pt-PT tough {fight.place}, uma volta atrás. Deixa-o. | {fight.place} está uma 
 es    calm  {fight.place}, con vuelta perdida. No es tu carrera. | {fight.place} va con vuelta perdida. No es tu carrera, no hay nada que ganar.
 es    warm  {fight.place}, con vuelta perdida. No es tu carrera. | {fight.place} va con vuelta perdida. No es tu carrera, con calma.
 es    tough {fight.place}, con vuelta perdida. Déjalo. | {fight.place} va con vuelta perdida. No es tu carrera. Déjalo y sigue.
+en    any  Don't fight {fight.place}, he's a lap down.
+pt-BR any  Não briga com {fight.place}, está uma volta atrás.
+pt-PT any  Não lutes com {fight.place}, está uma volta atrás.
+es    any  No pelees con {fight.place}, va con vuelta perdida.
 ? fight.laps=up
 en    calm  He is lapping you. Let him go. | He is lapping you. Not your race, let him go on the straight.
 en    warm  He is lapping you. Give him room. | He is lapping you, not your race. Give him room on the straight.
@@ -125,6 +129,11 @@ pt-PT tough Está a dar-te uma volta. Que passe. | Está a dar-te uma volta. Nã
 es    calm  Te está doblando. Deja que pase. | Te está doblando. No es tu carrera, deja que pase en la recta.
 es    warm  Te está doblando. Dale espacio. | Te está doblando, no es tu carrera. Dale espacio en la recta.
 es    tough Te está doblando. Que pase. | Te está doblando. No es tu carrera. Que pase en la recta.
+en    any  He is a lap up on you. Not your fight.
+pt-BR any  Ele está uma volta na sua frente. Não é briga sua.
+pt-PT any  Ele vai uma volta à tua frente. Não é luta tua.
+es-ES any  Te lleva una vuelta. No es tu pelea.
+es-419 any  Te lleva una vuelta. No es tu pelea.
 
 [race.yours] 3 fight.place
 en    calm  This one is for {fight.place}. | This one is for {fight.place}. Your best place is {fight.where}.
@@ -139,6 +148,10 @@ pt-PT tough Esta vale {fight.place}. Luta. | Esta vale {fight.place}. Ataca {fig
 es    calm  Esta vale {fight.place}. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}.
 es    warm  Esta cuenta, vale {fight.place}. | Esta cuenta, vale {fight.place}. Aprovecha {fight.where}.
 es    tough Esta vale {fight.place}. Pelea. | Esta vale {fight.place}. Ataca {fight.where}.
+en    any  This fight is for {fight.place}.
+pt-BR any  Essa briga vale {fight.place}.
+pt-PT any  Esta luta vale {fight.place}.
+es    any  Esta pelea vale {fight.place}.
 
 [race.he-stops] 3
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
@@ -317,6 +330,10 @@ en    any  {road_behind.cars} behind, {road_behind.class}, {road_behind.gap_s}.
 pt    any  {road_behind.cars} atrás, {road_behind.class}, a {road_behind.gap_s}.
 es-ES any  {road_behind.cars} detrás, {road_behind.class}, a {road_behind.gap_s}.
 es-419 any  {road_behind.cars} atrás, {road_behind.class}, a {road_behind.gap_s}.
+en    any  Group behind, {road_behind.cars}, {road_behind.class}, {road_behind.gap_s}.
+pt    any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
+es-ES any  Grupo detrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
+es-419 any  Grupo atrás, {road_behind.cars}, {road_behind.class}, a {road_behind.gap_s}.
 
 [traffic.cheapest] 4 cheap.where
 en    any  Let faster cars go {cheap.where}. | Let faster cars go {cheap.where}. It costs nothing there.
