@@ -52,7 +52,7 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
     /// <summary>Where the last answer ended. Kept after every piece, so a break in the middle loses nothing.</summary>
     private string _page = "";
     private volatile int _looks;
-    private volatile TaskCompletionSource _hurry = new();
+    private volatile TaskCompletionSource _hurry = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _plain;
 
     /// <summary>An answer begins with the name: YouTube knows no replies.</summary>
@@ -128,8 +128,8 @@ internal sealed class YouTubeChat(IWeb web, Login? login, string key, string whe
         var searches = _place.Video.Length == 0 && where.Length > 0;
         var eager = _looks < EagerLooks;
         _looks++;
-        _hurry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await _hurry.Task.WaitAsync(TimeSpan.FromSeconds(searches ? eager ? 120 : 900 : eager ? 60 : 300), time, stop).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (_hurry.Task.IsCompleted) _hurry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         stop.ThrowIfCancellationRequested();
     }
 

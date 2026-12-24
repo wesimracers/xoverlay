@@ -180,8 +180,9 @@ public sealed class ChatYouTubeTests : IDisposable
         Assert.Equal(seldom, _web.Calls.Count);
         chat.LookNow();
         await _time.Until(() => _web.Calls.Count == seldom + 1, step: 0);
-        _time.Advance(61);
-        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 0);
+        var from = _time.Seconds;
+        await _time.Until(() => _web.Calls.Count == seldom + 2, step: 10);
+        Assert.InRange(_time.Seconds - from, 50, 100);
         await _stop.CancelAsync();
         await run;
     }
