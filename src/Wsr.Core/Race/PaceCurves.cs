@@ -39,8 +39,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         var distance = to - from;
         distance -= MathF.Floor(distance);
-        if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
-        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+        return Info.Driver(car) is { } driver && _references.TryGetValue(driver.CarPath, out var reference) && reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
     }
 
     /// <summary>

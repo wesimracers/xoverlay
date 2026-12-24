@@ -17,8 +17,16 @@ public interface IStreamPages
     /// <summary>The address for the phone with its secret code. Empty while the pit wall is off or cannot be reached.</summary>
     string PhoneAddress { get; }
 
-    /// <summary>Phones with the old one are shown the door.</summary>
+    /// <summary>The address for the phone on the door, with a code of its own. Empty while the sign is off or cannot be reached.</summary>
+    string DoorAddress { get; }
+
+    /// <summary>What it says there: "RACING. Free at about 21:48. Short break in 9 min." Empty = no phone shows it.</summary>
+    string DoorSays { get; }
+
+    /// <summary>Phones with the old one see nothing any more.</summary>
     void NewPhoneCode();
+
+    void NewDoorCode();
 
     /// <summary>Covers for ten seconds.</summary>
     void TestCover();
@@ -27,12 +35,12 @@ public interface IStreamPages
     void ShowExample();
 }
 
-/// <summary>Garage cover, overlays for viewers and the pit wall: what they show, and the addresses to use them.</summary>
+/// <summary>Garage cover, overlays for viewers, the pit wall and the sign on the door: what they show, and the addresses to use them.</summary>
 public sealed class StreamPage : Page
 {
     private static readonly string[] Colors = ["#0E1116", "#1D2A44", "#12382C", "#4A1424", "#3A414C", "#19E3C2", "#FFC53D", "#F2F4F7"];
+    private readonly Dictionary<string, QrCode> _codes = [];
     private string _opened = "";
-    private (string Address, QrCode? Code) _qr = ("", null);
 
     public override string Title => "Stream and phone";
     public override int Icon => Shapes.Phone;
@@ -42,13 +50,14 @@ public sealed class StreamPage : Page
     {
         var stream = app.Settings.Stream;
         var pages = app.Service<IStreamPages>();
-        ui.PageTitle("Stream and phone", "Pictures for your viewers in OBS, and a second screen for you. Everything comes from this PC, nothing goes to the internet.");
+        ui.PageTitle("Stream and phone", "Pictures for your viewers in OBS, a second screen for you and a sign for your door. Everything comes from this PC, nothing goes to the internet.");
         if (pages.Problem.Length > 0) ui.Notice(pages.Problem, UiTheme.Warn, Shapes.Warning);
         using (ui.Card("Garage cover")) DrawCover(ui, app, stream, pages);
         using (ui.Card("Overlays for viewers")) DrawViewers(ui, app, stream, pages);
         if (stream.GarageCover || stream.Page.On) DrawHelp(ui);
         using (ui.Card("Pit wall on a phone or tablet")) DrawPhone(ui, app, stream, pages);
-        if (stream.GarageCover || stream.Page.On || stream.Phone.On)
+        using (ui.Card("Sign on your door")) DrawDoor(ui, app, stream, pages);
+        if (stream.GarageCover || stream.Page.On || stream.Phone.On || stream.Door)
             using (ui.Card("Connection")) DrawPort(ui, app, stream);
     }
 
@@ -116,17 +125,24 @@ public sealed class StreamPage : Page
     {
         if (ui.Toggle("Pit wall", ref stream.Phone.On, "Several overlays on one page for a second screen in your home network. It can only look, never change anything.")) app.Save();
         if (!stream.Phone.On) return;
-        if (pages.PhoneAddress.Length > 0) DrawCode(ui, pages);
+        DrawCode(ui, pages.PhoneAddress, pages.NewPhoneCode);
         DrawOverlays(ui, app, stream.Phone, _ => true, null);
         Remark(ui, "Fewer overlays and fewer columns make the text larger.");
     }
 
-    /// <summary>The QR code with the steps beside it.</summary>
-    private void DrawCode(Ui ui, IStreamPages pages)
+    private void DrawDoor(Ui ui, IAppModel app, StreamSettings stream, IStreamPages pages)
     {
-        if (ui.Filter.Length > 0) return;
-        if (_qr.Address != pages.PhoneAddress) _qr = (pages.PhoneAddress, new QrCode(pages.PhoneAddress));
-        var code = _qr.Code!;
+        if (ui.Toggle("Door sign", ref stream.Door, "An old phone on your door tells everybody at home whether you are racing, and when you are free. No names, no race data.")) app.Save();
+        if (!stream.Door) return;
+        DrawCode(ui, pages.DoorAddress, pages.NewDoorCode);
+        ui.Value("Right now", "", help: pages.DoorSays.Length > 0 ? pages.DoorSays : "No phone shows it yet.");
+    }
+
+    /// <summary>The QR code with the steps beside it. Nothing while there is no address.</summary>
+    private void DrawCode(Ui ui, string address, Action makeNew)
+    {
+        if (ui.Filter.Length > 0 || address.Length == 0) return;
+        if (!_codes.TryGetValue(address, out var code)) _codes[address] = code = new QrCode(address);
         const int white = 4;
         var dot = ui.Px(5);
         var side = (code.Size + (2 * white)) * dot;
@@ -153,10 +169,10 @@ public sealed class StreamPage : Page
                 - Set the phone to leave its screen on as long as it can, and plug it in. After sleep the page goes on by itself.
                 - If Windows asks whether this app may use your network, allow it. If the phone still finds no page, mark your network as private in the Windows settings.
                 """);
-            Remark(ui, _qr.Address);
+            Remark(ui, address);
             if (ui.Button("Make a new code"))
             {
-                pages.NewPhoneCode();
+                makeNew();
                 ui.Toast("The old code no longer works. Scan the new one");
             }
         }

@@ -16,11 +16,11 @@ internal static class StreamSheet
         var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         var app = new App();
         var stream = app.Settings.Stream;
-        stream.GarageCover = stream.Page.On = stream.Phone.On = true;
+        stream.GarageCover = stream.Page.On = stream.Phone.On = stream.Door = true;
         var ui = new Ui(fonts, new UiSheet.Host(), scale);
         var shell = new Shell([new HomePage(), new StreamPage()]);
         shell.Open("Stream and phone");
-        int width = (int)(1180 * scale), height = (int)(2100 * scale);
+        int width = (int)(1180 * scale), height = (int)(2500 * scale);
         var list = new DisplayList();
         shell.Draw(ui, app, list, width, height, default);
         if (click.Split(',') is [var x, var y])
@@ -40,11 +40,14 @@ internal static class StreamSheet
         public string Problem => "";
         public bool? CoverNow => false;
         public string PhoneAddress => "http://192.168.178.20:8765/wall/k7qm2xh9pd";
+        public string DoorAddress => "http://192.168.178.20:8765/door/w3rt9kcvhb";
+        public string DoorSays => "RACING. Free at about 21:48. Short break in 9 min.";
         public void Save(bool sameStep = false) { }
         public void Undo() { }
         public void Do(AppCommand command) { }
         public T Service<T>() where T : class => (T)(object)this;
         public void NewPhoneCode() { }
+        public void NewDoorCode() { }
         public void TestCover() { }
         public void ShowExample() { }
     }
