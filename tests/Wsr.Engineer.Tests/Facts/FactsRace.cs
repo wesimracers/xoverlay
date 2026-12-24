@@ -11,8 +11,6 @@ namespace Wsr.Engineer.Tests.FactTests;
 internal sealed class FactsRace
 {
     public static readonly PictureRules Rules = new(new Units(true, true), Names: true, BoughtSetups: true);
-    private const double Often = 60, Long = 200;
-    private readonly Queue<(double At, FactSheet Sheet)> _pictures = new();
     private long _seen;
 
     public FactsRace(DemoScript script, IKnowledge? knowledge = null)
@@ -26,8 +24,6 @@ internal sealed class FactsRace
     public RaceState Race { get; }
     public Frame Frame { get; } = new();
     public RaceInfo Info { get; set; }
-    /// <summary>The picture of some laps ago, null in the first minutes.</summary>
-    public FactSheet? Earlier => _pictures.TryPeek(out var oldest) && Truth.Time - oldest.At > Long / 2 ? oldest.Sheet : null;
     /// <summary>What the game shows differently from the invented race.</summary>
     public Action<Frame>? Twist { get; set; }
 
@@ -39,8 +35,6 @@ internal sealed class FactsRace
             Twist?.Invoke(Frame);
             Race.Update(Frame, Info);
             while (Race.Events.TryNext(ref _seen, out var next)) news?.Invoke(next);
-            if (_pictures.Count == 0 || Truth.Time - _pictures.Last().At >= Often) _pictures.Enqueue((Truth.Time, Whole()));
-            while (_pictures.Count > 1 && Truth.Time - _pictures.Peek().At > Long) _pictures.Dequeue();
             each?.Invoke();
         });
         return this;

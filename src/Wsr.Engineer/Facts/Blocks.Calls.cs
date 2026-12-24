@@ -211,7 +211,6 @@ internal sealed partial class Blocks
     private void MeFor(string call)
     {
         Me();
-        if (call == "answer.position" && race.Strategy.NetPosition == race.Frame.PlayerCar.ClassPosition) Sheet.Drop("me.net_place");
         const int aSeries = 3;
         if (call == "praise.clean" && HasMe && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
         if (HasMe && call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= race.Laps[race.Me].Best + SameTime) Sheet.Drop("me.best_lap_time");

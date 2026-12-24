@@ -23,17 +23,14 @@ public sealed class CarPace
     public int CleanLaps { get; internal set; }
     /// <summary>Confirmed change of pace in seconds per lap against the level before; 0 when steady, and again after the next stop.</summary>
     public float Shift { get; internal set; }
-    /// <summary>A first guess as long as there is nothing better: the mean of one or two clean laps, the second lap of a race, or the pace on the other kind of tyre with what that usually makes.</summary>
+    /// <summary>The mean of one or two clean laps, or the second lap of a race, when there is nothing better: a first guess.</summary>
     internal float Early = float.NaN;
-    /// <summary>The kind of tyre these numbers are for.</summary>
-    internal TyreKind Tyre;
 
     internal void Clear()
     {
         Now = Forecast = Typical = Potential = Noise = Slope = Early = float.NaN;
         CleanLaps = 0;
         Shift = 0;
-        Tyre = TyreKind.Unknown;
     }
 }
 
@@ -56,8 +53,6 @@ public sealed class PaceBook : RaceModule
     private const float SlowestCounted = 1.02f;
     /// <summary>Shares of a lap: normal spread before the class has shown its own, the smallest that is believed, and how much a stint usually changes per lap.</summary>
     private const float UsualNoise = 0.006f, LeastNoise = 0.003f, UsualSlope = 0.0004f;
-    /// <summary>Share of a lap that a car gains when it takes off its wet tyres in time: 10 to 11% in a recorded race, in all classes.</summary>
-    internal const float DryGain = 0.1f;
     private readonly CarPace[] _cars = new CarPace[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
     private readonly Dictionary<int, float> _learned = [];
@@ -155,31 +150,30 @@ public sealed class PaceBook : RaceModule
     {
         Span<float> times = stackalloc float[Newest], free = stackalloc float[Newest], stint = stackalloc float[Newest], age = stackalloc float[Newest];
         var (count, freeCount, stintCount) = (0, 0, 0);
-        var pace = _cars[car];
-        var (shift, guess, tyre) = (pace.Shift, pace.Early, TyreMark.KindOf(laps[^1].Tyre));
-        // The change shows in the first lap on the new tyres, long before one of them counts.
-        if (tyre != pace.Tyre && pace is { Forecast: > 0, Tyre: not TyreKind.Unknown }) guess = pace.Forecast * (tyre == TyreKind.Wet ? 1 + DryGain : 1 - DryGain);
+        var second = float.NaN;
         var newest = default(LapRecord);
         for (var i = laps.Length - 1; i >= 0 && count < Newest; i--)
         {
             ref readonly var lap = ref laps[i];
-            if (lap.Number < _watches[car].From || TyreMark.KindOf(lap.Tyre) != tyre) break;
+            if (lap.Number < _watches[car].From) break;
             if (!Counts(lap))
             {
-                // The second lap of a race.
-                if (lap.CountsForPace) guess = lap.Time;
+                if (lap.CountsForPace) second = lap.Time;
                 continue;
             }
             if (count == 0) newest = lap;
+            else if (TyreMark.KindOf(lap.Tyre) != TyreMark.KindOf(newest.Tyre)) break;
             times[count++] = lap.Time;
             if ((lap.Marks & LapMarks.Traffic) == 0) free[freeCount++] = lap.Time;
             if (lap.StintLap > 0 && lap.Number - lap.StintLap == newest.Number - newest.StintLap) (stint[stintCount], age[stintCount++]) = (lap.Time, lap.StintLap);
         }
+        var pace = _cars[car];
+        var shift = pace.Shift;
         pace.Clear();
-        (pace.CleanLaps, pace.Shift, pace.Tyre) = (count, shift, tyre);
+        (pace.CleanLaps, pace.Shift) = (count, shift);
         if (count < Enough)
         {
-            pace.Early = count == 0 ? guess : Mean(times[..count], 0, float.PositiveInfinity);
+            pace.Early = count == 0 ? second : Mean(times[..count], 0, float.PositiveInfinity);
             return;
         }
         Span<float> sorted = stackalloc float[Newest];
