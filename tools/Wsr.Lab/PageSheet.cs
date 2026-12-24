@@ -55,7 +55,7 @@ internal static class PageSheet
 
     private static readonly UpdateState Found = new(UpdateStep.Found, "Version 1.4.0 is out.", new UpdateNews(new Version(1, 4, 0), default, default, new Version(10, 0), "", 1, "", ["New: the traffic clock names the corner where a faster car reaches you.", "Fixed: fuel after a stop under yellow.", "Fixed: the overlays came back on the wrong monitor when the PC had slept."]));
 
-    private static readonly CheckUp Trouble = new([Checks.Drive("D:", 412L << 20)!, new(true, "A monitor is not connected", "Standings, Fuel and Weather belong to it and show up on the game's monitor instead. Switch it on, or move them.", "Overlays"), new(false, "Version 1.4.0 is out", "It can wait until after the race.", UpdatesPage.Name)]);
+    private static readonly CheckUp Trouble = new([Checks.Drive("D:", 412L << 20)!, new(true, "A monitor is not connected", "Standings, Fuel and Weather belong to it and show up on the game's monitor instead. Switch it on, or move them.", "Overlays"), .. Checks.OtherPrograms(["RacelabApps"], engineerTalks: false).OfType<Finding>()]);
 
     private static readonly string Report = new ProblemReport
     {
@@ -114,6 +114,7 @@ internal static class PageSheet
             new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app => app.OtherUsers = [new("1", "Maria"), new("2", "Tom")])),
+        ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),
         ("help-fetching", at => Help(at, desk => (desk.Update, desk.Home) = (Found with { Step = UpdateStep.Fetching, Text = "Fetching 1.4.0.", Share = 0.42f }, ProgramHome.Loose))),
