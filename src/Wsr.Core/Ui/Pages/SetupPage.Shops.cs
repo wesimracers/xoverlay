@@ -99,8 +99,7 @@ public sealed partial class SetupPage
     {
         const int fewFiles = 3, few = 4;
         var (these, them) = question.Files.Count == 1 ? ("is this file", "it") : ("are these files", "them");
-        var knowsCar = question.Cars.Count == 0;
-        var knowsTrack = question.Track.Length > 0;
+        var (knowsCar, knowsTrack) = (question.Car.Length > 0, question.Track.Length > 0);
         using var card = ui.Card(question.Missing.Length > 0 ? "Waiting for the game" : knowsCar ? $"On which track {these} for the {question.Car}?" : knowsTrack ? $"For which car {these}, at {question.Track}?" : $"For which car and track {these}?", question.From.Length > 0 ? $"From {question.From}" : "");
         ui.Paragraph(string.Join('\n', question.Files.Take(fewFiles)) + (question.Files.Count > fewFiles ? $"\nand {question.Files.Count - fewFiles} more" : ""));
         ui.Space(6);
@@ -197,7 +196,7 @@ public sealed partial class SetupPage
 
     private void DrawAddOns(Ui ui, IAppModel app, ShopDesk shops, ShopView view)
     {
-        using (ui.Card("Add-ons", "Programs that fetch setups from a shop for you, once a week. Anybody can write one, an AI too. This app comes without any."))
+        using (ui.Card("Add-ons", "Programs that fetch setups from a shop for you once a week, with your own login there. Anybody can write one, an AI too. This app comes without any."))
         {
             if (ui.RowButton("Let an AI write one", "Copies a text for any AI. Write the name of your shop into its first line.", "Copy the text"))
             {
