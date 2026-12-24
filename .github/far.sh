@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -20; ls *.sln*; dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --nologo -v q 2>&1 | grep -E "Failed |Passed!|Failed!" | sort | uniq -c | sort -rn | head -40
+dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head; for i in 1 2 3; do DOTNET_TC_QuickJit=0 dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "^  Failed |Error Message|Total tests|Passed:|Failed:|^Expected|^Actual|bytes|^   Assert|Total time" -A2 | cut -c1-300 | head -60; echo "====== good code from the start"; done; dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -E "^  Failed |Total time|Passed:"

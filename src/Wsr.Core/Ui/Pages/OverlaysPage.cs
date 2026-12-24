@@ -154,11 +154,9 @@ public sealed class OverlaysPage : Page
         List<(string, string)> names = [("", "Normal layout"), .. settings.Layouts.Select(known => (known.Name, known.Name))];
         if (ui.ChoiceAt(new Box(line.X, line.Y, line.Width - (layout is null ? 0 : ui.Px(40)), ui.Px(32)), "layout", ref name, names)) (_layout, _editsRule) = (name, _editsRule && name.Length > 0);
         if (layout is not null && ui.IconAt(new Box(line.Right - ui.Px(32), line.Y, ui.Px(32), ui.Px(32)), "When this layout comes by itself", Shapes.Gear, _editsRule ? UiTheme.Accent : null)) _editsRule = !_editsRule;
-        if (settings.FixedLayout.Length == 0) return;
+        if (!settings.Layouts.Exists(known => known.Name == settings.FixedLayout)) return;
         ui.Paragraph($"{settings.FixedLayout} was switched on by hand and stays.", UiTheme.Soft, ui.Small);
-        var link = ui.Take(ui.Px(32));
-        ui.LinkAt(link.X, link.Y, link.Height, "Let the app choose again", out var release);
-        if (!release) return;
+        if (!ui.Link("Let the app choose again")) return;
         settings.FixedLayout = "";
         app.Save();
     }
@@ -370,6 +368,7 @@ public sealed class OverlaysPage : Page
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
+                if (option.Id == spec.OtherSize.Option) (changed.Width, changed.Height) = (0, 0);
             }, ui.SameStep);
         }
         var percent = (int)MathF.Round(now.TextSize * 100);
@@ -378,7 +377,8 @@ public sealed class OverlaysPage : Page
         {
             var look = app.Settings.Look;
             var size = PixelsOn(app, now) * look.TextSize * now.TextSize / 15;
-            int startWidth = (int)(spec.FreeSize.Width * size), startHeight = (int)(spec.FreeSize.Height * size);
+            var start = spec.StartSize(now.Options);
+            int startWidth = (int)(start.Width * size), startHeight = (int)(start.Height * size);
             var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
             if (ui.Slider("Width", ref width, startWidth / 3, startWidth * 3, "px")) it.Change(changed => changed.Width = width, ui.SameStep);
             if (ui.Slider("Height", ref height, Math.Max(4, startHeight / 3), startHeight * 3, "px")) it.Change(changed => changed.Height = height, ui.SameStep);

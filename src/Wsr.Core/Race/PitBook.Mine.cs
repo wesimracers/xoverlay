@@ -1,0 +1,223 @@
+using System.Numerics;
+using Wsr.Core.Model;
+
+namespace Wsr.Core.Race;
+
+/// <summary>Where the driver is in his own stop.</summary>
+public enum StopStep : byte
+{
+    /// <summary>Not in the pit lane, or parked in it without a stop.</summary>
+    None,
+    /// <summary>On the way to the box.</summary>
+    In,
+    /// <summary>Stands, but not so that the crew can work: <see cref="PlayerSample.StallStatus"/> says how to correct it (iRacing).</summary>
+    Misplaced,
+    Work,
+    /// <summary>Only an optional repair is left, <see cref="OwnStop.WorkLeft"/> is its length: the driver may stay for it or go.</summary>
+    Optional,
+    /// <summary>There is nothing to wait for any more and the car still stands.</summary>
+    Go,
+    /// <summary>On the way out, up to the line where the lane ends.</summary>
+    Out,
+}
+
+/// <summary>The driver's own stop at this moment. NaN = not known, or not the time for it.</summary>
+/// <param name="ToBox">Metres to the box.</param>
+/// <param name="ToBrake">Seconds until he has to brake for it, below 0 when he should be on the brakes. A count of three ends at 0.</param>
+/// <param name="WorkLeft">Seconds until the crew is done, an estimate. Unknown where the game does not tell what was ordered.</param>
+/// <param name="ToExit">Metres to the end of the lane.</param>
+/// <param name="Enough">Go although the crew still fills: it is the last stop, the tank is good for the flag and the tyres are on.</param>
+public readonly record struct OwnStop(StopStep Step, float ToBox, float ToBrake, float WorkLeft, float ToExit, bool Enough)
+{
+    public static readonly OwnStop None = new(StopStep.None, float.NaN, float.NaN, float.NaN, float.NaN, false);
+}
+
+/// <summary>What a stop has cost more than a clean one, in seconds.</summary>
+/// <param name="Approach">On the way to the box: braked too early or crept.</param>
+/// <param name="Wait">Stood after the work was done.</param>
+/// <param name="Exit">On the way out.</param>
+public readonly record struct StopLoss(float Approach, float Wait, float Exit)
+{
+    public static readonly StopLoss Unknown = new(float.NaN, float.NaN, float.NaN);
+
+    public float Total => Approach + Wait + Exit;
+}
+
+/// <summary>The driver's own stop, second by second.</summary>
+public sealed partial class PitBook
+{
+    /// <summary>m/s2: how hard he brakes for the box as long as he has not shown it, and what we believe of what he shows.</summary>
+    private const float UsualBraking = 6, SoftestBraking = 4, HardestBraking = 12;
+    /// <summary>Metres per second. Slower stands; faster is on the track, whatever the flag says.</summary>
+    private const float Stands = 0.5f, OnTheTrack = 45;
+    /// <summary>Metres: so far past the box he is on his way out. The way to the box is noted in steps of PointEvery.</summary>
+    private const float Past = 12, PointEvery = 10;
+    /// <summary>Seconds that slowing for the box and pulling away cost at best, measured in recorded races; the first half of it is the braking.</summary>
+    private const float StopCosts = 2, BrakingCosts = 1;
+    /// <summary>
+    /// The way to the box as it was at the last stop: share of the lap still to go and the metres it really took. A pit lane is up
+    /// to a fifth shorter than the track beside it. The second list is the way he drives now, with the place and the metres driven.
+    /// </summary>
+    private readonly (float Share, float Metres)[] _way = new (float, float)[128];
+    private readonly (float Place, float Metres)[] _drive = new (float, float)[128];
+    private int _wayPoints, _drivePoints;
+    private float _box, _braking, _toBox, _metres, _metresIn, _cruise, _brakedAt, _tankBefore;
+    private double _frameAt, _laneFrom, _tyresFrom, _lastPairFrom;
+    private bool _drove, _worked, _spoiled;
+    private DriverEntry? _driver;
+
+    public OwnStop Mine { get; private set; } = OwnStop.None;
+
+    /// <summary>The driver's latest stop against the best quarter of his class today. Unknown after one with a repair, a penalty or a change of drivers.</summary>
+    public StopLoss Lost { get; private set; } = StopLoss.Unknown;
+
+    private void ForgetMine()
+    {
+        (Mine, Lost) = (OwnStop.None, StopLoss.Unknown);
+        (_box, _braking, _wayPoints) = (float.NaN, UsualBraking, 0);
+        _frameAt = _laneFrom = double.NaN;
+    }
+
+    private void FollowMine(int me, PlayerSample player)
+    {
+        ref readonly var sample = ref Frame.Cars[me];
+        var elapsed = Frame.SessionTime - _frameAt;
+        var moved = elapsed is > 0 and < 0.5 ? player.Speed * (float)elapsed : 0;
+        _frameAt = Frame.SessionTime;
+        if (!_watches[me].Open) _laneFrom = double.NaN;
+        if (!player.Driving || !sample.InWorld || !_cars[me].InLane || !(player.Speed < OnTheTrack))
+        {
+            Mine = OwnStop.None;
+            return;
+        }
+        if (double.IsNaN(_laneFrom)) TurnIn(me, player.Speed);
+        _metres += moved;
+        // A driver who comes in a little too fast is not at the speed of the lane yet.
+        if (Frame.SessionTime - _laneFrom > 1) _cruise = Math.Max(_cruise, player.Speed);
+        if (player.Speed > _cruise - 1) _brakedAt = _metres;
+        if (CrewAtWork && !_worked) Arrive(player, sample);
+        FindBox(sample, moved);
+        WatchWork(me, player, sample);
+        var step = StepNow(player);
+        Mine = OwnStop.None with
+        {
+            Step = step, Enough = step == StopStep.Go && CrewAtWork,
+            ToBox = step == StopStep.In ? Math.Max(0, _toBox) : float.NaN,
+            ToBrake = step == StopStep.In && player.Speed > 3 ? (_toBox / player.Speed) - (player.Speed / (2 * _braking)) : float.NaN,
+            WorkLeft = step switch { StopStep.Work => WorkLeft(player), StopStep.Optional => player.OptionalRepairSeconds, _ => float.NaN },
+            ToExit = step == StopStep.Out && Race.Track.PitExit - sample.LapFraction is var share ? (share - MathF.Floor(share)) * Race.Track.Length : float.NaN,
+        };
+    }
+
+    private void TurnIn(int me, float speed)
+    {
+        (_laneFrom, _drove, _driver) = (Frame.SessionTime, speed > 3, Info.Driver(me));
+        (_metres, _cruise, _brakedAt, _drivePoints) = (0, 0, 0, 0);
+        _toBox = _metresIn = _tankBefore = float.NaN;
+        _tyresFrom = _lastPairFrom = double.NaN;
+        _worked = _spoiled = false;
+    }
+
+    /// <summary>The crew begins: here is the box, and this was the way to it.</summary>
+    private void Arrive(PlayerSample player, in CarSample sample)
+    {
+        (_worked, _metresIn, _tankBefore) = (true, _metres, player.FuelLitres);
+        if (!_drove) return;
+        if (_cruise * _cruise / (2 * (_metres - _brakedAt)) is var braking && float.IsFinite(braking)) _braking = Math.Clamp(braking, SoftestBraking, HardestBraking);
+        if (sample.HeldAtLine) return;
+        (_box, _wayPoints) = (sample.LapFraction, 0);
+        foreach (var (place, metres) in _drive.AsSpan(0, _drivePoints))
+            if (ToGo(place, _box) is > 0 and var share) _way[_wayPoints++] = (share, _metres - metres);
+    }
+
+    /// <summary>
+    /// How far it still is. LMU stops the place of a car at the line until it has counted the lap, and many boxes are behind the
+    /// line: until then the metres driven are taken off.
+    /// </summary>
+    private void FindBox(in CarSample sample, float moved)
+    {
+        if (sample.HeldAtLine)
+        {
+            _toBox -= moved;
+            return;
+        }
+        if (!_worked && _drivePoints < _drive.Length && _metres >= _drivePoints * PointEvery) _drive[_drivePoints++] = (sample.LapFraction, _metres);
+        var share = ToGo(sample.LapFraction, float.IsNaN(_box) ? Info.Track.PitStallFraction : _box);
+        _toBox = share * Race.Track.Length;
+        // Between two points of the last stop, or on from the first one in the same proportion.
+        for (var i = 0; i < _wayPoints; i++)
+        {
+            var (from, to) = (_way[i], i + 1 < _wayPoints ? _way[i + 1] : default);
+            if (share <= to.Share) continue;
+            if (share > 0) _toBox = to.Metres + ((from.Metres - to.Metres) * (share - to.Share) / (from.Share - to.Share));
+            return;
+        }
+    }
+
+    /// <summary>The share of the lap from one place to another, below 0 when it lies behind.</summary>
+    private static float ToGo(float from, float to) => to - from - MathF.Round(to - from);
+
+    private void WatchWork(int me, PlayerSample player, in CarSample sample)
+    {
+        // Who repairs, serves a penalty or hands the car over has a good reason to stand.
+        _spoiled |= player.RepairSeconds > 0 || player.OptionalRepairSeconds > 0 || (sample.Flags & CarFlags.Black) != 0 || (Info.Driver(me) is { } driver && _driver is not null && driver.Name != _driver.Name);
+        var begun = BitOperations.PopCount((uint)_changed);
+        if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
+        if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
+    }
+
+    private StopStep StepNow(PlayerSample player)
+    {
+        var stands = player.Speed < Stands;
+        if (CrewAtWork) return HasEnough(player) ? StopStep.Go : StopStep.Work;
+        if (stands && player.StallStatus is >= PitStallStatus.TooFarLeft and <= PitStallStatus.BadAngle) return StopStep.Misplaced;
+        // Who was towed to his box, or starts the race from it, is sent away only when the crew has done something.
+        if (stands && (_worked ? _drove || Race.Session.Racing : _drove && player.StallStatus == PitStallStatus.Complete)) return player.OptionalRepairSeconds > 0 ? StopStep.Optional : StopStep.Go;
+        if (_worked || !_drove || _toBox < -Past) return stands ? StopStep.None : StopStep.Out;
+        return StopStep.In;
+    }
+
+    /// <summary>The last stop, enough in the tank for the longest race that is still likely, and the tyres have been on for a second.</summary>
+    private bool HasEnough(PlayerSample player) =>
+        Race.Session.IsRace && (Frame.Known & KnownFacts.PitRequest) != 0 && player.FuelLitres > _tankBefore + 1 && !(player.RepairSeconds > 0) && Race.Fuel.ToAdd == 0
+            && (!Race.Energy.Available || Race.Energy.ToAdd == 0) && (player.PitRequest & PitService.AllTyres) == 0 && !(Frame.SessionTime - _lastPairFrom < PairSeconds + 1);
+
+    /// <summary>iRacing: what was ordered, less what is done. Its rules for the series say whether fuel and tyres go together.</summary>
+    private float WorkLeft(PlayerSample player)
+    {
+        var repair = float.MaxNumber(0, player.RepairSeconds);
+        if ((Frame.Known & KnownFacts.PitRequest) == 0) return repair > 0 ? repair : float.NaN;
+        var fuel = 0f;
+        if ((player.PitRequest & PitService.Fuel) != 0)
+        {
+            var tank = Info.PlayerCar.TankLitres;
+            var full = float.MinNumber(tank, _tankBefore + player.PitFuelRequest);
+            fuel = Math.Max(0, full - player.FuelLitres) / (tank / TankSeconds);
+        }
+        var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
+        var tyres = (wheels + 1) / 2 * PairSeconds;
+        if (!double.IsNaN(_tyresFrom)) tyres = Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
+        var together = Info.Rules.SeriesTag is "IMSA" or "NEC" or "DTM";
+        return repair + (together ? Math.Max(fuel, tyres) : fuel + tyres);
+    }
+
+    /// <summary>Seconds iRacing takes to fill an empty tank in the classes of endurance races, whatever its size.</summary>
+    private const float TankSeconds = 40;
+
+    /// <summary>Seconds for two tyres in iRacing.</summary>
+    private float PairSeconds => _driver?.CarPath is { } path && (path.Contains("gt4", StringComparison.OrdinalIgnoreCase) || path.Contains("tcr", StringComparison.OrdinalIgnoreCase)) ? 17.5f : 10;
+
+    /// <summary>
+    /// What this stop has cost more than a clean one. A clean one is what a quarter of the class has done today, or the way at the
+    /// speed limit and two seconds, whichever is quicker.
+    /// </summary>
+    private StopLoss LossOf(in PitStop stop)
+    {
+        var limit = Info.Track.PitSpeedLimit > 0 ? Info.Track.PitSpeedLimit : _cruise;
+        if (_spoiled || !_drove || float.IsNaN(stop.WaitSeconds) || !(limit > 0)) return StopLoss.Unknown;
+        var clean = float.MinNumber((_metres / limit) + StopCosts, BestDriven(Info.Driver(Race.Me)?.ClassId ?? -1).Value);
+        var driving = Math.Max(0, stop.LaneSeconds - stop.StandSeconds - clean);
+        var approach = Math.Clamp(stop.ApproachSeconds - (_metresIn / limit) - BrakingCosts, 0, driving);
+        return new StopLoss(approach, stop.WaitSeconds, driving - approach);
+    }
+}
