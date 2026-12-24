@@ -80,52 +80,56 @@ pt-PT any  Entendido. Os números dela ficam neste PC, por isso as listas aparec
 es    any  Recibido. Sus números se quedan en este PC, así que mira las listas en tu pantalla.
 
 # What he would do with the time, and what that can show. Said before the first lap.
-[setup.offer] 1
-? test.choice=both test.change test.changes=1
-en    any  Quick, for a direction, or properly, to prove it? | I'd start with this: {test.change}. In {test.time_min} we can try it quickly, for a direction, or properly, and prove gains of {test.smallest_s} or more. Which one?
-pt-BR any  Rapidinho, pra ter uma direção, ou com calma, pra provar? | Eu começaria assim: {test.change}. Em {test.time_min} dá pra testar rapidinho, pra ter uma direção, ou com calma, e provar ganhos de {test.smallest_s} ou mais. O que prefere?
-pt-PT any  Depressa, para ter uma direção, ou com calma, para provar? | Eu começava assim: {test.change}. Em {test.time_min} dá para testar depressa, para ter uma direção, ou com calma, e provar ganhos de {test.smallest_s} ou mais. O que preferes?
-es    any  ¿Rápido, para tener una dirección, o a fondo, para demostrarlo? | Yo empezaría así: {test.change}. En {test.time_min} podemos probarlo rápido, para tener una dirección, o a fondo, y demostrar ganancias de {test.smallest_s} o más. ¿Qué prefieres?
-? test.choice=both test.change test.changes
-en    any  Quick tests for a direction, or this one properly? | I'd start with this: {test.change}. In {test.time_min} we can try {test.changes} quickly, for a direction, or {test.sure_changes} properly, and prove gains of {test.smallest_s} or more. Which way?
-pt-BR any  Testes rápidos, pra ter uma direção, ou só essa com calma? | Eu começaria assim: {test.change}. Em {test.time_min} dá pra testar {test.changes} rapidinho, pra ter uma direção, ou {test.sure_changes} com calma, e provar ganhos de {test.smallest_s} ou mais. O que prefere?
-pt-PT any  Testes rápidos, para ter uma direção, ou só esta com calma? | Eu começava assim: {test.change}. Em {test.time_min} dá para testar {test.changes} depressa, para ter uma direção, ou {test.sure_changes} com calma, e provar ganhos de {test.smallest_s} ou mais. O que preferes?
-es    any  ¿Pruebas rápidas, para tener una dirección, o solo este a fondo? | Yo empezaría así: {test.change}. En {test.time_min} podemos probar {test.changes} rápido, para tener una dirección, o {test.sure_changes} a fondo, y demostrar ganancias de {test.smallest_s} o más. ¿Qué prefieres?
-? test.choice=both
-en    any  Quick tests for a direction, or a single one properly? | What I would try is on your screen. In {test.time_min} we can do quick tests, for a direction, or a single one properly, and prove gains of {test.smallest_s} or more. Which way?
-pt-BR any  Testes rápidos, pra ter uma direção, ou um só com calma? | O que eu testaria está na sua tela. Em {test.time_min} dá pra fazer testes rápidos, pra ter uma direção, ou um só com calma, e provar ganhos de {test.smallest_s} ou mais. O que prefere?
-pt-PT any  Testes rápidos, para ter uma direção, ou um só com calma? | O que eu testava está no teu ecrã. Em {test.time_min} dá para fazer testes rápidos, para ter uma direção, ou um só com calma, e provar ganhos de {test.smallest_s} ou mais. O que preferes?
-es    any  ¿Pruebas rápidas, para tener una dirección, o una sola a fondo? | Lo que yo probaría está en tu pantalla. En {test.time_min} podemos hacer pruebas rápidas, para tener una dirección, o una sola a fondo, y demostrar ganancias de {test.smallest_s} o más. ¿Qué prefieres?
-? test.change test.changes=1
-en    any  I'd try this: {test.change}. Shall we? | I'd try this: {test.change}. {test.time_min} shows a direction, no more than that. Shall we?
-pt-BR any  Eu testaria isso: {test.change}. Vamos? | Eu testaria isso: {test.change}. {test.time_min} mostram uma direção, ainda não provam nada. Vamos?
-pt-PT any  Eu testava isto: {test.change}. Vamos? | Eu testava isto: {test.change}. {test.time_min} mostram uma direção, ainda não provam nada. Vamos?
-es    any  Yo probaría esto: {test.change}. ¿Vamos? | Yo probaría esto: {test.change}. {test.time_min} muestran una dirección, todavía no demuestran nada. ¿Vamos?
-? test.change test.changes
-en    any  I'd start with this: {test.change}. Shall we? | I'd start with this: {test.change}. In {test.time_min} we can try {test.changes}. That shows a direction, no more than that. Shall we?
-pt-BR any  Eu começaria assim: {test.change}. Vamos? | Eu começaria assim: {test.change}. Em {test.time_min} dá pra testar {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
-pt-PT any  Eu começava assim: {test.change}. Vamos? | Eu começava assim: {test.change}. Em {test.time_min} dá para testar {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
-es    any  Yo empezaría así: {test.change}. ¿Vamos? | Yo empezaría así: {test.change}. En {test.time_min} podemos probar {test.changes}. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
+[setup.first] 1
+? test.setups=yes
+en    any  Your setups are on your screen.
+pt-BR any  Os seus acertos estão na sua tela.
+pt-PT any  As tuas afinações estão no teu ecrã.
+es-ES any  Tus reglajes están en tu pantalla.
+es-419 any  Tus puestas a punto están en tu pantalla.
+? test.change
+en    any  I'd start with this: {test.change}. | I'd start with this: {test.change}. What else I'd try is on your screen.
+pt-BR any  Eu começaria assim: {test.change}. | Eu começaria assim: {test.change}. O resto que eu testaria está na sua tela.
+pt-PT any  Eu começava assim: {test.change}. | Eu começava assim: {test.change}. O resto que eu testava está no teu ecrã.
+es    any  Yo empezaría así: {test.change}. | Yo empezaría así: {test.change}. Lo demás que yo probaría está en tu pantalla.
 ?
-en    any  What I would try is on your screen. Shall we? | What I would try is on your screen. {test.time_min} shows a direction, no more than that. Shall we?
-pt-BR any  O que eu testaria está na sua tela. Vamos? | O que eu testaria está na sua tela. {test.time_min} mostram uma direção, ainda não provam nada. Vamos?
-pt-PT any  O que eu testava está no teu ecrã. Vamos? | O que eu testava está no teu ecrã. {test.time_min} mostram uma direção, ainda não provam nada. Vamos?
-es    any  Lo que yo probaría está en tu pantalla. ¿Vamos? | Lo que yo probaría está en tu pantalla. {test.time_min} muestran una dirección, todavía no demuestran nada. ¿Vamos?
+en    any  What I would try is on your screen.
+pt-BR any  O que eu testaria está na sua tela.
+pt-PT any  O que eu testava está no teu ecrã.
+es    any  Lo que yo probaría está en tu pantalla.
 
-# His own setups against the one on the car.
-[setup.compare] 1
+# What the time he has can show, said before the first lap.
+[setup.offer] 1
+? test.choice=both test.changes=1
+en    any  Quick, for a direction, or properly, to prove it? | Quickly, for a direction, or properly, to prove {test.smallest_s} or more?
+pt-BR any  Rapidinho, pra ter uma direção, ou com calma, pra provar? | Rapidinho, pra ter uma direção, ou com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Depressa, para ter uma direção, ou com calma, para provar? | Depressa, para ter uma direção, ou com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Rápido, para tener una dirección, o a fondo, para demostrarlo? | ¿Rápido, para tener una dirección, o a fondo, para demostrar {test.smallest_s} o más?
+? test.choice=both test.changes test.sure_changes
+en    any  Quick tests for a direction, or one properly? | {test.changes} quickly, for a direction, or {test.sure_changes} properly, to prove {test.smallest_s} or more?
+pt-BR any  Testes rápidos, pra ter uma direção, ou um só com calma? | {test.changes} rapidinho, pra ter uma direção, ou {test.sure_changes} com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Testes rápidos, para ter uma direção, ou um só com calma? | {test.changes} depressa, para ter uma direção, ou {test.sure_changes} com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Pruebas rápidas, para tener una dirección, o una sola a fondo? | ¿{test.changes} rápido, para tener una dirección, o {test.sure_changes} a fondo, para demostrar {test.smallest_s} o más?
 ? test.choice=both
-en    any  Quick, for a direction, or a single one properly? | In {test.time_min} we can compare your setups quickly, for a direction, or a single one properly, to prove {test.smallest_s}. They are on your screen. Which way?
-pt-BR any  Rapidinho, pra ter uma direção, ou um só com calma? | Em {test.time_min} dá pra comparar os seus acertos rapidinho, pra ter uma direção, ou um só com calma, pra provar {test.smallest_s}. Eles estão na sua tela. O que prefere?
-pt-PT any  Depressa, para ter uma direção, ou uma só com calma? | Em {test.time_min} dá para comparar as tuas afinações depressa, para ter uma direção, ou uma só com calma, para provar {test.smallest_s}. Estão no teu ecrã. O que preferes?
-es-ES any  ¿Rápido, para tener una dirección, o uno solo a fondo? | En {test.time_min} podemos comparar tus reglajes rápido, para tener una dirección, o uno solo a fondo, para demostrar {test.smallest_s}. Están en tu pantalla. ¿Qué prefieres?
-es-419 any  ¿Rápido, para tener una dirección, o una sola a fondo? | En {test.time_min} podemos comparar tus puestas a punto rápido, para tener una dirección, o una sola a fondo, para demostrar {test.smallest_s}. Están en tu pantalla. ¿Qué prefieres?
+en    any  Quick tests for a direction, or a single one properly? | Quick tests, for a direction, or a single one properly, to prove {test.smallest_s} or more?
+pt-BR any  Testes rápidos, pra ter uma direção, ou um só com calma? | Testes rápidos, pra ter uma direção, ou um só com calma, pra provar {test.smallest_s} ou mais?
+pt-PT any  Testes rápidos, para ter uma direção, ou um só com calma? | Testes rápidos, para ter uma direção, ou um só com calma, para provar {test.smallest_s} ou mais?
+es    any  ¿Pruebas rápidas, para tener una dirección, o una sola a fondo? | ¿Pruebas rápidas, para tener una dirección, o una sola a fondo, para demostrar {test.smallest_s} o más?
+? test.changes=1
+en    any  That shows a direction, no more. Shall we? | There's time to try it once. That shows a direction, no more than that. Shall we?
+pt-BR any  Isso mostra uma direção, ainda não prova nada. Vamos? | Dá tempo pra testar uma vez. Isso mostra uma direção, ainda não prova nada. Vamos?
+pt-PT any  Isso mostra uma direção, ainda não prova nada. Vamos? | Há tempo para testar uma vez. Isso mostra uma direção, ainda não prova nada. Vamos?
+es    any  Eso muestra una dirección, todavía no demuestra nada. ¿Vamos? | Hay tiempo para probarlo una vez. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
+? test.changes
+en    any  There's time for {test.changes}, for a direction. Shall we? | There's time for {test.changes}. That shows a direction, no more than that. Shall we?
+pt-BR any  Dá tempo pra {test.changes}, pra ter uma direção. Vamos? | Dá tempo pra {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
+pt-PT any  Há tempo para {test.changes}, para ter uma direção. Vamos? | Há tempo para {test.changes}. Isso mostra uma direção, ainda não prova nada. Vamos?
+es    any  Hay tiempo para {test.changes}, para tener una dirección. ¿Vamos? | Hay tiempo para {test.changes}. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
 ?
-en    any  The setups are on your screen. Shall we? | In {test.time_min} we get a direction for the setups on your screen. Shall we?
-pt-BR any  Os acertos estão na sua tela. Vamos? | Em {test.time_min} dá pra ter uma direção pros acertos que estão na sua tela. Vamos?
-pt-PT any  As afinações estão no teu ecrã. Vamos? | Em {test.time_min} dá para ter uma direção para as afinações que estão no teu ecrã. Vamos?
-es-ES any  Los reglajes están en tu pantalla. ¿Vamos? | En {test.time_min} tenemos una dirección para los reglajes que ves en tu pantalla. ¿Vamos?
-es-419 any  Las puestas a punto están en tu pantalla. ¿Vamos? | En {test.time_min} tenemos una dirección para las puestas a punto que ves en tu pantalla. ¿Vamos?
+en    any  There's time for quick tests, for a direction. Shall we? | There's time for quick tests. That shows a direction, no more than that. Shall we?
+pt-BR any  Dá tempo pra testes rápidos, pra ter uma direção. Vamos? | Dá tempo pra testes rápidos. Isso mostra uma direção, ainda não prova nada. Vamos?
+pt-PT any  Há tempo para testes rápidos, para ter uma direção. Vamos? | Há tempo para testes rápidos. Isso mostra uma direção, ainda não prova nada. Vamos?
+es    any  Hay tiempo para pruebas rápidas, para tener una dirección. ¿Vamos? | Hay tiempo para pruebas rápidas. Eso muestra una dirección, todavía no demuestra nada. ¿Vamos?
 
 [setup.no-other] 1
 en    any  I know no other setup of this car yet. | I know no other setup of this car yet. Load another, then I can compare them.

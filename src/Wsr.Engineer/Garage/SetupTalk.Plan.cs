@@ -143,12 +143,17 @@ internal sealed partial class SetupTalk
             Ask(race, Asks.Time, "setup.time-short", Sheet().Add("least", _lab.LeastMinutes * 60, FactKind.Minutes));
             return;
         }
-        var facts = Sheet().Add("time", _plan.Minutes * 60, FactKind.Minutes);
-        if (_plan.Sure is { } sure) facts.Word("choice", "both").Add("smallest", sure.Plan.SmallestGain, FactKind.Seconds, 1).Add("sure_changes", TurnsOf(sure).Count, FactKind.Count);
+        var (first, time) = (Sheet(), Sheet());
+        if (_plan.Sure is { } sure) time.Word("choice", "both").Add("smallest", sure.Plan.SmallestGain, FactKind.Seconds, 1).Add("sure_changes", TurnsOf(sure).Count, FactKind.Count);
         // A change on a restricted setup has no name here, it stands on the card only.
         var turns = TurnsOf(quick);
-        if (!_plan.Setups && turns is [{ Changes: [var first, ..] }, ..]) facts.Change("change", first).Add("changes", turns.Count, FactKind.Count);
-        Ask(race, Asks.Offer, _plan.Setups ? "setup.compare" : "setup.offer", facts);
+        if (_plan.Setups) first.Word("setups", "yes");
+        else if (turns is [{ Changes: [var change, ..] }, ..])
+        {
+            first.Change("change", change);
+            time.Add("changes", turns.Count, FactKind.Count);
+        }
+        Ask(race, Asks.Offer, ("setup.first", first), ("setup.offer", time));
         _ideas = ideas;
         _manual = _plan.Setups ? "" : string.Join(", ", _lab.ManualOrder.Take(3));
     }

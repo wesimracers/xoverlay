@@ -106,6 +106,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (drives && !double.IsNaN(_outSince))
         {
             (_outSince, _wentOutAt) = (double.NaN, race.Now);
+            // Every time he goes out with the wrong setup he has to hear it.
+            _told &= ~Told.Wrong;
             // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
             Close();
         }
@@ -159,10 +161,12 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         _next.Enqueue((call, facts, urgency, OnTrack));
     }
 
-    private void Ask(RaceState race, Asks what, string call, FactSheet? facts = null)
+    private void Ask(RaceState race, Asks what, string call, FactSheet? facts = null) => Ask(race, what, (call, facts ?? Sheet()));
+
+    private void Ask(RaceState race, Asks what, params ReadOnlySpan<(string Call, FactSheet Facts)> lines)
     {
         (_asks, _askedAt) = (what, race.Now);
-        Say((call, facts ?? Sheet()));
+        Say(lines);
     }
 
     private void Close()

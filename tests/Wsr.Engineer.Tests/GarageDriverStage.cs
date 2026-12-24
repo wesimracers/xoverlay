@@ -102,7 +102,7 @@ internal sealed class GarageDriver(GarageStage stage)
                 else Answer("I can't tell.", CommandKind.NextTestStep);
                 break;
             case "setup.origin": Answer(Origin, Origin.Contains("own", StringComparison.Ordinal) ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore); break;
-            case "setup.offer" or "setup.compare": Answer(Offer, Offer.StartsWith("Quick", StringComparison.Ordinal) ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore); break;
+            case "setup.offer": Answer(Offer, Offer.StartsWith("Quick", StringComparison.Ordinal) ? CommandKind.BetterThanBefore : CommandKind.WorseThanBefore); break;
             case "feel.data": Answer("Yes.", CommandKind.Confirm); break;
             case "test.first-run" or "test.ready": Drive(); break;
             case "test.change" or "test.back" or "test.load": Work(); break;

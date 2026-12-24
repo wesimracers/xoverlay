@@ -61,7 +61,7 @@ public sealed class GarageEveningTests
         var driver = new GarageDriver(stage) { ByButtons = !speaks, Minutes = 60, Wrong = 0 };
         driver.Evening(100);
         var calls = driver.Calls.ToList();
-        Assert.Equal(["setup.open", "setup.complaint", "test.when", "setup.origin", "setup.offer", "test.first-run"], calls.Take(6));
+        Assert.Equal(["setup.open", "setup.complaint", "test.when", "setup.origin", "setup.first", "setup.offer", "test.first-run"], calls.Take(7));
         Assert.Equal("test.done", calls[^1]);
         Assert.True(GarageStage.NumberOf(stage.Values[Wing]) < 7, driver.Talk);
         // First he feels, then he hears times.
@@ -76,7 +76,7 @@ public sealed class GarageEveningTests
         var driver = new GarageDriver(stage) { Minutes = 120, Offer = "One, properly." };
         driver.Evening(180);
         var offer = stage.Line.Heard.First(heard => heard.Call.Name == "setup.offer").Text;
-        Assert.Contains("two hours", offer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("properly, to prove", offer, StringComparison.Ordinal);
         Assert.Equal(0, stage.Laps.Count(lap => lap < 0));
         // A planted quarter of a second for every step is proven in two hours, and he says so in these words and no others.
         var result = stage.Line.Heard.Last(heard => heard.Call.Name == "test.result").Text;
