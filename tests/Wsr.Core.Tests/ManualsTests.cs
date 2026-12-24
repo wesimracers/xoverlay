@@ -135,6 +135,7 @@ public sealed class ManualsTests : IDisposable
         });
         await Look(shelf, InFerrari);
         Assert.Empty(shelf.All);
+        Assert.Equal(["manuals.json", "manuals.json.bak"], Directory.GetFiles(_folder).Select(Path.GetFileName).Order());
 
         // Back in the garage it begins again at once, without asking for the page a second time.
         _drives = false;

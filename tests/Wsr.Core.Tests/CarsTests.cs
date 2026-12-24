@@ -86,6 +86,10 @@ public sealed class CarsTests : IDisposable
     }
 
     [Fact]
+    public void An_anti_roll_bar_whose_numbers_jump_is_listed_from_soft_to_stiff() =>
+        Assert.Equal(("1 2 3 4 7 5 6", "1 2 3 4 5 7 6"), (string.Join(' ', Setting(Car("porsche9922cup"), "front-bar").Choices), string.Join(' ', Setting(Car("porsche9922cup"), "rear-bar").Choices)));
+
+    [Fact]
     public void A_differential_calms_a_GTP_car_on_the_throttle_and_stirs_up_a_GT3_car()
     {
         Assert.Equal(Direction.HigherIsLess, Setting(Car("bmwlmdh"), "diff-preload").MoreOversteer.Exit);

@@ -219,13 +219,22 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
 
     private async Task SaveAsync(WebAnswer answer, string path)
     {
-        using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-        var buffer = new byte[65536];
-        while (await answer.Body.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var count)
+        try
         {
-            if (!mayWork()) throw new OperationCanceledException();
-            if (file.Length + count > PdfLimits.LargestFile) throw new WebFault(WebFaultKind.TooLarge, "This is no manual, it is far too large.");
-            file.Write(buffer, 0, count);
+            using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+            var buffer = new byte[65536];
+            while (await answer.Body.ReadAsync(buffer).ConfigureAwait(false) is > 0 and var count)
+            {
+                if (!mayWork()) throw new OperationCanceledException();
+                if (file.Length + count > PdfLimits.LargestFile) throw new WebFault(WebFaultKind.TooLarge, "This is no manual, it is far too large.");
+                file.Write(buffer, 0, count);
+            }
+        }
+        catch
+        {
+            // Half a file helps nobody, least of all on a disk that is full.
+            File.Delete(path);
+            throw;
         }
     }
 
