@@ -18,8 +18,8 @@ internal enum Outcome : byte
 /// <summary>One question on its way through the brains.</summary>
 /// <param name="Say">Takes a sentence that has passed the check.</param>
 /// <param name="PassedOn">The brain that takes its time has it now.</param>
-/// <param name="Forecast">Takes what was noted and what stood there before. On the race thread.</param>
-internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say, Action PassedOn, Action<IReadOnlyList<RainPoint>, IReadOnlyList<RainPoint>> Forecast, CancellationToken Stop);
+/// <param name="Forecast">Learns that a forecast was noted, and what stood there before. On the race thread.</param>
+internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say, Action PassedOn, Action<RaceState, IReadOnlyList<RainPoint>> Forecast, CancellationToken Stop);
 
 /// <summary>
 /// Gets an answer from the brains and lets through only what the facts show. The quick one answers or passes the question on;
@@ -196,7 +196,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 if (Forms.ForecastFrom(call.ArgumentsJson, race.Frame.SessionTime, out why) is not { } forecast) return why;
                 var before = race.Weather.Forecast;
                 race.Weather.Take(forecast);
-                inquiry.Forecast(forecast, before);
+                inquiry.Forecast(race, before);
                 return "";
             case PassOn: return "Nobody else is there. Answer with what the data shows.";
             default: return "";

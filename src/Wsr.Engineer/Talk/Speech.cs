@@ -123,12 +123,12 @@ internal sealed class Speech(ISpeaker speaker, SpeakingTime time, Call? call = n
 
     public bool HasSaid => _said.Length > 0;
 
-    /// <summary>The sentences a live voice has not brought to their end.</summary>
+    /// <summary>The sentences the voice has not brought to their end.</summary>
     public IReadOnlyList<string> Unsaid()
     {
         var said = Split(_said.ToString()).Count(IsWhole);
-        // The words of the last one are there with its first sound: when little of it has come, it broke off.
-        if (said > 0 && _parts is [.., var last] && (_end - last.From).TotalSeconds < 0.6 * time.Seconds(last.Words)) said--;
+        // Most voices tell a whole sentence with its first sound: when little of it has come, it broke off. A live one tells word by word.
+        if (said > 0 && _parts is [.., var last] && last.Words.Trim().Contains(' ') && (_end - last.From).TotalSeconds < 0.6 * time.Seconds(last.Words)) said--;
         var ends = 0;
         return [.. Sentences.SkipWhile(sentence => (ends += Split(sentence).Count) <= said)];
     }

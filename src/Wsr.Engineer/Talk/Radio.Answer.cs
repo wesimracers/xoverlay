@@ -64,7 +64,7 @@ public sealed partial class Radio
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), (now, before) => Post(() => Go(() => ReadBackAsync(now, before))), patience.Token));
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token));
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
@@ -120,7 +120,10 @@ public sealed partial class Radio
         using var patience = new Patience(RaceAnswers, _clock, stop);
         try
         {
-            return await _race.AskAsync(race => Direct(heard, race), patience.Token);
+            var isTaken = await _race.AskAsync(race => Direct(heard, race), patience.Token);
+            // What was handed in there for this question is on its way to us, and goes first.
+            await Task.Yield();
+            return isTaken;
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
@@ -130,18 +133,15 @@ public sealed partial class Radio
 
     // ---- the forecast he read aloud ----
 
-    /// <summary>Says what was noted. One press of "no" takes it back.</summary>
-    private async Task ReadBackAsync(IReadOnlyList<RainPoint> now, IReadOnlyList<RainPoint> before)
+    /// <summary>Says what was noted. One press of "no" takes it back. On the race thread.</summary>
+    private void ReadBack(RaceState race, IReadOnlyList<RainPoint> before)
     {
         _noted = new Noted(before, Now + 15);
-        var facts = NoFacts.Block("weather");
-        var session = now.Count > 0 ? await _race.AskAsync(race => race.Frame.SessionTime, _gone.Token) : 0;
-        if (now.FirstOrDefault(point => point.Chance >= 0.2f) is { Chance: > 0 } rain)
-        {
-            facts.Add("rain_in", (float)Math.Max(60, rain.From - session), FactKind.Minutes).Add("rain_chance", rain.Chance, FactKind.Share);
-        }
-        else if (now.Count > 0) facts.Word("forecast", "dry");
-        await FixedAsync(_phrases.Say(now.Count > 0 ? "forecast.noted" : "radio.copy", facts)!);
+        var facts = new FactSheet(_setup.Rules.Units, sendNames: false).Block("weather");
+        if (race.Weather.Forecast.FirstOrDefault(point => point.Chance >= 0.2f) is { Chance: > 0 } rain)
+            facts.Add("rain_in", (float)Math.Max(60, rain.From - race.Frame.SessionTime), FactKind.Minutes).Add("rain_chance", rain.Chance, FactKind.Share);
+        else facts.Word("forecast", "dry");
+        Say(new Call(race.Weather.Forecast.Count > 0 ? "forecast.noted" : "radio.copy", facts));
     }
 
     /// <summary>"No" right after a forecast was read back. False when there is nothing of that kind. On the race thread.</summary>
