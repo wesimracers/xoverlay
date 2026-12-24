@@ -111,10 +111,13 @@ public sealed class TablesFuelTests
         context.Race.Frame.Clock += 3.1;
         picture.Again();
         Assert.Equal("TIGHT 0.9 LAPS TO SPARE", picture.Lines[^1]);
-        // Only the last call for a stop does not wait.
+        // Only the last call for a stop does not wait, and as soon as there is no car any more there is nothing to say.
         Fill(context.Race.Fuel, 0.4f, 10.5f);
         picture.Again();
         Assert.Equal("STOP THIS LAP", picture.Lines[^1]);
+        Fill(context.Race.Fuel, float.NaN, float.NaN);
+        picture.Again();
+        Assert.DoesNotContain("STOP", picture.Lines[^1], StringComparison.Ordinal);
     }
 
     [Fact]

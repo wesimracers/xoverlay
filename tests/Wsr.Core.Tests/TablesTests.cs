@@ -99,6 +99,24 @@ public sealed class TablesTests
     [InlineData(Sim.IRacing)]
     [InlineData(Sim.LeMansUltimate)]
     [InlineData(Sim.RFactor2)]
+    public void Whatever_columns_the_driver_takes_away_does_no_harm(Sim sim)
+    {
+        var race = TablesStage.Shared(sim).Race;
+        foreach (var overlay in TablesStage.Tables)
+            foreach (var kept in (string[])["", .. overlay.Spec.Columns.Select(column => column.Id)])
+                foreach (var context in (OverlayContext[])[new(race), new(race) { Garage = true }, new(new RaceState(NoKnowledge.Instance)) { Example = true }])
+                {
+                    var settings = AllColumns(overlay);
+                    foreach (var column in settings.Columns) column.On = column.Id == kept;
+                    var picture = TablesStage.Draw(overlay, context, settings);
+                    if (kept.Length > 0) Assert.All(picture.Texts, text => Assert.InRange(text.Box.Right, 0, picture.Width));
+                }
+    }
+
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
     public void Drawing_a_table_takes_no_memory(Sim sim)
     {
         foreach (var overlay in TablesStage.Tables)

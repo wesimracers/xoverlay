@@ -189,7 +189,8 @@ public sealed class FuelOverlay : Overlay
         var trust = plan.LapsKnown == 0 ? Trust.Estimated : Trust.Measured;
         var stopBy = LastLapForAStop(race, plan);
         var right = Choose(race, plan, stopBy);
-        _sentence.Take((byte)right, race.Now, right == Sentence.StopThisLap || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
+        // The last call does not wait, and nothing is said about a car that is gone.
+        _sentence.Take((byte)right, race.Now, right is Sentence.StopThisLap or Sentence.Nothing || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
         var unit = plan.Kind == ResourceKind.Energy ? " %" : style.Units.Metric ? " L" : " gal";
         var missing = TableParts.Join(other, Format.Number(number, Math.Max(0, InUnits(style, plan, -plan.Margin * plan.PerLap)), 1), unit);
         switch ((Sentence)_sentence.Value)
