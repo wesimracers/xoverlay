@@ -12,7 +12,7 @@ public readonly record struct SlipperyStretch(float From, float To, float Slower
 
 /// <summary>A place where many different drivers lose the car. It speaks about the place, never about who it was.</summary>
 /// <param name="Moments">Times a car left the track within 1% of the lap to either side.</param>
-/// <param name="Cars">Different cars among them; in another session everybody counts as somebody else.</param>
+/// <param name="Cars">Different cars among them. In another session everybody counts as somebody else, only the driver himself does not.</param>
 public readonly record struct TrapPlace(float Fraction, int Moments, int Cars, bool Wet);
 
 /// <summary>One car has just driven through one part of the lap.</summary>
@@ -80,8 +80,9 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     public double PassedAt(int car, int part) => _runners[car]?.EndedAt[part] ?? double.NaN;
 
     /// <summary>
-    /// The same part on the car's best clean dry lap of this session (measured). Without one, an estimate: the normal dry lap
-    /// of its class here, from this or an earlier session, else the game's reference lap of its model at this moment.
+    /// The same part on the car's best clean lap of this session on dry tyres and a dry track (measured). Without one, an
+    /// estimate: the normal dry lap of its class here, from this or an earlier session, else the game's reference lap of its
+    /// model at this moment.
     /// </summary>
     public Reading DryTime(int car, int part)
     {
@@ -104,9 +105,6 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
 
     /// <summary>What was finished in this frame, for modules that come later.</summary>
     internal ReadOnlySpan<PartPass> Finished => _finished.AsSpan(0, _finishedCount);
-
-    /// <summary>The part a car is in, since when (session time), and whether it is clean so far. Since is NaN when the car is not on its way or the beginning was not seen.</summary>
-    internal (int Part, double Since, bool Clean) PartOf(int car) => _runners[car] is { } runner ? (runner.Part, runner.Since, runner.Clean) : (-1, double.NaN, false);
 
     /// <summary>How much slower than usual everybody is in this part now: what they lose everywhere at this moment, and what is special here. 0 while nobody knows.</summary>
     internal float SlowerThanUsual(int part)
@@ -241,8 +239,8 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
     /// <summary>A local yellow means danger somewhere close, so a good distance ahead of the player nothing is said about grip.</summary>
     private void MarkYellow()
     {
-        var part = Race.Me < 0 ? -1 : PartOf(Race.Me).Part;
-        for (var ahead = 0; part >= 0 && ahead <= Parts / 5; ahead++) _hazard[(part + ahead) % Parts] = Frame.SessionTime;
+        if (Race.Me < 0 || _runners[Race.Me] is not { Part: >= 0 and var part }) return;
+        for (var ahead = 0; ahead <= Parts / 5; ahead++) _hazard[(part + ahead) % Parts] = Frame.SessionTime;
     }
 
     // ---- slippery ----
@@ -256,15 +254,15 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         for (var part = 0; part < Parts; part++)
         {
             var level = LevelOf(part, out var cars);
-            if (cars > 0) known[count++] = level;
             _level[part] = cars >= FewestCars || IsNoticed(part) ? level : float.NaN;
+            if (!float.IsNaN(_level[part])) known[count++] = level;
         }
         _middle = count >= Parts / 2 ? Middle(known[..count]) : float.NaN;
         _lately = LevelLately();
         for (var part = 0; part < Parts; part++)
         {
             if (!IsNoticed(part) || (!IsOver(part) && Frame.SessionTime - EchoOf(part, 0).At < Forgotten && !float.IsNaN(Elsewhere))) continue;
-            (_slipperySince[part], _countFrom[part]) = (double.NaN, EchoOf(part, 2).At);
+            (_slipperySince[part], _countFrom[part], _level[part]) = (double.NaN, EchoOf(part, 2).At, float.NaN);
         }
         for (var part = 0; part < Parts && Race.Session.IsRace; part++)
         {
@@ -276,9 +274,9 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         CollectStretches();
     }
 
-    /// <summary>Two neighbouring parts are slower than the rest of the lap, at least four cars show it, and it is not over already.</summary>
-    private bool IsNews(int part, int next) => _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy
-        && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars && !IsOver(part) && !IsOver(next);
+    /// <summary>Two neighbouring parts are slower than the rest of the lap, and at least four cars show it.</summary>
+    private bool IsNews(int part, int next) =>
+        _enoughCars && Slow(part) > SlowerBy && Slow(next) > SlowerBy && Count(SlowCars(part, SlowerBy) | SlowCars(next, SlowerBy)) >= FewestCars;
 
     private int CountOnTrack()
     {
