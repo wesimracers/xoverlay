@@ -13,9 +13,8 @@ public static class ClipCheck
     private const int WordsPerMistake = 8;
 
     /// <param name="heard">Never give the recogniser the line as a hint, or it hears what we expect.</param>
-    /// <param name="wording">False: other words for the same are fine, for a voice in conversation. Numbers, directions and "not" count all the same.</param>
     /// <returns>Null when the clip says what the line says, else what is wrong with it, for the log.</returns>
-    public static string? Compare(string line, string heard, Language language, bool wording = true)
+    public static string? Compare(string line, string heard, Language language)
     {
         var lexicon = Lexicon.For(language);
         var (tokens, heardTokens) = (Token.Split(line, lexicon), Token.Split(heard, lexicon));
@@ -34,7 +33,7 @@ public static class ClipCheck
             var (often, really) = (words.Count(one => one == word), heardWords.Count(one => one == word));
             if (often != really) return really < often ? $"\"{word}\" is missing." : $"\"{word}\" was not in the line.";
         }
-        var wrong = wording ? Distance(words, heardWords) : 0;
+        var wrong = Distance(words, heardWords);
         return wrong > (words.Count + WordsPerMistake - 1) / WordsPerMistake ? $"{wrong} of {words.Count} words are different." : null;
     }
 

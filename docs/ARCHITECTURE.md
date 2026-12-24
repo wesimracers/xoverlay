@@ -1,6 +1,6 @@
 # How wesimracers is built
 
-One small Windows program, about 5 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
+One small Windows program, about 15 MB, compiled to machine code. No .NET to install, no web engine, no graphics card use.
 This page is the contract between all parts. Read it before writing code.
 
 ## What matters, in this order
@@ -88,12 +88,18 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 ## The program file
 
 One exe. It installs itself for this Windows user when he wants that, or runs from anywhere; a file `portable.txt` beside it keeps everything together there.
-Once a day, never while a game runs, it asks GitHub for `update.json`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
-Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. A new private file must be added to the list in `Folders`.
+Once a day, never while a game runs, it asks GitHub for `update.txt`. That list counts only with our own signature, whose key is not on GitHub: a broken or taken-over server can at most mean "no update". Nothing installs itself. The new version is fetched beside the old one, checked, started once for a test, and then the two change names. If it fails twice in its first minute, the third start brings the old one back.
+Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, logs, what the app remembers about this PC); `Folders.Data` has settings, laps and races and may be shared by several Windows users. They are the same until somebody shares. Then everybody who uses the shared folder has a mark in it: the first one brings his data along, whoever leaves takes a copy home, the last one takes the folder with him. A new private file must be added to the list in `Folders`.
 
 ## Before a race
 
 `DoctorService` looks around while nothing is at stake and answers with one line: all is well, or the first thing that is not. A part that needs the driver says so in its own state (`Attention`), and the line repeats it. Everything else is a small function in `Doctor/Checks.cs`: plain facts in, one `Finding` or none out, silent when in doubt.
+The page "Before the race" shows that line large. Below it stands what the app still has to learn about the car on this track (`Knowledge/Readiness`): it asks only for laps that a module really learns from, or a line would never be ticked.
+
+## After a race
+
+`RaceMemory` writes an entry into `history/`, for a race as soon as the driver has seen his flag. It holds the bill (`Review/RaceBill`): the gap to another car at the last line both have crossed, taken apart into parts that add up to the tenth. It says where the time went, never why. What the engineer said (`RaceMemory.Calls`) and how smoothly the game ran (`RaceMemory.Smoothness`) are asked for at the same moment; whoever knows it puts a function there.
+A hitch of the game is noted together with what this app did in that second. A step of the race thread from 8 ms, a clean-up of our memory from 4 ms and files from 50 ms are told as our own fault.
 
 ## Overlays
 
