@@ -7,8 +7,7 @@ namespace Wsr.Core.Race;
 /// <param name="Number">0 where the circuit gives none.</param>
 /// <param name="Name">Empty when there is none, or none that is certain.</param>
 /// <param name="Easy">Flat out or easily missed: it may not be among the corners we found.</param>
-/// <param name="Order">Its place in the list of its circuit.</param>
-internal readonly record struct KnownTurn(int Number, bool Left, bool Easy, string Name, int Order = 0);
+internal readonly record struct KnownTurn(int Number, bool Left, bool Easy, string Name);
 
 /// <summary>
 /// Official turn numbers. A circuit counts bends that nobody notices, and one long corner as two or three turns, so our own
@@ -48,12 +47,9 @@ internal static class TrackTurns
         using var text = new StreamReader(stream);
         var known = new List<(string, string, KnownTurn[])>();
         while (text.ReadLine() is { } line)
-            if (!line.StartsWith('#') && line.Split('|') is [var ids, var names, var turns]) known.Add((ids, names, Counted([.. turns.Split(", ").Select((turn, i) => One(turn.Trim()) with { Order = i })])));
+            if (!line.StartsWith('#') && line.Split('|') is [var ids, var names, var turns]) known.Add((ids, names, [.. turns.Split(", ").Select(turn => One(turn.Trim()))]));
         return [.. known];
     }
-
-    /// <summary>Where the circuit numbers none of its turns, as Le Mans, they are counted in driving order. Where it only leaves some out, those stay without: a number of our own would shift all others.</summary>
-    private static KnownTurn[] Counted(KnownTurn[] turns) => turns.Any(turn => turn.Number > 0) ? turns : [.. turns.Select((turn, i) => turn with { Number = i + 1 })];
 
     /// <summary>For example "9L~ Fangio" or "-R Arnage".</summary>
     private static KnownTurn One(string text)
@@ -82,13 +78,8 @@ internal static class TrackTurns
                 if (i > 0) Try(1, 0, turns[i - 1].Easy ? 0.12f : 1);
                 if (j > 0) Try(0, 1, Math.Clamp((MathF.Abs(bends[j - 1].Degrees) - 8) / 45, 0.05f, 1.5f));
                 if (i == 0 || j == 0 || turns[i - 1].Left != bends[j - 1].Left) continue;
-                var joined = 0f;
                 for (var more = 0; more < MostInOne && i - more > 0 && turns[i - 1 - more].Left == bends[j - 1].Left; more++)
-                {
-                    // Two turns that everybody knows as two are seldom one bend. It is likelier that a kink was not seen, and the turn after it is the next bend.
-                    joined += turns[i - 1 - more].Easy ? 0.08f : 0.15f;
-                    Try(more + 1, 1, more > 0 ? joined - 0.08f : Alike(turns[i - 1], bends[j - 1]));
-                }
+                    Try(more + 1, 1, more > 0 ? 0.08f * more : Alike(turns[i - 1], bends[j - 1]));
                 for (var more = 1; more < MostInOne && j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left; more++)
                     if ((bends[j - 1].Tightest - bends[j - 1 - more].Tightest) * metres < FarthestParts) Try(1, more + 1, 0.1f * more);
 

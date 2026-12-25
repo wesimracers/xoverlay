@@ -19,7 +19,7 @@ public sealed class SetupLab : ITestBench
     /// <summary>Seconds. A lap is known a moment after the line, and he may have left the car by then. The beginning of a session is known this well.</summary>
     private const double UsualLap = 100, LapIsKnownAfter = 10, SameSession = 60;
     /// <summary>Laps after which a driver can say whether a change is better.</summary>
-    public const int LapsToFeel = 2;
+    private const int LapsToFeel = 2;
     private static readonly KnowledgeKey PlacesKey = new("setup-places", Sim.None);
     private readonly IKnowledge _knowledge;
     private readonly ICarLibrary _cars;

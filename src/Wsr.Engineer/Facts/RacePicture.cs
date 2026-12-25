@@ -23,8 +23,7 @@ public sealed record PictureRules(Units Units, bool Names, bool BoughtSetups, IS
 /// <param name="Order">The driver's order that is due.</param>
 /// <param name="Rule">The driver's own rule that is about to be broken.</param>
 /// <param name="Facts">What the race does not know: a setup test, a race that is over. Then the call rests on these alone.</param>
-/// <param name="Lap">The lap that has just ended, and the corner they work on.</param>
-public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null, LapTalk? Lap = null);
+public readonly record struct CallSubject(int Car = -1, Place Place = default, RaceEvent Event = default, Order? Order = null, OwnRule? Rule = null, FactSheet? Facts = null);
 
 /// <summary>Everything the engineer knows, as sheets of facts. Runs on the race thread, well under a millisecond, and only when somebody asks.</summary>
 public static class RacePicture

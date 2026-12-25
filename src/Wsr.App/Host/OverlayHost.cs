@@ -20,14 +20,11 @@ namespace Wsr.App.Host;
 internal sealed class OverlayHost : IDisposable
 {
     private const int ErrorsBeforeOff = 20;
-    private const double OutOfTheCar = 2, LookEvery = 2, LongestWait = 0.5;
+    private const double OutOfTheCar = 2, LookEvery = 2;
     /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
     /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
     private const int Smooth = 2;
-    /// <summary>Seconds between two pictures of an overlay that he pulls larger, and more sizes of letters than all overlays together need.</summary>
-    private const double PullEvery = 0.012;
-    private const int ManyFonts = 120;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
@@ -54,8 +51,6 @@ internal sealed class OverlayHost : IDisposable
     private double _nextCost, _nextLook, _drove = double.NegativeInfinity;
     private bool _editing;
     private string _arranged = "";
-    private Pull? _pull;
-    private double _nextPull;
 
     public OverlayHost(IEnumerable<Overlay> overlays)
     {
@@ -63,8 +58,8 @@ internal sealed class OverlayHost : IDisposable
         foreach (var overlay in overlays) _items.Add(new Item(overlay));
     }
 
-    /// <summary>Raised on the race thread after the driver moved an overlay or made it larger: id, its new place, the screen it is on, and its size.</summary>
-    public event Action<string, Box, Screen, OverlaySize>? Moved;
+    /// <summary>Raised on the race thread after the driver moved an overlay: id, its new place, and the screen it is on.</summary>
+    public event Action<string, Box, Screen>? Moved;
 
     /// <summary>Raised on the race thread when a click on an overlay means something, or another program asks one to close.</summary>
     public event Action<AppCommand>? Clicked;
@@ -138,7 +133,7 @@ internal sealed class OverlayHost : IDisposable
     /// <param name="what">See <see cref="CommandKind.EditLayout"/>.</param>
     public void Edit(bool on, string what)
     {
-        (_editing, _arranged, Context.Example, _shown.Example, _pull) = (on, on ? what : "", on, on, null);
+        (_editing, _arranged, Context.Example, _shown.Example) = (on, on ? what : "", on, on);
         Apply(_settings);
         if (on && _sampleOf != Arranged)
         {
@@ -153,27 +148,16 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
-    /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
-    public List<ShownText> Shown(bool everything = false)
+    public List<ShownText> Shown()
     {
         var hasBought = Context.Race.Target.Lap is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
-            .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+        return [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
     public void Apply(AppSettings settings)
     {
         _settings = settings;
         _screens = Screens.All();
-        // While he makes something larger every step has letters of its own. All pictures are painted anew without them.
-        var isFull = _fonts.Count > ManyFonts;
-        if (isFull) _fonts.Clear();
-        foreach (var item in _items)
-        {
-            item.Fresh |= isFull;
-            // What he had in his hand has arrived here.
-            if (item.Window is not { Held: true }) item.InHand = null;
-        }
         LayOut();
     }
 
@@ -194,28 +178,18 @@ internal sealed class OverlayHost : IDisposable
         var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
-            var before = item.Settings.On;
-            item.Settings = item.InHand ?? settings.Overlay(item.Overlay.Spec, layout, Game);
-            // The last word counts. What a button has switched on would stay although he switches it off in the settings.
-            if (item.Settings.On != before) _byButton.Remove(item.Overlay.Spec.Id);
+            item.Settings = settings.Overlay(item.Overlay.Spec, layout, Game);
             var screen = Placement.Home(item.Settings, _screens, game);
-            item.ValuePixels = screen.ValuePixels(settings.Look);
-            var (width, height) = Dress(item, screen.Area);
-            var place = Placement.Resolve(item.Settings, screen.Area, width, height);
+            var context = Drawn(item.Overlay);
+            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, context.Race.Info, _fonts, screen.ValuePixels(settings.Look));
+            var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
+            // Windows gives nobody a window of any size, and a file with settings can be written by hand.
+            var place = Placement.Resolve(item.Settings, screen.Area, Math.Clamp(width, 8, screen.Area.Width), Math.Clamp(height, 4, screen.Area.Height));
             // What the driver holds in his hand stays there, however large it gets meanwhile.
             item.Place = item.Window is { Held: true, Place: var held } ? place with { X = held.X, Y = held.Y } : place;
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
-    }
-
-    /// <summary>The style for its settings. Returns how large the window is with it: Windows gives nobody one of any size, and a file with settings can be written by hand.</summary>
-    private (int Width, int Height) Dress(Item item, Box screen)
-    {
-        var context = Drawn(item.Overlay);
-        item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, _settings.Look, context.Race.Info, _fonts, item.ValuePixels);
-        var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
-        return (Math.Clamp(width, 8, screen.Width), Math.Clamp(height, 4, screen.Height));
     }
 
     /// <summary>
@@ -240,7 +214,7 @@ internal sealed class OverlayHost : IDisposable
         LayOut();
     }
 
-    /// <summary>A car shows its energy for the first time when it is on track, and Fuel gets a second line. Who sits in the car keeps his sizes, so that is looked for in the garage.</summary>
+    /// <summary>In the garage a table shows everybody who is there, and at the start of a session that is nobody.</summary>
     private bool HasGrown(double clock)
     {
         if (clock < _nextLook) return false;
@@ -252,11 +226,6 @@ internal sealed class OverlayHost : IDisposable
 
     public void Step(double clock)
     {
-        if (_pull is { IsNews: true } && clock >= _nextPull)
-        {
-            _nextPull = clock + PullEvery;
-            FollowHand(_pull);
-        }
         var step = (long)(clock * Overlay.StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
@@ -268,10 +237,7 @@ internal sealed class OverlayHost : IDisposable
             LayOut();
         }
         FollowSession(clock);
-        // Between two readings of the game whatever glides goes on by our clock. The clock of a replay stands still with its picture.
-        _shown.Late = _shown.Race.IsPast ? 0 : Math.Clamp(clock - _shown.Race.Now, 0, LongestWait);
-        // Out of the car nobody notices a longer step, and everything has its new size at once.
-        var (started, isFirst, begin, budget) = (Stopwatch.GetTimestamp(), true, _first, Context.Race.Frame.Player.Driving ? Budget : 8 * Budget);
+        var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
             var place = (begin + i) % _items.Count;
@@ -293,7 +259,7 @@ internal sealed class OverlayHost : IDisposable
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
-            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > budget)
+            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > Budget)
             {
                 // The first one that has to wait begins the next step.
                 if (_first == begin) _first = place;
@@ -310,12 +276,12 @@ internal sealed class OverlayHost : IDisposable
     {
         if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
+        if (Hidden) return false;
+        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
         var race = context.Race;
         var player = race.Frame.Player;
-        if (Hidden || !item.Overlay.HasData(context) || (_settings.Look.HideInPitBox && player.InPitStall)) return false;
-        // It has nothing to do with his car, so any session and any replay will do. But it goes with the game: nobody wants it on his desktop for the rest of the evening.
-        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
-        if (!race.Live || race.Me < 0) return false;
+        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(context)) return false;
+        if (_settings.Look.HideInPitBox && player.InPitStall) return false;
         // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
         return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
     }
@@ -329,7 +295,6 @@ internal sealed class OverlayHost : IDisposable
             // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
             if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
-            item.Fresh |= window.Move(item.Place);
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
             item.Overlay.Compose(Drawn(item.Overlay), item.Style, now);
@@ -338,9 +303,8 @@ internal sealed class OverlayHost : IDisposable
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
-                if (!item.Fresh && now.StandsOnSame(before)) Painter.PaintMoving(window.Surface, before, now, _fonts, item.Backdrop);
-                else Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
-                window.Present(_dirty.Joined(OverlayWindow.PieceCosts));
+                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                window.Present(_dirty.Boxes);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
@@ -387,62 +351,18 @@ internal sealed class OverlayHost : IDisposable
         foreach (var item in _items) (item.Ticks, item.Paints, item.Pixels) = (0, 0, 0);
     }
 
-    private Box SnapWhileDragging(Item item, Box place) => IsAltDown ? place : Placement.Snap(place, ScreenUnder(place).Area, PlacesBeside(item));
-
-    /// <summary>He pulls edges of an overlay, and the mouse is so far from where he has taken them. The overlay follows with the next step: a mouse can say a thousand times per second where it is.</summary>
-    private void PullTo(Item item, Edges held, int dx, int dy)
+    private Box SnapWhileDragging(OverlayWindow window, Box place)
     {
-        _pull ??= new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));
-        (_pull.X, _pull.Y, _pull.IsNews) = (dx, dy, true);
+        if ((User32.GetAsyncKeyState(0x12) & 0x8000) != 0) return place;
+        var screen = ScreenUnder(place);
+        return Placement.Snap(place, screen.Area, [.. _items.Where(item => item.Window is { Visible: true } other && other != window).Select(item => item.Place)]);
     }
 
-    /// <summary>Everything in it is drawn for the new room at once: from the size it had when he took it, so that the way back leads to the same picture.</summary>
-    private void FollowHand(Pull pull)
+    private void Drop(Item item, Box place)
     {
-        pull.IsNews = false;
-        var (item, screen) = (pull.Item, ScreenUnder(pull.From).Area);
-        var (width, height) = Placement.Pull(pull.From, pull.Held, pull.X, pull.Y, screen, IsAltDown ? [] : PlacesBeside(item));
-        item.Settings = item.InHand = pull.Sizing.To(width, height, pull.Held, out _);
-        (width, height) = Dress(item, screen);
-        item.Place = Placement.Resized(pull.From, pull.Held, width, height);
-        Paint(item, ContextOf(item.Overlay), item.LastPaint);
+        item.Place = place;
+        Moved?.Invoke(item.Overlay.Spec.Id, place, ScreenUnder(place));
     }
-
-    /// <summary>A double click: the size it starts with, where it hangs on the screen.</summary>
-    private void StartAgain(Item item)
-    {
-        var (settings, screen) = (item.Settings.Copy(), ScreenUnder(item.Place).Area);
-        settings.StartAgain(item.Overlay.Spec);
-        item.Settings = settings;
-        var (width, height) = Dress(item, screen);
-        item.Place = Placement.Resolve(settings, screen, width, height);
-        Paint(item, ContextOf(item.Overlay), item.LastPaint);
-        Keep(item);
-    }
-
-    private void Drop(Item item)
-    {
-        if (_pull is { } pull)
-        {
-            if (pull.IsNews) FollowHand(pull);
-            _pull = null;
-        }
-        else item.Place = item.Window!.Place;
-        Keep(item);
-    }
-
-    /// <summary>Until his settings come back with it, it stays as he has left it.</summary>
-    private void Keep(Item item)
-    {
-        var (settings, screen) = (item.Settings.Copy(), ScreenUnder(item.Place));
-        Placement.Store(settings, item.Place, screen.Area, screen.Id);
-        item.Settings = item.InHand = settings;
-        Moved?.Invoke(item.Overlay.Spec.Id, item.Place, screen, settings);
-    }
-
-    private static bool IsAltDown => (User32.GetAsyncKeyState(0x12) & 0x8000) != 0;
-
-    private Box[] PlacesBeside(Item one) => [.. _items.Where(item => item != one && item.Window is { Visible: true }).Select(item => item.Place)];
 
     private Screen ScreenUnder(Box place) =>
         _screens.Find(screen => screen.Area.Contains(place.X + (place.Width / 2), place.Y + (place.Height / 2))) ?? Screens.Primary(_screens);
@@ -451,14 +371,6 @@ internal sealed class OverlayHost : IDisposable
     {
         foreach (var item in _items) item.Dispose();
         _systemFonts.Dispose();
-    }
-
-    /// <param name="From">Where it was when he took it.</param>
-    private sealed record Pull(Item Item, Edges Held, Box From, Sizing Sizing)
-    {
-        public int X { get; set; }
-        public int Y { get; set; }
-        public bool IsNews { get; set; }
     }
 
     private sealed class Item(Overlay overlay) : IDisposable
@@ -472,11 +384,7 @@ internal sealed class OverlayHost : IDisposable
 
         public Overlay Overlay { get; } = overlay;
         public OverlaySettings Settings = new();
-        /// <summary>As he has just moved or pulled it, until the settings know.</summary>
-        public OverlaySettings? InHand;
         public OverlayStyle Style = null!;
-        /// <summary>See <see cref="Screen.ValuePixels"/>.</summary>
-        public float ValuePixels;
         public OverlayWindow? Window;
         /// <summary>What it has asked for, and what it has got on this screen.</summary>
         public (int Width, int Height) Size;
@@ -490,8 +398,6 @@ internal sealed class OverlayHost : IDisposable
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
-        /// <summary>What stands still in it.</summary>
-        public Backdrop Backdrop { get; } = new();
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {
@@ -510,9 +416,10 @@ internal sealed class OverlayHost : IDisposable
         public void Rebuild(LookSettings look)
         {
             LastPaint = 0;
+            CloseSign();
             if (Window is null) return;
             if (KindFor(look) != _kind) Dispose();
-            else Fresh |= Window.Move(Place);
+            else if (Window.Move(Place)) Fresh = true;
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
@@ -523,11 +430,8 @@ internal sealed class OverlayHost : IDisposable
             _kind = KindFor(look);
             Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
             {
-                Reach = Math.Max(8, host.ScreenUnder(Place).Area.Height / 150),
-                Dragging = (_, place) => host.SnapWhileDragging(this, place),
-                Pulling = (held, x, y) => host.PullTo(this, held, x, y),
-                Dropped = _ => host.Drop(this),
-                DoubleClicked = () => host.StartAgain(this),
+                Dragging = host.SnapWhileDragging,
+                Dropped = window => host.Drop(this, window.Place),
                 Clicked = (_, x, y) =>
                 {
                     if (Overlay.Click(host.ContextOf(Overlay), Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
@@ -562,7 +466,6 @@ internal sealed class OverlayHost : IDisposable
         public void Dispose()
         {
             CloseSign();
-            Backdrop.Dispose();
             Window?.Dispose();
             Window = null;
         }

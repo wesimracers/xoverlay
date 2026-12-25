@@ -16,15 +16,12 @@ public sealed class DirectorLogTests
 {
     private static readonly PaceGoal Push = new(GoalKind.Push, GoalReason.CarBehindIsAThreat, -1, 9, 1, float.NaN, 1), Hold = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 12, 14, float.NaN, 1);
 
-    /// <summary>Nothing but forecasts.</summary>
-    private static readonly Action<AppSettings> NoPraise = settings => settings.Engineer.SilentKinds.Add("praise");
-
     // ---- right or wrong ----
 
     [Fact]
     public void A_forecast_that_is_right_in_six_of_ten_cases_falls_silent_until_it_is_right_in_three_of_four()
     {
-        var race = new DirectorRace(set: NoPraise);
+        var race = new DirectorRace();
         race.To(5, 0.05f);
         var log = race.Director.Calls;
         for (var i = 0; i < 10; i++) log.Count("goal.hold", right: i % 5 < 3);
@@ -45,7 +42,7 @@ public sealed class DirectorLogTests
     public void What_he_was_told_in_silence_is_judged_as_well_and_known_the_next_evening()
     {
         var shelf = new KeptKnowledge();
-        var first = new DirectorRace(set: NoPraise, knowledge: shelf);
+        var first = new DirectorRace(knowledge: shelf);
         first.To(5, 0.05f);
         for (var i = 0; i < 10; i++) first.Director.Calls.Count("goal.hold", right: false);
         first.Goal = Hold;
@@ -55,7 +52,7 @@ public sealed class DirectorLogTests
         Assert.Empty(first.Said);
         Assert.True(first.Director.Calls.All.Single(remark => remark.Call == "goal.hold").Right);
 
-        var second = new DirectorRace(set: NoPraise, knowledge: shelf);
+        var second = new DirectorRace(knowledge: shelf);
         second.To(5, 0.05f);
         second.Goal = Hold;
         second.Run(200);

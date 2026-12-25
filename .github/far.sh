@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~EngineerServiceTests" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:| error |did not happen" -A3 | tail -40
+export WSR_EVENINGS=300; timeout 1300 dotnet test tests/Wsr.Engineer.Tests -p:RunAnalyzers=false --nologo --filter "FullyQualifiedName~GarageLeadTests.Whatever" --logger "console;verbosity=normal" 2>&1 | grep -vE "\[xUnit" | cut -c1-900 | tail -140
