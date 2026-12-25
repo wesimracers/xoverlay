@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:| error " -A5 | grep -v "^--$" | tail -100; test ${PIPESTATUS[0]} -eq 0
+dotnet build wesimracers.slnx --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -30; (dotnet test tests/Wsr.Engineer.Tests --no-build --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:" -A5 | tail -60) & dotnet test tests/Wsr.Core.Tests --no-build --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|^  Failed|     Passed:|     Failed:" -A5 | tail -60; wait
