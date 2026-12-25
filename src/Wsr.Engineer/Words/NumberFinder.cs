@@ -454,7 +454,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     private (double Value, double Step, int Next)? FractionAt(int at)
     {
         var digits = "";
-        while (digits.Length < 4 && T(at).Text is not ("a" or "an" or "uma" or "un" or "una") && WholeAt(at) is { } number) (digits, at) = (digits + number.Digits, number.Next);
+        while (digits.Length < 4 && T(at).Text is not ("a" or "an" or "uma" or "un" or "una") && WholeAt(at) is { Digits: not ['-', ..] } number) (digits, at) = (digits + number.Digits, number.Next);
         if (digits.Length == 0) return null;
         var step = Math.Pow(10, -digits.Length);
         return (double.Parse(digits, CultureInfo.InvariantCulture) * step, step, at);

@@ -1054,3 +1054,4 @@ es-419 | avísame cuando falten 20 minutos | Order MinutesLeft 20 Unsaid
 pt-BR | Me avisa quando tiver gasolina para 50 mil motos. | Unsure
 en | Tell me when the gap is fifty thousand laps. | Unsure
 en | the gap is 5 -3 | Unsure
+en | the gap is point 2 -3 | Unsure
