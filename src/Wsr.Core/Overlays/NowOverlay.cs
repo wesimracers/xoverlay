@@ -481,13 +481,19 @@ public sealed class NowOverlay : Overlay
         if (next.Kind == NextKind.StopWindow && race.Me >= 0 && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
         if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Standings.PlaceOf(next.Car) is > 0 and var place)
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
+<<<<<<< HEAD
+        // As on the Info overlay: only the smaller one of two would be a race that is a lap shorter.
+        if (next.Kind == NextKind.LastLap && next.FirstLap < next.LastLap) return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} last lap");
+=======
         Span<char> sun = stackalloc char[16];
+>>>>>>> b/next
         var what = next.Kind switch
         {
             NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => LowSun(sun, race, next),
             _ => "a rival stops",
         };
-        return Format.Line(buffer, $"L{next.FirstLap} {what}");
+        // The likeliest of some laps, as on the strip.
+        return Format.Line(buffer, $"L{(next.Kind == NextKind.LeaderLapsMe ? (next.FirstLap + next.LastLap) / 2 : next.FirstLap)} {what}");
     }
 
     /// <summary>"low sun T5", on the strip of the strategy overlay too.</summary>
