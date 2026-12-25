@@ -55,7 +55,7 @@ internal sealed partial class FakeIRacing : IGameMemory
     {
         Add(Double, "SessionTime", "SessionTimeRemain", "ReplaySessionTime");
         Add(Int, "SessionTick", "SessionNum", "SessionState", "SessionUniqueID", "SessionLapsTotal", "PlayerCarIdx", "PlayerCarMyIncidentCount", "PlayerCarTeamIncidentCount", "PlayerIncidents",
-            "PlayerTrackSurface", "PlayerTireCompound", "PlayerTrackSurfaceMaterial", "PlayerCarPitSvStatus", "PlayerCarDryTireSetLimit", "TireSetsAvailable", "FastRepairAvailable", "PitSvTireCompound", "ReplayFrameNumEnd", "ReplaySessionNum", "CamCarIdx",
+            "PlayerTrackSurface", "PlayerTireCompound", "PlayerTrackSurfaceMaterial", "PlayerCarPitSvStatus", "PlayerCarDryTireSetLimit", "TireSetsAvailable", "FastRepairAvailable", "PitSvTireCompound", "ReplayFrameNum", "ReplayFrameNumEnd", "ReplaySessionNum", "CamCarIdx",
             "CarLeftRight", "TrackWetness", "Gear", "Lap", "LapCompleted");
         // Odd places from here on: nothing in a row is aligned.
         Add(Bool, "IsOnTrack", "IsReplayPlaying", "IsInGarage", "IsGarageVisible", "PitsOpen", "WeatherDeclaredWet", "DriverMarker", "BrakeABSactive", "LapDeltaToBestLap_OK", "PlayerCarInPitStall",
