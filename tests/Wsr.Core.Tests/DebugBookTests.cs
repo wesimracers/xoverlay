@@ -400,17 +400,23 @@ public sealed class DebugBookTests : WithFolder
     public void A_disk_that_refuses_costs_neither_the_race_nor_the_app()
     {
         var place = Path.Combine(RefusingDisk(), "debug");
-        var (book, evening) = (new DebugBook(place, RunAtOnce.Instance, _clock) { Free = _ => _free }, new IRacingEvening());
+        var (book, evening, told) = (new DebugBook(place, RunAtOnce.Instance, _clock) { Free = _ => _free }, new IRacingEvening(), 0);
         book.Set(true, 5000);
-        Drive(book, evening, 30);
+        Log.Written += Count;
+        Drive(book, evening, 60);
         book.Hear(new byte[100]);
         book.Say("YOU", "Hello?");
+        Log.Written -= Count;
         Assert.Equal("The files could not be written. Is the disk full?", book.State.Problem);
+        // It tries again and again, and the log hears of it once.
+        Assert.Equal(1, told);
         File.Delete(Path.GetDirectoryName(place)!);
         Drive(book, evening, 15);
         Assert.Equal("", book.State.Problem);
         book.Set(false, 5000);
         Assert.Single(Directory.GetFiles(Assert.Single(Directory.GetDirectories(place)), "talk.txt"));
+
+        void Count(string line) => told += line.Contains(_folder, StringComparison.Ordinal) ? 1 : 0;
     }
 
     [Fact]
@@ -448,6 +454,24 @@ public sealed class DebugBookTests : WithFolder
         Assert.True(book.State.Bytes > 0);
         book.Delete();
         Assert.Equal((0, 0), (Folders.Length, book.State.Bytes));
+    }
+
+    /// <summary>The page says that the drive is full, and he does something about it on the same page.</summary>
+    [Fact]
+    public void Whoever_makes_room_by_deleting_does_not_wait_until_it_looks_again()
+    {
+        var (book, evening) = (Book(), new IRacingEvening());
+        book.Set(true, 5000);
+        Drive(book, evening, 20);
+        _free = Gigabyte / 2;
+        Drive(book, evening, 60);
+        Assert.Equal("Debug cannot save", book.Sign);
+        _free = 2 * Gigabyte;
+        book.Delete();
+        Assert.Equal("Debug is on: nothing yet", book.Sign);
+        Drive(book, evening, 20);
+        Assert.Single(Looks(OnlyFolder));
+        book.Set(false, 5000);
     }
 
     [Fact]
