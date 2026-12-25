@@ -1,6 +1,7 @@
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -60,6 +61,21 @@ public sealed class MemoryPageTests : WithFolder
         window.Send(default);
         Assert.True(window.Shows("until lap 8"));       // the next one is open now
         Assert.True(window.Shows("Last seen"));         // his place then is no result
+    }
+
+    /// <summary>Their folder comes with the first one. Until then a click on an open button would do nothing at all.</summary>
+    [Fact]
+    public void Problem_reports_can_be_opened_as_soon_as_there_is_one()
+    {
+        const string open = "Open problem reports";
+        var memory = Memory();
+        var window = Open(memory).Click(open);
+        Assert.Empty(window.Links);
+        memory.Report(new RaceState(NoKnowledge.Instance), "", [], _ => { });
+        Assert.Equal(memory.Reports, Assert.Single(window.Click(open).Links));
+        Assert.True(Directory.Exists(memory.Reports));
+        // Also when the app starts again.
+        Assert.Single(Open(new RaceMemory(_folder, RunAtOnce.Instance)).Click(open).Links);
     }
 
     [Fact]

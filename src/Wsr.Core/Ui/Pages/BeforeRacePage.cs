@@ -264,7 +264,7 @@ public sealed class BeforeRacePage : Page
     {
         var stops = plan.Stops.Select(stop => Format.List([.. new[]
         {
-            stop.Fuel > 0 ? $"{units.Volume(stop.Fuel):F0} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
+            stop.Fuel > 0 ? $"{units.Refill(stop.Fuel).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{MathF.Ceiling(stop.Energy - 0.01f):F0} % energy" : "",
             TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
         }.Where(part => part.Length > 0)]));
         var hinge = plan.Hinge switch

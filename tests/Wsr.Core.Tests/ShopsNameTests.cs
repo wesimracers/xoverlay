@@ -206,10 +206,10 @@ public sealed class ShopsNameTests
     {
         Assert.Equal("Lamborghini Temerario GT3", SetupCars.NameOf("lamborghinitemerariogt3"));
         Assert.Equal("newcar", SetupCars.NameOf("newcar"));
-        // Never a wrong one: where two have the same words, both are possible. "Late Model Stock" has only ordinary words, so it is asked about.
+        // Never a wrong one: where two have the same words, both are possible. "Late Model Stock" and "Gen 4 Grand National" have only ordinary words, so they are asked about.
         var cars = NameWords.Table("setup-cars.txt").Select(line => (Folder: line[0], Name: line[1], Found: NameFacts.Of(line[1], isUsed: folder => folder == line[0]).Cars)).ToList();
         Assert.All(cars, car => Assert.True(car.Found.Count == 0 || car.Found.Contains(car.Folder), $"{car.Name}: {string.Join(", ", car.Found)}"));
-        Assert.Equal((193, 24), (cars.Count, cars.Count(car => car.Found.Count == 0)));
+        Assert.Equal((194, 25), (cars.Count, cars.Count(car => car.Found.Count == 0)));
     }
 
     [Theory]

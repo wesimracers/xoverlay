@@ -51,6 +51,9 @@ public interface IPastRaces
     string Recordings { get; }
 
     string Reports { get; }
+
+    /// <summary>That folder comes with the first of them.</summary>
+    bool HasReports { get; }
 }
 
 /// <summary>Past sessions and who was there, the driver's marks on other people, and everything that can be erased.</summary>
@@ -280,7 +283,7 @@ public sealed class RacesPage : Page
             var line = ui.Take(ui.Px(40));
             var width = ui.ButtonWidth("Open the recordings", Shapes.Folder);
             if (ui.ButtonAt(new Box(line.X, line.Y + ui.Px(3), width, ui.Px(34)), "Open the recordings", icon: Shapes.Folder, enabled: memory.Recorded > 0)) ui.Host.OpenLink(memory.Recordings);
-            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder)) ui.Host.OpenLink(memory.Reports);
+            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder, enabled: memory.HasReports)) ui.Host.OpenLink(memory.Reports);
             ui.Space(6);
             ui.Paragraph("Recordings hold the names of everybody who drove: keep them to yourself. Problem reports hold none and can be sent to others.", UiTheme.Soft, ui.Small);
             ui.Space(6);
