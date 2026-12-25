@@ -100,15 +100,15 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         var spoken = Languages.Parse(language);
         // Our own words are among them. What is left are names, and they may sound like anything.
         string[] names = [.. words.Except(Hearing.RacingWords(spoken))];
-        return Open(text => NearSounds.Repair(text, spoken, names), Book);
+        return Open(spoken, text => NearSounds.Repair(text, spoken, names), Book);
     }
 
-    private Task<ISpeechToTextSession> Open(Func<string, string> repair, DebugBook book)
+    private Task<ISpeechToTextSession> Open(Language spoken, Func<string, string> repair, DebugBook book)
     {
         Volatile.Write(ref _asked, clock.GetTimestamp());
         if (!IsThere) throw Error("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
         if (obstacle() is { Length: > 0 } why) throw Error("ears_off", why);
-        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), repair, book));
+        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), spoken, repair, book));
     }
 
     private static AiException Error(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
@@ -117,10 +117,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     {
         public string Provider => ears.Provider;
         public int SampleRate => ears.SampleRate;
-        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(text => text, DebugBook.None);
+        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(Languages.Parse(language), text => text, DebugBook.None);
     }
 
-    private sealed class Session(Talk talk, Func<string, string> repair, DebugBook book) : ISpeechToTextSession
+    private sealed class Session(Talk talk, Language spoken, Func<string, string> repair, DebugBook book) : ISpeechToTextSession
     {
         private const string Ears = "EARS";
         /// <summary>A button that is stuck must not fill the memory: one minute.</summary>
@@ -129,7 +129,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         public float Certainty { get; private set; } = float.NaN;
 
-        public string Raw { get; private set; } = "";
+        public string AsHeard { get; private set; } = "";
 
         public string Other { get; private set; } = "";
 
@@ -148,10 +148,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 book.Say(Ears, "(no voice)", "nothing in the sound rises above the noise, so it was not listened to");
                 return "";
             }
-            var (certainty, text, other) = await talk.AskAsync(sound, stop).WaitAsync(stop).ConfigureAwait(false);
+            var (certainty, text, other) = await talk.AskAsync(spoken, sound, stop).WaitAsync(stop).ConfigureAwait(false);
             var said = Noise.IsInvented(text, certainty) ? "" : repair(text);
             book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}{(other.Length > 0 ? $". Or it was \"{other}\"" : "")}");
-            (Raw, Other) = (said != text ? text : "", other);
+            (AsHeard, Other) = (said != text ? text : "", other);
             // What only makes sense with other words than those that were heard is a good guess, and no more.
             if (said.Length > 0) Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
             return said;
@@ -226,17 +226,17 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             Dispose();
         }
 
-        public Task<(float Certainty, string Text, string Other)> AskAsync(byte[] sound, CancellationToken stop)
+        public Task<(float Certainty, string Text, string Other)> AskAsync(Language spoken, byte[] sound, CancellationToken stop)
         {
             lock (_gate)
             {
-                var answer = AskAsync(_last, sound, stop);
+                var answer = AskAsync(_last, spoken, sound, stop);
                 _last = answer;
                 return answer;
             }
         }
 
-        private async Task<(float, string, string)> AskAsync(Task before, byte[] sound, CancellationToken stop)
+        private async Task<(float, string, string)> AskAsync(Task before, Language spoken, byte[] sound, CancellationToken stop)
         {
             var seconds = sound.Length / 2.0 / Rate;
             var usual = TimeSpan.FromSeconds(Late + (seconds / 4));
@@ -251,7 +251,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 var began = _clock.GetTimestamp();
                 var said = await Task.Run(() =>
                 {
-                    EarsLine.Write(_helper!.Input, EarsLine.Sound, sound);
+                    EarsLine.Write(_helper!.Input, EarsLine.Sound, [.. Encoding.ASCII.GetBytes(spoken.Code()[..2]), .. sound]);
                     return EarsLine.Read(_helper.Output);
                 }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(LongestThought + seconds), _clock, CancellationToken.None).ConfigureAwait(false);
                 if (said is { Kind: EarsLine.Text, Content: { Length: >= sizeof(float) } content })

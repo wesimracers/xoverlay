@@ -83,13 +83,17 @@ public sealed class TalkRadioTests
     public void What_the_ears_were_not_sure_of_only_the_brain_gets_to_know()
     {
         var stage = new TalkStage();
-        stage.Voice.Written = ("", "How are my tyres?");
+        (stage.Voice.Certainty, stage.Voice.Other) = (0.72f, "How are my tyres?");
         stage.Ask("How are my gunners?").UntilSilent();
-        Assert.Equal("How are my gunners? [not heard clearly, it may have been: \"How are my tyres?\"]", Told());
+        Assert.Equal("How are my gunners? [not heard clearly, 72 % certain, it may have been \"How are my tyres?\"]", Told());
         Assert.Equal("How are my gunners?", stage.Radio.Talk.Heard);
-        stage.Voice.Written = ("Box this level, and what then?", "Fox this level, and what then?");
+        // A repair of our own is a guess too, whose certainty nobody knows.
+        (stage.Voice.Certainty, stage.Voice.AsHeard, stage.Voice.Other) = (0, "Box this level, and what then?", "Fox this level, and what then?");
         stage.Ask("Box this lap, and what then?").UntilSilent();
-        Assert.EndsWith("[not heard clearly, it may have been: \"Box this level, and what then?\" or \"Fox this level, and what then?\"]", Told(), StringComparison.Ordinal);
+        Assert.Equal("Box this lap, and what then? [not heard clearly, it may have been \"Box this level, and what then?\" or \"Fox this level, and what then?\"]", Told());
+        (stage.Voice.Certainty, stage.Voice.AsHeard, stage.Voice.Other) = (0.97f, "", "");
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(Hard, Told());
 
         string Told() => stage.Quick.Requests[^1].History.OfType<DriverSaid>().Last().Text;
     }

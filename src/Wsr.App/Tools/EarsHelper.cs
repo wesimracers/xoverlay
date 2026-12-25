@@ -45,8 +45,8 @@ internal static partial class EarsHelper
         EarsLine.Write(output, EarsLine.Ready, []);
         while (EarsLine.Read(input) is { Kind: EarsLine.Sound, Content: var question })
         {
-            var sound = SamplesOf(question);
-            var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part))).ToArray();
+            var (language, sound) = (Encoding.ASCII.GetString(question.AsSpan(0, 2)), SamplesOf(question.AsSpan(2)));
+            var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part), language)).ToArray();
             var other = heard.Any(part => part.Other.Length > 0) ? string.Join(' ', heard.Select(part => part.Other.Length > 0 ? part.Other : part.Text)) : "";
             EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]), string.Join(' ', heard.Select(part => part.Text)), other));
         }
@@ -54,7 +54,7 @@ internal static partial class EarsHelper
         return 0;
     }
 
-    private static float[] SamplesOf(byte[] pcm)
+    private static float[] SamplesOf(ReadOnlySpan<byte> pcm)
     {
         var sound = MemoryMarshal.Cast<byte, short>(pcm);
         var samples = new float[sound.Length];

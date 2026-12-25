@@ -59,11 +59,25 @@ public sealed partial class Radio
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
-        /// <summary>What the ears have written down as well, because they were not sure. Only a brain can tell which of it makes sense.</summary>
-        public IReadOnlyList<string> Guesses { get; init; } = [];
-        public string ForBrain => Guesses.Where(guess => guess.Length > 0 && guess != Text).ToList() is { Count: > 0 } others ? $"{Text} [not heard clearly, it may have been: \"{string.Join("\" or \"", others)}\"]" : Text;
+        /// <summary>What the ears have written down, before the app put it right. Empty = the same.</summary>
+        public string AsHeard { get; init; } = "";
+        /// <summary>What they may have heard instead.</summary>
+        public string Other { get; init; } = "";
+        /// <summary>0 to 1, NaN when the ears do not say.</summary>
+        public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure { get; init; } = true;
+        public bool IsSure => Noise.IsSure(Certainty);
+        /// <summary>The text for a brain. Where the ears were in doubt it learns that, because it knows best what makes sense.</summary>
+        public string ForBrain
+        {
+            get
+            {
+                const float clear = 0.9f;
+                var others = new[] { AsHeard, Other }.Where(guess => guess.Length > 0 && guess != Text).Select(guess => $"\"{guess}\"").ToList();
+                var doubt = $"{(Certainty is > 0 and < clear ? $", {Certainty * 100:0} % certain" : "")}{(others.Count > 0 ? $", it may have been {string.Join(" or ", others)}" : "")}";
+                return doubt.Length > 0 ? $"{Text} [not heard clearly{doubt}]" : Text;
+            }
+        }
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -270,7 +284,7 @@ public sealed partial class Radio
                 GiveUp();
                 Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, Guesses = [asked.Raw, asked.Other], IsSure = Noise.IsSure(asked.Certainty) }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, AsHeard = asked.AsHeard, Other = asked.Other, Certainty = asked.Certainty }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);

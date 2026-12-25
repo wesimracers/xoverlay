@@ -8,7 +8,7 @@ public static class EarsLine
 {
     /// <summary>From the helper, once: it can hear now, one of its files is not right (which one), or it cannot use them (why).</summary>
     public const byte Ready = (byte)'r', Damaged = (byte)'d', Broken = (byte)'b';
-    /// <summary>A question as sound (16 bit, one channel, <see cref="LocalEars.Rate"/>), and what it says, see <see cref="Pack"/>.</summary>
+    /// <summary>A question: the two letters of the language that he usually speaks, and the sound (16 bit, one channel, <see cref="LocalEars.Rate"/>). And what it says, see <see cref="Pack"/>.</summary>
     public const byte Sound = (byte)'s', Text = (byte)'t';
     private const int Head = 5, Most = 8 << 20;
 

@@ -237,20 +237,20 @@ public sealed class LocalEarsTests : WithFolder
         _scripts.Enqueue((input, output) =>
         {
             EarsLine.Write(output, EarsLine.Ready, []);
-            while (EarsLine.Read(input) is { Content: var sound })
+            while (EarsLine.Read(input) is { Content: var question })
             {
                 go.Wait();
-                Say(output, $"question of {sound.Length} bytes");
+                Say(output, $"{question.Length - 2} bytes in {Encoding.ASCII.GetString(question.AsSpan(0, 2))}");
             }
         });
         using var over = new CancellationTokenSource();
         var first = AskAsync(_ears, Voice(1));
         var second = AskAsync(_ears, Voice(2), stop: over.Token);
-        var third = AskAsync(_ears, Voice(3));
+        var third = AskAsync(_ears, Voice(3), "pt-BR");
         await over.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
         go.Set();
-        Assert.Equal(("question of 32000 bytes", "question of 96000 bytes"), (await first, await third));
+        Assert.Equal(("32000 bytes in en", "96000 bytes in pt"), (await first, await third));
     }
 
     [Theory]
@@ -259,6 +259,9 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Thank you.", 0.75f, "")]
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
+    [InlineData("Obrigado.", 0.8f, "")]
+    [InlineData("\u3046\u3093\u3002", 0.97f, "")]
+    [InlineData("50.", 0.9f, "50.")]
     [InlineData("I'm not sure", 0.3f, "")]
     // "Nope" and "pior", when they are not understood.
     [InlineData("Yep.", 0.8f, "")]
@@ -438,7 +441,7 @@ public sealed class LocalEarsTests : WithFolder
         await using var session = await _ears.OpenAsync("", "en", [], default);
         session.Send(Voice());
         Assert.Equal("How are my gunners?", await session.FinishAsync(default));
-        Assert.Equal(("How are my tyres?", "", 0.8f), (session.Other, session.Raw, session.Certainty));
+        Assert.Equal(("How are my tyres?", "", 0.8f), (session.Other, session.AsHeard, session.Certainty));
     }
 
     /// <summary>The better ones arrive while he hears with the former ones, and later he takes them away again.</summary>

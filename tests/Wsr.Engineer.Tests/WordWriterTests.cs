@@ -39,15 +39,33 @@ public sealed class WordWriterTests
         Assert.Equal(["unklang"], model.Asked);
     }
 
+    /// <summary>Of 405 people who say "no" 33 were taken for Portuguese, and he would have changed over to that.</summary>
     [Fact]
-    public void When_it_is_not_sure_it_listens_again_in_the_language_that_it_has_heard()
+    public void One_word_is_heard_in_the_language_that_he_usually_speaks()
     {
-        const string first = "Onde eu está perdendo tempo?", second = "Onde eu estou perdendo tempo?";
-        var model = new Model().Says("unklang", "▁Onde ▁eu ▁está ▁perdendo ▁tempo ?", 0.6).Says("pt", "▁Onde ▁eu ▁estou ▁perdendo ▁tempo ?", 0.8);
+        var model = new Model().Says("unklang", "▁Não .", 0.96).Says("en", "▁No .", 0.92);
+        Assert.Equal(("No.", ""), Hear(model));
+        Assert.Equal(["unklang", "en"], model.Asked);
+        // But when it is nonsense in that language, he has said something else.
+        Assert.Equal("Obrigado.", Hear(new Model().Says("unklang", "▁Obrigado .", 0.98).Says("en", "▁Or ▁regard ▁who", 0.5)).Text);
+    }
+
+    [Fact]
+    public void Of_two_texts_the_surer_one_counts_and_the_other_is_a_second_guess()
+    {
+        const string first = "Where am I using time?", second = "Where am I losing time?";
+        var model = new Model().Says("unklang", "▁Where ▁am ▁I ▁using ▁time ?", 0.7).Says("en", "▁Where ▁am ▁I ▁losing ▁time ?", 0.8);
         Assert.Equal((second, first), Hear(model));
-        Assert.Equal(["unklang", "pt"], model.Asked);
-        // When it is worse the second time, the first one counts.
-        Assert.Equal((first, second), Hear(model.Says("pt", "▁Onde ▁eu ▁estou ▁perdendo ▁tempo ?", 0.5)));
+        Assert.Equal((first, second), Hear(model.Says("en", "▁Where ▁am ▁I ▁losing ▁time ?", 0.65)));
+    }
+
+    /// <summary>His app speaks English, and he asks in his own language.</summary>
+    [Fact]
+    public void What_it_writes_in_the_wrong_language_is_no_second_guess()
+    {
+        const string sentence = "▁Onde ▁eu ▁perco|▁freio ▁tempo ?";
+        var model = new Model().Says("unklang", sentence, 0.8).Says("en", "▁On ▁the ▁way ▁to ▁ten", 0.5);
+        Assert.Equal(("Onde eu perco tempo?", "Onde eu freio tempo?"), Hear(model));
     }
 
     [Fact]
@@ -56,7 +74,7 @@ public sealed class WordWriterTests
         const string sentence = "▁I ▁will ▁box ▁this ▁lamp|▁lap .";
         var model = new Model().Says("unklang", sentence, 0.7).Says("en", sentence, 0.7);
         Assert.Equal(("I will box this lamp.", "I will box this lap."), Hear(model));
-        Assert.Equal(["unklang", "en", "en"], model.Asked);
+        Assert.Equal(["unklang", "en", "unklang"], model.Asked);
     }
 
     [Fact]
@@ -68,7 +86,7 @@ public sealed class WordWriterTests
 
     [Fact]
     public void A_letter_that_is_in_no_piece_comes_in_bytes() =>
-        Assert.Equal(("Posição", ""), Hear(new Model().Says("unklang", "▁Posi <0xC3> <0xA7> <0xC3> <0xA3> o")));
+        Assert.Equal(("Minha posição agora", ""), Hear(new Model().Says("unklang", "▁Minha ▁posi <0xC3> <0xA7> <0xC3> <0xA3> o ▁agora")));
 
     /// <summary>Ten pieces for each second and some more: nobody speaks faster.</summary>
     [Fact]
@@ -77,7 +95,7 @@ public sealed class WordWriterTests
 
     private static (string Text, string Other) Hear(Model model)
     {
-        var (text, likely, other) = new WordWriter(model, model.Vocabulary).Hear(new float[LocalEars.Rate]);
+        var (text, likely, other) = new WordWriter(model, model.Vocabulary).Hear(new float[LocalEars.Rate], "en");
         Assert.All(likely, one => Assert.InRange(one, 0, 1));
         return (text, other);
     }
@@ -87,7 +105,7 @@ public sealed class WordWriterTests
     {
         private const string End = "<|endoftext|>", Last = "<|verbatim|>";
         private readonly Dictionary<string, (string[] Sentence, double Sure)> _says = [];
-        private readonly List<string> _pieces = [End, "▁", "<|startofcontext|>", "<|startoftranscript|>", "<|pnc|>", Last, "<|unklang|>", "<|en|>", "<|pt|>"];
+        private readonly List<string> _pieces = [End, "▁", "<|startofcontext|>", "<|startoftranscript|>", "<|pnc|>", Last, "<|unklang|>", "<|en|>"];
         private readonly List<long> _written = [];
 
         /// <summary>In which language it was asked, every time.</summary>

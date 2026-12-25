@@ -55,7 +55,8 @@ trap { End-App; Get-Process iRacingSim64DX11 -ErrorAction SilentlyContinue | Sto
 function End-App { if ($script:running -and -not $script:running.HasExited) { Stop-Process $script:running -Force; $script:running.WaitForExit() } }
 function Window { $its::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition($its::ClassNameProperty, 'wesimracers.window'))) }
 function Things { @((Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) }
-function Find($name) { Things | Where-Object { $_.Current.Name -like "*$name*" -or $_.Current.HelpText -like "*$name*" } | Select-Object -First 1 }
+# A button is named like its text, and a heading above it may contain the same words.
+function Find($name) { Things | Where-Object { $_.Current.Name -like "*$name*" -or $_.Current.HelpText -like "*$name*" } | Sort-Object { $_.Current.Name -cne $name } | Select-Object -First 1 }
 function Wait-For($name, $seconds) {
     for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 250) { if ($found = Find $name) { return $found } }
     Problem "nothing says ""$name"" after $seconds s"
@@ -96,7 +97,7 @@ Shot 'page-new'
 $began = Get-Date
 $shown = @()
 while ((Here) -lt 150MB -and ((Get-Date) - $began).TotalSeconds -lt 300) {
-    try { $shown += [int](Things | Where-Object { $_.Current.Name -eq 'On its way' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { }
+    try { $shown += [int](Things | Where-Object { $_.Current.Name -eq 'His free ears' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { }
 }
 End-App
 $cut = Here
@@ -107,7 +108,7 @@ Start-App "$Spoken/en"
 $again = $script:running.StartTime
 Open-Page
 Shot 'page-coming'
-Wait-For 'They are on this PC' 900 | Out-Null
+Wait-For 'ears are on this PC' 900 | Out-Null
 Say ('the app was started again, and at the latest {0:F0} s later everything was there' -f ((Get-Date) - $again).TotalSeconds)
 $goesOn = (Log) -match 'goes on after'
 if ($goesOn) { $goesOn | ForEach-Object { Say "    $_" } } else { Problem 'the download has begun again' }
@@ -118,7 +119,7 @@ $file = Get-ChildItem "$Spoken/en" | Sort-Object Name | Select-Object -First 1
 Point (Wait-For 'Hold and speak' 5)
 $pressed = Get-Date
 Hold-Mouse ((Length-Of $file.FullName) + 0.2)
-$heard = Wait-For 'He has heard' 90
+$heard = Wait-For 'You: "' 90
 Say ('the try-out, helper started for it: {0:F1} s from the press to the text, {1:F1} s of them spoken. {2}' -f ((Get-Date) - $pressed).TotalSeconds, (Length-Of $file.FullName), ($heard.Current.Name + ' ' + $heard.Current.HelpText))
 Shot 'page-tried'
 $helper = Helper

@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Text;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Ears;
 
@@ -18,9 +17,9 @@ public interface IHearingModel
 }
 
 /// <summary>
-/// Turns a sound into words with such a model: it writes piece by piece, and always the likeliest one. Nobody tells it the language, because he may change over at any time. When
-/// it was not sure of all pieces, it writes once more: in the language that the first text turned out to be in, or else the other way from where it hesitated most. The better one
-/// of the two counts, and the other one is a second guess.
+/// Turns a sound into words with such a model: it writes piece by piece, and always the likeliest one. Which language it is, it finds by itself, because he may change over at any
+/// time. One or two words do not tell that, an English "no" became "Não": then, and when it is not sure of a sentence, it writes once more in the language that he usually speaks.
+/// The surer text counts, and the other one is a second guess. Where both are the same, that is found where it hesitated most.
 /// </summary>
 public sealed class WordWriter : IRecogniser
 {
@@ -29,8 +28,11 @@ public sealed class WordWriter : IRecogniser
     private static readonly string[] Beginning = ["\u2581", "<|startofcontext|>", "<|startoftranscript|>", "<|pnc|>", "<|verbatim|>"];
     /// <summary>Nobody speaks faster than so many pieces in a second. A model that goes round in circles does.</summary>
     private const int MostPerSecond = 10, Spare = 8;
-    /// <summary>As sure as this, and one time is enough.</summary>
-    private const float Sure = 0.9f;
+    /// <summary>As sure as this, and one time is enough. As much less sure as this may be the text of a few words in his usual language, and a second guess: with the wrong language
+    /// it writes nonsense.</summary>
+    private const float Sure = 0.9f, Worth = 0.8f;
+    /// <summary>Words that do not tell the language.</summary>
+    private const int Few = 2;
     private readonly IHearingModel _model;
     private readonly string[] _pieces;
     private readonly Dictionary<string, int> _numbers;
@@ -47,16 +49,17 @@ public sealed class WordWriter : IRecogniser
         (_beginning, _end) = ([.. Beginning.Select(piece => (long)_numbers[piece])], _numbers[End]);
     }
 
-    public (string Text, float[] Likely, string Other) Hear(ReadOnlySpan<float> sound)
+    public (string Text, float[] Likely, string Other) Hear(ReadOnlySpan<float> sound, string language)
     {
         _model.Listen(SoundPicture.Of(sound, out var steps), steps);
         var most = Spare + (sound.Length * MostPerSecond / LocalEars.Rate);
         var best = Write(AnyLanguage, [], most);
+        var isShort = best.Text.Split(' ').Length <= Few;
+        if (best.Certainty >= Sure && !isShort) return (best.Text, best.Likely, "");
+        var other = Write($"<|{language}|>", [], most);
+        if (other.Certainty > best.Certainty * (isShort ? Worth : 1)) (best, other) = (other, best);
         if (best.Certainty >= Sure) return (best.Text, best.Likely, "");
-        var language = SpokenLanguage.Of(best.Text, Language.English).Select(spoken => $"<|{spoken.Code()[..2]}|>").FirstOrDefault(AnyLanguage);
-        var other = language != AnyLanguage ? Write(language, [], most) : best;
-        if (other.Certainty > best.Certainty) (best, other) = (other, best);
-        if (IsAlike(other.Text, best.Text) && best.Doubt is var (at, instead)) other = Write(language, [.. best.Pieces.Take(at), instead], most);
+        if (IsAlike(other.Text, best.Text) || other.Certainty < best.Certainty * Worth) other = best.Doubt is var (at, instead) ? Write(best.Language, [.. best.Pieces.Take(at), instead], most) : best;
         return (best.Text, best.Likely, IsAlike(other.Text, best.Text) ? "" : other.Text);
     }
 
@@ -66,7 +69,7 @@ public sealed class WordWriter : IRecogniser
     private static IEnumerable<char> Letters(string text) => text.StartsWith("<|", StringComparison.Ordinal) ? [] : text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant);
 
     /// <param name="Doubt">Where another piece was nearly as good, and which one. Null = nowhere.</param>
-    private sealed record Written(string Text, IReadOnlyList<int> Pieces, float[] Likely, (int At, int Instead)? Doubt)
+    private sealed record Written(string Language, string Text, IReadOnlyList<int> Pieces, float[] Likely, (int At, int Instead)? Doubt)
     {
         public float Certainty { get; } = Noise.CertaintyOf(Likely);
     }
@@ -92,7 +95,7 @@ public sealed class WordWriter : IRecogniser
             pieces.Add(best);
             next = [best];
         }
-        return new Written(TextOf(pieces), pieces, [.. likely], doubt);
+        return new Written(language, TextOf(pieces), pieces, [.. likely], doubt);
     }
 
     /// <summary>A letter that is in no piece comes as its bytes, "&lt;0xC3>", one after the other.</summary>

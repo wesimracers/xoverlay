@@ -16,6 +16,8 @@ namespace Wsr.Engineer.Proof;
 /// <param name="Said">What was really said, when somebody has written that down.</param>
 internal sealed record HeardFile(string Name, double Sound, string Raw, string Repaired, float Certainty, double Took, string Meaning, string Said, string Fault)
 {
+    /// <summary>What it may have been instead. Empty = there is no other guess.</summary>
+    public string Other { get; init; } = "";
     public (int Words, int Wrong) RawCount { get; init; }
     public (int Words, int Wrong) RepairedCount { get; init; }
 }
@@ -63,13 +65,13 @@ public static class HearTrial
                 var began = Stopwatch.GetTimestamp();
                 var repaired = await session.FinishAsync(stop).ConfigureAwait(false);
                 var took = Stopwatch.GetElapsedTime(began).TotalSeconds;
-                var raw = session.Raw.Length > 0 ? session.Raw : repaired;
+                var raw = session.AsHeard.Length > 0 ? session.AsHeard : repaired;
                 // He answers in the language he is spoken to in, so that is how it is read.
                 var language = SpokenLanguage.Of(repaired, home).FirstOrDefault(home);
                 var meant = Hearing.Understand(repaired, language, []);
                 return new HeardFile(name, seconds, raw, repaired, session.Certainty, took, meant.Kind == HeardKind.Unsure ? "" : $"{meant.Kind} {meant.Topic}".TrimEnd().ToLowerInvariant(), said, "")
                 {
-                    RawCount = Count(raw), RepairedCount = Count(repaired),
+                    Other = session.Other, RawCount = Count(raw), RepairedCount = Count(repaired),
                 };
 
                 (int, int) Count(string heard) => said.Length == 0 ? default : WordCount.Of(said, heard, SpokenLanguage.Of(said, home).FirstOrDefault(home));
@@ -93,6 +95,7 @@ public static class HearTrial
                 json.WriteString("file", one.Name);
                 json.WriteNumber("sound_s", Math.Round(one.Sound, 2));
                 json.WriteString("heard", one.Raw);
+                if (one.Other.Length > 0) json.WriteString("or", one.Other);
                 json.WriteString("repaired", one.Repaired);
                 if (float.IsNaN(one.Certainty)) json.WriteNull("certainty");
                 else json.WriteNumber("certainty", Math.Round(one.Certainty, 3));
@@ -123,7 +126,7 @@ public static class HearTrial
         foreach (var one in all)
         {
             var sure = float.IsNaN(one.Certainty) ? "-" : $"{one.Certainty * 100:0} %";
-            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : one.Raw)} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
+            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : one.Other.Length > 0 ? $"{one.Raw} (or: {one.Other})" : one.Raw)} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
         }
         return page.ToString();
 

@@ -68,8 +68,8 @@ internal sealed unsafe partial class Sherpa : IRecogniser
         if (_recogniser == 0) throw new InvalidOperationException("The recogniser does not take its files.");
     }
 
-    /// <summary>It never says what else it may have been.</summary>
-    public (string Text, float[] Likely, string Other) Hear(ReadOnlySpan<float> sound)
+    /// <summary>It finds the language by itself, and never says what else it may have been.</summary>
+    public (string Text, float[] Likely, string Other) Hear(ReadOnlySpan<float> sound, string language)
     {
         var stream = _open(_recogniser);
         fixed (float* samples = sound) _give(stream, LocalEars.Rate, samples, sound.Length);
