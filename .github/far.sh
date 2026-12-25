@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build --nologo -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | cut -c1-300 | tail -40; export WSR_ORDERS=300; timeout 1250 dotnet test tests/Wsr.Engineer.Tests --no-build --nologo --filter "FullyQualifiedName~StopVoiceTests.Whatever" --logger "console;verbosity=normal" 2>&1 | grep -vE "\[xUnit|^   at " | cut -c1-500 | tail -90
+dotnet build wesimracers.slnx -c Release --nologo -v q 2>&1 | grep -E "error|warn|Error|Warn" | sort -u | cut -c1-300 | tail -40; for p in Core Engineer; do dotnet test tests/Wsr.$p.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "FAIL|Failed!|Passed!|error" | cut -c1-260 | sort -u; done

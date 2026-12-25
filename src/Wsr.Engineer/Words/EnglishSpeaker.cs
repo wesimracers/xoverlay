@@ -29,6 +29,7 @@ internal sealed class EnglishSpeaker() : Speaker(Language.English)
     private protected override Noun MetricSpeed => new("kilometre an hour", "kilometres an hour");
     private protected override Noun ImperialSpeed => new("mile an hour", "miles an hour");
 
+    private protected override string ATenth => "a tenth";
     private protected override string PerLap => "a lap";
     private protected override string Percent => "percent";
     private protected override string Zero => "oh";

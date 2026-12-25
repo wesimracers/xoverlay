@@ -3,7 +3,12 @@ using Wsr.Core.Knowledge;
 namespace Wsr.Core.Race;
 
 /// <summary>The one thing that explains most of the time between two passes of a corner.</summary>
-public enum TargetCause : byte { None, BrakesLater, BrakesLess, CarriesSpeed, ThrottleEarlier, OtherGear, SpeedOnTheStraight }
+public enum TargetCause : byte
+{
+    None, BrakesLater, BrakesLess, CarriesSpeed, ThrottleEarlier, OtherGear, SpeedOnTheStraight,
+    /// <summary>The driver takes his foot off long before he brakes.</summary>
+    LiftsLater,
+}
 
 /// <summary>
 /// One corner: the driver's typical pass in this session against the target lap. Every difference says what the TARGET does:
@@ -22,6 +27,27 @@ public sealed record TargetCorner(Corner Corner, float Lost, float Worth, float 
     public float Until { get; init; }
     /// <summary>It stands out from the other corners, by more than chance: worth a word without being asked.</summary>
     public bool Clear { get; init; }
+    /// <summary>Metres that he keeps his foot down longer before he brakes, NaN where one of them does not brake; and seconds that he rolls less with both feet up.</summary>
+    public float LiftsLater { get; init; } = float.NaN;
+    public float RollsLess { get; init; }
+}
+
+/// <summary>What the newest lap has lost in one corner against the quickest pass that is known: the target's, that of his best lap, or of another one of his last laps.</summary>
+/// <param name="Corner">His last passes, at most three with the newest one, against that pass: how he takes the corner lately.</param>
+/// <param name="Now">Seconds that the newest pass alone has lost, on top of what was lost everywhere on this lap.</param>
+/// <param name="Against">The lap with the quickest pass; <paramref name="Newest"/> is the one that has just ended.</param>
+/// <param name="Spoiled">He was off the road there, or slid. What it has cost is true, but not how he takes the corner.</param>
+public sealed record TargetLoss(TargetCorner Corner, float Now, TargetLap Against, TargetLap Newest, bool Spoiled)
+{
+    /// <summary>It has gone wrong on this lap, and does not usually: true for the lap, but nothing to teach him.</summary>
+    public bool IsSlip => Spoiled || Corner.Worth < Now / 2;
+}
+
+/// <param name="Lap">See <see cref="LapRecord.Number"/>.</param>
+/// <param name="Corners">In driving order. Empty as long as there is no other lap on a road like this one.</param>
+public sealed record TargetLosses(int Lap, IReadOnlyList<TargetLoss> Corners)
+{
+    public static readonly TargetLosses None = new(-1, []);
 }
 
 public enum CueKind : byte { None, Brake, Throttle }
@@ -76,13 +102,21 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     public IReadOnlyList<TargetCorner> Corners => Found.Corners;
 
     /// <summary>Laps without a mistake that are still missing until there is something to compare.</summary>
-    public int LapsMissing => _found.Corners.Count > 0 ? 0 : Math.Max(1, TargetReview.FewestPasses - _drives.Count);
+    public int LapsMissing => _found.Corners.Count > 0 ? 0 : Math.Max(1, TargetReview.FewestPasses - _drives.Count(static drive => !IsWet(drive.Record)));
+
+    private static bool IsWet(in LapRecord lap) => TrackModel.Wet(lap.Wetness, lap.Tyre);
 
     /// <summary>The corners worth working on, at most three, the most expensive first.</summary>
     public IReadOnlyList<TargetCorner> Worst => Found.Worst;
 
     /// <summary>Share of the lap time that he loses in all corners alike: tank, tyres, car, the day. The rest of <see cref="TargetCorner.Lost"/> is in <see cref="TargetCorner.Worth"/>.</summary>
     public float Everywhere => Found.Everywhere;
+
+    /// <summary>
+    /// The newest lap that can be compared, each corner of it against the quickest pass that is known. In place of <see cref="Corners"/> it needs no target, one other lap is
+    /// enough, and it is there on a wet road too: then only against laps in the wet.
+    /// </summary>
+    public TargetLosses Newest { get; private set; } = TargetLosses.None;
 
     /// <summary>The next braking or throttle point worth a sound, however far away. It stays until its moment is over. None when no cue comes at all.</summary>
     public TargetCue Next { get; private set; } = TargetCue.None;
@@ -110,7 +144,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     {
         _drives.Clear();
         _cues.Reset();
-        (_chosen, _found, Own, _key, Next) = (null, TargetComparison.None, null, null, TargetCue.None);
+        (_chosen, _found, Newest, Own, _key, Next) = (null, TargetComparison.None, TargetLosses.None, null, null, TargetCue.None);
         (_taken, _seen, _version, _newOwn, _ownIsOld) = (0, Race.Events.LastNumber, -1, false, false);
     }
 
@@ -124,7 +158,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         if (_version != Race.Track.Version)
         {
             // Other corners: what was found before has their old numbers.
-            (_version, _found) = (Race.Track.Version, TargetComparison.None);
+            (_version, _found, Newest) = (Race.Track.Version, TargetComparison.None, TargetLosses.None);
             _cues.Reset();
             Compare();
         }
@@ -135,7 +169,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
 
     private void TakeLap(LapRecord lap)
     {
-        if ((lap.Marks & Unfit) != 0 || TrackModel.Wet(lap.Wetness, lap.Tyre) || !(lap.Time > 0) || !Race.Track.TryLap(lap, out var from, out var until)) return;
+        if ((lap.Marks & Unfit) != 0 || !(lap.Time > 0) || !Race.Track.TryLap(lap, out var from, out var until)) return;
         var samples = Race.Track.Trace.Borrow(from, until);
         if (samples.Count < 2) return;
         var slides = Race.Driving.Slides.Where(slide => slide.Lap == lap.Number && slide.Seconds > LongSlide).ToArray();
@@ -154,7 +188,7 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     private void Take(TargetDrive? drive)
     {
         if (drive is null) return;
-        if (drive.Record.IsClean && (_ownIsOld || !(drive.Lap.Time >= Own?.Time))) (Own, _newOwn, _ownIsOld) = (drive.Lap, true, false);
+        if (drive.Record.IsClean && !IsWet(drive.Record) && (_ownIsOld || !(drive.Lap.Time >= Own?.Time))) (Own, _newOwn, _ownIsOld) = (drive.Lap, true, false);
         if (_drives.Count == MostDrives) _drives.RemoveAt(0);
         _drives.Add(drive);
         Compare();
@@ -162,18 +196,23 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
 
     private void Compare()
     {
-        if (_chosen is not { } target || !Race.Track.Ready) return;
-        var (drives, corners, cuts, version) = (_drives.ToArray(), Race.Track.Corners, Race.Track.Cuts(), Race.Track.Version);
+        if (!Race.Track.Ready) return;
+        var (target, own, drives, corners, cuts, version, isRace) = (_chosen, Own, _drives.ToArray(), Race.Track.Corners, Race.Track.Cuts(), Race.Track.Version, Race.Session.IsRace);
         Race.InBackground(() =>
         {
             for (var i = 0; i < drives.Length; i++)
                 if (drives[i].Version != version) drives[i] = drives[i] with { Passes = TargetReview.PassesOf(drives[i].Lap, drives[i].Marks, corners, cuts), Version = version };
-            return TargetReview.Compare(target, drives, corners, cuts);
-        }, found =>
+            // Both were driven in the dry. And in a race he has another tank than somebody who drove his one quick lap.
+            TargetLap[] others = drives is [.., var last] && !IsWet(last.Record) ? [.. new[] { isRace && target?.Source != TargetSource.OwnBest ? null : target, own }.OfType<TargetLap>().Distinct()] : [];
+            return (Found: target is null ? TargetComparison.None : TargetReview.Compare(target, [.. drives.Where(drive => !IsWet(drive.Record))], corners, cuts), Losses: TargetReview.Losses(others, drives, corners, cuts));
+        }, result =>
         {
+            var found = result.Found;
             if (!ReferenceEquals(target, _chosen) || version != Race.Track.Version) return;
             for (var i = 0; i < _drives.Count; i++)
                 if (Array.Find(drives, drive => drive.Lap == _drives[i].Lap) is { } measured) _drives[i] = measured;
+            Newest = result.Losses;
+            if (target is null) return;
             // After a stop there are too few laps with this tank for a while. What was found before holds until then.
             if (found.Corners.Count == 0 && _found.Corners.Count > 0) return;
             _found = found;

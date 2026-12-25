@@ -51,6 +51,8 @@ public sealed class EngineerSettings
 
     /// <summary>"en", "pt-BR", "pt-PT", "es-ES" or "es-419". Never without the country: voices, recognisers and number words differ.</summary>
     public string Language = "en";
+    /// <summary>Whoever speaks Portuguese to him gets his answer in Portuguese, and it goes on in that language.</summary>
+    public bool FollowsLanguage = true;
     public Character Character = Character.CalmPro;
     public TalkLevel TalkLevel = TalkLevel.Normal;
     /// <summary>Kinds of calls the driver has switched off, by their name.</summary>
@@ -78,6 +80,14 @@ public sealed class EngineerSettings
     public string Microphone = "";
     /// <summary>LMU's own race director already reads out flags and penalties: leave those to it.</summary>
     public bool LeaveFlagsToGame = true;
+
+    /// <summary>The same in another language. Only to read from: the lists in it are those of this one.</summary>
+    public EngineerSettings In(string language)
+    {
+        var other = (EngineerSettings)MemberwiseClone();
+        other.Language = language;
+        return other;
+    }
 }
 
 public enum RecordWhen : byte { Never, Ask, TestingAndPractice, Always }
