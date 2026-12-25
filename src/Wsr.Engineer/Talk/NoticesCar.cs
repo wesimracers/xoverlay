@@ -132,7 +132,7 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
         // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in. Without any stop the finish counts.
         var (left, plan) = (race.Scarcer.LapsLeft, race.Strategy.Plan);
-        if (race.Finish.LapsToGo <= left || RunsDry(race, race.Scarcer, WayToPits(race)) || plan is { Stops.Count: 0 } || (plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
+        if (race.Finish.LapsToGo <= left || race.Scarcer.RunsDry(toTheLastDrop: false) || plan is { Stops.Count: 0 } || (plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
             || race.Strategy.Window is { First: > 0 and var first } && first <= LapOf(race)) return;
         Want(race, Name(race, "fuel.low", "energy.low"), 90);
     }

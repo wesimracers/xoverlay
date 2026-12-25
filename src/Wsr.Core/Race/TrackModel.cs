@@ -118,6 +118,12 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public float PitEntry => _lane.Entry;
     public float PitExit => _lane.Exit;
 
+    /// <summary>
+    /// Share of the lap from the driver to the pit entry, below 0 when it is behind him. Until the first car has shown where it is, some way before
+    /// the line: a call that comes early costs nothing, one that comes late a lap.
+    /// </summary>
+    public float WayToPits => (PitEntry is >= 0 and var seen ? seen : 0.9f) - Frame.PlayerCar.LapFraction;
+
     /// <summary>Which way the track goes here, radians clockwise from north: for wind and sun. NaN until the outline is known.</summary>
     public float DirectionAt(float fraction) => _outline.DirectionAt(fraction);
 

@@ -60,6 +60,8 @@ public sealed class RaceFinish : RaceModule
     public int Leader { get; private set; }
     /// <summary>The player is on the last lap.</summary>
     public bool LastLap { get; private set; }
+    /// <summary>By the likeliest number the flag falls at the end of this lap: nobody comes in any more. The laps to go may be a second old.</summary>
+    internal bool EndsWithThisLap => LapsToGo <= 1.05f - Frame.PlayerCar.LapFraction;
     /// <summary>The player has taken the flag.</summary>
     public bool Finished { get; private set; }
 
@@ -125,7 +127,8 @@ public sealed class RaceFinish : RaceModule
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
-            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + Race.Curves.ShareOfLap(car, sample.LapFraction), sample.SeenAt);
+            // Behind some laps a float has no room any more for the hair before the line.
+            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + (double)Race.Curves.ShareOfLap(car, sample.LapFraction), sample.SeenAt);
             else if (sample.LapsCompleted > _seen[car].Distance) _seen[car] = (sample.LapsCompleted, Frame.SessionTime);
             _plans[car] = Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver ? PlanOf(car, driver) : default;
         }

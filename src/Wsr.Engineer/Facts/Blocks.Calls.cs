@@ -273,7 +273,7 @@ internal sealed partial class Blocks
         if (call == "box.empty" && RunsDry() is { } dry)
         {
             Sheet.Block(dry);
-            Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
+            Put("left", race.Scarcer.LapsLeft, FactKind.Laps, 1);
         }
         Stop();
         if (!HasRace) return;

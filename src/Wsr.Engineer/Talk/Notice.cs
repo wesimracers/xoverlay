@@ -158,26 +158,11 @@ internal abstract class Notice(string kind)
     /// <summary>He serves a penalty without standing. Whether iRacing's black flag asks for a stop nobody tells us: most do not.</summary>
     protected static bool DrivesThrough(RaceState race) => race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.StopAndGo;
 
-    /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
-    /// <param name="way">Share of the lap to the pit entry.</param>
-    /// <param name="toTheLastDrop">Not even for a driver who saves all he can, the reserve included: then there is really nothing left.</param>
-    protected static bool RunsDry(RaceState race, ResourcePlan plan, float way, bool toTheLastDrop = false)
-    {
-        var laps = toTheLastDrop ? plan.LapsAtMost : plan.LapsLeft;
-        return plan.Available && way > 0 && laps < way + 1 && !(race.Finish.LapsToGo <= Math.Max(laps, 1.05f - race.Frame.PlayerCar.LapFraction));
-    }
-
-    /// <summary>
-    /// Share of the lap to the pit entry, below 0 when it is behind him. Until the first car has shown where it is, some way before the line:
-    /// a call that comes early costs nothing, one that comes late a lap.
-    /// </summary>
-    protected static float WayToPits(RaceState race) => (race.Track.PitEntry is >= 0 and var seen ? seen : 0.9f) - race.Frame.PlayerCar.LapFraction;
-
     /// <summary>Seconds until the driver gets to this place of the lap.</summary>
     protected static float SecondsTo(RaceState race, float place) => race.Me < 0 ? float.NaN : race.Curves.Seconds(race.Me, race.Frame.PlayerCar.LapFraction, place).Value;
 
     /// <summary>Seconds to the pit entry, NaN when it is behind him.</summary>
-    protected static float SecondsToPits(RaceState race) => WayToPits(race) is > 0 and var way ? SecondsTo(race, race.Frame.PlayerCar.LapFraction + way) : float.NaN;
+    protected static float SecondsToPits(RaceState race) => race.Track.WayToPits is > 0 and var way ? SecondsTo(race, race.Frame.PlayerCar.LapFraction + way) : float.NaN;
 
     /// <summary>The car so many places in front (-) or behind (+) in the class that is still on the road, -1 when there is none and outside a race.</summary>
     protected static int Neighbour(RaceState race, int step)

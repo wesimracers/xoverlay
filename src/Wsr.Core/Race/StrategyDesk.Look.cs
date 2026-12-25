@@ -284,16 +284,18 @@ public sealed partial class StrategyDesk
         for (var on = lap; on <= last; on++)
         {
             var seconds = Race.Now - now.At + ((on - lap) * Race.Pace[Race.Me].Typical);
-            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || !Blinds((float)(now.From + (turns * seconds)))) continue;
+            if (Blinded(Race.Track, now.Height + (rises * seconds), (float)(now.From + (turns * seconds))) is null) continue;
             (first, until) = (first < 0 ? on : first, on);
         }
         if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1));
     }
 
-    private bool Blinds(float from)
+    /// <summary>The first corner for which he brakes towards a sun that stands so low and there. Null when it blinds nobody.</summary>
+    public static Corner? Blinded(TrackModel track, double height, float from)
     {
-        foreach (var corner in Race.Track.Corners)
-            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return true;
-        return false;
+        if (height is not (> 0 and < LowSun)) return null;
+        foreach (var corner in track.Corners)
+            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
+        return null;
     }
 }

@@ -132,20 +132,11 @@ internal sealed partial class Blocks
         if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
     }
 
-    /// <summary>Where the sun stands in the driver's eyes when he brakes: low, and in the direction he drives.</summary>
+    /// <summary>Where the sun stands in the driver's eyes when he brakes.</summary>
     public void Sun()
     {
-        const float low = 12 * (MathF.PI / 180), ahead = 20 * (MathF.PI / 180);
-        var weather = Frame.Weather;
         Sheet.Block("sun");
-        if (!(weather.SunHeight > 0) || !(weather.SunHeight < low)) return;
-        foreach (var corner in race.Track.Corners)
-        {
-            var off = race.Track.DirectionAt(corner.BrakingStart) - weather.SunFrom;
-            if (float.IsNaN(off) || MathF.Abs(off - (MathF.Round(off / MathF.Tau) * MathF.Tau)) >= ahead) continue;
-            At("where", corner.Apex);
-            return;
-        }
+        if (StrategyDesk.Blinded(race.Track, Frame.Weather.SunHeight, Frame.Weather.SunFrom) is { } corner) At("where", corner.Apex);
     }
 
     public void Wind()

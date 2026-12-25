@@ -139,19 +139,8 @@ internal sealed partial class Blocks
         Doubt(plan);
     }
 
-    /// <summary>
-    /// What is used up before he could do another lap after this one: then he comes in, whatever the plan says. The strategist may count with a driver
-    /// who saves; without him the reserve stays in the tank. On the last lap he only has to get home.
-    /// </summary>
-    private string? RunsDry()
-    {
-        if (!IsOn || IsInPits) return null;
-        // The laps to go may be up to a second old.
-        const float littleLater = 0.05f;
-        var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);
-        var plan = isEnergy ? race.Energy : race.Fuel;
-        return race.Finish.LapsToGo > rest + littleLater && (race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) < rest + 1 ? isEnergy ? "energy" : "fuel" : null;
-    }
+    /// <summary>What is used up before he comes round to the pits once more: then he comes in, whatever the plan says. The strategist may count with a driver who saves; without him the reserve stays in the tank.</summary>
+    private string? RunsDry() => IsOn && !IsInPits && race.Scarcer.RunsDry(toTheLastDrop: race.Strategy.Plan is not null) ? race.Energy.Limiting ? "energy" : "fuel" : null;
 
     private void Planned(in PlannedStop stop)
     {
