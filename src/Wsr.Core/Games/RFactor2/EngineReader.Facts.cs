@@ -120,6 +120,7 @@ public abstract partial class EngineReader
             PlayerCar = _me < 0 ? PlayerCarInfo.Unknown : new PlayerCarInfo
             {
                 Path = CarNameOf(_grid[_me]), Name = CarNameOf(_grid[_me]), RedlineRpm = _ownFacts.Limiter, TankLitres = _ownFacts.Tank, ForwardGears = _ownFacts.Gears,
+                Wheelbase = library?.Find(CarNameOf(_grid[_me]))?.Wheelbase ?? float.NaN,
             },
         }, _session);
     }

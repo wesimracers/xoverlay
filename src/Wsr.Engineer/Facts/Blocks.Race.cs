@@ -229,18 +229,16 @@ internal sealed partial class Blocks
     /// <param name="alsoUnknown">Say that nobody knows yet whether the last contact has cost anything.</param>
     public void Health(bool alsoUnknown = true)
     {
-        const float noLoss = 0.6f;
         var check = race.Driving.Health;
         Sheet.Block("health");
         if (check.SinceLap < 0) return;
         if (check.Trust == Trust.Unknown) Word("loss", alsoUnknown ? "unknown" : null);
-        else if (!(check.TopSpeedLoss >= noLoss)) Sheet.Word("loss", "none");
+        else if (!(check.TopSpeedLoss >= CarCheck.NoLoss)) Sheet.Word("loss", "none");
         else
         {
             Put("loss", check.TopSpeedLoss, FactKind.Speed, 0, check.Trust);
             Put("loss", check.SecondsPerLap, FactKind.SecondsPerLap, 1, Trust.Estimated);
         }
-        const float noPull = 1;
-        if (MathF.Abs(check.Pull) >= noPull) Sheet.Add("pull", MathF.Abs(check.Pull) * (MathF.PI / 180), FactKind.Angle, 0, check.Trust);
+        if (MathF.Abs(check.Pull) >= CarCheck.NoPull) Sheet.Add("pull", MathF.Abs(check.Pull) * (MathF.PI / 180), FactKind.Angle, 0, check.Trust);
     }
 }

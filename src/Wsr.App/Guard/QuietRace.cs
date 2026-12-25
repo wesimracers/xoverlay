@@ -210,11 +210,10 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private StrangerWindow Describe(nint window, uint process, string program, string path, bool front)
     {
         const int extendedStyle = -20;
-        const uint nearest = 2;
         var style = (uint)User32.GetWindowLongPtr(window, extendedStyle);
         var overlay = (style & User32.WS_EX_TRANSPARENT) != 0 || (style & (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST)) == (User32.WS_EX_NOACTIVATE | User32.WS_EX_TOPMOST);
         User32.GetWindowRect(window, out var place);
-        var screen = Screens.All().Find(candidate => candidate.Handle == User32.MonitorFromWindow(_game, nearest));
+        var screen = Screens.All().Find(candidate => candidate.Handle == GameScreen());
         var box = Box.FromEdges(place.Left, place.Top, place.Right, place.Bottom);
         var over = screen is null ? 0 : screen.Area.Intersect(box).Area;
         var text = stackalloc char[128];
@@ -260,9 +259,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         {
             var width = Math.Min(box.Width, target.Work.Width);
             var height = Math.Min(box.Height, target.Work.Height);
-            const uint asynchronous = 0x4000;
-            var moved = User32.SetWindowPos(window, 0, target.Work.X + ((target.Work.Width - width) / 2), target.Work.Y + ((target.Work.Height - height) / 2), width, height,
-                User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | asynchronous);
+            var moved = Move(window, target.Work.X + ((target.Work.Width - width) / 2), target.Work.Y + ((target.Work.Height - height) / 2), width, height);
             result = moved ? InterruptionResult.MovedAway : InterruptionResult.Refused;
         }
         else if (decision.Action != QuietAction.LeaveAlone)
@@ -272,6 +269,13 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         if (result == InterruptionResult.Refused && _moved.RemoveAll(moved => moved.Window == window) > 0) Remember();
         if (decision.ReturnFocus && User32.SetForegroundWindow(_game)) _gameInFrontUntil = double.PositiveInfinity;
         Note(stranger.Program, stranger.Path, result);
+    }
+
+    /// <summary>Its program does it when it gets to it: one that hangs does not hold us up.</summary>
+    private static bool Move(nint window, int x, int y, int width, int height)
+    {
+        const uint asynchronous = 0x4000;
+        return User32.SetWindowPos(window, 0, x, y, width, height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | asynchronous);
     }
 
     /// <summary>Windows shows such questions on a desktop of their own. We only learn that it happened.</summary>
@@ -292,11 +296,16 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         if (known < 0) Log.Info($"quiet while racing: {program} {result}");
     }
 
-    private Core.Overlays.Screen? OtherMonitor()
+    private nint GameScreen()
     {
         const uint nearest = 2;
+        return User32.MonitorFromWindow(_game, nearest);
+    }
+
+    private Core.Overlays.Screen? OtherMonitor()
+    {
         if (!_settings.MovePopupsToOtherMonitor) return null;
-        var game = User32.MonitorFromWindow(_game, nearest);
+        var game = GameScreen();
         var others = Screens.All().FindAll(screen => screen.Handle != game);
         return others.Find(screen => screen.Id == _settings.OtherMonitor) ?? (others.Count > 0 ? others[0] : null);
     }
@@ -308,13 +317,12 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     private void PutBack()
     {
         const int showQuietly = 8;
-        const uint asynchronous = 0x4000;
         foreach (var moved in _moved)
         {
             User32.GetWindowThreadProcessId((nint)moved.Window, out var process);
             if (process != moved.Process) continue;     // it is gone
             if (moved.WasHidden) User32.ShowWindowAsync((nint)moved.Window, showQuietly);
-            else User32.SetWindowPos((nint)moved.Window, 0, moved.X, moved.Y, moved.Width, moved.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | asynchronous);
+            else Move((nint)moved.Window, moved.X, moved.Y, moved.Width, moved.Height);
         }
         _moved.Clear();
         if (_focusTimeout is { } timeout && SetFocusTimeout(timeout)) _focusTimeout = null;
