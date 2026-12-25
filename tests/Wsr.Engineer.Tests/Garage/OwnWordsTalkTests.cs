@@ -138,7 +138,8 @@ public sealed class OwnWordsTalkTests
         stage.ComeIn();
         stage.Live(10);
         Tell(stage, "The front is sleepy on exit.");
-        Tell(stage, "It has no grip.");
+        Tell(stage, "It reacts slowly.");
+        Tell(stage, "No, it has no grip.");
         Assert.Equal(Feeling.NoGrip, stage.Lab.Words.Single().Means);
         Assert.Equal((Feeling.Understeer, FeelingPhase.Exit), stage.Lab.ForAi().Said.Single() is var said ? (said.Note.Feeling, said.Note.Phase) : default);
         stage = Garage();

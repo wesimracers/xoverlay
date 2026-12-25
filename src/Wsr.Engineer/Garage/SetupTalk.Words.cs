@@ -91,7 +91,8 @@ internal sealed partial class SetupTalk
         // "Are the rear tyres worn?"
         if (!words.HasComplaint && (words.Asks || (words.Any(Says.Question) && words.Unknown > 0))) return false;
         if (words.Meant is not Feeling.Good and var means) return words.FromBrain ? AskWord(race, open with { Guess = means, Where = words.Where }) : Learn(open.Word, means, words.Where, open.Said, race);
-        if (open.Guess != Feeling.Good && words.Any(Says.Yes) && !words.Any(Says.No)) return Learn(open.Word, open.Guess, open.Where, open.Said, race);
+        // "Yes, but on entry."
+        if (open.Guess != Feeling.Good && words.Any(Says.Yes) && !words.Any(Says.No)) return Learn(open.Word, open.Guess, words.Where == FeelingPhase.Everywhere ? open.Where : words.Where, open.Said, race);
         if (words.Any(Says.Wait)) return null;
         if (words.Any(Says.Leave)) return LeaveWord(race);
         if (words.Any(Says.Unsure) || words.DeniesSide || (open.Guess != Feeling.Good && words.Any(Says.No))) return AskInOtherWords(race, open);
@@ -156,11 +157,11 @@ internal sealed partial class SetupTalk
             // What he has told about the time meanwhile stays.
             if (isCorrected && _asks != Asks.Nothing && _plan.Complaint is not null)
             {
-                (_plan.Complaint, _plan.Where, _plan.KnowsWhere) = (means, clear.Where, false);
-                lab.Feel(NoteOf(means, clear, race));
+                (_plan.Complaint, _plan.Where, _plan.KnowsWhere) = (clear.Complaint, clear.Where, false);
+                lab.Feel(NoteOf(clear.Complaint, clear, race));
                 GoOn(race);
             }
-            else if (isOnlyWord) lab.Feel(NoteOf(means, clear, race));
+            else if (isOnlyWord) lab.Feel(NoteOf(clear.Complaint, clear, race));
             else TakeClear(clear, race, canThink: false);
         }
         _explained = (word, said, race.Now);

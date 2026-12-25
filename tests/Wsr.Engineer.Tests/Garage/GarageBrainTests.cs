@@ -109,10 +109,11 @@ public sealed class GarageBrainTests
     }
 
     [Theory]
-    [InlineData("Yes.", Feeling.SlowToReact)]
-    [InlineData("No, it has no grip.", Feeling.NoGrip)]
-    [InlineData("Forget about it, mate.", null)]
-    public async Task What_a_brain_takes_a_strange_word_for_is_only_kept_when_he_says_yes(string answer, Feeling? kept)
+    [InlineData("Yes.", Feeling.SlowToReact, FeelingPhase.Exit)]
+    [InlineData("Yes, but on entry.", Feeling.SlowToReact, FeelingPhase.Entry)]
+    [InlineData("No, it has no grip.", Feeling.NoGrip, FeelingPhase.Everywhere)]
+    [InlineData("Forget about it, mate.", null, null)]
+    public async Task What_a_brain_takes_a_strange_word_for_is_only_kept_when_he_says_yes(string answer, Feeling? kept, FeelingPhase? where)
     {
         var stage = Garage(SessionKind.Practice);
         var (outcome, _, _) = await Ask(stage, "Why does it get so sleepy when I go on the power?", TakesItForSlow);
@@ -121,7 +122,7 @@ public sealed class GarageBrainTests
         Assert.Empty(stage.Lab.Words);
         stage.Tell(answer);
         stage.Live(12);
-        Assert.Equal(kept, stage.Lab.Words.SingleOrDefault()?.Means);
+        Assert.Equal((kept, where), (stage.Lab.Words.SingleOrDefault()?.Means, stage.Lab.Words.SingleOrDefault()?.Where));
     }
 
     /// <summary>He did not want to explain it, or he has gone to the kitchen. The brain still takes it for something, and that counts for nothing.</summary>
