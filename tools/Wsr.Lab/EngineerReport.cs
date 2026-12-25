@@ -4,9 +4,11 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Tests;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Lab;
 
@@ -21,6 +23,7 @@ internal static class EngineerReport
     {
         ["iracing"] = DemoScript.Dry with { Incidents = [new(700, 1, IncidentCause.OffTrack)] },
         ["lmu"] = DemoScript.Dry with { Sim = Sim.LeMansUltimate, Player = 13 },
+        ["calm"] = DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 6)], Player = 6, Seed = 5 }, ["alone"] = DemoScript.Dry with { Field = [(DemoScript.Gt3, 1)], Player = 0 },
         ["busy"] = DemoScript.Busy,
         ["gt3"] = DemoScript.Busy with { Player = 45, Seed = 31 },
         ["drying"] = DemoScript.Drying with { Field = DemoScript.Busy.Field },
@@ -29,7 +32,7 @@ internal static class EngineerReport
         ["short"] = Planted.ShortOval, ["oval"] = Planted.ShortOval,
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player, string habit, bool coach)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
@@ -46,22 +49,22 @@ internal static class EngineerReport
             },
         };
         Log.Failed += error => Console.WriteLine($"FAULT {error}");
+        // The games name what is driven. For another kind of session the sign on the door is changed, which is all the engineer goes by.
+        var kind = session.Length > 0 ? Enum.Parse<SessionKind>(session, true) : SessionKind.Unknown;
         if (races.Length == 0)
         {
             var script = scene is "trouble" or "short" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
             if (seed >= 0) script = script with { Seed = seed };
             if (player >= 0) script = script with { Player = player };
+            if (habit.Split(',') is [var what, var at, var strength, var from, var until]) script = script with { Plants = [.. script.Plants, new Plant(Enum.Parse<PlantKind>(what, true), float.Parse(from), float.Parse(until), script.Player, float.Parse(at), 0.02f, float.Parse(strength))] };
             // Only iRacing takes orders for the pit stop.
             crew.Supported = script.Sim == Sim.IRacing;
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
-            // The simulator knows only races. For the others the sign on the door is changed, which is all the engineer goes by.
-            var kind = Enum.Parse<SessionKind>(session, true);
-            var (info, seen) = (simulator.Info, simulator.Info);
+            if (coach) show.Coach = simulator.Track.LapOf(simulator.ClassOf(script.Player));
             simulator.RunUntil(script.Formation + script.RaceSeconds + 150, scene == "trouble" ? 0.1 : 0.05, frame, _ =>
             {
-                if (kind != SessionKind.Race && (seen != simulator.Info || info == simulator.Info)) (seen, info) = (simulator.Info, simulator.Info with { Sessions = [simulator.Info.Sessions[0] with { Kind = kind }] });
                 if (scene is "short" or "oval") Planted.Apart(frame, simulator.Info);
-                show.Step(race, frame, kind == SessionKind.Race ? simulator.Info : info);
+                show.Step(race, frame, show.As(kind, simulator.Info));
             });
         }
         else if (races[0].EndsWith(".wsr", StringComparison.Ordinal))
@@ -69,7 +72,8 @@ internal static class EngineerReport
             using var replay = new ReplayReader(races[0]);
             replay.Feed(new RaceState(replay.Knowledge), new Frame(), each: show.After);
         }
-        else show.Play(races, minutes * 60);
+        else if (races[0].EndsWith(".ibt", StringComparison.Ordinal)) show.Drive(races, kind == SessionKind.Unknown ? SessionKind.Practice : kind);
+        else show.Play(races, minutes * 60, kind);
         show.Print();
         return 0;
     }
@@ -89,13 +93,29 @@ internal static class EngineerReport
         private readonly List<string> _lines = [];
         private readonly HashSet<Remark> _known = [];
         private readonly Dictionary<Remark, string> _open = [];
-        private int _heard;
-        private double _raced, _last = double.NaN;
+        /// <summary>Everything he said without being asked, and on which lap.</summary>
+        private readonly List<(int Lap, string Call, string Text, double Seconds)> _said = [];
+        /// <summary>His own best lap becomes the target by itself, as in the app.</summary>
+        private readonly TargetShelf _shelf = new(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance, Path.GetTempPath());
+        private int _heard, _overBraking;
+        private double _raced, _driven, _last = double.NaN, _silentSince = double.NaN;
+        private (double Seconds, int Lap) _silence;
         private int _laps;
         private string _from = "";
         private byte _load;
+        private (SessionKind Kind, RaceInfo Seen, RaceInfo Shown) _sign;
+
+        /// <summary>The same session under another name.</summary>
+        public RaceInfo As(SessionKind kind, RaceInfo info)
+        {
+            if (kind == SessionKind.Unknown || info.Sessions.All(one => one.Kind == kind)) return info;
+            if (!ReferenceEquals(_sign.Seen, info)) _sign = (kind, info, info with { Sessions = [.. info.Sessions.Select(one => one with { Kind = kind })] });
+            return _sign.Shown;
+        }
 
         public Action<RaceState>? Before { get; init; }
+        /// <summary>The lap he drives against, null = his own best one.</summary>
+        public TargetLap? Coach { get; set; }
 
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
@@ -107,10 +127,16 @@ internal static class EngineerReport
         {
             line.Step(race.Now);
             Before?.Invoke(race);
+            if (Coach is null) _shelf.Follow(race);
+            else race.Target.Choose(Coach);
             var silent = line.State != LineState.Speaking;
             director.Watch(race);
             if (silent && line.State == LineState.Speaking) (_from, _load) = (Place(race), 0);
-            if (line.State == LineState.Speaking) _load = Math.Max(_load, race.Track.Load);
+            var drives = race.Me >= 0 && race.Frame.Player.Driving && !race.Frame.PlayerCar.OnPitRoad && !race.Finish.Finished && race.Session.Phase == SessionPhase.Racing && race.Frame.Player.Speed > 10;
+            if (line.State == LineState.Speaking && drives) _load = Math.Max(_load, race.Track.Load);
+            if (drives && race.Now - _last is > 0 and < 5) _driven += race.Now - _last;
+            if (!drives || line.State == LineState.Speaking || double.IsNaN(_silentSince)) _silentSince = race.Now;
+            else if (race.Now - _silentSince > _silence.Seconds) _silence = (race.Now - _silentSince, race.Frame.PlayerCar.Lap);
             if (race.Session is { IsRace: true, Phase: SessionPhase.Racing } && race.Now - _last is > 0 and < 5) _raced += race.Now - _last;
             _last = race.Now;
             if (race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted > _laps)
@@ -122,6 +148,8 @@ internal static class EngineerReport
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
+                if (Phrases.Calls.Contains(call.Name) && !call.Name.StartsWith("answer.", StringComparison.Ordinal)) _said.Add((race.Me >= 0 ? race.Frame.PlayerCar.Lap : 0, call.Name, text, until - from));
+                if (_load >= 3 && call.Line!.Urgency > 0) _overBraking++;
                 Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s from {_from}, load up to {_load}, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
             }
             if (!held) return;
@@ -140,6 +168,8 @@ internal static class EngineerReport
             }
         }
 
+        private const int SoonAgain = 10;
+
         private void Tell(RaceState race, double at, string what, string call, string text)
         {
             var car = race.Me >= 0 ? race.Frame.PlayerCar : default;
@@ -154,11 +184,31 @@ internal static class EngineerReport
         }
 
         /// <summary>The recordings of the old app hold two readings per second and no pedals: the car's speed tells when the driver brakes.</summary>
-        public void Play(string[] files, double seconds)
+        public void Play(string[] files, double seconds, SessionKind kind)
         {
             var race = new RaceState(NoKnowledge.Instance);
             var steps = new SmoothTape(files, seconds);
-            steps.Play((frame, info) => Step(race, frame, info));
+            steps.Play((frame, info) => Step(race, frame, As(kind, info)));
+        }
+
+        /// <summary>Telemetry of iRacing, sixty readings per second with everything his hands and feet did, and nobody else on the road. Several files are one drive.</summary>
+        public void Drive(string[] files, SessionKind kind)
+        {
+            var race = new RaceState(NoKnowledge.Instance);
+            var (clock, laps) = (0.0, 0);
+            foreach (var file in files)
+            {
+                var (before, begun) = (laps, false);
+                TelemetryTape.Play(file, 1, clock, (frame, info) =>
+                {
+                    ref var car = ref frame.Cars[0];
+                    if (!begun) (begun, before) = (true, laps - car.LapsCompleted);
+                    (frame.SessionTime, car.SeenAt, car.LapsCompleted, car.Lap) = (frame.Clock, frame.Clock, car.LapsCompleted + before, car.Lap + before);
+                    (clock, laps) = (frame.Clock, car.LapsCompleted);
+                    Step(race, frame, As(kind, info));
+                });
+                clock += 1;
+            }
         }
 
         public void Print()
@@ -168,6 +218,10 @@ internal static class EngineerReport
             var judged = director.Calls.All.Where(remark => remark.Right is not null).ToList();
             Console.WriteLine();
             Console.WriteLine($"{said.Count} calls of his own in {_raced / 60:0} minutes of racing, {_laps} laps: {said.Count / Math.Max(1.0, _laps):0.00} per lap{(_raced > 0 ? $", {said.Count * 3600 / _raced:0} per hour" : "")}; {director.Calls.All.Count(remark => remark.Fate == Fate.HeldBack)} held back");
+            var tips = said.Count(remark => remark.Kind == "coaching");
+            var again = _said.Where((one, i) => _said.Take(i).Any(before => before.Text == one.Text && one.Lap - before.Lap <= SoonAgain)).ToList();
+            Console.WriteLine($"tips: {tips} of {said.Count} ({(said.Count == 0 ? 0 : tips * 100 / said.Count)} %); the same words again within {SoonAgain} laps: {again.Count}{(again.Count > 0 ? $" ({string.Join(", ", again.GroupBy(one => one.Call).Select(call => $"{call.Key} {call.Count()}"))})" : "")}");
+            Console.WriteLine($"over a braking zone: {_overBraking}; he talks {_said.Sum(one => one.Seconds) / Math.Max(1, _driven) * 100:0} % of the time; longest silence {_silence.Seconds:0} s, on lap {_silence.Lap}");
             Console.WriteLine("by kind: " + string.Join(", ", said.GroupBy(remark => remark.Kind).OrderByDescending(kind => kind.Count()).Select(kind => $"{kind.Key} {kind.Count()}")));
             Console.WriteLine($"forecasts: {judged.Count} checked, {judged.Count(remark => remark.Right == true)} right" + string.Concat(judged.Where(remark => remark.Right == false).Select(remark => $"; wrong: {remark.Call} on lap {remark.Lap}, {remark.Off}")));
         }

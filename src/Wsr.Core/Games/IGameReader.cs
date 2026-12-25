@@ -61,6 +61,9 @@ public interface IGameReader : IDisposable
     /// <summary>The newest facts about session, track and drivers. A new object with a higher version replaces it after a change.</summary>
     RaceInfo Info { get; }
 
+    /// <summary>The memory it reads, by the names that the game gives it, for whoever writes down what the game hands out. Empty where there is none.</summary>
+    IReadOnlyList<(string Name, IGameMemory Memory)> Blocks => [];
+
     /// <summary>
     /// Fills the frame completely: it starts with <see cref="Frame.Clear"/>, so nothing of an earlier reading is left. A
     /// value the game does not have stays unknown, also when the game writes 0 or -1 in its place.

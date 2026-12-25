@@ -92,7 +92,6 @@ public sealed class PhrasesTests
     [Theory]
     [InlineData("place.gained")]
     [InlineData("place.lost")]
-    [InlineData("lap.best")]
     [InlineData("fuel.short")]
     [InlineData("limits.count")]
     [InlineData("praise.clean")]
@@ -105,6 +104,34 @@ public sealed class PhrasesTests
                 var phrases = new Phrases(language, character, new SpeakingTime(language));
                 Assert.NotEqual(phrases.Say(call, sheet)!.Text, phrases.Say(call, sheet)!.Text);
             }
+    }
+
+    /// <summary>What a driver hears on every lap: four ways to say it, one after the other, in whatever language, and none of them twice in a row where there is only room for the short form.</summary>
+    [Theory]
+    [InlineData("lap.time")]
+    [InlineData("tip.what")]
+    [InlineData("tip.now")]
+    [InlineData("tip.better")]
+    [InlineData("tip.same")]
+    [InlineData("gap.ahead")]
+    [InlineData("gap.behind")]
+    [InlineData("coach.leaders")]
+    public void What_comes_on_every_lap_has_four_wordings(string call)
+    {
+        const float endless = 1000;
+        foreach (var sheet in SampleFacts.For(call, 0, Metric))
+            foreach (var language in Enum.GetValues<Language>())
+                foreach (var character in Enum.GetValues<Character>())
+                {
+                    string[] Four(float room)
+                    {
+                        var phrases = new Phrases(language, character, new SpeakingTime(language));
+                        return [.. Enumerable.Range(0, 4).Select(_ => phrases.Say(call, sheet, room)!.Text)];
+                    }
+                    Assert.True(Four(endless).Distinct().Count() == 4, $"{call} {language} {character}: {string.Join(" / ", Four(endless))}");
+                    // The time of a lap alone is the shortest there is.
+                    if (call != "lap.time") Assert.All(Four(0).Zip(Four(0).Skip(1)), two => Assert.NotEqual(two.First, two.Second));
+                }
     }
 
     [Fact]

@@ -22,7 +22,7 @@ public sealed class SectorsOverlay : Overlay
         Columns =
         [
             CarColumns.Position with { Title = "Place by the last lap" }, CarColumns.Number, CarColumns.Name, CarColumns.Car with { OnByDefault = false },
-            new("s1", "S1", "First sector shown", 7.2f), new("s2", "S2", "Second sector shown", 7.2f), new("s3", "S3", "Third sector shown", 7.2f),
+            new("s1", "S1", "First sector shown", 7.2f), new("s2", "S2", "Second sector shown", 7.2f), new("s3", "S3", "Third sector shown", 7.2f) { Sector = 3 },
             new("lap", "LAP", "Lap time", 8.4f), CarColumns.Tyre,
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
