@@ -43,7 +43,7 @@ unit.kilometres = kilometro | kilometros | km
 unit.millimetres = milimetro | milimetros | mm
 unit.points = x | punto | puntos | incidente | incidentes
 unit.minutes = minuto | minutos | min
-unit.hours = hora | horas | h
+unit.hours = hora | horas | horita | horitas | h
 unit.stops = parada | paradas | detencion | detenciones | pit stop | pit stops
 unit.cars = coche | coches | auto | autos | carro | carros
 unit.places = posicion | posiciones | puesto | puestos | lugar | lugares | plaza | plazas
@@ -591,7 +591,7 @@ car.plain = genial | excelente | perfecto | perfecta | increible | fantastico | 
   | raro | rara | extrano | extrana | gracioso | especial | interesante | malo | mala | mierda | basura | porqueria | asco | jodido | jodida | cagado | cagada | desastre | horrible | imposible | inconducible | inmanejable | dificil | facil | complicado | complicada | diferente | distinto | distinta | normal | loco
   | loca | tarde | temprano | pronto | frio | fria | caliente | calor | oscuro | noche | dia | divertido | divertida | aburrido | cansado | caro | cara | barato | nuevo | nueva | viejo | vieja | usado | gastado | gastada | gastados | gastadas | desgastado | desgastados | listo | lista
   | hora | carrera | vuelta | vueltas | sesion | juego | pista | curva | verdad | cierto | importante | vacio | lleno | abierto | cerrado | parado | roto | rota | destrozado | destrozada | danado | fino | fina | redondo | volando | encendido | conectado | desconectado | legal | ilegal | vibrando | temblando | tirando | lunes | martes | miercoles | jueves | viernes | sabado | domingo
-  | lujo | chupado | chupada | tirado | tirada | padrisimo | chocado | prestado | alquilado | pipa
+  | tranqui | mmm | lujo | chupado | chupada | tirado | tirada | padrisimo | chocado | prestado | alquilado | pipa
   | cohete | avion | sueno | broma | monstruo | funcionando | cargando | lloviendo | manana | posible | ningun
   | ninguna | alguna | algun | otro | otra | cena | mujer | casa | cerveza | cafe | trabajo | esperado
   | estable | estabilidad | pegado | pegada | clavado | clavada | plantado | plantada | comodo | comoda | neutro | neutra | afilado | suave | razonable | justo | controlable | tranquilo | tranquila | firme

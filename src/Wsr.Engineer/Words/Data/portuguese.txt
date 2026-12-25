@@ -44,7 +44,7 @@ unit.kilometres = quilometro | quilometros | km
 unit.millimetres = milimetro | milimetros | mm
 unit.points = x | ponto | pontos | incidente | incidentes
 unit.minutes = minuto | minutos | min
-unit.hours = hora | horas | h
+unit.hours = hora | horas | horinha | horinhas | h
 unit.stops = parada | paradas | paragem | paragens | pit stop | pit stops
 unit.cars = carro | carros
 unit.places = posicao | posicoes | lugar | lugares
@@ -603,7 +603,7 @@ car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | mara
   | doido | doida | tarde | cedo | frio | fria | quente | calor | escuro | noite | dia | divertido | divertida | chato | chata | cansativo | caro | cara | barato | novo | nova | velho | velha | usado | usada | gasto | gasta | gastos | gastas | careca | carecas | pronto | pronta | hora
   | corrida | volta | voltas | sessao | treino | jogo | pista | curva | verdade | certo | errado | importante | vazio | cheio | aberto | fechado | parado | quebrado | quebrada | partido | partida | destruido | destruida | danificado | batido | batida | redondo | redondinho | voando | ligado | desligado | conectado | desconectado | legalizado | tremendo | vibrando | puxando | puxa | segunda | sexta | sabado | domingo
   | maravilha | melhorzinho | melhorzinha | esquentando | esfriando | ventando | valendo | osso | alugado | emprestado | avariado | avariada
-  | espanha
+  | espanha | hum
   | foguete | sonho | piada | monstro | funcionando | carregando | acabando | chovendo
   | amanha | possivel | combinado | melhorando | piorando | nenhum | nenhuma | alguma | algum | outro | outra | jantar | mulher | casa | cerveja | cafe | trabalho | esperado
   | estavel | estabilidade | colado | colada | grudado | grudada | plantado | confortavel | neutro | neutra | afiado | afiada | suave | razoavel | justo | controlavel | calmo | calma | firme

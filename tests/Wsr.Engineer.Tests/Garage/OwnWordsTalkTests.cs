@@ -356,6 +356,30 @@ public sealed class OwnWordsTalkTests
         Assert.StartsWith("Got it. Dopey means oversteer. Before or after you touch the throttle?", Tell(stage, "The rear."), StringComparison.Ordinal);
     }
 
+    /// <summary>How long he has and whose setup it is he says with words of any kind. None of them is about the car.</summary>
+    [Theory]
+    [InlineData("en", "Let's test the setup.", "Depends.")]
+    [InlineData("pt-BR", "Vamos testar o acerto.", "Um tempinho.")]
+    [InlineData("es-ES", "Quiero probar el reglaje.", "Un ratito.")]
+    [InlineData("en", "Let's test the setup, I have 45 minutes, and it reacts slowly.", "Hymo.")]
+    [InlineData("en", "Let's test the setup, I have 45 minutes, and it reacts slowly.", "It's Hymo.")]
+    public void To_another_question_a_strange_word_is_no_word_for_the_car(string language, string wish, string answer)
+    {
+        var stage = new GarageStage(GarageSetups.Gt3(), set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), shelf: _shelf);
+        stage.Live(10);
+        Tell(stage, wish);
+        Assert.Equal(wish.Contains("45", StringComparison.Ordinal) ? "setup.origin" : "setup.time", stage.Said.Last());
+        Assert.False(stage.Tell(answer));
+    }
+
+    [Fact]
+    public void A_little_hour_is_an_hour()
+    {
+        var stage = Garage("pt-BR");
+        Tell(stage, "Vamos testar o acerto.");
+        Assert.Equal("O que mais incomoda: a frente, a traseira ou outra coisa?", Tell(stage, "Uma horinha."));
+    }
+
     /// <summary>Whoever looks for his word says "I don't know" in between. That is not the answer "nothing".</summary>
     [Theory]
     [InlineData("en", "Let's test the setup, I have 45 minutes.", "It just feels, I don't know, sleepy.", "What do you mean by sleepy")]

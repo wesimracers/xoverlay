@@ -53,9 +53,14 @@ internal sealed partial class SetupTalk
     }
 
     /// <summary>He has said something about his car, and the deciding word means nothing to us. "It was brutal" and long stories are for a brain, when there is one.</summary>
-    private bool IsPuzzling(GarageWords words, bool canThink) =>
-        words is { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } && !words.Any(OtherWishes) && !(canThink && words.Unknown > GarageWords.TooManyUnknown)
-        && (Expects ? (words.Has & ~(Beside | Says.Unsure)) == 0 : words.About == GarageWords.Of.Car || (words.About == GarageWords.Of.It && !canThink));
+    private bool IsPuzzling(GarageWords words, bool canThink)
+    {
+        if (words is not { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } || words.Any(OtherWishes) || (canThink && words.Unknown > GarageWords.TooManyUnknown)) return false;
+        if (!Expects) return words.About == GarageWords.Of.Car || (words.About == GarageWords.Of.It && !canThink);
+        // "What bothers you most?" "Sleepy." But a strange word that says how long he has or whose setup it is has nothing to do with the car.
+        var isAboutCar = words.About == GarageWords.Of.Car || _asks == Asks.Complaint || (_asks == Asks.Nothing && _test is { Phase: TestPhase.Ask });
+        return isAboutCar && (words.Has & ~(Beside | Says.Unsure)) == 0;
+    }
 
     private bool MayAsk(string word, RaceState race) => Hears && !race.Frame.Player.Driving && _ignored < MostIgnored && !WasAsked(word) && !IsName(word, race);
 
