@@ -1,11 +1,6 @@
 using System.Collections.Concurrent;
 using Wsr.Core.Chat;
-using Wsr.Core.Drawing;
-using Wsr.Core.Overlays;
-using Wsr.Core.Settings;
 using Wsr.Core.Ui;
-using Wsr.Core.Ui.Pages;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
