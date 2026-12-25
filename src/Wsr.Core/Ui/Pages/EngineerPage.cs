@@ -205,7 +205,7 @@ public sealed class EngineerPage : Page
         var other = engineer.QuickBrain.Provider is not ("" or "none");
         if (ui.Toggle("Another AI while I drive", ref other, "For a quicker one. Off: the same AI answers you everywhere."))
         {
-            engineer.QuickBrain = new BrainChoice { Provider = other ? now.Service.Length > 0 ? now.Service : AiService.All.First(service => app.Service<ISecretStore>().Has(service.Id)).Id : "" };
+            engineer.QuickBrain = new BrainChoice { Provider = !other ? "" : now.Service.Length > 0 ? now.Service : AiService.All.FirstOrDefault(service => app.Service<ISecretStore>().Has(service.Id))?.Id ?? "openai-plan" };
             changed = true;
         }
         return other ? changed | BrainPicker.Draw(ui, app, "Who answers while you drive", "", engineer.QuickBrain, now, quick: true) : changed;
@@ -304,7 +304,7 @@ public sealed class EngineerPage : Page
         var changed = ui.Choice("Limit for one session", ref engineer.SessionLimit, Ui.OrNow(SessionLimits, engineer.SessionLimit, "$0.##"), $"This session: ${session:F2}");
         changed |= ui.Choice("Limit for one month", ref engineer.MonthlyLimit, Ui.OrNow(MonthLimits, engineer.MonthlyLimit, "$0.##"), $"This month: ${month:F2}. At the limit he goes on with fixed sentences and the Windows voice.");
         if (ui.Filter.Length == 0 && ui.More("What it costs"))
-            ui.Document("- An answer with Sonnet at medium effort: less than one cent, so about half a dollar for an evening with 60 questions. More effort and larger models cost more.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
+            ui.Document("- An answer with Sonnet at medium effort: about one cent, so a little more than half a dollar for an evening with 60 questions. More effort and larger models cost more.\n- Windows voice: free.\n- Voice of Gemini or Grok: about 5 cents for a 45-minute race with 15 talks.\n"
                 + "- Live voice of ChatGPT: about 30 cents for the same race, about $2.25 when it stays connected all the time.\n- Once for every voice you choose: the sentences that cannot wait, like \"Box this lap\". About 3 cents with Gemini or Grok, 12 with ChatGPT.\n- With a ChatGPT plan thinking costs nothing extra.\nPrices of December 2026. The amounts above are counted by this app; the bill of the company is what counts.");
         return changed;
     }
