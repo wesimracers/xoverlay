@@ -355,6 +355,32 @@ public sealed class GarageTalkTests
 
     // ---- games that show little ----
 
+    /// <summary>"What each car allow to change inside the car and what can change on pit": the crews of iRacing's LMP3 change the flap of its wing and the dive planes.</summary>
+    [Fact]
+    public void What_the_crew_can_change_at_a_stop_is_advised_in_a_race_too()
+    {
+        // With a fixed setup nobody knows whether he may.
+        Assert.DoesNotContain("stop", Answer(isFixed: true), StringComparison.Ordinal);
+        Assert.Equal("Now move the brake bias rearward, at the stop lower the wing flap.", Answer(isFixed: false));
+
+        static string Answer(bool isFixed)
+        {
+            var stage = new GarageStage(new(GarageSetups.Prototype()) { ["TiresAero/AeroSettings/RearWingFlapAngle"] = "5 degrees", ["TiresAero/AeroSettings/FrontDivePlanes"] = "MDF" }, kind: SessionKind.Race, car: "ligierjsp320", cars: new CarLibrary(), isFixed: isFixed)
+            {
+                // The game shows a dial for the brakes, and nothing that helps against this.
+                Dials = player =>
+                {
+                    Array.Fill(player.Controls, float.NaN);
+                    (player.Controls[(int)InCarControl.BrakeBias], player.Controls[(int)InCarControl.ThrottleShape]) = (52, 3);
+                },
+            };
+            stage.GoOut();
+            stage.Live(300);
+            Say(stage, "It pushes in the fast corners.", "feel.cockpit");
+            return Text(stage, "feel.cockpit");
+        }
+    }
+
     [Fact]
     public void In_LMU_he_takes_his_word_until_the_car_is_out()
     {

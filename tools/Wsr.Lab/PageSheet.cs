@@ -241,6 +241,7 @@ internal static class PageSheet
         ("welcome", at => Help(at, desk => desk.AsksWhereToLive = true)),
         ("welcome-newer", at => Help(at, desk => (desk.AsksWhereToLive, desk.InstalledVersion) = (true, "1.3.2"))),
         ("first-people", at => First(at)),
+        ("first-people-shared", at => First(at).Click("Shared")),
         ("first-invited", at => First(at, by: [new("1", "Maria")])),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),

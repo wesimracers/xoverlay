@@ -150,6 +150,7 @@ public sealed class TalkFormsTests
     [Theory]
     [InlineData("Is our fuel use normal for this kind of car?", "fuel")]
     [InlineData("How worn could the tyres be by now?", "tyres")]
+    [InlineData("Are the others still out there with the same tyres?", "their-tyres")]
     [InlineData("Can I still catch the car ahead?", "gap-ahead")]
     [InlineData("Honestly, I wonder where I could be losing so much time today", "losing-time")]
     [InlineData("Am I losing time with this much fuel on board?", "fuel")]

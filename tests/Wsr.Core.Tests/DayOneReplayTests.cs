@@ -145,7 +145,10 @@ public sealed class DayOneReplayTests : WithFolder
         {
             for (var until = _clock + 4; _clock < until; _clock += 1 / 60.0)
             {
-                replay.Follow(At(time += speed / 60));
+                time += speed / 60;
+                // On a busy machine one look may not be enough. The app looks again at once, too.
+                do replay.Follow(At(time));
+                while (replay.HasWork);
                 Assert.True(replay is { IsBehind: false, Race.Live: true });
                 Assert.Equal(time, replay.Race!.Frame.SessionTime, 0.26);
             }

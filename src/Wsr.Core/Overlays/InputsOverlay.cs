@@ -7,7 +7,8 @@ namespace Wsr.Core.Overlays;
 /// <summary>
 /// The pedals of the last seconds. Throttle is a line, brake an area, working ABS a mark along the top: three shapes that stay
 /// different without their colours. With a target lap the graph has a "now": left of it his own pedals as lines and under them, as
-/// quiet areas, what the target did at the same places; right of it the target's next seconds, which run towards him.
+/// quiet areas, what the target did at the same places; right of it the target's next seconds, which run towards him. Around the
+/// middle a line for both tells how quickly the car turns, up = to the left.
 /// </summary>
 public sealed class InputsOverlay : Overlay
 {
@@ -24,6 +25,7 @@ public sealed class InputsOverlay : Overlay
         [
             new NumberOption("seconds", "Seconds shown", "", 12, 4, 40, 1, "s"),
             new NumberOption(Ahead, "Seconds ahead", "With a target lap: its next braking point runs towards you, with the gear for the corner. Behind you the graph shows as many seconds as ahead. 0 = without the target.", 3, 0, 5, 0.5f, "s"),
+            new SwitchOption("turns", "Where the target turns", "Yours is the bright line, up = left. Lap files hold no steering wheel, but how quickly the car turns.", true),
         ],
     };
 
@@ -50,7 +52,14 @@ public sealed class InputsOverlay : Overlay
         var mark = Math.Max(2, style.Unit / 2);
         var past = Box.FromEdges(plot.X, plot.Y + mark + 1, plot.X + now, plot.Bottom);
         var coming = Box.FromEdges(past.Right, past.Y, plot.Right, past.Bottom);
-        for (var x = 0; x < now; x++) (throttle[x], brake[x], abs[x]) = BackTo(x) is >= 0 and var back ? pedals.At(back) : default;
+        var turns = target is { Turns.Length: > 0 } && style.Switch("turns");
+        // Straight on is the middle.
+        Span<byte> turn = stackalloc byte[turns ? now : 0], itsTurn = stackalloc byte[turns ? plot.Width : 0];
+        for (var x = 0; x < now; x++)
+        {
+            (throttle[x], brake[x], abs[x], var mine) = BackTo(x) is >= 0 and var back ? pedals.At(back) : default;
+            if (turns) turn[x] = (byte)(128 + mine);
+        }
         // What the target does behind the line begins with this second of its lap.
         var (step, next) = (perColumn / PedalTrace.PerSecond, float.NaN);
         if (target is not null)
@@ -59,8 +68,14 @@ public sealed class InputsOverlay : Overlay
             Span<byte> itsThrottle = stackalloc byte[plot.Width], itsBrake = stackalloc byte[plot.Width];
             for (var x = 0; x < plot.Width; x++)
             {
-                if (x < now) (itsThrottle[x], itsBrake[x]) = BackTo(x) is >= 0 and var back ? context.Race.Target.Then(back) : default;
-                else if (!float.IsNaN(next)) (itsThrottle[x], itsBrake[x], _) = target.PedalsAt(target.PlaceAt(next + ((x - now) * step)));
+                sbyte its = 0;
+                if (x < now) (itsThrottle[x], itsBrake[x], its) = BackTo(x) is >= 0 and var back ? context.Race.Target.Then(back) : default;
+                else if (!float.IsNaN(next))
+                {
+                    var place = target.PlaceAt(next + ((x - now) * step));
+                    ((itsThrottle[x], itsBrake[x], _), its) = (target.PedalsAt(place), target.TurnAt(place));
+                }
+                if (turns) itsTurn[x] = (byte)(128 + its);
             }
             // What is over stays quiet under his own lines. What comes is what he has to see.
             Area(list, past, itsThrottle[..now], Quiet(style, theme.Throttle, 0.12f));
@@ -75,6 +90,12 @@ public sealed class InputsOverlay : Overlay
         for (var from = 0; Next(abs, ref from, out var to); from = to) list.Fill(new Box(plot.X + from, plot.Y, to - from, mark), theme.Caution);
         list.Trace(past, throttle, Math.Max(1.5f, style.Unit * 0.6f), theme.Throttle);
         if (target is null) return;
+        if (turns)
+        {
+            list.Trace(past, itsTurn[..now], Math.Max(1, style.Unit * 0.4f), Quiet(style, theme.Label, 0.6f));
+            if (!float.IsNaN(next)) list.Trace(coming, itsTurn[now..], Math.Max(1, style.Unit * 0.5f), theme.Label);
+            list.Trace(past, turn, Math.Max(1, style.Unit * 0.5f), theme.Key);
+        }
         if (!float.IsNaN(next)) Coming(target, style, list, coming with { Y = plot.Y, Height = plot.Height }, next, step);
         list.Fill(new Box(plot.X + now, 0, Math.Max(1, style.Unit / 3), list.Height), theme.Key);
 

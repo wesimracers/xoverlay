@@ -34,6 +34,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | A tick never comes later than the target brakes, and earlier when tank, tyres, road or the driver need more room | Too early costs a tenth, too late costs the car |
 | No tick in a corner before three clean passes there | Nobody knows yet how hard the driver brakes. A guess sent weak drivers off the road in their very first lap |
 | A corner that has ticks keeps them until nothing is left to find there, or until another one is worth twice as much | Chosen anew after every lap, the three corners changed in every fourth lap. Whoever waits for ticks that stay away brakes too late |
+| The input graph shows how quickly the car turns, not the steering wheel | iRacing's lap files hold no steering, only the heading of the car, every two metres. It also says more: in a car that pushes the wheel turns and the car does not |
 | Every speaker has its own delay | One number for all of them would send the ticks a quarter of a second too late as soon as somebody puts on wireless headphones: sixteen metres at 250 km/h |
 | Against a target lap the engineer names a corner on his own only after five clean passes, and when it costs more than chance explains | Everything is looked at again after every lap. With less care a driver without any fault would hear of one in every fourth practice |
 | What is lost in all corners alike is said once, and a corner only answers for what comes on top | A full tank, old tyres or another day make every corner slower. A list of fifteen corners helps nobody |

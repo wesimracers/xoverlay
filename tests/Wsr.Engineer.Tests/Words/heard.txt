@@ -1239,3 +1239,15 @@ pt-BR | como está a bateria? | battery
 pt-PT | quanta bateria tenho? | battery
 es-ES | ¿cómo va la batería? | battery
 es-419 | ¿cuánta batería tengo? | battery
+
+# The tyres of the others are another question than his own.
+en | Who is on slicks? | their-tyres
+en | anyone on wets | their-tyres
+en | What tyres are the others on? | their-tyres
+en | tell me who is on slicks | their-tyres
+pt-BR | quem tá de slick? | their-tyres
+pt-BR | que pneus os outros estão usando | their-tyres
+pt-PT | quem está com pneus de chuva? | their-tyres
+es-ES | ¿Quién va con slicks? | their-tyres
+es-ES | ¿con qué neumáticos van los demás? | their-tyres
+es-419 | ¿qué llantas traen los demás? | their-tyres

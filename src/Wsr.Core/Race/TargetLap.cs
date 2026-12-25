@@ -27,6 +27,8 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
     public bool Bought { get; init; }
     /// <summary>m/s on the speedometer, at every step. Empty = only way and time are known, and way per second is something else: a car on the inside of a hairpin gets on faster than it drives.</summary>
     public float[] Speed { get; init; } = [];
+    /// <summary>How quickly the car turns, at every step, see <see cref="TurnOf"/>. Empty = not known.</summary>
+    public sbyte[] Turns { get; init; } = [];
 
     public float Length => length;
     public float Time => seconds[^1];
@@ -37,6 +39,16 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
     public ReadOnlySpan<sbyte> Gear => gear;
 
     public static int StepsFor(float length) => (int)MathF.Round(length / Step);
+
+    /// <summary>
+    /// -127 to the right, 127 to the left: with 0.8 rad/s, as in a hairpin. It stands for the steering wheel, which no lap file holds.
+    /// It also says more: whether the car follows.
+    /// </summary>
+    public static sbyte TurnOf(float radiansPerSecond)
+    {
+        const float hairpin = 0.8f;
+        return float.IsNaN(radiansPerSecond) ? (sbyte)0 : (sbyte)MathF.Round(Math.Clamp(radiansPerSecond / hairpin, -1, 1) * 127);
+    }
 
     /// <summary>Seconds since the line when he was at this lap fraction.</summary>
     public float SecondsAt(float place) => Between(seconds, place);
@@ -79,6 +91,15 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         byte Between(byte[] pedal) => (byte)MathF.Round(pedal[step] + ((at - step) * (pedal[step + 1] - pedal[step])));
     }
 
+    /// <summary>How quickly the car turns there, 0 when nobody knows.</summary>
+    public sbyte TurnAt(float place)
+    {
+        if (Turns.Length == 0) return 0;
+        var at = Math.Clamp(place, 0, 1) * Steps;
+        var step = Math.Min((int)at, Steps - 1);
+        return (sbyte)MathF.Round(Turns[step] + ((at - step) * (Turns[step + 1] - Turns[step])));
+    }
+
     /// <summary>
     /// The same lap in another number of steps. iRacing tells the length of a track in whole tens of metres, a lap file is exact:
     /// step by step only laps with the same number of steps can be compared.
@@ -86,15 +107,16 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
     public TargetLap InSteps(int steps)
     {
         if (steps == Steps) return this;
-        var (time, speed) = (new float[steps + 1], Speed.Length > 0 ? new float[steps + 1] : []);
+        var (time, speed, turns) = (new float[steps + 1], Speed.Length > 0 ? new float[steps + 1] : [], Turns.Length > 0 ? new sbyte[steps + 1] : []);
         var (gas, brakes, gears) = (new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
         for (var i = 0; i <= steps; i++)
         {
             var place = i / (float)steps;
             (time[i], (gas[i], brakes[i], gears[i])) = (SecondsAt(place), PedalsAt(place));
             if (speed.Length > 0) speed[i] = Between(Speed, place);
+            if (turns.Length > 0) turns[i] = TurnAt(place);
         }
-        return new TargetLap(length, time, gas, brakes, gears) { Source = Source, Driver = Driver, Build = Build, Bought = Bought, Speed = speed };
+        return new TargetLap(length, time, gas, brakes, gears) { Source = Source, Driver = Driver, Build = Build, Bought = Bought, Speed = speed, Turns = turns };
     }
 
     /// <summary>A lap of the driver himself. Null when a piece of it is missing.</summary>
@@ -106,7 +128,7 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         // A picture can lie exactly on the line. Added up from thousands of pictures the place is a little off then.
         const double hair = 1e-3;
         var steps = StepsFor(length);
-        var (seconds, speed, throttle, brake, gear) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1]);
+        var (seconds, speed, throttle, brake, gear, turns) = (new float[steps + 1], new float[steps + 1], new byte[steps + 1], new byte[steps + 1], new sbyte[steps + 1], new sbyte[steps + 1]);
         marks = new TraceMarks[steps + 1];
         var (next, began) = (0, double.NaN);
         sbyte engaged = 1;
@@ -125,6 +147,7 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
                 var at = from.Time + ((to.Time - from.Time) * share);
                 if (next == 0) began = at;
                 (seconds[next], speed[next], gear[next], marks[next]) = ((float)(at - began), from.Speed + ((to.Speed - from.Speed) * share), engaged, to.Marks);
+                turns[next] = TurnOf(from.Yaw + ((to.Yaw - from.Yaw) * share));
                 (throttle[next], brake[next]) = (PedalTrace.Share(from.Throttle + ((to.Throttle - from.Throttle) * share)), PedalTrace.Share(from.Brake + ((to.Brake - from.Brake) * share)));
             }
             reached = Math.Max(reached, place);
@@ -134,6 +157,6 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
         var stretch = time / seconds[^1];
         for (var i = 0; i < seconds.Length; i++) seconds[i] *= stretch;
         seconds[^1] = time;
-        return new TargetLap(length, seconds, throttle, brake, gear) { Speed = speed, Build = build };
+        return new TargetLap(length, seconds, throttle, brake, gear) { Speed = speed, Turns = float.IsNaN(samples[^1].Yaw) ? [] : turns, Build = build };
     }
 }
