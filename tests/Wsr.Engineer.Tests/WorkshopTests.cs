@@ -132,6 +132,7 @@ public sealed class WorkshopTests : WithFolder
 
     /// <summary>The way back, updates, logins and the rules for an AI. In whatever way Windows would take the name.</summary>
     [Theory]
+    [InlineData("docs/ARCHITECTURE.md")]
     [InlineData("src/Wsr.App/Program.cs")]
     [InlineData("src/Wsr.Core/Update/update-keys.txt")]
     [InlineData("src/wsr.core/UPDATE/Updater.cs")]
@@ -141,6 +142,8 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("src/Wsr.Engineer/Workshop/workshop-rules.txt")]
     [InlineData("src/Wsr.Engineer/Workshop/CodePowers.cs")]
     [InlineData("src/Wsr.Core/Ui/Hands.cs")]
+    [InlineData("src/Wsr.Core/Ui/Pages/WorkshopPage.cs")]
+    [InlineData("src/Wsr.App/Tools/SelfCheck.cs")]
     [InlineData("src/Wsr.Core/obj/project.assets.json")]
     public void What_protects_him_is_not_changed_here(string file) => Assert.Throws<WorkshopException>(() => _source.Change(file, "", "x"));
 
