@@ -230,6 +230,6 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         _total.Take(total, Race.Now, total > _total.Value ? 0 : CalmTotal, out _);
         // In the formation lap iRacing counts a lap at the line and takes it back some seconds later.
         if (Race.Session.Phase < SessionPhase.Racing) return _total.Value + (Kind == ResourceKind.Fuel ? FormationLap * (1 - car.LapFraction + (_rolling ? 0 : 1)) : 0);
-        return (float)Math.Max(0, _total.Value - car.RaceDistance);
+        return Math.Max(0, _total.Value - car.LapsCompleted - car.LapFraction);
     }
 }

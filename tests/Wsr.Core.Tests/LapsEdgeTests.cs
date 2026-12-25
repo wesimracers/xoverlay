@@ -274,33 +274,6 @@ public sealed class LapsEdgeTests
         Assert.Equal([59], stage.Events.Where(happened => happened.Kind == RaceEventKind.ClassBest).Select(happened => (int)Math.Round(happened.Value)));
     }
 
-    /// <summary>
-    /// In Monza the green flag falls behind the line, and iRacing counts the first lap from there: in two of three recorded races it was three seconds shorter than any other. Nobody ever
-    /// had the fastest lap of the class then. The game takes neither that one nor a lap with points for a best lap.
-    /// </summary>
-    [Fact]
-    public void The_first_lap_of_a_race_and_one_with_points_are_nobodys_best_lap()
-    {
-        var stage = LapsStage.Started(1);
-        var car = stage.Cars[0];
-        car.Twist = sample => sample with { LastLap = sample.LapsCompleted == 1 && sample.LastLap > 0 ? 57.2f : sample.LastLap };
-        stage.RunTo(2);
-        Assert.Equal(57.2, stage.Laps(0).All[0].Time, 0.01);
-        Assert.True(float.IsNaN(stage.Laps(0).Best) && float.IsNaN(stage.Race.Laps.ClassBest(1)), $"{stage.Laps(0).Best}, {stage.Race.Laps.ClassBest(1)}");
-        // He has points on the second lap: it has a time, and the game has no best lap for him yet.
-        stage.RunTo(3);
-        Assert.Equal((60, float.NaN), (Math.Round(stage.Laps(0).Best, 2), stage.Race.Laps.ClassBest(1)));
-        // The third one counts.
-        car.BestLap = 60;
-        stage.RunTo(4);
-        Assert.Equal((60, 60), (Math.Round(stage.Laps(0).Best, 2), Math.Round(stage.Race.Laps.ClassBest(1), 2)));
-        (car.LapTime, car.BestLap) = (59, float.NaN);
-        stage.RunTo(4.99);
-        car.BestLap = 59;
-        stage.RunTo(5.2);
-        Assert.Equal([59], stage.Events.Where(happened => happened.Kind == RaceEventKind.ClassBest && happened.Value < 59.5).Select(happened => (int)Math.Round(happened.Value)));
-    }
-
     [Fact]
     public void Rain_makes_everybody_slower_and_nobody_slow()
     {

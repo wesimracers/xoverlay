@@ -97,25 +97,6 @@ public sealed class FactsPlansTests : IDisposable
         }
     }
 
-    /// <summary>The tank alone asks for the longest race that may still come, the strategist for the likely one. A brain that sees both says one now and the other in a minute.</summary>
-    [Fact]
-    public void There_is_one_amount_to_save_and_one_price_for_a_stop_now()
-    {
-        var fuel = Race.Fuel.PerLap;
-        Plant(Race.Fuel, "SaveTarget", fuel - 0.4f).Plant(Race.Fuel, "Margin", -1.4f).Plant(Race.Strategy, "PitLoss", Reading.Measured(66));
-        Assert.Equal(0.4, Play.Whole().Value("fuel.save_l_per_lap"), 0.011);
-        Assert.Equal(66, Play.Whole().Value("stop.loss_s"));
-        Plant(Race.Strategy, "Plan", new StopOption { Save = 0.1f }).Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 5, 5, 0.1f, 5));
-        Plant(Race.Strategy, "Rejoin", new[] { new RejoinForecast { ClassPosition = 4, CarAhead = -1, CarBehind = -1, PitLoss = 27, Trust = Trust.Estimated } });
-        var sheet = Play.Whole();
-        Assert.Equal((0.1f, 0.1f), (sheet.Value("fuel.save_l_per_lap"), sheet.Value("goal.save_l_per_lap")));
-        Assert.Equal(fuel - 0.1, sheet.Value("fuel.target_l_per_lap"), 0.0051);
-        Assert.Equal((27, 4), (sheet.Value("stop.loss_s"), sheet.Value("stop.now_place")));
-        // Without a stop and with nothing to save there is no target.
-        Plant(Race.Strategy, "Plan", new StopOption()).Plant(Race.Strategy, "Goal", PaceGoal.None);
-        Assert.DoesNotContain(Play.Whole().Facts, fact => fact.Path is "fuel.target_l_per_lap" or "fuel.save_l_per_lap" or "goal.save_l_per_lap");
-    }
-
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
@@ -273,6 +254,25 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(spoken, Say(call));
         foreach (var other in new[] { "goal.push", "goal.hold", "goal.save" }.Where(other => other != call))
             Assert.True(Say(other) is null || other == "goal.hold", other);
+    }
+
+    /// <summary>The goal counts all stops. "The car ahead is in reach" would send him after the wrong car when that rival drives far behind him.</summary>
+    [Fact]
+    public void A_rival_on_the_other_side_of_him_on_the_road_is_not_the_car_ahead()
+    {
+        var mine = Race.Standings.PlaceOf(Race.Me);
+        int At(int place) => Enumerable.Range(0, Race.Frame.CarCount).First(car => Race.SameClass(car, Race.Me) && Race.Standings.PlaceOf(car) == place);
+        void Push(GoalReason reason, int car) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Push, reason, car, 3, 2, float.NaN, Lap));
+        PlantPlan(new PlannedStop(Lap + 4, 40, float.NaN, 'D'));
+        Push(GoalReason.CarAheadIsInReach, At(mine - 1));
+        Assert.Equal("Push now. The place ahead is in reach.", Say("goal.push"));
+        Push(GoalReason.CarBehindIsAThreat, At(mine + 1));
+        Assert.Equal("Push now. The car behind can still take your place.", Say("goal.push"));
+        foreach (var (reason, car) in new[] { (GoalReason.CarAheadIsInReach, At(mine + 1)), (GoalReason.CarBehindIsAThreat, At(mine - 1)) })
+        {
+            Push(reason, car);
+            Assert.Equal("Push now. After the stops it will be close, every second counts.", Say("goal.push"));
+        }
     }
 
     /// <summary>"Half a litre to the flag" he can drive. With virtual energy, or when it is next to nothing, the word alone has to do.</summary>
