@@ -90,12 +90,13 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         _instance = this;
         RestoreAfterCrash();
-        _frontHook = Hook(User32.EVENT_SYSTEM_FOREGROUND);
+        // Our own window too: whoever has left the game for it is not racing just now.
+        _frontHook = Hook(User32.EVENT_SYSTEM_FOREGROUND, except: 0);
         _desktopHook = Hook(User32.EVENT_SYSTEM_DESKTOPSWITCH);
         Look(User32.GetForegroundWindow());
     }
 
-    private static nint Hook(uint what) => User32.SetWinEventHook(what, what, 0, &Happened, 0, 0, User32.WINEVENT_OUTOFCONTEXT | User32.WINEVENT_SKIPOWNPROCESS);
+    private static nint Hook(uint what, uint except = User32.WINEVENT_SKIPOWNPROCESS) => User32.SetWinEventHook(what, what, 0, &Happened, 0, 0, User32.WINEVENT_OUTOFCONTEXT | except);
 
     private void Stop()
     {
@@ -131,6 +132,12 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         const uint root = 2;
         if (window == 0 || (appeared && User32.GetAncestor(window, root) != window)) return;
         var process = OwnerOf(window);
+        if (process == Environment.ProcessId)
+        {
+            // Else a program that he opens from here would be hidden, and the game would come to the front over our window.
+            if (!appeared) _gameInFrontUntil = 0;
+            return;
+        }
         if (process == _gameId && _game != 0)
         {
             if (!appeared) (_game, _gameInFrontUntil) = (window, double.PositiveInfinity);
