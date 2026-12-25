@@ -47,7 +47,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
 | `!` beside a name | You marked this driver |
-| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` says why, `SAVE` how much |
+| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
 | `TAP` say again | What a short press of your talk button does now |
 

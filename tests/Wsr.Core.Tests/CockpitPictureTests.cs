@@ -151,6 +151,25 @@ public sealed class CockpitPictureTests
         Assert.Equal($"BOX THIS LAP | 62 L | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
     }
 
+    /// <summary>With everybody's stops counted the rival may be far behind on the road. "P14 is in reach" would make no sense to the driver in P7.</summary>
+    [Fact]
+    public void A_rival_whom_only_the_stops_bring_near_is_told_like_that()
+    {
+        var stage = new CockpitStage(player: 9).Calm().Topic(NowTopic.None);
+        var race = stage.Race;
+        var places = Enumerable.Range(0, race.Frame.CarCount).Where(car => race.SameClass(car, race.Me)).ToDictionary(race.Standings.PlaceOf);
+        var mine = race.Standings.PlaceOf(race.Me);
+        var (ahead, behind) = (places[mine - 1], places[mine + 1]);
+        var stop = new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, 'D')] };
+        Assert.Equal($"PUSH | P{mine - 1} is in reach", Told(GoalReason.CarAheadIsInReach, ahead, stop));
+        Assert.Equal($"PUSH | P{mine + 1} is coming", Told(GoalReason.CarBehindIsAThreat, behind, stop));
+        Assert.Equal($"PUSH | P{mine + 1} after the stops", Told(GoalReason.CarAheadIsInReach, behind, stop));
+        Assert.Equal($"PUSH | P{mine - 1} after the stops", Told(GoalReason.CarBehindIsAThreat, ahead, stop));
+
+        string Told(GoalReason reason, int car, StopOption plan) =>
+            CockpitStage.TextsOf(stage.Plan((-1, -1), plan).Plan(new PaceGoal(GoalKind.Push, reason, car, 3, 2, float.NaN, 4)).Draw(new NowOverlay()));
+    }
+
     [Fact]
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {

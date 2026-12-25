@@ -451,7 +451,7 @@ public sealed class NowOverlay : Overlay
         list.Text(room, Goal(buffer, race, style.Units, _goal), style.Value, theme.Text);
     }
 
-    /// <summary>Why he shall drive like that: "P4 is coming", "35 s / 53 s".</summary>
+    /// <summary>Why he shall drive like that: "P4 is coming", "P14 after the stops", "35 s / 53 s".</summary>
     internal static ReadOnlySpan<char> Goal(Span<char> buffer, RaceState race, Units units, in PaceGoal goal)
     {
         Span<char> one = stackalloc char[12], two = stackalloc char[12];
@@ -462,6 +462,7 @@ public sealed class NowOverlay : Overlay
             case GoalKind.Save: return Format.Line(buffer, $"{Format.Number(one, units.Volume(goal.Amount), 2)} {units.VolumeUnit} a lap");
             case GoalKind.Push when goal.Car >= 0 && race.Standings.PlaceOf(goal.Car) is > 0 and var place:
                 if (race.Strategy.PlanOf(goal.Car).LapsUntilStop is >= 0 and < 5.5f and var laps) return Format.Line(buffer, $"P{place} stops in {(int)MathF.Round(laps)}");
+                if (race.Strategy.MeetsAfterStops(goal)) return Format.Line(buffer, $"P{place} after the stops");
                 return Format.Line(buffer, $"P{place} is {(goal.Reason == GoalReason.CarAheadIsInReach ? "in reach" : "coming")}");
             case GoalKind.Hold when goal.Reason == GoalReason.PointsNearlyGone: return "one contact is a penalty";
             case GoalKind.Hold:
