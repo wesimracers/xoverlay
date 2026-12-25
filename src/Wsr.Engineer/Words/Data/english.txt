@@ -660,8 +660,7 @@ pit.end = to the end | to the finish | to the flag | to the chequered flag | to 
 pit.full = full tank | full tanks | tank full | full of fuel | full fuel | full load | fill it up | fill her up | fill me up | fill up | fill it | fill the tank | fill up the tank | fill the tank up | top it up | top it off | top her up | top up the tank | to the brim | brim it | brim her
   | maximum fuel | max fuel | all the fuel | as much as fits | as much fuel as fits | the whole tank | to the top
 pit.tyres = tyres | tyre | rubber | boots | wheels | lefts | rights | fronts | rears | left side | right side | left sides | right sides | front axle | rear axle | wet tyres | rain tyres | slick tyres | dry tyres | soft tyres | medium tyres | hard tyres
-pit.new = new | fresh | all-four | full set of | set of | a set of | new set of | fresh set of | full set | new set | fresh set | a new set
-pit.all = all | every | all the
+pit.new = new | fresh | all-four | all | every | full set of | set of | a set of | new set of | fresh set of | full set | new set | fresh set | a new set | all the
 pit.left = left | lefts | left side | left sides | left hand side | left hand | driver side
 pit.right = right | rights | right side | right sides | right hand side | right hand
 pit.front = front | fronts | front axle | front end
@@ -692,7 +691,7 @@ pit.yes = yes | yep | yup | sure | sure thing | of course | affirmative | correc
   | that is fine | good | sounds good | that is good | perfect | please do | agreed | absolutely | definitely | aye
 pit.leave = nope | nah | negative | cancel | cancel that | cancel it | cancel this | cancel the order | cancel that order | forget it | forget that | forget about it | leave it | leave that | leave it like that | leave it as it is | never mind | scrap that | scrap it | drop it | drop that | not now | not yet | later
   | wrong | that is wrong | not that | not right | that is not right | stop | do not $ | do not do it | do not do that | do not set it | do not send it | no way | undo that | undo it
-pit.other = do i | do we | should i | should we | have i | have we | i have | we have | i have got | we have got | did i | did we | how | what | which | why | when | in front | get front | get back | the car in | the car at | the car behind
+pit.other = do i | do we | should i | should we | have i | have we | i have | we have | i have got | we have got | did i | did we | how | what | which | why | when
 pit.filler = please | mate | the | a | an | of | to | on | in | at | for | and | also | too | as well | it | me | my | us | our | we | i | you | them | those | these | this | that | both | side | sides | ones | then | so | now | hey | engineer | actually | instead | but | rather | well | sorry | wait | hang on
   | i mean | uh | um | er | listen | copy | copy that | roger | right now | for the stop | at the stop | for the next stop | at the next stop | on the next stop | next stop | this stop | at this stop | for this stop | for the pit stop | at the pit stop | for my stop | at my stop | in the pits | for the pits | in the box
   | when i come in | when i stop | when i box | when i pit | when we stop | when we box | box | box box | box this lap | boxing this lap | i am boxing | i am boxing this lap | i am coming in | i am coming in this lap | coming in | coming in this lap | i am pitting | i am pitting this lap | pit this lap | pitting this lap

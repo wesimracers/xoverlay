@@ -685,8 +685,7 @@ pit.end = ate o fim | ate o final | ate ao fim | ate ao final | ate no fim | ate
 pit.full = tanque cheio | tanque completo | deposito cheio | o tanque todo | tanque todo | o tanque inteiro | enche | encher | encha | enche tudo | enche o tanque | encher o tanque | encha o tanque | enche o deposito | encher o deposito | completa | completar | complete | completa o tanque | completar o tanque
   | cheio | atesta | atestar | ateste | atesta o deposito | atestar o deposito | o maximo | o maximo de combustivel | maximo de combustivel | ate a boca | ate em cima | ate encher
 pit.tyres = pneus | pneu | borracha | rodas | roda | dianteiros | dianteiras | traseiros | traseiras | lado esquerdo | lado direito | pneus de chuva | pneu de chuva | pneus de seco | pneu de seco | pneus secos | pneus macios | pneus medios | pneus duros | pneu macio | pneu medio | pneu duro
-pit.new = novo | novos | nova | novas | os-quatro | nos-quatro | dos-quatro | as quatro | jogo novo | um jogo novo | jogo novo de | um jogo novo de | jogo de | jogo completo | jogo completo de | jogo
-pit.all = todos | todas | todos os | todas as
+pit.new = novo | novos | nova | novas | todos | todas | todos os | todas as | os-quatro | nos-quatro | dos-quatro | as quatro | jogo novo | um jogo novo | jogo novo de | um jogo novo de | jogo de | jogo completo | jogo completo de | jogo
 pit.left = esquerda | esquerdo | esquerdos | esquerdas | lado esquerdo
 pit.right = direita | direito | direitos | direitas | lado direito
 pit.front = dianteiro | dianteiros | dianteira | dianteiras | da frente | frente | na frente | de frente
@@ -717,7 +716,7 @@ pit.yes = sim | claro | claro que sim | com-certeza | com certeza | confirma | c
   | manda | manda ver | manda bala | faz isso | ^ faz $ | beleza | blz | ^ esta $ | ta bom | esta bom | esta bem | bom | boa | otimo | perfeito | fechado | bora | ^ vai $ | ^ vamos $ | positivo | afirmativo | de acordo | combinado | pois
 pit.leave = cancela | cancela isso | cancela esse | cancelar | cancele | ^ deixa $ | deixa assim | deixa como esta | deixa para la | deixa quieto | deixa estar | esquece | esquece isso | negativo | nada disso | errado | esta errado | agora nao | ainda nao | depois | mais tarde | nao faz | nao faz isso | nao facas isso
   | nao obrigado | nao obrigada | anula | anula isso | nao é isso | nao quero $ | nao precisa $
-pit.other = quanto | quantos | quanta | quantas | qual | quais | como | quando | por que | porque | tenho | temos | eu tenho | a gente tem | sera | de novo | o da frente | o de tras | o carro da | o carro de
+pit.other = quanto | quantos | quanta | quantas | qual | quais | como | quando | por que | porque | tenho | temos | eu tenho | a gente tem | sera
 pit.filler = o | a | os | as | de | do | da | dos | das | no | na | nos | nas | em | para | por | por favor | e | tambem | um | uma | uns | umas | isso | isto | esse | esses | essa | essas | este | estes | esta | estas | ai | entao | agora | me | mim | eu | a gente | voce | tu | nos dois | os dois | ambos | lado
   | na parada | na proxima parada | na proxima | para a parada | para a proxima parada | nessa parada | nesta parada | na minha parada | na paragem | na proxima paragem | para a paragem | para a proxima paragem | nesta paragem | no box | nos boxes | nas boxes | no pit | no pit stop | quando eu parar | quando parar | quando eu entrar
   | quando entrar | quando a gente parar | box | box box | box nessa volta | box nesta volta | vou entrar | vou entrar agora | vou entrar nessa volta | vou entrar nesta volta | estou entrando | vou parar | vou parar agora | vou parar nessa volta | vou parar nesta volta | entro nesta volta | entro nessa volta | paro nesta volta

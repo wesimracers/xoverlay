@@ -377,7 +377,7 @@ public sealed partial class Director
     private Call? Sentence(RaceState race, AppSettings settings, string name, in CallSubject subject, float room, Call? before)
     {
         if (subject.Order is { Words.Length: > 0 } order && name == "order.due") return new Call(name, NoFacts, Line: new Line(name, 1, order.Words, [], _time.Seconds(order.Words)));
-        if (name is ReadsBack or AsksAgain or "pit.already") WithRow(subject.Facts!);
+        if (name is ReadsBack or "pit.already") WithRow(subject.Facts!);
         var sheet = subject.Facts ?? name switch
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),

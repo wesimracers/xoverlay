@@ -34,18 +34,14 @@ internal static class WorkshopTry
         var secrets = new SecretStore(ownFolder);
         using var costs = new CostBook(folder, () => settings);
         var services = new AiServices(web, new EngineerLogins(secrets, new ChatGptSignIn(web, secrets, static _ => { })), costs, new LocalVoice(static () => new WinRtVoices(), static () => new SapiVoices()));
-        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false, static () => false);
+        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false);
         using var ends = new ManualResetEventSlim();
         WorkshopDesk? desk = null;
         var (before, made) = ("", "");
         desk = new WorkshopDesk(new WorkshopSurroundings
         {
-            Brain = () => services.Make(settings).Deep, Spent = () => costs.All.Usd, MaySpend = () => costs.MaySpend, Limit = () => settings.WorkshopLimit, Report = static _ => Task.FromResult(""), Drives = static () => false,
-            Take = program =>
-            {
-                made = program;
-                return "";
-            },
+            Brain = () => services.Make(settings).Deep, Spent = () => costs.Session.Usd, MaySpend = () => costs.MaySpend, Limit = () => settings.WorkshopLimit, Report = static _ => Task.FromResult(""), Drives = static () => false,
+            Take = program => made = program,
             Post = work =>
             {
                 lock (gate) work();
@@ -64,14 +60,8 @@ internal static class WorkshopTry
         if (desk.Said.Length > 0) Tell(desk.Said);
         if (desk.State.Step != WorkshopStep.Ready) return 1;
         // The exchange itself is only on paper: this writes the change down and says where the program is.
-        if (desk.State.Powers.Length > 0) Tell($"He would be asked first: the change {desk.State.Powers}.");
-        for (var tries = 0; tries < 3 && desk.State.Step == WorkshopStep.Ready && made.Length == 0; tries++)
-        {
-            ends.Reset();
-            lock (gate) desk.Take();
-            if (made.Length == 0) ends.Wait();
-        }
-        Tell(made.Length > 0 ? $"made: {made}" : $"{desk.State.Text} {desk.Said}");
-        return made.Length > 0 ? 0 : 1;
+        lock (gate) desk.Take();
+        Tell($"made: {made}");
+        return 0;
     }
 }

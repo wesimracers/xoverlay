@@ -19,16 +19,16 @@ public sealed partial class Director
     private const double YesWithin = 10, UntilHeard = 25, StillOrders = 120, LongestSpeech = 30;
     /// <summary>Words: a longer sentence that nobody understands is no yes that was misheard.</summary>
     private const int ShortAnswer = 5;
-    /// <summary>He reads it back; he does so once more because he has not understood the answer; its time is over without a yes.</summary>
-    private const string ReadsBack = "pit.order", AsksAgain = "pit.again", RanOut = "pit.expired";
+    /// <summary>He reads it back; its time is over without a yes.</summary>
+    private const string ReadsBack = "pit.order", RanOut = "pit.expired";
     /// <summary>What it is made of, one after the other.</summary>
     private static readonly string[] PartsOfStop = ["pit.part-all", "pit.part-fuel", "pit.part-tyres", "pit.part-screen", "pit.part-repair"];
 
     /// <summary>What he has ordered and not agreed to yet, and what has run out: a late yes brings the question back.</summary>
     private StopOrder? _order, _late;
     private double _orderUntil, _stopSpokenOf = double.NegativeInfinity;
-    /// <summary>He was asked back which tyres, or how much; and once more because his answer was not understood, or because his yes was not clear.</summary>
-    private bool _isAskedBack, _isAskedTwice, _isDoubted;
+    /// <summary>He was asked back which tyres, or how much.</summary>
+    private bool _isAskedBack, _isAskedTwice;
     /// <summary>What the question on the air is about, and the last one he has heard: when that was, and whether he has heard all that he would say yes to.</summary>
     private PitProposal? _put;
     private (PitProposal? Proposal, double At, bool IsWhole) _asked;
@@ -48,7 +48,7 @@ public sealed partial class Director
     /// <summary>He waits for a yes or for the rest of an order. Nothing that has time is said now.</summary>
     private bool WaitsForOrder => HasMyOrder || (_isAskedBack && _now < _orderUntil);
 
-    private void ForgetOrder() => (_order, _late, _isAskedBack, _isAskedTwice, _isDoubted, _put, _asked, _agreed, _heldWish, _stopSpokenOf, _spokeSince) = (null, null, false, false, false, null, default, null, null, double.NegativeInfinity, double.NaN);
+    private void ForgetOrder() => (_order, _late, _isAskedBack, _isAskedTwice, _put, _asked, _agreed, _heldWish, _stopSpokenOf, _spokeSince) = (null, null, false, false, null, default, null, null, double.NegativeInfinity, double.NaN);
 
     /// <summary>He has heard something. A yes that comes now answers it, and nothing that was asked before.</summary>
     private void HasHeard(Spoken? last)
@@ -119,11 +119,11 @@ public sealed partial class Director
         var since = _now - _spokeSince < LongestSpeech ? _spokeSince : _now;
         _spokeSince = double.NaN;
         var isAsked = _pits.State == PitDeskState.Waiting && _asked.Proposal is { } asked && ReferenceEquals(asked, _pits.Proposal) && since - _asked.At <= YesWithin;
-        if (heard.Wish is not { } wish || (isAsked && !heard.IsSure && wish is { Names: true, IsOrder: false }))
+        if (heard.Wish is not { } wish)
         {
             if (!isAsked || _isAskedTwice || heard.Kind != HeardKind.Unsure || heard.Said.Split(' ').Length > ShortAnswer || heard.Said.TrimEnd() is [.., '?']) return false;
             _isAskedTwice = true;
-            ReadBack(race, isAgain: true);
+            ReadBack(race);
             return true;
         }
         if (!wish.Names) return TakeYesOrNo(race, wish.Agrees == true, isAsked, heard.IsSure);
@@ -153,13 +153,8 @@ public sealed partial class Director
         }
         else if (isAsked)
         {
-            // What he has not heard to its end is no yes to it. What we have not heard clearly has to be said twice.
-            if (!_asked.IsWhole) ReadBack(race);
-            else if (!isSure && !_isDoubted)
-            {
-                ReadBack(race, isAgain: true);
-                _isDoubted = true;
-            }
+            // What he has not heard to its end, or what we have not heard clearly, is no yes.
+            if (!isSure || !_asked.IsWhole) ReadBack(race);
             else
             {
                 _card.IsAgreedAloud = true;
@@ -198,7 +193,7 @@ public sealed partial class Director
         // "No, forty": what the strategist has proposed a moment ago, a little different.
         var before = _order ?? (_pits is { State: PitDeskState.Waiting, Proposal: { ByVoice: false } his } && ReferenceEquals(his, _asked.Proposal) ? StopOrder.Of(his.Order, race.Info.PlayerCar.TyreMarks) : new StopOrder());
         (var order, why) = before.With(wish, race, HisUnits);
-        (_isAskedBack, _isAskedTwice, _isDoubted) = (why is StopOrder.WhichTyres or StopOrder.HowMuch, false, false);
+        _isAskedBack = why is StopOrder.WhichTyres or StopOrder.HowMuch;
         if (_isAskedBack || order.IsEmpty || order.IsSet(race))
         {
             if (HasMyOrder) _pits.Dismiss();
@@ -212,8 +207,7 @@ public sealed partial class Director
 
     /// <summary>He says what he has understood, and asks.</summary>
     /// <param name="first">What he has to say before, empty = nothing.</param>
-    /// <param name="isAgain">His answer was not understood, or not clearly.</param>
-    private void ReadBack(RaceState race, string first = "", bool isAgain = false)
+    private void ReadBack(RaceState race, string first = "")
     {
         if (_order is not { } order)
         {
@@ -223,7 +217,7 @@ public sealed partial class Director
         var proposal = new PitProposal(order.ToOrder(race), order.Facts(race, HisUnits)) { ByVoice = true };
         (_order, _late, _isAskedBack, _orderUntil, _stopSpokenOf) = (order with { KnowsLimit = true }, null, false, _now + UntilHeard, _now);
         _pits.Propose(proposal);
-        var asks = (isAgain ? AsksAgain : ReadsBack, new CallSubject(-1) { Facts = proposal.Facts });
+        var asks = (ReadsBack, new CallSubject(-1) { Facts = proposal.Facts });
         if (first.Length > 0) Answer(race, [(first, new CallSubject(-1) { Facts = proposal.Facts }), asks]);
         else Answer(race, [asks]);
     }

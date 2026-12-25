@@ -98,8 +98,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>Who thinks when there is time for it, with the driver's choice and key. Also while the engineer is off.</summary>
     public Chosen<IBrain> Thinker => _services.Make(_settings.Engineer).Deep;
 
-    /// <summary>US dollars, and whether his limits allow more.</summary>
-    public decimal SpentUsd => _costs.All.Usd;
+    /// <summary>US dollars since the start of the app, and whether his limits allow more.</summary>
+    public decimal SpentUsd => _costs.Session.Usd;
     public bool MaySpend => _costs.MaySpend;
 
     /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>

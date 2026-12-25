@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Wsr.Core.Drawing;
 using Wsr.Core.Util;
 
@@ -16,34 +15,25 @@ public enum WorkshopStep : byte
     /// <summary>The amount after which it is to ask is reached.</summary>
     Rests,
     Builds,
-    /// <summary>The new program is there and checked, and starts when he is out of the car. Or it can do something that he has to allow before it is built.</summary>
+    /// <summary>The new program is there and checked. It starts when he is out of the car, or when he says so.</summary>
     Ready,
 }
 
 /// <param name="Text">What is going on, or the question. For the driver.</param>
 /// <param name="Share">Of what is fetched, 0..1.</param>
 /// <param name="Cost">What this order has cost so far, "$0.84". Empty = nothing yet, or nothing at all.</param>
-/// <param name="Powers">What the change could do beyond this program, "talks to the internet". Nothing of it runs before he has allowed that.</param>
-/// <param name="IsUndo">It is the program without a change.</param>
-public sealed record WorkshopState(WorkshopStep Step, string Text = "", float Share = 0, string Cost = "", string Powers = "", bool IsUndo = false);
+/// <param name="Powers">What the change could do beyond this program, "talks to the internet". Then it never starts by itself.</param>
+public sealed record WorkshopState(WorkshopStep Step, string Text = "", float Share = 0, string Cost = "", string Powers = "");
 
 /// <summary>Something that was changed for him.</summary>
-/// <param name="Number">Of the first program that had it.</param>
 /// <param name="Wish">His words, <paramref name="Words"/> those of the AI: what is different.</param>
 /// <param name="Files">How many files of the source.</param>
 public sealed record WorkshopChange(int Number, DateTime Day, string Wish, string Words, int Files, string Cost)
 {
-    /// <summary>The source that it was made in, a commit.</summary>
-    public string Base { get; init; } = "";
-    /// <summary>The first program without it, 0 = all later ones have it.</summary>
-    public int Back { get; set; }
-    /// <summary>It is not in the program that runs: he has taken it back, or that program did not start.</summary>
-    [JsonIgnore] public bool IsBack { get; set; }
+    /// <summary>He has taken it back.</summary>
+    public bool IsBack { get; set; }
     /// <summary>It was made in another version of the app, and an update has come since. It is not in this one.</summary>
-    [JsonIgnore] public bool IsGone { get; set; }
-
-    /// <param name="program">One that was made out of the same version.</param>
-    public bool IsIn(int program) => Number <= program && (Back == 0 || Back > program);
+    public bool IsGone { get; set; }
 }
 
 /// <summary>The workshop as its page needs it. The app implements it; everything returns at once.</summary>
@@ -56,10 +46,6 @@ public interface IWorkshopDesk
     int ToFetch { get; }
     /// <summary>What the last order has come to when it has changed nothing, or why it broke off. Empty = nothing to say.</summary>
     string Said { get; }
-    /// <summary>The order that is at work, also when somebody else has written it down for him. Empty = none.</summary>
-    string Wish { get; }
-    /// <summary>The one that was at work when the app was closed. Empty = none.</summary>
-    string Unfinished { get; }
     /// <summary>The newest first.</summary>
     IReadOnlyList<WorkshopChange> Changes { get; }
     /// <summary>The program has just started with this change in it, and he has not seen that yet.</summary>
@@ -68,9 +54,8 @@ public interface IWorkshopDesk
     /// <summary>To its question.</summary>
     void Answer(string words);
     void GoOn();
-    /// <summary>The order ends, and nothing of it gets into the program.</summary>
+    /// <summary>Everything this order has changed is taken back.</summary>
     void Stop();
-    /// <summary>He allows what the change can do, or starts the finished program at once.</summary>
     void Take();
     /// <summary>The newest change goes, and the program is built without it.</summary>
     void Undo();
@@ -104,15 +89,7 @@ public sealed class WorkshopPage : Page
             else if (pressed == 1) desk.Undo();
             ui.Space();
         }
-        if (desk.Said.Length > 0 && desk.State.Step == WorkshopStep.Idle)
-        {
-            ui.Notice(desk.Said, UiTheme.Accent, Shapes.Info);
-            if (desk.Unfinished.Length > 0 && desk.Worker.Length > 0)
-            {
-                if (ui.Button("Do it again")) desk.Order(desk.Unfinished, _withReport);
-                ui.Space();
-            }
-        }
+        if (desk.Said.Length > 0 && desk.State.Step == WorkshopStep.Idle) ui.Notice(desk.Said, UiTheme.Accent, Shapes.Info);
         if (desk.State.Step == WorkshopStep.Idle) DrawOrder(ui, app, desk);
         else DrawWork(ui, desk);
         DrawChanges(ui, desk);
@@ -158,9 +135,8 @@ public sealed class WorkshopPage : Page
         using var card = ui.Card(state.Step switch
         {
             WorkshopStep.Fetches => "Getting ready", WorkshopStep.Works => "At work", WorkshopStep.Asks => "A question for you", WorkshopStep.Rests => "Shall it go on?",
-            WorkshopStep.Builds => "Building", _ => state.Powers.Length > 0 ? "Do you allow this?" : "Ready",
+            WorkshopStep.Builds => "Building", _ => "Ready",
         });
-        if (desk.Wish.Length > 0) ui.Paragraph($"\"{desk.Wish}\"", UiTheme.Soft);
         ui.Paragraph(state.Text);
         if (state.Step == WorkshopStep.Fetches) ui.Meter("On its way", state.Share, $"{state.Share * 100:F0} %", UiTheme.Accent);
         if (state.Cost.Length > 0) ui.Value("Cost so far", state.Cost);
@@ -184,8 +160,8 @@ public sealed class WorkshopPage : Page
                 else if (rests == 1) desk.Stop();
                 break;
             case WorkshopStep.Ready:
-                if (state.Powers.Length > 0) ui.Notice($"Look at this first: the change {state.Powers}. Allow it only when your wish needs that. Then it is built and starts by itself.", UiTheme.Warn, Shapes.Warning);
-                var ready = ui.Buttons((state.Powers.Length > 0 ? "Allow it" : "Start it now", state.Powers.Length > 0 ? ButtonLook.Normal : ButtonLook.Primary), (state.IsUndo ? "Keep the change" : "Take it back", ButtonLook.Normal));
+                if (state.Powers.Length > 0) ui.Notice($"Look at this first: the change {state.Powers}. Start it only when your wish needs that.", UiTheme.Warn, Shapes.Warning);
+                var ready = ui.Buttons((state.Powers.Length > 0 ? "Start it anyway" : "Start it now", ButtonLook.Primary), ("Take it back", ButtonLook.Normal));
                 if (ready == 0) desk.Take();
                 else if (ready == 1) desk.Stop();
                 break;
@@ -203,7 +179,7 @@ public sealed class WorkshopPage : Page
         foreach (var change in desk.Changes)
             using (ui.Scope($"{change.Number}"))
             {
-                var title = $"{change.Day:d MMM}{(change.Cost.Length > 0 ? $", {change.Cost}" : "")}{(change.IsGone ? ", not in this version" : change.IsBack ? ", taken out again" : "")}";
+                var title = $"{change.Day:d MMM}{(change.Cost.Length > 0 ? $", {change.Cost}" : "")}{(change.IsBack ? ", taken back" : change.IsGone ? ", not in this version" : "")}";
                 var help = $"{change.Words} You said: \"{change.Wish}\"";
                 var idle = desk.State.Step == WorkshopStep.Idle;
                 if (change == newest) { if (ui.RowButton(title, help, "Undo", enabled: idle)) desk.Undo(); }

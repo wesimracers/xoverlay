@@ -3,7 +3,6 @@ using Wsr.App.Host;
 using Wsr.App.Net;
 using Wsr.App.Workshop;
 using Wsr.Core.Update;
-using Wsr.Engineer.Workshop;
 using Wsr.Tests;
 using Xunit.Abstractions;
 
@@ -30,9 +29,9 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         if (Environment.GetEnvironmentVariable("WSR_WORKSHOP") is not { Length: 40 } commit) return;
         var clock = Stopwatch.StartNew();
         using var web = new WinHttpWeb();
-        using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false, static () => false);
+        using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false);
         Assert.Equal(289, tools.ToFetch);
-        var source = await tools.PrepareAsync([], static (_, _) => { }, CancellationToken.None);
+        var source = await tools.PrepareAsync(static (_, _) => { }, CancellationToken.None);
         Assert.Equal(0, tools.ToFetch);
         Tell("tools and source are there");
 
@@ -54,24 +53,9 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         Assert.StartsWith(file + "(", broken.Text, StringComparison.Ordinal);
         source.Change(file, "\"MINE\"", "\"MINE\",");
 
-        // A build that is stopped in the middle leaves half files behind. The next order begins without them, and has the change of the one before.
-        source.Keep(Path.Combine(_folder, "change"));
-        using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8))) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tools.MakeAsync(1, stop.Token));
-        source = await tools.PrepareAsync([Path.Combine(_folder, "change")], static (_, _) => { }, CancellationToken.None);
-        Assert.Empty(Directory.EnumerateDirectories(Path.Combine(source.Folder, "src"), "obj", SearchOption.AllDirectories));
-        Assert.Contains("\"MINE\",", source.Read(file), StringComparison.Ordinal);
-        Tell("stopped and laid out again");
-
         var (first, second) = (await tools.MakeAsync(1, CancellationToken.None), await tools.MakeAsync(2, CancellationToken.None));
         Tell($"made: {first}, {second}, {new FileInfo(second.Text).Length >> 20} MB");
         Assert.True(first.Works && second.Works, $"{first.Text}\n{second.Text}");
-        foreach (var made in new[] { first, second }) Assert.Equal(new BenchResult(true, ""), await tools.CheckAsync(made.Text, CancellationToken.None));
-        // Its last words are no proof for another one: a program that dies at once has not checked itself.
-        var broken2 = Path.Combine(Path.GetDirectoryName(first.Text)!, "dies.exe");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), broken2);
-        Directory.Delete(Path.Combine(Path.GetDirectoryName(first.Text)!, "check"), recursive: true);
-        Assert.False((await tools.CheckAsync(broken2, CancellationToken.None)).Works);
-        Tell("checked");
         Assert.Equal((new Version(1, 0, 0, 1), new Version(1, 0, 0, 2)), (Program.VersionOf(first.Text), Program.VersionOf(second.Text)));
         Assert.EndsWith($"{commit}.own2", FileVersionInfo.GetVersionInfo(second.Text).ProductVersion, StringComparison.Ordinal);
 
