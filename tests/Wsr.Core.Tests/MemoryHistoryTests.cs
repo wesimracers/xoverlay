@@ -703,6 +703,10 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal(("Long fast corners, and the car was calm.", "Brake later into T5.", "One step less wing.", "It got cooler."), (written.RootElement.GetProperty("summary").GetString(),
             written.RootElement.GetProperty("next_time")[0].GetString(), written.RootElement.GetProperty("setup").GetProperty("notes").GetString(), written.RootElement.GetProperty("weather").GetProperty("notes").GetString()));
         Assert.Equal(json.RootElement.EnumerateObject().Select(key => key.Name), written.RootElement.EnumerateObject().Select(key => key.Name));
+        // For the next race here, not for the one that is still on.
+        Assert.Empty(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
+        evening.Next(Small with { Seed = 99 });
+        evening.Run(10);
         Assert.Single(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
         Assert.Empty(archive.EarlierRaces(entry.Sim, "another", entry.CarPath, 3));
         evening.Memory.Erase(entry);
