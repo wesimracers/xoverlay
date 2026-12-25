@@ -1,3 +1,6 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; for t in App Core Engineer; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "VSTEST_ARTIFACTS|^\s*$" | tail -60; done
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-here.ps1 -Commit 2ca486252ffb4bf32df92f222223a004ba33326f -Root 'D:\a\pc' ; echo "first: $?"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-here.ps1 -Commit 2ca486252ffb4bf32df92f222223a004ba33326f -Root 'D:\a\pc' ; echo "second, with one that runs: $?"
+sleep 5; powershell -NoProfile -Command "Get-Process wesimracers | Select-Object Path,Id,@{n='MB';e={[int](\$_.PrivateMemorySize64/1MB)}} | Format-List"
+tail -5 "$LOCALAPPDATA/wesimracers/logs/wesimracers.log"; ls "D:\a\pc"
