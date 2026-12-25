@@ -204,6 +204,8 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
 
+**One small file for every race** lies in the folder `races_summary`, named by the number that iRacing gives the race. In it the engineer writes at most 200 words for the next time here, one to three things to do, how the car was and what the weather did. Beside them stand the numbers: result, pace, fuel, stops, and your incidents turn by turn. What happens just before a turn or just after it counts for that turn. Where turn follows turn, the border is where you brake or lift for the next one. Before the next race on that track the engineer knows these files.
+
 **Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
