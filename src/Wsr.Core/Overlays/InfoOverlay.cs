@@ -46,7 +46,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
                 case "time":
                     // Before the start all of it is left. Over laps nobody waits for the clock, and in practice the driver wants to know how long he has been out.
                     var left = race.Session.Phase < SessionPhase.Racing ? race.Session.TimeLimit : race.Session.TimeLeft;
-                    var countsDown = race.Session.Kind is SessionKind.Race or SessionKind.Qualifying && race.Frame.LapLimit <= 0 && !double.IsNaN(left);
+                    var countsDown = race.Session.IsForPlaces && race.Frame.LapLimit <= 0 && !double.IsNaN(left);
                     heading = countsDown ? "LEFT" : "TIME";
                     Clock(list, style, cell, countsDown ? left : race.Session.TimeGone);
                     break;
@@ -127,7 +127,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         }
         var end = Format.Line(rest, $"/{Write(number, limit)}");
         int right;
-        if (limit - points <= (isLimits ? 1 : IncidentBook.OneContact))
+        if (limit - points <= (isLimits ? IncidentBook.OneCut : IncidentBook.OneContact))
         {
             var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
             TableParts.Plate(list, style, plate, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);

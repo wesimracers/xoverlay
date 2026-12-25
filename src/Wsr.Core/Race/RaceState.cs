@@ -75,6 +75,8 @@ public sealed class RaceState
     public IKnowledge Knowledge { get; }
     /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
     public RaceSettings Settings { get; set; } = new();
+    /// <summary>Another setup is on trial and he has not said yet how it feels: so long no screen shows him his own lap times. The setup lab says so.</summary>
+    public bool FeelsFirst { get; set; }
     public Frame Frame { get; private set; } = new();
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>
@@ -103,6 +105,11 @@ public sealed class RaceState
     public ResourcePlan Energy { get; }
     /// <summary>Of the two the one that runs out first.</summary>
     public ResourcePlan Scarcer => Energy.Limiting ? Energy : Fuel;
+    /// <summary>
+    /// Litres for one percent of virtual energy, so that both end together: "fuel ratio" in the garage and in the pit menu of LMU, which takes no litres for
+    /// such a car. Rounded up to what can be set, because fuel that ends first costs a lap of the stint. NaN when the car has no energy or nobody knows yet.
+    /// </summary>
+    public float FuelRatio => Energy.Available && Fuel.PerLap > 0 && Energy.PerLap > 0 ? MathF.Ceiling((Fuel.PerLap / Energy.PerLap * 100) - 0.01f) / 100 : float.NaN;
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }

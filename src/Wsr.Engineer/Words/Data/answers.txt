@@ -688,12 +688,35 @@ en    any  The chance of rain is {weather.rain_chance_pct} at most.
 pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo.
 pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
 es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
+? weather.forecast=off
+en    any  I have no forecast. You can switch it on in the app.
+pt-BR any  Não tenho previsão. Você pode ligar no aplicativo.
+pt-PT any  Não tenho previsão. Podes ligá-la na aplicação.
+es    any  No tengo previsión. Puedes activarla en la aplicación.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
 es    any  No tengo previsión del tiempo.
 
+[answer.battery] 1
+? hybrid.battery_pct
+en    any  The battery is at {hybrid.battery_pct}.
+pt-BR any  A bateria está em {hybrid.battery_pct}.
+pt-PT any  A bateria está a {hybrid.battery_pct}.
+es    any  La batería está al {hybrid.battery_pct}.
+?
+en    any  I see no battery in this car.
+pt    any  Não vejo bateria neste carro.
+es-ES any  No veo ninguna batería en este coche.
+es-419 any  No veo ninguna batería en este auto.
+
 [answer.damage] 1
+? damage.flat_tyre
+en    any  Your {damage.flat_tyre} is flat. Come in.
+pt-BR any  Pneu {damage.flat_tyre} furado. Vem para o box.
+pt-PT any  Pneu {damage.flat_tyre} furado. Vem às boxes.
+es-ES any  Neumático {damage.flat_tyre} pinchado. Entra en boxes.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Entra a los pits.
 ? damage.repair=yes
 en    any  The car has to be repaired. The game asks for a stop.
 pt-BR any  O carro precisa de conserto. O jogo pede uma parada.
@@ -790,6 +813,14 @@ es-ES any  Aún no sé quién va detrás.
 es-419 any  Aún no sé quién va atrás.
 
 [answer.incidents] 1
+? limits.track_limit_left_points limits.where
+en    any  {limits.track_limit_left_points} left on track limits. Most of them {limits.where}. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left. Most of them {limits.where}.
+pt    any  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}.
+es    any  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}.
+? limits.track_limit_left_points
+en    any  Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left.
+pt    any  Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}.
+es    any  Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}.
 ? limits.track_limit_points !limits.points
 en    any  {limits.track_limit_points} for track limits.
 pt    any  {limits.track_limit_points} por limites de pista.
@@ -873,7 +904,9 @@ pt-PT any  Não perdeste nada.
 es-ES any  No te has perdido nada.
 es-419 any  No te perdiste nada.
 
+# In a race against the leaders of his class, else against his target lap.
 [answer.losing-time] 1
+= coach.leaders
 ? against_target.most=everywhere against_target.lost_everywhere_s target_corner.lost_s target_corner.where
 en    any   {against_target.lost_everywhere_s} everywhere, {target_corner.lost_s} more {target_corner.where}. | You lose {against_target.lost_everywhere_s} a little everywhere, and {target_corner.lost_s} more {target_corner.where}.
 pt-BR any   {against_target.lost_everywhere_s} na volta toda, mais {target_corner.lost_s} {target_corner.where}. | Você perde {against_target.lost_everywhere_s} um pouco em cada lugar, e mais {target_corner.lost_s} {target_corner.where}.
@@ -901,6 +934,16 @@ pt-BR any   Em lugar nenhum. Você faz o mesmo tempo que a referência.
 pt-PT any   Em lado nenhum. Fazes o mesmo tempo que a referência.
 es    any   En ninguna parte. Vas igual que la referencia.
 = coach
+? leaders.most=everywhere leaders.lost_s_per_lap
+en    any   No corner stands out. {leaders.lost_s_per_lap} to the leaders in all. | No corner stands out. You lose {leaders.lost_s_per_lap} to the leaders, a little everywhere.
+pt-BR any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Você perde {leaders.lost_s_per_lap} para os líderes, um pouco em cada lugar.
+pt-PT any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Perdes {leaders.lost_s_per_lap} para os líderes, um pouco em todo o lado.
+es    any   Ninguna curva destaca. {leaders.lost_s_per_lap} con los líderes en total. | Ninguna curva destaca. Pierdes {leaders.lost_s_per_lap} con los líderes, un poco en todas partes.
+? leaders.level=yes
+en    any   Nowhere. You're as quick as the leaders.
+pt-BR any   Em lugar nenhum. Você está no ritmo dos líderes.
+pt-PT any   Em lado nenhum. Estás ao ritmo dos líderes.
+es    any   En ninguna parte. Vas al ritmo de los líderes.
 ? against_target.not_now=wet
 en    any   On a wet track the target lap tells us nothing.
 pt-BR any   Com a pista molhada, a volta de referência não diz nada.

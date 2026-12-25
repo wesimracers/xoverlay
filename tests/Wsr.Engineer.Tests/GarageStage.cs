@@ -189,10 +189,10 @@ internal sealed class GarageStage
     }
 
     /// <summary>The game begins its next session, and he sits in the garage.</summary>
-    public void NextSession()
+    public void NextSession(SessionKind kind = SessionKind.Testing)
     {
         ComeIn();
-        _info = _info with { SessionId = _info.SessionId + 1, Version = _info.Version + 1 };
+        _info = _info with { SessionId = _info.SessionId + 1, Version = _info.Version + 1, Sessions = [new SessionItem(0, kind, kind.ToString(), 7200, -1)] };
         _time = 100;
         Live(8);
     }

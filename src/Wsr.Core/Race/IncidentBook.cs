@@ -26,8 +26,9 @@ public sealed class IncidentBook : RaceModule
     /// is half a minute away from their end.
     /// </summary>
     public const float InTime = 30;
-    /// <summary>LMU counts track limits in quarters of a point.</summary>
+    /// <summary>LMU counts track limits in quarters of a point, and most cuts cost no more than one.</summary>
     private const float Quarter = 0.25f;
+    public const float OneCut = 1;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>
     private const double IncidentsPerHour = 3, CutsPerHour = 1.5;
     private static readonly float[] UsualPoints = [0, 0.5f, 0.15f, 0, 0.35f, 0, 0, 0, 0], UsualCuts = [0, 0.6f, 0.25f, 0, 0.15f, 0, 0, 0, 0];
@@ -64,6 +65,9 @@ public sealed class IncidentBook : RaceModule
     /// <summary>LMU: track-limit points and the number of them at which the next penalty comes, NaN elsewhere.</summary>
     public float TrackLimitPoints { get; private set; } = float.NaN;
     public float TrackLimitAt { get; private set; } = float.NaN;
+    public float TrackLimitLeft => TrackLimitAt - TrackLimitPoints;
+    /// <summary>One more contact, or in LMU one more cut, may be the penalty.</summary>
+    public bool IsNearlyGone => Left is >= 0 and <= OneContact || (TrackLimitPoints > 0 && TrackLimitLeft <= OneCut);
 
     /// <summary>
     /// Chance to reach the next penalty before the flag at the present rate, counted as events per hour. NaN without a limit,

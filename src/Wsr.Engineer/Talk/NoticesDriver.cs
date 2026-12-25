@@ -97,27 +97,32 @@ internal sealed class PraiseNotice() : Notice("praise")
     private static float Tenths(float time) => MathF.Round(time, 1);
 }
 
-/// <summary>The corner in which he loses most against himself. In a race only for those who want to hear a lot.</summary>
+/// <summary>Where he loses time: in a race to the leaders of his class, and in one corner against himself. In a race that corner is only for those who want to hear a lot.</summary>
 internal sealed class CoachNotice() : Notice("coaching")
 {
-    private const float WorthTelling = 0.15f;
-    private const int EnoughPasses = 5, LapsBetween = 4, SameCornerAfter = 12;
+    private const string ToTheLeaders = "coach.leaders";
+    /// <summary>Seconds in one corner, and a lap in both places together. The other one is a share of the lap.</summary>
+    private const float WorthTelling = 0.15f, WorthTellingInAll = 0.2f, SamePlace = 0.04f;
+    private const int EnoughPasses = 5, LapsBetween = 4, SameCornerAfter = 12, Nice = 4;
     private readonly int[] _told = new int[64];
-    private int _last;
+    private int _last, _toldLeaders;
+    /// <summary>The places where he loses most to them: those he heard of last, and those he is to hear of now.</summary>
+    private IReadOnlyList<(Place Where, float Lost)> _toldPlaces = [], _places = [];
     private bool _race;
 
-    public override TalkLevel From(int urgency) => _race ? TalkLevel.Talkative : TalkLevel.Normal;
+    public override TalkLevel From(int urgency) => _race && urgency >= Nice ? TalkLevel.Talkative : TalkLevel.Normal;
 
     public override void Reset()
     {
         Array.Fill(_told, -SameCornerAfter);
-        _last = -LapsBetween;
+        (_last, _toldLeaders) = (-LapsBetween, -SameCornerAfter);
     }
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
-        if (happened.Kind != RaceEventKind.LapAnalysed) return;
         _race = race.Session.IsRace;
+        if (happened.Kind == RaceEventKind.LapCompleted && happened.Car == race.Me && IsRacing(race)) LookAtTheLeaders(race);
+        if (happened.Kind != RaceEventKind.LapAnalysed || Waits is { Call: ToTheLeaders }) return;
         var lap = LapOf(race);
         // Against a target lap somebody else speaks of the corners: two teachers are one too many.
         if (!_race && race.Target.Corners.Count > 0) return;
@@ -128,7 +133,30 @@ internal sealed class CoachNotice() : Notice("coaching")
         if (worst is { } found && race.Track.PlaceOfCorner(found.Corner) is var place && place.HasName()) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
     }
 
-    protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
+    private void LookAtTheLeaders(RaceState race)
+    {
+        var lap = LapOf(race);
+        if (race.Session.Neutralised || lap - _last < LapsBetween || lap >= race.Finish.LapsTotal - 1) return;
+        // Of two that cost him about the same now one is the worst and now the other.
+        if (Blocks.LostToTheLeaders(race) is [var worst, ..] places && places.Sum(place => place.Lost) >= WorthTellingInAll && places.All(place => place.Where.HasName())
+            && !(lap - _toldLeaders < SameCornerAfter && _toldPlaces.Any(told => IsSame(told.Where, worst.Where))))
+        {
+            _places = places;
+            Want(race, ToTheLeaders, 150, new(-1, worst.Where));
+        }
+        // It was news a lap ago, and nobody had time for it.
+        else if (Waits is { Call: ToTheLeaders }) Drop();
+    }
+
+    /// <summary>One twentieth of the lap can be the end of a straight on this lap and the corner on the next.</summary>
+    private static bool IsSame(Place one, Place other) => LapPlace.Apart(one.Fraction, other.Fraction) <= SamePlace || one with { Fraction = 0 } == other with { Fraction = 0 };
+
+    protected override void Over(RaceState race, Remark remark)
+    {
+        _last = LapOf(race);
+        if (remark.Call == ToTheLeaders) (_toldLeaders, _toldPlaces) = (_last, _places);
+        else _told[remark.Subject.Event.Number] = _last;
+    }
 }
 
 /// <summary>In practice: the corner that clearly costs him more than the others against his target lap, and what the target does otherwise there.</summary>

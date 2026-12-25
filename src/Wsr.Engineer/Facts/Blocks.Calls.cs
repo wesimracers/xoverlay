@@ -42,6 +42,7 @@ internal sealed partial class Blocks
         ["hazard"] = static (blocks, _, _, in subject) => blocks.Hazard(subject),
         ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
         ["energy"] = static (blocks, _, call, in _) => blocks.EnergyFor(call),
+        ["hybrid"] = static (blocks, _, _, in _) => blocks.Hybrid(),
         ["tyres"] = static (blocks, _, _, in _) => blocks.Tyres(),
         ["stall"] = static (blocks, _, _, in _) => blocks.Stall(),
         ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),
@@ -61,6 +62,16 @@ internal sealed partial class Blocks
         ["bill"] = static (blocks, _, _, in subject) => blocks.BillAfterTheFlag(subject.Car),
         ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
+        ["leaders"] = static (blocks, _, _, in _) =>
+        {
+            if (blocks.IsOn) blocks.Leaders();
+        },
+        // They come with the block of the same name.
+        ["leaders_1"] = static (_, _, _, in _) => { },
+        ["leaders_2"] = static (_, _, _, in _) => { },
+        ["switched"] = static (blocks, _, _, in _) => blocks.Switched(),
+        ["switched_1"] = static (_, _, _, in _) => { },
+        ["switched_2"] = static (_, _, _, in _) => { },
         [AgainstTarget] = static (blocks, _, _, in _) => blocks.WholeLap(),
         [InCorner] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 0),
         [InCorner + "_2"] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 1),
@@ -288,6 +299,7 @@ internal sealed partial class Blocks
         // "Slicks are faster now" is no news to whoever is on slicks.
         if (call == "tyres.switch" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.faster_tyre");
         if (call == "tyres.maybe" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.maybe_tyre");
+        if (call == "answer.forecast" && HasSwitchForForecast && race.Weather.Forecast.Count == 0) Sheet.Word("forecast", "off");
         // Dry weather is not the end of a shower.
         if (call == "rain.stop" && !IsNews(RaceEventKind.RainStopped, subject)) Sheet.Drop("weather.rain");
         if (call == "weather.declared" && !IsNews(Frame.Weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry, subject)) Sheet.Drop("weather.declared");
@@ -320,6 +332,35 @@ internal sealed partial class Blocks
         Sheet.Add("place", place, FactKind.Place);
         Identity(car, withClass: false);
         if (plan.MustStopIn >= 0) Put("left", MathF.Max(1, MathF.Round(plan.MustStopIn)), FactKind.Laps, 0, plan.Trust);
+    }
+
+    /// <summary>The cars of his class that drive on the other kind of tyres now, the best placed first.</summary>
+    internal static List<int> OnOtherTyres(RaceState race)
+    {
+        var cars = new List<int>();
+        if (race.Standings.Mine is not { } table || race.Tyres.Kind(race.Me) is TyreKind.Unknown) return cars;
+        foreach (ref readonly var row in table.Rows)
+            if (race.Frame.Cars[row.Car].InWorld && race.Tyres.Kind(row.Car) is not TyreKind.Unknown and var his && his != race.Tyres.Kind(race.Me)) cars.Add(row.Car);
+        return cars;
+    }
+
+    /// <summary>One or two of them by name, more as a number.</summary>
+    private void Switched()
+    {
+        if (!IsOn || OnOtherTyres(race) is not [var first, ..] cars) return;
+        var tyre = TyreWord(race.Tyres.Kind(first));
+        if (cars.Count > 2)
+        {
+            Sheet.Block("switched").Add("cars", cars.Count, FactKind.Count);
+            Word("tyre", tyre);
+        }
+        else
+            for (var i = 0; i < cars.Count; i++)
+            {
+                Sheet.Block($"switched_{i + 1}");
+                Identity(cars[i], withClass: false);
+                Word("tyre", tyre);
+            }
     }
 
     private void Door(string call)
@@ -473,8 +514,11 @@ internal sealed partial class Blocks
     private void PitOrder(string call)
     {
         Sheet.Block("pit");
-        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        ToAdd(stop);
+        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown) { FuelAfter = race.Fuel.ToSet, EnergyAfter = race.Energy.ToSet };
+        ToSet(stop);
+        // The ratio stays as he has set it once. He hears of it when the fuel ends clearly before the energy, or when he carries litres that he never burns.
+        const float laps = 0.5f, litres = 5;
+        if (race.Fuel.Level - (race.Energy.Level * race.FuelRatio) is var spare && (spare > litres || spare < -laps * race.Fuel.PerLap)) Ratio();
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
         if (call is "pit.short" or "pit.short-tell") Sheet.Word("enough", "no");
         if ((Frame.Player.PitRequest & PitService.AutoFuel) != 0) Sheet.Word("auto", "on");
