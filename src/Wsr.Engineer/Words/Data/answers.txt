@@ -149,41 +149,6 @@ pt-PT any  Ainda não tenho a diferença para o de trás.
 es-ES any  Aún no tengo la diferencia con el de detrás.
 es-419 any  Aún no tengo la diferencia con el de atrás.
 
-[answer.gaps] 1
-? leader.is_me=yes behind.gap_s
-en    any  Nobody ahead, {behind.gap_s} behind.
-pt-BR any  Ninguém na frente, {behind.gap_s} atrás.
-pt-PT any  Ninguém à frente, {behind.gap_s} atrás.
-es-ES any  Nadie delante, {behind.gap_s} detrás.
-es-419 any  Nadie adelante, {behind.gap_s} atrás.
-? ahead.gap_s me.nobody_behind=yes
-en    any  {ahead.gap_s} ahead, nobody behind.
-pt-BR any  {ahead.gap_s} na frente, ninguém atrás.
-pt-PT any  {ahead.gap_s} à frente, ninguém atrás.
-es-ES any  {ahead.gap_s} delante, nadie detrás.
-es-419 any  {ahead.gap_s} adelante, nadie atrás.
-? ahead.gap_s behind.gap_s
-en    any  {ahead.gap_s} ahead, {behind.gap_s} behind.
-pt-BR any  {ahead.gap_s} na frente, {behind.gap_s} atrás.
-pt-PT any  {ahead.gap_s} à frente, {behind.gap_s} atrás.
-es-ES any  {ahead.gap_s} delante, {behind.gap_s} detrás.
-es-419 any  {ahead.gap_s} adelante, {behind.gap_s} atrás.
-? ahead.gap_s
-en    any  {ahead.gap_s} ahead.
-pt-BR any  {ahead.gap_s} na frente.
-pt-PT any  {ahead.gap_s} à frente.
-es-ES any  {ahead.gap_s} delante.
-es-419 any  {ahead.gap_s} adelante.
-? behind.gap_s
-en    any  {behind.gap_s} behind.
-pt    any  {behind.gap_s} atrás.
-es-ES any  {behind.gap_s} detrás.
-es-419 any  {behind.gap_s} atrás.
-?
-en    any  I don't have the gaps yet.
-pt    any  Ainda não tenho as diferenças.
-es    any  Aún no tengo las diferencias.
-
 [answer.gap-leader] 1
 ? leader.is_me=yes
 en    any  That's you. You lead the class.
