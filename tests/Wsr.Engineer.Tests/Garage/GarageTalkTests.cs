@@ -187,6 +187,25 @@ public sealed class GarageTalkTests
         Say(stage, "About 45 minutes.", "lead.time");
     }
 
+    /// <summary>Without a word: two buttons make the time longer or shorter, one agrees, and the card shows what it is.</summary>
+    [Fact]
+    public void His_time_can_be_set_with_buttons_too()
+    {
+        var stage = Test(stage => stage.Sits = true);
+        stage.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel:1", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.BetterThanBefore).ToString() } });
+        stage.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel:2", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.WorseThanBefore).ToString() } });
+        Hear(stage, "setup.open", within: 15);
+        Assert.Equal("45 minutes", stage.Desk.Card.Proposal);
+        Assert.Contains(stage.Desk.Card.Keys, key => key.Means == "Longer");
+        Assert.Contains(stage.Desk.Card.Keys, key => key.Means == "Shorter");
+        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.BetterThanBefore), stage.Race));
+        stage.Live(1);
+        Assert.Equal("60 minutes", stage.Desk.Card.Proposal);
+        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
+        Hear(stage, "lead.time");
+        Assert.Contains("an hour", Text(stage, "lead.time"), StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>A driver came back from a test session to leave it, and was asked how long he had, one second before the game was closed.</summary>
     [Fact]
     public void Whoever_comes_back_from_the_track_is_not_asked_how_long_he_has()

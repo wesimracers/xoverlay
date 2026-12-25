@@ -91,10 +91,10 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public bool WantsYes => _asks is Asks.Offer or Asks.Time || (_asks == Asks.Feels && _seen.What != Feeling.Good) || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
 
     /// <summary>He has asked something, and what the driver says now is most likely the answer.</summary>
-    public bool Expects => _asks != Asks.Nothing || _test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load };
+    public bool Expects => _asks != Asks.Nothing || (_test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load } test && (!test.IsByFeel || _awaits));
 
-    /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before. Who has only been told what he could try drives as always.</summary>
-    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true && _test is not { IsByFeel: true, Phase: TestPhase.Load };
+    /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before. By feel only for the two laps, and for a moment after the question.</summary>
+    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true && (!_test.IsByFeel || _test.Phase == TestPhase.Drive || (_test.Phase == TestPhase.Ask && _awaits));
 
     /// <summary>A new setup is on trial and he has not said yet how it feels. Then he gets no times either when he asks for them.</summary>
     public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1, IsByFeel: false };

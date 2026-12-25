@@ -345,6 +345,35 @@ public sealed class GarageLeadTests
         Say(stage, "Yes.", "lead.why");
     }
 
+    /// <summary>Whoever does not want to talk drives on. Nobody keeps his times back for the rest of the evening, and nobody asks a third time.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Who_drives_off_without_an_answer_keeps_the_car_as_it_is(bool isJudged)
+    {
+        var stage = AtFirstRun();
+        if (isJudged) Say(stage, "Better.", "lead.better");
+        Assert.Equal(!isJudged, stage.Desk.KeepsTimesBack);
+        stage.Live(150);
+        Assert.False(stage.Desk.KeepsTimesBack);
+        // A lonely word is for something else by now.
+        Assert.False(stage.Tell("No."));
+        Assert.Equal(isJudged ? TestPhase.Choose : TestPhase.Ask, Test(stage).Phase);
+        stage.ComeIn();
+        Hear(stage, isJudged ? "lead.better" : "lead.how", stage.Line.Heard.Count);
+        stage.Live(30);
+        var from = stage.Line.Heard.Count;
+        stage.GoOut();
+        stage.Live(600);
+        Assert.Equal("6 degrees", stage.Values[Wing]);
+        Assert.True(stage.Lab.ForAi().Test is null or { Phase: TestPhase.Done });
+        stage.ComeIn();
+        stage.Live(30);
+        Assert.DoesNotContain(stage.Said.Skip(from), call => call is "lead.how" or "lead.better" or "lead.try" or "lead.ask");
+        // What he has called better has to be saved under a name.
+        Assert.Equal(isJudged, stage.Said.Skip(from).Contains("lead.done"));
+    }
+
     /// <summary>What he did not like today nobody brings again, also when he complains again an hour later.</summary>
     [Fact]
     public void What_he_did_not_like_is_not_brought_again_in_this_session()

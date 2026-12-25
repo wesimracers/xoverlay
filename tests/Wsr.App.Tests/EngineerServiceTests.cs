@@ -396,15 +396,15 @@ public sealed class EngineerServiceTests
         // Before he asks something they are for the setup lab.
         room.Apply();
         Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
-        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("Testing today?", StringComparison.Ordinal)), "his question", most: 25);
-        room.Until(() => room.Screen.Card is { Proposal: "45 minutes", Keys: [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, "what the buttons mean");
-        Assert.True(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
-        room.Until(() => room.Screen.Card.Proposal == "60 minutes", "a quarter of an hour more");
+        // "How does the car feel?" He has driven some laps.
+        room.Until(() => room.Screen.Card is { Keys: [("Feels better", "The front"), ("Feels worse", "The rear"), ("Feels the same", "It is fine")] }, "what the buttons mean", most: 25);
+        room.Until(() => room.Voice.Spoken.Any(text => text.EndsWith('?')), "his question");
         room.Until(() => !room.Service.IsBusy, "silence");
-        Assert.True(room.Service.Handle(new AppCommand(CommandKind.Confirm)));
-        // He sends him out first: how the car feels nobody knows before the first laps.
-        room.Until(() => room.Voice.Spoken.Any(text => text.Contains("three laps without a mistake", StringComparison.Ordinal)), "what he wants first");
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("Before or after", StringComparison.Ordinal)), "the next question");
+        room.Until(() => room.Screen.Card is { Keys: [("Feels better", "Before"), ("Feels worse", "After"), ("Next test step", "I cannot tell")] }, "what the buttons mean now");
         room.Until(() => !room.Service.IsBusy, "silence again");
+        room.Service.Handle(new AppCommand(CommandKind.Dismiss));
         room.Until(() => room.Screen.Card.Keys.Count == 0, "no question any more");
         Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
         Assert.Empty(room.Race.Faults);
@@ -597,7 +597,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private RaceInfo? _testing;
     private int _asked, _follows;
 
-    /// <param name="garage">He stands in the garage of a test session, and this watches too.</param>
+    /// <param name="garage">He stands in the garage of a test session after some laps, and this watches too.</param>
     public RaceThread(bool isLive, Action<RaceState>? garage = null)
     {
         _garage = garage;
@@ -633,7 +633,11 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private void Run()
     {
         const double frame = 1 / 60.0;
-        if (_garage is null) _race?.RunUntil(200, 0.5, _frame, _ => State.Update(_frame, _race.Info));
+        _race?.RunUntil(_garage is null ? 200 : 600, 0.5, _frame, _ =>
+        {
+            State.Update(_frame, _garage is null ? _race.Info : _testing ??= InGarage(_race.Info));
+            _garage?.Invoke(State);
+        });
         while (!_stop)
         {
             _wake.WaitOne(_race is null ? 1000 : (int)(frame * 1000));

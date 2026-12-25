@@ -653,8 +653,9 @@ public sealed class SetupTestDriveTests
         test.Lap("out lap", isOut: true);
         test.Lap("first lap on fresh tyres", isOut: false, 109);
         Assert.Equal((TestPhase.Drive, 1, false), (test.View().Phase, test.View().Laps, test.View().FeelsFirst));
-        test.Lap("", isOut: false, 100);
-        Assert.Equal(TestPhase.Ask, test.View().Phase);
+        // And one behind another car.
+        test.Lap("another car was just ahead", isOut: false, 100);
+        Assert.Equal((TestPhase.Ask, 0), (test.View().Phase, test.View().Lost));
     }
 
     [Fact]
