@@ -16,7 +16,7 @@ public sealed class DirectorEveningTests
         """
          4 after T9   Many make mistakes in turn eleven today.
          7 after T1   Stop any time from lap eight to lap twelve.
-         7 after T4   Thirty-six one.
+         7 after T4   One point five off.
          7 after T11  Next car ahead, four seconds.
          8 after T3   Thirty-four two, four tenths better.
          9 after T1   Car ahead still four point one.
@@ -39,7 +39,7 @@ public sealed class DirectorEveningTests
         15 after T6   Low grip from the straight after turn six.
         16 after T1   Car behind is back out, a tenth.
         16 after T11  Car behind, one point nine.
-        18 after T3   Thirty-five five.
+        18 after T3   One point five off.
         18 after T11  Next car behind, four seconds.
         19 after T1   We have a penalty: black flag.
         19 after T6   Turn seven, more speed in the middle.

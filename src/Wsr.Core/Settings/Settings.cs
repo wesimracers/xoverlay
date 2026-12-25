@@ -133,12 +133,11 @@ public sealed class AppSettings
             if (places.TryGetValue(spec.Id, out var place)) (place.Width, place.Height) = (0, 0);
     }
 
-    /// <summary>On or off everywhere at once: in all games, and in every layout that has its own version of it.</summary>
+    /// <summary>On or off in all games at once.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {
         EditOverlay(spec).On = on;
-        foreach (var own in Layouts.Select(layout => layout.Overlays.GetValueOrDefault(spec.Id)).OfType<OverlaySettings>()) own.On = on;
-        foreach (var places in Places.Values.Concat(Layouts.SelectMany(layout => layout.Places.Values)))
+        foreach (var places in Places.Values)
             if (places.TryGetValue(spec.Id, out var place)) place.On = on;
     }
 
