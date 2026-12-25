@@ -259,7 +259,7 @@ public sealed partial class SetupPage
         var known = view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked).ToList();
         if (known.Count == 0) return;
         using var card = ui.Card("Your feeling", "How often it and the numbers said the same, before you had seen them.");
-        foreach (var score in known) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
+        foreach (var score in known) ui.Value(PhaseName(score.Phase), score.Missing == 0 ? $"{score.Right} of {score.Asked} times" : $"Known after {Format.Count(score.Missing, "more answer")}");
     }
 
     private static string PhaseName(FeelingPhase phase) => phase switch

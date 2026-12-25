@@ -185,8 +185,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         // LMU and rFactor 2 may measure the place five times a second, the speed much more often.
         var late = Length > 0 ? (float)Math.Clamp(Frame.SessionTime - me.SeenAt, 0, 1) * player.Speed / Length : 0;
         Here = LapPlace.Within(me.LapFraction + (late > 0 ? late : 0));
-        // When the winner is home the others still race to the line.
-        var rolls = Race.Session.Neutralised || (Race.Session.IsRace && (Race.Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Race.Laps[Race.Me].Finished));
+        var rolls = Race.Session.Neutralised || Race.OnlyRolls;
         _effort.Feel(player, Race.Now, me.OnPitRoad, me.OnPitRoad || rolls, Race.Driving.Sliding);
         if (IsWet != _wet)
         {
@@ -200,7 +199,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     internal bool IsWet => Wet(Frame.Weather.Wetness, Race.Me >= 0 ? Frame.PlayerCar.Tyre : TyreMark.Unknown);
 
     /// <summary>A wet track or wet tyres: the driver brakes elsewhere then, and the tyres grip otherwise.</summary>
-    internal static bool Wet(int wetness, char tyre) => wetness >= 3 || TyreMark.KindOf(tyre) == TyreKind.Wet;
+    internal static bool Wet(int wetness, char tyre) => wetness >= WeatherSample.WetFrom || TyreMark.KindOf(tyre) == TyreKind.Wet;
 
     private void WatchField()
     {
