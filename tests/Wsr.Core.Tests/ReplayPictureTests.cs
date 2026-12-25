@@ -205,16 +205,16 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.Equal(Live(403).Session.TimeLeft, film.Race.Session.TimeLeft, 0.5);
     }
 
-    /// <summary>No file holds the tank. The strategy said "It needs a few clean laps" up to the flag, and the fuel had nothing but dashes.</summary>
+    /// <summary>No file holds the tank and the tyres. The strategy said "It needs a few clean laps" up to the flag, fuel and tyres had nothing but dashes.</summary>
     [Fact]
     public void What_lives_from_the_tank_stays_away_and_the_rest_is_there()
     {
         var context = new OverlayContext(new Film(_folder).JumpTo(500).Play(240).Race);
         var there = AllOverlays.Create().Where(overlay => overlay.HasData(context)).Select(overlay => overlay.Spec.Id).ToHashSet();
-        Assert.Empty(there.Intersect(["fuel", "strategy"]));
+        Assert.Empty(there.Intersect(["fuel", "strategy", "tyres"]));
         Assert.Superset(new HashSet<string> { "standings", "relative", "map", "info", "sectors", "delta", "weather", "inputs", "rpm" }, there);
         var live = new OverlayContext(Live(100));
-        Assert.All(AllOverlays.Create().Where(overlay => overlay.Spec.Id is "fuel" or "strategy"), overlay => Assert.True(overlay.HasData(live)));
+        Assert.All(AllOverlays.Create().Where(overlay => overlay.Spec.Id is "fuel" or "strategy" or "tyres"), overlay => Assert.True(overlay.HasData(live)));
     }
 
     [Fact]

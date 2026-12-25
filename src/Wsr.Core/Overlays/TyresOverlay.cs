@@ -29,6 +29,9 @@ public sealed class TyresOverlay : Overlay
         Options = [new SwitchOption("pressure", "Pressures", "LMU and rFactor 2 only. iRacing does not tell them while you drive.", true)],
     };
 
+    /// <summary>What a replay from a file does not hold of the tank it does not hold of the tyres either.</summary>
+    public override bool HasData(OverlayContext context) => !context.Race.Fuel.IsMissing;
+
     // ---- sizes ----
 
     private static int CellWidth(OverlayStyle style) => style.DigitsToPixels(3.6f);
