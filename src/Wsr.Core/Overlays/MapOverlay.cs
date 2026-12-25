@@ -62,7 +62,7 @@ public sealed class MapOverlay : Overlay
     {
         Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 30, HoldsWhenBusy = false, HundredPercent = 1.6f,
         // At 100 % these are the usual sizes from above.
-        FreeSize = (240, 170), OtherSize = ("shape", "strip", 438, 62),
+        FreeSize = (240, 170), OtherSize = ("shape", "strip", 438, 63),
         Options =
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
