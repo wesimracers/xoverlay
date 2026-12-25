@@ -2,26 +2,13 @@ using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>What the driver normally has set, and the switch he has forgotten.</summary>
 public sealed class CockpitSwitchTests
 {
-    /// <summary>Keeps documents in memory, as the store does on the disk.</summary>
-    private sealed class Shelf : IKnowledge
-    {
-        public readonly Dictionary<KnowledgeKey, KnowledgeDocument> Kept = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Kept.GetValueOrDefault(key) as T;
-
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument
-        {
-            _ = System.Text.Json.JsonSerializer.Serialize(document, type);
-            Kept[key] = document;
-        }
-    }
-
     /// <summary>A race of one-minute laps in which the player turns the traction control.</summary>
     private sealed class Evening
     {
@@ -153,11 +140,11 @@ public sealed class CockpitSwitchTests
     [Fact]
     public void The_habit_is_there_again_on_the_next_evening()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         var first = new Evening(shelf);
         first.Laps(11);
         first.Stage.Race.Keep();
-        Assert.Contains(shelf.Kept.Keys, key => key is { Topic: "cockpit", Track: "stage", Car: "car" });
+        Assert.Contains(shelf.Texts.Keys, key => key is { Topic: "cockpit", Track: "stage", Car: "car" });
         var second = new Evening(shelf) { Traction = 8 };
         Assert.Equal(4, second.Book.Usual(InCarControl.TractionControl, TyreKind.Dry).Value);
         second.Laps(3);
@@ -171,9 +158,9 @@ public sealed class CockpitSwitchTests
     [Fact]
     public void A_car_that_is_known_only_later_still_brings_the_habit_along()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         var key = new KnowledgeKey("cockpit", Sim.IRacing, "stage", "car");
-        shelf.Kept[key] = new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 30)] }, []);
+        shelf.Save(key, new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 30)] }, []), CockpitJson.Default.CockpitDocument);
         var evening = new Evening(shelf, car: "") { Traction = 5 };
         evening.Laps(4);
         Assert.Equal(Reading.Unknown, evening.Book.Usual(InCarControl.TractionControl, TyreKind.Dry));
@@ -181,19 +168,19 @@ public sealed class CockpitSwitchTests
         evening.Laps(4);
         Assert.Equal(4, evening.Book.Usual(InCarControl.TractionControl, TyreKind.Dry).Value);
         evening.Stage.Race.Keep();
-        var kept = ((CockpitDocument)shelf.Kept[key]).Dry["TractionControl"];
+        var kept = shelf.Load(key, CockpitJson.Default.CockpitDocument)!.Dry["TractionControl"];
         Assert.Equal((30, 5f), (kept.Count(value => value == 4), kept[^1]));
     }
 
     [Fact]
     public void A_big_update_of_the_game_or_a_strange_file_does_no_harm()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         var key = new KnowledgeKey("cockpit", Sim.IRacing, "stage", "car");
-        shelf.Kept[key] = new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 500)], ["Nonsense"] = [1] }, []);
+        shelf.Save(key, new CockpitDocument(new() { ["TractionControl"] = [.. Enumerable.Repeat(4f, 500)], ["Nonsense"] = [1] }, []), CockpitJson.Default.CockpitDocument);
         Assert.Equal(4, new Evening(shelf).Book.Usual(InCarControl.TractionControl, TyreKind.Dry).Value);
         // The steps of the switch may mean something else now.
-        shelf.Kept[key] = shelf.Kept[key] with { GameBuild = "2019.12.01.01" };
+        shelf.Save(key, shelf.Load(key, CockpitJson.Default.CockpitDocument)! with { GameBuild = "2019.12.01.01" }, CockpitJson.Default.CockpitDocument);
         Assert.Equal(Reading.Unknown, new Evening(shelf).Book.Usual(InCarControl.TractionControl, TyreKind.Dry));
     }
 }

@@ -9,16 +9,13 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class TargetPageTests : IDisposable
+public sealed class TargetPageTests : WithFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-target").FullName;
     private readonly StandInCues _cues = new();
     private readonly TargetWatch _alone = TargetPages.Watch(laps: 0);
     private StandInLaps _laps;
 
     public TargetPageTests() => _laps = TargetPages.Found(_alone, TargetPages.Coach, TargetPages.Other, TargetPages.Own);
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private Stage Open(Action<AppSettings>? prepare = null, TargetWatch? watch = null)
     {

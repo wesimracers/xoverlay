@@ -8,12 +8,11 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>Updates: only what we signed gets in, whatever else happens means that the running version stays.</summary>
-public sealed class UpdateTests : IDisposable
+public sealed class UpdateTests : WithFolder
 {
     private const string Download = UpdateNews.Downloads + "v1.4.0/wesimracers.exe", Elsewhere = "https://release-assets.example/";
     private static readonly DateTimeOffset Now = new(2027, 1, 12, 18, 0, 0, TimeSpan.Zero);
     private static readonly byte[] Fresh = Encoding.UTF8.GetBytes("the new program" + new string('x', 200_000));
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-update").FullName;
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256), _spare = ECDsa.Create(ECCurve.NamedCurves.nistP256), _stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private readonly FakeWeb _web = new();
     private readonly Clock _clock = new();
@@ -451,9 +450,9 @@ public sealed class UpdateTests : IDisposable
         }
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         foreach (var key in new[] { _key, _spare, _stranger }) key.Dispose();
-        Directory.Delete(_folder, recursive: true);
+        base.Dispose();
     }
 }
