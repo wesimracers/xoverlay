@@ -5,7 +5,7 @@ on:
 permissions: {}
 jobs:
   far:
-    runs-on: windows-2025
+    runs-on: windows-latest
     timeout-minutes: 25
     permissions: { contents: read }
     steps:
