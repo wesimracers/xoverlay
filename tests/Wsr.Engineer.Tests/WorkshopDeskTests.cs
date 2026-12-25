@@ -6,80 +6,9 @@ using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
-/// <summary>An order from his words to the new program, with an AI from a script, tools that only pretend, and a program that is exchanged on paper. Every new desk is the next start of the app.</summary>
-public sealed class WorkshopDeskTests : WithFolder
+/// <summary>An order from his words to the new program, and whatever can come in between.</summary>
+public sealed class WorkshopDeskTests : WorkshopEvening
 {
-    private const string File1 = "src/Wsr.Core/A.cs", Commit = "0123456789abcdef0123456789abcdef01234567", Update = "fedcba9876543210fedcba9876543210fedcba98";
-    private readonly ScriptedBrain _brain = new();
-    private readonly Tools _tools;
-    private readonly List<string> _taken = [];
-    private readonly FakeTime _clock = new();
-    private readonly StandInHands _hands = new();
-    private bool _drives, _hasAi = true;
-    private decimal _spent;
-    private float _limit = 5;
-    private string _refuses = "";
-    private Action<Action> _post = static work => work();
-    private int _calls;
-
-    public WorkshopDeskTests()
-    {
-        _tools = new Tools(Path.Combine(_folder, "source"));
-        using var zip = ZipFile.Open(_tools.Zip, ZipArchiveMode.Create);
-        foreach (var (file, text) in new[] { (File1, "rows = 2;\n"), ("src/Wsr.Core/B.cs", "size = 1;\n"), ("docs/ARCHITECTURE.md", "THE CONTRACT") })
-            using (var entry = new StreamWriter(zip.CreateEntry($"xoverlay-{Commit}/{file}").Open())) entry.Write(text);
-    }
-
-    private WorkshopDesk Desk(int number = 0, string commit = Commit) => new(new WorkshopSurroundings
-    {
-        Brain = () => new(_hasAi ? _brain : null, "model", ""), Spent = () => _spent, MaySpend = () => true, Limit = () => _limit, Report = static _ => Task.FromResult("[relative] 1 | 2"), Drives = () => _drives,
-        Take = program =>
-        {
-            if (_refuses.Length == 0) _taken.Add(program);
-            return _refuses;
-        },
-        Post = work => _post(work), Hands = _hands,
-    }, _tools, _folder, commit, number, _clock);
-
-    private string Source => File.ReadAllText(Path.Combine(_folder, "source", File1));
-
-    private ToolCall Call(string name, string given) => new($"c{++_calls}", name, $"{{{given}}}");
-
-    private ToolCall Change(string from, string to, string file = File1) => Call("change", $"\"file\":\"{file}\",\"old\":\"{from}\",\"new\":\"{to}\"");
-
-    private void Changes(string from, string to, string words) => _brain.Says(Change(from, to), Call("done", $"\"words\":\"{words}\",\"changed\":true"));
-
-    /// <summary>The app as it is after this order: its program has started.</summary>
-    private async Task<WorkshopDesk> AfterAsync(WorkshopDesk desk, string from, string to, string words)
-    {
-        Changes(from, to, words);
-        desk.Order(words, withReport: false);
-        await desk.Work;
-        desk.Check();
-        desk.Dispose();
-        return Desk(int.Parse(_taken[^1].Split(' ')[1]));
-    }
-
-    /// <summary>What an order finds in the source now.</summary>
-    private async Task<string> SourceForNext(WorkshopDesk desk)
-    {
-        _brain.Says(Call("done", "\"words\":\"Nothing to do.\",\"changed\":false"));
-        desk.Order("Look only", withReport: false);
-        await desk.Work;
-        return Source;
-    }
-
-    /// <summary>Lets time pass until it happens.</summary>
-    private async Task WaitFor(Func<bool> happens)
-    {
-        for (var tries = 0; !happens(); tries++)
-        {
-            Assert.True(tries < 1000);
-            _clock.Advance(1);
-            await Task.Delay(5);
-        }
-    }
-
     [Fact]
     public async Task His_change_is_in_the_program_that_starts_when_he_is_out_of_the_car()
     {
@@ -358,9 +287,12 @@ public sealed class WorkshopDeskTests : WithFolder
     [Fact]
     public async Task A_program_that_did_not_start_here_takes_its_change_with_it()
     {
-        await AfterAsync(Desk(), "rows = 2", "rows = 3", "Three rows.");
-        // Two starts further on, the way back has brought this one.
-        File.WriteAllText(Path.Combine(_folder, "changes.json"), File.ReadAllText(Path.Combine(_folder, "changes.json")).Replace("\"Expected\": 0", "\"Expected\": 1", StringComparison.Ordinal));
+        Changes("rows = 2", "rows = 3", "Three rows.");
+        using var desk = Desk();
+        desk.Order("Three rows", withReport: false);
+        await desk.Work;
+        desk.Check();
+        // The new one never gets this far, and the way back has brought this one.
         using var old = Desk(number: 0);
         Assert.Contains("did not start here", old.Said, StringComparison.Ordinal);
         Assert.Equal((true, null), (old.Changes[0].IsBack, old.Fresh));
@@ -387,7 +319,7 @@ public sealed class WorkshopDeskTests : WithFolder
     }
 
     [Fact]
-    public async Task After_an_update_his_changes_are_offered_again_and_a_way_back_to_them_has_them_all()
+    public async Task After_an_update_there_is_a_way_back_to_the_program_with_his_changes()
     {
         await AfterAsync(Desk(), "rows = 2", "rows = 3", "Three rows.");
         using var updated = Desk(commit: Update);
@@ -470,17 +402,14 @@ public sealed class WorkshopDeskTests : WithFolder
         Assert.All(["Three rows", Path.Combine(_folder, "source"), "src/Wsr.App/Program.cs"], part => Assert.Contains(part, desk.ForAnotherAi, StringComparison.Ordinal));
 
         await Builds("Nothing is changed in the source yet.");
-        Put("src/Wsr.App/Program.cs", "class Program;");
-        await Builds("Program.cs can only be read");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.App/Program.cs"));
-        Put(File1, "rows = 3; Process.Start(x);\n");
+        Write(File1, "rows = 3; Process.Start(x);\n");
         desk.Take();
         await desk.Work;
         Assert.Equal((WorkshopStep.Ready, "starts other programs", 0), (desk.State.Step, desk.State.Powers, _tools.Made));
         _tools.Makes.Enqueue(new(false, "error CS1002"));
         await Builds("error CS1002");
-        Put(File1, "rows = 3;\n");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"));
+        Write(File1, "rows = 3;\n");
+        File.Delete(Path.Combine(_folder, "source", File2));
         desk.Take();
         await desk.Work;
         Assert.Equal((WorkshopStep.Ready, "", 2), (desk.State.Step, desk.State.Powers, _tools.Made));
@@ -489,7 +418,7 @@ public sealed class WorkshopDeskTests : WithFolder
         _hasAi = true;
         using var next = Desk(number: 2);
         Assert.Equal(("Three rows", 2), (next.Fresh!.Wish, next.Fresh.Files));
-        Assert.Equal(("rows = 3;\n", ""), (await SourceForNext(next), File.ReadAllText(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"))));
+        Assert.Equal(("rows = 3;\n", ""), (await SourceForNext(next), Now(File2)));
 
         async Task Builds(string says)
         {
@@ -498,12 +427,63 @@ public sealed class WorkshopDeskTests : WithFolder
             Assert.Equal(WorkshopStep.Waits, desk.State.Step);
             Assert.Contains(says, desk.State.Text, StringComparison.Ordinal);
         }
+    }
 
-        void Put(string file, string text)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_folder, "source", file))!);
-            File.WriteAllText(Path.Combine(_folder, "source", file), text);
-        }
+    /// <summary>Whoever writes himself may change everything. What protects him he is asked about, and so are files that the build takes for an order.</summary>
+    [Fact]
+    public async Task What_he_writes_himself_may_be_anything_and_he_is_told_what_it_touches()
+    {
+        using var desk = Desk();
+        desk.Hand("");
+        await desk.Work;
+        Write("src/Wsr.App/Program.cs", "class Program;");
+        Write("Directory.Build.targets", "<Project />");
+        desk.Take();
+        await desk.Work;
+        Assert.Equal((WorkshopStep.Ready, "changes what protects you or builds the program: Directory.Build.targets, Program.cs", 0), (desk.State.Step, desk.State.Powers, _tools.Built + _tools.Made));
+        desk.Take();
+        await desk.Work;
+        desk.Check();
+        Assert.Equal(("Something of my own", 2), (Desk(1).Fresh!.Wish, Desk(1).Fresh!.Files));
+    }
+
+    /// <summary>Whoever writes a program does not do that in one evening. The PC goes off, the app is closed, he stops it: what he has written is not gone.</summary>
+    [Fact]
+    public async Task What_somebody_has_written_himself_is_never_thrown_away()
+    {
+        var desk = Desk();
+        desk.Hand("My own row");
+        await desk.Work;
+        Write(File1, "rows = 7;\n");
+        // The next day.
+        desk = Desk();
+        Assert.Equal((WorkshopStep.Waits, "My own row", "rows = 7;\n"), (desk.State.Step, desk.Wish, Source));
+        _tools.Makes.Enqueue(new(false, "error CS1002"));
+        desk.Take();
+        await desk.Work;
+        Assert.Equal((WorkshopStep.Waits, true), (desk.State.Step, desk.State.Text.Contains("error CS1002", StringComparison.Ordinal)));
+        // The tools are gone for a moment. The source stays open.
+        (_tools.Fault, desk) = ("The drive needs room.", Desk());
+        desk.Take();
+        await desk.Work;
+        Assert.Equal((WorkshopStep.Waits, "rows = 7;\n"), (desk.State.Step, Source));
+        _tools.Fault = "";
+        desk.Stop();
+        await desk.Work;
+        Assert.Equal(WorkshopStep.Idle, desk.State.Step);
+        Assert.Equal("rows = 7;\n", File.ReadAllText(Path.Combine(Assert.Single(Directory.GetDirectories(_folder, "source-*")), File1)));
+        Assert.Equal("rows = 2;\n", await SourceForNext(desk));
+
+        // An update comes while it is open. What he has written belongs to the version before.
+        desk.Hand("Another one");
+        await desk.Work;
+        Write(File1, "rows = 8;\n");
+        _clock.Advance(1);
+        NewVersion("rows = 5;\n");
+        using var updated = Desk(commit: Update);
+        Assert.Contains("Another version has come while the source was open", updated.Said, StringComparison.Ordinal);
+        Assert.Equal("rows = 5;\n", await SourceForNext(updated));
+        Assert.Contains("rows = 8;\n", Directory.GetDirectories(_folder, "source-*").Select(place => File.ReadAllText(Path.Combine(place, File1))));
     }
 
     /// <summary>He stops it in the moment in which it has a question, and orders something else. The question belongs to nobody any more.</summary>
@@ -526,47 +506,18 @@ public sealed class WorkshopDeskTests : WithFolder
             Assert.NotEqual(WorkshopStep.Asks, desk.State.Step);
         }
         Assert.Equal((WorkshopStep.Idle, "Nothing to do."), (desk.State.Step, desk.Said));
-    }
 
-    private sealed class Tools(string folder) : IWorkshopTools
-    {
-        public string Zip { get; } = folder + ".zip";
-        public Queue<BenchResult> Makes { get; } = [];
-        public Queue<BenchResult> Checks { get; } = [];
-        public string Fault { get; set; } = "";
-        public Action WhenMade { get; set; } = static () => { };
-        public Action WhenChecked { get; set; } = static () => { };
-        public int Made { get; private set; }
-        public int Checked { get; private set; }
-        public int Tested { get; private set; }
-        public int ToFetch => 300;
-
-        public Task<SourceFolder> PrepareAsync(IReadOnlyList<string> changes, Action<string, float> tells, CancellationToken stop)
-        {
-            tells("On its way", 0.5f);
-            return Fault.Length > 0 ? throw new WorkshopException(Fault) : Task.FromResult(SourceFolder.Lay(folder, Zip, changes));
-        }
-
-        public Task<BenchResult> BuildAsync(CancellationToken stop) => Task.FromResult(new BenchResult(true, ""));
-
-        public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop)
-        {
-            Tested++;
-            return Task.FromResult(new BenchResult(true, ""));
-        }
-
-        public Task<BenchResult> MakeAsync(int number, CancellationToken stop)
-        {
-            Made++;
-            WhenMade();
-            return Task.FromResult(Makes.TryDequeue(out var result) ? result : new(true, $"program {number}"));
-        }
-
-        public Task<BenchResult> CheckAsync(string program, CancellationToken stop)
-        {
-            Checked++;
-            WhenChecked();
-            return Task.FromResult(Checks.TryDequeue(out var result) ? result : new(true, ""));
-        }
+        // The same when he has answered it once, and it was just looking for something when he stopped it.
+        _brain.Says(Call("ask", "\"question\":\"Really?\""));
+        desk.Order("Five rows", withReport: false);
+        await desk.Work;
+        while (late.TryDequeue(out var work)) work();
+        _brain.Says(Call("files", "\"part\":\"A.cs\""));
+        _brain.Says(Call("ask", "\"question\":\"Sure?\""));
+        desk.Answer("Yes");
+        await desk.Work;
+        desk.Stop();
+        while (late.TryDequeue(out var work)) work();
+        Assert.Equal(WorkshopStep.Idle, desk.State.Step);
     }
 }

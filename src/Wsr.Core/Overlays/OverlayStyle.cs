@@ -35,6 +35,7 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
+        Millimetre = valuePixels / Screen.ValueMillimetres(look);
         var size = SizeOf(valuePixels, settings.TextSize);
         (Wide, High) = (Times(settings.Wide, spec.Least.Wide), Times(settings.High, spec.Least.High));
         var start = spec.StartSize(settings.Options);
@@ -88,6 +89,8 @@ public sealed class OverlayStyle
     public int ValueHeight { get; }
     public int LabelHeight { get; }
     public float DigitWidth { get; }
+    /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
+    public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
     public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
@@ -97,12 +100,6 @@ public sealed class OverlayStyle
     public int TableWidth => Columns.Length == 0 ? 0 : Columns[^1].X + Columns[^1].Width + (2 * Unit);
     /// <summary>Space for the class bar at the left edge.</summary>
     public int BarWidth => Unit;
-
-    /// <summary>For overlays that measure themselves: as wide as the driver has made them.</summary>
-    public int Widened(int width) => Stretched(width, Wide);
-
-    /// <summary>The same for their height.</summary>
-    public int Raised(int height) => Stretched(height, High);
 
     /// <summary>The middle of a high row, as high as the row would be by itself.</summary>
     public static Box Middle(Box row, int height) => row.Height <= height ? row : row with { Y = row.Y + ((row.Height - height) / 2), Height = height };
@@ -114,6 +111,12 @@ public sealed class OverlayStyle
 
     /// <summary>A text whose size belongs to the size of a picture.</summary>
     public SizedFont Sized(float pixels, int weight = 500) => _fonts.Get(Look.Font, weight, Math.Max(9, (int)MathF.Round(pixels)));
+
+    /// <summary>For overlays that measure themselves: as wide as the driver has made them.</summary>
+    public int Widened(int width) => Stretched(width, Wide);
+
+    /// <summary>The same for their height.</summary>
+    public int Raised(int height) => Stretched(height, High);
 
     public Units Units { get; }
     /// <summary>The session this style was made for. A new style is made when a setting, the game or the session changes, never while driving.</summary>

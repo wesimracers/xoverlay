@@ -451,9 +451,8 @@ public sealed class OverlaysPage : Page
     {
         var (spec, now, screen) = (it.Spec, it.Now, ScreenOf(app, it.Now));
         var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));
-        var smallest = Math.Max(50, sizing.LeastPercent);
-        var percent = Math.Max(smallest, now.PercentOf(spec));
-        if (ui.Slider("Size", ref percent, smallest, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
+        var percent = now.PercentOf(spec);
+        if (ui.Slider("Size", ref percent, 50, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
         if (!sizing.KeepsShape)
         {
             var (start, least, (width, height)) = (sizing.Start, sizing.Least, sizing.Now);

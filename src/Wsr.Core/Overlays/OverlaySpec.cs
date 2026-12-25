@@ -60,7 +60,7 @@ public sealed record OverlaySpec
     public bool OnByDefault { get; init; }
     /// <summary>Start value of "show when not driving".</summary>
     public bool InGarageByDefault { get; init; }
-    /// <summary>Has something to show even when no game runs, for example the chat.</summary>
+    /// <summary>What it shows comes from somewhere else than the game, for example the chat: a page on a phone or in OBS has it all the time. On the screen it goes with the game like every other one.</summary>
     public bool WorksWithoutGame { get; init; }
     /// <summary>What <see cref="HundredPercent"/> is for most of them.</summary>
     public const float Ordinary = 1.1f;

@@ -128,7 +128,6 @@ public sealed class ViewsHostTests
         host.Edit(true, "");
         for (var clock = 100.0; clock < 101; clock += 1 / 30.0) host.Step(clock);
         host.Apply(new AppSettings { Overlays = { [map.Spec.Id] = new OverlaySettings { On = true, Width = int.MaxValue, Height = int.MaxValue }, [after.Spec.Id] = new OverlaySettings { On = true, X = 90, Placed = true } } });
-        host.Step(102);
         User32.GetWindowRect(User32.FindWindow("wesimracers.overlay", $"wesimracers {map.Spec.Title}"), out var large);
         User32.GetWindowRect(User32.FindWindow("wesimracers.overlay", "wesimracers Growing"), out var other);
         var screen = Windows.Screens.Primary(Windows.Screens.All()).Area;
