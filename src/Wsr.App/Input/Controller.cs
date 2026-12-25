@@ -11,11 +11,8 @@ namespace Wsr.App.Input;
 /// </summary>
 internal sealed unsafe class Controller : IDisposable
 {
-    /// <summary>
-    /// A wheel sends up to a thousand reports a second. When they come faster than this, they are collected for a moment instead of waking us for each.
-    /// Whoever has had the least of a rest is read along when another one wakes us: so wheel, pedals and box wake us together.
-    /// </summary>
-    private const double BusySeconds = 0.005, RestSeconds = 0.004, LeastRest = 0.002;
+    /// <summary>A wheel sends up to a thousand reports a second. When they come faster than this, they are collected for a moment instead of waking us for each.</summary>
+    private const double BusySeconds = 0.005, RestSeconds = 0.004;
     /// <summary>Within this time after the start a controller has told its state, if it does that at all.</summary>
     private const double FirstReportSeconds = 0.6;
     private const int ReportsPerRead = 64;
@@ -166,7 +163,7 @@ internal sealed unsafe class Controller : IDisposable
     public bool Read(double now, Action<Controller, int, InputChange> changed)
     {
         const int stillWaiting = 0x103;
-        if (now < RestsUntil - RestSeconds + LeastRest) return true;
+        if (now < RestsUntil) return true;
         for (var reads = 0; reads < MostReads; reads++)
         {
             if (!_reading && !Ask()) return false;
@@ -179,8 +176,6 @@ internal sealed unsafe class Controller : IDisposable
             if (now - _lastData < BusySeconds) RestsUntil = now + RestSeconds;
             if (now - _openedAt > FirstReportSeconds) Attempt = 0;
             _lastData = now;
-            // Windows keeps what comes while it rests, and gives it out in one piece.
-            if (RestsUntil > now && bytes < _reportBytes * ReportsPerRead) return true;
         }
         return true;
     }

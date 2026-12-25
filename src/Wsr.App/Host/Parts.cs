@@ -40,13 +40,12 @@ internal sealed class Parts : IDisposable
     /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     /// <param name="replay">Play this recording instead, in real time.</param>
-    /// <param name="noSound">Speak into nothing, for a trial run on a machine without a sound card.</param>
-    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay, bool noSound)
+    /// <param name="sound">Speakers and microphones.</param>
+    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay, ISoundSystem sound)
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
         var secrets = DataHome.Logins(ownSecrets);
-        ISoundSystem sound = noSound ? new NoSound() : new CoreAudio();
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
         app.Offer<IWeb>(_web);
@@ -58,6 +57,13 @@ internal sealed class Parts : IDisposable
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
         var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
+        // What hears on this PC. What it asks others it asks only when all of them are there.
+        EngineerService? engineer = null;
+        UpdateService? updates = null;
+        Ears = new EarsService(new EarsSurroundings
+        {
+            GameRuns = () => updates!.GameRuns, HasSession = () => Loop!.Status.Connected, InUse = () => engineer!.ListensHere, Post = app.Post,
+        }, _web, sound, ownFolder);
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
@@ -68,7 +74,7 @@ internal sealed class Parts : IDisposable
         var preparation = new PreparationWatch();
         Loop.Watch(preparation.Follow);
         app.Offer<IPreparation>(preparation);
-        _ = new Smoothness(memory, Loop, Overlays, Worker, readers.SelectMany(reader => reader.ProcessNames));
+        _ = new Smoothness(memory, Loop, Overlays, Worker, () => Ears.Local.Cost.Processor, readers.SelectMany(reader => reader.ProcessNames));
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);
@@ -86,7 +92,7 @@ internal sealed class Parts : IDisposable
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
         ChatService? chat = null;
-        var engineer = new EngineerService(new EngineerSurroundings
+        engineer = new EngineerService(new EngineerSurroundings
         {
             Dictates = () => chat?.Dictates == true,
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
@@ -94,7 +100,7 @@ internal sealed class Parts : IDisposable
                 change(app.Settings);
                 app.Save();
             }),
-        }, sound, voice, _web, logins, folder);
+        }, sound, voice, Ears.Local, _web, logins, folder);
         memory.Calls = () => engineer.Calls;
         // The shelf comes first: whoever follows the frame after it sees the lap that it has chosen.
         var laps = new TargetShelf(memory.Knowledge, cars, Worker, IRacingFolder.Place)
@@ -116,14 +122,14 @@ internal sealed class Parts : IDisposable
         var quiet = new QuietRace(app.Post, ownFolder);
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
-        var updates = new UpdateService(app, Loop, doctor, _web);
+        updates = new UpdateService(app, Loop, doctor, _web);
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, engineer, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
+        Services = [recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
 
         // What the settings pages ask for.
         app.Offer(cars);
@@ -143,6 +149,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IQuietList>(quiet);
         app.Offer<IEngineerDesk>(engineer);
         app.Offer<IRaceQuestions>(engineer);
+        app.Offer<IEarsDesk>(Ears);
         app.Offer<IPlanSignIn>(logins);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
@@ -159,6 +166,7 @@ internal sealed class Parts : IDisposable
     public RaceLoop Loop { get; }
     public OverlayHost Overlays { get; }
     public ManualShelf Manuals { get; }
+    public EarsService Ears { get; }
     /// <summary>In the order of the menu.</summary>
     public IReadOnlyList<Page> Pages { get; }
     public IReadOnlyList<IAppService> Services { get; }
