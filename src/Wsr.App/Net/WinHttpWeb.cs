@@ -185,17 +185,11 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
     private struct ProxyInfo { public uint Kind; public nint Proxy, Bypass; }
 
     /// <summary>The answer while it arrives. Every piece can be read as soon as it is there.</summary>
-    private sealed class AnswerBody(WinHttpHandle request, TimeSpan patience, long promised) : Stream
+    private sealed class AnswerBody(WinHttpHandle request, TimeSpan patience, long promised) : AnswerStream
     {
         private int _at, _ready;
         private long _received;
         private bool _ended;
-
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
@@ -226,13 +220,6 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
             var waiting = (await request.WaitForDataAsync().ConfigureAwait(false)).Bytes;
             return (await request.ReadAsync(waiting == 0 ? request.Buffer.Length : Math.Min(waiting, request.Buffer.Length)).ConfigureAwait(false)).Bytes;
         }
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count), default).AsTask().GetAwaiter().GetResult();
-        public override void Flush() { }
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         protected override void Dispose(bool disposing)
         {

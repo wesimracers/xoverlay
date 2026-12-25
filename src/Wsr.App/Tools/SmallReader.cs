@@ -17,12 +17,6 @@ internal static unsafe partial class SmallReader
     public static readonly (int Number, Guid Face) Button = (10000, new("FB377FBE-8EA6-46D5-9C73-6499642D3059")), Switch = (10015, new("94CF8058-9B8D-4AB9-8BFD-4CD0A33C8C70"));
     private static readonly Guid Client = new("FF48DBA4-60EF-4201-AA87-54103EEF594E"), ClientFace = new("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE");
 
-    [LibraryImport("ole32")]
-    private static partial int CoInitializeEx(nint reserved, uint kind);
-
-    [LibraryImport("ole32")]
-    private static partial void CoUninitialize();
-
     /// <summary>Everything in the window, in reading order.</summary>
     public static List<HeardThing> Listen(nint window)
     {
@@ -44,8 +38,8 @@ internal static unsafe partial class SmallReader
             if (found == 0) return false;
             ((delegate* unmanaged<nint, Guid*, nint*, int>)Com.Method(found, 0))(found, &face, &way);
             done = way != 0 && ((delegate* unmanaged<nint, int>)Com.Method(way, 3))(way) >= 0;
-            Com.Release(way);
-            Com.Release(found);
+            Com.Release(ref way);
+            Com.Release(ref found);
             return true;
         });
         return done;
@@ -54,8 +48,6 @@ internal static unsafe partial class SmallReader
     /// <summary>Goes through the window until the visitor has found what it wants.</summary>
     private static void Visit(nint window, Func<nint, HeardThing, bool> visit)
     {
-        const uint anyThread = 0;
-        CoInitializeEx(0, anyThread);
         nint client = Com.Create(Client, ClientFace), top = 0, everything = 0, walker = 0;
         try
         {
@@ -66,11 +58,10 @@ internal static unsafe partial class SmallReader
         }
         finally
         {
-            Com.Release(walker);
-            Com.Release(everything);
-            Com.Release(top);
-            Com.Release(client);
-            CoUninitialize();
+            Com.Release(ref walker);
+            Com.Release(ref everything);
+            Com.Release(ref top);
+            Com.Release(ref client);
         }
     }
 
@@ -85,7 +76,7 @@ internal static unsafe partial class SmallReader
             var found = Walk(walker, child, visit);
             nint next = 0;
             if (!found) ((delegate* unmanaged<nint, nint, nint*, int>)Com.Method(walker, 6))(walker, child, &next);
-            Com.Release(child);
+            Com.Release(ref child);
             if (found) return true;
             child = next;
         }

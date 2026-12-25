@@ -146,7 +146,6 @@ public sealed class EngineerPage : Page
         var changed = !first && DrawNames(ui, engineer);
         if (!ui.Matches("Add an API key", "ChatGPT Claude Gemini Grok sign in") || (!first && !ui.More("Add another key"))) return changed;
         _keyBox.Draw(ui, app);
-        ui.Paragraph(KeyBox.NotInRecordings, UiTheme.Soft, ui.Small);
         if (plan.SignedIn) return changed;
         ui.Space(6);
         const string button = "Sign in with ChatGPT";
@@ -289,9 +288,6 @@ internal sealed record AiService(string Id, string Name, string Does, string Key
 /// <summary>One box for the keys of all companies: it finds out whose key was pasted and stores it. The key is never shown again.</summary>
 internal sealed class KeyBox
 {
-    /// <summary>Whoever streams his screen would look for the reason: the window is hidden from others as long as <see cref="Ui.ShowsSecret"/>.</summary>
-    public const string NotInRecordings = "As long as a box for a key is open here, recordings and streams do not show this window.";
-
     /// <summary>A key that could be anybody's. Only here until the driver says whose it is.</summary>
     private string _strange = "";
 

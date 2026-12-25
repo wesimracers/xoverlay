@@ -10,10 +10,8 @@ public enum AiAccess : byte { Free, Key, SignIn }
 
 /// <summary>What one service can do, for the settings page.</summary>
 /// <param name="Id">As in the settings.</param>
-/// <param name="SpeaksLive">Has a live voice of its own. The others speak too: <see cref="CascadeVoice"/> puts a voice together from ears and mouth.</param>
-/// <param name="SpeaksClips">Makes sound from a text, also for calls that are prepared before they are needed.</param>
-/// <param name="Note">What the driver should know before he chooses it. Empty = nothing special.</param>
-public sealed record AiService(string Id, string Name, AiAccess Access, bool Thinks, bool Hears, bool SpeaksLive, bool SpeaksClips, string Note);
+/// <param name="Speaks">Makes sound from a text.</param>
+public sealed record AiService(string Id, string Name, AiAccess Access, bool Thinks, bool Hears, bool Speaks);
 
 /// <summary>What is built elsewhere: OpenAI's parts and the voice of Windows. Making one opens no connection.</summary>
 /// <param name="OpenAiBrain">Gets "openai" or "openai-plan".</param>
@@ -41,13 +39,12 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
     public static IReadOnlyList<AiService> All { get; } =
     [
-        new("openai", "OpenAI", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: true, SpeaksClips: true, ""),
-        new("openai-plan", "ChatGPT", AiAccess.SignIn, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Uses your ChatGPT plan and costs nothing extra. It thinks, but it cannot hear or speak."),
-        new("anthropic", "Anthropic", AiAccess.Key, Thinks: true, Hears: false, SpeaksLive: false, SpeaksClips: false, "Claude thinks, but it cannot hear or speak."),
-        new("google", "Google", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true,
-            "Only from 18 years on. With a free key the limits are small, the models for deep questions are missing and people at Google may read what you say. In the EU, the UK and Switzerland you need a paid key."),
-        new("xai", "xAI", AiAccess.Key, Thinks: true, Hears: true, SpeaksLive: false, SpeaksClips: true, ""),
-        new("windows", "Windows", AiAccess.Free, Thinks: false, Hears: false, SpeaksLive: false, SpeaksClips: true, "Costs nothing and works without internet."),
+        new("openai", "OpenAI", AiAccess.Key, Thinks: true, Hears: true, Speaks: true),
+        new("openai-plan", "ChatGPT", AiAccess.SignIn, Thinks: true, Hears: false, Speaks: false),
+        new("anthropic", "Anthropic", AiAccess.Key, Thinks: true, Hears: false, Speaks: false),
+        new("google", "Google", AiAccess.Key, Thinks: true, Hears: true, Speaks: true),
+        new("xai", "xAI", AiAccess.Key, Thinks: true, Hears: true, Speaks: true),
+        new("windows", "Windows", AiAccess.Free, Thinks: false, Hears: false, Speaks: true),
     ];
 
     /// <summary>There is a key or a sign-in for it, or it needs none.</summary>
@@ -137,7 +134,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
         var choice = settings.Voice.Provider;
         if (choice.Length == 0) choice = Voices.FirstOrDefault(id => IsReady(id) && Fits(Mouth(id))) ?? "windows";
-        var (id, missing) = Choose(choice, [], service => service.SpeaksClips, "speak", "");
+        var (id, missing) = Choose(choice, [], service => service.Speaks, "speak", "");
         if (missing.Length > 0) return (others.WindowsMouth(), $"{missing} Until then Windows speaks.");
         var mouth = Mouth(id);
         if (mouth is null || Fits(mouth)) return (mouth, "");

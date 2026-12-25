@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Wsr.Core.Model;
 
@@ -129,7 +128,7 @@ internal sealed class CarReader
             Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
             Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],
             RebuiltIn = Last(key, layers, "rebuilt", "", "a year and a month: \"2026.12\"", json =>
-                json.ValueKind == JsonValueKind.String && json.GetString() is { } month && DateOnly.TryParseExact(month, "yyyy.MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? (true, month) : (false, "")),
+                json.ValueKind == JsonValueKind.String && json.GetString() is [_, _, _, _, '.', _, _] month && month.All(letter => letter == '.' || char.IsAsciiDigit(letter)) ? (true, month) : (false, "")),
             ManualUrl = Last(key, layers, "manual", "", "an address that begins with https://", json =>
                 json.ValueKind == JsonValueKind.String && json.GetString() is { } address && address.StartsWith("https://", StringComparison.Ordinal) ? (true, address) : (false, "")),
         };

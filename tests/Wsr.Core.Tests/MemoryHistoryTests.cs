@@ -526,6 +526,18 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Equal([(3, ""), (2, "brakes late"), (1, "")], marks.All.Select(mark => (mark.DriverId, mark.Note)));
     }
 
+    /// <summary>Both are signed in for days, each with his own copy of the app on the shared folder.</summary>
+    [Fact]
+    public void Two_users_of_one_folder_keep_the_marks_of_both()
+    {
+        var (anna, ben) = (new DriverMarks(_folder, RunAtOnce.Instance), new DriverMarks(_folder, RunAtOnce.Instance));
+        anna.Set(new DriverMark(Sim.IRacing, 1, "", "brakes late", DateTimeOffset.Now));
+        ben.Set(new DriverMark(Sim.IRacing, 2, "", "", DateTimeOffset.Now));
+        anna.Remove(new DriverMark(Sim.IRacing, 2, "", "", default));
+        ben.Add([new(Sim.IRacing, 3, "", "", default)]);
+        Assert.Equal([(1, "brakes late"), (3, "")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Note)));
+    }
+
     [Fact]
     public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
     {
@@ -725,7 +737,7 @@ public sealed class MemoryHistoryTests : IDisposable
     {
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
-        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None, 1), 0.3f, null)] };
+        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None), 0.3f, null)] };
         Assert.Contains($"\"chanceThatItIsLuck\":0.01,\"proven\":{(proven ? "true" : "false")}", Encoding.UTF8.GetString(numbers.ToJson([])), StringComparison.Ordinal);
     }
 

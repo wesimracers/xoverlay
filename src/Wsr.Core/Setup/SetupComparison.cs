@@ -53,7 +53,7 @@ public sealed class SetupForAi
 
 /// <param name="Id">See <see cref="SettingFacts.Id"/>.</param>
 /// <param name="IsReading">The game calculates it, nobody can set it.</param>
-public sealed record SettingForAi(string Id, string Name, string Value, bool IsReading);
+public sealed record SettingForAi(string Id, string Value, bool IsReading);
 
 /// <summary>
 /// The setups the driver has had on his cars. This is all that other projects can see of them; everything with values

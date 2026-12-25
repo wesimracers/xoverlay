@@ -47,6 +47,8 @@ public static class QuietRules
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
         "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "TaskSwitcherWnd", "Windows.UI.Core.CoreWindow",
+        // The strips at the edges of the screen that wait for a finger. Windows shows them again as soon as no game fills the screen.
+        "EdgeUiInputTopWndClass", "EdgeUiInputWndClass",
     };
 
     public static QuietDecision For(in StrangerWindow window, ShieldSettings settings, bool otherMonitor)
@@ -78,9 +80,8 @@ public static class QuietRules
 }
 
 /// <summary>Something that disturbed a race, for the list "what interrupted you". Kept in memory only.</summary>
-/// <param name="Window">Text of the window. May be private: shown on the page, never written to a file.</param>
 /// <param name="Times">How often since the app was started.</param>
-public sealed record Interruption(DateTimeOffset Last, string Program, string Path, string Window, InterruptionResult Result, int Times);
+public sealed record Interruption(DateTimeOffset Last, string Program, string Path, InterruptionResult Result, int Times);
 
 public enum InterruptionResult : byte
 {

@@ -34,9 +34,6 @@ public sealed record NumberOption(string Id, string Title, string Help, float De
 
 public sealed record ChoiceOption(string Id, string Title, string Help, string Default, IReadOnlyList<(string Value, string Title)> Choices) : OptionSpec(Id, Title, Help);
 
-/// <summary>A colour, stored as "#RRGGBB".</summary>
-public sealed record ColorOption(string Id, string Title, string Help, int Default) : OptionSpec(Id, Title, Help);
-
 /// <summary>A list the driver can reorder, for example which alert wins. Stored as ids separated by commas.</summary>
 public sealed record OrderOption(string Id, string Title, string Help, IReadOnlyList<(string Value, string Title)> Items) : OptionSpec(Id, Title, Help);
 

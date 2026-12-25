@@ -103,6 +103,19 @@ public sealed unsafe partial class InputTests
         Send(F14, false);
     }
 
+    /// <summary>As after a crash, or after somebody has ended the app in the task manager while a button was held.</summary>
+    [Fact]
+    public void What_an_app_that_fell_over_has_held_down_goes_up_with_the_next_start()
+    {
+        Send(NoKey, true);
+        Send(NoOtherKey, true);
+        WaitFor(() => IsDown(NoKey) && IsDown(NoOtherKey), "both keys down");
+        var settings = Settings(Line("Key:F14", ActionKind.SendKeys, NoKeyName));
+        using (var loop = new InputLoop(new Host(), NoGames, settings, Situation.None)) WaitFor(() => !IsDown(NoKey), "the key that this app presses up");
+        Assert.True(IsDown(NoOtherKey));    // that is somebody else's
+        Send(NoOtherKey, false);
+    }
+
     /// <summary>The whole PC waits for this answer with every key.</summary>
     [Fact]
     public void The_hook_answers_in_well_under_a_millisecond()

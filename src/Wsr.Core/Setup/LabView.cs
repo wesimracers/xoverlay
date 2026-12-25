@@ -80,10 +80,8 @@ internal sealed record LabView
 }
 
 /// <summary>A result as an AI may see it.</summary>
-/// <param name="Race">A lap over a race distance, and beside it one with the setup it is compared with, from the same evenings.</param>
-/// <param name="Balance">Often known before a gain in time is: say which of the two is proven.</param>
 /// <param name="Changes">Null when one of the two setups is restricted.</param>
-public sealed record ResultForAi(string Setup, SetupOrigin Origin, Evidence Time, RaceLap Race, RaceLap Other, Evidence Balance, Evidence Slides, IReadOnlyList<SettingChange>? Changes);
+public sealed record ResultForAi(string Setup, Evidence Time, IReadOnlyList<SettingChange>? Changes);
 
 /// <summary>What the driver has said about a setup, in his own words. It may have been weeks ago.</summary>
 public sealed record WordsForAi(string Setup, FeelingNote Note);
@@ -91,11 +89,10 @@ public sealed record WordsForAi(string Setup, FeelingNote Note);
 /// <summary>The running test as an AI may see it.</summary>
 /// <param name="Setup">Label of the setup that is driven or comes next.</param>
 /// <param name="ToDo">What to change in the garage, null when it would tell something about a restricted setup: then say that the list is on the screen.</param>
-/// <param name="Feel">What to pay attention to. Empty when it would tell what was changed on a restricted setup.</param>
 /// <param name="Answers">What Better, Same and Worse mean at the moment, in this order; empty when nothing is asked.</param>
 /// <param name="Next">What the button for the next step means at the moment, empty when it means nothing special.</param>
 /// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
-public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Feel, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging, float SecondsLeft)
+public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging)
 {
     /// <summary>A complete setup is driven or comes next, and no change of the first one.</summary>
     public bool IsWhole { get; init; }
@@ -107,7 +104,6 @@ public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup,
     public Area? Area { get; init; }
     /// <summary>What he wants to get rid of, <see cref="Feeling.Good"/> when nothing bothers him.</summary>
     public Feeling Complaint { get; init; } = Feeling.Good;
-    public FeelingPhase Where { get; init; } = FeelingPhase.Everywhere;
     /// <summary>What he has changed besides. From then on it belongs to the test. Null when it would tell something about a restricted setup.</summary>
     public IReadOnlyList<SettingChange>? Also { get; init; } = [];
     /// <summary>What shall be driven is on the car, in the end what he keeps.</summary>
@@ -146,8 +142,6 @@ public sealed class PlanForAi
     internal PlanForAi(TestPlan plan, Route route, int minutes, Feeling complaint, FeelingPhase where) => (Plan, Route, Minutes, Complaint, Where) = (plan, route, minutes, complaint, where);
 
     public TestPlan Plan { get; }
-    /// <summary>Seconds per lap from which it at least points the right way.</summary>
-    public float SmallestHint => Route.SmallestHint;
     internal Route Route { get; }
     internal int Minutes { get; }
     internal Feeling Complaint { get; }
@@ -164,8 +158,6 @@ public sealed record LabForAi
     /// <summary>The series has a fixed setup: nothing can be changed in the garage, only corners can be tried.</summary>
     public bool IsFixed { get; init; }
     public SetupForAi? OnCar { get; init; }
-    /// <summary>His other setups of this car.</summary>
-    public int Others { get; init; }
     /// <summary>For the shortest fair comparison: there, over to the other setup, and back.</summary>
     public int LeastMinutes { get; init; }
     /// <summary>The settings in the order in which the manual of the car goes through them, where it is another one than ours: "front heave spring".</summary>

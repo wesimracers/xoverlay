@@ -643,6 +643,25 @@ public sealed class MemoryRecordingTests : IDisposable
         }
     }
 
+    /// <summary>Windows needs the disk for an update, or the folder in the network is gone for a while: a race of 24 hours must not pay for a few minutes.</summary>
+    [Fact]
+    public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
+    {
+        File.WriteAllText(_folder, "a file where the folder should be");
+        var live = new Live(_folder, Small);
+        live.Run(150, 0.1);
+        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
+        File.Delete(_folder);
+        live.Run(220, 0.1);
+        Assert.Equal("", live.Recorder.Status.Problem);
+        live.End();
+        using var replay = new ReplayReader(OnlyFile());
+        var first = 0.0;
+        var race = Play(replay, race => first = first == 0 ? race.Now : first);
+        Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
+        Assert.InRange(race.Now, 219.8, 220.2);
+    }
+
     [Fact]
     public void The_oldest_recordings_go_first_and_marked_ones_last()
     {
@@ -728,8 +747,8 @@ public sealed class MemoryRecordingTests : IDisposable
     {
         var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
         text.Append($" {race.Moment.Topic} {race.Moment.Since:R} {race.Pits.Mine} {race.Pits.Lost} {race.Cockpit.Forgotten}");
-        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
-        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
         for (var car = 0; car < race.Frame.CarCount; car++) text.Append($" {race.Field.Time(car, 20):R}/{race.Field.DryTime(car, 20).Value:R}/{race.Prices.OnThisLap(car):R}");

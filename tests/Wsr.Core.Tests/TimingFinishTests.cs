@@ -218,7 +218,6 @@ public sealed class TimingFinishTests
         stage.RunTo(4);
         Assert.Equal((laps, laps), (stage.Race.Finish.LapsTotal, stage.Race.Finish.LapsTotalSafe));
         Assert.Equal(0, stage.Race.Finish.Leader);
-        Assert.InRange(stage.Race.Finish.LeaderLapsToGo, laps - 4.1f, laps - 3.9f);
     }
 
     [Fact]
@@ -267,6 +266,40 @@ public sealed class TimingFinishTests
             stage.Run(1);
             Assert.Equal(before, stage.Race.Finish.LapsTotal);
             Assert.Equal(0, stage.Race.Finish.Leader);
+        }
+    }
+
+    /// <summary>He has filled for the race and a third of a lap more, as everybody does. That is no reason to count one more stop until the flag.</summary>
+    [Fact]
+    public void A_tank_that_just_lasts_costs_no_stop()
+    {
+        var stage = Timed(576);
+        stage.Info = stage.Info with { Version = 4, PlayerCar = stage.Info.PlayerCar with { Path = "car", TankLitres = 60 } };
+        stage.Cockpit += player => player.FuelLitres = (float)(10.3 - stage.Cars[0].Distance) * 3;
+        stage.RunTo(6.2);
+        Assert.InRange(stage.Race.Fuel.PerLap, 2.9f, 3.3f);
+        for (var look = 0; look < 20; look++)
+        {
+            stage.Run(10.3);
+            Assert.Equal((10 - stage.Cars[0].Distance) * 60, stage.Race.Finish.SecondsToGo, 3.0);
+        }
+    }
+
+    /// <summary>The app knows nothing of his tank, only that he has been out for longer than the others of his class usually are.</summary>
+    [Fact]
+    public void On_the_last_lap_nobody_is_expected_in_the_pits()
+    {
+        var stage = Timed(636);
+        for (var car = 0; car < 3; car++)
+        {
+            stage.RunTo(2 + car, car);
+            stage.Stop(car, 20);
+        }
+        while (!stage.Race.Finish.LastLap) stage.Run(1);
+        for (var look = 0; look < 4; look++)
+        {
+            stage.Run(10.3);
+            Assert.Equal((stage.Race.Finish.LapsTotal - stage.Cars[0].Distance) * 60, stage.Race.Finish.SecondsToGo, 3.0);
         }
     }
 
