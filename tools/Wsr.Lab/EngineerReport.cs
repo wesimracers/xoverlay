@@ -23,6 +23,7 @@ internal static class EngineerReport
     {
         ["iracing"] = DemoScript.Dry with { Incidents = [new(700, 1, IncidentCause.OffTrack)] },
         ["lmu"] = DemoScript.Dry with { Sim = Sim.LeMansUltimate, Player = 13 },
+        ["calm"] = DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 6)], Player = 6, Seed = 5 }, ["alone"] = DemoScript.Dry with { Field = [(DemoScript.Gt3, 1)], Player = 0 },
         ["busy"] = DemoScript.Busy,
         ["gt3"] = DemoScript.Busy with { Player = 45, Seed = 31 },
         ["drying"] = DemoScript.Drying with { Field = DemoScript.Busy.Field },
@@ -31,7 +32,7 @@ internal static class EngineerReport
         ["short"] = Planted.ShortOval, ["oval"] = Planted.ShortOval,
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player, string habit, bool coach)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
@@ -55,9 +56,11 @@ internal static class EngineerReport
             var script = scene is "trouble" or "short" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
             if (seed >= 0) script = script with { Seed = seed };
             if (player >= 0) script = script with { Player = player };
+            if (habit.Split(',') is [var what, var at, var strength, var from, var until]) script = script with { Plants = [.. script.Plants, new Plant(Enum.Parse<PlantKind>(what, true), float.Parse(from), float.Parse(until), script.Player, float.Parse(at), 0.02f, float.Parse(strength))] };
             // Only iRacing takes orders for the pit stop.
             crew.Supported = script.Sim == Sim.IRacing;
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
+            if (coach) show.Coach = simulator.Track.LapOf(simulator.ClassOf(script.Player));
             simulator.RunUntil(script.Formation + script.RaceSeconds + 150, scene == "trouble" ? 0.1 : 0.05, frame, _ =>
             {
                 if (scene is "short" or "oval") Planted.Apart(frame, simulator.Info);
@@ -111,6 +114,8 @@ internal static class EngineerReport
         }
 
         public Action<RaceState>? Before { get; init; }
+        /// <summary>The lap he drives against, null = his own best one.</summary>
+        public TargetLap? Coach { get; set; }
 
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
@@ -122,7 +127,8 @@ internal static class EngineerReport
         {
             line.Step(race.Now);
             Before?.Invoke(race);
-            _shelf.Follow(race);
+            if (Coach is null) _shelf.Follow(race);
+            else race.Target.Choose(Coach);
             var silent = line.State != LineState.Speaking;
             director.Watch(race);
             if (silent && line.State == LineState.Speaking) (_from, _load) = (Place(race), 0);
