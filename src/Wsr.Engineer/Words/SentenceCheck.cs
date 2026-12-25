@@ -16,6 +16,9 @@ public enum ProblemKind : byte
     /// <summary>A driver or car that was not given.</summary>
     Name,
     TooSure, Pressure, Crash,
+    /// <summary>Who is beside the driver, and orders for the next second: from the pits nobody sees that.</summary>
+    Spotter,
+    Rude,
     /// <summary>He says that he has done or will do something only the driver or the app can do.</summary>
     Pretends,
     /// <summary>Nobody who drives can listen that long.</summary>

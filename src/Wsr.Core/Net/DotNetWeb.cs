@@ -79,23 +79,10 @@ public sealed class DotNetWeb : IWeb, IDisposable
 
     public void Dispose() => _client.Dispose();
 
-    private sealed class Body(HttpResponseMessage answer, Stream inner, TimeSpan patience) : Stream
+    private sealed class Body(HttpResponseMessage answer, Stream inner, TimeSpan patience) : AnswerStream
     {
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             await Within(patience, WebFaultKind.Closed, limit => inner.ReadAsync(buffer, limit).AsTask(), cancellationToken).ConfigureAwait(false);
-
-        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
-        public override void Flush() { }
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
         protected override void Dispose(bool disposing)
         {

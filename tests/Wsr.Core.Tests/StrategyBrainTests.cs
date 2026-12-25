@@ -25,7 +25,7 @@ public sealed class StrategyBrainTests
         var answer = _brain.Solve(At(11, 38, 29));
         Assert.Empty(answer.Plan!.Stops);
         Assert.Equal((0, 0), answer.Window);
-        Assert.Equal((0f, 0f), (answer.Plan.Save, answer.LitreWorth));
+        Assert.Equal(0f, answer.Plan.Save);
     }
 
     [Fact]
@@ -63,7 +63,6 @@ public sealed class StrategyBrainTests
         Assert.Equal(3, answer.Plan!.Stops.Count);
         Assert.InRange(answer.Plan.Save / 3, 0.004f, 0.02f);
         Assert.InRange(answer.Plan.Stops[0].Lap, answer.Window.First, answer.Window.Last);
-        Assert.True(answer.LitreWorth > 1);
     }
 
     /// <summary>A real race: a driver who lifted a little more was home with a drop left, and a stop costs more than a minute there.</summary>
@@ -136,8 +135,7 @@ public sealed class StrategyBrainTests
         var stored = JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(input, StrategyJson.Default.StrategyInput), StrategyJson.Default.StrategyInput)!;
         var (first, again) = (new StrategyBrain().Solve(input), _brain.Solve(stored));
         Assert.Equal(first.Plan!.Stops, again.Plan!.Stops);
-        Assert.Equal((first.Window, first.Goal, first.LitreWorth), (again.Window, again.Goal, again.LitreWorth));
-        Assert.Equal(first.PlaceChances, again.PlaceChances);
+        Assert.Equal((first.Window, first.Goal), (again.Window, again.Goal));
         Assert.Equal(first.Options.Select(option => (option.Cost, option.Chance, option.Position)), again.Options.Select(option => (option.Cost, option.Chance, option.Position)));
     }
 
@@ -275,17 +273,6 @@ public sealed class StrategyBrainTests
             Assert.Equal(share, door.Need, 0.006f);
             Assert.True(door.Worth > 20 && door.LastLap >= lap);
         }
-    }
-
-    [Fact]
-    public void A_litre_is_worth_a_stop_when_it_saves_one_and_little_when_the_stop_comes_anyway()
-    {
-        // Half a lap short of the flag, or far from it.
-        Assert.True(_brain.Solve(At(11, 38, 27.5f)).LitreWorth > 5);
-        Assert.InRange(_brain.Solve(At(11, 55, 20)).LitreWorth, 0.3f, 0.6f);
-        // Four tyres take longer than the fuel, and the crew does both at once: nothing to win.
-        var together = At(11, 42, 20);
-        Assert.Equal(0, _brain.Solve(together with { Crew = together.Crew with { TyresBesideFuel = true }, Fade = 0.2f }).LitreWorth);
     }
 
     [Fact]

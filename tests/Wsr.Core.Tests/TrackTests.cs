@@ -245,27 +245,14 @@ public sealed class TrackTests
     }
 
     [Fact]
-    public void Without_a_certain_number_a_place_is_a_share_of_the_lap_or_has_the_drivers_name()
+    public void Without_a_certain_number_a_place_is_a_share_of_the_lap()
     {
-        var shelf = new TrackShelf();
-        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         evening.Info = evening.Info with { Track = evening.Info.Track with { TurnCount = 12 } };
         evening.RunLaps(3.1);
         var track = evening.Race.Track;
         var corner = track.Corners[5];
         Assert.Equal((0, PlaceKind.Share, ""), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Name));
-        track.Rename(6, "  the bus\n stop ");
-        Assert.Equal(new Place(PlaceKind.Turn, 0, "the bus stop", corner.Apex), track.PlaceAt(corner.Apex));
-        var behind = track.Corners[5].Exit + 0.01f;
-        Assert.Equal(new Place(PlaceKind.StraightAfterTurn, 0, "the bus stop", behind), track.PlaceAt(behind));
-        track.Rename(99, "nowhere");
-        // The name is there next time, also when the PC was switched off in the middle of the session.
-        var next = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
-        next.Run(20);
-        Assert.Equal("the bus stop", next.Race.Track.Corners[5].Name);
-        Assert.Equal(new Place(PlaceKind.Turn, 6, "the bus stop", corner.Apex), next.Race.Track.PlaceAt(corner.Apex));
-        next.Race.Track.Rename(6, "");
-        Assert.Equal(new Place(PlaceKind.Turn, 6, "", corner.Apex), next.Race.Track.PlaceAt(corner.Apex));
     }
 
     [Fact]

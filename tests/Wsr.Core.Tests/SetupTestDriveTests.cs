@@ -27,7 +27,7 @@ public sealed class SetupTestDriveTests
         public Evidence Compare(ShelfSetup first, ShelfSetup second)
         {
             Compared.Add((first.Name, second.Name));
-            return Evidence.Nothing(Measure.LapTime) with { Verdict = Says, Gain = Says is Verdict.LeaningBetter or Verdict.LikelyBetter or Verdict.ProvenBetter ? 0.2f : -0.2f };
+            return Evidence.Nothing with { Verdict = Says, Gain = Says is Verdict.LeaningBetter or Verdict.LikelyBetter or Verdict.ProvenBetter ? 0.2f : -0.2f };
         }
 
         public Evidence? Compare(ShelfSetup first, ShelfSetup second, Feeling complaint, FeelingPhase phase) => null;

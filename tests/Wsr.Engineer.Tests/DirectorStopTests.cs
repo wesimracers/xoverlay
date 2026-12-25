@@ -211,7 +211,7 @@ public sealed class DirectorStopTests
         var race = new DirectorRace(inTheBox ? Short : null);
         race.Modules = state =>
         {
-            if (state.Me >= 0 && state.Frame.PlayerCar.Lap >= 5 && state.Pits[state.Me].InLane == inTheBox) Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door(DoorKind.OtherTyres, state.Frame.PlayerCar.Lap + 1, 40, float.NaN, -1) });
+            if (state.Me >= 0 && state.Frame.PlayerCar.Lap >= 5 && state.Pits[state.Me].InLane == inTheBox) Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door(DoorKind.OtherTyres, state.Frame.PlayerCar.Lap + 1, 40, float.NaN) });
         };
         if (inTheBox)
         {
@@ -545,6 +545,23 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("fuel.good") == 1), race.Story());
         race.Run(200);
         Assert.Equal(["fuel.short", "fuel.good"], race.Said);
+    }
+
+    /// <summary>"Lift early until I tell you to stop": he waits for that, whoever has said it, also when the engineer is to speak little.</summary>
+    [Theory]
+    [InlineData("fuel.short")]
+    [InlineData("goal.save")]
+    public void Whoever_is_told_to_save_is_also_told_that_it_is_enough(string call)
+    {
+        var race = new DirectorRace(set: all => all.Engineer.TalkLevel = TalkLevel.Quiet) { Plan = new StopOption() };
+        race.To(5, 0.05f);
+        race.Modules = Fuel(-0.9f, 20, 20);
+        if (call == "goal.save") race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.1f, 5);
+        Assert.True(race.Until(() => race.Times(call) == 1), race.Story());
+        race.Goal = default;
+        race.Modules = Fuel(0.7f, 20, 20);
+        race.Run(200);
+        Assert.Equal([call, "fuel.good"], race.Said);
     }
 
     [Fact]

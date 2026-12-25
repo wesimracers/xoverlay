@@ -6,6 +6,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
+using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -34,7 +35,7 @@ internal static class ScreenPicture
         var context = new OverlayContext(race) { Card = EngineerCard.Empty with { Text = $"Stop any time from lap {first} to lap {last}.", Clock = race.Now - 5 } };
         Console.WriteLine($"at {simulator.Time:F0} s, lap {race.Frame.PlayerCar.Lap}: {race.Moment.Topic}, window {first} to {last}");
 
-        var (fonts, screen, whole) = (new FontSet([new BuiltInFonts()], BuiltInFonts.Family), new DisplayList(), new Box(0, 0, width, height));
+        var (screen, whole) = (new DisplayList(), new Box(0, 0, width, height));
         screen.Begin(width, height, Rgba.Black);
         Preview.Scenery(screen, whole);
         var order = 0;
@@ -43,17 +44,11 @@ internal static class ScreenPicture
             var settings = new OverlaySettings();
             Placement.PlaceNew(overlay.Spec.Id, settings, whole, order++);
             if (!Shown.Contains(overlay.Spec.Id)) continue;
-            var style = new OverlayStyle(overlay.Spec, settings, new LookSettings(), race.Info, fonts, pixels);
-            var (wide, high) = overlay.Measure(context, style);
-            var list = new DisplayList();
-            list.Begin(wide, high, style.Background);
-            overlay.Compose(context, style, list);
-            var place = Placement.Resolve(settings, whole, wide, high);
+            var list = CockpitStage.Draw(context, overlay, CockpitStage.Dress(overlay, race.Info, pixels, settings), new DisplayList());
+            var place = Placement.Resolve(settings, whole, list.Width, list.Height);
             screen.Include(list, place.X, place.Y);
         }
-        using var surface = new Surface(width, height);
-        Painter.PaintAll(surface, screen, fonts);
-        Png.Save(output, surface);
+        CockpitStage.Paint(screen, output);
         return 0;
     }
 

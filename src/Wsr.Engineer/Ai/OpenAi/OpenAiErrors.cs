@@ -28,7 +28,7 @@ internal static class OpenAiErrors
     /// </summary>
     public static Said Read(JsonElement answer)
     {
-        var error = answer.Inner("error") is { ValueKind: not JsonValueKind.Undefined } inner ? inner : answer;
+        var error = answer.At("error") is { ValueKind: not JsonValueKind.Undefined } inner ? inner : answer;
         return error.ValueKind == JsonValueKind.String ? new Said(Word(answer.Text("error")), "", "") : new Said(Word(error.Text("code")), Word(error.Text("type")), Word(error.Text("param")));
 
         // Goes to the log, so a sentence in this place, with a key or a question in it, must not get through.

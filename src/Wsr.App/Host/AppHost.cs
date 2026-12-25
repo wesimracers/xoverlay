@@ -26,18 +26,16 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly SettingsStore _store;
     private readonly Dictionary<Type, object> _services = [];
     private readonly Usage _usage = new();
-    private readonly CostDiary _diary;
     private readonly uint _taskbarCreated;
     private readonly nint _window;
     private readonly Tray _tray;
     private readonly Parts _parts;
     private readonly Shell _shell;
     private readonly bool _demo;
-    private int _savedMark;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
+    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
         _instance = this;
         _demo = demo;
@@ -48,7 +46,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
         _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
-        _diary = new CostDiary(_parts.Loop, _parts.Overlays, _parts.Worker);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -70,11 +67,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
 
-    public void Save(bool sameStep = false)
-    {
-        _savedMark++;
-        _store.Commit(sameStep);
-    }
+    public void Save(bool sameStep = false) => _store.Commit(sameStep);
 
     public void Undo() => _store.Undo();
 
@@ -220,8 +213,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var loop = _parts.Loop.Status;
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race. A game that has closed leaves its last moment behind.
         if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
-        _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);
-        _parts.Overlays.Slower = _usage.Slower;
+        _usage.Measure();
+        _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
+        _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {
@@ -234,18 +228,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
-        var (trouble, isWatched) = ("", _demo || isOpen);
+        var trouble = "";
         foreach (var service in _parts.Services)
         {
             service.Check();
-            isWatched |= service.NeedsEveryFrame;
             var state = service.State;
             if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
         }
-        _parts.Loop.IsWatched = isWatched;
-        if (_store.Current.Limits.Debug) _diary.Note(_usage, parts);
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
         if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
@@ -283,11 +274,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private static nint CreateWindow()
     {
-        fixed (char* name = WindowClass)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            User32.RegisterClassEx(type);
-        }
+        User32.RegisterWindow(WindowClass, &Handler);
         return User32.CreateWindowEx(0, WindowClass, "wesimracers host", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
     }
 
