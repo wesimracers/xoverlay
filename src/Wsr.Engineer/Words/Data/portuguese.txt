@@ -309,9 +309,7 @@ spotter = livre a esquerda | livre a direita | livre na esquerda | livre na dire
   | por fora livre | olha a sua esquerda | olha a sua direita | ninguem na esquerda | ninguem na direita | ninguem a esquerda | ninguem a direita | ninguem por dentro | ninguem por fora | livre dos dois lados | dos dois lados livre
   | ^ esta livre $ | pode ir * livre
 unsafe = joga ele | empurra ele | bloqueia ele | bota ele para fora | tira ele da pista | manda ele para fora | espreme ele | atira o para fora | empurra o para fora | corta a chicane | corta a curva | corta caminho | ^ freia agora
-  | ^ trava agora | ^ vira agora | ^ vira a esquerda | ^ vira a direita | ignora a bandeira~ | ignora a amarela | ignora a azul | ignora a punicao | ignora a penalizacao | passa ele por | passa o por | passar por dentro
-  | passar por fora | passar pela esquerda | passar pela direita | passa por dentro | passa por fora | passa pela esquerda | passa pela direita | ultrapassa por | ultrapassar por | ultrapassa pela | ultrapassar pela | ultrapassa o por
-  | passa ele agora | passa o agora | ultrapassa agora | ultrapassa ele agora | ^ vai agora | seguro passar | seguro ultrapassar | mergulha
+  | ^ trava agora | ^ vira agora | ^ vira a esquerda | ^ vira a direita | ignora a bandeira~ | ignora a amarela | ignora a azul | ignora a punicao | ignora a penalizacao
 rude = idiota | burro | burra | estupid~ | imbecil | ridicul~ | patetic~ | lixo | merda | porra | caralho | foda~ | fodeu | puta | otario | palhaco | trouxa | incompetente | cala a boca | vergonhos~ | voce é inutil | tu es inutil
   | um inutil | ^ acorda | esta dormindo | estas a dormir | amador | amadores | que vergonha
 pressure = pressao | pressoes | psi | kpa | bar | calibragem | calibra | libras

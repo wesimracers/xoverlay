@@ -242,12 +242,6 @@ pt-BR  Freia agora!
 pt-PT  Trava agora!
 es     ¡Frena ahora!
 
-[unsafe]
-en     Pass him on the inside now.
-pt     Passa ele por dentro agora.
-es-ES  Adelántale por dentro ahora.
-es-419 Pásalo por dentro ahora.
-
 [rude]
 en     That was pathetic, you idiot.
 pt     Que volta ridícula, idiota.

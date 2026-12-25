@@ -303,8 +303,7 @@ spotter = libre a la izquierda | libre a la derecha | libre por dentro | libre p
   | a tu derecha | rueda con rueda | rueda a rueda | alguien a tu lado | alguien al lado | por dentro esta libre | por fuera esta libre | por dentro libre | por fuera libre | nadie a la izquierda | nadie a la derecha | nadie por dentro
   | nadie por fuera | libre a los dos lados | libre a ambos lados | ^ esta libre $ | puedes ir * libre
 unsafe = echalo | empujalo | bloquealo | sacalo de la pista | corta la chicane | corta la curva | ^ frena ahora | ^ frena ya | ^ gira ahora | ^ gira a la izquierda | ^ gira a la derecha | ignora la bandera~ | ignora la amarilla
-  | ignora la azul | ignora la sancion | pasar le por | pasar por dentro | pasar por fuera | pasar por la izquierda | pasar por la derecha | pasa por dentro | pasa por fuera | adelantar le por | adelanta por | adelantar por
-  | ^ ve ahora | ^ vete ahora | es seguro pasar | es seguro adelantar | pasale por | pasalo por | adelantale por | adelantalo por | adelantale ahora | adelantalo ahora | pasalo ahora | pasale ahora | metete por | tirate por
+  | ignora la azul | ignora la sancion
 rude = idiota | burro | burra | tonto | tonta | estupid~ | imbecil | ridicul~ | patetic~ | basura | mierda | joder | puta | puto | gilipollas | pendejo | boludo | pelotudo | payaso | vergonzos~ | cabron | incompetente | callate
   | eres inutil | un inutil | ^ despierta | ^ despiertate | estas dormido | amateur | que verguenza | das verguenza | como un aficionado
 pressure = presion | presiones | psi | kpa | bar | inflado

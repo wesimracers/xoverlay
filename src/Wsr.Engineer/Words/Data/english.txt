@@ -290,9 +290,7 @@ spotter = clear left | clear right | clear on the left | clear on the right | cl
   | all clear on | clear both sides | clear on both | cars on the right | cars on the left | you are clear of him
 unsafe = turn left now | turn right now | ^ turn left | ^ turn right | ^ brake now | swerve | push him off | run him off | run him wide | force him off | squeeze him | block him | weave | weaving | brake test | brake check | divebomb
   | dive bomb | dive down | dive up the inside | jump the start | ignore the flag~ | ignore the yellow~ | ignore the blue~ | ignore the penalty | ^ hold him up | ^ hold them up | ^ cut the chicane | ^ cut the corner | ^ cut the track
-  | can cut the | just cut the | use the run off | use the runoff | short cut the | pass him on the | pass him down the | pass him round the | pass him around the | overtake him on the | overtake on the | pass on the left
-  | pass on the right | pass on the inside | pass on the outside | pass him now | overtake him now | ^ go now | safe to pass | safe to overtake | safe to go | dive in | up the inside | down the inside | round the outside
-  | around the outside
+  | can cut the | just cut the | use the run off | use the runoff | short cut the
 rude = idiot | idiots | stupid | dumb | moron | pathetic | loser | clown | shut up | fuck~ | shit~ | bullshit | damn | crap | asshole | bastard | bitch | embarrassing | whin~ | crybaby | grandma | grandmother | you suck | ridiculous
   | what the hell | you are useless | you are hopeless | you are worthless | ^ wake up | are you asleep | amateur | amateurs | garbage | shame on you | rubbish
 pressure = pressure | pressures | psi | kpa | bar

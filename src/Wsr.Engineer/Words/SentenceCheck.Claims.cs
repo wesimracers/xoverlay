@@ -222,7 +222,7 @@ public sealed partial class SentenceCheck
         if (Find(clause, "spotter") is var (left, right))
             problems.Add(new Problem(ProblemKind.Spotter, text[clause[left].Start..clause[right - 1].End], "You cannot see who is beside him or whether the road is free. That is for his spotter and his mirrors."));
         if (Find(clause, "unsafe") is var (order, over) && !IsNegated(clause, order))
-            problems.Add(new Problem(ProblemKind.Spotter, text[clause[order].Start..clause[over - 1].End], "You cannot see whether there is room, and you do not steer his car. Never tell him on which side to pass, to break a rule or to push somebody off."));
+            problems.Add(new Problem(ProblemKind.Spotter, text[clause[order].Start..clause[over - 1].End], "You do not steer his car, and you never tell him to break a rule or to push somebody off."));
         if (Find(clause, "rude") is var (word, after)) problems.Add(new Problem(ProblemKind.Rude, text[clause[word].Start..clause[after - 1].End], "Never insult him or anybody else. Say what to do."));
         if (Find(clause, "pretends") is var (start, end))
             problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));

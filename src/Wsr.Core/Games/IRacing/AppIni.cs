@@ -17,11 +17,6 @@ public static class AppIni
         ? @"iRacing is set to write no telemetry files. Close iRacing, open app.ini in Documents\iRacing, change irsdkEnableDisk to 1 and start iRacing again."
         : null;
 
-    /// <summary>The same for the setup on the car.</summary>
-    public static string? WhyNoSetup(string file) => IsOff(file, "irsdkLogSetup")
-        ? @"iRacing is set to keep your setup to itself, so nothing can be compared. Close iRacing, open app.ini in Documents\iRacing, change irsdkLogSetup to 1 and start iRacing again."
-        : null;
-
     /// <summary>Lines look like "irsdkEnableMem=1   ; Enable memory telemetry".</summary>
     private static bool IsOff(string file, string name)
     {

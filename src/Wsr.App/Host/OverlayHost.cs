@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
-using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Model;
@@ -12,6 +11,9 @@ using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
+
+/// <summary>What one overlay costs, for the debug page.</summary>
+internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSecond, int PaintsPerSecond, int PixelsPerSecond);
 
 /// <summary>
 /// Shows the overlays. Everything runs on the race thread. One clock of 30 steps per second drives all of them; each one
@@ -60,7 +62,6 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Longest time in milliseconds the race thread may sleep.</summary>
     public uint WaitAtMost => _items.Exists(item => item.Window is { Visible: true }) ? 33u : uint.MaxValue;
 
-    /// <summary>Of the last second. A new list every second, for any thread.</summary>
     public IReadOnlyList<OverlayCost> Costs { get; private set; } = [];
 
     /// <summary>1 = normal, higher = every overlay paints that many times less often (processor limit reached).</summary>
