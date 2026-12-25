@@ -814,7 +814,7 @@ en | how was the stop | Unsure
 en | how long is the stop | Unsure
 en | was that my last stop | Unsure
 en | no more stops? | Unsure
-en | cancel the pit stop | Unsure
+en | cancel the pit stop | PitOrder
 en | forget the stop | Unsure
 en | how many laps to the stop | pit
 en | how long until the next stop | pit
@@ -845,7 +845,7 @@ pt-BR | não tenho mais pneu | Unsure
 pt-BR | não chove mais? | Unsure
 pt-BR | não vou parar mais | Unsure
 pt-BR | sem mais paradas? | Unsure
-pt-BR | cancela a parada | Unsure
+pt-BR | cancela a parada | PitOrder
 pt-BR | ele tem que parar? | Unsure
 pt-BR | quanto falta para a parada | pit
 pt-BR | para de me dar o gap | StopOrder gap
@@ -862,7 +862,7 @@ es-ES | ¿no más paradas? | Unsure
 es-ES | ¿basta con esta gasolina? | Unsure
 es-ES | ¿tiene que parar? | Unsure
 es-ES | ¿el de delante para? | Unsure
-es-ES | cancela la parada | Unsure
+es-ES | cancela la parada | PitOrder
 es-ES | ¿va a parar de llover? | forecast
 es-ES | ¿para de llover? | forecast
 es-ES | avísame cuando pare de llover | Unsure

@@ -13,6 +13,7 @@ internal sealed partial class Blocks(RaceState race, PictureRules rules)
 
     private Frame Frame => race.Frame;
     private bool HasMe => race.Me >= 0;
+    private bool IsRace => race.Session.IsRace;
     private ref readonly CarSample Mine => ref Frame.Cars[race.Me];
     /// <summary>Gaps, laps and places mean something only from the green flag to the end of a race.</summary>
     private bool InRace => race.Session is { IsRace: true, Racing: true };

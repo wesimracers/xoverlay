@@ -51,8 +51,7 @@ public sealed class FactsCallsTests
             (RaceEventKind.PlayerFinished, _, _) => [("flag.finish", subject)],
             (RaceEventKind.PositionGained, true, _) => [("place.gained", subject)],
             (RaceEventKind.PositionLost, true, _) => [("place.lost", subject), ("answer.what-was-that", subject)],
-            (RaceEventKind.PersonalBest, true, _) => [("lap.best", subject)],
-            (RaceEventKind.ClassBest, true, _) => [("lap.class-best", subject)],
+            (RaceEventKind.LapCompleted, true, _) when race.Laps[me].All is [.., var lap] && lap.Time > 0 => [("lap.time", new CallSubject(-1, Lap: new LapTalk { Time = lap.Time, Off = lap.Time - race.Laps[me].Best, Counts = (lap.Marks & LapMarks.Invalid) == 0 }))],
             (RaceEventKind.PaceSlower, true, _) => [("pace.down", subject)],
             (RaceEventKind.PaceFaster, true, _) => [("pace.up", subject)],
             (RaceEventKind.PenaltyGiven, true, _) => [("penalty.given", subject), ("answer.what-was-that", subject)],
@@ -102,6 +101,8 @@ public sealed class FactsCallsTests
         if (race.Energy.Margin < 0) yield return ("energy.short", none);
         if (whole.Find("me.clean_laps") is { Value: >= 3 }) yield return ("praise.clean", none);
         if (whole.Has("corner.lost_s")) yield return ("coach", none);
+        if (whole.Has("ahead.gap_s")) yield return ("gap.ahead", none);
+        if (whole.Has("behind.gap_s")) yield return ("gap.behind", none);
         if (whole.Has("limits.gone_on_lap")) yield return ("points.budget", none);
         if (!float.IsNaN(race.Prices.Cheapest(race.Info.Driver(race.Me)!.ClassId, race.Standings.Classes[0].ClassId))) yield return ("traffic.cheapest", none);
         if (whole.Has("weather.air_c") && RacePicture.For("sun.low", race, FactsRace.Rules).Facts.Count > 0) yield return ("sun.low", none);
