@@ -173,7 +173,7 @@ public sealed class TargetTalkTests
     [Fact]
     public void This_corner_is_the_last_one()
     {
-        var evening = new Evening(Coach, hasNumbers: false).Drive(TargetStage.SlowerInside(Limit, 6), 8);
+        var evening = new Evening(Coach).Drive(TargetStage.SlowerInside(Limit, 6), 8);
         evening.Director.BeginsToSpeak(evening.Race);
         var here = evening.Race.Track.CornerBefore(evening.Race.Frame.PlayerCar.LapFraction)!;
         Assert.Equal("Copy. Turn nine is Hairpin now.", evening.Tell("Call this corner the Hairpin, please."));
@@ -207,7 +207,8 @@ public sealed class TargetTalkTests
     [Fact]
     public void Standing_it_is_the_corner_that_was_spoken_of_last()
     {
-        var evening = new Evening(Coach, hasNumbers: false) { Game = frame => frame.Player.InPitStall = true }.Drive(TargetStage.SlowerInside(Limit, 6), 8);
+        // He speaks of no other corner on his own.
+        var evening = new Evening(Coach, settings => settings.Engineer.TalkLevel = TalkLevel.Quiet) { Game = frame => frame.Player.InPitStall = true }.Drive(TargetStage.SlowerInside(Limit, 6), 8);
         Assert.Contains("in turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
         evening.Tell("Radio check.");
         evening.Director.BeginsToSpeak(evening.Race);
@@ -231,11 +232,10 @@ public sealed class TargetTalkTests
         Assert.DoesNotContain(evening.Race.Track.Corners, corner => corner.Own.Length > 0);
     }
 
-    /// <summary>In a mod the corner has no number, only his name.</summary>
     [Fact]
-    public void He_can_be_reminded_at_a_corner_that_has_only_his_name()
+    public void He_can_be_reminded_at_a_corner_by_the_name_that_he_gave_it()
     {
-        var evening = new Evening(Coach, hasNumbers: false).Drive(Limit, 4);
+        var evening = new Evening(Coach).Drive(Limit, 4);
         evening.Race.Track.Call(3560 / TargetStage.Length, "Karussell");
         Assert.Equal("Copy. I'll remind you at Karussell.", evening.Tell("Remind me at Karussell."));
         evening.Drive(Limit, 1);

@@ -518,10 +518,8 @@ public static class Painter
         };
         x = MathF.Round((Math.Max(box.X, x) + command.X0) * 4) / 4;
         var baseline = box.Y + ((box.Height + font.CapHeight + 1) / 2);
-        // Letters stand on whole rows, that keeps them sharp. One that glides down lies on two of them for a moment, on each as much as it has of it.
-        if (command.Y0 > 0) font.Draw(surface, x, baseline + 1, text, command.Color.WithAlpha(command.Color.A / 255f * command.Y0));
-        x = font.Draw(surface, x, baseline, text, command.Y0 > 0 ? command.Color.WithAlpha(command.Color.A / 255f * (1 - command.Y0)) : command.Color);
-        if (tooLong) font.Draw(surface, x, baseline, Ellipsis, command.Color);
+        x = font.Draw(surface, x, baseline, text, command.Color, command.Y0);
+        if (tooLong) font.Draw(surface, x, baseline, Ellipsis, command.Color, command.Y0);
         surface.Clip = clip;
     }
 }

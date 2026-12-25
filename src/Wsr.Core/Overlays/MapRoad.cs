@@ -13,7 +13,7 @@ internal sealed class MapRoad
     private const float Straight = 0.05f, Dense = 2;
     /// <summary>Pixels that stay free at the edges of the window.</summary>
     private const int Edge = 2;
-    /// <summary>Share of the lap: a turn that seems to have moved less is where it was. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
+    /// <summary>Share of the lap: so close to the middle of a turn its number is right, however short the turn is. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
     private const float SamePlace = 0.01f, SameRoad = 0.6f;
     private IReadOnlyList<TrackPoint> _outline = [];
     private (int Width, int Height, string Turned, float Margin) _room;
@@ -26,6 +26,8 @@ internal sealed class MapRoad
     private readonly List<(int Turn, float Place)> _turns = new(32), _before = new(32);
     private readonly List<(float X, float Y)> _apexes = new(32);
     private readonly List<Stand> _beside = new(48);
+    /// <summary>The numbers as they stood in this window before, on a road that was measured less well.</summary>
+    private readonly List<Stand> _stood = new(32);
     /// <summary>So many of them are numbers, the rest are signs; -1 when all have to find their place anew. The next sign that is asked for.</summary>
     private int _numbers, _next;
 
@@ -66,6 +68,7 @@ internal sealed class MapRoad
         (_x, _y, _newX, _newY) = (_newX, _newY, _x, _y);
         Lay();
         Forget();
+        if (!isRoom) _stood.Clear();
     }
 
     private bool IsSame()
@@ -79,6 +82,11 @@ internal sealed class MapRoad
     /// <summary>What stood beside the road has to find its place anew.</summary>
     private void Forget()
     {
+        if (_numbers > 0)
+        {
+            _stood.Clear();
+            for (var i = 0; i < _numbers; i++) _stood.Add(_beside[i]);
+        }
         _beside.Clear();
         (_numbers, _next) = (-1, 0);
     }
@@ -214,12 +222,16 @@ internal sealed class MapRoad
         _numbers = _beside.Count;
     }
 
-    /// <summary>The bend of this turn where its number stands, null when none is there any more.</summary>
+    /// <summary>
+    /// The bend of this turn where its number stands, null when none is there any more. The tightest and the slowest place of a long bend can be far from each other: the number is
+    /// right anywhere in it, as long as no other turn is nearer.
+    /// </summary>
     private static Corner? Bend(IReadOnlyList<Corner> corners, (int Turn, float Place) number)
     {
+        Corner? nearest = null;
         for (var i = 0; i < corners.Count; i++)
-            if (corners[i].Official == number.Turn && LapPlace.Apart(corners[i].Apex, number.Place) < SamePlace) return corners[i];
-        return null;
+            if (corners[i].Official > 0 && (nearest is null || LapPlace.Apart(corners[i].Apex, number.Place) < LapPlace.Apart(nearest.Apex, number.Place))) nearest = corners[i];
+        return nearest?.Official == number.Turn && (LapPlace.Apart(nearest.Apex, number.Place) < SamePlace || LapPlace.Ahead(nearest.Entry, number.Place) <= LapPlace.Ahead(nearest.Entry, nearest.Exit)) ? nearest : null;
     }
 
     /// <summary>One turn for everybody can be two or three bends of ours: the largest of them has the number.</summary>
@@ -246,7 +258,7 @@ internal sealed class MapRoad
 
     /// <summary>
     /// Finds room beside the road where it covers neither the road nor another number, and keeps it: close to its place, straight beside it, on the wanted side, and a number not
-    /// nearer to another turn than to its own.
+    /// nearer to another turn than to its own. One that has stood there before does not hop over to a place that is only a little better.
     /// </summary>
     /// <param name="of">The place in the window of the turn whose number it is.</param>
     private bool TryStand(int turn, float place, bool right, float halfWidth, float halfHeight, float gap, (float X, float Y)? of, out (float X, float Y) at)
@@ -254,6 +266,9 @@ internal sealed class MapRoad
         const float step = 0.35f, otherSide = 2.5f, atAnother = 8;
         var (middle, away) = (At(place), Right(place));
         if (!right) away = (-away.X, -away.Y);
+        (float X, float Y)? before = null;
+        foreach (ref readonly var stood in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_stood))
+            if (turn > 0 && stood.Turn == turn) before = (stood.X, stood.Y);
         (at, var least) = (middle, float.MaxValue);
         for (var side = 0; side < 2; side++, away = (-away.X, -away.Y))
         {
@@ -269,6 +284,7 @@ internal sealed class MapRoad
                     var far = gap + (MathF.Abs(x) * halfWidth) + (MathF.Abs(y) * halfHeight) + (farther * halfHeight * 0.6f);
                     (x, y) = (middle.X + (x * far), middle.Y + (y * far));
                     if (of is { } own && IsAtAnother(x, y, own)) cost += atAnother;
+                    if (before is { } old) cost += Math.Min(3, (MathF.Abs(old.X - x) + MathF.Abs(old.Y - y)) / (2 * halfHeight));
                     if (cost >= least || !IsFree(x, y, halfWidth, halfHeight, gap)) continue;
                     (at, least) = ((x, y), cost);
                 }

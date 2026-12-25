@@ -29,7 +29,7 @@ public sealed class CornerNameTests : IDisposable
         return stage;
     }
 
-    /// <summary>What the places of the seventh corner and of the straight behind it are called.</summary>
+    /// <summary>What the places of the seventh corner and of the straight behind it are called. Nobody has numbered this ring, so its corners are counted from the line.</summary>
     private static (string? Corner, string? Behind) Seventh(TargetStage stage) => (WordsAt(stage, 3560), WordsAt(stage, 3750));
 
     private static string? WordsAt(TargetStage stage, float metres) => SessionNumbers.WordsFor(stage.Race.Track.PlaceAt(metres / TargetStage.Length));

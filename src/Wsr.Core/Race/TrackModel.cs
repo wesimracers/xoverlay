@@ -14,7 +14,7 @@ public sealed record Corner
     public int Number { get; init; }
     /// <summary>
     /// The number to show and to say, the same everywhere in the app. It comes from our list of circuits; for a track that is not on it from counting, and then it can differ from
-    /// what others say. 0 only where the circuit itself gives none to a bend between two numbered ones. The two halves of one turn have the same.
+    /// what others say. 0 only for a bend that the circuit itself, or the count of the game, leaves out. The two halves of one turn have the same.
     /// </summary>
     public int Official { get; init; }
     /// <summary>Empty when no name is known.</summary>
@@ -85,8 +85,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public bool Ready { get; private set; }
     public IReadOnlyList<Corner> Corners { get; private set; } = [];
     /// <summary>The same, and the kinks that the circuit counts as well although nobody lifts for them: whoever knows the track misses their numbers on a map.</summary>
-    public IReadOnlyList<Corner> Turns => _kinks.Length == 0 ? Corners : _withKinks;
-    private IReadOnlyList<Corner> _withKinks = [];
+    public IReadOnlyList<Corner> Turns => _kinks.Length > 0 ? _withKinks : Corners;
     /// <summary>The outline at 400 equal steps of the lap, empty until known.</summary>
     public IReadOnlyList<TrackPoint> Outline => _outline.Shape;
     /// <summary>Track length in metres, NaN when unknown.</summary>
@@ -181,8 +180,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public Corner? CornerWith(int turn)
     {
         // Asked on every frame: "foreach" over a list that is only known as one would cost memory.
-        for (var i = 0; i < Corners.Count; i++)
-            if (Corners[i].Official == turn) return Corners[i];
+        for (var i = 0; i < Turns.Count; i++)
+            if (Turns[i].Official == turn) return Turns[i];
         return null;
     }
 

@@ -32,9 +32,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private const long LeastFree = 1L << 30;
     /// <summary>Letters and bytes: more does not wait for a slow disk.</summary>
     private const int MostWaiting = 4 << 20;
-    /// <summary>What Windows says when somebody else has a file open.</summary>
-    private const int InUse = 0;
-    private const string Talk = "talk.txt", Shown = "overlays.txt", Diary = "log.txt", ReadMe = "read-me.txt", LookBegins = "game-", LookEnding = ".look", TimeInName = "yyMMdd-HHmmss";
+    private const string Talk = "talk.txt", Shown = "overlays.txt", Diary = "log.txt", ReadMe = "read-me.txt", LookEnding = ".look", TimeInName = "yyMMdd-HHmmss";
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     // ---- any thread ----
@@ -60,8 +58,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>What waits for the disk, by file.</summary>
     private readonly Dictionary<string, StringBuilder> _texts = [];
     private bool _writes;
-    /// <summary>The folder for what comes now, what is driven, empty when nothing is, and since when. No path = the next entry that is worth it opens one.</summary>
-    private (string Path, string Session, DateTimeOffset Began) _chapter = ("", "", default);
+    /// <summary>The folder for what comes now, and what stands in its first file. Empty = the next entry that is worth it opens one.</summary>
+    private (string Path, string About, bool IsSession) _chapter = ("", "", false);
     private FileStream? _file;
     /// <summary>The recording that has a second name in this folder, and what stands last in the file of the overlays.</summary>
     private string _recorded = "", _shown = "";
@@ -254,7 +252,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     private void Open()
     {
-        (_writes, _isLost, _chapter, _nextRoom, _fault) = (true, false, ("", "", default), 0, 0);
+        (_writes, _isLost, _chapter, _nextRoom, _fault) = (true, false, ("", "", false), 0, 0);
         Try(() => Count());
     }
 
@@ -269,14 +267,14 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     }
 
     /// <summary>The session of this folder ended so long ago that what comes now has nothing to do with it.</summary>
-    private bool IsLongOver => _chapter.Session.Length > 0 && Steady - Volatile.Read(ref _seen) > Epilogue;
+    private bool IsLongOver => _chapter.IsSession && Steady - Volatile.Read(ref _seen) > Epilogue;
 
     /// <summary>Everything from now on goes into this folder. It is made with the first entry.</summary>
     /// <param name="session">What is driven, empty when nothing is.</param>
     private void Turn(string name, string session, DateTimeOffset at)
     {
         CloseLook();
-        _chapter = (Path.Combine(folder, name), session, at);
+        _chapter = (Path.Combine(folder, name), About(at, session), session.Length > 0);
     }
 
     /// <summary>The folder for what comes now. Somebody may have deleted it meanwhile.</summary>
@@ -287,7 +285,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         // The file with the memory of the game is gone too, and whoever goes on writing into it writes for nobody.
         CloseLook();
         Directory.CreateDirectory(_chapter.Path);
-        File.WriteAllText(Path.Combine(_chapter.Path, ReadMe), About());
+        File.WriteAllText(Path.Combine(_chapter.Path, ReadMe), _chapter.About);
         (_recorded, _shown) = ("", "");
         return _chapter.Path;
     }
@@ -308,15 +306,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
             foreach (var name in _texts.Keys.ToArray())
             {
                 if (_texts[name] is not { Length: > 0 } lines) continue;
-                try
-                {
-                    File.AppendAllText(Path.Combine(Place(), name), lines.ToString());
-                    lines.Clear();
-                }
-                catch (IOException error) when (error.HResult == InUse)
-                {
-                    // He reads it just now with a program that lets nobody else write into it. Its lines wait, and all the rest goes on.
-                }
+                File.AppendAllText(Path.Combine(Place(), name), lines.ToString());
+                lines.Clear();
             }
         });
     }
@@ -356,7 +347,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
                 CloseLook();
                 var began = Now.AddSeconds(block.Began - Steady);
                 // Others may read it, and delete it too.
-                _file = new FileStream(Unused(Path.Combine(Place(), $"{LookBegins}{began:HHmmss}")), FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete, bufferSize: 0);
+                _file = new FileStream(Unused(Path.Combine(Place(), $"game-{began:HHmmss}")), FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete, bufferSize: 0);
                 _isLost = false;
             }
             if (_file is not { } file)
@@ -445,7 +436,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     }
 
     /// <summary>The folder of a session.</summary>
-    /// <param name="Hours">How long the game handed something out, 0 when it did not or when the beginning of it has gone for want of room: what is left says nothing about an hour then.</param>
+    /// <param name="Hours">How long the game handed something out, 0 when it did not.</param>
     private readonly record struct Chapter(string Path, long Bytes, double Hours);
 
     /// <summary>The oldest first: their names begin with the time.</summary>
@@ -453,9 +444,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     private Chapter Measure(string path)
     {
-        const double atOnce = 30;
-        var (bytes, last, hasBeginning, name) = (0L, DateTime.MinValue, false, Path.GetFileName(path));
-        var hasTime = DateTime.TryParseExact(name[..Math.Min(name.Length, TimeInName.Length)], TimeInName, CultureInfo.InvariantCulture, DateTimeStyles.None, out var began);
+        var (bytes, last, name) = (0L, DateTime.MinValue, Path.GetFileName(path));
         foreach (var file in new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories))
         {
             var isLook = file.Extension == LookEnding;
@@ -463,9 +452,9 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
             bytes += isLook || file.Extension == RecordingFile.Ending ? new FileInfo(file.FullName).Length : file.Length;
             var written = file.FullName == _file?.Name ? Now.DateTime : file.LastWriteTime;
             if (isLook && written > last) last = written;
-            hasBeginning |= isLook && TimeSpan.TryParseExact(file.Name.AsSpan(LookBegins.Length, 6), "hhmmss", CultureInfo.InvariantCulture, out var at) && Math.Abs((at - began.TimeOfDay).TotalSeconds) < atOnce;
         }
-        return new Chapter(path, bytes, hasTime && hasBeginning && last > began ? (last - began).TotalHours : 0);
+        var hasTime = DateTime.TryParseExact(name[..Math.Min(name.Length, TimeInName.Length)], TimeInName, CultureInfo.InvariantCulture, DateTimeStyles.None, out var began);
+        return new Chapter(path, bytes, hasTime && last > began ? (last - began).TotalHours : 0);
     }
 
     private List<Chapter> Count()
@@ -494,10 +483,10 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         }
     }
 
-    private string About() =>
+    private string About(DateTimeOffset at, string session) =>
         $"""
-        wesimracers {Version} has written this from {_chapter.Began.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
-        {(_chapter.Session.Length > 0 ? _chapter.Session : "No session of a game was running.")}
+        wesimracers {Version} has written this from {at.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
+        {(session.Length > 0 ? session : "No session of a game was running.")}
         Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} processor cores
         {Engineer()}
 
