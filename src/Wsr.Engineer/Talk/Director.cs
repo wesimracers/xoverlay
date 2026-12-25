@@ -318,6 +318,8 @@ public sealed partial class Director
         }
         var room = _moment.Room(remark.Urgency, remark.Needs + _lead, notice.IsAboutTraffic);
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
+        var isAnswer = float.IsNaN(room) && notice.IsAnswer(remark) && !(_moment.Busy && _now - remark.Clock < AnswerWithin);
+        if (isAnswer) room = _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds : _lead;
         if (float.IsNaN(room) && remark.Call == "flag.last-lap" && remark.Until - _now < LastChance && !_moment.Busy) room = InAMoment + _lead;
         if (float.IsNaN(room))
         {
@@ -334,7 +336,7 @@ public sealed partial class Director
             return false;
         }
         remark.Needs = line.Seconds;
-        if (!urgent && line.Seconds + _lead > room) return Await(race, settings, notice, remark);
+        if (!urgent && !isAnswer && line.Seconds + _lead > room) return Await(race, settings, notice, remark);
         if (counts) _credit--;
         if (free && !urgent) _toldInBox++;
         Say(race, call, notice, remark);
@@ -472,8 +474,8 @@ public sealed partial class Director
         }
         if (!spoken.Whole)
         {
-            // The driver has something else in mind now: the rest of a longer answer is of no interest any more.
-            if (_for is null) _answers.Clear();
+            // The driver has something else in mind now: the rest of a longer answer is of no interest any more. But not the answer that has taken its place.
+            if (_for is null && _stopped != MakesRoom) _answers.Clear();
             if (_stopped is null) _cut = (_for, _remark, _now, took - _lead);
             WasCut(race, spoken.Text, _stopped ?? (spoken.Text.Length == 0 ? "the voice did not come" : "the driver cut him off"));
             return;

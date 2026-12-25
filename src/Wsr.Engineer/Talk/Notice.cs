@@ -26,6 +26,8 @@ internal abstract class Notice(string kind)
     public virtual bool GameSaysIt(Remark remark) => false;
     /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
     public virtual bool IsAboutTraffic => false;
+    /// <summary>He has just said or pressed something, and this is the answer to it: he does not wait for it until the next straight.</summary>
+    public virtual bool IsAnswer(Remark remark) => false;
     /// <summary>The AI may find its own words for it.</summary>
     public virtual bool AnyWords => true;
     /// <summary>A new kind of forecast that must earn its first word.</summary>
