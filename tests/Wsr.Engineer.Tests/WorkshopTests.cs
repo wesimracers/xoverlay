@@ -283,6 +283,26 @@ public sealed class WorkshopTests : WithFolder
         Assert.Contains("ask him first", Assert.Single(talk.OfType<OperatorNote>()).Text, StringComparison.Ordinal);
     }
 
+    /// <summary>The tools and Windows write whole paths into everything they say, and his folder is called like his Windows account, mostly like himself.</summary>
+    [Fact]
+    public async Task The_name_of_his_Windows_account_goes_nowhere()
+    {
+        var crew = Crew();
+        crew.Order("Three rows", "");
+        _bench.Tests = $"Failed Rows [2 ms]\nat Wsr.Rows() in {Path.Combine(Folder, "tests", "Rows.cs")}:line 9\nCould not find C:\\Users\\Annabel Example\\AppData\\Local\\Temp\\wsr-1\\a.txt";
+        _bench.Builds.Enqueue(new(false, "error NU1301: c:/users/annabel example/AppData/Local/wesimracers/workshop/packages is not there"));
+        _brain.Says(Call("change", $"\"file\":\"{Relative}\",\"old\":\"Rows = 2;\",\"new\":\"Rows = 3;\""), Call("test", "\"project\":\"core\",\"names\":\"Rows\""), Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        _brain.Says(Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        crew.Note("""It does not work: Access to the path 'C:\Users\Annabel Example\AppData\Local\a.exe' is denied.""");
+        _brain.Says(Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var told = string.Join('\n', _brain.Asked[^1].History.Select(static item => item switch { ToolAnswered answer => answer.ResultJson, OperatorNote note => note.Text, _ => "" }));
+        Assert.DoesNotContain("annabel", told, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Folder, told, StringComparison.Ordinal);
+        Assert.All(["Rows.cs:line 9", "error NU1301", "a.exe' is denied"], part => Assert.Contains(part, told, StringComparison.Ordinal));
+    }
+
     /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>
     [Fact]
     public async Task What_a_setting_can_do_needs_no_new_program()
@@ -374,6 +394,7 @@ public sealed class WorkshopTests : WithFolder
     private sealed class Bench : IWorkbench
     {
         public Queue<BenchResult> Builds { get; } = [];
+        public string Tests { get; set; } = "Passed: 3";
         public int Built { get; private set; }
 
         public Task<BenchResult> BuildAsync(CancellationToken stop)
@@ -382,6 +403,6 @@ public sealed class WorkshopTests : WithFolder
             return Task.FromResult(Builds.TryDequeue(out var result) ? result : new(true, ""));
         }
 
-        public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop) => Task.FromResult(new BenchResult(true, "Passed: 3"));
+        public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop) => Task.FromResult(new BenchResult(true, Tests));
     }
 }

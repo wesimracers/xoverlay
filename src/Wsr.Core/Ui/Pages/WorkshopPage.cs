@@ -36,7 +36,7 @@ public sealed record WorkshopState(WorkshopStep Step, string Text = "", float Sh
 public sealed record WorkshopChange(int Number, DateTime Day, string Wish, string Words, int Files, string Cost)
 {
     /// <summary>The source that it was made in, a commit.</summary>
-    public string Base { get; init; } = "";
+    public string Base { get; set; } = "";
     /// <summary>The first program without it, 0 = all later ones have it.</summary>
     public int Back { get; set; }
     /// <summary>It is not in the program that runs: he has taken it back, or that program did not start.</summary>

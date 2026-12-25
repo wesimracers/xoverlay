@@ -229,11 +229,18 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
     public string ForAnotherAi => $"""
         Change wesimracers, a program for sim racers that runs on this PC, for its driver. His order: "{Wish}"
 
-        1. Its source lies in {_source?.Folder}, as it is in the program that runs. Read docs/ARCHITECTURE.md there first, it is the contract of the source.
+        1. Its source lies in {Shown("source")}, as it is in the program that runs. Read docs/ARCHITECTURE.md there first, it is the contract of the source.
         2. Make the smallest change that does what he has asked for, with a test where a rule changes. Change files only in src, tests and docs, none that says how the program is built, and none of these, which protect him: {string.Join(", ", SourceFolder.Closed)}.
-        3. See whether it can be built, in that folder: {Path.Combine(_folder, "dotnet", "dotnet.exe")} build src/Wsr.App/Wsr.App.csproj -c Release -p:PublishAot=false, with DOTNET_CLI_HOME={Path.Combine(_folder, "home")} and NUGET_PACKAGES={Path.Combine(_folder, "packages")}. Do not start or close the app.
+        3. See whether it can be built, in that folder: {Shown("dotnet", "dotnet.exe")} build src/Wsr.App/Wsr.App.csproj -c Release -p:PublishAot=false, with DOTNET_CLI_HOME={Shown("home")} and NUGET_PACKAGES={Shown("packages")}. Do not start or close the app.
         4. Then tell him in one to three sentences what will be different, and that he chooses "Build it" on the page Workshop. The app builds it itself, checks it and starts it when he is out of the car.
         """;
+
+    /// <summary>A place in the folder of the workshop without the name of his Windows account.</summary>
+    private string Shown(params string[] parts)
+    {
+        var place = Path.Combine([_folder, .. parts]);
+        return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } home ? place.Replace(home, "%LocalAppData%", StringComparison.OrdinalIgnoreCase) : place;
+    }
 
     public void Dispose() => _stop.Cancel();
 
