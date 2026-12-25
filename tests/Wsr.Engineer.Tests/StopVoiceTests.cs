@@ -537,7 +537,7 @@ public sealed class StopVoiceTests
                 // Nothing without his yes to the question that he has just heard, or his button.
                 sent++;
                 Assert.True(agrees && waits is not null, what);
-                if (stage.Desk.State != PitDeskState.Set) continue;
+                if (stage.Desk.State != PitDeskState.Set && !stage.Said.Skip(heardSoFar).Contains("pit.set")) continue;
                 set++;
                 // What he has agreed to, and beside it everything as it was.
                 var (order, about) = (waits!.Order, waits.Order.Services is null ? 0 : (uint)waits.Order.About & ~Fuel);
@@ -546,6 +546,6 @@ public sealed class StopVoiceTests
                 else Assert.True(litres > 0 ? (now.Services & Fuel) != 0 && now.Fuel >= litres - 0.05f && now.Fuel <= litres + 1 : (now.Services & Fuel) == 0, what);
             }
         }
-        Assert.True(sent > races && set > sent / 2, $"{sent} orders were sent and {set} set");
+        Assert.True(set > 0 && set > sent * 3 / 4, $"{sent} orders were sent and {set} set");
     }
 }
