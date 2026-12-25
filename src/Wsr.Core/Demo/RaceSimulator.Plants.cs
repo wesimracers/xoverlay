@@ -16,7 +16,7 @@ public sealed partial class RaceSimulator
     private readonly List<Happening> _happened = [];
     private readonly List<DemoPass> _passes = [];
     private readonly List<GameReport> _reports = [];
-    private readonly Dictionary<(int Class, PlantKind Kind, float Place, bool IsOne, float Strength), (float[] Speed, bool[] Rolls)> _habits = [];
+    private readonly Dictionary<(int Class, float Metres), float[]> _lifted = [];
     private double _met;
 
     /// <summary>Every plant that came true so far, oldest first.</summary>
@@ -71,7 +71,7 @@ public sealed partial class RaceSimulator
             if (!plant.Hits(car.Index, _time)) continue;
             var left = SpeedLeft(plant, car, fraction);
             speed *= left;
-            rolling |= left < 1 && plant.Kind is PlantKind.Lifts or PlantKind.BrakesEarly && Habit(car, plant).Rolls[(int)(fraction * DemoTrack.Points) % DemoTrack.Points];
+            rolling |= plant.Kind == PlantKind.Lifts && left < 1;
         }
         return speed;
     }
@@ -87,73 +87,43 @@ public sealed partial class RaceSimulator
             case PlantKind.LostTopSpeed:
                 var share = _track.At(car.Speed, fraction) / car.Fastest;
                 return 1 - (plant.Strength / car.Fastest * share * share);
-            case PlantKind.Lifts or PlantKind.BrakesEarly or PlantKind.SlowInside:
-                return Math.Min(1, _track.At(Habit(car, plant).Speed, fraction) / _track.At(car.Speed, fraction));
+            case PlantKind.Lifts:
+                return Math.Min(1, _track.At(Lifted(car, plant.Strength), fraction) / _track.At(car.Speed, fraction));
             default:
                 return 1;
         }
     }
 
-    /// <summary>The speed along the lap of a driver who does one thing otherwise than the best one could, and where both his feet are up.</summary>
-    private (float[] Speed, bool[] Rolls) Habit(Car car, Plant plant)
+    /// <summary>
+    /// The speed along the lap of a driver who lifts some metres before every braking point and rolls until he has to brake,
+    /// later than normal because he is slower. Straights under 300 metres are left alone: lifting there is far too dear.
+    /// </summary>
+    private float[] Lifted(Car car, float metres)
     {
         const int points = DemoTrack.Points;
-        var isOne = plant.Kind != PlantKind.Lifts || plant.Length > 0;
-        var key = (car.Class.Id, plant.Kind, isOne ? plant.Place : 0, isOne, plant.Strength);
-        if (_habits.TryGetValue(key, out var known)) return known;
+        if (_lifted.TryGetValue((car.Class.Id, metres), out var known)) return known;
         var (normal, step) = (car.Speed, _track.Length / points);
-        var (speed, rolls, first) = ((float[])normal.Clone(), new bool[points], (int)(plant.Place * points));
-        for (var i = 0; i < points; i++)
+        var speed = (float[])normal.Clone();
+        // The engine only just beats the air at top speed: that is what slows a rolling car. The speed falls by the same share on every metre.
+        var air = MathF.Exp(-car.Class.Power / MathF.Pow(car.Class.TopSpeed, 3) * step);
+        for (var brake = 0; brake < points; brake++)
         {
-            var brake = isOne ? first + i : i;
-            if (normal[(brake + 1) % points] >= normal[brake % points] || normal[(brake + points - 1) % points] > normal[brake % points]) continue;
-            var low = 0;
+            if (normal[(brake + 1) % points] >= normal[brake] || normal[(brake + points - 1) % points] > normal[brake]) continue;
+            var (low, straight) = (0, 0);
             while (normal[(brake + low + 1) % points] <= normal[(brake + low) % points]) low++;
-            if (normal[(brake + low) % points] > normal[brake % points] - 5) continue;
-            if (plant.Kind == PlantKind.Lifts) Lift(brake, low);
-            else if (plant.Kind == PlantKind.BrakesEarly) BrakeEarly(brake, low);
-            else BeSlowInside(brake + low);
-            if (isOne) break;
-        }
-        return _habits[key] = (speed, rolls);
-
-        void Set(int at, float slower, bool rolling)
-        {
-            if (slower < speed[at % points]) (speed[at % points], rolls[at % points]) = (slower, rolling);
-        }
-
-        // He rolls until he has to brake, later than normal because he is slower. Straights under 300 metres are left alone: lifting there is far too dear.
-        void Lift(int brake, int low)
-        {
-            var straight = 0;
+            var corner = normal[(brake + low) % points];
+            if (corner > normal[brake] - 5) continue;
             while (normal[(brake + points - straight - 1) % points] <= normal[(brake + points - straight) % points]) straight++;
-            if (straight * step < 300) return;
-            var lift = brake + points - Math.Min((int)(plant.Strength / step), straight / 2);
-            var (rolling, corner) = (normal[lift % points], normal[(brake + low) % points]);
-            rolls[lift % points] = true;
-            // The engine only just beats the air at top speed: that is what slows a rolling car. The speed falls by the same share on every metre.
-            var air = MathF.Exp(-car.Class.Power / MathF.Pow(car.Class.TopSpeed, 3) * step);
-            for (var at = lift + 1; at < brake + points || (at < brake + points + low && rolling < normal[at % points]); at++) Set(at, rolling = Math.Max(corner, rolling * air), rolling: true);
+            if (straight * step < 300) continue;
+            var lift = brake + points - Math.Min((int)(metres / step), straight / 2);
+            var rolling = normal[lift % points];
+            for (var at = lift + 1; at < brake + points || (at < brake + points + low && rolling < normal[at % points]); at++)
+            {
+                rolling = Math.Max(corner, rolling * air);
+                speed[at % points] = Math.Min(speed[at % points], rolling);
+            }
         }
-
-        void BrakeEarly(int brake, int low)
-        {
-            var early = (int)(plant.Strength / step);
-            for (var k = 0; k < low + early; k++) Set(brake + points - early + k, normal[(brake + Math.Min(k, low)) % points], rolling: k >= low);
-        }
-
-        void BeSlowInside(int apex)
-        {
-            const float middle = 1.02f;
-            var (from, until, corner) = (apex + points, apex + points, normal[apex % points]);
-            while (normal[(from - 1) % points] < corner * middle) from--;
-            while (normal[(until + 1) % points] < corner * middle) until++;
-            for (var at = from; at <= until; at++) Set(at, normal[at % points] * (1 - plant.Strength), rolling: false);
-            for (var at = from - 1; Faster(at + 1, car.Class.Brakes) < normal[at % points]; at--) Set(at, Faster(at + 1, car.Class.Brakes), rolling: false);
-            for (var at = until + 1; Faster(at - 1, DemoTrack.PullOf(car.Class, speed[(at - 1) % points])) < normal[at % points]; at++) Set(at, Faster(at - 1, DemoTrack.PullOf(car.Class, speed[(at - 1) % points])), rolling: false);
-
-            float Faster(int than, float pull) => MathF.Sqrt((speed[than % points] * speed[than % points]) + (2 * pull * step));
-        }
+        return _lifted[(car.Class.Id, metres)] = speed;
     }
 
     /// <summary>Flags and penalties are handed out.</summary>

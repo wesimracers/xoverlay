@@ -19,11 +19,9 @@ internal static class OverlaySheet
         "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, "rf2" => DemoScript.Busy with { Sim = Sim.RFactor2 }, _ => DemoScript.Busy,
     };
 
-    /// <param name="scale">Of the monitor: 1 = one whose ordinary value has 15 pixels.</param>
-    /// <param name="percent">The size that the driver has given all of them.</param>
     /// <param name="look">The driver's choices for all overlays.</param>
     /// <param name="moving">He arranges them: with examples, frames and names.</param>
-    public static int Run(string output, string scene, double seconds, float scale, int percent, string only, LookSettings look, bool moving)
+    public static int Run(string output, string scene, double seconds, float scale, string only, LookSettings look, bool moving)
     {
         var context = SampleRace.Make(Script(scene), seconds);
         context.Example = moving;
@@ -31,43 +29,13 @@ internal static class OverlaySheet
         foreach (var overlay in (Overlay[])[.. AllOverlays.Create(), new TestCard()])
         {
             if (only.Length > 0 ? !only.Split(',').Contains(overlay.Spec.Id) : overlay is TestCard) continue;
-            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, new OverlaySettings { TextSize = overlay.Spec.HundredPercent * percent / 100 }, look);
+            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, null, look);
             var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
             pictures.Add(($"{overlay.Spec.Title}  {list.Width} x {list.Height}{(overlay.HasData(context) ? "" : "  (hidden: no data)")}", moving ? Moved(overlay, style, list) : list));
             Console.WriteLine($"{overlay.Spec.Title,-14} {list.Width,4} x {list.Height,-4} free at the edges: {Free(list)}");
         }
         var size = Save(output, pictures, 1100, Noon);
         Console.WriteLine($"{pictures.Count} overlays, {size.Width} x {size.Height}, race time {seconds:F0} s");
-        return 0;
-    }
-
-    /// <summary>Every overlay as the driver can make it: small and large, and pulled at its edges, one picture for each.</summary>
-    public static int Sizes(string folder, string scene, double seconds, float scale, string only)
-    {
-        Directory.CreateDirectory(folder);
-        var context = SampleRace.Make(Script(scene), seconds);
-        foreach (var overlay in AllOverlays.Create().Where(overlay => only.Length == 0 || only.Split(',').Contains(overlay.Spec.Id)))
-        {
-            var (pixels, start) = (15 * scale, new OverlaySettings { TextSize = overlay.Spec.HundredPercent });
-            var pictures = new List<(string Title, DisplayList List)>();
-            foreach (var percent in (int[])[50, 75, 100, 150, 200, 300]) Add($"{percent} %", new() { TextSize = overlay.Spec.HundredPercent * percent / 100 });
-            var sizing = new Sizing(overlay, context, start, new LookSettings(), CockpitStage.Fonts, pixels);
-            if (!sizing.KeepsShape)
-                foreach (var (title, wide, high, held) in new (string, float, float, Edges)[]
-                {
-                    ("narrower", 0.75f, 1, Edges.Right), ("wider", 1.4f, 1, Edges.Right), ("much wider", 2, 1, Edges.Right), ("lower", 1, 0.75f, Edges.Bottom), ("higher", 1, 1.3f, Edges.Bottom), ("much higher", 1, 2, Edges.Bottom),
-                    ("a corner", 1.25f, 1.25f, Edges.Right | Edges.Bottom), ("narrowest", 0, 1, Edges.Right), ("lowest", 1, 0, Edges.Bottom), ("smallest", 0, 0, Edges.Right),
-                }) Add(title, sizing.To((int)(sizing.Now.Width * wide), (int)(sizing.Now.Height * high), held, out _));
-            Save(Path.Combine(folder, overlay.Spec.Id + ".png"), pictures, 1500, Noon);
-            Console.WriteLine($"{overlay.Spec.Title}: {string.Join(", ", pictures.Select(static picture => picture.Title))}");
-
-            void Add(string title, OverlaySettings settings)
-            {
-                var style = CockpitStage.Dress(overlay, context.Race.Info, pixels, settings);
-                var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
-                pictures.Add(($"{title}  {list.Width} x {list.Height}, text {style.Value.Size}", list));
-            }
-        }
         return 0;
     }
 
