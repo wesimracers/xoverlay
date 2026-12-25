@@ -26,6 +26,8 @@ internal sealed class RowReader
     private const double PicturesPerSecond = 60;
     /// <summary>A share of the lap: from here to the line no car needs longer than from one row to the next, also when the replay runs sixteen times as fast.</summary>
     private const float NearLine = 0.98f;
+    /// <summary>Metres per second.</summary>
+    private const double Fastest = 100;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
     private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
         Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST"), Rumble = [.. Wheels.Select(wheel => $"Tire{wheel}_RumblePitch")];
@@ -223,15 +225,20 @@ internal sealed class RowReader
         FillCars(frame, row, info, facts, isRace, row.Whole("ReplayFrameNum") / PicturesPerSecond);
         var goesOn = frame.SessionTime - _picturedAt is >= 0 and < 0.5;
         _picturedAt = frame.SessionTime;
+        // Nobody has come farther than this since the green flag, in metres.
+        var farthest = isRace && _flagAt.TryGetValue(frame.SessionIndex, out var flag) ? Fastest * (frame.SessionTime - flag) : double.NaN;
         for (var i = 0; i < Frame.MaxCars; i++)
         {
             ref var car = ref frame.Cars[i];
             car.SimTimeAtPosition = float.NaN;
             if (i != his) car.Rpm = float.NaN;
-            // The laps go up one picture before the place on the road goes back to 0: for that moment the car would be a lap ahead.
-            var (laps, place) = (car.LapsCompleted, car.LapFraction);
-            if (goesOn && car.InWorld && place > NearLine && laps == _pictured[i].Laps + 1 && place >= _pictured[i].Place) (car.LapsCompleted, car.Lap) = (laps - 1, car.Lap - 1);
-            else _pictured[i] = (laps, place);
+            // The laps go up one picture before the place on the road goes back to 0: for that moment the car would be a lap ahead. The first lap
+            // counts from the green flag on for everybody, also for whoever still stands behind the line.
+            var (laps, place, before) = (car.LapsCompleted, car.LapFraction, _pictured[i]);
+            var isEarly = goesOn && place > NearLine && laps == before.Laps + 1 && place >= before.Place;
+            var isBehindTheLine = isRace && laps == 0 && place > 0.5f && ((goesOn && before.Laps < 0) || place * info.Track.LengthMetres > farthest);
+            if (car.InWorld && (isEarly || isBehindTheLine)) (car.LapsCompleted, car.Lap) = (laps - 1, car.Lap - 1);
+            _pictured[i] = (car.LapsCompleted, place);
         }
         if (isHis && frame.PlayerCar.InWorld) FillPicturedCar(frame.Player, row, frame.PlayerCar.Spot);
         frame.Player.Incidents = row.Whole("PlayerCarMyIncidentCount");
