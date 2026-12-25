@@ -239,7 +239,7 @@ enough = gasolina hasta el final | combustible hasta el final | nafta hasta el f
   | combustible bien | bien de combustible | combustible ok | combustible va bien | sobra combustible | combustible suficiente | vas bien de combustible | sobra~ * de combustible | nos da para llegar | te da hasta el final | da para llegar | llegas con | llegas bien
   | combustible alcanza $ | combustible te alcanza $ | combustible nos alcanza $ | combustible llega $ | combustible te llega $ | gasolina alcanza $ | combustible no es problema | combustible no es un problema | gasolina no es problema
   | gasolina no es un problema | nafta no es problema | nafta no es un problema | sin problema~ de combustible | sin problema~ de gasolina | no te preocupes por el combustible | no te preocupes por la gasolina | sobrado de combustible
-  | sobrado de gasolina | te sobra combustible | te sobra gasolina
+  | sobrado de gasolina | te sobra combustible | te sobra gasolina | combustible para toda la carrera | gasolina para toda la carrera | combustible para el resto | gasolina para el resto
 box-now = ^ box $ | ^ box box | box ahora | box en esta vuelta | box esta vuelta | entra ahora | entra en esta vuelta | entra esta vuelta | para ahora | para en esta vuelta | para esta vuelta | boxes ahora | ^ a boxes | a boxes ahora | a boxes $ | ^ box para | tienes que parar ya | tienes que parar ahora | hay que parar ahora | hay que parar ya
   | boxes esta vuelta | box box | entra ya | para ya | =parar al final de esta vuelta | =entrar al final de esta vuelta | entra al acabar esta vuelta | entra al terminar esta vuelta | box ya | ^ box ya | entra <pits> | ven <pits>
   | vente <pits> | vente a los pits | vente a boxes | te necesitamos en boxes | te necesitamos en los pits
@@ -264,7 +264,7 @@ leading = eres lider | lideras | eres el lider | vas lider | en cabeza | vas pri
 final-lap = ultima vuelta de la carrera | es la ultima vuelta | ^ ultima vuelta $ | vuelta final | ultima $ | queda una vuelta | esta es la ultima
 caution = safety car | coche de seguridad | auto de seguridad | full course yellow | fcy | pace car | neutralizada | neutralizacion | bandera amarilla general | amarilla general
 yellow = amarilla | bandera amarilla | amarillas | banderas amarillas
-red-flag = bandera roja | roja
+red-flag = bandera roja | roja | carrera esta detenida | carrera ha sido detenida | carrera fue detenida | carrera esta interrumpida | han parado la carrera | pararon la carrera
 green = verde | bandera verde | relanzamiento | reanudacion | carrera relanzada | relargada
 blue = bandera azul | azul | banderas azules
 in-pits = ha parado | paro | parando | en boxes | en los boxes | en pits | en los pits | entro a | entro en | ha entrado | entro | en la calle de boxes | en el pit lane | acaba de parar | entro <pits> | entrado <pits> | entrar <pits> | fue <pits> | ido <pits>

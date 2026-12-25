@@ -774,3 +774,7 @@ es-ES | yes | Eso es cosa de los comisarios.
 es-419 | no | Se reventó una llanta.
 es-419 | no | Vente a los pits.
 es-419 | yes | Tranquilo, tienes tiempo.
+en | no | The race has been stopped.
+en | no | Fuel for the whole race.
+pt-BR | no | A corrida está parada.
+es-ES | no | Han parado la carrera.

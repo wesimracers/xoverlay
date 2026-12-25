@@ -243,7 +243,7 @@ short-now = nao chega ate | nao da para chegar | falta combustivel | falta * com
 enough = da para chegar | da ate o fim | da ate ao fim | chega ate o fim | chega ao fim | combustivel esta bom | combustivel bom | combustivel ok | de sobra | suficiente | tranquilo de combustivel | sobra combustivel | combustivel tranquilo | combustivel suficiente | bem de combustivel
   | chega para o fim | da e sobra | combustivel esta ok | sobra * de combustivel | da para terminar | combustivel esta tranquilo | chega ate ao fim | combustivel nao é problema | combustivel nao é um problema
   | combustivel sem problema~ | sem problema~ de combustivel | sem problema~ com combustivel | nao se preocupe com combustivel | nao se preocupe com o combustivel | nao te preocupes com o combustivel | nao se preocupa com o combustivel
-  | combustivel de sobra | combustivel para dar e vender | combustivel sobrando
+  | combustivel de sobra | combustivel para dar e vender | combustivel sobrando | combustivel para a corrida toda | combustivel para toda a corrida | combustivel para o resto
 box-now = ^ box $ | ^ box box | box agora | box nesta volta | box nessa volta | entra agora | entra ja | entra nesta volta | entra nessa volta | box esta volta | para agora | ^ para ja $ | para ja <pits> | para nesta volta | para nessa volta | ^ box para | pare agora | parar agora | parar nesta volta | parar nessa volta | parar ja
   | boxes agora | boxes nesta volta | box box | vem agora | =parar no final d~ volta | =parar no fim d~ volta | =parar ao fim d~ volta | =entrar no final d~ volta | =entrar no fim d~ volta | =entrar ao fim d~ volta | entra <pits> | entra ja <pits> | vem <pits>
   | vir <pits> | vir pra box | vir para o box | precisamos de voce no box | precisamos de ti na box
@@ -267,7 +267,7 @@ leading = voce lidera | lideras | esta liderando | estas liderando | na lideranc
 final-lap = ultima volta da corrida | ^ ultima volta $ | volta final | ultima $ | falta uma volta para | falta uma volta $ | é a ultima volta | esta é a ultima | essa é a ultima
 caution = safety car | full course yellow | carro de seguranca | fcy | bandeira amarela total | pace car | neutralizada | bandeira amarela geral | neutralizacao
 yellow = amarela | bandeira amarela | amarelas | bandeiras amarelas
-red-flag = bandeira vermelha | vermelha
+red-flag = bandeira vermelha | vermelha | corrida foi interrompida | corrida esta interrompida | corrida esta parada | corrida foi parada | sessao foi interrompida
 green = verde | bandeira verde | relargada | recomeco | corrida reiniciada | largada
 blue = bandeira azul | azul | bandeiras azuis
 in-pits = parou | parando | nos boxes | nas boxes | no pit | no box | na box | no pit lane | acabou de parar | entrou para parar | na via das boxes | entrou <pits> | foi <pits> | ir <pits>

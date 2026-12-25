@@ -227,7 +227,7 @@ short-now = short | not enough | run out | runs out | run dry | runs dry | will 
 enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare
   | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it | no problem on fuel | no problem with fuel
   | fuel is no problem | fuel is not a problem | fuel is no issue | fuel is not an issue | no issue on fuel | no issue with fuel | not worry about fuel | not worry about the fuel | no fuel problem~ | loads of fuel | lots of fuel
-  | fuel is plenty | fuel for days | cruise home | cruise to the flag | plenty left in the tank
+  | fuel is plenty | fuel for days | cruise home | cruise to the flag | plenty left in the tank | fuel for the whole race | fuel for the rest | fuel for the race
 box-now = ^ box $ | ^ stop now | ^ stop this lap | ^ box box | box now | box this lap | pit now | pit this lap | come in now | come in this lap | in this lap | box at the end of this lap | need to box | ^ box for | box immediately | have to box | ^ pit $ | box box | into the pits now | bring it in | come in at the end
   | in at the end of this lap | pit at the end of this lap | undercut him now | undercut now | ^ undercut him $ | pit before him | box before him | come in come in | bring it to the box | need you in the box
   | need you in the pits | need you in $ | come to the box
@@ -249,7 +249,7 @@ leading = you lead | you are leading | in the lead | you are the leader | leadin
 final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race | on the last lap | last lap this one | white flag
 caution = safety car | full course yellow | caution | pace car | fcy | full course caution | neutralised
 yellow = yellow | yellows | yellow flag~
-red-flag = red flag~
+red-flag = red flag~ | race has been stopped | race is stopped | session is stopped | session has been stopped
 green = green | green flag~ | racing again | race is back on
 blue = blue flag~ | blue | blues
 in-pits = pitted | pitting | in the pits | in the pit lane | boxed | is boxing | has stopped | just stopped | came in | has come in | in for a stop | is in his box | has boxed | dives in
