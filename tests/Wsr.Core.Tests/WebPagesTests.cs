@@ -156,8 +156,9 @@ public sealed class WebPagesTests
         Assert.Contains("mark_racing", PictureIn(await stage.LetterFor(visitor)), StringComparison.Ordinal);
         driver.Chat = ChatPanel.Empty;
         string? picture = null;
-        while (picture is null) picture = PictureIn(await stage.LetterFor(visitor));
-        Assert.Equal((0, 0), (JsonDocument.Parse(picture).RootElement.GetProperty("n").GetInt32(), JsonDocument.Parse(picture).RootElement.GetProperty("w").GetInt32()));
+        for (var letters = 0; letters < 20 && picture is null; letters++) picture = PictureIn(await stage.LetterFor(visitor));
+        var empty = JsonDocument.Parse(picture!).RootElement;
+        Assert.Equal((0, 0), (empty.GetProperty("n").GetInt32(), empty.GetProperty("w").GetInt32()));
     }
 
     [Fact]
