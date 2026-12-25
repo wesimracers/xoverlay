@@ -27,9 +27,6 @@ internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say
     /// <summary>What the recogniser has written down, before the app put it right. Empty = the same.</summary>
     public string AsHeard { get; init; } = "";
 
-    /// <summary>What it may have been instead, as the recogniser wrote it. Empty = it has no other guess.</summary>
-    public string Other { get; init; } = "";
-
     /// <summary>How sure the recogniser was, 0 to 1. NaN when it does not say.</summary>
     public float Certainty { get; init; } = float.NaN;
 
@@ -88,7 +85,6 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
         if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);
         if (inquiry.AsHeard.Length > 0 && inquiry.AsHeard != inquiry.Question) picture.Read("app_reads_it_as", inquiry.Question, 400);
-        if (inquiry.Other.Length > 0) picture.Read("or_he_said", inquiry.Other, 400);
         foreach (var fact in known.Facts) picture.Take(fact);
         if (known.StaysHere) picture.KeepHere();
         var earlier = inquiry.Story.Items;

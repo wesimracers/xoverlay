@@ -239,9 +239,10 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             if (name is not null) part = name;
             if (part.Length == 0) continue;
             var stream = new SentenceStream();
-            var check = new SentenceCheck(language, facts);
+            // It is read long afterwards, when nobody can ask back: everything in it has to stand in the data.
+            var check = new SentenceCheck(language, facts, isOurs: true);
             foreach (var sentence in stream.Add((name is null ? line : line[(name.Length + 1)..].Trim()) + "\n").Append(stream.End()))
-                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
+                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Ok: true, Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
         }
     }
 }

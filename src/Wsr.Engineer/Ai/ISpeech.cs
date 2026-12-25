@@ -22,9 +22,6 @@ public interface ISpeechToTextSession : IAsyncDisposable
 
     /// <summary>After that: what was really heard, when the words that came back were put right by the app. Empty = the same.</summary>
     string AsHeard => "";
-
-    /// <summary>After that: what may have been said instead, as it was heard. Empty = there is no second guess.</summary>
-    string Other => "";
 }
 
 public interface ITextToSpeech

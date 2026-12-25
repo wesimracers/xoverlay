@@ -171,16 +171,14 @@ internal static class PageSheet
         ("engineer-voices", at => Voices(at, new(VoicesStep.Missing, "Portuguese and Spanish", 160))),
         ("engineer-voices-failed", at => Voices(at, new(VoicesStep.Failed, "Portuguese and Spanish", 160, "Windows could not put them in (0x800F081F). Restart the PC and try again."))),
         ("ears-new", at => Ears(at, new(EarsStep.Missing))),
-        ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 498_226_007))),
-        ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 498_226_007))),
+        ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249))),
+        ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 680_658_249))),
         ("ears-stopped", at => Ears(at, new(EarsStep.Stopped, "One of the files was damaged, so they were thrown away. Please get them again."))),
         ("ears-limit", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Limits.MaxMemoryMb = 512)),
         ("ears-full", at => Ears(at, new(EarsStep.Missing), lacks: 512_000_000)),
         ("ears-there", at => Ears(at, new(EarsStep.Ready))),
-        ("ears-better", at => Ears(at, new(EarsStep.Missing), hasFormer: true)),
-        ("ears-both", at => Ears(at, new(EarsStep.Ready), hasFormer: true)),
         ("talk-button", at => Ears(at, new(EarsStep.Ready), button: "")),
-        ("talk-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 498_226_007), button: "")),
+        ("talk-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249), button: "")),
         ("talk-press", at => Ears(at, new(EarsStep.Ready), button: "").Click(TalkCard.Choose)),
         ("talk-taken", at => Answer(Ears(at, new(EarsStep.Ready), app => app.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel-hub:Button 2", Action = new() { Kind = ActionKind.App, Command = "toggle-all-overlays" } }), button: "").Click(TalkCard.Choose), "Joy:wheel-hub:Button 2")),
         ("talk-listens", at => Ears(at, new(EarsStep.Ready), app => (app.Talk, app.Loudness) = (new(TalkPhase.Listening), 0.62f))),
@@ -381,12 +379,12 @@ internal static class PageSheet
     }
 
     /// <summary>The free ears of a driver who has no key.</summary>
-    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string button = "Joy:wheel-hub:Button 8", bool hasFormer = false) => Open(at, "Engineer", app =>
+    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string button = "Joy:wheel-hub:Button 8") => Open(at, "Engineer", app =>
     {
         app.Settings.Engineer.WarningAccepted = 1;
         app.Secrets.Clear();
-        app.Crew = new("Windows voice", state.Step == EarsStep.Ready || hasFormer ? "This PC" : "", "", "", "");
-        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks, HasFormer = hasFormer });
+        app.Crew = new("Windows voice", state.Step == EarsStep.Ready ? "This PC" : "", "", "", "");
+        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks });
         app.Settings.Buttons = new();
         if (button.Length > 0) TalkButton.Set(app.Settings.Buttons, button);
         prepare?.Invoke(app);
@@ -398,7 +396,7 @@ internal static class PageSheet
         {
             Overlays = [.. AllOverlays.Create(), .. PretendOverlays.Missing()],
             Screens = [at.Scale > 1.2f ? new(1, "main", new Box(0, 0, 3840, 2160), new Box(0, 0, 3840, 2100), true, at.Scale, 0.182f) : new(1, "main", new Box(0, 0, 2560, 1440), new Box(0, 0, 2560, 1400), true, 1, 0.233f)],
-            Status = Racing, Spent = (0.12m, 1.4m), Crew = new("Windows voice", "ChatGPT", "ChatGPT", "Claude", ""),
+            Status = Racing, Spent = (0.12m, 1.4m), Crew = new("Windows voice", "ChatGPT", "", "Claude", "") { Brain = new("anthropic", "Sonnet 5.6", 2.1f, 0.8f) },
             Microphones = [("m1", "Headset microphone (USB Audio)")], Speakers = [("s1", "Headphones (USB Audio)"), ("s2", "Monitor speakers")],
             Secrets = { ["openai"] = "x", ["anthropic"] = "x" },
         };

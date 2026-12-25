@@ -62,7 +62,11 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
             case "most": MostWords = int.Parse(rest, CultureInfo.InvariantCulture); break;
             case "look": LookUp = new ToolCall("look", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
             case "form": Form = new ToolCall("form", rest.Split(' ')[0], rest[rest.IndexOf(' ', StringComparison.Ordinal)..].Trim()); break;
-            case "+": Good.Add(ExamPaper.Each(rest).First()); break;
+            // Somebody who explains something may take his time.
+            case "+":
+                MostWords = 90;
+                Good.Add(ExamPaper.Each(rest).First());
+                break;
             case "-": Wrong.Add(ExamPaper.Each(rest).First()); break;
             case "q": foreach (var (language, text) in ExamPaper.Each(rest)) _asked[language] = text; break;
             case "a": foreach (var (language, text) in ExamPaper.Each(rest)) (_answers.TryGetValue(language, out var known) ? known : _answers[language] = []).Add(text); break;

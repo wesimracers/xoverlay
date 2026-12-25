@@ -408,9 +408,8 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
     /// <summary>How sure it is of what it has heard. Most do not say.</summary>
     public float Certainty { get; set; } = float.NaN;
-    /// <summary>What the ears have written down before the app put it right, and what it may have been instead.</summary>
+    /// <summary>What the ears have written down before the app put it right.</summary>
     public string AsHeard { get; set; } = "";
-    public string Other { get; set; } = "";
     /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
     public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
@@ -478,7 +477,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             }
             _question = $"q{++_questions}";
             Post(turn, new LiveHeard(words));
-            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty, AsHeard = voice.AsHeard, Other = voice.Other });
+            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty, AsHeard = voice.AsHeard });
         }
 
         /// <summary>The line is gone for good.</summary>
