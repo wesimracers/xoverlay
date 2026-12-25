@@ -202,12 +202,10 @@ public sealed class MemoryKnowledgeTests : WithFolder
     [Fact]
     public void A_full_disk_loses_nothing_until_the_app_ends()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var store = Open();
+        var store = new KnowledgeStore(RefusingDisk(), _worker);
         store.Save(Pace, new Learned([5], []), LearnedJson.Default.Learned);
         _worker.Finish();
         Assert.Equal(5, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
-        File.Delete(_folder);
     }
 
     private KnowledgeStore Open()

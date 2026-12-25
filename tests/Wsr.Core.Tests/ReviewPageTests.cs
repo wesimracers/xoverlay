@@ -454,15 +454,4 @@ public sealed class ReviewPageTests : WithFolder
         var box = Node(stage, UiRole.Switch, name).Box;
         stage.Click(box.X + (box.Width / 2), box.Y + (box.Height / 2));
     }
-
-    /// <summary>A worker that works only when it is told to.</summary>
-    private sealed class Later : IWorker
-    {
-        private readonly Queue<Action> _jobs = new();
-        public void Run(Action job) => _jobs.Enqueue(job);
-        public void Finish()
-        {
-            for (var count = _jobs.Count; count > 0; count--) _jobs.Dequeue()();
-        }
-    }
 }

@@ -558,8 +558,8 @@ public sealed class DrivingTests
     private static HashSet<double> MomentsWithGarbage()
     {
         var moments = new HashSet<double>();
-        var jobs = new Queue<Action>();
-        var race = new RaceState(NoKnowledge.Instance, new Later(jobs));
+        var jobs = new Later();
+        var race = new RaceState(NoKnowledge.Instance, jobs);
         var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 12)], Player = 3, Formation = 10 });
         var (ordinary, seen, quiet) = (0, 0L, 0);
         simulator.RunUntil(420, 1 / 20.0, new Frame(), frame =>
@@ -568,7 +568,7 @@ public sealed class DrivingTests
             // A lap that ends somewhere is no ordinary moment, and what it started may arrive in the next one.
             quiet = race.Events.LastNumber != seen || jobs.Count > 0 ? 0 : quiet + 1;
             seen = race.Events.LastNumber;
-            while (jobs.TryDequeue(out var job)) job();
+            jobs.Finish();
             if (quiet < 3 || simulator.Time < 120) return;
             // The same car a moment later, now for these two alone.
             ref var me = ref frame.PlayerCar;
@@ -582,11 +582,6 @@ public sealed class DrivingTests
         });
         Assert.True(ordinary > 5000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
         return moments;
-    }
-
-    private sealed class Later(Queue<Action> jobs) : Util.IWorker
-    {
-        public void Run(Action job) => jobs.Enqueue(job);
     }
 
     // ---- the games ----

@@ -109,29 +109,6 @@ internal sealed class FakeTime : TimeProvider
     }
 }
 
-internal sealed class MemorySecrets : ISecretStore
-{
-    private readonly ConcurrentDictionary<string, string> _kept = new();
-
-    public Action<string>? BeforeWrite { get; set; }
-    public Action<string>? BeforeRead { get; set; }
-
-    public bool Has(string name) => _kept.ContainsKey(name);
-
-    public string? Read(string name)
-    {
-        BeforeRead?.Invoke(name);
-        return _kept.GetValueOrDefault(name);
-    }
-
-    public void Write(string name, string? value)
-    {
-        BeforeWrite?.Invoke(name);
-        if (value is null) _kept.TryRemove(name, out _);
-        else _kept[name] = value;
-    }
-}
-
 /// <summary>Writes down what a service reports.</summary>
 internal sealed class Reports : IChatSink
 {

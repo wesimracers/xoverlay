@@ -10,6 +10,7 @@ using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Tests.FactTests;
 using Wsr.Engineer.Words;
 using Wsr.Tests;
 

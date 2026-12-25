@@ -99,7 +99,7 @@ public sealed class RaceStateTests
     [Fact]
     public void A_result_for_the_old_session_never_arrives_in_the_new_one()
     {
-        var jobs = new Waiting();
+        var jobs = new Later();
         var race = new RaceState(NoKnowledge.Instance, jobs);
         var frame = new Frame { SessionId = 1, SessionTime = 100, Clock = 100 };
         race.Update(frame, Facts(1, 1));
@@ -112,13 +112,6 @@ public sealed class RaceStateTests
         frame.Clock = 200;
         race.Update(frame, Facts(2, 1));
         Assert.Equal(["new"], taken);
-    }
-
-    private sealed class Waiting : IWorker
-    {
-        private readonly List<Action> _jobs = [];
-        public void Run(Action job) => _jobs.Add(job);
-        public void Finish() => _jobs.ForEach(job => job());
     }
 
     /// <summary>LMU: cars measured five times a second, frames sixty times.</summary>

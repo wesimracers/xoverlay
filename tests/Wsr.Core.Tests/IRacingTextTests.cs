@@ -208,7 +208,7 @@ public sealed class IRacingTextTests
     [Fact]
     public void The_class_name_comes_from_the_library_when_the_game_leaves_it_empty()
     {
-        var parser = new SessionText(new SomeCars(new CarFacts { Paths = ["ferrari296gt3"], Class = "GT3" }));
+        var parser = new SessionText(new StageCars(new CarFacts { Paths = ["ferrari296gt3"], Class = "GT3" }));
         var info = parser.Read(Encoding.UTF8.GetBytes(Weekend + Drivers(" - CarIdx: 1", "   CarPath: \"ferrari296gt3\"", "   CarClassShortName: ")), 0).Info;
         Assert.Equal("GT3", info.Driver(1)!.ClassName);
     }

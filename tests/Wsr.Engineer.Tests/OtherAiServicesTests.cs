@@ -144,7 +144,7 @@ public sealed class OtherAiServicesTests
 
     private EngineerParts Make(string keys) => Services(keys).Make(_settings);
 
-    private AiServices Services(string keys) => new(new FakeWeb(), new OtherAiKeys([.. AiServices.All.Select(service => service.Id).Except(keys.Split(' '))]), new OtherAiTill(),
+    private AiServices Services(string keys) => new(new FakeWeb(), new OtherAiKeys([.. AiServices.All.Select(service => service.Id).Except(keys.Split(' '))]), new FakeSpending(),
         new OtherParts(id => new Brain(id), () => new EarsOfOpenAi(), () => new Mouth("openai", [new("ash", "Ash", [])]), () => new LiveVoice(), () => new Mouth("windows", _windowsVoices)));
 
     private sealed class Brain(string provider) : IBrain

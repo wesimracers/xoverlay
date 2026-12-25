@@ -524,12 +524,10 @@ public sealed class MemoryHistoryTests : WithFolder
     [Fact]
     public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var marks = new DriverMarks(_folder, RunAtOnce.Instance);
+        var marks = new DriverMarks(RefusingDisk(), RunAtOnce.Instance);
         marks.Set(new DriverMark(Sim.IRacing, 5, "Eva", "", DateTimeOffset.Now));
         Assert.Single(marks.All);
         Assert.Contains("could not be saved", marks.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
     }
 
     // ---- reports ----

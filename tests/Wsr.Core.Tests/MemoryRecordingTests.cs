@@ -621,21 +621,13 @@ public sealed class MemoryRecordingTests : WithFolder
     [Fact]
     public void A_disk_that_refuses_stops_the_recording_and_nothing_else()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        try
-        {
-            var live = new Live(_folder, Small);
-            live.Run(70, 0.1);
-            Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-            var report = Path.Combine(Path.GetTempPath(), $"{Path.GetFileName(_folder)}.wsr");
-            live.Recorder.Save(report, 60, nameless: true);
-            using (var replay = new ReplayReader(report)) Assert.InRange(Play(replay).Now, 69.9, 70.1);
-            File.Delete(report);
-        }
-        finally
-        {
-            File.Delete(_folder);
-        }
+        var live = new Live(RefusingDisk(), Small);
+        live.Run(70, 0.1);
+        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
+        var report = Path.Combine(_folder, "report.wsr");
+        live.Recorder.Save(report, 60, nameless: true);
+        using var replay = new ReplayReader(report);
+        Assert.InRange(Play(replay).Now, 69.9, 70.1);
     }
 
     [Fact]

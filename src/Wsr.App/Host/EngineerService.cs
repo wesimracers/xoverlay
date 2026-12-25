@@ -3,6 +3,7 @@ using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
@@ -76,7 +77,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             };
             var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
             var spent = _costs.Session.Usd;
-            return new ServiceState(ServiceHealth.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
+            return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 { } => $"{speaks}. {parts.Ears.Missing}",
@@ -84,7 +85,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
                 _ => $"{speaks}, only fixed sentences",
             });
 
-            static ServiceState Attention(string text) => new(ServiceHealth.Attention, text);
+            static ServiceState Attention(string text) => new(Health.Attention, text);
         }
     }
 

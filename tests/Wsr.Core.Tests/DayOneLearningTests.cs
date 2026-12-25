@@ -247,11 +247,11 @@ public sealed class DayOneLearningTests : WithFolder
     public async Task Of_a_car_that_was_changed_since_only_the_map_is_used()
     {
         Write("old.ibt", laps: 4, new KeptKnowledge(), Installed.AddDays(-150), build: "2026.07.20.01");
-        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.09" })).GoOnAsync(20, default);
+        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new StageCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.09" })).GoOnAsync(20, default);
         Assert.Equal([new KnowledgeKey("track", Sim.IRacing, "iracing-900")], _shelf.Texts.Keys);
 
         File.Delete(Path.Combine(_folder, "old-telemetry.txt"));
-        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.06" })).GoOnAsync(20, default);
+        await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new StageCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.06" })).GoOnAsync(20, default);
         Assert.Contains(_shelf.Texts.Keys, key => key is { Topic: "lap-dry", Car: "demogtp" });
         Assert.DoesNotContain(_shelf.Texts.Keys, key => key.Topic == "best-lap");     // no measure for today
         var race = new RaceState(_shelf);

@@ -106,21 +106,6 @@ internal sealed class FakeSpending : ISpending
     public void Add(AiUsage usage) => All.Enqueue(usage);
 }
 
-internal sealed class FakeSecrets : ISecretStore
-{
-    public ConcurrentDictionary<string, string> All { get; } = new();
-    public bool DiskFull { get; set; }
-    public bool Has(string name) => All.ContainsKey(name);
-    public string? Read(string name) => All.GetValueOrDefault(name);
-
-    public void Write(string name, string? value)
-    {
-        if (DiskFull) throw new IOException("There is not enough space on the disk.");
-        if (value is null) All.TryRemove(name, out _);
-        else All[name] = value;
-    }
-}
-
 /// <summary>GPT-Live as the research describes it. Every connection waits until the test lets it in.</summary>
 internal sealed class FakeLive : IWeb
 {

@@ -7,6 +7,7 @@ using Wsr.App.Windows;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Guard;
@@ -61,9 +62,9 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     public IReadOnlyList<Interruption> Interruptions => _list;
 
     public ServiceState State => !_settings.On ? ServiceState.Off
-        : _paused ? new ServiceState(ServiceHealth.Off, "Paused until the game is started again")
-        : _game == 0 ? new ServiceState(ServiceHealth.Waiting, "Waiting for a game")
-        : new ServiceState(ServiceHealth.Good, _list.Count == 0 ? "Watching" : $"Watching, {_list.Count} program{(_list.Count == 1 ? "" : "s")} kept quiet");
+        : _paused ? new ServiceState(Health.Off, "Paused until the game is started again")
+        : _game == 0 ? new ServiceState(Health.Waiting, "Waiting for a game")
+        : new ServiceState(Health.Good, _list.Count == 0 ? "Watching" : $"Watching, {_list.Count} program{(_list.Count == 1 ? "" : "s")} kept quiet");
 
     public void Apply(AppSettings settings)
     {

@@ -8,7 +8,7 @@ public sealed class OtherAiCostTests : WithFolder
 {
     /// <summary>Costs exactly 3 cents.</summary>
     private static readonly AiUsage ThreeCents = new("xai", "grok-tts", Characters: 2000);
-    private readonly Clock _clock = new() { Now = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero) };
+    private readonly StandingClock _clock = new(new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero));
     private readonly EngineerSettings _settings = new();
 
     private readonly List<CostBook> _open = [];
@@ -252,14 +252,5 @@ public sealed class OtherAiCostTests : WithFolder
         {
             return -1;
         }
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; }
-
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }
