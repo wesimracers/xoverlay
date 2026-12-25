@@ -25,7 +25,7 @@ public sealed class SmallPagesTests : IDisposable
         var app = new StandInApp
         {
             Status = new AppStatus { Sim = Sim.IRacing, Game = "iRacing", Connected = true, Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, Parts = [new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons")] },
-            Interruptions = [new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3)],
+            Interruptions = [new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", InterruptionResult.MovedAway, 3)],
             Secrets = { ["openai"] = "x" },
         };
         app.Settings.General.FirstRunDone = true;

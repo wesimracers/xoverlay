@@ -269,13 +269,13 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>What he will do next. Cheap: everybody may ask in every frame.</summary>
     public RivalPlan PlanOf(int car)
     {
-        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown(car);
+        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown;
         ref readonly var sample = ref race.Frame.Cars[car];
         var tank = _tanks[car];
         var left = LeftOf(car, tank.Laps);
         var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? left : float.NaN;
         var damaged = (sample.Flags & CarFlags.Repair) != 0 || race.Pace[car].Shift > race.Pace[car].Typical * 0.015f;
-        var plan = RivalPlan.Unknown(car) with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
+        var plan = RivalPlan.Unknown with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
         var need = NeedOf(car);
         if (float.IsNaN(left) || float.IsNaN(need) || !tank.Known) return plan;
         // Nobody stops who gets home without.

@@ -287,7 +287,7 @@ public sealed class DirectorReasonTests
         var (rival, left) = (race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me), 1f);
         var rivals = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "rivals");
         typeof(RivalNotice).GetProperty(nameof(RivalNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown(car) with { MustStopIn = car == rival ? left : 20 }));
+            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown with { MustStopIn = car == rival ? left : 20 }));
         race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
         race.Run(20);
         Assert.Equal("rival.must-stop", rivals.Waits?.Call);

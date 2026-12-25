@@ -36,7 +36,7 @@ public sealed class TalkVoiceTests
     [Theory]
     [InlineData("box.now", 0.35, 0.5)]
     [InlineData("answer.position", 1.1, 1.3)]
-    [InlineData("answer.gap-ahead", 0.2, 0.9)]
+    [InlineData("fuel.good", 0.2, 0.9)]
     public void When_the_chosen_voice_is_late_Windows_says_it(string name, double from, double to)
     {
         var stage = new TalkStage();

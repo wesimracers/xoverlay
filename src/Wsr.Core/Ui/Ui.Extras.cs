@@ -190,9 +190,9 @@ public sealed partial class Ui
     ];
 
     /// <summary>A colour as "#RRGGBB": pick one of the good ones, or type it.</summary>
-    public bool Color(string title, ref string value, string help = "")
+    public bool Color(string title, ref string value)
     {
-        if (!Row(title, help, RowControl, out var place)) return false;
+        if (!Row(title, "", RowControl, out var place)) return false;
         var line = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         var swatch = line with { Width = Px(48) };
         var id = Id(title);

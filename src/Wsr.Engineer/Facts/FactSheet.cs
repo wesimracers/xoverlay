@@ -99,7 +99,7 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     /// <param name="setting">See <see cref="Core.Setup.SettingFacts.Id"/>.</param>
     /// <param name="way">One of the list "way" in Words/Data: "soften". Empty = only its name.</param>
-    public FactSheet Change(string key, string setting, string way = "") => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
+    public FactSheet Change(string key, string setting, string way) => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
 
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
     public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;

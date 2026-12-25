@@ -5,6 +5,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -15,23 +16,22 @@ internal static class ViewSheet
     {
         Directory.CreateDirectory(folder);
         var context = Play(DemoScript.Busy with { Player = 45 }, 900);
-        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         var look = new LookSettings { Colors = blind ? ColorSet.ColorBlind : ColorSet.Standard };
-        if (only.Length == 0 || only.Contains("strategy", StringComparison.Ordinal)) Save("strategy", Strategies(context.Race, look, fonts, scale));
-        if (only.Length == 0 || only.Contains("map", StringComparison.Ordinal)) Save("map", Maps(look, fonts, scale));
-        if (only.Length == 0 || only.Contains("engineer", StringComparison.Ordinal)) Save("engineer", Cards(context, look, fonts, scale));
+        if (only.Length == 0 || only.Contains("strategy", StringComparison.Ordinal)) Save("strategy", Strategies(context.Race, look, scale));
+        if (only.Length == 0 || only.Contains("map", StringComparison.Ordinal)) Save("map", Maps(look, scale));
+        if (only.Length == 0 || only.Contains("engineer", StringComparison.Ordinal)) Save("engineer", Cards(context, look, scale));
         return 0;
 
         void Save(string name, IEnumerable<(string, DisplayList)> pictures)
         {
-            var size = OverlaySheet.Save(Path.Combine(folder, name + ".png"), [.. pictures], fonts, (int)(1100 * scale), ground switch { "bright" => (0xE8EEF2, 0xC9D2D8), "dark" => (0x1B222B, 0x050607), _ => (0x6F8FAF, 0x3E4144) });
+            var size = OverlaySheet.Save(Path.Combine(folder, name + ".png"), [.. pictures], (int)(1100 * scale), ground switch { "bright" => OverlaySheet.Bright, "dark" => OverlaySheet.Night, _ => OverlaySheet.Noon });
             Console.WriteLine($"{name}: {size.Width} x {size.Height}");
         }
     }
 
-    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, FontSet fonts, float scale, OverlaySettings? settings = null) => new(overlay.Spec, settings ?? new OverlaySettings(), look, race.Info, fonts, 15 * scale);
+    private static OverlayStyle Style(Overlay overlay, RaceState race, LookSettings look, float scale, OverlaySettings? settings = null) => CockpitStage.Dress(overlay, race.Info, 15 * scale, settings, look);
 
-    private static IEnumerable<(string, DisplayList)> Cards(OverlayContext context, LookSettings look, FontSet fonts, float scale)
+    private static IEnumerable<(string, DisplayList)> Cards(OverlayContext context, LookSettings look, float scale)
     {
         var overlay = new EngineerOverlay();
         var now = context.Race.Now;
@@ -76,12 +76,9 @@ internal static class ViewSheet
         (string, DisplayList) Draw(string title, EngineerCard card, bool garage = false, string tap = "")
         {
             (context.Card, context.Garage, context.Tap) = (card, garage, tap);
-            var style = Style(overlay, context.Race, look, fonts, scale);
-            var (width, height) = overlay.Measure(context, style);
-            var list = new DisplayList();
-            list.Begin(width, height, style.Background);
-            overlay.Compose(context, style, list);
-            return ($"{title}  {width} x {height}", list);
+            var style = Style(overlay, context.Race, look, scale);
+            var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
+            return ($"{title}  {list.Width} x {list.Height}", list);
         }
     }
 
@@ -96,7 +93,7 @@ internal static class ViewSheet
         return new OverlayContext(race);
     }
 
-    private static IEnumerable<(string, DisplayList)> Maps(LookSettings look, FontSet fonts, float scale)
+    private static IEnumerable<(string, DisplayList)> Maps(LookSettings look, float scale)
     {
         var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6), new(0.88f, 5, 4) } };
         var pictures = new List<(string, DisplayList)>();
@@ -119,7 +116,7 @@ internal static class ViewSheet
         void Add(string title, OverlayContext context, TrackView special, float? stop, OverlaySettings settings)
         {
             var overlay = new MapOverlay();
-            var style = Style(overlay, context.Race, look, fonts, scale, settings);
+            var style = Style(overlay, context.Race, look, scale, settings);
             var (width, height) = overlay.Measure(context, style);
             var list = new DisplayList();
             list.Begin(width, height, style.Background);
@@ -143,7 +140,7 @@ internal static class ViewSheet
         });
     }
 
-    private static IEnumerable<(string, DisplayList)> Strategies(RaceState race, LookSettings look, FontSet fonts, float scale)
+    private static IEnumerable<(string, DisplayList)> Strategies(RaceState race, LookSettings look, float scale)
     {
         var overlay = new StrategyOverlay();
         int[] rival = [.. new[] { -2, -1, 1, 2 }.Select(places => Enumerable.Range(0, race.Frame.CarCount).First(car => race.SameClass(car, race.Me) && race.Frame.Cars[car].ClassPosition == race.Frame.PlayerCar.ClassPosition + places))];
@@ -201,7 +198,7 @@ internal static class ViewSheet
 
         (string, DisplayList) Draw(string title, Outlook now, LookSettings? other = null, OverlaySettings? settings = null)
         {
-            var style = Style(overlay, race, other ?? look, fonts, scale, settings);
+            var style = Style(overlay, race, other ?? look, scale, settings);
             var (width, height) = overlay.Measure(new OverlayContext(race), style);
             var list = new DisplayList();
             list.Begin(width, height, style.Background);

@@ -248,7 +248,7 @@ public sealed class TrafficRadar : RaceModule
     {
         ref readonly var his = ref Frame.Cars[car];
         var exit = Race.Track.PitExit;
-        var (way, speed) = (TrafficTrail.Way(his.LapFraction, exit) * Length, Speed(car, Window));
+        var (way, speed) = (TrafficTrail.Way(his.LapFraction, exit) * Length, Speed(car));
         if (_hazardCount == _hazards.Length || !(way > 0) || !(speed > 5) || Frame.SessionTime - his.SeenAt > 1) return;
         var mine = Race.Curves.Seconds(me, Frame.Cars[me].LapFraction, exit).Value;
         // The lane ends far below racing speed: whoever comes out up to four seconds before the player is caught at once.
@@ -284,7 +284,7 @@ public sealed class TrafficRadar : RaceModule
     /// </summary>
     private bool Shrinks(int me, int car, float time, float rate)
     {
-        if (Frame.Cars[me].LapsCompleted < 2 && Speed(car, Window) > 8) return false;
+        if (Frame.Cars[me].LapsCompleted < 2 && Speed(car) > 8) return false;
         Span<float> own = stackalloc float[3], usual = stackalloc float[3];
         for (var i = 0; i < 3; i++)
         {
@@ -314,5 +314,5 @@ public sealed class TrafficRadar : RaceModule
         return way * Length < 2 * seconds ? float.PositiveInfinity : (float)seconds / Meetings.Usual(car, from, way);
     }
 
-    private float Speed(int car, double seconds) => TrafficTrail.Way(_trail.PlaceAt(car, Frame.Cars[car].SeenAt - seconds), Frame.Cars[car].LapFraction) * Length / (float)seconds;
+    private float Speed(int car) => TrafficTrail.Way(_trail.PlaceAt(car, Frame.Cars[car].SeenAt - Window), Frame.Cars[car].LapFraction) * Length / (float)Window;
 }

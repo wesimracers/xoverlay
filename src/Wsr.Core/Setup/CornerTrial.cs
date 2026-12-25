@@ -66,16 +66,16 @@ public sealed class CornerTrial(TrialPlan plan)
     {
         get
         {
-            const double usualNoise = 0.15, expected = 0.15, small = 0.03;
+            const double usualNoise = 0.15, small = 0.03;
             var middle = Judge.MiddleOf(_passes.Select(pass => (double)pass.Time));
             var spread = Math.Max(0.02, 1.4826 * Judge.MiddleOf(_passes.Select(pass => Math.Abs(pass.Time - middle))));
             var clean = _passes.Where(pass => pass.Time < middle + (3 * spread)).ToList();
             var (first, second) = (clean.Count(pass => !pass.Second), clean.Count(pass => pass.Second));
             var (firstMistakes, secondMistakes) = (_passes.Count(pass => !pass.Second) - first, _passes.Count(pass => pass.Second) - second);
             if (first < 3 || second < 3) return new TrialResult(Verdict.TooEarly, float.NaN, float.NaN, float.NaN, first, second, firstMistakes, secondMistakes, -1);
-            var found = LineOfLaps.Solve([.. clean.Select(pass => (pass.Second, pass.Time - middle, (double)pass.Lap))], expected, usualNoise, out var known);
+            var found = LineOfLaps.Solve([.. clean.Select(pass => (pass.Second, pass.Time - middle, (double)pass.Lap))], usualNoise, out var known);
             var verdict = Judge.VerdictOf(found, swaps: 3, evenings: 2, small);
-            var missing = verdict is Verdict.ProvenBetter or Verdict.ProvenWorse ? 0 : Judge.LapsMissing(found, known, expected, runNoise: 0, swaps: 3, evenings: 2);
+            var missing = verdict is Verdict.ProvenBetter or Verdict.ProvenWorse ? 0 : Judge.LapsMissing(found, known, LineOfLaps.Expected, runNoise: 0, swaps: 3, evenings: 2);
             return new TrialResult(verdict, (float)found.Mean, (float)found.Low, (float)found.High, first, second, firstMistakes, secondMistakes, missing);
         }
     }
@@ -119,7 +119,7 @@ public sealed class ClickBook
     /// <summary>Oldest first. Between two clicks at least three clean laps are needed on both sides, or there is nothing to say.</summary>
     public IReadOnlyList<ClickEffect> Effects => [.. _clicks.Select((click, i) =>
     {
-        const double expected = 0.15, usualNoise = 0.35, small = 0.05;
+        const double usualNoise = 0.35, small = 0.05;
         var (from, to) = (i == 0 ? int.MinValue : _clicks[i - 1].Lap, i + 1 == _clicks.Count ? int.MaxValue : _clicks[i + 1].Lap);
         var before = _laps.Where(lap => lap.Lap > from && lap.Lap < click.Lap).TakeLast(Around).ToList();
         var after = _laps.Where(lap => lap.Lap > click.Lap && lap.Lap < to).Take(Around).ToList();
@@ -129,7 +129,7 @@ public sealed class ClickBook
         var known = before.Concat(after).All(lap => float.IsFinite(lap.Others));
         List<(bool Second, double Time, double Lap)> laps = [.. before.Select(lap => (false, Alone(lap), (double)lap.Lap)), .. after.Select(lap => (true, Alone(lap), (double)lap.Lap))];
         var middle = Judge.MiddleOf(laps.Select(lap => lap.Time));
-        var found = LineOfLaps.Solve([.. laps.Select(lap => lap with { Time = lap.Time - middle })], expected, usualNoise, out _);
+        var found = LineOfLaps.Solve([.. laps.Select(lap => lap with { Time = lap.Time - middle })], usualNoise, out _);
         // There is no way back in a click, so it is never proven.
         return effect with { Gain = (float)found.Mean, Verdict = Judge.VerdictOf(found, swaps: 1, evenings: 1, small) };
 
@@ -143,12 +143,15 @@ public sealed class ClickBook
 /// <summary>Two ways compared over laps in a row: a difference, and the drift of tyres, fuel and driver under it.</summary>
 internal static class LineOfLaps
 {
+    /// <summary>Seconds that two ways through a corner usually differ.</summary>
+    public const double Expected = 0.15;
+
     /// <param name="known">1 / variance of what the laps alone say.</param>
-    public static Estimate Solve(IReadOnlyList<(bool Second, double Time, double Lap)> laps, double expected, double usualNoise, out double known)
+    public static Estimate Solve(IReadOnlyList<(bool Second, double Time, double Lap)> laps, double usualNoise, out double known)
     {
         const double driftPerLap = 0.02;
         var model = new LapModel(3);
-        model.Expect(0, 0, expected);
+        model.Expect(0, 0, Expected);
         model.Expect(2, 0, driftPerLap * 10);
         var middle = laps.Average(lap => lap.Lap);
         foreach (var (second, time, lap) in laps) model.Add(time, 0, (0, second ? -1 : 0), (1, 1), (2, (lap - middle) / 10));

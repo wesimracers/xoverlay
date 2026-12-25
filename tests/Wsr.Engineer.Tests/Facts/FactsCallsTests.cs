@@ -80,13 +80,13 @@ public sealed class FactsCallsTests
         if (race.Me < 0) yield break;
         var none = new CallSubject(-1);
         var (flags, own) = (race.Frame.Flags, race.Frame.PlayerCar.Flags);
-        foreach (var (flag, name) in (IEnumerable<(TrackFlags, string)>)[(TrackFlags.Caution, "caution"), (TrackFlags.OneToGreen, "green-next"), (TrackFlags.Red, "red"), (TrackFlags.Yellow, "yellow"), (TrackFlags.Blue, "blue")])
+        foreach (var (flag, name) in (IEnumerable<(TrackFlags, string)>)[(TrackFlags.Caution, "caution"), (TrackFlags.OneToGreen, "green-next"), (TrackFlags.Red, "red")])
             if ((flags & flag) != 0) yield return ("flag." + name, none);
         foreach (var (flag, name) in (IEnumerable<(CarFlags, string)>)[(CarFlags.Black, "black"), (CarFlags.Repair, "repair"), (CarFlags.Disqualified, "disqualified")])
             if ((own & flag) != 0) yield return ("flag." + name, none);
-        if (race.Frame.Player.StallStatus is > PitStallStatus.Complete and var stall) yield return ("stall." + stall switch
+        if (race.Frame.Player.StallStatus is > PitStallStatus.Complete and < PitStallStatus.CannotRepair and var stall) yield return ("stall." + stall switch
         {
-            PitStallStatus.TooFarLeft => "left", PitStallStatus.TooFarRight => "right", PitStallStatus.TooFarForward => "forward", PitStallStatus.TooFarBack => "back", PitStallStatus.BadAngle => "angle", _ => "",
+            PitStallStatus.TooFarLeft => "left", PitStallStatus.TooFarRight => "right", PitStallStatus.TooFarForward => "forward", PitStallStatus.TooFarBack => "back", _ => "angle",
         }, none);
         if (race.Frame.Player.OptionalRepairSeconds > 0) yield return ("repair.do", none);
         if (race.Traffic.FasterBehind is [{ MeetsIn: >= 0, GroupSize: >= 3 } faster, ..]) yield return ("traffic.group", new CallSubject(faster.Car));

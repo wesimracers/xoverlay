@@ -35,7 +35,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
+    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
         _instance = this;
         _demo = demo;

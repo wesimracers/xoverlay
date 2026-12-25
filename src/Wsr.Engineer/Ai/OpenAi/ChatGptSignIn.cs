@@ -11,9 +11,8 @@ using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Ai.OpenAi;
 
-/// <param name="Email">To show which account it is.</param>
 /// <param name="PlanAllowed">False: signed in, but the driver did not allow this app to use the plan.</param>
-public sealed record ChatGptAccount(string Email, bool PlanAllowed);
+public sealed record ChatGptAccount(bool PlanAllowed);
 
 /// <summary>
 /// "Sign in with ChatGPT" for open-source apps on the driver's own PC: thinking is then paid by the ChatGPT plan. It gives
@@ -41,10 +40,10 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
     internal sealed record App(string Host, string Client = "", string Subject = "", string Email = "");
 
     /// <param name="Expires">Seconds since 1970, like <paramref name="Earliest"/>: no renewal before that.</param>
-    internal sealed record Login(string Client, string Email, bool Plan, string Access, string Refresh, string Identity, long Expires, long Earliest);
+    internal sealed record Login(string Client, bool Plan, string Access, string Refresh, string Identity, long Expires, long Earliest);
 
     /// <summary>Null when nobody is signed in.</summary>
-    public ChatGptAccount? Account => _login is { } login ? new ChatGptAccount(login.Email, login.Plan) : null;
+    public ChatGptAccount? Account => _login is { } login ? new ChatGptAccount(login.Plan) : null;
 
     /// <summary>
     /// Opens the browser and waits until the driver has decided there, ten minutes at most. The account that was active
@@ -85,7 +84,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         var tokens = answer.RootElement;
         var (subject, email) = await IdentifyAsync(tokens.Text("id_token"), issued, nonce, stop);
         if (app.Subject.Length > 0 && subject != app.Subject) throw OtherAccount();
-        var login = Taken(tokens, new Login(issued, email, Plan: false, "", "", "", 0, 0));
+        var login = Taken(tokens, new Login(issued, Plan: false, "", "", "", 0, 0));
         Save(app with { Subject = subject, Email = email });
         // A renewal of the old one that is under way must not write over it.
         await _one.WaitAsync(stop);
@@ -97,7 +96,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
         {
             _one.Release();
         }
-        return new ChatGptAccount(login.Email, login.Plan);
+        return new ChatGptAccount(login.Plan);
 
         AiException OtherAccount() => Failed(AiErrorKind.SignInNeeded, "other_account", "That was a different ChatGPT account. To change it, choose \"Use another account\".");
     }

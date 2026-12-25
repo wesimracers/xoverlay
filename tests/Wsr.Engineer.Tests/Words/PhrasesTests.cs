@@ -90,8 +90,9 @@ public sealed class PhrasesTests
     }
 
     [Theory]
-    [InlineData("catch")]
-    [InlineData("rival.pits")]
+    [InlineData("place.gained")]
+    [InlineData("place.lost")]
+    [InlineData("lap.best")]
     [InlineData("fuel.short")]
     [InlineData("limits.count")]
     [InlineData("praise.clean")]

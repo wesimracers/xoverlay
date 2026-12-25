@@ -186,13 +186,6 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
 
     // ---- small things ----
 
-    private static int SectorAt(IReadOnlyList<float> starts, float place)
-    {
-        var sector = starts.Count - 1;
-        while (sector > 0 && starts[sector] > place) sector--;
-        return sector;
-    }
-
     private float At(float[]? times, int sector) => times is null || (uint)sector >= (uint)Count ? float.NaN : times[sector];
 
     /// <summary>NaN when one of them is missing.</summary>
