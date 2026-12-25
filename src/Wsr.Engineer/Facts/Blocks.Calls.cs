@@ -341,11 +341,22 @@ internal sealed partial class Blocks
         return cars;
     }
 
-    /// <summary>One or two of them by name, more as a number.</summary>
+    /// <summary>One or two of them by name, more as a number. Nobody is an answer too, when the game shows at least one other car's.</summary>
     private void Switched()
     {
-        if (!IsOn || OnOtherTyres(race) is not [var first, ..] cars) return;
-        var tyre = TyreWord(race.Tyres.Kind(first));
+        if (!HasMe) return;
+        var cars = OnOtherTyres(race);
+        if (cars.Count == 0)
+        {
+            foreach (ref readonly var row in race.Standings.Mine is { } table ? table.Rows : [])
+                if (row.Car != race.Me && race.Tyres.Kind(row.Car) != TyreKind.Unknown && race.Tyres.Kind(row.Car) == race.Tyres.Kind(race.Me))
+                {
+                    Sheet.Block("switched").Word("nobody", "yes");
+                    return;
+                }
+            return;
+        }
+        var tyre = TyreWord(race.Tyres.Kind(cars[0]));
         if (cars.Count > 2)
         {
             Sheet.Block("switched").Add("cars", cars.Count, FactKind.Count);

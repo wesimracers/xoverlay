@@ -502,6 +502,9 @@ hear.start = de onde eu larguei | de onde larguei | onde eu larguei | onde largu
   | quantas posicao eu ganhei | quantas posicao ganhei | quantas posicao ja ganhei | quantos lugares ganhei | quantos lugares ja ganhei | ganhei quantas posicao | ganhei quantos lugares | quantas posicao eu perdi | quantas posicao perdi | quantos lugares perdi | perdi quantas posicao | perdi quantos lugares
 hear.lapnow = em que volta estamos | em que volta estou | em que volta eu estou | em que volta a gente esta | que volta é essa | que volta é esta | qual volta é essa | quantas voltas eu fiz | quantas voltas ja fiz | quantas voltas eu ja fiz | quantas voltas fizemos | quantas voltas ja demos
 hear.wholeads = quem esta liderando | quem lidera | quem é o lider | quem esta na lideranca | quem esta em primeiro | quem vai em primeiro
+hear.theirtyres = quem esta de slicks | quem esta de slick | quem esta com slicks | quem ta de slick | quem ta de slicks | quem esta com pneus de chuva | quem esta de pneus de chuva | quem ta de pneu de chuva | quem esta com pneus de seco | quem ja trocou para slicks | quem ja esta de slicks | alguem de slicks | alguem de slick | alguem com slicks | alguem ja esta de slicks | alguem com pneus de chuva
+  | que pneus estao os outros usando | que pneus os outros estao usando | com que pneus estao os outros | de que pneus estao os outros | que pneus tem os outros | que pneu os outros estao usando
+hear.others = outros | todos | alguem | rivais | adversarios
 hear.fastrepair = fast repair | fast repairs | reparo rapido | reparos rapidos | conserto rapido | reparacao rapida | reparacoes rapidas
 hear.tell = digas | avisa | me avisa | avise | me avise | me fala | fala | me diz | diz | me lembra | lembra | me lembre | me informa | avisa me | lembra me | diz me | me passa | passa | informa | falar | avisar | dizer | lembrar | me da | da me | me manda | manda
   | me conta | conta | me dar | dizer me | dar me

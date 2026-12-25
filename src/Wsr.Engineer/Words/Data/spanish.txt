@@ -490,6 +490,9 @@ hear.start = desde donde sali | de donde sali | donde sali | desde donde he sali
   | cuantos puestos he ganado | cuantos puestos gane | cuantas posicion he ganado | cuantas posicion gane | cuantos lugares he ganado | cuantos lugares gane | cuantos puestos he perdido | cuantos puestos perdi | cuantas posicion he perdido | cuantas posicion perdi | cuantos lugares perdi
 hear.lapnow = en que vuelta estamos | en que vuelta estoy | en que vuelta vamos | en que vuelta voy | que vuelta es esta | cuantas vueltas llevo | cuantas vueltas llevamos | cuantas vueltas he dado | cuantas vueltas hemos dado
 hear.wholeads = quien va lider | quien va de lider | quien lidera | quien es el lider | quien va primero | quien va en cabeza | quien esta en cabeza | quien esta liderando
+hear.theirtyres = quien va con slicks | quien lleva slicks | quien esta con slicks | quien tiene slicks | quien va con lluvia | quien va con neumaticos de lluvia | quien lleva neumaticos de lluvia | quien trae neumaticos de lluvia | quien ya va con slicks | alguien con slicks | alguien va con slicks | alguien lleva slicks | alguien con lluvia
+  | con que neumaticos van los demas | con que neumaticos van los otros | que neumaticos llevan los demas | que neumaticos llevan los otros | que neumaticos traen los demas | que neumaticos traen los otros
+hear.others = otros | demas | todos | alguien | rivales
 hear.fastrepair = fast repair | fast repairs | reparacion rapida | reparaciones rapidas
 hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas | deci me | decime | avises | des | repitas | recuerdes
   | dar me | darme
