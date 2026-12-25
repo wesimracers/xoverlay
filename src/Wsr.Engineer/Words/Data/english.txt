@@ -702,3 +702,14 @@ pit.filler = please | mate | the | a | an | of | to | on | in | at | for | and |
 racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height
   | downforce | kerb | chicane | apex | hairpin | marbles | dirty air | slipstream | safety car | pace car | full course yellow | blue flag | backmarker | lapped car | class leader | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go | incident points | track limits
   | virtual energy | fuel save | gallons | litres | P one | setup | rear wing | third spring | heave spring | differential | preload | bump stops
+
+# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there.
+say = brakes a touch early 1=you brake a touch early | brakes a touch early 2=a touch early on the brake | brakes a touch early 3=you're a touch early on the brake
+  | brakes early 1=you brake early | brakes early 2=early on the brake | brakes early 3=you're early on the brake
+  | slow inside 1=slow in the middle | slow inside 2=you're slow in the middle | slow inside 3=too slow through the middle
+  | late throttle 1=late on the throttle | late throttle 2=you're late on the throttle | late throttle 3=you wait with the throttle
+  | rolls 1=you roll too long | rolls 2=you coast too long | rolls 3=too long off the pedals | lifts 1=you lift before the brake | lifts 2=you lift early | lifts 3=off the throttle too soon
+  | slow exit 1=slow onto the straight | slow exit 2=you lose it on the way out | slow exit 3=slow down the straight after it
+  | brake later 1=brake later | brake later 2=later on the brake | brake later 3=hold off the brake | more speed 1=more speed in the middle | more speed 2=let it roll | more speed 3=carry more speed
+  | throttle earlier 1=earlier on the throttle | throttle earlier 2=throttle sooner | throttle earlier 3=back on it sooner
+  | keep down 1=stay on it until the brake | keep down 2=no lift before the brake | keep down 3=foot down until the brake

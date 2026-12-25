@@ -64,17 +64,29 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
     private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
+    private readonly List<string> _set = [];
     private int _rounds, _letters;
     private bool _isProven = true;
+
+    /// <summary>The settings that it has changed, not in its words but as the app has seen it: "Relative / Cars ahead: 7, it was 5". Empty = none.</summary>
+    public string Settings => string.Join(", ", _set);
 
     /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
     public event Action<string>? Does;
 
     /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
-    public void Order(string words, string report)
+    /// <param name="said">See <see cref="Core.Ui.Pages.IWorkshopDesk.Order"/>.</param>
+    public void Order(string words, string report, string said = "")
     {
         if (report.Length > 0) Say(new RaceFacts(Json("report", report)));
-        Say(new DriverSaid(words));
+        if (said.Length == 0)
+        {
+            Say(new DriverSaid(words));
+            return;
+        }
+        Say(new RaceFacts(Json("wish", words)));
+        Say(new OperatorNote("What follows the driver has said on the radio, maybe as the answer to a question. His engineer, an AI too, has written down as \"wish\" what he wants. Do that. Only when his own words cannot mean it, ask him first."));
+        Say(new DriverSaid(said));
     }
 
     /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
@@ -148,7 +160,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         {
             case AppTools.Find or AppTools.Change when hands is not null:
                 Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
-                return await AppTools.TextAsync(call, hands, stop).ConfigureAwait(false);
+                return await AppTools.TextAsync(call, hands, _set.Add, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));

@@ -141,8 +141,8 @@ internal sealed class Parts : IDisposable
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         updates = new UpdateService(app, Loop, doctor, _web);
-        var workplace = Path.Combine(ownFolder, "workshop");
-        var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns, () => Loop.Status.Driving);
+        var workplace = Path.Combine(ownFolder, BuildTools.Place);
+        var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns, () => Loop.Status.Driving, Path.Combine(app.Folders.Data, "settings.json"));
         workshop = new WorkshopDesk(new WorkshopSurroundings
         {
             Hands = hands,

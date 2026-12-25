@@ -416,8 +416,7 @@ public sealed class DebugBookTests : WithFolder
         book.Set(false, 5000);
         Assert.Single(Directory.GetFiles(Assert.Single(Directory.GetDirectories(place)), "talk.txt"));
 
-        // The log leaves out where the folders of a person lie.
-        void Count(string line) => told += line.Contains(Path.GetFileName(_folder), StringComparison.Ordinal) ? 1 : 0;
+        void Count(string line) => told += line.Contains(_folder, StringComparison.Ordinal) ? 1 : 0;
     }
 
     [Fact]

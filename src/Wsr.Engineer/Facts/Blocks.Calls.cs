@@ -15,7 +15,7 @@ internal sealed partial class Blocks
     /// <summary>The blocks each call speaks of. The sentences in Words/Data decide it, so a new sentence gets its facts by itself.</summary>
     private static readonly ConcurrentDictionary<string, string[]> Needs = new();
 
-    private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call =>
+    private static string[] NeedsOf(string call) => Needs.GetOrAdd(call, static call => Phrases.Find(call).Parts is { Count: > 0 } parts ? [.. parts.SelectMany(NeedsOf).Distinct()] :
         [.. Phrases.Find(call).Cases.SelectMany(part => part.Conditions.Select(condition => condition.TrimStart('!'))
                 .Concat(part.Wordings.SelectMany(wording => SampleFacts.Paths(wording.Short).Concat(SampleFacts.Paths(wording.Long)))))
             .Select(path => path[..path.IndexOf('.', StringComparison.Ordinal)]).Distinct()]);
@@ -64,7 +64,7 @@ internal sealed partial class Blocks
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
         ["leaders"] = static (blocks, _, _, in _) =>
         {
-            if (blocks.IsOn) blocks.Leaders();
+            if (blocks.IsOn || (blocks.HasMe && !blocks.IsRace)) blocks.Leaders();
         },
         // They come with the block of the same name.
         ["leaders_1"] = static (_, _, _, in _) => { },
@@ -91,6 +91,9 @@ internal sealed partial class Blocks
         ["pit"] = static (blocks, _, call, in _) => blocks.PitOrder(call),
         ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
         ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
+        ["lap"] = static (blocks, _, _, in subject) => blocks.LapJustEnded(subject.Lap),
+        ["tip"] = static (blocks, _, _, in subject) => blocks.TipFor(subject.Lap),
+        ["rhythm"] = static (blocks, _, _, in subject) => blocks.Rhythm(subject.Lap),
     }.ToFrozenDictionary();
 
     /// <summary>The blocks of a call that nobody here can write.</summary>
