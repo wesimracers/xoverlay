@@ -201,8 +201,10 @@ public struct CarSample
     /// in the pit lane and while the counter is late, iRacing's for a car a hair before the line.
     /// </summary>
     public readonly bool HeldAtLine => LapFraction is > 0.99999f and < 1;
+    /// <summary>Laps by which the count of the game does not fit to the place where the car is, see <see cref="Race.RaceState"/>, which works it out.</summary>
+    internal sbyte Miscount;
     /// <summary>Distance raced in laps: the one number to order cars by. Goes on over the line without a jump, negative before the start, NaN when not in the world.</summary>
-    public readonly double RaceDistance => InWorld ? LapsCompleted + (double)LapFraction : double.NaN;
+    public readonly double RaceDistance => InWorld ? LapsCompleted + Miscount + (double)LapFraction : double.NaN;
 }
 
 /// <summary>Times of sector 1 and 2, each for itself (LMU and rFactor 2 add them up: the reader takes them apart). Sector 3 = lap - One - Two.</summary>

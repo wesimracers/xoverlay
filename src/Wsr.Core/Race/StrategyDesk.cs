@@ -163,6 +163,12 @@ public sealed partial class StrategyDesk : RaceModule
     public bool TakesTyres(in PlannedStop stop) => stop.Tyres != Model.TyreMark.Unknown || FreeTyres == 4;
     /// <summary>Push, hold or save.</summary>
     public PaceGoal Goal { get; private set; } = PaceGoal.None;
+    /// <summary>
+    /// How much less a lap has to use, in litres or percent of energy: one answer for the fuel overlay, the panel and the engineer. It is that of
+    /// the plan, which weighs how likely a lap more is and what the reserve is there for; 0 = nothing. Without a plan, and when he stops anyway, it
+    /// is what the tank alone would need to reach the flag, NaN when saving is not enough for that.
+    /// </summary>
+    public float SavePerLap(ResourcePlan tank) => Plan is null || (Plan.Stops.Count > 0 && !(Plan.Save > 0 && tank.Limiting)) ? tank.PerLap - tank.SaveTarget : tank.Limiting ? Plan.Save : 0;
     /// <summary>Null while the driver does not save, or when nothing can be said.</summary>
     public SavingBill? Saving { get; private set; }
     /// <summary>Choices about to disappear, the most urgent first, at most three.</summary>
@@ -228,17 +234,6 @@ public sealed partial class StrategyDesk : RaceModule
     }
 
     public RivalPlan PlanOf(int car) => _field.PlanOf(car);
-
-    /// <summary>
-    /// The goal counts everybody's stops, so on the road its car may be on the other side of the player: far behind him it "is in reach", ahead of
-    /// him it "is coming". Only the stops bring the two together, and whoever tells the goal has to say so.
-    /// </summary>
-    public bool MeetsAfterStops(in PaceGoal goal)
-    {
-        if (goal is not { Kind: GoalKind.Push, Car: >= 0 } || Race.Me < 0) return false;
-        var (his, mine) = (Race.Standings.PlaceOf(goal.Car), Race.Standings.PlaceOf(Race.Me));
-        return his > 0 && mine > 0 && his < mine != (goal.Reason == GoalReason.CarAheadIsInReach) && (Plan is { Stops.Count: > 0 } || PlanOf(goal.Car).StopsOwed > 0);
-    }
 
     public override void Reset()
     {

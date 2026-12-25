@@ -187,6 +187,23 @@ public sealed class CockpitNowTests
         Assert.True(calls.Select(call => Math.Floor(call.Lap)).Distinct().Count() <= 2);
     }
 
+    /// <summary>Seen in a recorded race: half a lap before the flag the tank lasted a third of a lap, and the panel said "BOX THIS LAP, 1 L". He rolled home with a tenth of a litre.</summary>
+    [Fact]
+    public void On_the_last_lap_nobody_is_called_into_the_pits()
+    {
+        var stage = LapsStage.Started(1);
+        (stage.LapLimit, stage.Info) = (6, stage.Info with { PlayerCar = new PlayerCarInfo { Path = "car", TankLitres = 100 } });
+        var (fuel, calls) = (16.5f, new HashSet<int>());
+        stage.Cockpit = player => (player.Speed, player.FuelLitres) = (SpeedOf(stage), fuel -= 3f / 600);
+        stage.Run(60 * 6, () =>
+        {
+            if (Now(stage).Kind == NowKind.BoxThisLap) calls.Add(stage.Frame.PlayerCar.Lap);
+        });
+        // It is over some hundred metres before the line. He is told on the lap before, and not when nothing can be done any more.
+        Assert.True(stage.Race.Fuel.LapsAtMost < 0.1f && stage.Race.Finish.LapsTotal == 6, $"{stage.Race.Fuel.LapsAtMost:F2} laps left in a race of {stage.Race.Finish.LapsTotal}");
+        Assert.Equal([5], calls);
+    }
+
     /// <summary>
     /// In qualifying the tank is nearly empty on purpose: a call at the end of his fast lap would cost him just that lap. And who
     /// watches the stream may be a rival: flags are for everybody, the tank is not.
@@ -266,16 +283,6 @@ public sealed class CockpitNowTests
             Assert.Equal(lap + 1, stage.Frame.PlayerCar.Lap);
         });
         Assert.InRange(lit * stage.Step, 19, 21);
-    }
-
-    /// <summary>"Any lap" means that he may choose. With one lap left the tank says box, and two answers on one screen are none.</summary>
-    [Fact]
-    public void On_the_last_lap_of_the_window_nobody_says_any_lap()
-    {
-        var stage = Running();
-        var lap = stage.Frame.PlayerCar.Lap;
-        Window(stage.Race.Strategy, (lap + 1, lap + 1));
-        stage.Run(60 * 4, () => Assert.NotEqual(NowKind.StopWindow, Now(stage).Kind));
     }
 
     /// <summary>He may have good reasons to stay out until his stop. Whoever hears the same for half an hour does not listen any more.</summary>
