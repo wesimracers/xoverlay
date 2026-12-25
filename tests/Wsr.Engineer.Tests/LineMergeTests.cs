@@ -14,9 +14,10 @@ public sealed class LineMergeTests
     [InlineData("one\ntwo\nfour\nfive\nsix\n", "one\ntwo\nthree\nfour\n4.5\nfive\nsix\n", "one\ntwo\nfour\n4.5\nfive\nsix\n")]
     // Both have done the same, or the newer version has it already.
     [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "one\nTWO\nthree\nfour\nfive\nsix\nseven\n", "one\nTWO\nthree\nfour\nfive\nsix\nseven\n")]
-    // The same line, or one beside it: nobody knows what is meant.
-    [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "one\n2\nthree\nfour\nfive\nsix\n", null)]
+    // One beside the other.
     [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "one\ntwo\n3\nfour\nfive\nsix\n", null)]
+    // The same line: nobody knows what is meant.
+    [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "one\n2\nthree\nfour\nfive\nsix\n", null)]
     [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "one\nthree\nfour\nfive\nsix\n", null)]
     [InlineData("one\nTWO\nthree\nfour\nfive\nsix\n", "", null)]
     public void What_only_one_side_has_changed_goes_together(string mine, string theirs, string? merged)
@@ -24,6 +25,22 @@ public sealed class LineMergeTests
         Assert.Equal(merged, LineMerge.Of(Before, mine, theirs));
         // It does not matter who is who.
         Assert.Equal(merged, LineMerge.Of(Before, theirs, mine));
+    }
+
+    /// <summary>He has given a column another heading, and an update has made it narrower. Both are in the same line, and still they are two things.</summary>
+    [Theory]
+    [InlineData("new(\"MINE\", \"Your average lap\", 5, true),", "new(\"AVG\", \"Your average lap\", 4.6f, true),", "new(\"MINE\", \"Your average lap\", 4.6f, true),")]
+    [InlineData("new(\"AVG\", \"Your average lap\", 7, true),", "new(\"AVG\", \"Your average lap\", 4.6f, true),", null)]
+    [InlineData("new(\"AVG\", \"His average lap\", 5, true),", "new(\"AVG\", \"Your average lap\", 5, false),", "new(\"AVG\", \"His average lap\", 5, false),")]
+    // Nothing is left of what it was.
+    [InlineData("Draw(rows);", "new Columns(5);", null)]
+    // One has taken it away.
+    [InlineData("", "new(\"AVG\", \"Your average lap\", 4.6f, true),", null)]
+    public void In_the_same_line_it_goes_by_words(string mine, string theirs, string? merged)
+    {
+        const string before = "first\nnew(\"AVG\", \"Your average lap\", 5, true),\nlast";
+        Assert.Equal(merged is null ? null : $"first\n{merged}\nlast", LineMerge.Of(before, $"first\n{mine}\nlast", $"first\n{theirs}\nlast"));
+        Assert.Equal(merged is null ? null : $"first\n{merged}\nlast", LineMerge.Of(before, $"first\n{theirs}\nlast", $"first\n{mine}\nlast"));
     }
 
     /// <summary>Changes in all places of a long file, thrown by chance: whatever is not next to each other goes together, and the result has both.</summary>

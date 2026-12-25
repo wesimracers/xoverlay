@@ -1,8 +1,8 @@
 namespace Wsr.Engineer.Workshop;
 
 /// <summary>
-/// Lays a change over a newer version of the same file: what only one side has changed is taken from that side. Where both have changed the same lines nobody can know without reading
-/// it, and an AI has to.
+/// Lays a change over a newer version of the same file: what only one side has changed is taken from that side, line by line, and in a line that both have changed word by word. Where
+/// both have changed the same words nobody can know without reading it, and an AI has to. Whether it makes sense the build says.
 /// </summary>
 internal static class LineMerge
 {
@@ -11,12 +11,13 @@ internal static class LineMerge
 
     /// <param name="before">The file as it was when the change was made, <paramref name="mine"/> as it was after that, <paramref name="theirs"/> as it is in the newer version.</param>
     /// <returns>Null when they do not go together.</returns>
-    public static string? Of(string before, string mine, string theirs)
+    public static string? Of(string before, string mine, string theirs) => before == theirs || mine == theirs ? mine : Of(before.Split('\n'), mine.Split('\n'), theirs.Split('\n'), "\n");
+
+    /// <param name="between">What stands between two parts: a new line, or nothing between words.</param>
+    private static string? Of(string[] old, string[] my, string[] their, string between)
     {
-        if (before == theirs || mine == theirs) return mine;
-        var (old, my, their) = (before.Split('\n'), mine.Split('\n'), theirs.Split('\n'));
         if (Same(old, my) is not { } inMine || Same(old, their) is not { } inTheirs) return null;
-        var merged = new List<string>(their.Length + 20);
+        var (merged, common) = (new List<string>(their.Length + 20), 0);
         for (var (o, m, t) = (0, 0, 0); ;)
         {
             // The next line that all three have. Before it each has something of its own.
@@ -26,11 +27,30 @@ internal static class LineMerge
             Span<string> was = old.AsSpan(o, next - o), isMine = my.AsSpan(m, upToMine - m), isTheirs = their.AsSpan(t, upToTheirs - t);
             if (was.SequenceEqual(isMine) || isMine.SequenceEqual(isTheirs)) merged.AddRange(isTheirs);
             else if (was.SequenceEqual(isTheirs)) merged.AddRange(isMine);
+            else if (between.Length > 0 && was.Length == isMine.Length && was.Length == isTheirs.Length && Of(Words(was), Words(isMine), Words(isTheirs), "") is { } lines) merged.Add(lines);
             else return null;
-            if (next == old.Length) return string.Join('\n', merged);
+            // A line in which hardly a word is left is another one.
+            if (next == old.Length) return between.Length > 0 || common * 2 >= old.Length ? string.Join(between, merged) : null;
+            common++;
             merged.Add(their[upToTheirs]);
             (o, m, t) = (next + 1, upToMine + 1, upToTheirs + 1);
         }
+    }
+
+    /// <summary>Names and numbers as a whole, "4.6f", and every other sign by itself.</summary>
+    private static string[] Words(ReadOnlySpan<string> lines)
+    {
+        var (text, words) = (string.Join('\n', lines), new List<string>());
+        for (var from = 0; from < text.Length;)
+        {
+            var end = from + 1;
+            while (IsPart(text[from]) && end < text.Length && IsPart(text[end])) end++;
+            words.Add(text[from..end]);
+            from = end;
+        }
+        return [.. words];
+
+        static bool IsPart(char sign) => char.IsLetterOrDigit(sign) || sign is '_' or '.';
     }
 
     /// <summary>For every line of the first where it stands in the second, -1 = nowhere. As many as possible, in their order.</summary>
