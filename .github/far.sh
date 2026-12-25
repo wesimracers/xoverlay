@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -20; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30
+dotnet build src/Wsr.Engineer --nologo -v q 2>&1 | grep -E " error |warn" | sort -u | head -20; dotnet test tests/Wsr.Core.Tests --nologo -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~TurnZones|FullyQualifiedName~Memory" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A9 | grep -v "^  Passed" | tail -60; dotnet test tests/Wsr.Engineer.Tests --nologo -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~GarageRace" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A9 | grep -v "^  Passed" | tail -60
