@@ -75,8 +75,8 @@ public sealed class CarPits
 /// </summary>
 public sealed partial class PitBook : RaceModule
 {
-    /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen; what happens in a Hole has no exact time; no visit to the pits costs less than LeastLost, hardly one less than MostLost.</summary>
-    private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8, MostLost = 15;
+    /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen; what happens in a Hole has no exact time; no visit to the pits costs less than LeastLost, hardly one less than MostLost, and no tow less than Towed.</summary>
+    private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8, MostLost = 15, Towed = 30;
     internal const double LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
     private const float Standstill = 0.05f;
@@ -247,14 +247,7 @@ public sealed partial class PitBook : RaceModule
         var another = sample.LapsCompleted > watch.Lap || (lane && Way(watch, sample) > 0.5);
         if (watch.Open && lane) return another;
         if (watch.IsIn && !another) return false;
-        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && (lane || HasPassedPits(watch, sample)) && !KeptGoing(car, watch, sample);
-    }
-
-    /// <summary>Nearly everywhere the pits lie around the line. Whoever has only moved on in the same lap has not been there, however long that took.</summary>
-    private bool HasPassedPits(in Watch watch, in CarSample sample)
-    {
-        var (from, to, entry) = (watch.Place, sample.LapFraction, Race.Track.PitEntry);
-        return !(sample.LapsCompleted == watch.Laps && from <= to) || (from < entry && entry < to);
+        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample);
     }
 
     /// <summary>
@@ -263,11 +256,13 @@ public sealed partial class PitBook : RaceModule
     /// </summary>
     private bool KeptGoing(int car, in Watch watch, in CarSample sample)
     {
-        var (away, piece) = (sample.SeenAt - watch.SeenAt, LapPlace.Ahead(watch.Place, sample.LapFraction));
+        var (away, from, to, entry) = (sample.SeenAt - watch.SeenAt, watch.Place, sample.LapFraction, Race.Track.PitEntry);
         // The first line of a race ends no lap, and every other one is counted a moment late.
-        var laps = Math.Max(0, Math.Round(Way(watch, sample) - piece));
-        var needed = Race.Curves.Seconds(car, watch.Place, sample.LapFraction).Value + (laps == 0 ? 0 : laps * BestPace(car, sample));
-        return Math.Abs(away - needed) < Math.Min(MostLost, LeastLost + (away * 0.02));
+        var laps = Math.Max(0, Math.Round(Way(watch, sample) - LapPlace.Ahead(from, to)));
+        var late = away - Race.Curves.Seconds(car, from, to).Value - (laps == 0 ? 0 : laps * BestPace(car, sample));
+        // Nearly everywhere the pits lie around the line. Whoever has only moved on in the same lap has not been there, unless he was towed.
+        if (sample.LapsCompleted == watch.Laps && from <= to && !(from < entry && entry < to)) return !(late > Towed);
+        return Math.Abs(late) < Math.Min(MostLost, LeastLost + (away * 0.02));
     }
 
     /// <summary>
