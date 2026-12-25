@@ -7,7 +7,7 @@ namespace Wsr.Lab;
 /// Reads the debug recordings of the old Python app (two samples per second) and hands them out as frames. For checks on
 /// our own machines only: such files contain other people's races and are never published.
 /// </summary>
-internal sealed partial class OldRecording(string path)
+internal sealed class OldRecording(string path)
 {
     private RaceInfo _info = RaceInfo.Empty;
     private int _driversHash, _points = -1;
@@ -18,7 +18,7 @@ internal sealed partial class OldRecording(string path)
     public IEnumerable<(Frame Frame, RaceInfo Info)> Read()
     {
         var frame = new Frame();
-        var (tick, allowed) = (0L, AllowedShare());
+        var tick = 0L;
         foreach (var line in File.ReadLines(path))
         {
             if (line.Length < 10) continue;
@@ -34,26 +34,12 @@ internal sealed partial class OldRecording(string path)
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
-                if (_info.PlayerCar.TankLitres is not > 0 && frame.Player.FuelFraction > 0.1f && MathF.Round(frame.Player.FuelLitres / frame.Player.FuelFraction) is var whole)
-                    _info = _info with { PlayerCar = _info.PlayerCar with { TankLitres = whole * allowed, WholeTankLitres = whole } };
+                if (_info.PlayerCar.TankLitres is not > 0 && frame.Player.FuelFraction > 0.1f) _info = _info with { PlayerCar = _info.PlayerCar with { TankLitres = MathF.Round(frame.Player.FuelLitres / frame.Player.FuelFraction) } };
                 Shown = sample.TryGetProperty("_widgets", out var shown) ? shown : default;
                 yield return (frame, _info);
             }
         }
     }
-
-    /// <summary>
-    /// How much of the tank the rules allow. The old app did not write it down, but half a tank is common, and where it is that little everybody
-    /// starts with all of it: as full as it ever was, up to the next tenth.
-    /// </summary>
-    private float AllowedShare()
-    {
-        var most = File.ReadLines(path).SelectMany(static line => FuelShare().Matches(line)).Select(static share => float.Parse(share.Groups[1].ValueSpan, System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty(1).Max();
-        return most > 0 ? Math.Min(1, MathF.Ceiling((most * 10) - 0.01f) / 10) : 1;
-    }
-
-    [System.Text.RegularExpressions.GeneratedRegex("\"FuelLevelPct\": ?([0-9.]+)")]
-    private static partial System.Text.RegularExpressions.Regex FuelShare();
 
     /// <summary>The real reader tells every incident. What it was is shown for a sixtieth of a second: here it is hardly ever caught.</summary>
     private void ReportPoints(Frame frame)

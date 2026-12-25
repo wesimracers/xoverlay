@@ -168,7 +168,7 @@ internal sealed class GarageDriver(GarageStage stage)
 
     private static string Name(CommandKind button) => button switch
     {
-        CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", CommandKind.NextTestStep => "Next test step", CommandKind.Confirm => "Yes, do that", _ => "No, leave it",
+        CommandKind.BetterThanBefore => "Feels better", CommandKind.SameAsBefore => "Feels the same", CommandKind.WorseThanBefore => "Feels worse", CommandKind.NextTestStep => "Next test step", CommandKind.Confirm => "Confirm", _ => "No, leave it",
     };
 
     private void Drive()

@@ -183,8 +183,7 @@ public sealed class FuelOverlay : Overlay
     {
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[24], number = stackalloc char[16];
-        // While nobody knows what it costs, what is missing matters more.
-        if (race.Strategy.Saving is { SoFar: not float.NaN } bill)
+        if (race.Strategy.Saving is { } bill)
         {
             line.Word("SAVING");
             line.Number(Format.Line(buffer, $"{Format.Signed(number, bill.SoFar, 0)} s"), bill.Trust, bill.SoFar > bill.ExtraStop ? theme.Loss : theme.Key);

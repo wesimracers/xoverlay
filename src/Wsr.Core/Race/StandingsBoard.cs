@@ -336,14 +336,6 @@ public sealed class StandingsBoard : RaceModule
             var gap = AtLine(car, lap).Behind - AtLine(ahead, lap).Behind;
             if (gap > 0.05f) return gap;
         }
-        return LiveGap(car, ahead);
-    }
-
-    /// <summary>The same as it is at this moment, whatever the driver wants to see in his table.</summary>
-    public float LiveGap(int car, int ahead)
-    {
-        ref readonly var mine = ref _cars[car];
-        ref readonly var theirs = ref _cars[ahead];
         var road = theirs.LapFraction - mine.LapFraction;
         if (road < 0) road += 1;
         var laps = (int)Math.Round(theirs.Distance - mine.Distance - road);

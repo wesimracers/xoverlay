@@ -109,7 +109,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
     private Chosen<IBrain> ChooseBrain(ProviderChoice choice, bool quick)
     {
-        var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "To answer you, the engineer needs a key for OpenAI, Anthropic, Google or xAI, or a ChatGPT sign-in.");
+        var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "To answer you, the engineer needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
         if (choice is { Provider.Length: > 0, Model.Length: > 0 }) return new(brain, choice.Model, "");
         return new(brain, brain.Recommended(quick) is [var best, ..] ? best : "", "");
@@ -118,7 +118,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>Automatic = the service that also speaks: one key and one bill.</summary>
     private Chosen<ISpeechToText> ChooseEars(ProviderChoice choice, string? voice)
     {
-        var (id, missing) = Choose(choice.Provider, Ears.OrderByDescending(id => id == voice), service => service.Hears, "listen", "To hear you, the engineer needs a key for OpenAI, Google or xAI.");
+        var (id, missing) = Choose(choice.Provider, Ears.OrderByDescending(id => id == voice), service => service.Hears, "listen", "To hear you, the engineer needs a key for ChatGPT, Gemini or Grok.");
         ISpeechToText? ears = id switch
         {
             "openai" => others.OpenAiEars(),

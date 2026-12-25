@@ -91,23 +91,6 @@ public sealed class DirectorStopTests
         Assert.DoesNotContain(few.Said, call => call.StartsWith("box.", StringComparison.Ordinal));
     }
 
-    /// <summary>In a recorded race he was called in one lap before the last with a tenth too little in the tank, for a litre. He lifted a little and came home.</summary>
-    [Theory]
-    [InlineData(0.9f, false)]
-    [InlineData(0.8f, true)]
-    public void Who_can_save_what_is_missing_to_the_flag_is_not_called_in(float share, bool isCalled)
-    {
-        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 0, RaceLaps = 8 }) { Plan = new StopOption { Save = 0.3f } };
-        race.Modules = state =>
-        {
-            if (state.Me < 0 || !(state.Fuel.PerLap > 0) || state.Finish.LapsToGo is not (> 1 and < 2)) return;
-            Planted.Set(state.Fuel, nameof(ResourcePlan.Level), state.Fuel.PerLap * state.Finish.LapsToGo * share);
-            Planted.Set(state.Fuel, nameof(ResourcePlan.LapsLeft), state.Finish.LapsToGo * share);
-        };
-        Assert.True(race.Until(() => race.Race.Finish.Finished, 1200));
-        Assert.True(isCalled == race.Said.Contains("box.empty"), race.Story());
-    }
-
     [Fact]
     public void Nobody_is_called_into_closed_pits()
     {
@@ -556,9 +539,5 @@ public sealed class DirectorStopTests
         race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.1f, 5);
         race.Run(400);
         Assert.Equal(["goal.save"], race.Said);
-        // He has not saved enough: now every lap has to give much more.
-        race.Goal = race.Goal with { Amount = 0.2f };
-        race.Run(200);
-        Assert.Equal(["goal.save", "goal.save"], race.Said);
     }
 }

@@ -34,9 +34,7 @@ internal sealed class SetupService(SetupLab lab, ShopDesk shops, string download
     {
         get
         {
-            var (health, text) = lab.State;
-            // What the lab needs to know comes first.
-            if (health != Health.Attention && shops.State is { } shop) (health, text) = shop;
+            var (health, text) = shops.State ?? lab.State;
             return new ServiceState((ServiceHealth)health, text);
         }
     }
