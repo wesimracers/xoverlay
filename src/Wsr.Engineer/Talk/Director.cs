@@ -16,20 +16,22 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 public sealed partial class Director
 {
-    /// <summary>Seconds of silence after any speech, by urgency: ears need time to come back to the car. On a short oval a lap at least, for all that has time.</summary>
-    private static readonly double[] Pause = [0, 0, 8, 20, 30];
+    /// <summary>Seconds of silence after any speech, by urgency: ears need time to come back to the car. In a race a little more, and on a short oval a lap at least, for all that has time.</summary>
+    private static readonly double[] Pause = [0, 0, 8, 10, 10];
+    private const double PauseInPractice = 6;
     /// <summary>He may be this many calls ahead of his share: two that belong together, after a long silence.</summary>
     private const float MostCredit = 2;
-    /// <summary>
-    /// Seconds. A lap counts as at most so long: two laps are a quarter of an hour on the Nordschleife. And between two calls there is at least so much on
-    /// average, at every level: one per lap would be one every half minute on a short oval.
-    /// </summary>
-    private const float LongestLap = 150, ShortestShare = 60;
+    /// <summary>Seconds. A lap counts as at most so long: one lap is seven minutes on the Nordschleife.</summary>
+    internal const float LongestLap = 150;
     private const int MostFaults = 3;
     /// <summary>Seconds: a place that comes so soon is worth waiting for, and nothing else is said before it.</summary>
     private const float SoonIs = 12;
-    /// <summary>Seconds: longer than this he does not talk on his own while the driver drives, however long the straight is.</summary>
-    private const float Longest = 5;
+    /// <summary>Seconds: longer than this he does not talk on his own while the driver drives, however long the straight is. And how much too early a word may come that belongs before a place.</summary>
+    private const float Longest = 6.5f, Early = 0.5f;
+    /// <summary>Seconds: with a car close by he says it in a few words.</summary>
+    private const float InTraffic = 3;
+    /// <summary>Seconds: three words. Nothing worth saying before a corner is shorter.</summary>
+    private const float Shortest = 1.3f;
     /// <summary>Seconds: a voice that has not said it by then does not come, and what is nearly over may go on although the driver brakes.</summary>
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
     /// <summary>Seconds: "last lap" is over in a moment. When its time runs out it is said beside another car too: in a crowd there may be no better place on the whole lap.</summary>
@@ -48,6 +50,7 @@ public sealed partial class Director
     private readonly Notice[] _notices;
     private readonly StopNotice _stops = new();
     private readonly WeatherNotice _weather = new();
+    private readonly TipNotice _tips = new();
     private readonly GarageNotice _garage = new();
     private readonly PitCardNotice _card;
     /// <summary>The talk about the setup, and about the race that is over. Null when nobody keeps the setups.</summary>
@@ -69,7 +72,7 @@ public sealed partial class Director
     /// <summary>What the voice was asked to make ready, and what "say again" would say: the last thing he has heard, if only in part.</summary>
     private Call? _prepared, _again;
     private Spoken? _last;
-    private double _saidAt, _silentSince = double.NegativeInfinity, _creditAt;
+    private double _saidAt, _silentSince = double.NegativeInfinity, _creditAt, _began;
     /// <summary>Calls he may make, and seconds from the decision to the first sound.</summary>
     private float _credit = 1, _lead = 0.3f;
     private int _toldInBox;
@@ -85,7 +88,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), _tips, new GapNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -131,6 +134,7 @@ public sealed partial class Director
         if (_call is not null && _remark is not { Urgency: 0 } && _line.State == LineState.Listening) Stop("the driver speaks");
         _garage.HasToWait = _desk?.IsAtWork(race) == true;
         WatchOrder(race);
+        _tips.TellsTimes = !IsOff(race, settings.Engineer, TipNotice.LapTimes);
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
@@ -148,7 +152,7 @@ public sealed partial class Director
         foreach (var notice in _notices) notice.Begin();
         Calls.Begin(race);
         _moment.Reset();
-        (_credit, _creditAt, _nextVerdict, Pointed) = (1, _now, 0, PointedCar.None);
+        (_credit, _creditAt, _began, _nextVerdict, Pointed) = (1, _now, _now, 0, PointedCar.None);
         // What he is saying just now belongs to nobody any more.
         (_for, _remark) = (null, null);
         ForgetAnswers();
@@ -197,7 +201,7 @@ public sealed partial class Director
         foreach (var notice in _notices)
         {
             if (_now < notice.NextLook || notice.Faults >= MostFaults) continue;
-            (notice.NextLook, notice.Clock, notice.Lead, notice.Level) = (_now + notice.Every, _now, _lead, level);
+            (notice.NextLook, notice.Clock, notice.Lead, notice.Level, notice.Silence) = (_now + notice.Every, _now, _lead, level, _now - Math.Max(_silentSince, _began));
             try
             {
                 notice.Look(race);
@@ -219,15 +223,18 @@ public sealed partial class Director
 
     // ---- when ----
 
-    /// <summary>His share grows with the race: one call per lap, per two laps or per five.</summary>
+    /// <summary>His share grows with the laps.</summary>
     private void EarnCredit(RaceState race, TalkLevel level)
     {
         var passed = _now - _creditAt;
         _creditAt = _now;
         if (passed is not (> 0 and < 60) || race.Me < 0) return;
-        var laps = level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 };
-        _credit = Math.Min(MostCredit, _credit + ((float)passed / Math.Max(ShortestShare, Math.Min(Notice.LapTime(race), LongestLap) * laps)));
+        var lap = Notice.LapTime(race);
+        _credit = Math.Min(MostCredit, _credit + ((float)passed / Math.Min(lap, LongestLap) * ShareOf(race, level) * (lap < Notice.HalfLap ? 0.5f : 1)));
     }
+
+    /// <summary>Calls a lap of all that can wait. What he works on with the driver is no part of it, or praise and notes would use it up: that has a measure of its own, see <see cref="TipNotice"/>.</summary>
+    private static float ShareOf(RaceState race, TalkLevel level) => level == TalkLevel.Quiet ? 0.2f : race.Session.IsRace ? 1.5f : level == TalkLevel.Normal ? 1 : 3;
 
     /// <summary>The most urgent remark first, among equals the one that is over soonest. When its place comes soon, nothing else is said before it.</summary>
     private void Speak(RaceState race, AppSettings settings)
@@ -285,12 +292,14 @@ public sealed partial class Director
         if (_desk?.KeepsTimesBack == true && TellsTimes(remark.Call)) return "a setup test was running: first he feels, then he hears times";
         if (settings.LeaveFlagsToGame && race.Frame.Sim == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
-        if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
+        if (IsOff(race, settings, notice.Kind) || IsOff(race, settings, notice.KindOf(remark))) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet || _now < _quietUntil ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
 
-    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal) || call.StartsWith("target.", StringComparison.Ordinal);
+    private static bool IsOff(RaceState race, EngineerSettings settings, string kind) => race.Orders.Muted.Contains(kind) || settings.SilentKinds.Contains(kind);
+
+    private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal) || call.StartsWith("tip.", StringComparison.Ordinal);
 
     /// <summary>Says it when this is the moment. True = nothing else may come before it.</summary>
     private bool Try(RaceState race, AppSettings settings, Notice notice, Remark remark)
@@ -303,7 +312,8 @@ public sealed partial class Director
         // What cannot wait only waits for a fact that is missing.
         if (_now < remark.NotBefore && (!urgent || remark.Made is null)) return false;
         var counts = notice.Counts && remark.Urgency > 1 && !free;
-        if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : counts && Notice.LapTime(race) is < Notice.ShortLap and var lap ? Math.Max(lap, Pause[remark.Urgency]) : Pause[remark.Urgency])) return false;
+        var pause = race.Session.IsRace ? Pause[remark.Urgency] : Math.Min(PauseInPractice, Pause[remark.Urgency]);
+        if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, pause) : counts && Notice.LapTime(race) is < Notice.HalfLap and var lap ? Math.Max(lap, pause) : pause)) return false;
         if (!race.Frame.Player.Driving && !notice.InGarage) return false;
         // On the way to the pits he hears of the stop, and nothing that has time.
         if (remark.Urgency > 2 && _stops.IsCalling(race))
@@ -316,7 +326,10 @@ public sealed partial class Director
             remark.Why = "he had said enough in these laps";
             return false;
         }
+        if (!float.IsNaN(remark.Before) && !IsAtItsPlace(race, settings, notice, remark, out var isSoon)) return isSoon;
         var room = _moment.Room(remark.Urgency, remark.Needs + _lead, notice.IsAboutTraffic);
+        // What was made ready is too long for this place. There may be shorter words, and here is better than a corner later.
+        if (float.IsNaN(room) && !urgent && remark.Needs > Shortest && _moment.Why.Length == 0 && _now >= remark.NotShorterBefore) (room, remark.NotShorterBefore) = (_moment.Room(remark.Urgency, Shortest + _lead, notice.IsAboutTraffic), _now + 1);
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
         // He has just spoken and waits for this: it comes like every other answer, and where there is little room in its short form.
         var isAnswer = float.IsNaN(room) && notice.IsAnswer(remark) && !(_moment.Busy && _now - remark.Clock < AnswerWithin);
@@ -344,21 +357,47 @@ public sealed partial class Director
         return true;
     }
 
+    /// <summary>A word that belongs right before a place waits for the last moment at which it is over in time. The voice may make it ready. Where there is no calm on the way there it is not said.</summary>
+    /// <param name="isSoon">So soon that nothing else is said before it.</param>
+    private bool IsAtItsPlace(RaceState race, AppSettings settings, Notice notice, Remark remark, out bool isSoon)
+    {
+        var (wait, room) = UntilLastChance(remark);
+        // Nowhere on the way there is so much room: perhaps for shorter words.
+        if (float.IsNaN(wait) && remark.Made is not null)
+        {
+            (remark.Made, remark.Needs) = (null, Shortest);
+            (wait, room) = UntilLastChance(remark);
+        }
+        isSoon = wait < SoonIs;
+        if (!(wait > 0) || !isSoon) return wait <= 0;
+        Announce(race, settings, notice, remark, room);
+        // Now it has its words, and he knows how long they take.
+        wait = UntilLastChance(remark).Wait;
+        if (wait > 0) remark.NotBefore = Math.Min(remark.NotBefore, _now + wait);
+        return wait <= 0;
+    }
+
+    private (float Wait, float Room) UntilLastChance(Remark remark)
+    {
+        var last = _moment.Last(remark.Before, remark.Needs + _lead);
+        return (last.StartsIn + Math.Max(0, last.Seconds - remark.Needs - _lead - Early), last.Seconds - _lead);
+    }
+
     /// <summary>Its place comes later. When it comes soon, nothing else is said before.</summary>
     private bool Await(RaceState race, AppSettings settings, Notice notice, Remark remark)
     {
         var next = _moment.Next(remark.Needs + _lead);
         if (!(next.StartsIn < SoonIs)) return false;
-        if (next.StartsIn > 1) Announce(race, settings, notice, remark, next.Seconds - _lead - 0.5f);
+        if (next.StartsIn > 1) Announce(race, settings, notice, remark, next.Seconds - _lead - 0.5f, next.StartsIn);
         return true;
     }
 
-    /// <summary>It will be said in some seconds: the voice may make it ready.</summary>
-    private void Announce(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
+    /// <summary>It will be said in some seconds: the voice may make it ready. Its facts are looked at again now and then, and at the latest when its place comes: there it has to be the first.</summary>
+    private void Announce(RaceState race, AppSettings settings, Notice notice, Remark remark, float room, float wait = 3)
     {
         if (_now < remark.NotBefore) return;
         var made = Make(race, settings, notice, remark, room);
-        remark.NotBefore = _now + (made is null ? 1 : 3);
+        remark.NotBefore = _now + Math.Min(wait, made is null ? 1 : 3);
         if (made is not { Line: { } line } call || ReferenceEquals(call.Facts, _prepared?.Facts)) return;
         (remark.Needs, _prepared) = (line.Seconds, call);
         _line.Prepare(call);
@@ -371,7 +410,7 @@ public sealed partial class Director
     /// <summary>The sentence for this room, with the facts of this moment. What was made before is kept as long as it is still right. Null when a fact is missing.</summary>
     private Call? Make(RaceState race, AppSettings settings, Notice notice, Remark remark, float room)
     {
-        var most = remark.Again ? 0 : _moment.Free ? room : _moment.Traffic ? 0 : Math.Min(room, Longest);
+        var most = remark.Again ? 0 : _moment.Free ? room : Math.Min(room, _moment.Traffic ? InTraffic : Longest);
         var made = Sentence(race, settings, remark.Call, remark.Subject, most, remark.Made) ?? (remark.OrElse.Length > 0 ? Sentence(race, settings, remark.OrElse, remark.Subject, most, remark.Made) : null);
         if (made is null) return null;
         return remark.Made = made with { Room = Math.Max(0, room), Until = remark.Until, Free = notice.AnyWords && remark.Urgency > 2, Note = remark.Call == "note.play" ? _garage.Note : null };
@@ -394,7 +433,8 @@ public sealed partial class Director
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
             _ => Facts(name, race, Rules(settings), subject),
         };
-        if (before is { Line: { } known } && before.Name == name && (known.Seconds <= room || room <= 0) && StillRight(known, sheet)) return before;
+        const float muchMore = 2;
+        if (before is { Line: { } known } && before.Name == name && (known.Seconds <= room || room <= 0) && !(known.IsCut && room > before.Room + muchMore) && StillRight(known, sheet)) return before;
         return _phrases!.Say(name, sheet, room) is { } line ? new Call(name, sheet, Car: subject.Car, Line: line) : null;
     }
 
@@ -510,7 +550,8 @@ public sealed partial class Director
         notice.Close(race, remark, fate, text, why);
         if (fate != Fate.Said) return;
         _spokenOf = (notice, remark, _now);
-        if ((remark.Subject.Event.Kind, remark.Subject.Event.Number) == (_puzzle.Kind, _puzzle.Number)) _puzzle = default;
+        // "P four, one place down" does not say why.
+        if (remark.Call != "place.lost" && (remark.Subject.Event.Kind, remark.Subject.Event.Number) == (_puzzle.Kind, _puzzle.Number)) _puzzle = default;
     }
 
     /// <summary>He has to brake sooner than on a normal lap. A sentence that is nearly over goes on.</summary>

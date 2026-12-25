@@ -32,7 +32,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
+The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 
@@ -62,7 +62,9 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
+*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. Pull a corner to make one larger or smaller, pull an edge to give it more or less room: everything in it is drawn for that size. A double click brings the start size back.
+
+On the page *Overlays* a click on a name shows what else can be changed, with the same sizes as numbers. 100 % is the size it starts with. Tables have columns you can switch on, move and rename. *Look* makes all overlays larger or smaller at once.
 
 | Overlay | It answers |
 |---|---|
@@ -82,7 +84,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
 | Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
-| Wind | Where does the wind push the car? |
+| Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
@@ -133,9 +135,11 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
-**He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
+**He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own: only what is important and a word after your best laps; in practice something after every lap and in a race about two calls a lap when there is something to tell; or everything he has. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
 
-**He finds your lost time, in a race too.** From the positions of all cars he works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." He does so once in a while, never the same again within twelve laps; "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
+**He works on your lap with you.** In practice he says after every lap what it was and which one corner cost you most: "Twenty-seven seven, two tenths off. Turn four: you brake early." On the straight before that corner he reminds you: "Turn four now, ten metres later." And behind it: "Better. That's a tenth." He stays with one corner until it works, for three tries. You need no target lap for that: he compares with the best you have done there yourself. "Not this again" ends it for that corner.
+
+**He finds your lost time in a race too.** About every third lap he picks one corner. From the positions of all cars he also works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." And he tells you how far the next car is and what becomes of it: "One point four to the car ahead, you take three tenths a lap." "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
 
 **Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
 
@@ -160,6 +164,10 @@ He says it back in one short sentence and asks. Say "yes" or press *Confirm* wit
 
 He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
 
+He answers in the language you speak to him and goes on in it, when he has a voice for it. Your choice under *Language* moves along. *Answer in the language I speak* switches that off.
+
+A Windows in English has only English voices, and one of those reads Portuguese with a foreign accent. On the page *Engineer*, below *How he talks*, the button *Install* lets Windows put in Microsoft's free voices, all in one go. Windows asks once whether it may.
+
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. He never drives, presses buttons or changes the car. Nobody has an official answer, so the choice is yours, and the app asks you once before he speaks. Car numbers instead of names are the careful choice: the switch is on the same page.
 
 ## Setups
@@ -170,7 +178,7 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Or let the engineer begin.** After three clean laps in practice he asks how the car feels: "Does it push, or does the rear step out?" Tell him, and when you are in the pits he has one thing for you to try: what to turn, how many clicks, and what it is good for. Two laps later he asks whether it is better. If it is, it stays, and he offers the next one; if not, it comes off again. "It's fine" or "not now" ends it for this session, and you can come to him at any time: "It pushes on the way out." On a bought setup it works the same way, with the voice of Windows.
 
-**Or ask him for a real test:** "Let's test the setup, I have 45 minutes." He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too. So all of it works without any AI, and without a microphone when you begin it on the page *Setup*. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it. In a race he names only what you can turn from the seat, and what your crew can change at the next stop: in iRacing the wing and the dive planes of LMP2 and LMP3. Where the series has a fixed setup he says once what this car has in the cockpit, and speaks only of that.
+**Or ask him for a real test:** "Let's test the setup, I have 45 minutes." He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it. In a race he names only what you can turn from the seat, and what your crew can change at the next stop: in iRacing the wing and the dive planes of LMP2 and LMP3. Where the series has a fixed setup he says once what this car has in the cockpit, and speaks only of that.
 
 **He learns your words.** Say "The car feels sleepy", and in the garage he asks once what you mean by it. From then on he knows it, in a race too, and an AI reads it as you mean it. "No, I mean the rear slides" puts him right. Your words stand on the page *Setup*, *Results*, where you can also add and remove them.
 
@@ -208,6 +216,8 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **A summary of every session** of more than ten laps stands under *Races*, and as a text in the folder `summaries`: what was good, where the time is, what went wrong, and one or two things for next time. With an AI the engineer writes it freely, without one in plain sentences. The switch is on the page *Setup*.
 
+**One small file for every race** lies in the folder `races_summary`, named by the number that iRacing gives the race. In it the engineer writes at most 200 words for the next time here, one to three things to do, how the car was and what the weather did. Beside them stand the numbers: result, pace, fuel, stops, and your incidents turn by turn. What happens just before a turn or just after it counts for that turn. Where turn follows turn, the border is where you brake or lift for the next one. Before the next race on that track the engineer knows these files.
+
 **Ask about any race**, also weeks later: type your question under *Races* or *After the race*. "Where did I lose the most?" "Was my second stop slow?" This needs an AI.
 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
@@ -235,7 +245,7 @@ Everything comes from your own PC, nothing goes to the internet.
 
 ## Chat and heart rate
 
-Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI.
+Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI. On your screen it comes and goes with the game, also with *Show in the garage*; the pit wall on a phone keeps it before and after a race too.
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
@@ -248,12 +258,28 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 Several Windows accounts can share their settings and laps: at the first start, or later under *General*, *Other Windows users of this PC*. You choose with whom. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. Your keys (AI services, YouTube, Discord) are shared only if you say so, with a code the others type in once. Sign-ins at Twitch, YouTube or ChatGPT stay your own: they renew themselves, and one that is used in two places ends. So each of you signs in once.
 
+## Change the app by talking to it
+
+Needs a key for an AI (page *Engineer*).
+
+**Settings, at once.** Hold the talk button and say it: "Show five cars ahead in Relative." "Hide the wind." "Talk a bit less." "Speak Portuguese from now on." "Undo that." He sets it and says what it is now. What costs money, sends something away, lets somebody else in or deletes he leaves to you, and names the page.
+
+**What no setting can do.** Say what is wrong or what you would like, to him or on the page *Workshop* (*Home*, *Change this app*): "The gap in Relative should have two decimals." An AI changes the program itself on your PC, builds it, lets it check itself, and starts it when you are out of the car. The page shows what is going on and what it has cost: usually half a dollar to a few dollars, and it asks you after five. If the change needs something the program could not do before, for example the internet, nothing of it runs before you have allowed it.
+
+- *Undo* takes a change back. If the new program does not start or hangs, the old one comes back by itself within a minute, with your settings as they were.
+- The first time Microsoft's free build tools are fetched, about 300 MB.
+- Your changes stay when the app is updated. The new version first starts as everybody has it. A minute later the app lays your changes over it, builds and checks that, and starts again when you are out of the car. When one does not fit any more the AI makes it again. You hear what came of it, and *Make it again* is there for whatever is missing.
+- *Who does the work* is there when Claude Code is on your PC: it can do this instead of an AI with your key, with the account you have signed in with there. It only reads and changes the source. The app builds, checks and starts the program itself. When it is not signed in or used up, one click lets your key go on.
+- *Write it yourself*: *Open the source* gives you the source of the program as you have it, with all of your changes in it. Write in it with whatever you like, or copy the order for another AI on this PC. *Build it* does the rest. You can close the app meanwhile, and what you have written is never thrown away.
+
 ## When something is wrong
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
-- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
+- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. While *Debug* is on, the report says what every overlay costs.
 - **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
+
+**It happens only while you drive, and nobody can say why?** Switch on *Debug* on the page *General* before you go out. From then on every session gets a folder with all of it: what the game handed out, your voice and what was understood of it, every word of the engineer, what he held back and why, what an AI was asked, what the overlays showed, and the log. Begin with `talk.txt` in it. An hour takes about 100 MB, so *Debug* is off at first, the menu and *Home* say so as long as it is on, and when your limit is reached the oldest sessions go. Switch it off, and it asks whether to delete what was saved. The files stay on this PC. They hold your voice and the names of everybody who was there: give them only to somebody you trust.
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

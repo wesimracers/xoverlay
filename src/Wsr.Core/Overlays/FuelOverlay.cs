@@ -32,23 +32,24 @@ public sealed class FuelOverlay : Overlay
         Id = "fuel", Title = "Fuel", Purpose = "Do you make it to the finish, and what do you put in?", Rate = 1, OnByDefault = true, Audience = Audience.NotRivals,
         Columns =
         [
-            new("resource", "", "Fuel or energy (an arrow: this one ends first)", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
-            new("left", "LAPS LEFT", "Laps you can still drive", 7.8f),
-            new("to-go", "TO GO", "Laps to the finish (+1: planned for one more than is likely)", 6.6f),
-            new("add", "ADD", "What to add at the next stop (LMU: what to set in its pit menu)", 6),
-            new("last", "LAST", "Used on the last lap", 5.2f),
-            new("average", "AVG", "Used per lap (every plan is made with it)", 5.2f),
-            new("level", "TANK", "What is in the tank", 6, OnByDefault: false),
+            new("resource", "", "Fuel or energy (an arrow: this one ends first)", 4.4f, Align: TextAlign.Left, Only: Sim.LeMansUltimate) { Before = 5 },
+            new("left", "LAPS LEFT", "Laps you can still drive", 7.4f) { Before = 7.8f },
+            new("to-go", "TO GO", "Laps to the finish (+1: planned for one more than is likely)", 5.9f) { Before = 6.6f, More = static info => TableParts.IsLong(info) ? 0.7f : 0 },
+            new("add", "ADD", "What to add at the next stop (LMU: what to set in its pit menu)", 5.6f) { Before = 6 },
+            new("last", "LAST", "Used on the last lap", 4.6f) { Before = 5.2f },
+            new("average", "AVG", "Used per lap (every plan is made with it)", 4.6f) { Before = 5.2f },
+            new("level", "TANK", "What is in the tank", 5.6f, OnByDefault: false) { Before = 6 },
             new("used", "USED", "Used in this session", 6, OnByDefault: false),
         ],
         Options =
         [
-            new SwitchOption("outlook", "Outlook", "One sentence below: how much is missing or to spare, and the last lap for a stop.", true),
+            // Whoever drives watches the laps in the tank and makes his own plan. What follows from it the engineer says when he is asked.
+            new SwitchOption("outlook", "Outlook", "One more line below: how much is missing or to spare, and the last lap for a stop.", false),
             new SwitchOption("headers", "Column headers", "", true),
         ],
     };
 
-    private static int NumberHeight(OverlayStyle style) => (style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2;
+    private static int NumberHeight(OverlayStyle style) => style.Raised((style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2);
 
     /// <summary>Two lines wherever a car can have virtual energy. It shows its first value only when it is on track, and then the window must not grow.</summary>
     private static int Lines(RaceState race) =>

@@ -24,6 +24,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private const double Settled = 3, StaysOpen = 150, IsLate = 600, AsksAgain = 25;
     /// <summary>What belongs to this moment on the track, what is right for the whole run, and what can wait until he listens.</summary>
     private const double OnTrack = 40, InThisRun = 120, InPeace = 600;
+    /// <summary>Metres per second: from here on he is on his way.</summary>
+    private const float Rolls = 3;
     /// <summary>LMU shows a new setup some seconds after he has left the garage: until then what looks like the old one may be the new one.</summary>
     private const double SetupIsKnownAfter = 12;
     /// <summary>Laps. Whatever needs more than these is too small to be worth a proof.</summary>
@@ -54,6 +56,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private LabForAi _lab = new();
     private bool _isLooking;
     private double _outSince = double.NaN, _wentOutAt;
+    /// <summary>He has driven in this session. Whoever comes back then may be about to leave, and is not asked how much time he has.</summary>
+    private bool _wasOut;
 
     // The running test.
     private TestForAi? _test;
@@ -116,7 +120,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         if (isByFeel) lab.Stop();
         ForgetPlan();
         ForgetLead();
-        (_toldTrust, _explained, _ignored) = (false, ("", null, double.NegativeInfinity), 0);
+        (_wasOut, _toldTrust, _explained, _ignored) = (false, false, ("", null, double.NegativeInfinity), 0);
         _askedAbout.Clear();
         Close();
     }
@@ -124,14 +128,22 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public override void Look(RaceState race)
     {
         var drives = race.Frame.Player.Driving;
+        var rolls = drives && race.Frame.Player.Speed > Rolls;
+        // He was asked in the car and has driven off. He may still say it.
+        if (rolls && !_wasOut && _asks == Asks.Time)
+        {
+            Close();
+            _unanswered = Asks.Time;
+        }
+        _wasOut |= rolls || (race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted > 0);
         if (drives && !double.IsNaN(_outSince))
         {
             (_outSince, _wentOutAt) = (double.NaN, race.Now);
             // Every time he goes out with the wrong setup he has to hear it.
             _told &= ~Told.Wrong;
-            // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
+            // He goes out without an answer. The plan is not forgotten, but he is not asked again before he is back. How much time he has he can say in the car too, as long as it stands.
             if (_word is { } open) _askedAbout.Remove(open.Word);
-            Close();
+            if (_asks != Asks.Time || _wasOut) Close();
         }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
@@ -159,7 +171,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Fate == Fate.CutOff) _next.Clear();
-        if (remark.Fate != Fate.HeldBack) _saidLast = race.Now;
         if (remark.Call == "lead.ask" && race.Frame.Player.Driving) HasAsked(race, remark);
     }
 

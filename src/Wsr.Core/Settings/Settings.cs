@@ -12,7 +12,8 @@ namespace Wsr.Core.Settings;
 /// </summary>
 public sealed class AppSettings
 {
-    public int Format = 1;
+    /// <summary>2: every overlay has its whole size itself, see <see cref="TakeEarlierSizes"/>.</summary>
+    public int Format = 2;
     public GeneralSettings General = new();
     public LookSettings Look = new();
     public LimitSettings Limits = new();
@@ -56,7 +57,7 @@ public sealed class AppSettings
     public OverlaySettings Overlay(OverlaySpec spec, LayoutSettings? layout = null, Sim game = Sim.None)
     {
         var own = layout?.Overlays.GetValueOrDefault(spec.Id);
-        var shared = own ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault };
+        var shared = own ?? Overlays.GetValueOrDefault(spec.Id) ?? new OverlaySettings { On = spec.OnByDefault && !General.FirstRunDone, ShowInGarage = spec.InGarageByDefault, TextSize = spec.HundredPercent };
         var places = own is null ? Places : layout!.Places;
         if (SamePlaces || places.GetValueOrDefault(game == Sim.None ? FirstGame : game)?.GetValueOrDefault(spec.Id) is not { } place) return shared;
         var there = shared.Copy();
@@ -124,20 +125,65 @@ public sealed class AppSettings
         Dictionary<string, OverlayPlace> PlacesIn(Sim one) => layout.Places.GetValueOrDefault(one) ?? (layout.Places[one] = []);
     }
 
-    /// <summary>The start size again, in all games.</summary>
-    public void ForgetSize(OverlaySpec spec, LayoutSettings? layout = null)
+    /// <summary>As wide and high as it starts, in all games.</summary>
+    public void ForgetShape(OverlaySpec spec, LayoutSettings? layout = null)
     {
-        var shared = layout is null ? EditOverlay(spec) : layout.Overlays[spec.Id];
-        (shared.Width, shared.Height) = (0, 0);
-        foreach (var places in (layout?.Places ?? Places).Values)
-            if (places.TryGetValue(spec.Id, out var place)) (place.Width, place.Height) = (0, 0);
+        (layout is null ? EditOverlay(spec) : layout.Overlays[spec.Id]).ForgetShape();
+        foreach (var places in (layout?.Places ?? Places).Values) places.GetValueOrDefault(spec.Id)?.ForgetShape();
     }
 
-    /// <summary>On or off in all games at once.</summary>
+    /// <summary>The size of every overlay, by its id, in every game and every layout.</summary>
+    private IEnumerable<(string Id, OverlaySize Size)> Sizes() =>
+        Layouts.Select(static layout => layout.Overlays).Append(Overlays).SelectMany(static overlays => overlays.Select(static overlay => (overlay.Key, (OverlaySize)overlay.Value)))
+            .Concat(Layouts.SelectMany(static layout => layout.Places.Values).Concat(Places.Values).SelectMany(static places => places.Select(static place => (place.Key, (OverlaySize)place.Value))));
+
+    /// <summary>All overlays, each one as much as the others.</summary>
+    public void MakeLarger(float times)
+    {
+        foreach (var (_, size) in Sizes()) size.TextSize *= times;
+    }
+
+    /// <summary>The start size again, everywhere.</summary>
+    public void StartAgain(IEnumerable<OverlaySpec> overlays)
+    {
+        foreach (var spec in overlays)
+            foreach (var (id, size) in Sizes())
+                if (id == spec.Id) size.StartAgain(spec);
+    }
+
+    /// <summary>
+    /// The size of all overlays together, as earlier versions had it, goes into that of every single one, and the width that the panel Now had among its options into the one that every overlay has: one
+    /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size.
+    /// </summary>
+    internal void TakeEarlierSizes()
+    {
+        const string now = "now", width = "width";
+        // The phone is a screen of his own and has his look, viewers have another one.
+        foreach (var (look, sizes) in new (LookSettings, IEnumerable<OverlaySize>)[] { (Look, Sizes().Select(static one => one.Size).Concat(Stream.Phone.Overlays.Values)), (Stream.Page.Look, Stream.Page.Overlays.Values) })
+        {
+            foreach (var size in sizes)
+            {
+                if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
+                // One that he has pulled with a version in between keeps its width.
+                if (Format < 2 && size.Wide == 1) size.Wide = 0;
+            }
+            look.TextSize = 1;
+        }
+        Format = 2;
+        foreach (var (overlays, places) in Layouts.Select(static layout => (layout.Overlays, layout.Places)).Append((Overlays, Places)))
+        {
+            if (overlays.GetValueOrDefault(now) is not { } panel || !panel.Options.Remove(width, out var text) || !float.TryParse(text, out var percent)) continue;
+            foreach (var size in places.Values.Select(static place => (OverlaySize?)place.GetValueOrDefault(now)).Append(panel))
+                if (size is not null) size.Wide = Math.Clamp(percent, 70, 200) / 100;
+        }
+    }
+
+    /// <summary>On or off everywhere at once: in all games, and in every layout that has its own version of it.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {
         EditOverlay(spec).On = on;
-        foreach (var places in Places.Values)
+        foreach (var own in Layouts.Select(layout => layout.Overlays.GetValueOrDefault(spec.Id)).OfType<OverlaySettings>()) own.On = on;
+        foreach (var places in Places.Values.Concat(Layouts.SelectMany(layout => layout.Places.Values)))
             if (places.TryGetValue(spec.Id, out var place)) place.On = on;
     }
 
@@ -157,7 +203,7 @@ public sealed class LookSettings
 {
     /// <summary>Empty = the built-in font.</summary>
     public string Font = "";
-    /// <summary>1 = an ordinary value is 16 arc minutes tall for the eyes. The pixels follow for every monitor from its real size and <see cref="EyeDistance"/>.</summary>
+    /// <summary>Earlier versions had one more size for all overlays together. See <see cref="AppSettings.TakeEarlierSizes"/>: it is 1.</summary>
     public float TextSize = 1;
     /// <summary>Monitor diagonal in inches where Windows reports nonsense (TV, projector), 0 = ask Windows.</summary>
     public float ScreenInches;
@@ -187,8 +233,10 @@ public sealed class LimitSettings
     /// <summary>Share of the whole processor in percent. Above it, overlays update less often.</summary>
     public float MaxCpuPercent = 5;
     public int MaxMemoryMb = 4096;
-    /// <summary>Write into the log what the app and every overlay cost, see <see cref="Doctor.CostDiary"/>.</summary>
+    /// <summary>Keep everything that helps to find a fault, see <see cref="Doctor.DebugBook"/>, and write into the log what the app and every overlay cost.</summary>
     public bool Debug;
+    /// <summary>For what it keeps.</summary>
+    public int DebugMaxMb = 5000;
 }
 
 /// <summary>The point of the monitor an overlay hangs on; it grows away from it.</summary>
@@ -206,7 +254,41 @@ public sealed class ColumnSettings
 
 public readonly record struct ResolvedColumn(ColumnSpec Spec, bool On, string Header, float Digits);
 
-public sealed class OverlaySettings
+/// <summary>How large an overlay is, in one game or in all of them.</summary>
+public abstract class OverlaySize
+{
+    /// <summary>
+    /// How large everything in it is drawn: 1 = an ordinary value is 16 arc minutes tall for his eyes. The pixels follow for every monitor from its real size and <see cref="LookSettings.EyeDistance"/>.
+    /// Where an overlay starts, and what the pages call 100 %, is <see cref="OverlaySpec.HundredPercent"/>.
+    /// </summary>
+    public float TextSize = 1;
+    /// <summary>
+    /// He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room. Wide is 0 in settings from an earlier version: as wide as that one drew
+    /// it, see <see cref="ColumnSpec.Before"/>.
+    /// </summary>
+    public float Wide = 1, High = 1;
+    /// <summary>In pixels, in place of the start size, only for overlays with a free size: from Overlay Manager and from earlier versions. 0 = as it starts. It goes when he changes the size.</summary>
+    public int Width, Height;
+
+    /// <summary>As wide and high as it starts.</summary>
+    public void ForgetShape() => (Wide, High, Width, Height) = (1, 1, 0, 0);
+
+    public void StartAgain(OverlaySpec spec)
+    {
+        ForgetShape();
+        TextSize = spec.HundredPercent;
+    }
+
+    /// <summary>Nothing of this can be seen on the pages: 100 %, and as wide and high as it is by itself.</summary>
+    public bool IsStart(OverlaySpec spec) => (PercentOf(spec), Wide, High, Width, Height) == (100, 1, 1, 0, 0);
+
+    /// <summary>What the pages show.</summary>
+    public int PercentOf(OverlaySpec spec) => (int)MathF.Round(TextSize / spec.HundredPercent * 100);
+
+    protected void Take(OverlaySize from) => (TextSize, Wide, High, Width, Height) = (from.TextSize, from.Wide, from.High, from.Width, from.Height);
+}
+
+public sealed class OverlaySettings : OverlaySize
 {
     public bool On;
     /// <summary>Set once the user or the first-run layout has placed it.</summary>
@@ -216,12 +298,8 @@ public sealed class OverlaySettings
     public Anchor Anchor;
     /// <summary>Distance in pixels from the anchor towards the middle; for Top and Bottom X counts to the right.</summary>
     public int X, Y;
-    /// <summary>In pixels, only for overlays with a free size. 0 = the start size, which follows the text size.</summary>
-    public int Width, Height;
     /// <summary>Most repaints per second, 0 = as designed. Can only slow an overlay down.</summary>
     public int Rate;
-    /// <summary>Compared with the other overlays: 1.2 = a fifth larger.</summary>
-    public float TextSize = 1;
     /// <summary>Null = as the overlay was designed.</summary>
     public bool? SeeThrough;
     /// <summary>Also show it whenever the driver is not driving: garage, out of the car, replay.</summary>
@@ -232,6 +310,8 @@ public sealed class OverlaySettings
     public Dictionary<string, string> Options = [];
 
     public OverlaySettings Copy() => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(this, SettingsJson.Default.OverlaySettings), SettingsJson.Default.OverlaySettings)!;
+
+    public void SetSize(OverlaySize from) => Take(from);
 
     public IReadOnlyList<ResolvedColumn> ColumnsInOrder(OverlaySpec spec)
     {
@@ -250,19 +330,25 @@ public sealed class OverlaySettings
 }
 
 /// <summary>Where an overlay is in one game, how large, and whether it is on. Drivers have other windows in every game; everything else about an overlay is the same in all.</summary>
-public sealed class OverlayPlace
+public sealed class OverlayPlace : OverlaySize
 {
     public bool On;
     public string Monitor = "";
     public Anchor Anchor;
-    public int X, Y, Width, Height;
-    /// <summary>See <see cref="OverlaySettings.TextSize"/>.</summary>
-    public float TextSize = 1;
+    public int X, Y;
 
-    public static OverlayPlace Of(OverlaySettings from) => new() { On = from.On, Monitor = from.Monitor, Anchor = from.Anchor, X = from.X, Y = from.Y, Width = from.Width, Height = from.Height, TextSize = from.TextSize };
+    public static OverlayPlace Of(OverlaySettings from)
+    {
+        var place = new OverlayPlace { On = from.On, Monitor = from.Monitor, Anchor = from.Anchor, X = from.X, Y = from.Y };
+        place.Take(from);
+        return place;
+    }
 
-    public void PutInto(OverlaySettings settings) =>
-        (settings.On, settings.Placed, settings.Monitor, settings.Anchor, settings.X, settings.Y, settings.Width, settings.Height, settings.TextSize) = (On, true, Monitor, Anchor, X, Y, Width, Height, TextSize);
+    public void PutInto(OverlaySettings settings)
+    {
+        (settings.On, settings.Placed, settings.Monitor, settings.Anchor, settings.X, settings.Y) = (On, true, Monitor, Anchor, X, Y);
+        settings.SetSize(this);
+    }
 }
 
 /// <summary>Reads and writes the settings file. Comments and trailing commas are accepted, because people edit it by hand.</summary>
