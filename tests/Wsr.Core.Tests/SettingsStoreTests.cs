@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Settings;
 using Wsr.Tests;
 
@@ -19,6 +20,53 @@ public sealed class SettingsStoreTests : WithFolder
         store.Commit();
         store.Flush(last: true);
         Assert.Equal(0.5f, new SettingsStore(_folder).Current.Engineer.Volume);
+    }
+
+    /// <summary>His workshop has made a program with a new choice in it, he has taken it, and then the change goes again, or the program does not start any more. The old one must not throw away everything for it.</summary>
+    [Fact]
+    public void What_a_newer_program_has_written_costs_only_that_one_setting()
+    {
+        System.IO.File.WriteAllText(File, """
+            {
+              "general": { "firstRunDone": true }, "look": { "textSize": 1.3, "glow": "strong" },
+              "engineer": { "talkLevel": "Chatty", "volume": 0.5 }, "race": { "fuelLaps": 7.5, "tellMe": [ { "kind": "AheadEvery", "value": 2 }, { "kind": "Smell", "value": 3 } ] },
+              "overlays": { "relative": { "on": true, "x": 40, "anchor": "Middle" }, "heart rate.new": { "on": "maybe", "y": 5 } },
+              "places": { "IRacing": { "relative": { "on": true } }, "RaceRoom": { "relative": { "on": true } } },
+              "layouts": [ { "name": "Night", "when": { "sessions": [ "Race", "Hotlap" ] } } ],
+            }
+            """);
+        System.IO.File.Copy(File, File + ".bak");
+        var store = new SettingsStore(_folder);
+        var now = store.Current;
+        Assert.Equal(("", true, 1.3f, 0.5f), (store.Problem, now.General.FirstRunDone, now.Look.TextSize, now.Engineer.Volume));
+        Assert.Equal((TalkLevel.Normal, 5, 2, 2f), (now.Engineer.TalkLevel, now.Race.FuelLaps, now.Race.TellMe.Count, now.Race.TellMe[0].Value));
+        Assert.Equal((true, 40, Anchor.TopLeft, 5), (now.Overlays["relative"].On, now.Overlays["relative"].X, now.Overlays["relative"].Anchor, now.Overlays["heart rate.new"].Y));
+        Assert.Equal([Sim.IRacing], now.Places.Keys);
+        Assert.Equal([SessionKind.Race], now.Layouts.Single().When.Sessions);
+        Assert.Empty(Directory.GetFiles(_folder, "*unreadable*"));
+    }
+
+    /// <summary>A program that his workshop has made reads his settings once before it takes the place of the other one.</summary>
+    [Fact]
+    public void A_program_that_would_lose_one_of_his_settings_is_noticed()
+    {
+        var store = new SettingsStore(_folder);
+        (store.Master.Look.TextSize, store.Master.Race.RedlineByCar["porsche992rgt3"]) = (1.3f, 9100);
+        store.Master.Overlays["relative"] = new OverlaySettings { On = true, X = 40 };
+        store.Commit();
+        store.Flush();
+        var his = System.IO.File.ReadAllText(File);
+        Assert.Empty(SettingsCheck.Lost(System.Text.Encoding.UTF8.GetBytes(his)));
+        // As if this program had another name for one, another kind for the next, and did not know a third any more.
+        foreach (var (was, now, lost) in new[]
+        {
+            ("\"textSize\": 1.3", "\"sizeOfTexts\": 1.3", "look.sizeOfTexts"), ("\"textSize\": 1.3", "\"textSize\": \"large\"", "look.textSize"), ("9100", "9100.5", "race.redlineByCar"),
+            ("\"x\": 40", "\"x\": 40, \"tilt\": 3", "overlays.relative"), ("\"race\":", "\"old\": 1, \"race\":", "old"),
+        })
+        {
+            Assert.Contains(was, his, StringComparison.Ordinal);
+            Assert.Equal([lost], SettingsCheck.Lost(System.Text.Encoding.UTF8.GetBytes(his.Replace(was, now, StringComparison.Ordinal))));
+        }
     }
 
     [Fact]
