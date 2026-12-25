@@ -72,9 +72,9 @@ public sealed class AudioMicrophoneTests
     }
 
     [Theory]
-    [InlineData(SoundException.Denied, "Let desktop apps access your microphone")]
-    [InlineData(SoundException.InUse, "Another program keeps the microphone")]
-    [InlineData(SoundException.NoService, "Restart the PC")]
+    [InlineData(SoundFault.Denied, "Let desktop apps access your microphone")]
+    [InlineData(SoundFault.InUse, "Another program keeps the microphone")]
+    [InlineData(SoundFault.NoService, "Restart the PC")]
     [InlineData(0x1234, "00001234")]
     public async Task What_is_wrong_with_the_microphone_is_said_in_plain_words(int code, string words)
     {

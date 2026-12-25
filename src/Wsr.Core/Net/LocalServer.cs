@@ -7,8 +7,7 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Net;
 
 /// <param name="Path">Decoded, without the query: "/garage".</param>
-/// <param name="From">Who asks. Loopback = this PC.</param>
-public sealed record LocalRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query, IReadOnlyDictionary<string, string> Headers, IPAddress From);
+public sealed record LocalRequest(string Method, string Path, IReadOnlyDictionary<string, string> Query, IReadOnlyDictionary<string, string> Headers);
 
 /// <summary>What the server sends back: a whole body, or a stream that <see cref="Live"/> writes until the reader leaves. Status 101 hands the connection over to <see cref="Live"/> as a WebSocket.</summary>
 public sealed record LocalAnswer(int Status, string ContentType, ReadOnlyMemory<byte> Body)
@@ -76,7 +75,7 @@ public sealed class LocalServer : IDisposable
                 var stream = client.GetStream();
                 // Not ended with the server: the last page of a sign-in is still on its way when the sign-in is over.
                 using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                if (await ReadAsync(stream, ((IPEndPoint)client.Client.RemoteEndPoint!).Address, patience.Token).ConfigureAwait(false) is not { } request) return;
+                if (await ReadAsync(stream, patience.Token).ConfigureAwait(false) is not { } request) return;
                 var answer = request.Method == "GET" ? _answer(request) : LocalAnswer.Text("Only GET", "text/plain", 405);
                 await stream.WriteAsync(Head(answer), patience.Token).ConfigureAwait(false);
                 if (answer.Live is { } live) await live(stream, _stop.Token).ConfigureAwait(false);
@@ -107,7 +106,7 @@ public sealed class LocalServer : IDisposable
         return Encoding.ASCII.GetBytes(head.Append("\r\n").ToString());
     }
 
-    private static async Task<LocalRequest?> ReadAsync(NetworkStream stream, IPAddress from, CancellationToken stop)
+    private static async Task<LocalRequest?> ReadAsync(NetworkStream stream, CancellationToken stop)
     {
         var buffer = new byte[MostHeaderBytes];
         var length = 0;
@@ -133,7 +132,7 @@ public sealed class LocalServer : IDisposable
                 var equals = pair.IndexOf('=', StringComparison.Ordinal);
                 query[Decode(equals < 0 ? pair : pair[..equals])] = equals < 0 ? "" : Decode(pair[(equals + 1)..]);
             }
-        return new LocalRequest(first[0], Decode(question < 0 ? first[1] : first[1][..question]), query, headers, from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from);
+        return new LocalRequest(first[0], Decode(question < 0 ? first[1] : first[1][..question]), query, headers);
     }
 
     private static string Decode(string text) => Uri.UnescapeDataString(text.Replace('+', ' '));
