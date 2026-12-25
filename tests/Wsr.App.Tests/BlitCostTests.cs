@@ -40,7 +40,7 @@ public sealed class BlitCostTests
                         lines.Add($"{width} x {height} {glass} through {through} {name}: {(Usage.Worked - worked).TotalMicroseconds / rounds:F1} us of the processor");
                     }
                 }
-        Directory.CreateDirectory("../../../../../out");
-        File.WriteAllLines("../../../../../out/blit.txt", lines);
+        var folder = Path.Combine(Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")!, "out"); Directory.CreateDirectory(folder);
+        File.WriteAllLines(Path.Combine(folder, "blit.txt"), lines);
     }
 }
