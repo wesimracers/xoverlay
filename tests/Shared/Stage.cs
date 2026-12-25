@@ -32,7 +32,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch()];
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];
@@ -96,25 +96,6 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
         if (value is null) Secrets.Remove(name);
         else Secrets[name] = value;
         if (DiskFault is { } fault) throw fault;
-    }
-}
-
-/// <summary>The free ears of a PC, in whatever state a test wants to see.</summary>
-internal sealed class StandInEars : IEarsDesk
-{
-    public EarsState State { get; set; } = new(EarsStep.Missing);
-    public long Lacks { get; set; }
-    public List<string> Asked { get; } = [];
-    public bool IsListening { get; private set; }
-    public string Heard { get; set; } = "";
-
-    public void Get() => Asked.Add("get");
-    public void Remove() => Asked.Add("remove");
-
-    public void Listen(bool on)
-    {
-        IsListening = on;
-        Asked.Add(on ? "listen" : "let go");
     }
 }
 

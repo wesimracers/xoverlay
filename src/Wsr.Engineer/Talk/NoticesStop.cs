@@ -92,10 +92,13 @@ internal sealed class StopNotice() : Notice("stops")
     /// <param name="empty">Another lap is impossible: he hears that, and he hears it as often as it takes.</param>
     private void CallIn(RaceState race, int lap, float seconds, bool empty)
     {
+        // What he had to say about the plan is old now.
+        if (Waits is { Urgency: > 0 } or { Call: "box.next" }) Drop();
         if (!(seconds < CalledFrom) || (_laps >= MostLaps && !empty)) return;
         if (_told != lap)
         {
-            if (seconds < TooLate) return;
+            // Other words for what he is saying just now would be the same thing twice.
+            if (seconds < TooLate || (!empty && Waits is { Fate: Fate.Speaks, Call: "box.now" or "box.clean-air" or "box.sooner" })) return;
             // Who has just heard "next lap" must not think that this is the same news.
             Want(race, empty ? "box.empty" : _expects > lap ? "box.sooner" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
         }
@@ -119,7 +122,8 @@ internal sealed class StopNotice() : Notice("stops")
         var isSure = race.Now - _planSince > (race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter ? StandsLaps * LapTime(race) : Stands) && _changes < ChangesPerStint;
         // Two words are enough for a plan they have agreed on before the race.
         if (letter != _letter && letter != '\0' && isSure) Want(race, "plan.letter", 120, new(-1, Event: new RaceEvent { Value = letter }), urgency: 2);
-        else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
+        // Behind the line it would be the lap after.
+        else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", float.MinNumber(60, SecondsTo(race, 0) - OverBefore));
         else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
         else if (isNew && isSure && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
