@@ -409,8 +409,6 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
-            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
-            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
@@ -436,7 +434,7 @@ internal sealed partial class Blocks
         if (!HasMe || !MayTellSetup) return;
         var name = control switch
         {
-            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", _ => null,
+            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", InCarControl.HybridMode => "hybrid", _ => null,
         };
         var usual = name is null ? Reading.Unknown : race.Cockpit.Usual(control, race.Tyres.Kind(race.Me));
         var set = name is null ? float.NaN : Frame.Player.Control(control);

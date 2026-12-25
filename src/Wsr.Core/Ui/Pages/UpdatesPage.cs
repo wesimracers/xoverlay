@@ -51,7 +51,8 @@ public interface IHelpDesk
     bool? StartsWithWindows { get; }
     void StartWithWindows(bool on);
 
-    CheckUp CheckUp { get; }
+    /// <summary>Null as long as nobody has looked, and in a race: then nothing is known.</summary>
+    CheckUp? CheckUp { get; }
     string Report { get; }
     /// <summary>The app closed by itself the last time and the user has not looked at it yet.</summary>
     bool Crashed { get; }
@@ -70,7 +71,7 @@ public sealed class UpdatesPage : Page
     public override int Icon => Shapes.Info;
     public override double RefreshEvery => 1;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Remove from this PC", "uninstall delete"), ("Open the data folder", "backup files settings"), ("Something went wrong?", "report problem bug crash error log support")];
+        [("Remove from this PC", "uninstall delete"), ("Open the data folder", "backup export files settings"), ("Something went wrong?", "report problem bug crash error log support contact")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -83,9 +84,14 @@ public sealed class UpdatesPage : Page
         DrawReport(ui, desk);
     }
 
-    private static void DrawCheckUp(Ui ui, CheckUp checkUp)
+    private static void DrawCheckUp(Ui ui, CheckUp? checkUp)
     {
         using var card = ui.Card("Ready to race?");
+        if (checkUp is null)
+        {
+            ui.Paragraph("Games, drive, power, monitors, controllers, sign-ins and other programs are looked at while you do not drive.", UiTheme.Soft);
+            return;
+        }
         if (checkUp.Ready && ui.Row("All is well", "Games, drive, power, monitors, controllers, sign-ins and other programs were looked at.", 40, out var mark))
             ui.List.Shape(IconIn(ui, mark with { X = mark.Right - ui.Px(28) }), Shapes.Check, UiTheme.Good);
         foreach (var finding in checkUp.Findings)

@@ -51,6 +51,9 @@ public interface IPastRaces
     string Recordings { get; }
 
     string Reports { get; }
+
+    /// <summary>That folder comes with the first of them.</summary>
+    bool HasReports { get; }
 }
 
 /// <summary>Past sessions and who was there, the driver's marks on other people, and everything that can be erased.</summary>
@@ -95,6 +98,8 @@ public sealed class RacesPage : Page
         ui.Segments("Your sessions", ref _races, [(true, "Races"), (false, "All")]);
         List<SessionRecord> shown = [.. memory.Sessions.Where(session => !_races || session.Kind == SessionKind.Race)];
         if (memory.Running is { } running) shown.Insert(0, running);
+        // What was erased is still in the list for a moment, until the disk has done it.
+        if (_chosen != Now && !memory.Sessions.Any(session => session.Id == _chosen)) _chosen = "";
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
         // In the smallest window there is just enough room for "Circuit de Spa-Francorchamps" and "out on lap 112". Only a long car ends with dots there.
@@ -162,8 +167,14 @@ public sealed class RacesPage : Page
         }
         if (!AskFirst(ui, below, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
+        TellErased(ui);
+    }
+
+    private void TellErased(Ui ui)
+    {
         _chosen = "";
         ui.Toast("Erased");
+        ui.WakeIn(0.2);
     }
 
     private void TellAboutCopy(Ui ui, IPastRaces memory)
@@ -280,7 +291,7 @@ public sealed class RacesPage : Page
             var line = ui.Take(ui.Px(40));
             var width = ui.ButtonWidth("Open the recordings", Shapes.Folder);
             if (ui.ButtonAt(new Box(line.X, line.Y + ui.Px(3), width, ui.Px(34)), "Open the recordings", icon: Shapes.Folder, enabled: memory.Recorded > 0)) ui.Host.OpenLink(memory.Recordings);
-            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder)) ui.Host.OpenLink(memory.Reports);
+            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder, enabled: memory.HasReports)) ui.Host.OpenLink(memory.Reports);
             ui.Space(6);
             ui.Paragraph("Recordings hold the names of everybody who drove: keep them to yourself. Problem reports hold none and can be sent to others.", UiTheme.Soft, ui.Small);
             ui.Space(6);
@@ -290,8 +301,7 @@ public sealed class RacesPage : Page
         if (memory.Sessions.Count > 0 && AskRow(ui, "Erase all sessions", "Every entry above with its recording and its numbers. Marked drivers stay marked."))
         {
             memory.EraseAll();
-            _chosen = "";
-            ui.Toast("Erased");
+            TellErased(ui);
         }
         if (ui.Filter.Length == 0 && memory.Sessions.Count > 0)
         {
@@ -308,11 +318,10 @@ public sealed class RacesPage : Page
         var names = NamesOf(memory.Sessions);
         if (ui.Filter.Length == 0)
         {
-            // Old telemetry also tells about tracks and cars that no session here has a name for.
-            var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
-            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Format.Count(tracks, "track")}", (0, _) => $" about {Format.Count(cars, "car")}", _ => $" about {Format.Count(tracks, "track")} and {Format.Count(cars, "car")}" };
-            ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {Format.Count(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+            // Old telemetry also tells about tracks that no session here has a name for. Cars are not counted: some things are kept for a whole class.
+            var learned = places.Where(place => place.Track != KnowledgeStore.AnyTrack).ToList();
+            ui.Paragraph(learned.Count == 0 ? "The app does not know any track yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
+                : $"The app has learned {Format.Count(learned.Sum(place => place.Files), "thing")} about {Format.Count(learned.DistinctBy(place => place.Track).Count(), "track")}. It learns pace, fuel use, tyre wear, corners and your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;

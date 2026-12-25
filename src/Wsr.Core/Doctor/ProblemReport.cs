@@ -24,8 +24,6 @@ public sealed record ProblemReport
     public TimeSpan Running { get; init; }
     public float CpuPercent { get; init; }
     public float MemoryMb { get; init; }
-    /// <summary>The part of it that the free ears of the engineer have.</summary>
-    public float EarsMb { get; init; }
     /// <summary>Ids of those that are on.</summary>
     public IReadOnlyList<string> Overlays { get; init; } = [];
     /// <summary>Only their names and health are told: their sentences may name a device or a channel.</summary>
@@ -44,7 +42,7 @@ public sealed record ProblemReport
         text.AppendLine($"Windows {Windows.ToString(3)}, {Cores} processor cores{(MemoryGb > 0 ? $", {MemoryGb:F0} GB memory" : "")}");
         text.AppendLine($"Monitors: {string.Join(", ", Screens.Select(screen => $"{screen.Area.Width} x {screen.Area.Height} at {screen.Scale * 100:F0}%"))}");
         text.AppendLine($"Game: {(Game.Length == 0 ? "none" : $"{Game} {Fault.Numbers(GameBuild)}")}");
-        text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}{(EarsMb > 0 ? $", {EarsMb:F0} MB of it for the free ears" : "")}");
+        text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}");
         text.AppendLine($"Overlays: {(Overlays.Count == 0 ? "none" : string.Join(", ", Overlays))}");
         text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Health.ToString().ToLowerInvariant()})"))}");
         if (Costs.Length > 0) text.AppendLine(Costs.Replace(" | ", "\n- "));

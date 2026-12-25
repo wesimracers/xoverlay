@@ -228,21 +228,15 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(("stay_out", null, 1f), (sheet.Text("stop.call"), sheet.Text("stop.why"), sheet.Value("stop.in_laps")));
     }
 
-    /// <summary>The strip of the next laps shows a low sun where it stands in a braking zone. The sentence has to name such a place, not a bend that he takes flat out.</summary>
+    /// <summary>The strategist finds the braking zone into which a low sun will shine. Voice and strip name the same corner, also laps before the sun is low.</summary>
     [Fact]
-    public void The_low_sun_is_told_at_a_corner_he_brakes_for()
+    public void The_low_sun_is_told_at_the_corner_that_stands_on_the_strip()
     {
-        var before = Race.Frame.Weather;
-        _undo.Add(() => Race.Frame.Weather = before);
-        var told = 0;
-        foreach (var corner in Race.Track.Corners)
-        {
-            Race.Frame.Weather = before with { SunHeight = 0.1f, SunFrom = Race.Track.DirectionAt(corner.BrakingStart) };
-            if (Play.For("sun.low").Find("sun.where") is not { } where) continue;
-            told++;
-            Assert.True(Race.Track.CornerAt(where.Where.Fraction)?.Slows, where.Text);
-        }
-        Assert.True(told > 0);
+        var corner = Race.Track.Corners.Last(corner => corner.Slows);
+        Plant(Race.Strategy, "Next", new NextMark[] { new(NextKind.StopWindow, Lap, Lap + 2, -1), new(NextKind.LowSun, Lap + 2, Lap + 9, -1, corner.Apex) });
+        Assert.True(Play.For("sun.low").Find("sun.where") is { Where: var where } && where == Race.Track.PlaceAt(corner.Apex));
+        Plant(Race.Strategy, "Next", Array.Empty<NextMark>());
+        Assert.False(Play.For("sun.low").Has("sun.where"));
     }
 
     /// <summary>"Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
@@ -421,7 +415,6 @@ public sealed class FactsPlansTests : IDisposable
             (new Order(OrderWhen.EveryLaps, 1, "gap-behind", Side.Behind, 5), "Copy. Every lap, for five laps."), (new Order(OrderWhen.EveryLaps, 3, "fuel"), "Copy. Every three laps."),
             (new Order(OrderWhen.OnLap, 20), "Copy. I'll remind you on lap twenty."), (new Order(OrderWhen.InLaps, 3), "Copy. I'll remind you in three laps."), (new Order(OrderWhen.InMinutes, 10), "Copy. I'll remind you in ten minutes."),
             (new Order(OrderWhen.FuelUnder, 2, "fuel"), "Copy. I'll tell you when there's fuel for two laps."), (new Order(OrderWhen.AtTurn, 5), "Copy. I'll remind you in turn five."), (new Order(OrderWhen.RainStarts), "Copy. I'll tell you."),
-            (new Order(OrderWhen.LapsLeft, 10, "laps"), "Copy. I'll tell you with ten laps to go."), (new Order(OrderWhen.MinutesLeft, 30, "laps"), "Copy. I'll tell you with thirty minutes to go."),
         ];
         foreach (var (order, spoken) in orders) Assert.Equal(spoken, Say("order.set", new CallSubject(-1, Order: order)));
         Assert.Equal("Lap twenty. You asked me to remind you.", Say("order.due", new CallSubject(-1, Order: new Order(OrderWhen.OnLap, 20))));

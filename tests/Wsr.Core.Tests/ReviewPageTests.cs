@@ -38,6 +38,16 @@ public sealed class ReviewPageTests : WithFolder
     }
 
     [Fact]
+    public void Traffic_that_cost_nobody_anything_is_not_worth_a_line()
+    {
+        var race = ReviewStage.Race();
+        var bill = race.Bills[0];
+        var stage = After(race with { Bills = [bill with { Lines = [.. bill.Lines.Select(line => line.Part == BillPart.Traffic ? line with { Mine = 0.3f, Theirs = 0 } : line)] }] });
+        Assert.True(stage.Shows("At the line after 112 laps"));
+        Assert.False(stage.Shows("In all this"));
+    }
+
+    [Fact]
     public void Another_car_can_be_chosen_and_the_next_race_begins_with_the_winner_again()
     {
         var stage = After(ReviewStage.Race());
@@ -292,8 +302,10 @@ public sealed class ReviewPageTests : WithFolder
     {
         var stage = Before(ReviewStage.Grid());
         foreach (var words in (string[])["81 L and new tyres", "the quickest", "11 s slower", "asks for 0.12 L less a lap", "better when it rains within 25 min", "60 L and wet tyres"]) Assert.True(stage.Shows(words), words);
+        // Never less than it takes, and the same as on the overlays: 81 L are 21.398 gallons.
         stage.App.Settings.Look.MetricUnits = false;
-        Assert.True(stage.Send(default).Shows("gal"));
+        Assert.True(stage.Send(default).Shows("21.4 gal and new tyres"));
+        Assert.True(Before(ReviewStage.Grid() with { Plans = [('A', new StopOption { Stops = [new(38, 62.2f, float.NaN, 'D')] })] }).Shows("63 L and new tyres"));
     }
 
     [Fact]
