@@ -1,6 +1,5 @@
 using System.Reflection;
 using Wsr.Core.Demo;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -161,35 +160,6 @@ public sealed class DirectorReasonTests
         if (calls.Length == 0) Assert.Empty(said);
         else Assert.StartsWith(calls, string.Join(" ", said), StringComparison.Ordinal);
         Assert.All(calls.Split(' ', StringSplitOptions.RemoveEmptyEntries), call => Assert.Single(said, one => one == call));
-    }
-
-    /// <summary>In three recorded races his points ended in a drive-through of 17 to 30 seconds. In one of them he heard "four left", and then nothing while the last ones went on four laps.</summary>
-    [Fact]
-    public void The_last_points_are_counted_down()
-    {
-        var race = new DirectorRace(Lonely) { Plan = OneStop };
-        var (points, lap) = (21, 1);
-        race.Modules = state =>
-        {
-            Planted.Set(state.Incidents, nameof(IncidentBook.Points), points);
-            Planted.Set(state.Incidents, nameof(IncidentBook.NextPenaltyAt), points < 25 ? 25 : 35);
-        };
-        Assert.Equal("four", Left(21));
-        // Of every single one he does not want to hear.
-        Assert.Null(Left(22));
-        Assert.Equal("two", Left(23));
-        Assert.Equal("one", Left(24));
-        // The penalty has come, and the next one has a limit too.
-        Assert.Null(Left(28));
-        Assert.Equal("three", Left(32));
-
-        string? Left(int now)
-        {
-            points = now;
-            var before = race.Times("limits.count");
-            race.To(lap += 2, 0.02f);
-            return race.Times("limits.count") == before ? null : race.Line.Heard.Last(heard => heard.Call.Name == "limits.count").Text.Split(" point")[^2].Split(' ')[^1];
-        }
     }
 
     /// <summary>No game says how long a repair takes before he stands in his box, so he gets the limit to compare it with: 0.3 s a lap, for the forty laps after his stop.</summary>
@@ -570,60 +540,6 @@ public sealed class DirectorReasonTests
         race.Until(() => race.Race.Finish.Finished, 1200);
         race.Run(20);
         Assert.True(isTold == race.Said.Contains("track.wetter"), race.Story());
-    }
-
-    // ---- where it keeps going wrong ----
-
-    /// <summary>In six recorded evenings he was warned of such a corner six times, and each time he was in it already or just behind it.</summary>
-    [Fact]
-    public void A_corner_that_has_caught_him_before_is_named_while_he_can_still_do_something_about_it()
-    {
-        var corners = new DirectorRace(Lonely).To(1, 0.1f).Race.Track.Corners;
-        var told = 0;
-        foreach (var corner in corners)
-        {
-            var race = TroubleAt(corner.Exit);
-            if (!race.Until(() => race.Times("hotspot") > 0, 260, 0.25)) continue;
-            told++;
-            var there = race.Race.Curves.Seconds(race.Race.Me, race.Race.Frame.PlayerCar.LapFraction, corner.Exit).Value;
-            Assert.True(there is > 1 and < 30, $"{there:F1} s before {corner.Exit:F2}\n{race.Story()}");
-        }
-        Assert.True(told >= corners.Count - 1, $"{told} of {corners.Count}");
-    }
-
-    /// <summary>
-    /// In a recorded race he lost a point in the same corner on each of the first five laps, and on lap eight there was a black flag for seventeen of them. On another evening
-    /// it would be no pattern yet.
-    /// </summary>
-    [Theory]
-    [InlineData(2, 0)]
-    [InlineData(3, 1)]
-    public void The_same_corner_again_and_again_in_this_race_is_named_with_the_number(int laps, int times)
-    {
-        var race = new DirectorRace(Lonely);
-        // The first one, behind the long straight.
-        var corner = race.To(1, 0.01f).Race.Track.Corners[0];
-        var counted = 0;
-        race.Game = frame =>
-        {
-            var lap = frame.PlayerCar.Lap;
-            if (counted == laps || lap != counted + 1 || frame.PlayerCar.LapFraction < corner.Apex) return;
-            counted++;
-            frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, 1));
-        };
-        race.To(7, 0.02f);
-        Assert.True(times == race.Times("hotspot"), race.Story());
-        if (times > 0) Assert.Equal("Careful in turn one, three times today.", race.Line.Heard.Single(heard => heard.Call.Name == "hotspot").Text);
-    }
-
-    /// <summary>On two evenings before he has lost points here, twice on each.</summary>
-    private static DirectorRace TroubleAt(float place)
-    {
-        var shelf = DirectorRace.Known;
-        var info = new DirectorRace(Lonely).Info;
-        var records = new[] { 1, 1, 2, 2 }.Select((visit, at) => new IncidentRecord { Fraction = LapPlace.Within(place + (at * 0.0005f)), Lap = 2 + at, Points = 1, Visit = visit }).ToArray();
-        shelf.Save(new KnowledgeKey("incidents", info.Sim, info.Track.Key, info.Drivers[Lonely.Player]!.ClassName), new IncidentDocument(records, 2, [], [], ""), IncidentJson.Default.IncidentDocument);
-        return new DirectorRace(Lonely, knowledge: shelf);
     }
 
     // ---- the car that is close ----

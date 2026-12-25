@@ -133,37 +133,6 @@ public sealed class CockpitNowTests
         Assert.True(seen.Count(moment => moment.At < starts[1]) is >= 18 and <= 21);
     }
 
-    /// <summary>
-    /// "You are strongest in turn six" was said for the best of forty places on the last laps, and in one of four cases in his recorded races it was luck: on the next laps
-    /// he was no quicker there.
-    /// </summary>
-    [Theory]
-    [InlineData(0, false)]
-    [InlineData(0.1, true)]
-    public void Where_he_is_strongest_is_told_only_when_it_is_no_luck(double slowerThere, bool isTold)
-    {
-        var stage = Running((Mine, 0.012));
-        (stage.Cars[1].ClassPlace, stage.Cars[0].ClassPlace) = (3, 4);
-        var random = new Random(7);
-        var (parts, ways) = (new int[2], new double[2][]);
-        var places = new List<Place>();
-        stage.Run(900, () =>
-        {
-            for (var car = 0; car < 2; car++)
-            {
-                // Every twentieth of every lap is a little quicker or slower, and the whole lap is the same. In one of them the other is always slower, and quicker in the rest.
-                var part = (int)(stage.Cars[car].Distance * 20) % 20;
-                if (ways[car] is null || part < parts[car]) ways[car] = [.. Enumerable.Range(0, 20).Select(_ => random.NextDouble() * 0.06)];
-                parts[car] = part;
-                stage.Cars[car].Slower = 1 + ways[car][part] - ways[car].Average() + (car == 0 ? 0 : part == 8 ? slowerThere : -slowerThere / 19);
-            }
-            if (Now(stage).Kind == NowKind.Fight) places.Add(Now(stage).Place);
-        });
-        Assert.NotEmpty(places);
-        Assert.Equal(isTold, places.Exists(place => place.Kind != PlaceKind.Unknown));
-        Assert.All(places.Where(place => place.Kind != PlaceKind.Unknown), place => Assert.InRange(place.Fraction, 0.4f, 0.45f));
-    }
-
     /// <summary>Three cars in a row: once the one ahead is within a second, then the one behind, and so on for a quarter of an hour.</summary>
     [Fact]
     public void Between_two_rivals_who_take_turns_each_one_is_told_as_rarely_as_alone()

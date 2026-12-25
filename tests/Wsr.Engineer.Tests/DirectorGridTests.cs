@@ -1,6 +1,4 @@
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Tests;
 
@@ -36,19 +34,5 @@ public sealed class DirectorGridTests
         Assert.Equal(0, BeforeTheStart("Monza_R1.sto").Times("check.setup"));
         Assert.Equal(0, BeforeTheStart("Monza_Q1.sto", isFixed: true).Times("check.setup"));
         Assert.Equal(0, BeforeTheStart("Monza_Q1.sto", phase: SessionPhase.Formation).Times("check.setup"));
-    }
-
-    /// <summary>In five of eleven recorded races he had a contact in the first lap. That costs places, and it is no bad luck any more.</summary>
-    [Theory]
-    [InlineData("1011", "Leave room on the opening lap. It went wrong there in three of your last four races.")]
-    [InlineData("101", null)]
-    [InlineData("0000000111", null)]
-    public void To_whom_the_first_lap_often_goes_wrong_he_says_it_on_the_grid(string races, string? words)
-    {
-        var known = DirectorRace.Known;
-        known.Save(new KnowledgeKey("first-laps", new DirectorRace().Info.Sim), new FirstLapsDocument([.. races.Select(race => race == '1')], ""), IncidentJson.Default.FirstLapsDocument);
-        var race = new DirectorRace(knowledge: known) { Game = static frame => (frame.Phase, frame.Player.Speed) = (SessionPhase.WarmUp, 0) };
-        race.Run(60);
-        Assert.Equal(words, race.Line.Heard.SingleOrDefault(heard => heard.Call.Name == "check.first-lap").Text);
     }
 }

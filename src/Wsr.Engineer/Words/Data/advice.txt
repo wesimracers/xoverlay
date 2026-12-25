@@ -519,13 +519,6 @@ pt-PT any  Abastece. Só {fuel.left_l} no depósito. | Só {fuel.left_l} no dep�
 es-ES any  Echa combustible. Solo {fuel.left_l} en el depósito. | Solo {fuel.left_l} en el depósito. El primer stint pide {stint.needs_l}.
 es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.left_l} en el tanque. El primer stint pide {stint.needs_l}.
 
-# On the grid: how many of his last races, on any track, had a spin or a contact in the first lap.
-[check.first-lap] 3 habit.trouble habit.races
-en    any  Leave room on the opening lap. | Leave room on the opening lap. It went wrong there in {habit.trouble} of your last {habit.races} races.
-pt-BR any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Ali deu problema em {habit.trouble} das suas últimas {habit.races} corridas.
-pt-PT any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Aí correu mal em {habit.trouble} das tuas últimas {habit.races} corridas.
-es    any  Deja espacio en la vuelta inicial. | Deja espacio en la vuelta inicial. Ahí salió mal en {habit.trouble} de tus últimas {habit.races} carreras.
-
 [check.pit-rules] 3
 ? rules.pit=fuel_first
 en    any  In this series the stop is fuel first, then tyres.

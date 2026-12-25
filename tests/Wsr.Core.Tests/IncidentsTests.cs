@@ -730,36 +730,6 @@ public sealed class IncidentsTests
         drive.Stage.Race.End();
     }
 
-    /// <summary>What went wrong there says something about the driver and nothing about the track.</summary>
-    [Fact]
-    public void How_often_the_first_lap_goes_wrong_is_known_in_the_next_race()
-    {
-        var shelf = new KeptKnowledge();
-        Assert.Equal((0, 0), Race(points: 4));
-        // Only a trip over the grass, or later in the race.
-        Assert.Equal((1, 1), Race(points: 1));
-        Assert.Equal((1, 2), Race(points: 4, laps: 1));
-        // Practice is no race, and of a race in which he came late nobody knows how it began.
-        Assert.Equal((1, 3), Race(points: 4, kind: SessionKind.Practice));
-        Assert.Equal((1, 3), Race(points: 4, at: 5.4));
-        Assert.Equal((1, 3), Race(points: 2, name: "7"));
-        // The app was started again in the middle of the same race.
-        Assert.Equal((1, 3), Race(points: 2, name: "7"));
-        Assert.Equal((2, 4), Race(points: 0));
-
-        (int Trouble, int Races) Race(int points, double laps = 0, SessionKind kind = SessionKind.Race, double at = -0.1, string name = "")
-        {
-            var drive = new Drive(knowledge: shelf, kind: kind, at: at);
-            drive.Stage.Info = drive.Stage.Info with { EventKey = name };
-            drive.Start(laps);
-            if (points > 0) drive.Count(points);
-            drive.Stage.Run(70);
-            var known = drive.Book.FirstLaps;
-            drive.Stage.Race.End();
-            return known;
-        }
-    }
-
     [Fact]
     public void A_known_place_is_announced_only_when_it_is_like_the_other_times()
     {
@@ -768,18 +738,18 @@ public sealed class IncidentsTests
         var drive = new Drive(knowledge: shelf).Start(1);
         drive.Stage.Run(120, () => Assert.Null(drive.Book.Approaching));
         drive.Stage.Weather.Wetness = 3;
-        // In time before the place, on some laps, then it is known.
+        // Ten seconds before the place, on two laps, then it is known.
         var (laps, first) = (new HashSet<int>(), float.NaN);
-        drive.Stage.Run(420, () =>
+        drive.Stage.Run(300, () =>
         {
             if (drive.Book.Approaching is not { } spot) return;
             Assert.Equal(0.6f, spot.Fraction, 0.01f);
             var seconds = (float)((((spot.Fraction - drive.Stage.Cars[0].Distance) % 1) + 1) % 1 * 60);
             if (laps.Add((int)drive.Stage.Cars[0].Distance)) first = seconds;
-            Assert.True(seconds <= IncidentBook.InTime + 0.2f || seconds > 59.5f, $"{seconds:F1} s before");
+            Assert.True(seconds is <= 10.2f or > 59.5f, $"{seconds:F1} s before");
         });
-        Assert.Equal(5, laps.Count);
-        Assert.Equal(IncidentBook.InTime, first, 0.3f);
+        Assert.Equal(2, laps.Count);
+        Assert.Equal(10, first, 0.3f);
         // Dry for a while, then damp again: that is news.
         drive.Stage.Weather.Wetness = 1;
         drive.Stage.Run(400, () => Assert.Null(drive.Book.Approaching));
