@@ -60,7 +60,7 @@ public sealed class MapOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 30, HoldsWhenBusy = false, HundredPercent = 1.6f,
+        Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 30, HoldsWhenBusy = false, HundredPercent = 1.6f, Least = (0.8f, 0.8f),
         // At 100 % these are the usual sizes from above.
         FreeSize = (240, 170), OtherSize = ("shape", "strip", 438, 63),
         Options =

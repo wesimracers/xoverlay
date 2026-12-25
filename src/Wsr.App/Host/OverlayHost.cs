@@ -170,6 +170,7 @@ internal sealed class OverlayHost : IDisposable
         if (isFull) _fonts.Clear();
         foreach (var item in _items)
         {
+            if (isFull) item.Backdrop.Dispose();
             item.Fresh |= isFull;
             // What he had in his hand has arrived here.
             if (item.Window is not { Held: true }) item.InHand = null;
@@ -250,6 +251,9 @@ internal sealed class OverlayHost : IDisposable
         return false;
     }
 
+    /// <summary>For one step. Out of the car nobody notices a longer one, and everything has its new size at once.</summary>
+    private long Room => Context.Race.Frame.Player.Driving ? Budget : 8 * Budget;
+
     public void Step(double clock)
     {
         if (_pull is { IsNews: true } && clock >= _nextPull)
@@ -270,8 +274,7 @@ internal sealed class OverlayHost : IDisposable
         FollowSession(clock);
         // Between two readings of the game whatever glides goes on by our clock. The clock of a replay stands still with its picture.
         _shown.Late = _shown.Race.IsPast ? 0 : Math.Clamp(clock - _shown.Race.Now, 0, LongestWait);
-        // Out of the car nobody notices a longer step, and everything has its new size at once.
-        var (started, isFirst, begin, budget) = (Stopwatch.GetTimestamp(), true, _first, Context.Race.Frame.Player.Driving ? Budget : 8 * Budget);
+        var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
             var place = (begin + i) % _items.Count;
@@ -293,7 +296,7 @@ internal sealed class OverlayHost : IDisposable
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
-            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > budget)
+            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > Room)
             {
                 // The first one that has to wait begins the next step.
                 if (_first == begin) _first = place;
@@ -329,7 +332,6 @@ internal sealed class OverlayHost : IDisposable
             // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
             if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
-            item.Fresh |= window.Move(item.Place);
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
             item.Overlay.Compose(Drawn(item.Overlay), item.Style, now);
@@ -392,7 +394,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>He pulls edges of an overlay, and the mouse is so far from where he has taken them. The overlay follows with the next step: a mouse can say a thousand times per second where it is.</summary>
     private void PullTo(Item item, Edges held, int dx, int dy)
     {
-        _pull ??= new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));
+        if (_pull?.Item != item) _pull = new Pull(item, held, item.Place, new Sizing(item.Overlay, Drawn(item.Overlay), item.Settings, _settings.Look, _fonts, item.ValuePixels));
         (_pull.X, _pull.Y, _pull.IsNews) = (dx, dy, true);
     }
 
@@ -404,7 +406,14 @@ internal sealed class OverlayHost : IDisposable
         var (width, height) = Placement.Pull(pull.From, pull.Held, pull.X, pull.Y, screen, IsAltDown ? [] : PlacesBeside(item));
         item.Settings = item.InHand = pull.Sizing.To(width, height, pull.Held, out _);
         (width, height) = Dress(item, screen);
-        item.Place = Placement.Resized(pull.From, pull.Held, width, height);
+        TakeTo(item, Placement.Resized(pull.From, pull.Held, width, height, screen));
+    }
+
+    /// <summary>Its new room and the picture for it, at the same moment.</summary>
+    private void TakeTo(Item item, Box place)
+    {
+        item.Place = place;
+        item.Fresh |= item.Window?.Move(place) ?? true;
         Paint(item, ContextOf(item.Overlay), item.LastPaint);
     }
 
@@ -415,8 +424,7 @@ internal sealed class OverlayHost : IDisposable
         settings.StartAgain(item.Overlay.Spec);
         item.Settings = settings;
         var (width, height) = Dress(item, screen);
-        item.Place = Placement.Resolve(settings, screen, width, height);
-        Paint(item, ContextOf(item.Overlay), item.LastPaint);
+        TakeTo(item, Placement.Resolve(settings, screen, width, height));
         Keep(item);
     }
 

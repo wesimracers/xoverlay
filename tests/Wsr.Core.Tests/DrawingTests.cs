@@ -31,6 +31,23 @@ public sealed class DrawingTests
         Assert.Contains(new Box(100, 0, 80, 20), region.Boxes.ToArray());
     }
 
+    /// <summary>In small text the curve below the line would only be a grey row. In large text an 8 without it looks as if somebody had cut it off.</summary>
+    [Theory]
+    [InlineData(15, false)]
+    [InlineData(24, false)]
+    [InlineData(33, true)]
+    [InlineData(72, true)]
+    public void Round_digits_stand_on_the_line_when_small_and_are_round_when_large(int size, bool isRound)
+    {
+        var font = new FontSet([new BuiltInFonts()], BuiltInFonts.Family).Get(BuiltInFonts.Family, 600, size);
+        using var surface = new Surface(size, size * 2);
+        font.Draw(surface, 1, size + 10, "8", Rgba.White);
+        var rows = Enumerable.Range(0, surface.Height).Select(row => surface.Row(row).ToArray().Sum(pixel => (pixel >> 24) / 255f)).ToArray();
+        var bottom = Array.FindLastIndex(rows, ink => ink > 0);
+        Assert.Equal(isRound, bottom >= size + 10);
+        if (isRound) Assert.InRange(rows[bottom] / rows.Max(), 0, 0.5f);
+    }
+
     [Fact]
     public void A_filled_half_pixel_gives_half_coverage()
     {
