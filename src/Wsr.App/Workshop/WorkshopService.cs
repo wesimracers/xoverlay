@@ -9,7 +9,7 @@ namespace Wsr.App.Workshop;
 
 /// <summary>The workshop as one part of the app. As long as the driver wants nothing changed it does nothing and owns nothing.</summary>
 /// <param name="tells">For a driver who does not look at the page: a title, the words, and the name of the page.</param>
-internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, ClaudeCode code, Func<bool> drives, Action<string, string, string> tells) : IAppService
+internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Func<bool> drives, Action<string, string, string> tells) : IAppService
 {
     /// <summary>Seconds. A program that has just started needs a moment until it has a voice.</summary>
     private const int Settles = 6;
@@ -31,8 +31,6 @@ internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Claud
 
     public void Apply(AppSettings settings)
     {
-        // He may order something by voice before he has seen the page.
-        if (settings.Engineer.WorkshopWorker == WorkshopWorker.ClaudeCode) code.Look();
     }
 
     public void Check()
