@@ -62,6 +62,16 @@ internal sealed partial class Blocks
         ["bill"] = static (blocks, _, _, in subject) => blocks.BillAfterTheFlag(subject.Car),
         ["repair"] = static (blocks, _, _, in _) => blocks.Repair(),
         ["corner"] = static (blocks, _, _, in subject) => blocks.CornerFor(subject),
+        ["leaders"] = static (blocks, _, _, in _) =>
+        {
+            if (blocks.IsOn) blocks.Leaders();
+        },
+        // They come with the block of the same name.
+        ["leaders_1"] = static (_, _, _, in _) => { },
+        ["leaders_2"] = static (_, _, _, in _) => { },
+        ["switched"] = static (blocks, _, _, in _) => blocks.Switched(),
+        ["switched_1"] = static (_, _, _, in _) => { },
+        ["switched_2"] = static (_, _, _, in _) => { },
         [AgainstTarget] = static (blocks, _, _, in _) => blocks.WholeLap(),
         [InCorner] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 0),
         [InCorner + "_2"] = static (blocks, block, _, in subject) => blocks.CornerAgainstTarget(subject, block, next: 1),
@@ -321,6 +331,35 @@ internal sealed partial class Blocks
         Sheet.Add("place", place, FactKind.Place);
         Identity(car, withClass: false);
         if (plan.MustStopIn >= 0) Put("left", MathF.Max(1, MathF.Round(plan.MustStopIn)), FactKind.Laps, 0, plan.Trust);
+    }
+
+    /// <summary>The cars of his class that drive on the other kind of tyres now, the best placed first.</summary>
+    internal static List<int> OnOtherTyres(RaceState race)
+    {
+        var cars = new List<int>();
+        if (race.Standings.Mine is not { } table || race.Tyres.Kind(race.Me) is TyreKind.Unknown) return cars;
+        foreach (ref readonly var row in table.Rows)
+            if (race.Frame.Cars[row.Car].InWorld && race.Tyres.Kind(row.Car) is not TyreKind.Unknown and var his && his != race.Tyres.Kind(race.Me)) cars.Add(row.Car);
+        return cars;
+    }
+
+    /// <summary>One or two of them by name, more as a number.</summary>
+    private void Switched()
+    {
+        if (!IsOn || OnOtherTyres(race) is not [var first, ..] cars) return;
+        var tyre = TyreWord(race.Tyres.Kind(first));
+        if (cars.Count > 2)
+        {
+            Sheet.Block("switched").Add("cars", cars.Count, FactKind.Count);
+            Word("tyre", tyre);
+        }
+        else
+            for (var i = 0; i < cars.Count; i++)
+            {
+                Sheet.Block($"switched_{i + 1}");
+                Identity(cars[i], withClass: false);
+                Word("tyre", tyre);
+            }
     }
 
     private void Door(string call)

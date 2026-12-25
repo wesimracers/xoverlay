@@ -51,6 +51,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
 | `SET TO 47 %` | In Le Mans Ultimate: what to set in its pit menu. It asks what shall be in the car after the stop, not what to add. The number beside FUEL, `0.97`, is the fuel ratio with which fuel and energy end together |
+| `NRG` 61% | Le Mans Ultimate: the virtual energy this car has left, grey when that is some seconds old |
 | `TAP` say again | What a short press of your talk button does now |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
@@ -127,6 +128,8 @@ Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemi
 
 **He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
 
+**He finds your lost time, in a race too.** From the positions of all cars he works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." He does so once in a while, never the same again within twelve laps; "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
+
 **Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
 
 Good things to try:
@@ -148,7 +151,7 @@ He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin
 
 Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
 
-**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times. After three clear comparisons in a car, on any tracks, *Results* also says which kind of setup was the better one for a race: the one with more or the one with less understeer.
+**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times. Until then the overlays keep yours back too: `LATER` stands in their place. After three clear comparisons in a car, on any tracks, *Results* also says which kind of setup was the better one for a race: the one with more or the one with less understeer.
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
 

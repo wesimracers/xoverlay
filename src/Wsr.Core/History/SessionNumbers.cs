@@ -259,7 +259,7 @@ internal sealed record SessionNumbers
     {
         if (LostBySection.Count > 0)
         {
-            json.WriteStartArray("lostToTheClassSecondsPerTwentiethOfTheLap");
+            json.WriteStartArray("lostToTheThreeBestOfTheClassSecondsPerTwentiethOfTheLap");
             foreach (var lost in LostBySection)
             {
                 if (float.IsFinite(lost)) json.WriteNumberValue(Short(lost));

@@ -36,9 +36,9 @@ internal sealed partial class Blocks
         {
             var most = driving.Corners.Where(corner => corner.TypicalLoss >= 0.05f).OrderByDescending(corner => corner.TypicalLoss).Take(worst).ToList();
             for (var i = 0; i < most.Count; i++) Turn(most[i].Corner, $"corner_{i + 1}", everything: false);
-            AgainstTheClass();
+            Leaders();
             if (Sheet.Facts.Count == 0 && driving.Corners.Count == 0) NotMeasured();
-            else if (Sheet.Facts.Count == 0) Sheet.Block("problem").Word("why", "nothing_stands_out").Word("say", "He loses no clear time in any corner, against his own best or against his class.");
+            else if (Sheet.Facts.Count == 0) Sheet.Block("problem").Word("why", "nothing_stands_out").Word("say", "He loses no clear time in any corner, against his own best or against the best of his class.");
         }
         Sheet.Block("driving");
         if (HasMe) Put("spread", race.Pace[race.Me].Noise, FactKind.Seconds, 1);
@@ -92,17 +92,47 @@ internal sealed partial class Blocks
 
     private static string? BalanceWord(float degrees) => float.IsNaN(degrees) ? null : degrees >= 1 ? "understeer" : degrees <= -1 ? "oversteer" : "neutral";
 
-    /// <summary>The two stretches where the class is quicker than the driver.</summary>
-    private void AgainstTheClass()
+    /// <summary>The one or two places where he loses most to the three best others of his class. What is called the same is one place. Null when nobody knows, and for whoever leads himself.</summary>
+    internal static IReadOnlyList<(Place Where, float Lost)>? LostToTheLeaders(RaceState race)
     {
-        const float worthIt = 0.05f;
+        const float little = 0.05f, worthIt = 0.1f;
+        const int most = 2;
         var lost = race.Driving.LossBySection();
-        var most = Enumerable.Range(0, lost.Count).Where(section => lost[section] >= worthIt).OrderByDescending(section => lost[section]).Take(2).ToList();
-        for (var i = 0; i < most.Count; i++)
+        if (lost.Count == 0 || race.Standings.Mine!.Rows[0].Car == race.Me) return null;
+        var places = new List<(Place Where, float Lost)>();
+        for (var i = 0; i < lost.Count; i++)
         {
-            Sheet.Block($"slower_than_class_{i + 1}");
-            At("where", (most[i] + 0.5f) / lost.Count);
-            Put("lost", lost[most[i]], FactKind.SecondsPerLap, 1);
+            if (lost[i] < little) continue;
+            var where = race.Track.PlaceAt((i + 0.5f) / lost.Count);
+            if (where.HasName() && places.FindIndex(known => known.Where with { Fraction = 0 } == where with { Fraction = 0 }) is >= 0 and var same) places[same] = (places[same].Where, places[same].Lost + lost[i]);
+            else places.Add((where, lost[i]));
+        }
+        return [.. places.Where(place => place.Lost >= worthIt).OrderByDescending(place => place.Lost).Take(most)];
+    }
+
+    /// <summary>What he loses to them on every lap, and where. Without such a place it is the difference of their normal laps, a little everywhere.</summary>
+    private void Leaders()
+    {
+        const float noticed = 0.1f;
+        if (LostToTheLeaders(race) is not { } places) return;
+        Sheet.Block("leaders").Word("are", "the three best others of his class");
+        if (places.Count == 0)
+        {
+            var (best, count) = (0f, 0);
+            foreach (ref readonly var row in race.Standings.Mine!.Rows)
+                if (row.Car != race.Me && count < 3) (best, count) = (best + race.Pace[row.Car].Typical, count + 1);
+            var behind = race.Pace[race.Me].Typical - (best / count);
+            if (behind >= noticed) Sheet.Word("most", "everywhere").Add("lost", behind, FactKind.SecondsPerLap, 1);
+            else if (!float.IsNaN(behind)) Sheet.Word("level", "yes");
+            return;
+        }
+        // The parts are told beside the whole: they have to add up.
+        Put("lost", places.Sum(place => MathF.Round(place.Lost, 1)), FactKind.SecondsPerLap, 1);
+        for (var i = 0; i < places.Count; i++)
+        {
+            Sheet.Block($"leaders_{i + 1}");
+            At("where", places[i].Where);
+            Put("lost", places[i].Lost, FactKind.SecondsPerLap, 1);
         }
     }
 

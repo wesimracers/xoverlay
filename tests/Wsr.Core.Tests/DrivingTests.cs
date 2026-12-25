@@ -151,12 +151,13 @@ public sealed class DrivingTests
     }
 
     [Fact]
-    public void The_loss_against_the_class_is_where_the_car_is_slow()
+    public void The_loss_to_the_leaders_is_where_the_car_is_slow()
     {
         var script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 5)], Player = 2, Noise = 0, Formation = 10, Plants = [new(PlantKind.SlowPlace, 0, 9999, 2, 0.4f, 0.1f, 0.05f)] };
         var evening = new TrackEvening(script);
+        evening.RunLaps(4.2);
         Assert.Empty(evening.Race.Driving.LossBySection());
-        evening.RunLaps(3.2);
+        evening.RunLaps(8.2);
         var lost = evening.Race.Driving.LossBySection();
         Assert.Equal(20, lost.Count);
         Assert.Equal([8, 9], lost.Index().OrderByDescending(section => section.Item).Take(2).Select(section => section.Index).Order());
@@ -164,6 +165,17 @@ public sealed class DrivingTests
         // Car 0 is the quickest: against it the driver loses everywhere.
         Assert.True(evening.Race.Driving.LossBySection(0).Sum() > lost.Sum());
         Assert.Empty(evening.Race.Driving.LossBySection(99));
+    }
+
+    /// <summary>Good and bad laps are no place on the track: whoever was told such a loss would look for it in vain.</summary>
+    [Fact]
+    public void Laps_that_vary_much_are_no_loss_anywhere()
+    {
+        var evening = new TrackEvening(DemoScript.Dry with { Field = [(DemoScript.Gtp, 5)], Player = 0, Noise = 0.015f, Formation = 10 });
+        evening.RunLaps(10.2);
+        var lost = evening.Race.Driving.LossBySection();
+        Assert.Equal(20, lost.Count);
+        Assert.All(lost, section => Assert.True(section < 0.05f, $"{section}"));
     }
 
     // ---- angles ----
