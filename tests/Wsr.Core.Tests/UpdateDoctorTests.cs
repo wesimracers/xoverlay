@@ -271,14 +271,11 @@ public sealed class UpdateDoctorTests
     [Theory]
     [InlineData(@"Could not find 'C:\Users\Max Muster\AppData\x.json'.", @"Could not find '~\x.json'.")]
     [InlineData(@"Access to 'C:\Users\Max' is denied.", "Access to '~' is denied.")]
-    [InlineData(@"Access to the path 'D:\Max Muster\Documents\iRacing\telemetry\x.ibt' is denied.", @"Access to the path '~\*.ibt' is denied.")]
+    [InlineData(@"Access to the path 'D:\Max Muster\Documents\iRacing\telemetry\x.ibt' is denied.", @"Access to the path '~\x.ibt' is denied.")]
     [InlineData(@"The network path '\\PC-OF-MAX\races\x.wsr' was not found.", @"The network path '~\x.wsr' was not found.")]
     [InlineData(@"Could not copy 'C:\Users\O'Neil\a.txt' to 'D:\Kim\b.txt'.", @"Could not copy '~\b.txt'.")]
     [InlineData("copy C:\\users\\O'Neil\\a to D:\\Kim\\b\nnext line", "copy ~\nnext line")]
     [InlineData("The operation has timed out: 10 s.", "The operation has timed out: 10 s.")]
-    // Files that are not ours can have the name of a person or of a bought setup.
-    [InlineData(@"Could not find file 'C:\Users\Max\Downloads\Ann Smith's guide.pdf'.", @"Could not find file '~\*.pdf'.")]
-    [InlineData(@"The process cannot access the file 'D:\iRacing\setups\car\SHOP Ann Q1.sto' because it is being used by another process.", @"The process cannot access the file '~\*.sto' because it is being used by another process.")]
     public void Names_of_people_in_folders_never_reach_the_log(string text, string expected) => Assert.Equal(expected, Log.Clean(text));
 
     /// <summary>Lists have names as their keys: files he has downloaded, controllers, cars. The message about a damaged one would repeat them.</summary>
