@@ -83,6 +83,9 @@ internal sealed class GarageStage
     /// <summary>Lap times as he drove them.</summary>
     public List<float> Laps { get; } = [];
 
+    /// <summary>Turns what the game shows of the dials in the cockpit. Without it the game tells nothing about them.</summary>
+    public Action<PlayerSample>? Dials { get; set; }
+
     /// <summary>Has the last word on what the modules of the race have found.</summary>
     public Action<RaceState>? Modules { get; set; }
 
@@ -113,6 +116,7 @@ internal sealed class GarageStage
         var truth = Drives ? Truth(Values) : default;
         if (Drives) Roll(step, truth);
         Show(truth);
+        Dials?.Invoke(_frame.Player);
         Race.Update(_frame, _info);
         Modules?.Invoke(Race);
         Lab.Follow(Race);

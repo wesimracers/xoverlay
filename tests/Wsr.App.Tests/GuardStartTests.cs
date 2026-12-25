@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Wsr.App.Input;
 using Wsr.App.Windows;
@@ -26,8 +27,22 @@ public sealed class GuardStartTests : IDisposable
         Environment.CurrentDirectory = _downloads;
         if (byButton) Launcher.Start(new ButtonAction { Kind = ActionKind.Launch, Path = "notepad.exe", Arguments = $"\"{text}\"" }, problem => Assert.Equal("", problem));
         else WindowsDesktop.OpenFile(text);
-        Assert.True(SpinWait.SpinUntil(() => Started().Count > 0, 15000));
-        Assert.DoesNotContain(Started(), editor => editor.MainModule!.FileName.StartsWith(_downloads, StringComparison.OrdinalIgnoreCase));
+        string[] files = [];
+        Assert.True(SpinWait.SpinUntil(() => (files = [.. Started().Select(FileOf).OfType<string>()]).Length > 0, 15000));
+        Assert.DoesNotContain(files, file => file.StartsWith(_downloads, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Null while Windows is still putting the program together, and when it is gone already.</summary>
+    private static string? FileOf(Process editor)
+    {
+        try
+        {
+            return editor.MainModule?.FileName;
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static Process[] Editors() => Process.GetProcessesByName("notepad");
