@@ -135,15 +135,14 @@ internal sealed partial class Blocks
         if (plan.Trust == Trust.Unknown) return;
         // Whoever misses less than that of a tank stretches it and drives on.
         const float stretched = 0.15f;
-        var left = plan.StopsOwed > 0 ? Math.Max(1, MathF.Ceiling(plan.StopsOwed - stretched)) : 0;
-        Put("stops_left", left, FactKind.Count, 0, Trust.Estimated);
-        if (!(left <= 0)) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
+        var stopsAgain = !float.IsNaN(plan.LapsUntilStop);
+        Put("stops_left", stopsAgain ? Math.Max(1, MathF.Ceiling(plan.StopsOwed - stretched)) : 0, FactKind.Count, 0, Trust.Estimated);
+        if (stopsAgain) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
         Yes("saving_fuel", plan.SavingFuel);
         Yes("damaged", plan.Damaged);
         // Only when it is clearly so, or clearly not.
-        const float likely = 0.1f, unlikely = 0.05f;
-        if (plan.Threat >= likely) Sheet.Word("my_race", "yes");
-        else if (plan.Threat < unlikely && race.Relative.TryRow(car, out var road) && road.LapsApart != 0) Sheet.Word("my_race", "no");
+        if (plan.IsMyRace) Sheet.Word("my_race", "yes");
+        else if (race.Strategy.IsNotMyRace(car)) Sheet.Word("my_race", "no");
     }
 
     private string? PitsOf(int car)
