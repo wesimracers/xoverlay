@@ -112,9 +112,9 @@ public sealed class TargetTests
         var found = Losses([], Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(TargetStage.BrakesEarlierAsHard(Limit, 2, 30))));
         var corner = found.Corners[2];
         Assert.True(corner.Now > 0.15f && corner.Corner.Lost < 0.02f, $"{corner.Now} {corner.Corner.Lost} {corner.Corner.Passes}");
-        // Behind another car nobody shows how he drives, and what it costs beside the road is no way to take a corner.
+        // Right behind another car nobody shows how he drives, and what it costs beside the road is no way to take a corner.
         var pass = found.Corners[2].Corner;
-        Assert.DoesNotContain(Losses([], Driven(Coach), Driven(TargetStage.Lap(TargetStage.SlowerInside(Limit, 2)), TraceMarks.Traffic, pass.From, pass.Until)).Corners, loss => loss.Corner.Corner.Number == 3);
+        Assert.DoesNotContain(Losses([], Driven(Coach), Driven(TargetStage.Lap(TargetStage.SlowerInside(Limit, 2)), TraceMarks.HeldUp, pass.From, pass.Until)).Corners, loss => loss.Corner.Corner.Number == 3);
         Assert.True(Losses([], Driven(Coach), Driven(TargetStage.Lap(TargetStage.SlowerInside(Limit, 2)), TraceMarks.OffTrack, pass.From, pass.Until)).Corners[2].Spoiled);
     }
 

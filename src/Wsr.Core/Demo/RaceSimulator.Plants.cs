@@ -130,6 +130,7 @@ public sealed partial class RaceSimulator
             if (straight * step < 300) return;
             var lift = brake + points - Math.Min((int)(plant.Strength / step), straight / 2);
             var (rolling, corner) = (normal[lift % points], normal[(brake + low) % points]);
+            rolls[lift % points] = true;
             // The engine only just beats the air at top speed: that is what slows a rolling car. The speed falls by the same share on every metre.
             var air = MathF.Exp(-car.Class.Power / MathF.Pow(car.Class.TopSpeed, 3) * step);
             for (var at = lift + 1; at < brake + points || (at < brake + points + low && rolling < normal[at % points]); at++) Set(at, rolling = Math.Max(corner, rolling * air), rolling: true);

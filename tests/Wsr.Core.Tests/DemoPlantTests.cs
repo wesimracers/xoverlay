@@ -60,14 +60,14 @@ public sealed class DemoPlantTests
         const float before = 0.29f, behind = 0.42f;
         var plant = new Plant(kind, 0, 9999, 0, before, 0.02f, strength);
         var (normal, faulty) = (Alone(DemoScript.Gt3), Alone(DemoScript.Gt3, plant));
-        var (truth, best) = (Drive(normal), Drive(faulty));
+        var (best, his) = (Drive(normal), Drive(faulty));
         var lost = At(faulty, 0, 1 + behind) - At(faulty, 0, 1.25) - (At(normal, 0, 1 + behind) - At(normal, 0, 1.25));
         Assert.InRange(lost, 0.1, 1.2);
         Assert.Equal(Play(faulty, 1).PerLap(0, plant).Seconds, At(faulty, 0, 2) - At(faulty, 0, 1) - (At(normal, 0, 2) - At(normal, 0, 1)), 0.05);
         Assert.Equal(At(normal, 0, 1.95) - At(normal, 0, 1.45), At(faulty, 0, 1.95) - At(faulty, 0, 1.45), 0.01);
-        if (kind == PlantKind.BrakesEarly) Assert.Equal(strength, truth.Brakes - best.Brakes, 5f);
-        if (kind == PlantKind.SlowInside) Assert.Equal(1 - strength, best.Slowest / truth.Slowest, 0.01f);
-        if (kind == PlantKind.Lifts) Assert.True(best.Brakes > truth.Brakes && best.Rolls > 0.8f, $"{best} {truth}");
+        if (kind == PlantKind.BrakesEarly) Assert.Equal(strength, best.Brakes - his.Brakes, 5f);
+        if (kind == PlantKind.SlowInside) Assert.Equal(1 - strength, his.Slowest / best.Slowest, 0.01f);
+        if (kind == PlantKind.Lifts) Assert.True(his.Brakes > best.Brakes && his.Rolls > 1.5f, $"{his} {best}");
 
         // Metres where he brakes for it, m/s at the slowest place, and seconds with both feet up.
         static (float Brakes, float Slowest, float Rolls) Drive(DemoScript script)

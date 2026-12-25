@@ -5,6 +5,8 @@ internal static partial class TargetReview
 {
     /// <summary>So many of his last passes say how he takes a corner at the moment. One alone may have been bad luck.</summary>
     private const int Lately = 3;
+    /// <summary>What spoils a pass here. Whoever races has somebody near him on nearly every lap: only one who is in his way counts.</summary>
+    private const TraceMarks SpoiledHere = TraceMarks.HeldUp | TraceMarks.OffTrack | TraceMarks.Pits;
 
     /// <summary>
     /// Each corner against the quickest pass that is known. Nearly every pass loses something to that, so whoever speaks of it has to choose what is worth a word; in return
@@ -28,7 +30,7 @@ internal static partial class TargetReview
         var (lately, alone, about) = (new List<Found>(), new List<Found>(), new List<(TargetLap Against, bool Spoiled)>());
         foreach (var section in Divide(whole.Lap, [newest], corners, cuts, whole.Passes))
         {
-            if (newest.Passes[section.Index] is null || SecondsWith(Spoiled & ~TraceMarks.OffTrack, newest, section) > Spoils) continue;
+            if (newest.Passes[section.Index] is null || SecondsWith(SpoiledHere & ~TraceMarks.OffTrack, newest, section) > Spoils) continue;
             var best = quick.Where(one => one.Passes[section.Index] is not null && (one.Drive is null || IsClean(one.Drive, section))).OrderBy(one => Takes(one.Lap, section.From, section.Until)).FirstOrDefault();
             if (best.Lap is null) continue;
             var (at, spoiled) = (section with { His = best.Passes[section.Index]! }, !IsClean(newest, section));
@@ -42,5 +44,5 @@ internal static partial class TargetReview
         return new TargetLosses(newest.Record.Number, [.. Judged(lately, out _).Select((corner, i) => new TargetLoss(corner, alone[i].Corner.Lost, about[i].Against, newest.Lap, about[i].Spoiled))]);
     }
 
-    private static bool IsClean(TargetDrive drive, Section section) => SecondsWith(Spoiled, drive, section) <= Spoils;
+    private static bool IsClean(TargetDrive drive, Section section) => SecondsWith(SpoiledHere, drive, section) <= Spoils;
 }
