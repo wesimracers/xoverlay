@@ -1,6 +1,7 @@
 set -o pipefail
 mkdir -p out
-export REPORT="$(cygpath -w $PWD/out/letters.txt)"
-dotnet build tests/Wsr.App.Tests -c Release -v q --nologo 2>&1 | grep -E " error |rror\(s\)" | sort -u | cut -c1-300
-timeout 600 dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryLetters" 2>&1 | tail -12 | cut -c1-400
-cat out/letters.txt
+
+powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force" > /dev/null || true
+dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head -20
+dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=minimal"
+
