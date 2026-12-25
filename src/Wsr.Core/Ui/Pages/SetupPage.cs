@@ -186,8 +186,6 @@ public sealed partial class SetupPage : Page
 
     private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Format.Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
 
-    private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-
     // ---- pictures ----
 
     /// <summary>Half the width of the scale. One for all ranges below each other, so that they can be compared.</summary>

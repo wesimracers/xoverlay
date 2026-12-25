@@ -119,11 +119,7 @@ public sealed class IbtFiles(string folder, ICarLibrary cars, IWorker worker) : 
     private static RecordedSession SessionOf(List<Head> files)
     {
         var first = files[0];
-        var kind = KindOf(first.Info, first.Session) switch
-        {
-            SessionKind.Testing => "Testing", SessionKind.Practice => "Practice", SessionKind.Qualifying => "Qualifying", SessionKind.WarmUp => "Warm-up", SessionKind.Race => "Race", _ => "",
-        };
-        return new RecordedSession(first.StartedAt, NameOf(first.Info.Track), first.Info.PlayerCar.Path, kind, [.. files.Select(file => file.Path)]);
+        return new RecordedSession(first.StartedAt, NameOf(first.Info.Track), first.Info.PlayerCar.Path, KindOf(first.Info, first.Session).Name(), [.. files.Select(file => file.Path)]);
     }
 
     private static string NameOf(TrackInfo track) => track.Layout.Length > 0 ? $"{track.Name}, {track.Layout}" : track.Name;

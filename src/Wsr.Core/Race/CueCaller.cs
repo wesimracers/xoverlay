@@ -53,9 +53,7 @@ public sealed class CueCaller
         const TrackFlags slow = TrackFlags.Yellow | TrackFlags.Caution | TrackFlags.Red;
         if (!race.Live || race.Me < 0 || !race.Frame.Player.Driving || race.Frame.Player.InReplay) return false;
         ref readonly var me = ref race.Frame.PlayerCar;
-        var laps = race.Laps[race.Me];
-        var rolls = race.Session.IsRace && (race.Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || laps.Finished);
-        return !rolls && me is { OnPitRoad: false, Spot: TrackSpot.OnTrack } && (laps.RunningMarks & LapMarks.Out) == 0 && (race.Frame.Flags & slow) == 0
+        return !race.OnlyRolls && me is { OnPitRoad: false, Spot: TrackSpot.OnTrack } && (race.Laps[race.Me].RunningMarks & LapMarks.Out) == 0 && (race.Frame.Flags & slow) == 0
             && race.Frame.Player.Beside is SideBySide.Unknown or SideBySide.Clear;
     }
 }
