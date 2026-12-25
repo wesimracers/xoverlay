@@ -150,7 +150,7 @@ public sealed partial class StrategyDesk
     private RainAhead RainOf(float pace)
     {
         const float worthPlanning = 0.2f, longest = 1200;
-        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.Wetness > 2 || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
+        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.IsWet || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
         foreach (var point in Race.Weather.Forecast)
         {
             if (point.Chance < worthPlanning || point.To <= Frame.SessionTime) continue;
@@ -280,22 +280,22 @@ public sealed partial class StrategyDesk
         var (then, now) = (_sun.Peek(), _sun.Last());
         var passed = now.At - then.At;
         var (rises, turns) = passed < SunWay ? (0, 0) : ((now.Height - then.Height) / passed, MathF.IEEERemainder(now.From - then.From, MathF.Tau) / passed);
-        var (first, until) = (-1, -1);
+        var (first, until, where) = (-1, -1, float.NaN);
         for (var on = lap; on <= last; on++)
         {
             var seconds = Race.Now - now.At + ((on - lap) * Race.Pace[Race.Me].Typical);
-            if (Blinded(Race.Track, now.Height + (rises * seconds), (float)(now.From + (turns * seconds))) is null) continue;
-            (first, until) = (first < 0 ? on : first, on);
+            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || Blinded((float)(now.From + (turns * seconds))) is not { } corner) continue;
+            if (first < 0) (first, where) = (on, corner.Apex);
+            until = on;
         }
-        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1));
+        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1, where));
     }
 
-    /// <summary>The first corner for which he brakes towards a sun that stands so low and there. Null when it blinds nobody.</summary>
-    public static Corner? Blinded(TrackModel track, double height, float from)
+    /// <summary>The first corner of the lap before which he brakes with the sun in his eyes.</summary>
+    private Corner? Blinded(float from)
     {
-        if (height is not (> 0 and < LowSun)) return null;
-        foreach (var corner in track.Corners)
-            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
+        foreach (var corner in Race.Track.Corners)
+            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
         return null;
     }
 }

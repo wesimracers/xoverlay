@@ -167,7 +167,7 @@ public sealed class BeforeRacePage : Page
         var when = need.Known.Learned is not { } at ? "" : at.LocalDateTime.Date == DateTime.Now.Date ? ", today" : $", {at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMMM" : "d MMM yyyy")}";
         return need.Known.Trust switch
         {
-            Trust.Measured => $"measured{(need.Known.Laps > 0 ? $" on {need.Known.Laps} laps" : "")}{when}",
+            Trust.Measured => $"measured{(need.Known.Laps > 0 ? $" on {Format.Count(need.Known.Laps, "lap")}" : "")}{when}",
             Trust.Unknown => "missing",
             _ => when.Length == 0 && need.Known.Laps > 0 ? $"{need.Known.Laps} of {need.Wanted} laps" : $"estimated{when}",
         };
@@ -200,7 +200,7 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Where it keeps going wrong", $"From your earlier drives here.{(reminds ? " The engineer reminds you on the first two laps." : "")}");
         foreach (var (where, spot) in now.Trouble)
         {
-            var times = $"{spot.Count} times in {spot.Sessions} sessions{(spot.Points > 0 ? $", {spot.Points} incident points" : "")}";
+            var times = $"{spot.Count} times in {spot.Sessions} sessions{(spot.Points > 0 ? $", {Format.Count(spot.Points, "incident point")}" : "")}";
             var together = InWords(spot.Condition) is { Length: > 0 } condition ? $"{(spot.Strong ? "Much more often" : "Perhaps more often")} {condition}." : "";
             var title = char.ToUpperInvariant(where[0]) + where[1..];
             var row = ui.Take(ui.Px(together.Length > 0 ? 48 : 34));
@@ -264,7 +264,7 @@ public sealed class BeforeRacePage : Page
     {
         var stops = plan.Stops.Select(stop => Format.List([.. new[]
         {
-            stop.Fuel > 0 ? $"{units.Volume(stop.Fuel):F0} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
+            stop.Fuel > 0 ? $"{units.Refill(stop.Fuel).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
             TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
         }.Where(part => part.Length > 0)]));
         var hinge = plan.Hinge switch

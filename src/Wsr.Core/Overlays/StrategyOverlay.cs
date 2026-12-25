@@ -220,7 +220,7 @@ public sealed class StrategyOverlay : Overlay
         right -= 3 * style.Unit;
         if (stop.Energy > 0)
         {
-            right -= Right(Format.Line(buffer, $"{Format.Number(number, MathF.Ceiling(stop.Energy - 0.01f))}%"), style.ValueBold, theme.Text) + style.Unit;
+            right -= Right(Format.Line(buffer, $"{Format.Number(number, stop.Energy)}%"), style.ValueBold, theme.Text) + style.Unit;
             Right("NRG", style.Label, theme.Label);
         }
         else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(stop.Fuel), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
@@ -277,7 +277,7 @@ public sealed class StrategyOverlay : Overlay
             Mark(list, style, lanes, taken, lap, lap, words, theme.Text, 1, Bell);
         }
         for (var i = 0; i < now.Next.Count; i++)
-            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, "low sun", theme.Text, 0);
+            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, NowOverlay.LowSun(text, race, mark), theme.Text, 0);
     }
 
     /// <summary>The numbers of the laps: the running one and every planned stop on a plate, those of the window bright, and the flag behind the last one.</summary>

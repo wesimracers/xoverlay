@@ -3,7 +3,6 @@ using System.Collections.Frozen;
 using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Words;
@@ -247,7 +246,7 @@ internal sealed partial class Blocks
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
-        if (call == "answer.last-lap" && race.Laps[race.Me].Last <= TableParts.BestLap(race, race.Me) + SameTime) Sheet.Drop("me.best_lap_time");
+        if (call == "answer.last-lap" && race.Laps[race.Me].Last <= race.Laps.BestOf(race.Me) + SameTime) Sheet.Drop("me.best_lap_time");
     }
 
     /// <summary>"We need a stop soon" is only true when it is.</summary>
@@ -434,7 +433,7 @@ internal sealed partial class Blocks
         if (!HasMe || !MayTellSetup) return;
         var name = control switch
         {
-            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", _ => null,
+            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", InCarControl.HybridMode => "hybrid", _ => null,
         };
         var usual = name is null ? Reading.Unknown : race.Cockpit.Usual(control, race.Tyres.Kind(race.Me));
         var set = name is null ? float.NaN : Frame.Player.Control(control);
@@ -465,8 +464,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block("pit");
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
-        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
+        ToAdd(stop);
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
     }
 

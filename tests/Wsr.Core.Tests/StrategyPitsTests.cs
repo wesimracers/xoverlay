@@ -66,10 +66,10 @@ public sealed class StrategyPitsTests
         Assert.Equal(together, pits.Crew.TyresBesideFuel);
     }
 
-    /// <summary>Two minutes for a tank under the rules of the NEC, a minute and a half for fuel and tyres of a TCR: such stops teach the lane like any other. A repair does not.</summary>
+    /// <summary>Two minutes for a tank under the rules of the NEC, a minute and a half for fuel and tyres of a Clio: such stops teach the lane like any other. A repair does not.</summary>
     [Theory]
     [InlineData("NEC", "porsche992rgt3", 121, 6)]
-    [InlineData("", "audirs3lmstcr", 92, 6)]
+    [InlineData("", "renaultcliocup", 92, 6)]
     [InlineData("IMSA", "porsche992rgt3", 121, 0)]
     public void How_long_a_stop_may_take_depends_on_the_crew(string tag, string car, float stand, int known)
     {

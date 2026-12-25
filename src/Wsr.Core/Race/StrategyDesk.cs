@@ -29,8 +29,8 @@ public enum HingeKind : byte { None, CautionWithinLaps, RainWithinMinutes, DryWi
 public readonly record struct Hinge(HingeKind Kind, float Value);
 
 /// <param name="Lap">Stop at the end of this lap.</param>
-/// <param name="Fuel">Litres to add, 0 = none.</param>
-/// <param name="Energy">Percent of virtual energy to add (LMU), NaN when the car has none.</param>
+/// <param name="Fuel">Litres to add, whole ones as every game fills them, 0 = none.</param>
+/// <param name="Energy">Percent of virtual energy to add (LMU), whole ones too, NaN when the car has none.</param>
 /// <param name="Tyres">Compound to fit, see <see cref="Model.TyreMark"/>; Unknown = keep the old ones.</param>
 public readonly record struct PlannedStop(int Lap, float Fuel, float Energy, char Tyres);
 
@@ -95,7 +95,8 @@ public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, floa
 public enum NextKind : byte { StopWindow, PlannedStop, RivalStop, LeaderLapsMe, LastLap, LowSun }
 
 /// <summary>Something to come within the next laps, for the strip. Only what is at least 70% sure.</summary>
-public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap, int Car);
+/// <param name="At">Share of the lap: the corner before which the low sun stands in his eyes. NaN for everything else.</param>
+public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap, int Car, float At = float.NaN);
 
 /// <summary>What a rival will probably do next.</summary>
 /// <param name="LapsUntilStop">Most likely laps until the next stop, NaN when none is expected.</param>
@@ -146,6 +147,8 @@ public sealed partial class StrategyDesk : RaceModule
 
     /// <summary>Total time a full stop costs under green, learned for this track.</summary>
     public Reading PitLoss { get; private set; } = Reading.Unknown;
+    /// <summary>What the crew of a car usually needs for a whole tank and for four tyres.</summary>
+    internal (float Fill, float Four) UsualCrew(int car) => _pits.UsualCrew(car);
     /// <summary>Best option first, for every idea (how many stops, wet or dry) only its best one. Empty until the race has enough data.</summary>
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
     /// <summary>
