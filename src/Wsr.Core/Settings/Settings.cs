@@ -12,7 +12,8 @@ namespace Wsr.Core.Settings;
 /// </summary>
 public sealed class AppSettings
 {
-    public int Format = 1;
+    /// <summary>2: every overlay has its whole size itself, see <see cref="TakeEarlierSizes"/>.</summary>
+    public int Format = 2;
     public GeneralSettings General = new();
     public LookSettings Look = new();
     public LimitSettings Limits = new();
@@ -152,13 +153,22 @@ public sealed class AppSettings
 
     /// <summary>
     /// The size of all overlays together, as earlier versions had it, goes into that of every single one, and the width that the panel Now had among its options into the one that every overlay has: one
-    /// number says how large an overlay is, and on the screen nothing changes. An older version that reads the file afterwards shows the same size.
+    /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size.
     /// </summary>
     internal void TakeEarlierSizes()
     {
         const string now = "now", width = "width";
-        if (Look.TextSize is > 0 and < float.PositiveInfinity) MakeLarger(Look.TextSize);
-        Look.TextSize = 1;
+        // The phone is a screen of his own and has his look, viewers have another one.
+        foreach (var (look, sizes) in new (LookSettings, IEnumerable<OverlaySize>)[] { (Look, Sizes().Select(static one => one.Size).Concat(Stream.Phone.Overlays.Values)), (Stream.Page.Look, Stream.Page.Overlays.Values) })
+        {
+            foreach (var size in sizes)
+            {
+                if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
+                if (Format < 2) size.Wide = 0;
+            }
+            look.TextSize = 1;
+        }
+        Format = 2;
         foreach (var (overlays, places) in Layouts.Select(static layout => (layout.Overlays, layout.Places)).Append((Overlays, Places)))
         {
             if (overlays.GetValueOrDefault(now) is not { } panel || !panel.Options.Remove(width, out var text) || !float.TryParse(text, out var percent)) continue;
@@ -251,7 +261,10 @@ public abstract class OverlaySize
     /// Where an overlay starts, and what the pages call 100 %, is <see cref="OverlaySpec.HundredPercent"/>.
     /// </summary>
     public float TextSize = 1;
-    /// <summary>He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room.</summary>
+    /// <summary>
+    /// He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room. Wide is 0 in settings from an earlier version: as wide as that one drew
+    /// it, see <see cref="ColumnSpec.Before"/>.
+    /// </summary>
     public float Wide = 1, High = 1;
     /// <summary>In pixels, in place of the start size, only for overlays with a free size: from Overlay Manager and from earlier versions. 0 = as it starts. It goes when he changes the size.</summary>
     public int Width, Height;

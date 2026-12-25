@@ -28,9 +28,9 @@ internal sealed unsafe class OverlayWindow : IDisposable
     private static readonly Dictionary<nint, OverlayWindow> Open = [];
     private readonly bool _clickThrough;
     private Dib _picture;
-    /// <summary>In another size it changes together with its picture: until then this one is on the screen, and then it goes to that place.</summary>
+    /// <summary>What is on the screen while the picture for another size is not painted yet, and where.</summary>
     private Dib? _shown;
-    private Box _next;
+    private Box _at;
     /// <summary>What he holds: a point of the window, or some of its edges and where the mouse was then.</summary>
     private (int X, int Y, Edges Edges)? _grip;
     private bool _hasMoved;
@@ -40,7 +40,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
         User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
         _clickThrough = clickThrough;
         Glass = glass;
-        Place = place;
+        Place = _at = place;
         _picture = new Dib(place.Width, place.Height);
         var style = User32.WS_EX_TOPMOST | User32.WS_EX_TOOLWINDOW | User32.WS_EX_NOACTIVATE;
         if (glass == Glass.Layered || clickThrough) style |= User32.WS_EX_LAYERED;
@@ -58,6 +58,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
 
     public nint Handle { get; private set; }
     public Glass Glass { get; }
+    /// <summary>Where it belongs. In another size it gets there together with its picture.</summary>
     public Box Place { get; private set; }
     public Surface Surface => _picture.Surface;
     public bool Visible { get; private set; }
@@ -88,15 +89,15 @@ internal sealed unsafe class OverlayWindow : IDisposable
     }
 
     /// <summary>
-    /// Moves it. In another size it gets an empty picture: true then, and all of that has to be painted. The window itself stays as it is until <see cref="Present"/>, or he would see an empty one: black, with
+    /// Moves it. For another size it gets an empty picture: true then, and all of that has to be painted. The window itself stays as it is until <see cref="Present"/>, or he would see an empty one: black, with
     /// the old picture in its corner.
     /// </summary>
     public bool Move(Box place)
     {
-        _next = place;
+        Place = place;
         if ((place.Width, place.Height) == (Surface.Width, Surface.Height))
         {
-            if (_shown is null && place != Place) SetPlace(place);
+            if (_shown is null && place != _at) GoThere();
             return false;
         }
         if (_shown is null) _shown = _picture;
@@ -105,10 +106,10 @@ internal sealed unsafe class OverlayWindow : IDisposable
         return true;
     }
 
-    private void SetPlace(Box place)
+    private void GoThere()
     {
-        Place = place;
-        User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOSENDCHANGING);
+        _at = Place;
+        User32.SetWindowPos(Handle, 0, _at.X, _at.Y, _at.Width, _at.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOSENDCHANGING);
     }
 
     /// <summary>Switches between "clicks go to the game" and "can be dragged".</summary>
@@ -130,8 +131,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
         else if (isSecond) DoubleClicked?.Invoke();
         else
         {
-            var edges = Placement.EdgesAt(Place with { X = 0, Y = 0 }, x, y, Reach);
-            _grip = edges == Edges.None ? (x, y, edges) : (Place.X + x, Place.Y + y, edges);
+            var edges = Placement.EdgesAt(_at with { X = 0, Y = 0 }, x, y, Reach);
+            _grip = edges == Edges.None ? (x, y, edges) : (_at.X + x, _at.Y + y, edges);
             _hasMoved = false;
             User32.SetCapture(Handle);
         }
@@ -165,7 +166,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
     {
         if (!Movable || !User32.GetCursorPos(out var at)) return false;
         const int all = 32646, across = 32644, down = 32645, fallingCorner = 32642, risingCorner = 32643;
-        User32.SetCursor(User32.LoadCursor(0, Placement.EdgesAt(Place, at.X, at.Y, Reach) switch
+        User32.SetCursor(User32.LoadCursor(0, Placement.EdgesAt(_at, at.X, at.Y, Reach) switch
         {
             Edges.Left or Edges.Right => across, Edges.Top or Edges.Bottom => down, Edges.Left | Edges.Top or Edges.Right | Edges.Bottom => fallingCorner, Edges.None => all, _ => risingCorner,
         }));
@@ -181,8 +182,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
             _shown.Dispose();
             _shown = null;
             // This kind of window gets its place and its picture in one go.
-            if (Glass == Glass.Layered) Place = _next;
-            else SetPlace(_next);
+            if (Glass == Glass.Layered) _at = Place;
+            else GoThere();
         }
         if (Glass == Glass.Layered)
         {
