@@ -37,6 +37,7 @@ public sealed class SetupLab : ITestBench
     // ---- worker ----
     private readonly SetupShelf _shelf;
     private readonly FeelingBook _feelings;
+    private readonly SuitsBook _suits;
     private readonly ClickBook _clicks = new();
     /// <summary>Where the game is, and what is open here. The page can open another car while the game is away.</summary>
     private LabPlace? _game, _place;
@@ -64,7 +65,7 @@ public sealed class SetupLab : ITestBench
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
     {
         (_knowledge, _cars, _worker, _time) = (knowledge, cars, worker, time ?? TimeProvider.System);
-        (_shelf, _feelings) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge));
+        (_shelf, _feelings, _suits) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge), new SuitsBook(knowledge));
         Do(() =>
         {
             if (Places.Count > 0) Open(Places[0]);
@@ -165,6 +166,7 @@ public sealed class SetupLab : ITestBench
             // Everything is read again: it may have been erased meanwhile, and the store takes nothing new before that.
             _shelf.Load(place.Sim, place.Car);
             _feelings.Load();
+            _suits.Load(place.Sim, place.Car);
             _places = null;
             Remember(place);
             Open(place);
@@ -402,6 +404,7 @@ public sealed class SetupLab : ITestBench
     {
         // A test goes on when the driver comes back to the same car and track in another session.
         if (_place is null || (_place.Sim, _place.Car, _place.Track) != (place.Sim, place.Car, place.Track)) (_test, _trial, _chosen, _news, _results, _workedFrom) = (null, null, 0, ([], []), (0, []), default);
+        if ((_place?.Sim, _place?.Car) != (place.Sim, place.Car)) _suits.Load(place.Sim, place.Car);
         (_place, _facts, _book) = (place, _cars.Find(place.Car), new RunBook(_knowledge, place.Sim, place.Track, place.Car));
         _steps = SetupShelf.LearnedSteps(_shelf.Of(place.Sim, place.Car));
         if (place != _game) _onCar = null;
@@ -571,7 +574,7 @@ public sealed class SetupLab : ITestBench
             Place = place, Places = Places, Facts = _facts, Steps = _steps, OnCar = _onCar?.Print ?? 0, IsFixed = _isFixed && place == _game, Noise = book.Noise, Lap = LapNow, Test = _test?.View(),
             Setups = [.. setups.Select(setup => SetupShelf.OriginOf(setups, setup) is var origin ? new ShelfEntry(setup, _titles.Names[setup.Print], origin, _shelf.IsRestricted(origin), driven.GetValueOrDefault(setup.Print), [.. said[setup.Print].TakeLast(3)], _titles.Shops[setup.Print]) : null!)],
             Trial = _trial is { } trial ? new TrialView(trial.Plan, trial.WantsSecond, trial.Done, trial.Result, _trialCounted, _trialOver) : null,
-            Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, GarageNews = _news,
+            Reference = _results.Reference, Results = _results.All, Corners = book.Corners.ToDictionary(corner => corner.Key, corner => corner.Value.Name), Scores = _feelings.Scores, Suits = _suits.Known, GarageNews = _news,
             Habits = HabitsIn(book.Runs), Controls = book.Runs.Count > 0 ? book.Runs[^1].Controls : [], Clicks = clicks, ClicksDoNotHelp = ClickBook.NothingHelps(clicks),
             Feelings = IsAsking ? [] : [.. book.Runs.TakeLast(8).SelectMany(run => run.Feelings.Where(note => FeelingBook.MeasureOf(note.Feeling) is not null).Select(note => _feelings.Check(note, run, book.Runs, count: false)))],
         };
@@ -604,6 +607,7 @@ public sealed class SetupLab : ITestBench
             var first = driven.Find(setup => setup.Print == _chosen) ?? driven.Find(setup => setup.Told == SetupOrigin.Series) ?? driven.Where(setup => laps[setup.Print] * 2 >= most).MinBy(setup => setup.First)!;
             _results = (first.Print, [.. driven.Where(setup => setup != first).Select(setup => book.ResultOf(first, setup, setups)).OrderByDescending(result => float.IsNaN(result.Time.Gain) ? float.MinValue : result.RaceGain)]);
         }
+        _suits.Take(_place.Track, _results.All);
         Publish();
     }
 
@@ -625,7 +629,7 @@ public sealed class SetupLab : ITestBench
             Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
             Test = view.Test is { } test ? TestForAi(test) : null, Trial = closed && view.Trial?.Plan.Kind == TrialKind.Control ? null : view.Trial?.Plan, TrialResult = view.Trial?.Result,
-            WantsSecond = view.Trial?.WantsSecond == true, LastPassCounted = view.Trial?.LastCounted != false, Scores = view.Scores, Feelings = view.Feelings,
+            WantsSecond = view.Trial?.WantsSecond == true, LastPassCounted = view.Trial?.LastCounted != false, Scores = view.Scores, Feelings = view.Feelings, Suits = view.Suits,
             Clicks = closed ? [.. view.Clicks.Select(click => click with { From = float.NaN, To = float.NaN })] : view.Clicks, ClicksDoNotHelp = view.ClicksDoNotHelp,
         };
     }
