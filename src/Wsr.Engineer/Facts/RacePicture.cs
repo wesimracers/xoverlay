@@ -35,6 +35,7 @@ public static class RacePicture
         "road_ahead" and "road_behind" are the nearest cars on the road, of any class and maybe no rivals; "faster_behind" and "slower_ahead" are traffic he will meet.
         Every number has its unit in its name. Gaps are measured from the driver. "faster" says whose laps are quicker, "gap_trend" what the gap does. "short" and "spare" count to the end of the race without another stop.
         "stop" is what the strategist wants, "now_" in it what happens after a stop on this lap. "net" places and gaps count all stops that everybody still has to make.
+        "fill_to" is what he sets in the pit menu of Le Mans Ultimate: what is in the car after the stop, not what goes in. For cars with energy "fuel_ratio" is set there instead of litres.
         "against_target" is his usual lap against his target lap, his own best one or that of somebody else. What he loses in a "target_corner" comes on top of "lost_everywhere", and every difference in it says what the target does: "brake_later" is how much later it brakes, "gear" its gear. Say "the target" or "your best lap", never "he".
         "plan" is the letter of the plan agreed on before the race that he follows. "not_known_yet" is what needs more laps, or another moment: say so.
         A block or name that is missing is not known. Never guess it.
@@ -55,6 +56,7 @@ public static class RacePicture
         blocks.Road();
         blocks.Fuel();
         blocks.Energy();
+        blocks.Hybrid();
         blocks.Tyres();
         blocks.Damage();
         blocks.Health(alsoUnknown: false);

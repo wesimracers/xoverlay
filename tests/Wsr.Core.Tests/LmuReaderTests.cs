@@ -381,6 +381,32 @@ public sealed class LmuReaderTests
         Assert.Equal(60 / 3.6f, game.Reader.Info.Track.PitSpeedLimit, 0.001f);
     }
 
+    /// <summary>
+    /// The header of the game says 3 = stopped and 4 = leaving, and in rFactor 2 it is so. In LMU two others have seen in real stops, and in 146 stops of its replay files,
+    /// that 3 never comes: it says 4 from the moment the car stands in its box until it is let go. Nobody was ever told of the work and "go" then.
+    /// </summary>
+    [Fact]
+    public void In_LMU_the_crew_works_while_the_game_says_leaving()
+    {
+        var me = Me();
+        var game = Game(me);
+        (me.InPits, me.InLane, me.Speed, me.PitState) = (true, true, 15, 2);
+        Assert.Equal((false, false), Stop());
+        (me.Speed, me.PitState) = (0, 4);
+        Assert.Equal((true, true), Stop());
+        me.PitState = 0;
+        Assert.False(Stop().Works);
+        // In the garage it says the same when he is about to drive out.
+        (me.InGarage, me.PitState) = (true, 4);
+        Assert.False(Stop().Works);
+
+        (bool Box, bool Works) Stop()
+        {
+            for (var i = 0; i < 12; i++) game.Step();
+            return (game.Frame.Player.InPitStall, game.Frame.Player.PitServiceActive);
+        }
+    }
+
     // ---- numbers that lie ----
 
     [Fact]
