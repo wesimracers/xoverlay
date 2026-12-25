@@ -18,15 +18,17 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     private readonly EventWaitHandle _news = new(false, EventResetMode.ManualReset, IRacingReader.EventName);
     private readonly TextWriter _log;
     private readonly int _event;
+    private readonly bool _isFile;
     private readonly uint _message = RegisterWindowMessage(GameMessage.Name);
     private readonly byte* _shown;
     /// <summary>The crew has done everything, and he is not on the track again.</summary>
     private bool _isServed = true;
 
     /// <param name="number">The race as iRacing counts them. Another number is another race.</param>
-    public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log, int number)
+    /// <param name="isFile">It plays a replay that somebody has saved. The text knows the end of the race then, flags and estimated times are dead.</param>
+    public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log, int number, bool isFile = false)
     {
-        (_log, _event) = (log, number);
+        (_log, _event, _isFile) = (log, number, isFile);
         const int paceCars = 8;
         _game = new FakeIRacing(Math.Max(64, race.CarCount) + paceCars) { LapMetres = race.Info.Track.LengthMetres };
         _file = MemoryMappedFile.CreateOrOpen(IRacingReader.MemoryName, _game.Block.Length);
@@ -41,10 +43,10 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
         lock (_game)
         {
             Order(frame);
-            _game.Take(frame);
+            _game.Take(frame, _isFile ? game => AsInFile(game, frame) : null);
             _game.Publish();
         }
-        if (row % 60 == 0) WriteText(race, frame);
+        if (row % 60 == 0 && !_isFile) WriteText(race, frame);
         // In the order of the game: the row is announced, written, confirmed, and only then the newest.
         var block = _game.Block.AsSpan();
         var entry = RowEntries + (block[44] * RowEntry);
@@ -56,6 +58,14 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
         Copy(entry, 4);
         Copy(40, 8);
         PulseEvent(_news.SafeWaitHandle.DangerousGetHandle());
+    }
+
+    private static void AsInFile(FakeIRacing game, Frame frame)
+    {
+        (string, double)[] values = [("ReplaySessionTime", frame.SessionTime), ("ReplaySessionNum", frame.SessionIndex), ("ReplayFrameNum", (int)(frame.SessionTime * 60)), ("ReplayFrameNumEnd", 200_000), ("IsReplayPlaying", 1),
+            ("CamCarIdx", frame.PlayerIndex), ("SessionFlags", 0), ("IsOnTrack", 0), ("FuelLevel", 0)];
+        foreach (var (name, value) in values) game.Set(name, value);
+        for (var car = 0; car < frame.CarCount; car++) game.Set("CarIdxEstTime", 0, car);
     }
 
     /// <summary>A full tank for every stop. Like the real game it takes that off the list when the crew is done, and asks for it again on the track.</summary>
@@ -78,7 +88,8 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     /// <summary>The text first, its number afterwards.</summary>
     private void WriteText(RaceSimulator race, Frame frame)
     {
-        _game.WriteText(FakeIRacing.Describe(race.Info, frame, frame.PlayerIndex, _event));
+        var text = FakeIRacing.Describe(race.Info, frame, frame.PlayerIndex, _event);
+        _game.WriteText(_isFile ? text.Replace("SimMode: full", "SimMode: replay", StringComparison.Ordinal) : text);
         Copy(TextStart, TextRoom);
         Thread.MemoryBarrier();
         Copy(12, 4);
