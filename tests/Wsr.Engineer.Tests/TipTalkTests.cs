@@ -162,6 +162,21 @@ public sealed class TipTalkTests
         Assert.InRange(evening.Line.Heard.Count, 2, 6);
     }
 
+    /// <summary>"Not this again" after the time of a lap is about times. Where he loses them he still hears.</summary>
+    [Fact]
+    public void Whoever_wants_no_lap_times_still_hears_where_he_loses()
+    {
+        var evening = Practice();
+        evening.Settings.Engineer.SilentKinds.Add("praise");
+        while (evening.Line.Heard is not [.., { Call.Name: "lap.time" }]) evening.Drive(Limit, 1, Spread);
+        Assert.True(evening.Director.Handle(Hearing.Understand("Not this again", Language.English), evening.Race));
+        var before = evening.Said("lap.time").Count();
+        evening.Drive(With("slow inside", 6), 4, Spread);
+        Assert.Equal(before, evening.Said("lap.time").Count());
+        Assert.True(evening.Said("lap.tip").Count() >= 2, Story(evening));
+        Assert.All(evening.Said("lap.tip"), heard => Assert.DoesNotContain(heard.Call.Facts.Facts, fact => fact.Path == "lap.time"));
+    }
+
     /// <summary>A place every third lap, right before it once more, and praise when it has worked: "same again" is for practice.</summary>
     [Fact]
     public void In_a_race_he_teaches_on_every_third_lap()
