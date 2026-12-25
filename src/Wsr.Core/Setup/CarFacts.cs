@@ -72,7 +72,7 @@ public sealed record CarFacts
     public IReadOnlyDictionary<string, Model.InCarControl> ControlNames { get; init; } = new Dictionary<string, Model.InCarControl>();
     /// <summary>Which setting a cockpit control turns, only where it is not the one of the same name: the first traction control is the slip on most GTP cars and the gain on the LMP2.</summary>
     public IReadOnlyDictionary<Model.InCarControl, string> Dials { get; init; } = new Dictionary<Model.InCarControl, string>();
-    /// <summary>Setting ids the driver can change while driving.</summary>
+    /// <summary>Setting ids the driver can change while driving, as the manuals have it. What the game shows counts more, see <see cref="DialOf"/>.</summary>
     public IReadOnlyList<string> InCockpit { get; init; } = [];
     /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
@@ -80,6 +80,18 @@ public sealed record CarFacts
     public string RebuiltIn { get; init; } = "";
     /// <summary>Empty when the car has no official manual: then the engineer must say so.</summary>
     public string ManualUrl { get; init; } = "";
+
+    /// <summary>The control that turns a setting while driving. Null when no game shows one for it.</summary>
+    public Model.InCarControl? DialOf(string setting)
+    {
+        foreach (var (control, turned) in Dials) if (turned == setting) return control;
+        Model.InCarControl? usual = setting switch
+        {
+            "brake-bias" => Model.InCarControl.BrakeBias, "abs" => Model.InCarControl.Abs, "traction-control" => Model.InCarControl.TractionControl,
+            "front-bar" => Model.InCarControl.AntiRollFront, "rear-bar" => Model.InCarControl.AntiRollRear, "diff-preload" => Model.InCarControl.DiffPreload, _ => null,
+        };
+        return usual is { } own && Dials.ContainsKey(own) ? null : usual;
+    }
     /// <summary>For wheelbase and weight, see <see cref="SettingFacts.Checked"/>.</summary>
     public bool Checked { get; init; }
 }

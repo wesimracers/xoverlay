@@ -196,6 +196,10 @@ internal sealed class GarageNotice() : Notice("notes")
     /// <summary>What would help the plan for the race most.</summary>
     public Need? Missing { get; private set; }
     public bool CanKeep { get; set; }
+    /// <summary>The moment he has marked last, until he was asked about it.</summary>
+    public (int Lap, Place Place)? Marked { get; set; }
+    /// <summary>Somebody understands what he answers.</summary>
+    public bool CanListen { get; set; }
     /// <summary>He and the engineer are working on the setup.</summary>
     public bool HasToWait { get; set; }
 
@@ -204,7 +208,7 @@ internal sealed class GarageNotice() : Notice("notes")
     public override bool AnyWords => false;
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
 
-    public override void Reset() => (_outSince, _played, _asked, _looked, Missing) = (double.NaN, false, false, false, null);
+    public override void Reset() => (_outSince, _played, _asked, _looked, Missing, Marked) = (double.NaN, false, false, false, null, null);
 
     public override void Look(RaceState race)
     {
@@ -224,6 +228,11 @@ internal sealed class GarageNotice() : Notice("notes")
         }
         if (double.IsNaN(_outSince)) _outSince = race.Now;
         if (race.Now - _outSince < Settled || HasToWait) return;
+        if (Marked is var (lap, place) && CanListen)
+        {
+            Want(race, "mark.ask", 120, new CallSubject(-1) { Facts = new FactSheet(default, sendNames: false).Block("marked").Add("on_lap", lap, FactKind.LapNumber).Where("where", place) });
+            return;
+        }
         if (!_asked && CanKeep && laps > (session.IsRace ? 0 : EnoughLaps) && (!session.IsRace || race.Laps[race.Me].Finished || session.Phase >= SessionPhase.Checkered)) Want(race, "note.ask", 120);
         else if (!_looked && session.Kind is SessionKind.Practice or SessionKind.Testing)
         {
@@ -237,5 +246,6 @@ internal sealed class GarageNotice() : Notice("notes")
     {
         _played |= remark.Call == "note.play";
         _asked |= remark.Call == "note.ask";
+        if (remark.Call == "mark.ask") Marked = null;
     }
 }

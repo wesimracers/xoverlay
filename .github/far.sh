@@ -1,32 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u
-cat > try.ps1 <<'PS'
-$app = (Resolve-Path out/app/wesimracers.exe).Path
-$data = Join-Path (Get-Location) 'out/data'
-New-Item -ItemType Directory -Force $data | Out-Null
-icacls $data /grant 'Users:(OI)(CI)F' | Out-Null
-$first = Start-Process $app -ArgumentList '--data', $data, '--no-sound', '--background' -PassThru
-Start-Sleep 5
-"first runs: $(-not $first.HasExited), id $($first.Id), elevated: $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
-$began = Get-Date
-$out = Join-Path (Get-Location) 'out/second.txt'
-# As a normal user, like a double click beside a copy that was started as administrator.
-$command = "cmd /c `"`"$app`" --data `"$data`" --no-sound & echo %errorlevel% > `"$out`"`""
-Set-Content second.cmd "@echo off`r`nwhoami /groups | findstr Mandatory > `"$out`"`r`n`"$app`" --data `"$data`" --no-sound`r`necho ended with %errorlevel% >> `"$out`"`r`n"
-runas /trustlevel:0x20000 "$((Resolve-Path second.cmd).Path)"
-Start-Sleep 15
-"second:"; Get-Content $out -ErrorAction SilentlyContinue
-"copies now: $((Get-Process wesimracers -ErrorAction SilentlyContinue | Measure-Object).Count)"
-Add-Type 'using System; using System.Runtime.InteropServices; public static class W { [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t); [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr w); [DllImport("user32")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr w, out uint p); }'
-$p = 0; [void][W]::GetWindowThreadProcessId([W]::GetForegroundWindow(), [ref]$p); "in front: $((Get-Process -Id $p).ProcessName) $p"
-"errors in the log of Windows:"
-Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $began } -ErrorAction SilentlyContinue | Where-Object { $_.LevelDisplayName -eq 'Error' } | ForEach-Object { $_.Message.Substring(0, [Math]::Min(700, $_.Message.Length)) }
-"the same once more, with full rights:"
-$third = Start-Process $app -ArgumentList '--data', $data, '--no-sound' -PassThru; Start-Sleep 5; "third ended: $($third.HasExited) with $($third.ExitCode)"
-$p = 0; [void][W]::GetWindowThreadProcessId([W]::GetForegroundWindow(), [ref]$p); "in front: $((Get-Process -Id $p).ProcessName) $p"
-Get-Content out/data/logs/*.log | Select-Object -Last 12
-Stop-Process -Id $first.Id
-PS
-powershell -NoProfile -ExecutionPolicy Bypass -File try.ps1
-rm -rf out/app out/data
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit" | cut -c1-600 | head -80; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:" | cut -c1-900 | head -80; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:" | cut -c1-900 | head -80; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "warning|error|->" | head; ls -la out/app/*.exe; out/app/wesimracers.exe --check out/check; echo "check says $?"; cat out/check/check.txt | cut -c1-200; mkdir -p out/portable; cp out/app/wesimracers.exe out/portable/; touch out/portable/portable.txt; (out/portable/wesimracers.exe --background --no-sound & sleep 12; taskkill //IM wesimracers.exe //F) 2>&1 | tail -2; echo "portable: beside the program:"; ls -R out/portable | grep -v exe | head -30; echo "in the usual place:"; ls "$LOCALAPPDATA/wesimracers" 2>&1 | head -5; rm -rf out/portable; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "rror\(s\)"; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games 2>&1 | cut -c1-900 | tail -120 || true; rm -rf out/app

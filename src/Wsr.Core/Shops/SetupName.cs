@@ -23,6 +23,8 @@ public sealed record SetupName
     public int Number { get; init; } = 1;
     /// <summary>The Tuesday of its race week.</summary>
     public DateOnly? Week { get; init; }
+    /// <summary>Year and month of the version of the game it is made for, "2026.09" for 26S4. Empty when it does not say.</summary>
+    public string Version { get; init; } = "";
     /// <summary>The weather it was made in.</summary>
     public SetupWeather? Weather { get; init; }
 

@@ -56,7 +56,7 @@ internal sealed class Parts : IDisposable
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
         var isReal = !demo && played is null;
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
-        var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
+        var memory = new RaceMemory(memoryFolder, Worker);
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
@@ -85,8 +85,10 @@ internal sealed class Parts : IDisposable
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
+        ChatService? chat = null;
         var engineer = new EngineerService(new EngineerSurroundings
         {
+            Dictates = () => chat?.Dictates == true,
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
@@ -108,7 +110,7 @@ internal sealed class Parts : IDisposable
         Loop.Watch(target.Follow);
         var view = new TargetWatch();
         Loop.Watch(view.Follow);
-        var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
