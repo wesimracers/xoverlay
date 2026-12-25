@@ -56,7 +56,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>The entry of the running race was written after the driver had finished it.</summary>
     private volatile bool _hasResult;
     private volatile IReadOnlyDictionary<string, long>? _files;
-    private volatile bool _keep = true, _numbers = true;
+    private volatile bool _keep = true, _numbers = true, _hasReports;
 
     /// <param name="time">For the tests.</param>
     public RaceMemory(string folder, IWorker worker, TimeProvider? time = null)
@@ -115,7 +115,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>The recordings of a session and the moments marked in it.</summary>
     private static IEnumerable<string> FilesOf(SessionRecord session) => session.Recordings.Concat(session.Marks.Select(mark => mark.Clip)).Select(name => Path.GetFileName(name));
 
-    private void CountFiles() => _worker.Run(() => _files = RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => file.Length));
+    private void CountFiles() => _worker.Run(() => (_files, _hasReports) = (RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => file.Length), Directory.Exists(Reports)));
 
     /// <summary>Who is there right now. What happened so far comes with the entry at the end. Any thread: the lists are replaced, never changed.</summary>
     public SessionRecord? Running
@@ -180,6 +180,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         try
         {
             Directory.CreateDirectory(Reports);
+            _hasReports = true;
             foreach (var name in FilesOf(session).Where(Files.ContainsKey)) Nameless.Copy(Path.Combine(Recorder.Folder, name), Path.Combine(Reports, name));
             done(true);
         }
@@ -195,6 +196,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         try
         {
             Directory.CreateDirectory(Reports);
+            _hasReports = true;
             Png.Save(Path.Combine(Reports, name + ".png"), picture);
             done(true);
         }
@@ -397,6 +399,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
             try
             {
                 Directory.CreateDirectory(folder);
+                _hasReports = true;
                 File.WriteAllText(Path.Combine(folder, "report.txt"), ReportText.Write(what, facts, shown, info));
                 done(folder);
             }
