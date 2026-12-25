@@ -105,6 +105,21 @@ public sealed class RaceNightTests
         return Task.CompletedTask;
     });
 
+    /// <summary>iRacing shows nothing before its text is read, and that is work for the background thread.</summary>
+    [Fact]
+    public async Task On_a_busy_PC_a_game_is_there_as_soon_as_its_text_is_read() => await WhileTheGameTakesEveryCore(() =>
+    {
+        using var worker = new Worker();
+        var (overlay, began) = (new Clock(), Stopwatch.GetTimestamp());
+        var overlays = new OverlayHost([overlay]);
+        using var loop = new RaceLoop([new ShakyGame(worker)], NoKnowledge.Instance, worker, overlays);
+        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [overlay.Spec.Id] = new OverlaySettings { On = true } } }));
+        loop.Start();
+        Wait(() => IsThere(overlay), "the overlay is there");
+        Assert.InRange(Stopwatch.GetElapsedTime(began).TotalSeconds, 0, 3);
+        return Task.CompletedTask;
+    });
+
     /// <summary>What he says about the corner ahead is worth nothing after it.</summary>
     [Fact]
     public async Task On_a_busy_PC_the_voice_of_Windows_does_not_come_too_late() => await WhileTheGameTakesEveryCore(async () =>
@@ -155,10 +170,13 @@ public sealed class RaceNightTests
         public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => list.Text(new Box(0, 0, 60, 40), $"{context.Race.Frame.SessionTime:F1}", style.Value, style.Theme.Key);
     }
 
-    private sealed class ShakyGame : IGameReader
+    /// <param name="worker">Reads its text first, null = it has none.</param>
+    private sealed class ShakyGame(IWorker? worker = null) : IGameReader
     {
         private readonly RaceSimulator _race = new(Small);
         private long _last = Stopwatch.GetTimestamp();
+        private bool _asked;
+        private volatile bool _isRead = worker is null;
 
         public volatile bool FallsOver;
         public Sim Sim => Sim.IRacing;
@@ -170,6 +188,9 @@ public sealed class RaceNightTests
         public ReadResult Read(Frame frame)
         {
             if (FallsOver) throw new InvalidDataException("nonsense");
+            if (!_asked) worker?.Run(() => _isRead = true);
+            _asked = true;
+            if (!_isRead) return ReadResult.Nothing;
             var passed = Stopwatch.GetElapsedTime(_last).TotalSeconds;
             if (passed < 1 / 60.0) return ReadResult.Nothing;
             _last = Stopwatch.GetTimestamp();

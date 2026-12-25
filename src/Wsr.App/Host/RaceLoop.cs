@@ -46,8 +46,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
     private double _nextSearch, _nextStatus;
-    /// <summary>When a step with the game has last come to its end.</summary>
-    private double _workedAt;
+    /// <summary>When a step with the game has last come to its end, and when it has last brought a new picture of the race.</summary>
+    private double _workedAt, _givenAt;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
@@ -118,6 +118,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>The steps with the game end in an error again and again: its last numbers must not stay on the screen as if they were new.</summary>
     private bool FallsOver => _reader is not null && Clock - _workedAt > 2;
 
+    /// <summary>
+    /// The driver waits for what the background thread finds: the first part of the session, or the texts of the game, without which
+    /// iRacing's numbers say nothing. While a game stands still this is true too, and then there is nothing to do.
+    /// </summary>
+    private bool Waits => _comeback is { IsBusy: true } || (_reader is not null && Clock - _givenAt > 0.25);
+
     /// <summary>What was recorded before a restart is being played into the race state.</summary>
     private bool CatchesUp => _comeback is { IsFeeding: true };
 
@@ -132,7 +138,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
             if (FallsOver) _race.GoSilent();
-            if (_hurries != _comeback is { IsBusy: true }) _worker.Hurry(_hurries = !_hurries);
+            if (_hurries != Waits) _worker.Hurry(_hurries = !_hurries);
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
@@ -208,7 +214,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 return;
         }
         _framesSeen++;
-        frame.Clock = Clock;
+        frame.Clock = _givenAt = Clock;
         if (_comeback?.Holds(_race, _reader, frame) == true) return;
         frame.Clock = Clock;
         var info = _reader.Info;
