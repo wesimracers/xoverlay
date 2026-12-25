@@ -44,6 +44,15 @@ public sealed class FactSheet(Units units, bool sendNames)
 
     public IReadOnlyList<Fact> Facts => _facts;
 
+    /// <summary>Names and numbers of everybody in this session, for the check alone: a car that is not among them does not exist.</summary>
+    public IReadOnlyCollection<string> Field { get; private set; } = [];
+
+    public FactSheet Among(IReadOnlyCollection<string> field)
+    {
+        Field = field;
+        return this;
+    }
+
     /// <summary>Something in it may not leave this PC. Only our own sentences are made from it, only Windows reads them out, and no brain gets to know them.</summary>
     public bool StaysHere { get; private set; }
 
@@ -149,6 +158,7 @@ public sealed class FactSheet(Units units, bool sendNames)
             _facts.RemoveAll(old => old.Path.StartsWith(block, StringComparison.Ordinal));
         }
         _facts.InsertRange(0, newer._facts);
+        if (Field.Count == 0) Field = newer.Field;
         StaysHere |= newer.StaysHere;
         return this;
     }

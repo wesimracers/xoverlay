@@ -27,7 +27,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $App = Resolve-Path $App; $Game = Resolve-Path $Game; $Spoken = Resolve-Path $Spoken; $Out = Resolve-Path $Out
 # The library that reads the files cannot open every name: this one is as bad as they come.
 $data = "$Out/Meus dados $([char]0xE9)$([char]0x4E2D)$([char]0x0416)"
-$ears = "$data/better-ears"
+$ears = "$data/ears"
 $failed = @()
 $its = [Windows.Automation.AutomationElement]
 
@@ -102,7 +102,7 @@ End-App
 $cut = Here
 Say "the page has shown $(($shown | Select-Object -Unique) -join ', ') %"
 Say ('the app was killed after {0:F1} s with {1:F0} MB: {2}' -f ((Get-Date) - $began).TotalSeconds, ($cut / 1MB), ((Get-ChildItem $ears | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ', '))
-if (Test-Path "$ears/encoder-model.int8.onnx") { Problem 'a file that is not finished has its last name' }
+if (Test-Path "$ears/encoder.int8.onnx") { Problem 'a file that is not finished has its last name' }
 Start-App "$Spoken/en"
 $again = $script:running.StartTime
 Open-Page
@@ -213,13 +213,13 @@ Start-App "$Out/same" -hidden
 while (-not (Helper)) { Start-Sleep -Milliseconds 200 }
 Start-Sleep 12
 (Get-Process -Id (Helper).ProcessId).Modules | Where-Object { $_.ModuleName -match 'onnx|dxgi|dbghelp|version' } | ForEach-Object { Say "  beside foreign files: loaded $($_.FileName -replace '.*ears', '...ears')"; if ($_.FileName -match 'ears.(dxgi|dbghelp)') { Problem 'a foreign library was loaded' } }
-try { [IO.File]::Open("$ears/encoder-model.int8.onnx", 'Open', 'Write', 'ReadWrite').Close(); Problem 'a file in use can be changed' } catch { Say 'a file in use cannot be changed' }
+try { [IO.File]::Open("$ears/encoder.int8.onnx", 'Open', 'Write', 'ReadWrite').Close(); Problem 'a file in use can be changed' } catch { Say 'a file in use cannot be changed' }
 End-App; Start-Sleep 1
-$stream = [IO.File]::Open("$ears/encoder-model.int8.onnx", 'Open', 'ReadWrite'); $stream.Position = 300000000; $byte = $stream.ReadByte(); $stream.Position = 300000000; $stream.WriteByte($byte -bxor 1); $stream.Close()
+$stream = [IO.File]::Open("$ears/encoder.int8.onnx", 'Open', 'ReadWrite'); $stream.Position = 300000000; $byte = $stream.ReadByte(); $stream.Position = 300000000; $stream.WriteByte($byte -bxor 1); $stream.Close()
 Start-App "$Out/same" -hidden
 Start-Sleep 25
 Say "one byte was changed: files left $(@(Get-ChildItem $ears -ErrorAction SilentlyContinue).Count)"
-if ((Test-Path "$ears/encoder-model.int8.onnx") -or -not (Test-Path "$ears/decoder-model.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
-if (-not (Log | Select-Object -Last 12 | Select-String 'encoder-model.int8.onnx is damaged')) { Problem 'the log does not name the changed file' }
+if ((Test-Path "$ears/encoder.int8.onnx") -or -not (Test-Path "$ears/decoder.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
+if (-not (Log | Select-Object -Last 12 | Select-String 'encoder.int8.onnx is damaged')) { Problem 'the log does not name the changed file' }
 End-App; Stop-Process $race
 if ($failed) { $failed | ForEach-Object { Write-Output "PROBLEM $_" }; exit 1 }

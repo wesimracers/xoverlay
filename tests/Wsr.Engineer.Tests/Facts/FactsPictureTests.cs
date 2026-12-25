@@ -421,7 +421,7 @@ public sealed class FactsPictureTests
         Assert.Equal((3, 3), (sheet.Value("me.place"), sheet.Value("me.class_cars")));
         Assert.False(sheet.Has("behind.car"));
         Assert.Equal("Nobody behind you in your class.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.gap-behind", play.For("answer.gap-behind"))?.Text);
-        Assert.NotEqual("", new SentenceCheck(Language.English, sheet).Check("P4 is right behind you.").Complaint);
+        Assert.NotEqual("", new SentenceCheck(Language.English, sheet, isOurs: true).Check("P4 is right behind you.").Complaint);
     }
 
     [Fact]

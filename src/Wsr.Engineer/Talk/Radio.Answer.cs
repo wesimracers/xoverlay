@@ -1,4 +1,5 @@
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -12,9 +13,10 @@ public sealed partial class Radio
 {
     // In seconds.
     /// <summary>The driver waits: so long after his question he hears that somebody is at work.</summary>
-    private const double OneMoment = 3;
-    /// <summary>From the question to the end of the answer.</summary>
-    private const double QuickAnswer = 12, LongAnswer = 45, LongAnswerStanding = 90;
+    private const double OneMoment = 2.5, AnotherMoment = 15;
+    /// <summary>From the question to the end of the answer: only for a service that hangs. An AI that shall think hard gets so many times more.</summary>
+    private const double LongestAnswer = 30, LongestAnswerStanding = 90;
+    private const int ThinksHard = 4;
     private const double RaceAnswers = 2;
 
     /// <summary>How long the director may wait for a quiet moment before he answers.</summary>
@@ -41,7 +43,7 @@ public sealed partial class Radio
             KeepQuestion(question.Text, heard);
             if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
-            else await NearestAsync(question, _setup.Parts.Quick.Missing);
+            else await NearestAsync(question, _setup.Parts.Deep.Missing);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -76,24 +78,34 @@ public sealed partial class Radio
 
     private async Task ThinkAsync(Question question)
     {
-        using var patience = new Patience(QuickAnswer, _clock, question.Stop.Token);
+        var (brain, meter) = (_inCar && _setup.Parts.Quick.Part is not null || _setup.Parts.Deep.Part is null ? _setup.Parts.Quick : _setup.Parts.Deep, _setup.Meter);
+        using var patience = new Patience((_inCar ? LongestAnswer : LongestAnswerStanding) * (brain.Manner.Effort > Effort.Medium ? ThinksHard : 1), _clock, question.Stop.Token);
         var speech = question.Speech = new Speech(_speaker, _time, question.Since) { Line = Usable(question.Line), Question = question.Id };
+        var (spent, first) = (meter.Spent, double.NaN);
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.ForBrain, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token) { Changes = Changes });
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, ReadBack, patience.Token) { AsHeard = question.AsHeard, Certainty = question.Certainty, Changes = Changes });
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
-            throw AiFaults.New(AiErrorKind.Timeout, (_setup.Parts.Quick.Part ?? _setup.Parts.Deep.Part)!.Provider, "too_slow");
+            throw AiFaults.New(AiErrorKind.Timeout, brain.Part!.Provider, "too_slow");
         }
+        if (!double.IsNaN(first)) meter.Add(first, meter.Spent - spent);
         speech.IsKnown = true;
         await CompleteAsync(speech);
-        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync(question.Changed.Length > 0 ? "radio.copy" : "radio.unknown", question.Changed);
+        if (outcome is Outcome.Nothing or Outcome.Refused && speech.Sentences.Count == 0)
+        {
+            if (question.Changed.Length > 0) await FixedAsync("radio.copy", question.Changed);
+            else if (outcome == Outcome.Refused) await FixedAsync("radio.unknown");
+            // There was an answer, only a wrong one. "I don't know" would not be true.
+            else if (Hearing.Nearest(question.Text, _language) is not { } topic || !await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) await FixedAsync("radio.mixed-up");
+        }
 
         void Tell(Checked sentence)
         {
             if (speech.IsOver) return;
+            if (double.IsNaN(first)) first = Now - question.Since;
             question.IsAnswered = true;
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
@@ -105,15 +117,18 @@ public sealed partial class Radio
         void Changes(string changed) => (question.IsChange, question.Changed) = (true, changed.Length == 0 ? question.Changed : question.Changed.Length == 0 ? changed : $"{question.Changed}. {changed}");
     }
 
-    /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said.</summary>
+    /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said, and later again in other words.</summary>
     private async Task CalmAsync(double since)
     {
-        await Wait(OneMoment);
-        while (_onAir is { } other) await other.Over;
-        if (_question is not { IsAnswered: false } question || question.Since != since || !_setup.Speaks) return;
-        var (line, clip) = _moment ?? MakeMoment();
-        _moment = null;
-        await FixedAsync(line, ready: clip);
+        for (var wait = OneMoment; ; wait = AnotherMoment)
+        {
+            await Wait(wait);
+            while (_onAir is { } other) await other.Over;
+            if (_question is not { IsAnswered: false } question || question.Since != since || !_setup.Speaks) return;
+            var (line, clip) = _moment ?? MakeMoment();
+            _moment = null;
+            await FixedAsync(line, ready: clip);
+        }
     }
 
     private (Line Line, Task<Clip?>? Clip) MakeMoment()
@@ -164,7 +179,7 @@ public sealed partial class Radio
         if (_question != question) return;
         if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) return;
         // Often it was only misheard, and then he says it once more.
-        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.unknown" : await IsRacingAsync() ? "radio.not-understood" : "radio.only-usual", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
+        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.mixed-up" : await IsRacingAsync() ? "radio.not-understood" : "radio.only-usual", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
     }
 
     /// <summary>A game runs. Without one somebody tries whether he is heard, and "I didn't get that" would be the wrong answer to "one, two, three".</summary>

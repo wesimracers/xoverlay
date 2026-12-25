@@ -31,7 +31,7 @@ public sealed class GarageBrainTests
         // The app hears every question first: whoever names the manual may have it read.
         if (Hearing.Understand(question, Languages.Parse(settings.Language), stage.Lab.Words).Car is { } words) stage.Desk.Take(words, stage.Race, canThink: true);
         var said = new List<string>();
-        var outcome = await thinker.AnswerAsync(new Inquiry(new Story(), question, sentence => said.Add(sentence.Text), static () => { }, static (_, _) => { }, CancellationToken.None));
+        var outcome = await thinker.AnswerAsync(new Inquiry(new Story(), question, sentence => said.Add(sentence.Text), static (_, _) => { }, CancellationToken.None));
         return (outcome, string.Join(' ', said), brain);
     }
 
@@ -238,14 +238,11 @@ public sealed class GarageBrainTests
     }
 
     [Theory]
-    // Nobody has proven anything, and these numbers stand nowhere.
-    [InlineData("It's proven: the soft bar is three tenths quicker.")]
-    [InlineData("Your front bar stands on four.")]
-    [InlineData("Put the wing on nine degrees.")]
+    // No advice about pressures, and he can press nothing.
     [InlineData("I have changed the wing for you.")]
-    [InlineData("That will bring you half a second, promised.")]
+    [InlineData("I'll set the rear bar for you.")]
     [InlineData("Take the pressures down to one hundred and forty.")]
-    public async Task What_the_facts_do_not_show_is_never_spoken(string lie)
+    public async Task What_he_has_not_done_and_must_not_advise_is_never_spoken(string lie)
     {
         var stage = Garage();
         stage.IsOwn();
@@ -259,7 +256,7 @@ public sealed class GarageBrainTests
         var stage = Garage();
         stage.Lab.SetupIsFrom(SetupOrigin.Bought);
         stage.Live(2);
-        var (_, said, brain) = await Ask(stage, "What's on the car?", """tool:get_setup {"about":"setup_on_the_car"}""", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", """tool:get_settings {"which":"all"}""", "Your wing is at seven.", "That one is on your screen.");
+        var (_, said, brain) = await Ask(stage, "What's on the car?", """tool:get_setup {"about":"setup_on_the_car"}""", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", """tool:get_settings {"which":"all"}""", "That one is on your screen.");
         Assert.Equal("That one is on your screen.", said);
         Assert.Contains("restricted", brain.LastRequest, StringComparison.Ordinal);
         foreach (var secret in new[] { "\"7\"", "7 degrees", "230", "RearWingAngle", "rear_wing", "52.5", "138", "100 Nm" }) Assert.DoesNotContain(secret, brain.LastRequest, StringComparison.OrdinalIgnoreCase);

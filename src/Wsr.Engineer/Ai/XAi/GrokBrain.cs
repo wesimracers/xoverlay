@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Ai.XAi;
 
@@ -12,7 +13,7 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
     /// <summary>Models for other things than talking about a race, and older ones whose depth of thinking cannot be chosen.</summary>
     private static readonly string[] Others = ["imagine", "image", "video", "voice", "tts", "stt", "embed", "code", "build", "multi-agent", "grok-3", "grok-4-", "grok-4.20"];
 
-    public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["grok-4.3"] : ["grok-4.7"];
+    public override IReadOnlyList<string> Recommended(bool quick) => quick ? ["grok-4.3", "grok-4.7"] : ["grok-4.7", "grok-4.3"];
 
     protected override string ModelsAddress => Home + "/models";
 
@@ -27,14 +28,16 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
 
     protected override void WriteRequest(Utf8JsonWriter json, BrainRequest request, Action history)
     {
-        // Only 4.3 can answer without thinking, and it knows no "high".
-        var light = request.Model.StartsWith("grok-4.3", StringComparison.Ordinal);
         json.WriteString("model", request.Model);
         json.WriteBoolean("store", false);
         json.WriteBoolean("stream", true);
-        json.WriteStartObject("reasoning");
-        json.WriteString("effort", request.Depth switch { ThinkDepth.Off when light => "none", ThinkDepth.High when !light => "high", ThinkDepth.High or ThinkDepth.Medium => "medium", _ => "low" });
-        json.WriteEndObject();
+        if (HowFor(request) is { } how)
+        {
+            json.WriteStartObject("reasoning");
+            json.WriteString("effort", how.Still ? "none" : how.Effort switch { Effort.Low => "low", Effort.Medium => "medium", Effort.High => "high", _ => "xhigh" });
+            json.WriteEndObject();
+            if (how.Fast) json.WriteString("service_tier", "priority");
+        }
         json.WriteStartArray("include");
         json.WriteStringValue("reasoning.encrypted_content");
         json.WriteEndArray();
@@ -60,7 +63,7 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
     }
 
     /// <summary>Its look-ups are left out here and come as data: whether Grok accepts look-ups it has not made itself is not documented.</summary>
-    protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls)
+    protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls, bool lasts)
     {
         if (HasText(text)) WriteMessage(json, "assistant", text);
     }

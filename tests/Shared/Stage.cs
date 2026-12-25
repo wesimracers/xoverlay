@@ -67,6 +67,12 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
     public TalkNow Talk { get; set; } = new();
+    public IReadOnlyList<BrainModel> Models(string service, bool quick) => service switch
+    {
+        "anthropic" => [new("claude-sonnet-5-6", "Sonnet 5.6", Effort.Max, null, 0), new("claude-opus-5-5", "Opus 5.5", Effort.Max, null, 2), new("claude-haiku-5-5", "Haiku 5.5", Effort.Max, Effort.High, 0)],
+        "openai" => [new("gpt-6.2-sol", "GPT-6.2 Sol", Effort.High, null, 2)],
+        _ => [],
+    };
     public string Mute { get; set; } = "";
     public float Loudness { get; set; }
     public string? Microphone { get; set; } = "Headset";
@@ -111,12 +117,10 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 internal sealed class StandInEars : IEarsDesk
 {
     public EarsState State { get; set; } = new(EarsStep.Missing);
-    public bool HasFormer { get; set; }
     public long Lacks { get; set; }
     public List<string> Asked { get; } = [];
     public void Get() => Asked.Add("get");
     public void Remove() => Asked.Add("remove");
-    public void RemoveFormer() => Asked.Add("remove the former ones");
 }
 
 internal sealed class StandInVoices : IVoiceDesk
