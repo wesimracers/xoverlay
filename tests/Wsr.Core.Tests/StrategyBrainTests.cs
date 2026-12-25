@@ -214,6 +214,30 @@ public sealed class StrategyBrainTests
             Assert.Equal(tyres, _brain.Solve(At(11, 38, 20) with { Fade = 0.065f, Standing = [new PlannedStop(24, 30, float.NaN, tyres)] }).Plan!.Stops[0].Tyres);
     }
 
+    /// <summary>
+    /// Behind the safety car, two laps before the flag and with fuel for ten more: whether there is a last lap more nobody knows, and the stop would only be made on that one. Its
+    /// price counted with that chance, but what the yellow takes off it in full, so he was called in for no fuel and no tyres.
+    /// </summary>
+    [Theory]
+    [InlineData(27, 26)]
+    [InlineData(26, 27)]
+    public void Under_yellow_nobody_comes_in_for_nothing(int likely, int other)
+    {
+        foreach (var chance in (float[])[0.1f, 0.25f, 0.5f, 0.75f, 0.9f])
+            Assert.Empty(_brain.Solve(At(25, 27, 14) with { Yellow = true, Yellows = 1, Lengths = [new RaceLength(likely, chance), new RaceLength(other, 1 - chance)] }).Plan!.Stops);
+        var random = new Random(3);
+        for (var i = 0; i < 150; i++)
+        {
+            var (lap, left) = (random.Next(2, 40), random.Next(1, 14));
+            var input = At(lap, lap + left, random.Next(1, 30)) with
+            {
+                Yellow = true, Yellows = random.Next(3), TyreAge = random.Next(30), IsChanging = random.Next(4) == 0,
+                Lengths = [.. new[] { left, left - 1, left + 1 }.Where(static laps => laps >= 0).OrderBy(_ => random.Next()).Select((laps, at) => new RaceLength(lap + laps, at == 0 ? 0.6f : 0.2f))],
+            };
+            Assert.DoesNotContain(_brain.Solve(input).Plan!.Stops, stop => stop is { Fuel: <= 0, Tyres: TyreMark.Unknown });
+        }
+    }
+
     [Fact]
     public void Yellows_are_worth_something_only_where_they_can_come()
     {
