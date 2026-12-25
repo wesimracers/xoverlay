@@ -94,7 +94,7 @@ internal sealed partial class Blocks
             return;
         }
         if (next > 0 || race.Target.Corners.Count == 0) return;
-        var asked = float.IsNaN(subject.Place.Fraction) ? CornerNumbered(subject.Place.Turn) : race.Track.CornerAt(subject.Place.Fraction);
+        var asked = float.IsNaN(subject.Place.Fraction) ? race.Track.CornerWith(subject.Place.Turn) : race.Track.CornerAt(subject.Place.Fraction);
         if (asked is null || race.Target.Corners.FirstOrDefault(corner => corner.Corner.Number == asked.Number) is not { } found) Sheet.Word("compared", "no");
         else Compared(found, block);
     }
@@ -133,11 +133,9 @@ internal sealed partial class Blocks
         else Put(lost > 0 ? "lost" : "won", MathF.Abs(lost), FactKind.Seconds, 1);
     }
 
-    private Corner? CornerNumbered(int turn) => race.Track.Corners.FirstOrDefault(corner => race.Track.PlaceAt(corner.Apex).Turn == turn);
-
     private void UnknownCorner()
     {
-        var known = race.Track.Corners.Select(corner => race.Track.PlaceAt(corner.Apex).Turn).Where(number => number > 0).Distinct().ToList();
+        var known = race.Track.Corners.Select(corner => corner.Official).Where(number => number > 0).Distinct().ToList();
         Problem("unknown_corner", "I do not know this corner by its number.", known.Count > 0 ? "turns I know: " + string.Join(", ", known) : "ask for corner 0: where he loses most");
     }
 }

@@ -393,8 +393,7 @@ hear.behind = behind | you have # on @ | you have got # on @ | behind me | car b
 hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
-hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining | remain | before the end | from the end
-hear.to-go = left | go | remaining | remain | end
+hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining
 hear.tyres = tyres | tyre wear | tyre | rubber | tread | wear
 hear.position = position | place | where am i | where are we | what p | which place | what place | our position | standing
 hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap | lap times
@@ -409,7 +408,7 @@ hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan |
   | how many laps till the stop | how many laps to the next stop | how many laps until the next stop
   | ^ this lap $ | is this the lap | is it this one | this lap or next | this lap or next lap | this lap or the next | this lap or the next one | this one or the next | this one or the next one | now or next lap
 hear.now = box this lap | pit this lap | stop this lap | box on this lap | come in this lap | box now | pit now | stop now | come in now | boxing this lap or not | in this lap | box this one | pit this one
-hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap | stopping this lap | i am stopping this lap | we are stopping this lap
+hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap
   | coming in this lap | coming in now | i will box | i will pit | i will come in | i will box this lap | i will pit this lap | i will come in this lap | i am boxing this lap | i am pitting this lap | i am coming in this lap
   | i am boxing now | i am pitting now | i am coming in now | we are stopping
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out

@@ -99,7 +99,7 @@ internal static class TableSheet
     private static OverlayContext Tell(OverlayContext context)
     {
         var race = context.Race;
-        Put(race.Strategy, "Saving", new SavingBill(0.9f, 41, 35, 12, 9, 40, [1, 7], Trust.Measured));
+        Put(race.Strategy, "Saving", new SavingBill(0.9f, 41, 35, 12, 40, [1, 7], Trust.Measured));
         Put(race.Strategy, "FreeTyres", 4);
         Put(race.Strategy, "NetPosition", 4);
         Put(race.Incidents, "Points", 18);
