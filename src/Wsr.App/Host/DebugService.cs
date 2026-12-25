@@ -1,3 +1,4 @@
+using Wsr.App.Native;
 using Wsr.Core.Doctor;
 using Wsr.Core.History;
 using Wsr.Core.Settings;
@@ -20,6 +21,9 @@ internal sealed class DebugService : IAppService
         loop.WatchGame(book.Look);
         loop.Watch(race => book.Follow(race, screen));
     }
+
+    /// <summary>For <see cref="DebugBook.Link"/>.</summary>
+    public static bool Link(string from, string to) => Kernel32.CreateHardLink(to, from, 0) != 0;
 
     public string Name => "Debug";
     public string Page => "General";

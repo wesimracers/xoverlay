@@ -309,12 +309,7 @@ public sealed class MapOverlay : Overlay
             {
                 if (float.IsNaN(places[car].X) || car == race.Me) continue;
                 var (mine, pointed) = (race.SameClass(car, race.Me), context.Pointed.Car == car && race.Now < context.Pointed.Until);
-                if (race.Info.Driver(car)!.IsPaceCar)
-                {
-                    if (layer == Layer.OtherClasses) SafetyCar(style, list, places[car]);
-                    continue;
-                }
-                var isTrouble = race.Status.IsInTrouble(car);
+                var isTrouble = race.Info.Driver(car)!.IsPaceCar || race.Status.IsInTrouble(car);
                 if (layer != (rivals.Contains(car) ? Layer.WithPlace : isTrouble || pointed ? Layer.Trouble : mine ? Layer.MyClass : Layer.OtherClasses)) continue;
                 var plate = PlateOf(race, style, car);
                 if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, places[car], pointed);
@@ -391,16 +386,7 @@ public sealed class MapOverlay : Overlay
         list.Text(disc, Format.Whole(buffer, place), style.Label, plate.Ink, TextAlign.Center);
     }
 
-    /// <summary>Nobody's rival and no danger: it has its name where others have a place or a warning.</summary>
-    private static void SafetyCar(OverlayStyle style, DisplayList list, (float X, float Y) at)
-    {
-        var plate = Square(at, style.Label.LineHeight + 2).Inset(-style.Unit, 0);
-        list.Fill(plate.Inset(-1), style.Theme.Panel, plate.Height);
-        list.Fill(plate, style.Theme.Text, plate.Height);
-        list.Text(plate, "SC", style.Label, style.Theme.Panel, TextAlign.Center);
-    }
-
-    /// <summary>Standing, slow or off the track.</summary>
+    /// <summary>Standing, slow or off the track; and the safety car, which means the same for everybody.</summary>
     private static void Trouble(OverlayStyle style, DisplayList list, (float X, float Y) at, bool pointed)
     {
         var sign = Square(at, (int)(style.Value.Size * 0.9f));

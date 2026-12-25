@@ -32,8 +32,11 @@ public sealed partial class Radio
         Book.Say(You, text, meaning + _kept);
     }
 
-    /// <param name="why">Of the voice or of whoever was to come first.</param>
-    private void KeepUnsaid(Call call, string why) => Book.Say(He, "(not said)", $"{why}; {call.Name}: \"{call.Line?.Text}\"");
+    /// <summary>He wanted to say it, and it never came to that.</summary>
+    private void KeepUnsaid(Call call)
+    {
+        if (Book.IsOn) Book.Say(He, "(not said)", $"too late, or somebody else was talking; {call.Name}: \"{call.Line?.Text}\"");
+    }
 
     /// <summary>The end of something that he has said, or wanted to say.</summary>
     /// <param name="heard">As much of it as the driver has heard.</param>

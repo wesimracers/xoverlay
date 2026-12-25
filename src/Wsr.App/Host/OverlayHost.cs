@@ -216,7 +216,7 @@ internal sealed class OverlayHost : IDisposable
         LayOut();
     }
 
-    /// <summary>A car shows its energy for the first time when it is on track, and Fuel gets a second line. Who sits in the car keeps his sizes, so that is looked for in the garage.</summary>
+    /// <summary>In the garage a table shows everybody who is there, and at the start of a session that is nobody.</summary>
     private bool HasGrown(double clock)
     {
         if (clock < _nextLook) return false;
