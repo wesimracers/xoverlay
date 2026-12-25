@@ -4,6 +4,7 @@ using System.Text.Json;
 using Wsr.Core.Net;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -14,7 +15,7 @@ namespace Wsr.Engineer.Tests;
 public sealed class OpenAiLiveTests : IAsyncDisposable
 {
     private const double Step = 0.04;
-    private readonly ManualClock _clock = new();
+    private readonly FakeTime _clock = new();
     private readonly FakeLive _service = new();
     private readonly FakeSpending _spending = new();
     private readonly FakeKeys _keys = new();
