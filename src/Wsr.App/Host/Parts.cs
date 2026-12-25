@@ -142,7 +142,7 @@ internal sealed class Parts : IDisposable
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         updates = new UpdateService(app, Loop, doctor, _web);
         var workplace = Path.Combine(ownFolder, "workshop");
-        var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns);
+        var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns, () => Loop.Status.Driving);
         workshop = new WorkshopDesk(new WorkshopSurroundings
         {
             Hands = hands,

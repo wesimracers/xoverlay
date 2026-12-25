@@ -138,7 +138,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             var said = Noise.IsInvented(text, certainty) ? "" : repair(text);
             book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}");
             // What only makes sense with other words than those that were heard is a good guess, and no more.
-            if (said.Length > 0) Certainty = said == text ? certainty : 0;
+            if (said.Length > 0) Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
             return said;
         }
 

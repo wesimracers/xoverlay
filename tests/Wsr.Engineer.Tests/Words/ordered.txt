@@ -33,6 +33,14 @@ en | Full tank, four tyres. | full tank, tyres
 en | Full tank and no tyres | full tank, no tyres
 en | Half a tank | open 50 %
 en | Fill half the tank | 50 %
+en | Four tyres or two? | nothing
+en | Four to five. | nothing
+en | Two. | nothing
+en | Four. | open tyres
+en | All of them. | open tyres
+en | Do that all. | open tyres, yes
+en | Get back. | nothing
+en | Just the car in front. | nothing
 en | Put in half a tank | 50 %
 en | Half a tank of fuel, no tyres | 50 %, no tyres
 en | Fuel for ten laps | 10 laps
@@ -176,6 +184,8 @@ en | Can we skip the tyres? | open no tyres
 en | Can we go to slicks? | open tyres D
 en | Wets? | open tyres W
 en | Can we do twenty litres? | 20 L
+pt-BR | 30 litros, 100 pneus. | 30 L, no tyres
+pt-BR | Olha de novo. | nothing
 pt-BR | Vinte litros, sem pneus. | 20 L, no tyres
 pt-BR | vinte litros sem trocar pneu | 20 L, no tyres
 pt-BR | 20 litros e não troca os pneus | 20 L, no tyres

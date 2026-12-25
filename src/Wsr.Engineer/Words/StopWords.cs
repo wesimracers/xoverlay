@@ -1,5 +1,6 @@
 using System.Buffers;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -35,7 +36,7 @@ public sealed record StopWish
     public PitService Keeps { get; init; }
     /// <summary>"Two tyres": which ones he has not said.</summary>
     public bool IsTwo { get; init; }
-    /// <summary>As in <see cref="Core.Race.TyreMark"/>, '\0' = not named.</summary>
+    /// <summary>As in <see cref="TyreMark"/>, '\0' = not named.</summary>
     public char Kind { get; init; }
     public bool? Windscreen { get; init; }
     public bool? FastRepair { get; init; }
@@ -74,11 +75,13 @@ internal static class StopWords
         /// <summary>"Change", "use": what comes behind it is wanted and not asked about. "Could you ...?" is no question, and "could we ...?" may be one.</summary>
         Do = 0x800_0000, Ask = 0x1000_0000, Maybe = 0x1_0000_0000,
         Yes = 0x2000_0000, Leave = 0x4000_0000,
-        /// <summary>"Do I have ...": he wants to know something.</summary>
+        /// <summary>"Do I have ...": he wants to know something, or speaks of a car.</summary>
         Other = 0x8000_0000,
+        /// <summary>"All": of the tyres, when he says so or was asked. "Do all that" is no order.</summary>
+        All = 0x2_0000_0000,
     }
 
-    private const Word Sides = Word.Left | Word.Right | Word.Front | Word.Rear, Kinds = Word.Wet | Word.Dry | Word.Soft | Word.Medium | Word.Hard, OfTyres = Word.Tyres | Word.New | Sides | Kinds, AboutFuel = Word.Fuel | Word.Fill | Word.Refuel,
+    private const Word Sides = Word.Left | Word.Right | Word.Front | Word.Rear, Kinds = Word.Wet | Word.Dry | Word.Soft | Word.Medium | Word.Hard, OfTyres = Word.Tyres | Word.New | Word.All | Sides | Kinds, AboutFuel = Word.Fuel | Word.Fill | Word.Refuel,
         Things = OfTyres | Word.Fuel | Word.Refuel | Word.Full | Word.End | Word.Screen | Word.Repair;
 
     private static readonly (Word Word, string List)[] Lists = [.. Enum.GetValues<Word>().Select(word => (word, "pit." + word.ToString().ToLowerInvariant()))];
@@ -142,9 +145,17 @@ internal static class StopWords
         {
             if (AmountOf(number) is not var (amount, unit)) return false;
             var isBare = unit == StopUnit.Own;
+            // In Portuguese "cem" and "sem" sound the same, and nobody has a hundred tyres.
+            if (isBare && amount == 100 && At(i + 1) is { IsCut: false } next && next.Is(Things)) return _isDenied = true;
             // "The left ones": there that is a number.
             if (isBare && amount == 1) return true;
-            if (isBare && amount is 2 or 4 && ((At(i + 1).Word | At(i - 1).Word) & OfTyres | (parts.Exists(part => part.Is(AboutFuel)) ? 0 : OfTyres)) != 0) (_tyres, _all, _wish) = (true, _all | Word.New, _wish with { IsTwo = amount == 2 });
+            var isBeside = ((At(i + 1).Word | At(i - 1).Word) & OfTyres) != 0;
+            if (isBare && amount is 2 or 4 && (isBeside || !parts.Exists(part => part.Is(AboutFuel))))
+            {
+                // "Four tyres or two?", "four to five". And a lone "two" is a misheard "sim" more often than it is an order.
+                if (!isBeside && (parts.Count == 1 ? amount == 2 : parts.Count(part => part.Number is not null) > 1)) return false;
+                (_tyres, _all, _wish) = (true, _all | Word.New, _wish with { IsTwo = amount == 2 });
+            }
             // "Thirty, not twenty."
             else if (!_isDenied)
             {
@@ -189,7 +200,7 @@ internal static class StopWords
             if (part.Is(Kinds) && !stays) _wish = _wish with { Kind = part.Is(Word.Wet) ? 'W' : part.Is(Word.Dry) ? 'D' : part.Is(Word.Soft) ? 'S' : part.Is(Word.Medium) ? 'M' : 'H' };
             // "Keep the tyres", "no new tyres". But "not the rears" says nothing about the others, and a new windscreen is no tyre.
             if (part.Is(Word.Tyres | Kinds)) (_tyres, _isStrong) = (!stays ? _tyres ?? true : _wish.Keeps == 0 ? false : _tyres, _isStrong || stays);
-            else if (part.Is(Word.New) && !stays && !next.Is(Word.Screen | Word.Repair | Word.Fuel)) _tyres ??= true;
+            else if (part.Is(Word.New | Word.All) && !stays && !next.Is(Word.Screen | Word.Repair | Word.Fuel)) _tyres ??= true;
         }
 
         private StopWish? Finish(bool isQuestion)
@@ -211,7 +222,7 @@ internal static class StopWords
             if (!_wish.Names) return _wish.Agrees is null ? null : _wish;
             var isWanted = Has(Word.Do | Word.Only | Word.Ask);
             _isStrong |= (_wish.Keeps != 0 && Has(Word.Tyres)) || _wish.Fuel switch { StopFuel.Amount => Has(AboutFuel) || isBeside, StopFuel.ToTheEnd => Has(AboutFuel) || isWanted || isBeside, StopFuel.Some => true, _ => false }
-                || (isNamed && (isWanted || Has(AboutFuel | Word.New | Kinds) || (wheels != 0 && Has(Word.Tyres)))) || (_wish.FastRepair == true && (isWanted || _wish.Fuel != StopFuel.Unsaid || _wish is not { Tyres: null, Windscreen: null }));
+                || (isNamed && ((isWanted && Has(OfTyres & ~Word.All)) || Has(AboutFuel | Kinds) || (Has(Word.New) && Has(Word.Tyres | Word.All | Word.Do | Word.Only)) || (wheels != 0 && Has(Word.Tyres)))) || (_wish.FastRepair == true && (isWanted || _wish.Fuel != StopFuel.Unsaid || _wish is not { Tyres: null, Windscreen: null }));
             // "New tyres?", "fuel to the end?", "slicks?": he may just want to know it. With an amount, a "no" or a "could you" it is an order all the same.
             var isPlain = _wish.Fuel is StopFuel.Amount or StopFuel.Nothing || _wish.Nothing
                 || (!Has(Word.Maybe) && _wish.Kind == '\0' && (Has(Word.Ask) || _wish is { Tyres: PitService.None } or { Windscreen: false } or { FastRepair: false }));
