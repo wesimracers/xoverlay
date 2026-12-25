@@ -434,7 +434,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise", "coaching"], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
     };
 
     // ---- one touch ----

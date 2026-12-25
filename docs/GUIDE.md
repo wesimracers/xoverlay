@@ -246,14 +246,14 @@ Several Windows accounts can share their settings and laps: at the first start, 
 
 Needs a key for an AI (page *Engineer*).
 
-**Settings, at once.** Hold the talk button and say it: "Show five cars ahead in Relative." "Hide the wind." "Talk a bit less." "Speak Portuguese from now on." "Undo that." He sets it and says what it is now. What costs money, sends something away, lets somebody else in or deletes he leaves to you, and names the page.
+**Settings, at once.** Hold the talk button and say it: "Show five cars ahead in Relative." "Hide the wind." "Talk a bit less." "Speak Portuguese from now on." "Undo that." He sets it and says what it is now. What costs money, sends something away or deletes he leaves to you, and names the page.
 
-**What no setting can do.** Say what is wrong or what you would like, to him or on the page *Workshop*: "The gap in Relative should have two decimals." An AI changes the program itself on your PC, builds it, lets it check itself, and starts it when you are out of the car. The page shows what is going on and what it has cost: usually half a dollar to a few dollars, and it asks you after five. If the change needs something the program could not do before, for example the internet, nothing of it runs before you have allowed it.
+**What no setting can do.** Say what is wrong or what you would like, to him or on the page *Workshop*: "The gap in Relative should have two decimals." An AI changes the program itself on your PC, builds it, lets it check itself, and starts it when you are out of the car. The page shows what is going on and what it has cost: usually half a dollar to a few dollars, and it asks you after five. If the change needs something the program could not do before, for example the internet, it waits for your click.
 
-- *Undo* takes a change back. If the new program does not start or hangs, the old one comes back by itself within a minute, with your settings as they were.
+- *Undo* takes a change back. If the new program does not start, the old one comes back by itself.
 - The first time Microsoft's free build tools are fetched, about 300 MB.
 - An update brings the app as everybody has it. *Make it again* repeats what you still want.
-- *With another AI on this PC*: Claude Code or Codex can do the work, if you would rather use your subscription. The app gets the source ready, you copy the order for them, and when they have finished you choose *Build it*.
+- *With another AI on this PC* gives you the order as a text for Claude Code or Codex, if you would rather use your subscription.
 
 ## When something is wrong
 

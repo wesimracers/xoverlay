@@ -1,3 +1,6 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx --nologo -v q 2>&1 | grep -E "error|warn|Elapsed" | sort -u | head -60; test ${PIPESTATUS[0]} -eq 0
+for t in Core; do
+dotnet build tests/Wsr.$t.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | cut -c1-300 | head
+dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~Debug" --logger "console;verbosity=normal" 2>&1 | grep -v "^  Passed\|^\s*at System\|^\s*at Xunit\|^\[xUnit\|^\s*$" | cut -c1-500 | tail -60
+done

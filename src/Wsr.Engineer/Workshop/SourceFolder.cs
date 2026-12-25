@@ -30,8 +30,6 @@ public sealed class SourceFolder(string folder)
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
     /// <summary>The files of this order as they were before it, null = there was none.</summary>
     private readonly SortedDictionary<string, string?> _before = new(StringComparer.Ordinal);
-    /// <summary>What <see cref="Lay"/> has laid out.</summary>
-    private Func<Dictionary<string, byte[]>> _laid = static () => [];
 
     public string Folder => _root;
 
@@ -87,7 +85,10 @@ public sealed class SourceFolder(string folder)
     public string Change(string file, string old, string fresh)
     {
         file = Name(file);
-        if (Refuses(file) is { Length: > 0 } refusal) throw new WorkshopException(refusal);
+        if (!Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)))
+            throw new WorkshopException($"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}.");
+        if (Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)))
+            throw new WorkshopException($"{file} can only be read: updates, the way back, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that.");
         var text = TextOf(file);
         if (text is null && old.Length > 0) throw new WorkshopException($"There is no file {file}.");
         if (text is not null && old.Length == 0) throw new WorkshopException($"{file} exists already. Say which text in it is to be replaced.");
@@ -106,25 +107,6 @@ public sealed class SourceFolder(string folder)
         return "Changed.";
 
         static string Windows(string text) => text.ReplaceLineEndings("\r\n");
-    }
-
-    /// <returns>Why this file can only be read. Empty = it can be changed.</returns>
-    private static string Refuses(string file) =>
-        !Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)) ? $"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}."
-        : Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)) ? $"{file} can only be read: updates, the way back, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that." : "";
-
-    /// <summary>Another AI has worked in the folder with tools of its own. After this it is known here what it has changed.</summary>
-    /// <returns>What is wrong with that. Empty = nothing.</returns>
-    public string Look()
-    {
-        var laid = _laid();
-        _before.Clear();
-        foreach (var file in All().Union(laid.Keys.Where(static file => Readable.Contains(Path.GetExtension(file)))))
-        {
-            var (before, now) = (laid.GetValueOrDefault(file), TextOf(file));
-            if (before is null || now is null || !File.ReadAllBytes(PlaceOf(file)).AsSpan().SequenceEqual(before)) _before[file] = before is null ? null : new StreamReader(new MemoryStream(before)).ReadToEnd();
-        }
-        return _before.Count == 0 ? "Nothing is changed in the source yet." : _before.Keys.Select(Refuses).FirstOrDefault(static refusal => refusal.Length > 0) ?? "";
     }
 
     // ---- what becomes of it ----
@@ -156,10 +138,10 @@ public sealed class SourceFolder(string folder)
     public IReadOnlyList<string> NewPowers(bool withTests = false) =>
         CodePowers.Of(_before.Where(entry => entry.Key.StartsWith("src/", StringComparison.Ordinal) || withTests).Where(static entry => entry.Key.EndsWith(".cs", StringComparison.Ordinal)).Select(entry => (entry.Value ?? "", TextOf(entry.Key) ?? "")));
 
-    /// <summary>The order is done: every file that it has changed or made goes into a folder as it is now, for <see cref="Lay"/>. One that is gone is an empty one there: for the compiler that is the same.</summary>
+    /// <summary>The order is done: every file that it has changed or made goes into a folder as it is now, for <see cref="Lay"/>.</summary>
     public void Keep(string change)
     {
-        foreach (var file in Changed) SafeFile.Write(Path.Combine(change, file.File), Encoding.UTF8.GetBytes(TextOf(file.File) ?? ""), keepOld: false);
+        foreach (var file in Changed) SafeFile.Write(Path.Combine(change, file.File), Encoding.UTF8.GetBytes(TextOf(file.File)!), keepOld: false);
     }
 
     /// <summary>
@@ -169,22 +151,9 @@ public sealed class SourceFolder(string folder)
     /// </summary>
     /// <param name="zip">All of it lies in one folder in there.</param>
     /// <param name="changes">Folders that <see cref="Keep"/> has made.</param>
-    public static SourceFolder Lay(string folder, string zip, IReadOnlyList<string> changes)
+    public static SourceFolder Lay(string folder, string zip, IEnumerable<string> changes)
     {
-        var source = new SourceFolder(folder) { _laid = () => Wanted(zip, changes) };
-        var wanted = source._laid();
-        foreach (var (file, bytes) in wanted)
-        {
-            var place = Path.GetFullPath(source.PlaceOf(file));
-            if (!place.StartsWith(source._root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new WorkshopException($"\"{file}\" does not belong into the source.");
-            if (!File.Exists(place) || !File.ReadAllBytes(place).AsSpan().SequenceEqual(bytes)) SafeFile.Write(place, bytes, keepOld: false);
-        }
-        foreach (var left in source.All().Where(file => !wanted.ContainsKey(file)).ToList()) File.Delete(source.PlaceOf(left));
-        return source;
-    }
-
-    private static Dictionary<string, byte[]> Wanted(string zip, IReadOnlyList<string> changes)
-    {
+        var source = new SourceFolder(folder);
         var wanted = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         using (var pack = ZipFile.OpenRead(zip))
             foreach (var entry in pack.Entries.Where(static entry => entry.Name.Length > 0))
@@ -196,7 +165,14 @@ public sealed class SourceFolder(string folder)
             }
         foreach (var change in changes)
             foreach (var place in Directory.EnumerateFiles(change, "*", SearchOption.AllDirectories)) wanted[Path.GetRelativePath(change, place).Replace('\\', '/')] = File.ReadAllBytes(place);
-        return wanted;
+        foreach (var (file, bytes) in wanted)
+        {
+            var place = Path.GetFullPath(source.PlaceOf(file));
+            if (!place.StartsWith(source._root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new WorkshopException($"\"{file}\" does not belong into the source.");
+            if (!File.Exists(place) || !File.ReadAllBytes(place).AsSpan().SequenceEqual(bytes)) SafeFile.Write(place, bytes, keepOld: false);
+        }
+        foreach (var left in source.All().Where(file => !wanted.ContainsKey(file)).ToList()) File.Delete(source.PlaceOf(left));
+        return source;
     }
 
     // ---- places ----

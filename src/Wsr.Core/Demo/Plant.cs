@@ -9,12 +9,8 @@ public enum PlantKind : byte
     OffTrack,
     /// <summary>Damage: Strength m/s less where the car is fastest, hardly anything in corners.</summary>
     LostTopSpeed,
-    /// <summary>The driver lifts Strength metres before every braking point and rolls: slower and thriftier. With a Length only before the first one after Place.</summary>
+    /// <summary>The driver lifts Strength metres before every braking point and rolls: slower and thriftier.</summary>
     Lifts,
-    /// <summary>For the first corner after Place he brakes Strength metres too early, as hard as always, and rolls for the rest of the way.</summary>
-    BrakesEarly,
-    /// <summary>In the first corner after Place that he brakes for he is slower in the middle: Strength 0.1 = 10%. He brakes earlier for it and is later away.</summary>
-    SlowInside,
     /// <summary>After every stop the car stands Strength seconds longer than the work takes.</summary>
     LateLaunch,
     /// <summary>The driver loses Strength seconds on the last 60 metres to the box.</summary>

@@ -46,8 +46,6 @@ internal abstract class Notice(string kind)
     internal double Clock { get; set; }
     internal float Lead { get; set; }
     internal TalkLevel Level { get; set; }
-    /// <summary>Seconds since anybody has said anything, or since the session began.</summary>
-    internal double Silence { get; set; }
     internal double NextLook { get; set; }
     internal int Faults { get; set; }
 
@@ -92,25 +90,22 @@ internal abstract class Notice(string kind)
     /// <param name="latest">For what cannot wait: seconds until it must begin, whatever the driver does.</param>
     /// <param name="forecast">It says something that will be right or wrong.</param>
     /// <param name="urgency">When it is another one here than in Words/Data: an answer that nobody has asked for.</param>
-    /// <param name="tries">It has a moment on every lap: what was said is noted, and why he was silent only once in a row, not on every lap.</param>
-    /// <param name="before">Where he begins to brake, for a word that belongs right before that.</param>
-    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null, int urgency = -1, bool tries = false, float before = float.NaN)
+    /// <param name="tries">It has a moment on every lap: only what was said is noted, not every lap on which it did not fit.</param>
+    protected void Want(RaceState race, string call, double lasts, CallSubject? about = null, string orElse = "", double latest = 1, Forecast? forecast = null, int urgency = -1, bool tries = false)
     {
         var subject = about ?? new CallSubject(-1);
-        if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number && ReferenceEquals(now.Subject.Lap, subject.Lap)) return;
+        if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number) return;
         Drop("something newer took its place");
         Waits = new Remark
         {
             Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap, Subject = subject, Urgency = urgency < 0 ? Phrases.Find(call).Urgency : urgency,
-            Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast, Before = before,
+            Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast,
         };
         _isNoted = !tries;
         if (_isNoted) Log.Add(this, Waits);
     }
 
     private bool _isNoted;
-    /// <summary>Why the last one of those that come on every lap was not said.</summary>
-    private string _silentWhy = "";
 
     /// <summary>The reason is gone. What is being said just now goes on, but when the driver cuts it off it is not said again.</summary>
     public void Drop(string why = "not true any more")
@@ -127,10 +122,8 @@ internal abstract class Notice(string kind)
     public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
-        var isFirst = !_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0));
-        _silentWhy = why;
-        if (isFirst) Log.Add(this, remark);
-        if (_isNoted || isFirst || fate == Fate.CutOff) Log.Keep(remark, race.Now);
+        if (!_isNoted && fate is Fate.Said or Fate.CutOff) Log.Add(this, remark);
+        if (_isNoted || fate == Fate.CutOff) Log.Keep(remark, race.Now);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         try
         {
@@ -154,11 +147,6 @@ internal abstract class Notice(string kind)
     private const double Sprint = 1500;
     /// <summary>Seconds: on such a lap everything comes twice as often as elsewhere.</summary>
     internal const float ShortLap = 60;
-    /// <summary>Seconds: on a lap shorter than this he has half as much to say.</summary>
-    internal const float HalfLap = 50;
-
-    /// <summary>Nothing was said for a whole lap, for two short ones, or for some minutes on a long one: a driver who hears nothing for longer feels alone.</summary>
-    protected bool IsTooQuiet(RaceState race) => Silence > Math.Min(LapTime(race), Director.LongestLap) * (LapTime(race) < HalfLap ? 2 : 1);
 
     /// <summary>He races, and it is a short one.</summary>
     protected static bool IsSprint(RaceState race) => IsRacing(race) && race.Session.TimeGone + race.Finish.SecondsToGo < Sprint;

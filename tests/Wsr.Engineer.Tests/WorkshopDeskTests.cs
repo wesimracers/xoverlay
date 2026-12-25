@@ -14,12 +14,10 @@ public sealed class WorkshopDeskTests : WithFolder
     private readonly Tools _tools;
     private readonly List<string> _taken = [];
     private readonly FakeTime _clock = new();
-    private readonly StandInHands _hands = new();
     private bool _drives, _hasAi = true;
     private decimal _spent;
     private float _limit = 5;
     private string _refuses = "";
-    private Action<Action> _post = static work => work();
     private int _calls;
 
     public WorkshopDeskTests()
@@ -38,7 +36,7 @@ public sealed class WorkshopDeskTests : WithFolder
             if (_refuses.Length == 0) _taken.Add(program);
             return _refuses;
         },
-        Post = work => _post(work), Hands = _hands,
+        Post = static work => work(),
     }, _tools, _folder, commit, number, _clock);
 
     private string Source => File.ReadAllText(Path.Combine(_folder, "source", File1));
@@ -175,7 +173,7 @@ public sealed class WorkshopDeskTests : WithFolder
         if (trouble is "stop" or "exchange") desk.Stop();
         _refuses = "";
         using var next = trouble == "start" ? Desk(number: 1) : desk;
-        Assert.Contains(trouble switch { "build" => "could not be built, so it stays", "start" => "did not start here, so the one that has it is back", _ => "The program stays as it is" }, next.Said, StringComparison.Ordinal);
+        Assert.Contains(trouble switch { "build" => "could not be built, so it stays", "start" => "did not start here, so the one that has it is back", _ => "Nothing is changed" }, next.Said, StringComparison.Ordinal);
         Assert.False(next.Changes[0].IsBack);
         Assert.Equal("rows = 3;\n", await SourceForNext(next));
         // And it is in the next program as well.
@@ -201,32 +199,13 @@ public sealed class WorkshopDeskTests : WithFolder
         await desk.Work;
         Assert.Equal((WorkshopStep.Asks, "Really?", "rows = 3;\n"), (desk.State.Step, desk.State.Text, Source));
         desk.Stop();
-        Assert.Equal((WorkshopStep.Idle, "Stopped. The program stays as it is.", ""), (desk.State.Step, desk.Said, desk.Wish));
+        Assert.Equal((WorkshopStep.Idle, "Stopped. Nothing is changed.", ""), (desk.State.Step, desk.Said, desk.Wish));
         Assert.Empty(desk.Changes);
         // And the next order begins from the start.
         Changes("rows = 2", "rows = 5", "Five.");
         desk.Order("Five rows", withReport: false);
         await desk.Work;
         Assert.Equal("rows = 5;\n", Source);
-    }
-
-    /// <summary>A setting needs no new program. It counts at once, also when he stops the order afterwards, and whatever the AI says or does not say about it.</summary>
-    [Fact]
-    public async Task What_was_set_on_the_way_is_told_by_the_app_itself()
-    {
-        using var desk = Desk();
-        _brain.Says(Set(7), Call("ask", "\"question\":\"Really?\""));
-        desk.Order("Three rows", withReport: false);
-        await desk.Work;
-        desk.Stop();
-        Assert.Equal("Stopped. The program stays as it is. Settings that are different now: Relative / Cars ahead: 7, it was 5.", desk.Said);
-        _brain.Says(Set(9), Change("rows = 2", "rows = 3"), Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
-        desk.Order("Three rows", withReport: false);
-        await desk.Work;
-        desk.Check();
-        Assert.Equal("Three rows. Settings that are different now: Relative / Cars ahead: 9, it was 7.", Desk(1).Fresh!.Words);
-
-        ToolCall Set(int cars) => Call("change_setting", $"\"setting\":\"Overlays / Relative / Cars ahead\",\"value\":\"{cars}\"");
     }
 
     /// <summary>The PC goes off in the middle, half a sentence into the change. The next start says so and offers it again, and nothing of it gets into another program.</summary>
@@ -456,76 +435,7 @@ public sealed class WorkshopDeskTests : WithFolder
         _hasAi = false;
         desk.Order("Three rows", withReport: false);
         Assert.Equal(("", WorkshopStep.Idle), (desk.Worker, desk.State.Step));
-    }
-
-    /// <summary>Claude Code with his subscription, for example. It works on the same source with tools of its own, and all that follows is as always: what it can do is asked, it is checked, and it stays when he orders something else.</summary>
-    [Fact]
-    public async Task Another_AI_on_this_PC_can_do_the_work()
-    {
-        _hasAi = false;
-        using var desk = Desk();
-        desk.Hand("Three rows");
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Waits, "Three rows"), (desk.State.Step, desk.Wish));
-        Assert.All(["Three rows", Path.Combine(_folder, "source"), "src/Wsr.App/Program.cs"], part => Assert.Contains(part, desk.ForAnotherAi, StringComparison.Ordinal));
-
-        await Builds("Nothing is changed in the source yet.");
-        Put("src/Wsr.App/Program.cs", "class Program;");
-        await Builds("Program.cs can only be read");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.App/Program.cs"));
-        Put(File1, "rows = 3; Process.Start(x);\n");
-        desk.Take();
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Ready, "starts other programs", 0), (desk.State.Step, desk.State.Powers, _tools.Made));
-        _tools.Makes.Enqueue(new(false, "error CS1002"));
-        await Builds("error CS1002");
-        Put(File1, "rows = 3;\n");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"));
-        desk.Take();
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Ready, "", 2), (desk.State.Step, desk.State.Powers, _tools.Made));
-        desk.Check();
-
-        _hasAi = true;
-        using var next = Desk(number: 2);
-        Assert.Equal(("Three rows", 2), (next.Fresh!.Wish, next.Fresh.Files));
-        Assert.Equal(("rows = 3;\n", ""), (await SourceForNext(next), File.ReadAllText(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"))));
-
-        async Task Builds(string says)
-        {
-            desk.Take();
-            await desk.Work;
-            Assert.Equal(WorkshopStep.Waits, desk.State.Step);
-            Assert.Contains(says, desk.State.Text, StringComparison.Ordinal);
-        }
-
-        void Put(string file, string text)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_folder, "source", file))!);
-            File.WriteAllText(Path.Combine(_folder, "source", file), text);
-        }
-    }
-
-    /// <summary>He stops it in the moment in which it has a question, and orders something else. The question belongs to nobody any more.</summary>
-    [Fact]
-    public async Task What_an_order_wanted_to_say_ends_with_it()
-    {
-        var late = new System.Collections.Concurrent.ConcurrentQueue<Action>();
-        _post = late.Enqueue;
-        using var desk = Desk();
-        _brain.Says(Call("ask", "\"question\":\"Really?\""));
-        desk.Order("Three rows", withReport: false);
-        await desk.Work;
-        desk.Stop();
-        _brain.Says(Call("done", "\"words\":\"Nothing to do.\",\"changed\":false"));
-        desk.Order("Four rows", withReport: false);
-        await desk.Work;
-        while (late.TryDequeue(out var work))
-        {
-            work();
-            Assert.NotEqual(WorkshopStep.Asks, desk.State.Step);
-        }
-        Assert.Equal((WorkshopStep.Idle, "Nothing to do."), (desk.State.Step, desk.Said));
+        Assert.Contains(Commit, desk.ForAnotherAi("Three rows"), StringComparison.Ordinal);
     }
 
     private sealed class Tools(string folder) : IWorkshopTools

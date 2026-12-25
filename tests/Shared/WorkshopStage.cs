@@ -17,13 +17,12 @@ internal sealed class StandInWorkshop : IWorkshopDesk
     /// <summary>What the page has asked for.</summary>
     public List<string> Asked { get; } = [];
 
-    public void Order(string wish, bool withReport, string said = "") => Asked.Add($"order {withReport}: {wish}");
+    public void Order(string wish, bool withReport) => Asked.Add($"order {withReport}: {wish}");
     public void Answer(string words) => Asked.Add($"answer: {words}");
     public void GoOn() => Asked.Add("go on");
     public void Stop() => Asked.Add("stop");
     public void Take() => Asked.Add("take");
     public void Undo() => Asked.Add("undo");
     public void Seen() => Asked.Add("seen");
-    public void Hand(string wish) => Asked.Add($"hand: {wish}");
-    public string ForAnotherAi => $"Another AI, please: {Wish}";
+    public string ForAnotherAi(string wish) => $"Another AI, please: {wish}";
 }

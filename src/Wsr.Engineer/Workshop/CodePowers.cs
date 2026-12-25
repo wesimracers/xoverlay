@@ -11,14 +11,12 @@ internal static class CodePowers
     /// <summary>Whole words of the code, and what they mean to him.</summary>
     private static readonly (string[] Words, string Means)[] All =
     [
-        (["Process", "ProcessStartInfo", "StartInfo", "ShellExecute", "CreateProcess", "OpenLink", "OpenFile", "Launcher", "Launch", "IDesktop", "IAddOnRunner"], "starts other programs"),
-        (["IWeb", "_web", "web", "WebCall", "WinHttpWeb", "ILiveSocket", "System.Net", "HttpClient", "HttpMessageInvoker", "SocketsHttpHandler", "HttpClientHandler", "HttpRequestMessage", "WebClient", "WebRequest", "Socket", "TcpClient", "TcpListener", "UdpClient", "Dns", "new Ping", "SmtpClient", "LocalServer", "://"], "talks to the internet"),
-        (["File", "Directory", "FileInfo", "DirectoryInfo", "FileStream", "FileMode", "StreamWriter", "SafeFile", "ZipFile", "MemoryMappedFile", "XmlWriter", "XmlDocument", "XDocument", "XElement"], "writes, moves or deletes files"),
+        (["Process", "ProcessStartInfo", "StartInfo", "ShellExecute", "CreateProcess", "OpenLink", "OpenFile", "Launcher"], "starts other programs"),
+        (["IWeb", "WebCall", "WinHttpWeb", "System.Net", "HttpClient", "WebClient", "WebRequest", "Socket", "TcpClient", "TcpListener", "UdpClient", "Dns", "new Ping", "SmtpClient", "LocalServer", "://"], "talks to the internet"),
+        (["File", "Directory", "FileInfo", "DirectoryInfo", "FileStream", "FileMode", "StreamWriter", "SafeFile", "ZipFile"], "writes, moves or deletes files"),
         (["SecretStore", "ISecretStore", "ICredentials", "EngineerLogins", "SharedLogins", "ProtectedData", "Crypt32", "secrets", "_secrets"], "reads your logins"),
-        (["KeySender", "SendInput", "keybd_event", "mouse_event", "SendKeys", "TypeText", "SendReply", "CommandKind.Confirm", "IPitCommands", "IRacingPitCommands"], "presses keys, writes in your name or gives orders to the game"),
-        // What is called by its name in a text could be anything of this as well.
-        (["LibraryImport", "DllImport", "NativeLibrary", "Marshal", "unmanaged", "Com", "Registry", "RegistryKey", "SetEnvironmentVariable", "User32", "Kernel32", "Shell32", "Assembly", "AssemblyLoadContext", "AppDomain", "Activator", "Reflection",
-            "GetMethod", "GetMethods", "GetConstructor", "GetConstructors", "InvokeMember", "DynamicInvoke"], "calls Windows directly"),
+        (["KeySender", "SendInput", "keybd_event", "mouse_event", "SendReply", "IPitCommands", "IRacingPitCommands"], "presses keys, writes in your name or gives orders to the game"),
+        (["LibraryImport", "DllImport", "NativeLibrary", "Marshal", "unmanaged", "Registry", "RegistryKey", "Assembly", "Activator", "Reflection", "User32", "Kernel32", "Shell32"], "calls Windows directly"),
         (["SendNames", "BoughtSetupsAllowed", "BoughtAllowed", "MonthlyLimit", "SessionLimit", "WorkshopLimit", "StayConnected", "CheckForUpdates", "WarningAccepted"], "touches what only you decide: costs, names, bought setups, updates"),
     ];
 

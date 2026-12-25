@@ -5,8 +5,7 @@
 # en calm Short form. | Long form.
 #
 # Languages: en, pt-BR, pt-PT, es-ES, es-419. "pt" and "es" are right in both countries. Characters: calm, warm, tough, or any.
-# = fuel.short                    all cases of another call that stands before it
-# + lap.time tip.what             these two one after the other. Where there is no room for both, only the second one is said
+# = coach                         all cases of another call that stands before it
 # {path} becomes the value with its unit, a place with its preposition ("in turn five"). [Falta/Faltam] agrees with the value after it.
 # Lines with the same language and character are other wordings for the same thing: they take turns.
 # The character changes words, never facts. Nobody is ever insulted, blamed or told more than the facts say.
@@ -897,12 +896,52 @@ es    warm  {me.place}. Respira y vamos otra vez. | {me.place}, pierdes {event.l
 es    tough {me.place}. A recuperar. | {me.place}, pierdes {event.lost}. A recuperar.
 es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. A pelear.
 
+[lap.best] 4 me.last_lap_is_best=yes me.best_lap_time
+en    calm  Personal best, {me.best_lap_time}. | That's your personal best, {me.best_lap_time}.
+en    calm  Best lap yet, {me.best_lap_time}. | Your best lap yet, {me.best_lap_time}.
+en    warm  Personal best, {me.best_lap_time}. Lovely lap. | That's your personal best, {me.best_lap_time}. Lovely lap, enjoy it.
+en    warm  Your best yet, {me.best_lap_time}. Brilliant. | Your best lap yet, {me.best_lap_time}. Brilliant, more of that.
+en    tough Personal best, {me.best_lap_time}. Good. Again. | Personal best, {me.best_lap_time}. Good. Now do it again.
+en    tough Best lap, {me.best_lap_time}. That's the level. | Best lap, {me.best_lap_time}. That's the level from now on.
+pt-BR calm  Sua melhor volta, {me.best_lap_time}. | Essa é a sua melhor volta, {me.best_lap_time}.
+pt-BR calm  Melhor volta pessoal, {me.best_lap_time}. | Melhor volta pessoal até agora, {me.best_lap_time}.
+pt-BR warm  Sua melhor volta, {me.best_lap_time}. Que volta. | Essa é a sua melhor volta, {me.best_lap_time}. Que volta, curte essa.
+pt-BR warm  Melhor volta pessoal, {me.best_lap_time}. Mandou bem. | Melhor volta pessoal até agora, {me.best_lap_time}. Mandou bem, quero mais dessas.
+pt-BR tough Sua melhor volta, {me.best_lap_time}. Bom. Repete. | Sua melhor volta, {me.best_lap_time}. Bom. Agora repete.
+pt-BR tough Melhor volta, {me.best_lap_time}. Esse é o nível. | Melhor volta, {me.best_lap_time}. Esse é o nível daqui pra frente.
+pt-PT calm  A tua melhor volta, {me.best_lap_time}. | É a tua melhor volta, {me.best_lap_time}.
+pt-PT calm  Melhor volta pessoal, {me.best_lap_time}. | Melhor volta pessoal até agora, {me.best_lap_time}.
+pt-PT warm  A tua melhor volta, {me.best_lap_time}. Que volta. | É a tua melhor volta, {me.best_lap_time}. Que volta, aproveita.
+pt-PT warm  Melhor volta pessoal, {me.best_lap_time}. Muito bem. | Melhor volta pessoal até agora, {me.best_lap_time}. Muito bem, quero mais dessas.
+pt-PT tough A tua melhor volta, {me.best_lap_time}. Bom. Repete. | A tua melhor volta, {me.best_lap_time}. Bom. Agora repete.
+pt-PT tough Melhor volta, {me.best_lap_time}. É esse o nível. | Melhor volta, {me.best_lap_time}. É esse o nível daqui para a frente.
+es    calm  Tu mejor vuelta, {me.best_lap_time}. | Es tu mejor vuelta, {me.best_lap_time}.
+es    calm  Mejor vuelta personal, {me.best_lap_time}. | Mejor vuelta personal hasta ahora, {me.best_lap_time}.
+es    warm  Tu mejor vuelta, {me.best_lap_time}. Qué vuelta. | Es tu mejor vuelta, {me.best_lap_time}. Qué vuelta, disfrútala.
+es    warm  Mejor vuelta personal, {me.best_lap_time}. Muy bien. | Mejor vuelta personal hasta ahora, {me.best_lap_time}. Muy bien, quiero más de esas.
+es    tough Tu mejor vuelta, {me.best_lap_time}. Bien. Repite. | Tu mejor vuelta, {me.best_lap_time}. Bien. Ahora repite.
+es    tough Mejor vuelta, {me.best_lap_time}. Ese es el nivel. | Mejor vuelta, {me.best_lap_time}. Ese es el nivel desde ahora.
+
 # After the fast laps of a qualifying: what everybody wants to know then.
 [lap.qualifying] 3 me.place me.best_lap_time
 en    any  {me.place}, {me.best_lap_time}. | {me.place}. Your best lap is {me.best_lap_time}.
 pt-BR any  {me.place}, {me.best_lap_time}. | {me.place}. Sua melhor volta é {me.best_lap_time}.
 pt-PT any  {me.place}, {me.best_lap_time}. | {me.place}. A tua melhor volta é {me.best_lap_time}.
 es    any  {me.place}, {me.best_lap_time}. | {me.place}. Tu mejor vuelta es {me.best_lap_time}.
+
+[lap.class-best] 4 me.has_fastest_lap=yes me.best_lap_time
+en    calm  Fastest lap of the class, {me.best_lap_time}.
+en    warm  Fastest lap of the class, {me.best_lap_time}. Superb. | That's the fastest lap of the class, {me.best_lap_time}. Superb.
+en    tough Fastest lap of the class, {me.best_lap_time}. Now win it.
+pt-BR calm  Melhor volta da classe, {me.best_lap_time}.
+pt-BR warm  Melhor volta da classe, {me.best_lap_time}. Sensacional. | Essa é a melhor volta da classe, {me.best_lap_time}. Sensacional.
+pt-BR tough Melhor volta da classe, {me.best_lap_time}. Agora a corrida.
+pt-PT calm  Volta mais rápida da classe, {me.best_lap_time}.
+pt-PT warm  Volta mais rápida da classe, {me.best_lap_time}. Fantástico. | É a volta mais rápida da classe, {me.best_lap_time}. Fantástico.
+pt-PT tough Volta mais rápida da classe, {me.best_lap_time}. Agora a corrida.
+es    calm  Vuelta rápida de la clase, {me.best_lap_time}.
+es    warm  Vuelta rápida de la clase, {me.best_lap_time}. Tremendo. | Es la vuelta rápida de la clase, {me.best_lap_time}. Tremendo.
+es    tough Vuelta rápida de la clase, {me.best_lap_time}. Ahora la carrera.
 
 [limits.count] 3
 ? limits.track_limit_left_points
@@ -1029,41 +1068,28 @@ es    tough {corner.where}, {corner.lost_s} de pérdida. Trabájalo.
 # From the times of all cars, so also where the game tells nothing of pedals and steering.
 [coach.leaders] 3
 ? leaders_1.where leaders_2.where leaders.lost_s_per_lap
-en    any  The leaders gain it {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
-en    any  The leaders are quicker {leaders_1.where}. | {leaders.lost_s_per_lap} to the leaders, most of it {leaders_1.where}.
-en    any  Look {leaders_1.where}, the leaders are quicker there. | {leaders_1.where} and {leaders_2.where}, you lose {leaders.lost_s_per_lap} to the leaders.
-en    any  You lose it to the leaders {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders, mainly {leaders_1.where}.
-pt-BR any  Os líderes ganham {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
-pt-BR any  Os líderes são mais rápidos {leaders_1.where}. | {leaders.lost_s_per_lap} para os líderes, a maior parte {leaders_1.where}.
-pt-BR any  Olha {leaders_1.where}, os líderes são mais rápidos ali. | {leaders_1.where} e {leaders_2.where}, você perde {leaders.lost_s_per_lap} para os líderes.
-pt-BR any  Você perde pros líderes {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, mais {leaders_1.where}.
-pt-PT any  Os líderes ganham {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
-pt-PT any  Os líderes são mais rápidos {leaders_1.where}. | {leaders.lost_s_per_lap} para os líderes, a maior parte {leaders_1.where}.
-pt-PT any  Repara {leaders_1.where}, os líderes são mais rápidos ali. | {leaders_1.where} e {leaders_2.where}, perdes {leaders.lost_s_per_lap} para os líderes.
-pt-PT any  Perdes para os líderes {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes, sobretudo {leaders_1.where}.
-es    any  Los líderes ganan {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes, {leaders_1.where} y {leaders_2.where}.
-es    any  Los líderes van más rápido {leaders_1.where}. | {leaders.lost_s_per_lap} con los líderes, la mayor parte {leaders_1.where}.
-es    any  Mira {leaders_1.where}, los líderes van más rápido ahí. | {leaders_1.where} y {leaders_2.where}, pierdes {leaders.lost_s_per_lap} con los líderes.
-es    any  Pierdes con los líderes {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes, sobre todo {leaders_1.where}.
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    warm  {leaders.lost_s_per_lap} to find {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where} and {leaders_2.where}. | {leaders.lost_s_per_lap} lost to the leaders, {leaders_1.where} and {leaders_2.where}.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdeu {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-PT any   Perdes {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdes {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+es    any   Pierdes {leaders.lost_s_per_lap} {leaders_1.where} y {leaders_2.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes, {leaders_1.where} y {leaders_2.where}.
 ? leaders_1.where leaders.lost_s_per_lap
-en    any  The leaders gain it {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}.
-en    any  The leaders are quicker {leaders_1.where}. | {leaders_1.where} you lose {leaders.lost_s_per_lap} to the leaders.
-en    any  Look {leaders_1.where}, the leaders are quicker there. | You lose {leaders.lost_s_per_lap} {leaders_1.where}, to the leaders.
-en    any  You lose it to the leaders {leaders_1.where}. | {leaders.lost_s_per_lap} to the leaders, and it's {leaders_1.where}.
-pt-BR any  Os líderes ganham {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
-pt-BR any  Os líderes são mais rápidos {leaders_1.where}. | {leaders_1.where} você perde {leaders.lost_s_per_lap} para os líderes.
-pt-BR any  Olha {leaders_1.where}, os líderes são mais rápidos ali. | Você perde {leaders.lost_s_per_lap} {leaders_1.where}, para os líderes.
-pt-BR any  Você perde pros líderes {leaders_1.where}. | {leaders.lost_s_per_lap} para os líderes, e é {leaders_1.where}.
-pt-PT any  Os líderes ganham {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
-pt-PT any  Os líderes são mais rápidos {leaders_1.where}. | {leaders_1.where} perdes {leaders.lost_s_per_lap} para os líderes.
-pt-PT any  Repara {leaders_1.where}, os líderes são mais rápidos ali. | Perdes {leaders.lost_s_per_lap} {leaders_1.where}, para os líderes.
-pt-PT any  Perdes para os líderes {leaders_1.where}. | {leaders.lost_s_per_lap} para os líderes, e é {leaders_1.where}.
-es    any  Los líderes ganan {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}.
-es    any  Los líderes van más rápido {leaders_1.where}. | {leaders_1.where} pierdes {leaders.lost_s_per_lap} con los líderes.
-es    any  Mira {leaders_1.where}, los líderes van más rápido ahí. | Pierdes {leaders.lost_s_per_lap} {leaders_1.where}, con los líderes.
-es    any  Pierdes con los líderes {leaders_1.where}. | {leaders.lost_s_per_lap} con los líderes, y es {leaders_1.where}.
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}.
+en    warm  There's {leaders.lost_s_per_lap} to find {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. That's there to find.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. Fix it.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá pra achar.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+pt-PT calm  Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-PT warm  Há {leaders.lost_s_per_lap} para encontrar {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá para encontrar.
+pt-PT tough Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+es    calm  Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}.
+es    warm  Hay {leaders.lost_s_per_lap} por encontrar {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Ahí hay tiempo.
+es    tough Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Corrígelo.
 
-# He says it when he is asked. On his own he speaks as in "tip.what".
 [target.corner] 4
 ? against_target.is=own_best target_corner.cause=brakes_later target_corner.lost_s target_corner.where target_corner.brake_later_m
 en    calm  {target_corner.lost_s} {target_corner.where}. You braked {target_corner.brake_later_m} later on your best. | You lose {target_corner.lost_s} {target_corner.where}. On your best lap you braked {target_corner.brake_later_m} later.
@@ -1296,645 +1322,3 @@ es    calm  {me.clean_laps} sin errores.
 es    warm  {me.clean_laps} sin errores, qué gusto.
 es    tough {me.clean_laps} sin errores. Así se hace.
 
-# ---- He talks: the lap, the one corner they work on, how far the others are. It comes on every lap, so every line has at least three more beside it.
-# {tip.is} is what the driver does in the corner and {tip.do} what he shall do there: see "say" at the end of the three word files.
-
-[lap.time] 3
-? lap.counts=no lap.time
-en    any  {lap.time}, but it won't count.
-en    any  {lap.time}. That one doesn't count.
-en    any  That one won't count, {lap.time}.
-en    any  {lap.time}, not a valid lap.
-pt-BR any  {lap.time}, mas não valeu.
-pt-BR any  {lap.time}. Essa não conta.
-pt-BR any  Essa não valeu, {lap.time}.
-pt-BR any  {lap.time}, volta anulada.
-pt-PT any  {lap.time}, mas não conta.
-pt-PT any  {lap.time}. Essa não vale.
-pt-PT any  Essa não conta, {lap.time}.
-pt-PT any  {lap.time}, volta anulada.
-es    any  {lap.time}, pero no cuenta.
-es    any  {lap.time}. Esa no vale.
-es    any  Esa no cuenta, {lap.time}.
-es    any  {lap.time}, vuelta anulada.
-? lap.best=of_class lap.time
-en    any  {lap.time}, fastest in class. | {lap.time}. Fastest in class.
-en    any  Fastest in class, {lap.time}. | {lap.time}, quickest of the class.
-en    any  {lap.time}, fastest in class. | Fastest in class, {lap.time}.
-en    any  Fastest in class, {lap.time}. | {lap.time}. Nobody in class is quicker.
-pt    any  {lap.time}, a melhor da classe. | {lap.time}. A melhor da classe.
-pt    any  Melhor da classe, {lap.time}. | {lap.time}, a mais rápida da classe.
-pt    any  {lap.time}, a melhor da classe. | Melhor da classe, {lap.time}.
-pt    any  Melhor da classe, {lap.time}. | {lap.time}. Ninguém da classe fez melhor.
-es    any  {lap.time}, la mejor de la clase. | {lap.time}. La mejor de la clase.
-es    any  Mejor de la clase, {lap.time}. | {lap.time}, la más rápida de la clase.
-es    any  {lap.time}, la mejor de la clase. | Mejor de la clase, {lap.time}.
-es    any  Mejor de la clase, {lap.time}. | {lap.time}. Nadie de la clase lo ha hecho mejor.
-? lap.best=yes lap.better_s lap.time
-en    any  {lap.time}, your best. | {lap.time}, {lap.better_s} better.
-en    any  Your best, {lap.time}. | {lap.time}. Best so far, by {lap.better_s}.
-en    any  {lap.time}, your best. | Your best yet, {lap.time}.
-en    any  Your best, {lap.time}. | {lap.time}, that's {lap.better_s} found.
-en    warm {lap.time}, your best. | {lap.time}. Lovely, {lap.better_s} better.
-en    tough Your best, {lap.time}. | {lap.time}. {lap.better_s} better. More.
-pt    any  {lap.time}, {lap.better_s} melhor.
-pt-BR any  {lap.time}, sua melhor. | {lap.time}. Sua melhor, por {lap.better_s}.
-pt-BR any  Sua melhor, {lap.time}. | Sua melhor até agora, {lap.time}.
-pt-BR any  {lap.time}, sua melhor. | {lap.time}, achou {lap.better_s}.
-pt-BR warm Sua melhor, {lap.time}. | {lap.time}. Beleza, {lap.better_s} melhor.
-pt-BR tough {lap.time}, sua melhor. | {lap.time}. {lap.better_s} melhor. Quero mais.
-pt-PT any  {lap.time}, a tua melhor. | {lap.time}. A tua melhor, por {lap.better_s}.
-pt-PT any  A tua melhor, {lap.time}. | A tua melhor até agora, {lap.time}.
-pt-PT any  {lap.time}, a tua melhor. | {lap.time}, encontraste {lap.better_s}.
-pt-PT warm A tua melhor, {lap.time}. | {lap.time}. Boa, {lap.better_s} melhor.
-pt-PT tough {lap.time}, a tua melhor. | {lap.time}. {lap.better_s} melhor. Quero mais.
-es    any  {lap.time}, tu mejor. | {lap.time}, {lap.better_s} mejor.
-es    any  Tu mejor, {lap.time}. | {lap.time}. Tu mejor, por {lap.better_s}.
-es    any  {lap.time}, tu mejor. | Tu mejor hasta ahora, {lap.time}.
-es-ES any  {lap.time}, tu mejor. | {lap.time}, has encontrado {lap.better_s}.
-es-419 any  {lap.time}, tu mejor. | {lap.time}, encontraste {lap.better_s}.
-es    warm Tu mejor, {lap.time}. | {lap.time}. Qué bien, {lap.better_s} mejor.
-es    tough {lap.time}, tu mejor. | {lap.time}. {lap.better_s} mejor. Quiero más.
-? lap.best=yes lap.time
-en    any  {lap.time}, your best. | {lap.time}, a touch better.
-en    any  Your best, {lap.time}. | {lap.time}. Best so far, just.
-en    any  {lap.time}, your best. | Your best, just: {lap.time}.
-en    any  Your best, {lap.time}. | {lap.time}. Your best, by a hair.
-pt-BR any  {lap.time}, sua melhor. | {lap.time}, um tiquinho melhor.
-pt-BR any  Sua melhor, {lap.time}. | {lap.time}. A melhor, por pouco.
-pt-BR any  {lap.time}, sua melhor. | Sua melhor, por pouco: {lap.time}.
-pt-BR any  Sua melhor, {lap.time}. | {lap.time}, por um fio a melhor.
-pt-PT any  {lap.time}, a tua melhor. | {lap.time}, um nadinha melhor.
-pt-PT any  A tua melhor, {lap.time}. | {lap.time}. A melhor, por pouco.
-pt-PT any  {lap.time}, a tua melhor. | A tua melhor, por pouco: {lap.time}.
-pt-PT any  A tua melhor, {lap.time}. | {lap.time}, por um fio a melhor.
-es-ES any  {lap.time}, tu mejor. | {lap.time}, un pelín mejor.
-es-419 any  {lap.time}, tu mejor. | {lap.time}, un poquito mejor.
-es    any  {lap.time}, tu mejor. | {lap.time}. La mejor, por poco.
-es    any  Tu mejor, {lap.time}. | Tu mejor, por poco: {lap.time}.
-es    any  {lap.time}, tu mejor. | {lap.time}, la mejor por los pelos.
-? lap.first=yes lap.time
-en    any  {lap.time}. | {lap.time} to start with.
-en    any  {lap.time}. | {lap.time}, the first one is in.
-en    any  {lap.time}. | First one in, {lap.time}.
-en    any  {lap.time}. | {lap.time}. We build on that.
-pt-BR any  {lap.time}. | {lap.time} pra começar.
-pt-BR any  {lap.time}. | {lap.time}, a primeira tá feita.
-pt-BR any  {lap.time}. | Primeira feita, {lap.time}.
-pt-BR any  {lap.time}. | {lap.time}. A gente parte daí.
-pt-PT any  {lap.time}. | {lap.time} para começar.
-pt-PT any  {lap.time}. | {lap.time}, a primeira está feita.
-pt-PT any  {lap.time}. | Primeira feita, {lap.time}.
-pt-PT any  {lap.time}. | {lap.time}. Partimos daí.
-es    any  {lap.time}. | {lap.time} para empezar.
-es    any  {lap.time}. | {lap.time}, la primera ya está.
-es    any  {lap.time}. | Primera hecha, {lap.time}.
-es    any  {lap.time}. | {lap.time}. Partimos de ahí.
-? lap.level=yes lap.time
-en    any  {lap.time}. | {lap.time}, same as your best.
-en    any  {lap.time}. | {lap.time}. Right on your best.
-en    any  {lap.time}. | {lap.time}, level with your best.
-en    any  {lap.time}. | Right on your best, {lap.time}.
-pt-BR any  {lap.time}. | {lap.time}, igual à sua melhor.
-pt-BR any  {lap.time}. | {lap.time}. Em cima da sua melhor.
-pt-BR any  {lap.time}. | {lap.time}, empatou com a melhor.
-pt-BR any  {lap.time}. | Em cima da melhor, {lap.time}.
-pt-PT any  {lap.time}. | {lap.time}, igual à tua melhor.
-pt-PT any  {lap.time}. | {lap.time}. Em cima da tua melhor.
-pt-PT any  {lap.time}. | {lap.time}, empataste com a melhor.
-pt-PT any  {lap.time}. | Em cima da melhor, {lap.time}.
-es    any  {lap.time}. | {lap.time}, igual que tu mejor.
-es    any  {lap.time}. | {lap.time}. Clavada a tu mejor.
-es    any  {lap.time}. | {lap.time}, empatas con tu mejor.
-es    any  {lap.time}. | Clavada a tu mejor, {lap.time}.
-? lap.off_s lap.time
-en    any  {lap.time}. | {lap.time}, {lap.off_s} off.
-en    any  {lap.time}. | {lap.time}. {lap.off_s} off your best.
-en    any  {lap.time}. | {lap.off_s} off, {lap.time}.
-en    any  {lap.time}. | {lap.time}, that's {lap.off_s} off.
-pt-BR any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-BR any  {lap.time}. | {lap.time}. {lap.off_s} acima da sua melhor.
-pt-BR any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-BR any  {lap.time}. | {lap.time}, a {lap.off_s} da melhor.
-pt-PT any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-PT any  {lap.time}. | {lap.time}. {lap.off_s} acima da tua melhor.
-pt-PT any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-PT any  {lap.time}. | {lap.time}, a {lap.off_s} da melhor.
-es    any  {lap.time}. | {lap.time}, a {lap.off_s}.
-es    any  {lap.time}. | {lap.time}. A {lap.off_s} de tu mejor.
-es    any  {lap.time}. | A {lap.off_s}, {lap.time}.
-es    any  {lap.time}. | {lap.time}, {lap.off_s} por encima.
-
-[tip.what] 3
-? tip.slip=yes tip.lost_s tip.where tip.corner
-en    any  {tip.lost_s} went {tip.where}.
-en    any  You left {tip.lost_s} {tip.where}.
-en    any  {tip.corner} cost you {tip.lost_s}.
-en    any  That was {tip.corner}, {tip.lost_s}.
-pt-BR any  Foram {tip.lost_s} {tip.where}.
-pt-BR any  Você deixou {tip.lost_s} {tip.where}.
-pt-BR any  {tip.corner} custou {tip.lost_s}.
-pt-BR any  Ficou {tip.where}, {tip.lost_s}.
-pt-PT any  Foram {tip.lost_s} {tip.where}.
-pt-PT any  Deixaste {tip.lost_s} {tip.where}.
-pt-PT any  {tip.corner} custou {tip.lost_s}.
-pt-PT any  Ficou {tip.where}, {tip.lost_s}.
-es    any  Se fueron {tip.lost_s} {tip.where}.
-es-ES any  Te has dejado {tip.lost_s} {tip.where}.
-es-419 any  Dejaste {tip.lost_s} {tip.where}.
-es    any  {tip.corner} costó {tip.lost_s}.
-es    any  Se fue {tip.where}, {tip.lost_s}.
-? tip.again=yes tip.do tip.corner
-en    any  Still {tip.corner}. {tip.do}.
-en    any  {tip.corner} again: {tip.do}.
-en    any  Stay with {tip.corner}. {tip.do}.
-en    any  Same place, {tip.corner}. {tip.do}.
-en    tough {tip.corner}, still. {tip.do}.
-pt-BR any  Ainda {tip.corner}. {tip.do}.
-pt-BR any  {tip.corner} de novo: {tip.do}.
-pt-BR any  Continua {tip.where}. {tip.do}.
-pt-BR any  Mesmo lugar, {tip.corner}. {tip.do}.
-pt-PT any  Ainda {tip.corner}. {tip.do}.
-pt-PT any  {tip.corner} outra vez: {tip.do}.
-pt-PT any  Continua {tip.where}. {tip.do}.
-pt-PT any  Mesmo sítio, {tip.corner}. {tip.do}.
-es    any  Aún {tip.corner}. {tip.do}.
-es    any  {tip.corner} otra vez: {tip.do}.
-es    any  Sigue {tip.where}. {tip.do}.
-es    any  Mismo sitio, {tip.corner}. {tip.do}.
-? tip.again=yes tip.gear tip.corner
-en    any  Still {tip.corner}. Try {tip.gear}.
-en    any  {tip.corner} again: take {tip.gear}.
-en    any  Stay with {tip.corner}. {tip.gear}.
-en    any  Same place, {tip.corner}. Try {tip.gear}.
-pt    any  Ainda {tip.corner}. Tenta a {tip.gear}.
-pt-BR any  {tip.corner} de novo: usa a {tip.gear}.
-pt-PT any  {tip.corner} outra vez: usa a {tip.gear}.
-pt    any  Continua {tip.where}. Usa a {tip.gear}.
-pt    any  {tip.corner}: tenta a {tip.gear}.
-es    any  Aún {tip.corner}. Prueba la {tip.gear}.
-es    any  {tip.corner} otra vez: usa la {tip.gear}.
-es    any  Sigue {tip.where}. Usa la {tip.gear}.
-es    any  {tip.corner}: prueba la {tip.gear}.
-? tip.again=yes tip.lost_s tip.corner
-en    any  {tip.corner} again, {tip.lost_s}.
-en    any  Still {tip.corner}, {tip.lost_s}.
-en    any  Same place, {tip.corner}. {tip.lost_s}.
-en    any  {tip.lost_s} {tip.where} again.
-pt-BR any  {tip.corner} de novo, {tip.lost_s}.
-pt    any  Ainda {tip.corner}, {tip.lost_s}.
-pt-BR any  Mesmo lugar, {tip.corner}. {tip.lost_s}.
-pt-BR any  De novo {tip.lost_s} {tip.where}.
-pt-PT any  {tip.corner} outra vez, {tip.lost_s}.
-pt-PT any  Mesmo sítio, {tip.corner}. {tip.lost_s}.
-pt-PT any  Outra vez {tip.lost_s} {tip.where}.
-es    any  {tip.corner} otra vez, {tip.lost_s}.
-es    any  Aún {tip.corner}, {tip.lost_s}.
-es    any  Mismo sitio, {tip.corner}. {tip.lost_s}.
-es    any  Otra vez {tip.lost_s} {tip.where}.
-? tip.brake_later_m tip.is tip.corner tip.lost_s
-en    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, {tip.lost_s} in it.
-en    any  {tip.corner}: {tip.do}. | {tip.corner}: brake {tip.brake_later_m} later.
-en    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-en    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.is}. {tip.brake_later_m} later.
-en    warm {tip.corner}: {tip.do}. | There's {tip.lost_s} {tip.where}: {tip.do}.
-pt-BR any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-pt-BR any  {tip.corner}: {tip.do}. | {tip.corner}: freia {tip.brake_later_m} mais tarde.
-pt-BR any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-pt-BR any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.is}. Freia {tip.brake_later_m} depois.
-pt-PT any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-pt-PT any  {tip.corner}: {tip.do}. | {tip.corner}: trava {tip.brake_later_m} mais tarde.
-pt-PT any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-pt-PT any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.is}. Trava {tip.brake_later_m} depois.
-es    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.do}. | {tip.corner}: frena {tip.brake_later_m} más tarde.
-es    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-es    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.is}. Frena {tip.brake_later_m} después.
-? tip.throttle_earlier_m tip.is tip.corner tip.lost_s
-en    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, {tip.lost_s} in it.
-en    any  {tip.corner}: {tip.do}. | {tip.corner}: throttle {tip.throttle_earlier_m} earlier.
-en    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-en    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, {tip.lost_s} in it.
-pt    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-pt    any  {tip.corner}: {tip.do}. | {tip.corner}: acelera {tip.throttle_earlier_m} antes.
-pt    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-pt    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.do}. | {tip.corner}: acelera {tip.throttle_earlier_m} antes.
-es    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-es    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, vale {tip.lost_s}.
-? tip.is tip.corner tip.lost_s
-en    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, {tip.lost_s} in it.
-en    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, {tip.lost_s} in it.
-en    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-en    any  {tip.corner}: {tip.do}. | {tip.lost_s} {tip.where}. {tip.do}.
-en    warm {tip.corner}: {tip.do}. | There's {tip.lost_s} {tip.where}: {tip.do}.
-pt    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-pt    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, vale {tip.lost_s}.
-pt    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-pt    any  {tip.corner}: {tip.do}. | {tip.lost_s} {tip.where}. {tip.do}.
-es    any  {tip.corner}: {tip.is}. | {tip.corner}: {tip.is}, vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.do}. | {tip.corner}: {tip.do}, vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.is}. | {tip.lost_s} {tip.where}: {tip.is}.
-es    any  {tip.corner}: {tip.do}. | {tip.lost_s} {tip.where}. {tip.do}.
-? tip.gear tip.corner tip.lost_s
-en    any  {tip.corner}: try {tip.gear}. | {tip.corner}: {tip.lost_s}. Try {tip.gear}.
-en    any  {tip.corner}: take {tip.gear}. | {tip.lost_s} {tip.where}. Take {tip.gear}.
-en    any  Try {tip.gear} {tip.where}. | Try {tip.gear} {tip.where}, {tip.lost_s} in it.
-en    any  {tip.corner} in {tip.gear}. | {tip.corner} in {tip.gear}, that's {tip.lost_s}.
-pt    any  {tip.corner}: tenta a {tip.gear}. | {tip.corner}: {tip.lost_s}. Tenta a {tip.gear}.
-pt    any  {tip.corner}: usa a {tip.gear}. | {tip.lost_s} {tip.where}. Usa a {tip.gear}.
-pt    any  Tenta a {tip.gear} {tip.where}. | Tenta a {tip.gear} {tip.where}, vale {tip.lost_s}.
-pt    any  {tip.corner} em {tip.gear}. | {tip.corner} em {tip.gear}, vale {tip.lost_s}.
-es    any  {tip.corner}: prueba la {tip.gear}. | {tip.corner}: {tip.lost_s}. Prueba la {tip.gear}.
-es    any  {tip.corner}: usa la {tip.gear}. | {tip.lost_s} {tip.where}. Usa la {tip.gear}.
-es    any  Prueba la {tip.gear} {tip.where}. | Prueba la {tip.gear} {tip.where}, vale {tip.lost_s}.
-es    any  {tip.corner} en {tip.gear}. | {tip.corner} en {tip.gear}, vale {tip.lost_s}.
-? tip.lost_s tip.where tip.corner
-en    any  {tip.lost_s} to find {tip.where}.
-en    any  {tip.corner}: {tip.lost_s} in it.
-en    any  Look at {tip.corner}, {tip.lost_s}.
-en    any  {tip.corner} is worth {tip.lost_s}.
-pt-BR any  Tem {tip.lost_s} pra achar {tip.where}.
-pt-PT any  Há {tip.lost_s} para encontrar {tip.where}.
-pt    any  {tip.corner}: vale {tip.lost_s}.
-pt    any  {tip.corner}: {tip.lost_s} ali.
-pt-BR any  Olha {tip.corner}, {tip.lost_s}.
-pt-PT any  Repara {tip.where}, {tip.lost_s}.
-es    any  Hay {tip.lost_s} por encontrar {tip.where}.
-es    any  {tip.corner}: vale {tip.lost_s}.
-es    any  {tip.corner}: {tip.lost_s} ahí.
-es    any  Mira {tip.corner}, {tip.lost_s}.
-
-[lap.tip] 3
-+ lap.time tip.what
-
-# There was no room to say it behind the corner.
-[tip.worked] 3
-? tip.gained_s tip.corner tip.where
-en    any  {tip.corner} was better, {tip.gained_s}.
-en    any  You found {tip.gained_s} {tip.where}.
-en    any  {tip.gained_s} better {tip.where}.
-en    any  {tip.corner}: {tip.gained_s} better. Keep it.
-pt-BR any  {tip.corner} foi melhor, {tip.gained_s}.
-pt-BR any  Você achou {tip.gained_s} {tip.where}.
-pt    any  {tip.gained_s} melhor {tip.where}.
-pt    any  {tip.corner}: {tip.gained_s} melhor. Guarda essa.
-pt-PT any  {tip.corner} foi melhor, {tip.gained_s}.
-pt-PT any  Encontraste {tip.gained_s} {tip.where}.
-es    any  {tip.corner} fue mejor, {tip.gained_s}.
-es-ES any  Has encontrado {tip.gained_s} {tip.where}.
-es-419 any  Encontraste {tip.gained_s} {tip.where}.
-es    any  {tip.gained_s} mejor {tip.where}.
-es    any  {tip.corner}: {tip.gained_s} mejor. Sigue así.
-? tip.corner tip.where
-en    any  {tip.corner} was better.
-en    any  Better {tip.where}.
-en    any  Good one {tip.where}.
-en    any  {tip.corner}, that was better.
-pt    any  {tip.corner} foi melhor.
-pt    any  Melhor {tip.where}.
-pt    any  Boa {tip.where}.
-pt    any  {tip.corner}: melhor assim.
-es    any  {tip.corner} fue mejor.
-es    any  Mejor {tip.where}.
-es    any  Bien {tip.where}.
-es    any  {tip.corner}: mejor así.
-
-[lap.better] 3
-+ lap.time tip.worked
-
-[lap.leaders] 3
-+ lap.time coach.leaders
-
-# Two seconds before he brakes there.
-[tip.now] 3
-? tip.brake_later_m tip.do tip.corner
-en    any  {tip.corner} now, {tip.brake_later_m} later.
-en    any  {tip.corner}, {tip.do}.
-en    any  {tip.corner} next: {tip.do}.
-en    any  {tip.corner}. {tip.brake_later_m} later this time.
-pt    any  {tip.corner} agora, {tip.brake_later_m} mais tarde.
-pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
-pt-BR any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
-pt-PT any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
-es    any  {tip.corner} ahora, {tip.brake_later_m} más tarde.
-es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
-es    any  {tip.corner}. {tip.brake_later_m} después esta vez.
-? tip.gear tip.corner
-en    any  {tip.corner} now, {tip.gear}.
-en    any  Now {tip.corner}. {tip.gear}.
-en    any  {tip.corner} next: {tip.gear}.
-en    any  {tip.corner}. Try {tip.gear}.
-pt    any  {tip.corner} agora, {tip.gear}.
-pt    any  Agora {tip.corner}. {tip.gear}.
-pt    any  Vem {tip.corner}: {tip.gear}.
-pt    any  {tip.corner}. Tenta a {tip.gear}.
-es    any  {tip.corner} ahora, {tip.gear}.
-es    any  Ahora {tip.corner}. {tip.gear}.
-es    any  Viene {tip.corner}: {tip.gear}.
-es    any  {tip.corner}. Prueba la {tip.gear}.
-? tip.do tip.corner
-en    any  {tip.corner} now, {tip.do}.
-en    any  {tip.corner}, {tip.do}.
-en    any  {tip.corner} next: {tip.do}.
-en    any  {tip.corner}. {tip.do} this time.
-pt    any  {tip.corner} agora, {tip.do}.
-pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
-pt    any  {tip.corner}. {tip.do} desta vez.
-es    any  {tip.corner} ahora, {tip.do}.
-es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
-es    any  {tip.corner}. {tip.do} esta vez.
-
-# Right behind the corner.
-[tip.better] 3
-? tip.gained_s tip.left_s
-en    any  Better. | Better, {tip.gained_s}. A bit more next time.
-en    any  That's {tip.gained_s}. | That's {tip.gained_s}. {tip.left_s} left in it.
-en    any  Good, more. | {tip.gained_s} better. More of that.
-en    any  Good. | Good, {tip.gained_s}. Go on like that.
-pt-BR any  Melhor. | Melhor, {tip.gained_s}. Mais um pouco na próxima.
-pt-BR any  Foram {tip.gained_s}. | Foram {tip.gained_s}. Ainda tem {tip.left_s}.
-pt-BR any  Boa, mais. | {tip.gained_s} melhor. Mais disso.
-pt-BR any  Boa. | Boa, {tip.gained_s}. Continua assim.
-pt-PT any  Melhor. | Melhor, {tip.gained_s}. Mais um pouco na próxima.
-pt-PT any  Foram {tip.gained_s}. | Foram {tip.gained_s}. Ainda há {tip.left_s}.
-pt-PT any  Boa, mais. | {tip.gained_s} melhor. Mais disso.
-pt-PT any  Boa. | Boa, {tip.gained_s}. Continua assim.
-es    any  Mejor. | Mejor, {tip.gained_s}. Un poco más en la próxima.
-es    any  Son {tip.gained_s}. | Son {tip.gained_s}. Aún hay {tip.left_s}.
-es    any  Bien, más. | {tip.gained_s} mejor. Más de eso.
-es    any  Bien. | Bien, {tip.gained_s}. Sigue así.
-? tip.gained_s
-en    any  Better. | Better. That's {tip.gained_s}.
-en    any  That's it. | That's it, {tip.gained_s}.
-en    any  There it is. | There it is, {tip.gained_s}.
-en    any  Keep that. | {tip.gained_s} better. Keep that.
-en    warm Lovely. That's {tip.gained_s}.
-en    tough That's how. {tip.gained_s}.
-pt-BR any  Melhor. | Melhor. Foram {tip.gained_s}.
-pt-BR any  É isso. | É isso, {tip.gained_s}.
-pt-BR any  Aí sim. | Aí sim, {tip.gained_s}.
-pt-BR any  Guarda essa. | {tip.gained_s} melhor. Guarda essa.
-pt-BR warm Beleza. Foram {tip.gained_s}.
-pt-PT any  Melhor. | Melhor. Foram {tip.gained_s}.
-pt-PT any  É isso. | É isso, {tip.gained_s}.
-pt-PT any  Assim mesmo. | Assim mesmo, {tip.gained_s}.
-pt-PT any  Guarda essa. | {tip.gained_s} melhor. Guarda essa.
-pt-PT warm Muito bem. Foram {tip.gained_s}.
-es    any  Mejor. | Mejor. Son {tip.gained_s}.
-es    any  Eso es. | Eso es, {tip.gained_s}.
-es    any  Ahí está. | Ahí está, {tip.gained_s}.
-es    any  Quédate con esa. | {tip.gained_s} mejor. Quédate con esa.
-es    warm Qué bien. Son {tip.gained_s}.
-? tip.corner
-en    any  Better.
-en    any  That's better.
-en    any  Good one.
-en    any  Better there.
-pt    any  Melhor.
-pt    any  Assim está melhor.
-pt    any  Boa.
-pt    any  Melhor ali.
-es    any  Mejor.
-es    any  Así sí.
-es    any  Buena.
-es    any  Mejor ahí.
-
-[tip.same] 3
-? tip.do
-en    any  Same again. {tip.do}.
-en    any  Nothing yet. {tip.do}.
-en    any  Not yet. {tip.do}.
-en    any  Still the same. {tip.do}.
-pt-BR any  Igual. {tip.do}.
-pt-BR any  Ainda não. {tip.do}.
-pt-BR any  Nada ainda. {tip.do}.
-pt-BR any  Mesma coisa. {tip.do}.
-pt-PT any  Igual. {tip.do}.
-pt-PT any  Ainda não. {tip.do}.
-pt-PT any  Nada ainda. {tip.do}.
-pt-PT any  Outra vez igual. {tip.do}.
-es    any  Igual. {tip.do}.
-es    any  Aún no. {tip.do}.
-es    any  Nada aún. {tip.do}.
-es    any  Lo mismo. {tip.do}.
-? tip.gear
-en    any  Same again. Try {tip.gear}.
-en    any  Not yet. Take {tip.gear}.
-en    any  Nothing yet. {tip.gear} there.
-en    any  Still the same. Try {tip.gear}.
-pt    any  Igual. Tenta a {tip.gear}.
-pt    any  Ainda não. Usa a {tip.gear}.
-pt    any  Nada ainda. Tenta a {tip.gear}.
-pt    any  Continua igual. Usa a {tip.gear}.
-es    any  Igual. Prueba la {tip.gear}.
-es    any  Aún no. Usa la {tip.gear}.
-es    any  Nada aún. Prueba la {tip.gear}.
-es    any  Sigue igual. Usa la {tip.gear}.
-
-[tip.deep] 3 tip.corner
-en    any  Too deep. Halfway back.
-en    any  Too late that time. A touch earlier.
-en    any  That was too much. Give some back.
-en    any  Too deep there. Back a touch.
-pt-BR any  Passou do ponto. Volta metade.
-pt-BR any  Tarde demais agora. Um tiquinho antes.
-pt-BR any  Foi demais. Devolve um pouco.
-pt-BR any  Fundo demais. Um pouco antes.
-pt-PT any  Passaste do ponto. Volta metade.
-pt-PT any  Tarde demais agora. Um nadinha antes.
-pt-PT any  Foi demais. Devolve um pouco.
-pt-PT any  Fundo demais. Um pouco antes.
-es    any  Te pasaste. Vuelve la mitad.
-es    any  Demasiado tarde esta vez. Un poco antes.
-es    any  Fue demasiado. Devuelve un poco.
-es    any  Demasiado al fondo. Un poco antes.
-
-[gap.ahead] 3
-? ahead.gap_trend=closing ahead.gap_s ahead.gap_change_s_per_lap
-en    any  {ahead.gap_s} ahead, you're closing. | {ahead.gap_s} to the car ahead, you take {ahead.gap_change_s_per_lap}.
-en    any  You're catching him, {ahead.gap_s}. | Car ahead {ahead.gap_s}. You take {ahead.gap_change_s_per_lap} out of him.
-en    any  {ahead.gap_s} ahead, you're closing. | You're catching him: {ahead.gap_s} ahead, {ahead.gap_change_s_per_lap}.
-en    any  You're catching him, {ahead.gap_s}. | {ahead.gap_s} ahead and coming down, {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} pro da frente, chegando. | {ahead.gap_s} pro da frente, você tira {ahead.gap_change_s_per_lap}.
-pt-BR any  Você tá chegando nele: {ahead.gap_s}. | O da frente a {ahead.gap_s}. Você tira {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} pro da frente, chegando. | Você tá chegando nele: {ahead.gap_s} na frente, {ahead.gap_change_s_per_lap}.
-pt-BR any  Você tá chegando nele: {ahead.gap_s}. | {ahead.gap_s} na frente e caindo, {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} para o da frente, a chegar. | {ahead.gap_s} para o da frente, tiras {ahead.gap_change_s_per_lap}.
-pt-PT any  Estás a apanhá-lo: {ahead.gap_s}. | O da frente a {ahead.gap_s}. Tiras {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} para o da frente, a chegar. | Estás a apanhá-lo: {ahead.gap_s} à frente, {ahead.gap_change_s_per_lap}.
-pt-PT any  Estás a apanhá-lo: {ahead.gap_s}. | {ahead.gap_s} à frente e a descer, {ahead.gap_change_s_per_lap}.
-es-ES any  {ahead.gap_s} con el de delante, te acercas. | {ahead.gap_s} con el de delante, le quitas {ahead.gap_change_s_per_lap}.
-es-ES any  Lo estás cazando: {ahead.gap_s}. | El de delante a {ahead.gap_s}. Le quitas {ahead.gap_change_s_per_lap}.
-es-ES any  {ahead.gap_s} con el de delante, te acercas. | Lo estás cazando: {ahead.gap_s} delante, {ahead.gap_change_s_per_lap}.
-es-ES any  Lo estás cazando: {ahead.gap_s}. | {ahead.gap_s} con el de delante y bajando, {ahead.gap_change_s_per_lap}.
-es-419 any  {ahead.gap_s} con el de adelante, te acercas. | {ahead.gap_s} con el de adelante, le quitas {ahead.gap_change_s_per_lap}.
-es-419 any  Lo estás alcanzando: {ahead.gap_s}. | El de adelante a {ahead.gap_s}. Le quitas {ahead.gap_change_s_per_lap}.
-es-419 any  {ahead.gap_s} con el de adelante, te acercas. | Lo estás alcanzando: {ahead.gap_s} adelante, {ahead.gap_change_s_per_lap}.
-es-419 any  Lo estás alcanzando: {ahead.gap_s}. | {ahead.gap_s} con el de adelante y bajando, {ahead.gap_change_s_per_lap}.
-? ahead.gap_trend=growing ahead.gap_s ahead.gap_change_s_per_lap
-en    any  {ahead.gap_s} ahead, he pulls away. | {ahead.gap_s} ahead, he pulls away {ahead.gap_change_s_per_lap}.
-en    any  He pulls away: {ahead.gap_s}. | Car ahead {ahead.gap_s}, pulling away by {ahead.gap_change_s_per_lap}.
-en    any  {ahead.gap_s} ahead, he pulls away. | {ahead.gap_s} ahead. You lose {ahead.gap_change_s_per_lap} to him.
-en    any  He pulls away: {ahead.gap_s}. | Car ahead {ahead.gap_s} and going, {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} pro da frente, abrindo. | {ahead.gap_s} pro da frente, ele abre {ahead.gap_change_s_per_lap}.
-pt-BR any  O da frente tá indo embora: {ahead.gap_s}. | O da frente a {ahead.gap_s}, abrindo {ahead.gap_change_s_per_lap}.
-pt-BR any  {ahead.gap_s} pro da frente, abrindo. | {ahead.gap_s} na frente. Ele abre {ahead.gap_change_s_per_lap}.
-pt-BR any  O da frente tá indo embora: {ahead.gap_s}. | O da frente tá indo embora: {ahead.gap_s}, {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} para o da frente, a abrir. | {ahead.gap_s} para o da frente, ele abre {ahead.gap_change_s_per_lap}.
-pt-PT any  O da frente está a fugir: {ahead.gap_s}. | O da frente a {ahead.gap_s}, a abrir {ahead.gap_change_s_per_lap}.
-pt-PT any  {ahead.gap_s} para o da frente, a abrir. | {ahead.gap_s} à frente. Ele abre {ahead.gap_change_s_per_lap}.
-pt-PT any  O da frente está a fugir: {ahead.gap_s}. | O da frente está a fugir: {ahead.gap_s}, {ahead.gap_change_s_per_lap}.
-es-ES any  {ahead.gap_s} con el de delante, se aleja. | {ahead.gap_s} con el de delante, se aleja {ahead.gap_change_s_per_lap}.
-es-ES any  El de delante se escapa: {ahead.gap_s}. | El de delante a {ahead.gap_s}, abriendo {ahead.gap_change_s_per_lap}.
-es-ES any  {ahead.gap_s} con el de delante, se aleja. | {ahead.gap_s} con el de delante. Se va {ahead.gap_change_s_per_lap}.
-es-ES any  El de delante se escapa: {ahead.gap_s}. | El de delante se escapa: {ahead.gap_s}, {ahead.gap_change_s_per_lap}.
-es-419 any  {ahead.gap_s} con el de adelante, se aleja. | {ahead.gap_s} con el de adelante, se aleja {ahead.gap_change_s_per_lap}.
-es-419 any  El de adelante se escapa: {ahead.gap_s}. | El de adelante a {ahead.gap_s}, abriendo {ahead.gap_change_s_per_lap}.
-es-419 any  {ahead.gap_s} con el de adelante, se aleja. | {ahead.gap_s} con el de adelante. Se va {ahead.gap_change_s_per_lap}.
-es-419 any  El de adelante se escapa: {ahead.gap_s}. | El de adelante se escapa: {ahead.gap_s}, {ahead.gap_change_s_per_lap}.
-? ahead.gap_trend=steady ahead.gap_s
-en    any  Car ahead {ahead.gap_s}, steady. | {ahead.gap_s} to the car ahead, steady.
-en    any  Car ahead holds at {ahead.gap_s}.
-en    any  Car ahead {ahead.gap_s}, no change. | Car ahead {ahead.gap_s}. Same as before.
-en    any  Car ahead still {ahead.gap_s}. | {ahead.gap_s} to the car ahead, no change.
-pt-BR any  {ahead.gap_s} pro da frente, estável.
-pt-BR any  O da frente a {ahead.gap_s}, estável.
-pt-PT any  {ahead.gap_s} para o da frente, estável.
-pt-PT any  O da frente a {ahead.gap_s}, estável.
-pt    any  O da frente continua a {ahead.gap_s}.
-pt    any  {ahead.gap_s} para o da frente, sem mudança.
-es-ES any  {ahead.gap_s} con el de delante, estable.
-es-ES any  El de delante a {ahead.gap_s}, estable.
-es-ES any  El de delante sigue a {ahead.gap_s}.
-es-ES any  {ahead.gap_s} con el de delante, sin cambios.
-es-419 any  {ahead.gap_s} con el de adelante, estable.
-es-419 any  El de adelante a {ahead.gap_s}, estable.
-es-419 any  El de adelante sigue a {ahead.gap_s}.
-es-419 any  {ahead.gap_s} con el de adelante, sin cambios.
-? ahead.gap_s
-en    any  Car ahead, {ahead.gap_s}. | {ahead.gap_s} to the car ahead.
-en    any  Next car ahead, {ahead.gap_s}.
-en    any  Car ahead, {ahead.gap_s}. | The one ahead is {ahead.gap_s} up the road.
-en    any  Next one ahead, {ahead.gap_s}.
-pt-BR any  {ahead.gap_s} pro da frente.
-pt-PT any  {ahead.gap_s} para o da frente.
-pt    any  O da frente a {ahead.gap_s}.
-pt-BR any  {ahead.gap_s} até o da frente.
-pt-BR any  O da frente tá a {ahead.gap_s}.
-pt-PT any  {ahead.gap_s} até ao da frente.
-pt-PT any  O da frente está a {ahead.gap_s}.
-es-ES any  {ahead.gap_s} con el de delante.
-es-ES any  El de delante a {ahead.gap_s}.
-es-ES any  {ahead.gap_s} hasta el de delante.
-es-ES any  El de delante está a {ahead.gap_s}.
-es-419 any  {ahead.gap_s} con el de adelante.
-es-419 any  El de adelante a {ahead.gap_s}.
-es-419 any  {ahead.gap_s} hasta el de adelante.
-es-419 any  El de adelante está a {ahead.gap_s}.
-
-[gap.behind] 3
-? behind.gap_trend=closing behind.gap_s behind.gap_change_s_per_lap
-en    any  {behind.gap_s} behind, he's closing. | {behind.gap_s} to the car behind, he takes {behind.gap_change_s_per_lap}.
-en    any  He's coming, {behind.gap_s} behind. | Car behind {behind.gap_s}, closing by {behind.gap_change_s_per_lap}.
-en    any  {behind.gap_s} behind, he's closing. | He's coming: {behind.gap_s} behind, {behind.gap_change_s_per_lap}.
-en    any  He's coming, {behind.gap_s} behind. | {behind.gap_s} behind and coming down, {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} pro de trás, chegando. | {behind.gap_s} pro de trás, ele tira {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá chegando: {behind.gap_s}. | O de trás a {behind.gap_s}, chegando {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} pro de trás, chegando. | O de trás tá chegando: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá chegando: {behind.gap_s}. | {behind.gap_s} atrás e caindo, {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a chegar. | {behind.gap_s} para o de trás, ele tira {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a chegar: {behind.gap_s}. | O de trás a {behind.gap_s}, a chegar {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a chegar. | O de trás está a chegar: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a chegar: {behind.gap_s}. | {behind.gap_s} atrás e a descer, {behind.gap_change_s_per_lap}.
-es-ES any  {behind.gap_s} con el de detrás, se acerca. | {behind.gap_s} con el de detrás, te quita {behind.gap_change_s_per_lap}.
-es-ES any  Viene el de detrás: {behind.gap_s}. | El de detrás a {behind.gap_s}, se acerca {behind.gap_change_s_per_lap}.
-es-ES any  {behind.gap_s} con el de detrás, se acerca. | Viene el de detrás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-es-ES any  Viene el de detrás: {behind.gap_s}. | {behind.gap_s} con el de detrás y bajando, {behind.gap_change_s_per_lap}.
-es-419 any  {behind.gap_s} con el de atrás, se acerca. | {behind.gap_s} con el de atrás, te quita {behind.gap_change_s_per_lap}.
-es-419 any  Viene el de atrás: {behind.gap_s}. | El de atrás a {behind.gap_s}, se acerca {behind.gap_change_s_per_lap}.
-es-419 any  {behind.gap_s} con el de atrás, se acerca. | Viene el de atrás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-es-419 any  Viene el de atrás: {behind.gap_s}. | {behind.gap_s} con el de atrás y bajando, {behind.gap_change_s_per_lap}.
-? behind.gap_trend=growing behind.gap_s behind.gap_change_s_per_lap
-en    any  {behind.gap_s} behind, you pull away. | {behind.gap_s} behind, you pull away {behind.gap_change_s_per_lap}.
-en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s}, dropping back {behind.gap_change_s_per_lap}.
-en    any  {behind.gap_s} behind, you pull away. | {behind.gap_s} behind. You gain {behind.gap_change_s_per_lap} on him.
-en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s} and falling away, {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} pro de trás, você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás a {behind.gap_s}, ficando {behind.gap_change_s_per_lap}.
-pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} atrás. Você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás tá ficando: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás a {behind.gap_s}, a ficar {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás está a ficar: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás, le abres {behind.gap_change_s_per_lap}.
-es-ES any  El de detrás se queda: {behind.gap_s}. | El de detrás a {behind.gap_s}, se queda {behind.gap_change_s_per_lap}.
-es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás. Le abres {behind.gap_change_s_per_lap}.
-es-ES any  El de detrás se queda: {behind.gap_s}. | El de detrás se queda: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-es-419 any  {behind.gap_s} con el de atrás, le abres. | {behind.gap_s} con el de atrás, le abres {behind.gap_change_s_per_lap}.
-es-419 any  El de atrás se queda: {behind.gap_s}. | El de atrás a {behind.gap_s}, se queda {behind.gap_change_s_per_lap}.
-es-419 any  {behind.gap_s} con el de atrás, le abres. | {behind.gap_s} con el de atrás. Le abres {behind.gap_change_s_per_lap}.
-es-419 any  El de atrás se queda: {behind.gap_s}. | El de atrás se queda: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-? behind.gap_trend=steady behind.gap_s
-en    any  Car behind {behind.gap_s}, steady. | {behind.gap_s} to the car behind, steady.
-en    any  Car behind holds at {behind.gap_s}.
-en    any  Car behind {behind.gap_s}, no change. | Car behind {behind.gap_s}. Same as before.
-en    any  Car behind still {behind.gap_s}. | {behind.gap_s} to the car behind, no change.
-pt-BR any  {behind.gap_s} pro de trás, estável.
-pt-BR any  O de trás a {behind.gap_s}, estável.
-pt-PT any  {behind.gap_s} para o de trás, estável.
-pt-PT any  O de trás a {behind.gap_s}, estável.
-pt    any  O de trás continua a {behind.gap_s}.
-pt    any  {behind.gap_s} para o de trás, sem mudança.
-es-ES any  {behind.gap_s} con el de detrás, estable.
-es-ES any  El de detrás a {behind.gap_s}, estable.
-es-ES any  El de detrás sigue a {behind.gap_s}.
-es-ES any  {behind.gap_s} con el de detrás, sin cambios.
-es-419 any  {behind.gap_s} con el de atrás, estable.
-es-419 any  El de atrás a {behind.gap_s}, estable.
-es-419 any  El de atrás sigue a {behind.gap_s}.
-es-419 any  {behind.gap_s} con el de atrás, sin cambios.
-? behind.gap_s
-en    any  Car behind, {behind.gap_s}. | {behind.gap_s} to the car behind.
-en    any  Next car behind, {behind.gap_s}.
-en    any  Car behind, {behind.gap_s}. | The one behind is {behind.gap_s} back.
-en    any  Next one behind, {behind.gap_s}.
-pt-BR any  {behind.gap_s} pro de trás.
-pt-PT any  {behind.gap_s} para o de trás.
-pt    any  O de trás a {behind.gap_s}.
-pt-BR any  {behind.gap_s} até o de trás.
-pt-BR any  O de trás tá a {behind.gap_s}.
-pt-PT any  {behind.gap_s} até ao de trás.
-pt-PT any  O de trás está a {behind.gap_s}.
-es-ES any  {behind.gap_s} con el de detrás.
-es-ES any  El de detrás a {behind.gap_s}.
-es-ES any  {behind.gap_s} hasta el de detrás.
-es-ES any  El de detrás está a {behind.gap_s}.
-es-419 any  {behind.gap_s} con el de atrás.
-es-419 any  El de atrás a {behind.gap_s}.
-es-419 any  {behind.gap_s} hasta el de atrás.
-es-419 any  El de atrás está a {behind.gap_s}.
-
-[praise.rhythm] 4 rhythm.even_laps rhythm.within_s
-en    calm Good rhythm, {rhythm.even_laps} within {rhythm.within_s}.
-en    warm Lovely rhythm, {rhythm.even_laps} within {rhythm.within_s}.
-en    tough {rhythm.even_laps} within {rhythm.within_s}. Good. Build on it.
-en    any  {rhythm.even_laps} within {rhythm.within_s}. You're in it now.
-pt-BR calm Bom ritmo, {rhythm.even_laps} em {rhythm.within_s}.
-pt-BR warm Que ritmo bom, {rhythm.even_laps} em {rhythm.within_s}.
-pt-BR tough {rhythm.even_laps} em {rhythm.within_s}. Agora mais rápido.
-pt-BR any  {rhythm.even_laps} em {rhythm.within_s}. Tá no ritmo.
-pt-PT calm Bom ritmo, {rhythm.even_laps} em {rhythm.within_s}.
-pt-PT warm Que bom ritmo, {rhythm.even_laps} em {rhythm.within_s}.
-pt-PT tough {rhythm.even_laps} em {rhythm.within_s}. Agora mais rápido.
-pt-PT any  {rhythm.even_laps} em {rhythm.within_s}. Estás no ritmo.
-es    calm Buen ritmo, {rhythm.even_laps} en {rhythm.within_s}.
-es    warm Qué buen ritmo, {rhythm.even_laps} en {rhythm.within_s}.
-es    tough {rhythm.even_laps} en {rhythm.within_s}. Ahora más rápido.
-es    any  {rhythm.even_laps} en {rhythm.within_s}. Ya estás en ritmo.

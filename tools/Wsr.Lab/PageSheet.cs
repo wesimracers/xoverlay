@@ -274,7 +274,6 @@ internal static class PageSheet
         ("home-debug", at => Debugging(at, "Home")),
         ("workshop", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, Changed()))),
         ("workshop-allow", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Start my music when I get into the car", State = new(WorkshopStep.Ready, "Your music starts when you get into the car. It is written and has not run yet.", Cost: "$0.84", Powers: "starts other programs") }))),
-        ("workshop-other", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Three rows", State = new(WorkshopStep.Waits, "The source is ready. Copy the order and give it to your other AI. Choose Build it when it has finished, and leave this app open until then.") }))),
         ("workshop-closed", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Unfinished = "Three rows", Said = "The app was closed while your order was at work. Nothing of it is in the program: \"Show two decimals in the column INT of Relative\"" }))),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
