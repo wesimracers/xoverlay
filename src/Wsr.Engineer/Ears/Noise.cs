@@ -15,7 +15,7 @@ public static class Noise
     /// <summary>What noises turn into, and a "nope" or a "pior" that was not understood. A real one is heard much more clearly.</summary>
     private static readonly HashSet<string> Invented = [.. "yeah yep yup sure alright all right uh um mm mmm mhm hm hmm mm-hmm mm-mm uh-huh huh oh ah ahhh ha sh okay ok thank you well wait wow whoa yahoo hello what it is it's but i'm a h o t th w u m p".Split(' ')];
 
-    private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f;
+    private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f, SureEnough = 0.7f;
 
     /// <summary>A voice rises above what was there before it, and be it for one short word. An engine that runs, a hiss or a silent microphone does not.</summary>
     /// <param name="pcm">Everything since the button went down, <see cref="LocalEars.Rate"/>.</param>
@@ -71,6 +71,9 @@ public static class Noise
         foreach (var one in likely) sum += MathF.Log(Math.Max(one, 0.0001f));
         return likely.Length == 0 ? 0 : MathF.Exp(sum / likely.Length);
     }
+
+    /// <summary>Clear enough for something that cannot be taken back. Ears that do not say how sure they are count as sure.</summary>
+    public static bool IsSure(float certainty) => !(certainty < SureEnough);
 
     /// <summary>It is better to ask again than to believe this.</summary>
     public static bool IsInvented(string text, float certainty) =>
