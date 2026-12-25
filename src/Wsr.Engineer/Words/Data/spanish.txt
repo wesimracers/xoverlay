@@ -437,8 +437,9 @@ hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina | me alcanza la nafta | me alcanza la gasolina | me alcanza el combustible | nos alcanza el combustible
 hear.energy = energia | energia virtual | bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
-  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
+  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima | queden | quede | falten | falte | quedando | faltando | resten | antes del final | antes del fin
   | falta mucho | queda mucho
+hear.to-go = queda | quedan | quede | queden | falta | faltan | falte | falten | quedando | faltando | resten | final | fin
 hear.tyres = neumaticos | llevan los neumaticos | tienen los neumaticos | con estos neumaticos | llevan las llantas | tienen las llantas | con estas llantas | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
 hear.position = posicion | puesto | lugar | donde estoy | donde voy | en que posicion | que posicion | en que puesto | en que lugar | donde estamos | donde vamos | que lugar | que puesto
 hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tiempo de la ultima vuelta | mi ultimo tiempo | ultima | mi tiempo | que tiempo he hecho | que tiempo hice | cuanto he hecho | cuanto hice
@@ -452,16 +453,18 @@ hear.damage = danos | danado | roto | averia | golpeado
 hear.pit = cuando entramos | box | boxes | parada | pit | pits | pit stop | ventana | estrategia | plan | parar | paro | paramos | entro | cuando paro | cuando paramos | cuando entro | cuando es la parada | paradas | entrar a boxes | entre a boxes | entre en boxes | entrar en boxes | pare | detencion
   | en que vuelta paro | en que vuelta paramos | en que vuelta entro | en que vuelta entramos | es esta vuelta | es en esta vuelta | cuanto falta para la parada | cuantas vueltas para la parada | cuantas vueltas faltan para la parada
   | cuantas vueltas quedan para la parada | cuando voy a parar | cuando voy a entrar | cuando vamos a parar | cuando vamos a entrar | cuando toca parar | cuando toca entrar | cuando me toca parar | cuando nos toca parar
-  | ^ esta vuelta $ | ^ en esta vuelta $ | ^ en esta $ | es en esta $ | es esta $ | esta o la siguiente | esta o la proxima | en esta o en la siguiente | en esta o en la proxima | esta vuelta o la siguiente | esta vuelta o la proxima | en esta vuelta o en la siguiente | en esta vuelta o en la proxima
+  | ^ en esta $ | es en esta $ | es esta $ | esta o la siguiente | esta o la proxima | en esta o en la siguiente | en esta o en la proxima | esta vuelta o la siguiente | esta vuelta o la proxima | en esta vuelta o en la siguiente | en esta vuelta o en la proxima
   | cuanto falta para parar | cuanto falta para entrar | cuanto queda para parar | cuanto queda para la parada | cuantas vueltas para parar | cuantas vueltas faltan para parar | cuantas vueltas quedan para parar
 hear.now = box esta vuelta | box en esta vuelta | box ahora | paro en esta vuelta | paro esta vuelta | paro en esta | paro ahora | paro ya | paramos en esta vuelta | paramos esta vuelta | paramos ahora | entro en esta vuelta
   | entro esta vuelta | entro en esta | entro ahora | entro ya | entramos en esta vuelta | entramos esta vuelta | entramos ahora | hay que entrar | hay que entrar ahora | tengo que entrar | tengo que entrar ahora
+  | entra en esta vuelta $ | entra esta vuelta $ | entra ahora $
+hear.thislap = esta vuelta | en esta vuelta | al final de esta vuelta | al acabar esta vuelta | al terminar esta vuelta
 hear.coming = estoy entrando | estoy parando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a entrar esta vuelta | voy a parar | voy a parar ahora | voy a parar en esta vuelta | voy a parar esta vuelta
   | voy a boxes | voy a los boxes | voy a pits | voy a los pits | voy para boxes | voy para los boxes | voy para los pits | voy entrando | ^ entrando | entrando a boxes | entrando en boxes | entrando a los boxes | entrando a pits
   | entrando a los pits | entrando ya | me voy a boxes
 hear.rejoin = si paro | si entro | si paro ahora | si entro ahora | salgo | donde salgo | si paramos ahora | en que posicion salgo | donde saldria
 hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones | x
-hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
+hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te entiendo | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
   | como dices | que dices | ^ mande $ | no escuche | no oi | no entendi | no he entendido | no te he pillado | dime otra vez
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
