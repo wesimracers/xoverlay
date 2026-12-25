@@ -15,7 +15,7 @@ internal sealed partial class Blocks
     {
         var (session, finish) = (race.Session, race.Finish);
         Sheet.Block("session");
-        Word("game", Frame.Sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => null });
+        Word("game", Frame.Sim.Name());
         Word("kind", session.Kind switch
         {
             SessionKind.Testing => "testing", SessionKind.Practice => "practice", SessionKind.Qualifying => "qualifying", SessionKind.WarmUp => "warmup", SessionKind.Race => "race", _ => null,
@@ -149,7 +149,7 @@ internal sealed partial class Blocks
         // The corner that has cost him most of them today. One accident is no habit.
         var today = incidents.Session.Where(one => one.Points > 0).Select(one => (one.Points, Place: race.Track.PlaceAt(one.Fraction))).ToList();
         foreach (var same in today.GroupBy(one => (one.Place.Kind, one.Place.Turn, one.Place.Name)))
-            if (same.Key.Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
+            if (same.First().Place.HasName() && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
     }
 
     public void Penalty()
@@ -239,6 +239,9 @@ internal sealed partial class Blocks
         {
             Put("loss", check.TopSpeedLoss, FactKind.Speed, 0, check.Trust);
             Put("loss", check.SecondsPerLap, FactKind.SecondsPerLap, 1, Trust.Estimated);
+            // Before he stands in his box no game says how long a repair takes. But what it may cost, the laps after his stop tell.
+            var until = race.Strategy.Plan is { Stops: [var next, ..] } ? Math.Max(0, next.Lap - Mine.Lap) : 0;
+            if (InRace && check.SecondsPerLap * (race.Finish.LapsToGo - until) is >= 1 and var worth) Put("repair_worth", worth, FactKind.Seconds, 0, Trust.Estimated);
         }
         const float noPull = 1;
         if (MathF.Abs(check.Pull) >= noPull) Sheet.Add("pull", MathF.Abs(check.Pull) * (MathF.PI / 180), FactKind.Angle, 0, check.Trust);

@@ -339,7 +339,7 @@ public sealed class NowOverlay : Overlay
 
     /// <summary>"T9". Names are too long for the top line.</summary>
     private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) =>
-        place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";
+        place.Turn > 0 ? Format.Line(buffer, $"T{place.Turn}") : "";
 
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
@@ -481,12 +481,20 @@ public sealed class NowOverlay : Overlay
         if (next.Kind == NextKind.StopWindow && race.Me >= 0 && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
         if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Standings.PlaceOf(next.Car) is > 0 and var place)
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
+        Span<char> sun = stackalloc char[16];
         var what = next.Kind switch
         {
-            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun",
+            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => LowSun(sun, race, next),
             _ => "a rival stops",
         };
         return Format.Line(buffer, $"L{next.FirstLap} {what}");
+    }
+
+    /// <summary>"low sun T5", on the strip of the strategy overlay too.</summary>
+    internal static ReadOnlySpan<char> LowSun(Span<char> buffer, RaceState race, in NextMark mark)
+    {
+        Span<char> turn = stackalloc char[8];
+        return ShortPlace(turn, race.Track.PlaceAt(mark.At)) is { IsEmpty: false } where ? Format.Line(buffer, $"low sun {where}") : "low sun";
     }
 
     // ---- what it remembers ----

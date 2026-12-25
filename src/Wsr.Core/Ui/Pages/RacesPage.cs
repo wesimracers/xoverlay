@@ -51,6 +51,9 @@ public interface IPastRaces
     string Recordings { get; }
 
     string Reports { get; }
+
+    /// <summary>That folder comes with the first of them.</summary>
+    bool HasReports { get; }
 }
 
 /// <summary>Past sessions and who was there, the driver's marks on other people, and everything that can be erased.</summary>
@@ -193,7 +196,7 @@ public sealed class RacesPage : Page
             Text(ui, line with { Y = line.Y + ui.Px(20), Height = ui.Px(28) }, ref valuesAt, share, value, ui.Heading, UiTheme.Strong);
         }
         if (session.Marks.Count > 0)
-            ui.Paragraph($"You marked {Many(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $" ({place})" : "")}"))}.");
+            ui.Paragraph($"You marked {Format.Count(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $" ({place})" : "")}"))}.");
     }
 
     // ---- people ----
@@ -280,7 +283,7 @@ public sealed class RacesPage : Page
             var line = ui.Take(ui.Px(40));
             var width = ui.ButtonWidth("Open the recordings", Shapes.Folder);
             if (ui.ButtonAt(new Box(line.X, line.Y + ui.Px(3), width, ui.Px(34)), "Open the recordings", icon: Shapes.Folder, enabled: memory.Recorded > 0)) ui.Host.OpenLink(memory.Recordings);
-            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder)) ui.Host.OpenLink(memory.Reports);
+            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder, enabled: memory.HasReports)) ui.Host.OpenLink(memory.Reports);
             ui.Space(6);
             ui.Paragraph("Recordings hold the names of everybody who drove: keep them to yourself. Problem reports hold none and can be sent to others.", UiTheme.Soft, ui.Small);
             ui.Space(6);
@@ -310,9 +313,9 @@ public sealed class RacesPage : Page
         {
             // Old telemetry also tells about tracks and cars that no session here has a name for.
             var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
-            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Many(tracks, "track")}", (0, _) => $" about {Many(cars, "car")}", _ => $" about {Many(tracks, "track")} and {Many(cars, "car")}" };
+            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Format.Count(tracks, "track")}", (0, _) => $" about {Format.Count(cars, "car")}", _ => $" about {Format.Count(tracks, "track")} and {Format.Count(cars, "car")}" };
             ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+                : $"From your sessions the app has learned {Format.Count(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
@@ -371,14 +374,11 @@ public sealed class RacesPage : Page
 
     private static string IdOf(SessionRecord session) => session.Id.Length == 0 ? Now : session.Id;
 
-    private static string Many(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
-
     private static string KindOf(SessionKind kind) => kind switch { SessionKind.WarmUp => "Warm-up", SessionKind.Unknown => "Session", _ => kind.ToString() };
 
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
-    /// <summary>A race that we did not see to its end has no result: the driver may have left it, or only the app.</summary>
-    /// <summary>What came out of a race. Of any other session: what it was.</summary>
+    /// <summary>What came out of a race. One that we did not see to its end has no result: the driver may have left it, or only the app. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
         { Kind: not SessionKind.Race } => KindOf(session.Kind),
@@ -386,7 +386,7 @@ public sealed class RacesPage : Page
         { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
         { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
         { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
-        _ => Many(session.Laps, "lap"),
+        _ => Format.Count(session.Laps, "lap"),
     };
 
     private static string GroundOf(SessionRecord session) => session switch { { Wettest: 0 } => "", { Wettest: <= 2 } => "Dry", { Driest: >= 3 } => "Wet", _ => "Wet and dry" };

@@ -194,7 +194,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
 
-Questions of Windows about security, passwords and administrator rights are never touched. The list tells you which program asked, so that you can prevent it next time.
+Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
 
 ## Stream, phone and door
 
@@ -220,7 +220,7 @@ Several Windows accounts can share their settings and laps: *General*, *Other Wi
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
-- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

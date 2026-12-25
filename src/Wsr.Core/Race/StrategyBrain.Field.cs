@@ -15,8 +15,8 @@ internal sealed partial class StrategyBrain
     /// <summary>Chance from which on the stop of a rival counts as certain.</summary>
     private const float Expected = 0.7f;
     private const int Races = 256;
-    /// <summary>Chance per lap of damage that takes minutes to repair, and how many seconds it takes on average, seen in recorded races.</summary>
-    private const float Trouble = 0.006f, Repair = 240;
+    /// <summary>Seconds that a repair takes on average, seen in recorded races.</summary>
+    private const float Repair = 240;
 
     // ---- where a stop leads to ----
 
@@ -61,8 +61,7 @@ internal sealed partial class StrategyBrain
             var his = car.Laps + car.Share + (stops ? Math.Max(car.NextStop, driven - (car.StopLoss / car.Pace)) : driven) - car.Exit + _in.Exit;
             if (car.Class == _in.Class && his > mine) place++;
             if (inLane) continue;
-            var ahead = his - mine;
-            road.Add((ahead - MathF.Round(ahead), car));
+            road.Add((LapPlace.Way(mine, his), car));
         }
         road.Sort(static (a, b) => a.Laps.CompareTo(b.Laps));
         var next = road.FindIndex(static other => other.Laps >= 0);
@@ -104,7 +103,7 @@ internal sealed partial class StrategyBrain
     {
         var usual = passing ? Passing : BeingPassed;
         if (Array.Find(_in.Prices, price => price.Class == other) is not { Seconds.Length: > 0 } known) return usual;
-        var price = known.Seconds[(int)((place - MathF.Floor(place)) * known.Seconds.Length) % known.Seconds.Length];
+        var price = known.Seconds[(int)(LapPlace.Within(place) * known.Seconds.Length) % known.Seconds.Length];
         return float.IsNaN(price) ? usual : price;
     }
 
@@ -119,19 +118,19 @@ internal sealed partial class StrategyBrain
         var rivals = _in.Cars.Where(car => !float.IsNaN(car.NetGap)).ToArray();
         var places = new float[ideas.Count];
         var laps = Math.Max(1, _worlds[0].Laps + 1 - _in.Share);
+        var ((gap, counted), accident) = (StrategyGap.ToTheFlag(StrategyClass.Of(_in.ClassName), laps, _in.Pace), 1 - MathF.Exp(-RaceFinish.Repairs * laps));
         // Two cars together spread like their gap does.
-        var spread = StrategyGap.Spread(StrategyClass.Of(_in.ClassName), laps) * 1.2f * _in.Pace / 100 / MathF.Sqrt(2);
-        var (holds, accident) = (laps * 0.9f / (1 + (laps / 60)), 1 - MathF.Exp(-Trouble * laps));
+        var spread = gap / MathF.Sqrt(2);
         var dice = new Random(8);
         var ahead = new float[rivals.Length];
         for (var race = 0; race < Races; race++)
         {
             var mine = Luck();
-            for (var i = 0; i < rivals.Length; i++) ahead[i] = rivals[i].NetGap - ((rivals[i].Pace - _in.Pace) * holds) - Luck() + mine;
+            for (var i = 0; i < rivals.Length; i++) ahead[i] = rivals[i].NetGap - ((rivals[i].Pace - _in.Pace) * counted) - Luck() + mine;
             for (var idea = 0; idea < ideas.Count; idea++)
             {
                 var (more, place) = (costs[idea][race % Draws] - costs[0][race % Draws], 1);
-                foreach (var gap in ahead) place += gap + more > 0 ? 1 : 0;
+                foreach (var lead in ahead) place += lead + more > 0 ? 1 : 0;
                 places[idea] += place / (float)Races;
             }
         }
