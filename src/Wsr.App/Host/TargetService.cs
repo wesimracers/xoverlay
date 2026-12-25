@@ -59,8 +59,8 @@ internal sealed class TargetService(IAppModel app, RaceLoop loop, OverlayContext
 
     public string Problem => speaker.Problem;
 
-    /// <summary>The one that he has chosen, or that of Windows. The page asks it often, so the answer may be a moment old.</summary>
-    private AudioDevice? Device => speaker.Devices is var all && all.FirstOrDefault(device => device.Id == _device.Speaker) is { } chosen ? chosen : all.FirstOrDefault(device => device.Default);
+    /// <summary>The page asks it often, so the answer may be a moment old.</summary>
+    private AudioDevice? Device => AudioDevice.InUse(speaker.Devices, _device.Speaker);
 
     string ICueDesk.Speaker => Device?.Id ?? "";
     public int UsualDelay => Device is { Bluetooth: true } ? Speaker.UsualBluetoothDelay : Speaker.UsualDelay;

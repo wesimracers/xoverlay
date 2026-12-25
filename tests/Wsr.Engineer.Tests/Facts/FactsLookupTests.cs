@@ -228,6 +228,15 @@ public sealed class FactsLookupTests
         Assert.Equal("pit", Ask("list_laps", """{"car":"me","count":12}""").Text($"me_laps.lap_{visit.Lap}_does_not_count"));
     }
 
+    /// <summary>Models write 3, 3.0 and "3". Of "2,5" nobody knows what is meant, and it must not become 25: then the usual number counts.</summary>
+    [Theory]
+    [InlineData("3", 3)]
+    [InlineData("3.0", 3)]
+    [InlineData("\"3\"", 3)]
+    [InlineData("\"2,5\"", 5)]
+    public void A_number_in_a_question_is_read_as_the_model_means_it(string count, int laps) =>
+        Assert.Equal(laps, Ask("list_laps", $$"""{"car":"me","count":{{count}}}""").Facts.Count(fact => fact.Path.StartsWith("me_laps.lap_", StringComparison.Ordinal) && fact.Path.EndsWith("_time", StringComparison.Ordinal)));
+
     [Fact]
     public void Two_rivals_are_compared_by_who_is_in_front_and_the_past_gaps_are_the_measured_ones()
     {
