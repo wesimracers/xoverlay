@@ -33,6 +33,14 @@ public sealed class QuietTests
             Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { Program = program }, new ShieldSettings { BlockAll = all }, otherMonitor: true));
     }
 
+    /// <summary>Whenever another window comes in front of the game, Windows brings back what waits at the edges for a finger. That interrupts nobody.</summary>
+    [Theory]
+    [InlineData("Shell_TrayWnd")]
+    [InlineData("EdgeUiInputTopWndClass")]
+    [InlineData("EdgeUiInputWndClass")]
+    public void The_parts_of_the_desktop_belong_to_Windows(string type) =>
+        Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { Program = "explorer", Class = type }, new ShieldSettings { BlockAll = true }, otherMonitor: false));
+
     [Fact]
     public void What_the_user_just_did_himself_is_left_alone() =>
         Assert.Equal(QuietDecision.Nothing, QuietRules.For(Popup with { SinceUserActed = 1 }, new ShieldSettings(), otherMonitor: true));

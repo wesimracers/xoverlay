@@ -14,13 +14,31 @@ public sealed class DriverMarks
     private readonly IWorker _worker;
     private volatile DriverMark[] _all;
     private volatile string _problem = "";
+    /// <summary>Lists on their way to the disk. / When the file was written that we know.</summary>
+    private int _open;
+    private long _written;
 
     public DriverMarks(string folder, IWorker worker)
     {
         (_path, _worker) = (Path.Combine(folder, "drivers.json"), worker);
-        var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark));
+        var read = Read();
         if (read is null && File.Exists(_path)) _problem = $"Your marked drivers could not be read.{KeepUnreadable()}";
-        _all = read is null ? [] : [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))];
+        _all = read ?? [];
+    }
+
+    private DriverMark[]? Read()
+    {
+        Volatile.Write(ref _written, WrittenAt);
+        return SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark)) is { } read ? [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))] : null;
+    }
+
+    private long WrittenAt => (SafeFile.WrittenAt(_path) ?? SafeFile.NoFile).Ticks;
+
+    /// <summary>The list as it is now: another Windows user of the same folder may have marked somebody since, in his own copy of the app.</summary>
+    private DriverMark[] Newest()
+    {
+        if (Volatile.Read(ref _open) == 0 && WrittenAt != Volatile.Read(ref _written) && Read() is { } read) _all = read;
+        return _all;
     }
 
     private string KeepUnreadable()
@@ -45,12 +63,12 @@ public sealed class DriverMarks
     public IReadOnlyList<DriverMark> All => _all;
 
     /// <summary>Marks somebody, or changes the note of a mark where it stands.</summary>
-    public void Set(DriverMark mark) => Store(_all.Any(known => IsSame(known, mark)) ? [.. _all.Select(known => IsSame(known, mark) ? mark : known)] : [mark, .. _all]);
+    public void Set(DriverMark mark) => Store(Newest() is var all && all.Any(known => IsSame(known, mark)) ? [.. all.Select(known => IsSame(known, mark) ? mark : known)] : [mark, .. all]);
 
     /// <summary>Several at once, for example from the old app. Who is marked already keeps his note.</summary>
-    public void Add(IEnumerable<DriverMark> marks) => Store([.. _all, .. marks.Where(mark => !_all.Any(known => IsSame(known, mark))).DistinctBy(mark => $"{mark.Sim} {mark.DriverId} {(mark.DriverId > 0 ? "" : mark.Name)}")]);
+    public void Add(IEnumerable<DriverMark> marks) => Store([.. Newest(), .. marks.Where(mark => !_all.Any(known => IsSame(known, mark))).DistinctBy(mark => $"{mark.Sim} {mark.DriverId} {(mark.DriverId > 0 ? "" : mark.Name)}")]);
 
-    public void Remove(DriverMark mark) => Store([.. _all.Where(known => !IsSame(known, mark))]);
+    public void Remove(DriverMark mark) => Store([.. Newest().Where(known => !IsSame(known, mark))]);
 
     public DriverMark? Of(Sim sim, long driverId, string name) => _all.FirstOrDefault(mark => mark.Sim == sim && mark.Fits(new DriverEntry { DriverId = driverId, Name = name }));
 
@@ -66,19 +84,25 @@ public sealed class DriverMarks
     private void Store(DriverMark[] all)
     {
         _all = all;
+        Interlocked.Increment(ref _open);
         _worker.Run(() =>
         {
-            // Only the newest list matters, and somebody who was removed must not stay in an old version of the file.
-            if (!ReferenceEquals(all, _all)) return;
             try
             {
+                // Only the newest list matters, and somebody who was removed must not stay in an old version of the file.
+                if (!ReferenceEquals(all, _all)) return;
                 SafeFile.Write(_path, JsonSerializer.SerializeToUtf8Bytes([.. all], HistoryJson.Default.ListDriverMark), keepOld: false);
+                Volatile.Write(ref _written, WrittenAt);
                 _problem = "";
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
                 Log.Error("saving marked drivers", error);
                 _problem = "Your marked drivers could not be saved. Is the disk full?";
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _open);
             }
         });
     }
