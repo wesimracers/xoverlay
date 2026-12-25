@@ -9,8 +9,6 @@ namespace Wsr.Core.Util;
 public static class Format
 {
     public const string Missing = "--";
-    /// <summary>In seconds. No lap and no session is longer: such a number is a slip of the game, and it would fit into no buffer.</summary>
-    private const float Longest = 1e7f;
     private const char Minus = '\u2212';
 
     /// <summary>"+0.7", "−2.8", "0.0". The minus is as wide as the plus.</summary>
@@ -41,7 +39,7 @@ public static class Format
     /// <summary>"1:41.329", or "41.329" below a minute.</summary>
     public static ReadOnlySpan<char> LapTime(Span<char> buffer, float seconds, int decimals = 3)
     {
-        if (seconds is not (> 0 and < Longest)) return Missing;
+        if (float.IsNaN(seconds) || seconds <= 0) return Missing;
         var unit = (int)MathF.Pow(10, decimals);
         var ticks = (long)Math.Round(seconds * (double)unit, MidpointRounding.AwayFromZero);
         var minutes = ticks / (60L * unit);
@@ -62,7 +60,7 @@ public static class Format
     /// <summary>"1:47:12", or "47:12" below an hour.</summary>
     public static ReadOnlySpan<char> Clock(Span<char> buffer, double seconds)
     {
-        if (!(seconds < Longest)) return Missing;
+        if (double.IsNaN(seconds)) return Missing;
         var total = (long)Math.Max(0, Math.Ceiling(seconds - 0.001));
         var at = 0;
         if (total >= 3600)
