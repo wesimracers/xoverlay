@@ -29,6 +29,8 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     private static readonly string[] Characters = ["calm", "warm", "tough"], Files = ["calls.txt", "advice.txt", "answers.txt", "radio.txt", "garage.txt"];
     private static readonly Lazy<Dictionary<string, Call>> All = new(Read);
     private readonly Dictionary<string, int> _said = [];
+    /// <summary>The words he used last for each call. Where only some of the wordings have room it could be the turn of the same ones again.</summary>
+    private readonly Dictionary<string, string> _last = [];
 
     /// <summary>One way to say a call, short for the short straights and long where there is room.</summary>
     internal readonly record struct Wording(string Language, string Character, string Short, string Long);
@@ -72,7 +74,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     /// <summary>The next time it is the turn of other words.</summary>
     private Line? Done(string call, Line? line)
     {
-        if (line is not null) _said[call] = _said.GetValueOrDefault(call) + 1;
+        if (line is not null) (_said[call], _last[call]) = (_said.GetValueOrDefault(call) + 1, line.Text);
         return line;
     }
 
@@ -83,18 +85,27 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
         {
             if (!part.Conditions.All(condition => Holds(condition, sheet))) continue;
             var wordings = part.Wordings.Where(IsMine).ToList();
-            var turn = _said.GetValueOrDefault(found.Name);
-            Line? shortest = null;
+            var (turn, last) = (_said.GetValueOrDefault(found.Name), _last.GetValueOrDefault(found.Name));
+            Line? shortest = null, again = null;
             for (var i = 0; i < wordings.Count; i++)
             {
                 var wording = wordings[(turn + i) % wordings.Count];
-                if (Finish(wording.Long, false) is { } full && full.Seconds <= room) return full;
+                if (Finish(wording.Long, false) is { } full && full.Seconds <= room)
+                {
+                    if (full.Text != last) return full;
+                    again ??= full;
+                    continue;
+                }
                 if (Finish(wording.Short, true) is not { } brief) continue;
                 // Where its short form is too long as well, another one may fit.
-                if (brief.Seconds <= room || room <= 0) return brief;
+                if (brief.Seconds <= room || room <= 0)
+                {
+                    if (brief.Text != last) return brief;
+                    again ??= brief;
+                }
                 if (!(brief.Seconds >= shortest?.Seconds)) shortest = brief;
             }
-            if (shortest is not null) return shortest;
+            if ((again ?? shortest) is { } left) return left;
 
             Line? Finish(string text, bool brief) => check.Say(Agree(text, sheet), brief) is var (words, facts) ? new Line(found.Name, found.Urgency, words, facts, time.Seconds(words)) { When = part.Conditions } : null;
         }
