@@ -93,6 +93,7 @@ internal sealed unsafe class InputLoop : IDisposable
         {
             Take(settings, onlyProfile: false);
             Meet(race);
+            _sender.LiftGhosts(PlansOf(settings).SelectMany(plan => plan.SentKeys));
         });
         _timer = InputApi.CreateTimer(0, 0, highResolution, allRights);
         if (_timer == 0) _timer = InputApi.CreateTimer(0, 0, 0, allRights);
@@ -410,10 +411,12 @@ internal sealed unsafe class InputLoop : IDisposable
             Choose(changed: false);
             return;
         }
-        _used = [.. (settings.On ? settings.Profiles : []).Select(profile => new ButtonPlan(settings, profile)).Append(new ButtonPlan(settings, null)).SelectMany(plan => plan.Devices)];
+        _used = [.. PlansOf(settings).SelectMany(plan => plan.Devices)];
         NameControllers();
         Choose(changed: true);
     }
+
+    private static IEnumerable<ButtonPlan> PlansOf(ButtonSettings settings) => (settings.On ? settings.Profiles : []).Select(profile => new ButtonPlan(settings, profile)).Append(new ButtonPlan(settings, null));
 
     /// <param name="changed">The settings are new, so a new plan is needed even for the same profile.</param>
     private void Choose(bool changed)

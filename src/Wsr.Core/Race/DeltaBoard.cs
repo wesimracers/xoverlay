@@ -31,6 +31,8 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Equal pieces of the lap, about 13 metres: in between it is a straight line.</summary>
     private const int Cells = 400;
     private const int KeptRaces = 5;
+    /// <summary>No race has so many. A list filled up to a number that makes no sense would take all the memory of the PC.</summary>
+    private const int MostLaps = 10_000;
     /// <summary>Length and share of wet laps may differ by this much between two races that are compared.</summary>
     private const float SameKind = 0.1f;
 
@@ -209,6 +211,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
         _length = Race.Session.TimeLimit > 0 ? (float)(Race.Session.TimeLimit / 60) : Frame.LapLimit > 0 ? -Frame.LapLimit : float.NaN;
         foreach (ref readonly var lap in laps[Math.Min(_lapsSeen, laps.Length)..])
         {
+            if (lap.Number is < 1 or > MostLaps) continue;
             while (_seconds.Count < lap.Number - 1) AddLap(float.NaN, float.NaN, '\0');
             if (_seconds.Count == lap.Number - 1) AddLap((float)(lap.EndedAt - Race.Session.GreenAt), lap.FuelLeft, lap.Tyre);
         }

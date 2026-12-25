@@ -1,5 +1,6 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Chat;
+using Wsr.Core.Games;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
@@ -30,7 +31,7 @@ internal static class WholeApp
     {
         app.Settings.Buttons = Buttons();
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
-        app.Extras.InsertRange(0, [cars, Tested(cars)]);
+        app.Extras.InsertRange(0, [cars, Tested(cars), StandInTelemetry.Evening()]);
         app.Extras.AddRange([new StandInWheel { Now = Plugged(app.Settings.Buttons) }, new StandInChat(ChatView.Empty), new StandInPhones(), new StandInPreparation(ReviewStage.Practice()), Races(folder), Manuals(Path.Combine(folder, "manuals")), Compared, TargetPages.Found(Compared, TargetPages.Coach, TargetPages.Other, TargetPages.Own), new StandInCues()]);
         ShopStage.InUse(app, Path.Combine(folder, "shops"));
     }
@@ -257,6 +258,49 @@ internal sealed class StandInChat(ChatView view) : IChatDesk
     public void StopSignIn() { }
     public void Keep(string secret, string value) => Kept.Add((secret, value));
     public void TestObs() { }
+}
+
+/// <summary>Telemetry files without files. The heights are those of a prototype that is a little too high at the front.</summary>
+internal sealed class StandInTelemetry : ITelemetryFiles
+{
+    public List<(RecordedSession Drive, IReadOnlyList<RecordedLap> Laps)> Drives { get; } = [];
+    /// <summary>What was asked for, in order: "drives", "laps" and the first file of the drive.</summary>
+    public List<string> Asked { get; } = [];
+    /// <summary>As long as this is not completed the disk is slow.</summary>
+    public Task Disk { get; set; } = Task.CompletedTask;
+
+    public static StandInTelemetry Evening() => new()
+    {
+        Drives =
+        {
+            (new RecordedSession(new DateTimeOffset(2026, 12, 23, 20, 30, 0, TimeSpan.Zero), "Watkins Glen International, Boot", "acuraarx06gtp", "Practice", ["b1.ibt", "b2.ibt"]),
+                [Lap(1, 1, 92.418f, isOut: true), Lap(1, 2, 80.951f), Lap(1, 3, 80.418f, dips: 4), Lap(1, 4, 81.202f), Lap(1, 5, 97.6f, isIn: true), Lap(2, 6, 93.1f, isOut: true), Lap(2, 7, 80.733f), Lap(2, 8, float.NaN, isWhole: false)]),
+            (new RecordedSession(new DateTimeOffset(2026, 12, 20, 19, 0, 0, TimeSpan.Zero), "Road Atlanta", "somecar", "Race", ["a.ibt"]), [Lap(1, 1, 75.5f, heights: false), Lap(1, 2, 75.1f, heights: false)]),
+        },
+    };
+
+    public static RecordedLap Lap(int stint, int number, float time, bool isOut = false, bool isIn = false, bool isWhole = true, int dips = 1, bool heights = true)
+    {
+        HeightRange Around(float mean) => heights ? new HeightRange((mean - 14) / 1000, (mean + 19) / 1000, mean / 1000) : new HeightRange(float.NaN, float.NaN, float.NaN);
+        return new RecordedLap(stint, number, time, isOut, isIn, isWhole, [Around(27), Around(27.8f), Around(45.1f), Around(45.3f), Around(9)], heights ? dips : -1);
+    }
+
+    public Task<IReadOnlyList<TelemetryHead>> HeadsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<TelemetryHead>>([]);
+    public Task<IReadOnlyList<RecordedRun>> RunsAsync(RecordedSession session, CancellationToken stop) => Task.FromResult<IReadOnlyList<RecordedRun>>([]);
+
+    public async Task<IReadOnlyList<RecordedSession>> NewestAsync(int files, CancellationToken stop)
+    {
+        Asked.Add("drives");
+        await Disk.WaitAsync(stop);
+        return [.. Drives.Select(one => one.Drive)];
+    }
+
+    public async Task<IReadOnlyList<RecordedLap>> LapsAsync(RecordedSession session, CancellationToken stop)
+    {
+        Asked.Add($"laps {session.Files[0]}");
+        await Disk.WaitAsync(stop);
+        return Drives.Find(one => one.Drive == session).Laps;
+    }
 }
 
 /// <summary>The addresses for OBS and the phones.</summary>
