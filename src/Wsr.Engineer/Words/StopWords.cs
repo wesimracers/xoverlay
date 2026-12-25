@@ -1,3 +1,4 @@
+using System.Buffers;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
@@ -87,6 +88,9 @@ internal static class StopWords
 
     private static readonly (Word Word, PitService Wheels)[] Wheels =
         [(Word.Left, PitService.LeftFront | PitService.LeftRear), (Word.Right, PitService.RightFront | PitService.RightRear), (Word.Front, PitService.LeftFront | PitService.RightFront), (Word.Rear, PitService.LeftRear | PitService.RightRear)];
+
+    /// <summary>What stands behind one of these is a thing of its own.</summary>
+    private static readonly SearchValues<char> Cuts = SearchValues.Create(",.;:!?");
 
     /// <param name="Number">Null for words.</param>
     /// <param name="IsCut">There is a comma or a full stop before it.</param>
@@ -238,7 +242,7 @@ internal static class StopWords
         var (parts, isCut, isNext) = (new List<Part>(), false, true);
         for (var at = 0; at < items.Count;)
         {
-            isCut |= at > 0 && said.AsSpan(items[at - 1].End, Math.Max(0, items[at].Start - items[at - 1].End)).IndexOfAny(",.;:!?") >= 0;
+            isCut |= at > 0 && said.AsSpan(items[at - 1].End, Math.Max(0, items[at].Start - items[at - 1].End)).ContainsAny(Cuts);
             if (items[at].Number is { } number)
             {
                 parts.Add(new Part(Word.Filler, number, isCut, isNext));
