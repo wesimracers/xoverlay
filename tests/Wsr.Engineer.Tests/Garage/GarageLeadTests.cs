@@ -478,6 +478,20 @@ public sealed class GarageLeadTests
         Assert.Equal((TestPhase.Drive, 1, false), (Test(stage).Phase, Test(stage).Run, Test(stage).IsByFeel));
     }
 
+    /// <summary>He was asked on the track and has said nothing. In the garage he wants a real test: then nobody asks once more, not even between his yes and the first run.</summary>
+    [Fact]
+    public void Who_plans_a_test_is_not_asked_how_the_car_feels()
+    {
+        var stage = Asked();
+        stage.Live(200);
+        stage.ComeIn();
+        var from = stage.Line.Heard.Count;
+        Assert.True(stage.Tell("Let's test the setup, I have 45 minutes and it pushes on exit."));
+        Hear(stage, "setup.offer", from);
+        Say(stage, "Yes.", "test.first-run");
+        Assert.DoesNotContain("lead.ask", stage.Said.Skip(from));
+    }
+
     [Fact]
     public void What_should_I_change_says_it_once_more()
     {
@@ -733,7 +747,9 @@ public sealed class GarageLeadTests
                 Trouble = Enumerable.Range(1, 12).Where(_ => random.Next(4) == 0).ToDictionary(at => at, _ => One("slow lap", "forgets", "more")), Contents = Enumerable.Range(1, 12).ToDictionary(at => at, _ => One("One more.", "One more.", "It's fine now.")),
             }.Evening(150);
             var what = $"practice {seed}: {language} {sim} {(speaks ? "words" : "buttons")}\n{driver.Talk}";
-            Assert.True(driver.Calls.Last(call => call != "need.first") is "lead.done" or "lead.fine" or "setup.none", what);
+            // Who goes out twice without the change does not want it, and hears no more about it.
+            var isLeftAlone = driver.Calls.Contains("lead.still") && stage.Lab.ForAi().Test is null;
+            Assert.True(isLeftAlone || driver.Calls.Last(call => call != "need.first") is "lead.done" or "lead.fine" or "setup.none", what);
             Assert.True(stage.Lab.ForAi().Test is null or { Phase: TestPhase.Done, IsOnCar: true }, what);
             foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1))) Assert.False(before.Text == now.Text, $"\"{now.Text}\" twice\n{what}");
         }

@@ -66,6 +66,7 @@ internal sealed partial class SetupTalk
     /// <summary>Asks for the next thing that is missing. When nothing is, he says what he would do.</summary>
     private void GoOn(RaceState race, bool isNew = false)
     {
+        _hasSpoken = true;
         if (race.Session.IsRace) Say("setup.race");
         else if (!_lab.IsReady) Say(("setup.no-car", _lab.Place.Car.Length == 0 ? Sheet() : race.Info.Sim switch
         {
