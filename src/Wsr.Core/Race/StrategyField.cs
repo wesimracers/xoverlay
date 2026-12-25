@@ -299,9 +299,12 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         return plan with { LapsUntilStop = requested || isExpected ? line - place : float.NaN, MustStopIn = must - place, StopSoon = soon };
     }
 
-    /// <summary>Full tanks a car still has to take when it drives so many laps more, 0 when it gets home without, NaN when nobody knows its tank.</summary>
+    /// <summary>
+    /// Full tanks a car still has to take when it drives so many laps more, 0 when it gets home without, NaN when nobody knows its tank. It is asked for the number of
+    /// laps of the race, and the player's own plan hangs on that number: so what he will do says nothing here.
+    /// </summary>
     public float OwedFor(int car, float laps) =>
-        IsRacing(car) && _tanks[car].Known && NeedOf(car, laps) is var need && !float.IsNaN(need) ? StopsAgain(car, need, laps) >= 0.5f ? Math.Max(FewestOwed, need) : 0 : float.NaN;
+        IsRacing(car) && _tanks[car].Known && NeedOf(car, laps) is var need && !float.IsNaN(need) ? StopsAgain(car, need, laps, likeHim: false) >= 0.5f ? Math.Max(FewestOwed, need) : 0 : float.NaN;
 
     /// <summary>Chance of a stop within so many laps, for a car whose tank still holds so many, as far as anybody knows.</summary>
     private static float StopsWithin(float laps, float left, float doubt)
@@ -406,14 +409,15 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// so the leader, who missed nothing, was to do the same.
     /// </summary>
     /// <param name="laps">Laps he still drives.</param>
-    private float StopsAgain(int car, float missing, float laps)
+    /// <param name="likeHim">The player's plan counts.</param>
+    private float StopsAgain(int car, float missing, float laps, bool likeHim = true)
     {
         var (seesEnergy, isMyTank, pit) = (_tanks[car].Use > 0, IsMyTank(car), race.Pits[car]);
         var (stretch, doubt) = seesEnergy ? (EnergyStretch, EnergyTankDoubt) : (Stretch, isMyTank ? OwnTankDoubt : TankDoubt);
         var saved = isMyTank ? MostSaved * laps / _ownTank : 0;
         // What went in at a stop is a guess, and he will have taken enough. But before the first one the tank was full.
         if (!seesEnergy && isMyTank && pit is { Complete: true, Count: 0 }) stretch = Math.Min(stretch, saved);
-        if (_ownStops is { } own && race.SameClass(car, race.Me) && _ownNeed - own.Count is > -1 and < 1 and var without)
+        if (likeHim && _ownStops is { } own && race.SameClass(car, race.Me) && _ownNeed - own.Count is > -1 and < 1 and var without)
         {
             // What he will do without another stop, and what he would rather come in for.
             var (most, comesFor) = (Math.Max(stretch, without + Alike), without + 1 - Alike);
