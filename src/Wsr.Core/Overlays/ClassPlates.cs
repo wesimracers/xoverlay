@@ -47,8 +47,10 @@ public static class ClassPlates
     private static string Search(string className, string carName)
     {
         if (ClassWords.CodeIn(className) is { Length: > 0 } known) return known;
+        // Short enough already: the class "MX5" is no "CUP", though its car is called one.
+        if (className.Length is > 0 and <= 4) return className.ToUpperInvariant();
         if (ClassWords.CodeIn(carName) is { Length: > 0 } ofTheCar) return ofTheCar;
         var name = className.Length > 0 ? className : carName;
-        return (name.Length <= 4 ? name : name[..4]).ToUpperInvariant();
+        return name[..Math.Min(4, name.Length)].ToUpperInvariant();
     }
 }

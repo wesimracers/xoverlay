@@ -270,6 +270,25 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         race.Session is { IsRace: true, Racing: true } && race.Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } && race.Frame.Cars[car].LapsCompleted >= 0
         && race.Status[car] is not (CarStatus.Gone or CarStatus.Disqualified or CarStatus.Finished);
 
+    /// <summary>
+    /// He is slower for good, on a free road. Behind others everybody is slow: in a race of four classes on an oval half of the leaders were marked as
+    /// damaged, because they ran into slower cars on every lap.
+    /// </summary>
+    private bool HasLostPace(int car)
+    {
+        const int enough = 3;
+        if (!(race.Pace[car].Shift > race.Pace[car].Typical * 0.015f)) return false;
+        var laps = race.Laps[car].All;
+        var free = 0;
+        for (var i = laps.Length - 1; i >= 0 && free < enough; i--)
+        {
+            if (!laps[i].CountsForPace) continue;
+            if ((laps[i].Marks & LapMarks.Traffic) != 0) return false;
+            free++;
+        }
+        return free == enough;
+    }
+
     /// <summary>What he will do next. Cheap: everybody may ask in every frame.</summary>
     public RivalPlan PlanOf(int car)
     {
@@ -278,8 +297,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var tank = _tanks[car];
         var left = LeftOf(car, tank.Laps);
         var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? left : float.NaN;
-        var damaged = (sample.Flags & CarFlags.Repair) != 0 || race.Pace[car].Shift > race.Pace[car].Typical * 0.015f;
-        var plan = RivalPlan.Unknown with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
+        var plan = RivalPlan.Unknown with { EnergyLaps = energy, Damaged = (sample.Flags & CarFlags.Repair) != 0 || HasLostPace(car), SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
         var need = NeedOf(car);
         if (float.IsNaN(left) || float.IsNaN(need) || !tank.Known) return plan;
         // Nobody stops who gets home without.

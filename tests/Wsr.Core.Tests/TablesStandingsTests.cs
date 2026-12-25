@@ -132,6 +132,23 @@ public sealed class TablesStandingsTests
             }
     }
 
+    [Theory]
+    [InlineData("MX-5 Cup", "MX5")]
+    [InlineData("BMW M2 CS", "BMW")]
+    [InlineData("Porsche 911 RSR", "POR")]
+    [InlineData("Corvette C8.R", "COR")]
+    [InlineData("911 GT3 R", "911")]
+    [InlineData("", "")]
+    public void Three_letters_say_which_car_it_is(string name, string expected) => Assert.Equal(expected, TableParts.Maker(new char[8], name).ToString());
+
+    /// <summary>"-5.6" under "AVG" is no average.</summary>
+    [Fact]
+    public void The_heading_of_the_averages_says_that_they_are_differences()
+    {
+        Assert.Equal("±AVG", CarColumns.Average.Header);
+        Assert.All("±AVG", letter => Assert.True(new BuiltInFonts().Find(BuiltInFonts.Family, 400)!.GlyphIndex(letter) > 0));
+    }
+
     [Fact]
     public void A_quicker_class_is_no_loss_in_the_averages()
     {

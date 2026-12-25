@@ -159,8 +159,8 @@ internal sealed record KnownCorner(string Name, float Place);
 
 internal sealed record RunsDocument : KnowledgeDocument
 {
-    public IReadOnlyDictionary<int, KnownCorner> Corners { get; init; } = new Dictionary<int, KnownCorner>();
-    public IReadOnlyList<StoredRun> Runs { get; init; } = [];
+    public IReadOnlyDictionary<int, KnownCorner> Corners { get; set; } = new Dictionary<int, KnownCorner>();
+    public IReadOnlyList<StoredRun> Runs { get; set; } = [];
 }
 
 /// <summary>A run as it is kept: of the corners only what comparisons need, as a row of numbers, or a season would fill the disk.</summary>

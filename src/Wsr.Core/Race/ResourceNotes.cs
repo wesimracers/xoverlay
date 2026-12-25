@@ -25,8 +25,8 @@ internal sealed record UseNote : KnowledgeDocument
     private const int KeepLaps = 10;
     private const int MostLaps = 60, FewestLaps = 3;
 
-    public LapUse Dry { get; init; } = LapUse.Unknown;
-    public LapUse Wet { get; init; } = LapUse.Unknown;
+    public LapUse Dry { get; set; } = LapUse.Unknown;
+    public LapUse Wet { get; set; } = LapUse.Unknown;
 
     /// <summary>Adds the laps of one session, or gives back the same note when they say nothing.</summary>
     public UseNote With(ReadOnlySpan<LapRecord> laps, ResourceKind kind, float most)
@@ -77,8 +77,8 @@ internal sealed class TyreUse
     public char Tyre { get; init; }
     /// <summary>See <see cref="TyreNote.TrackOf"/>.</summary>
     public int Track { get; init; }
-    public float[] Lost { get; init; } = new float[PlayerSample.Wheels];
-    public float[] Laps { get; init; } = new float[PlayerSample.Wheels];
+    public float[] Lost { get; set; } = new float[PlayerSample.Wheels];
+    public float[] Laps { get; set; } = new float[PlayerSample.Wheels];
     public float Fade { get; set; } = float.NaN;
 
     public void Add(int wheel, float lost, float laps) => (Lost[wheel], Laps[wheel]) = (Lost[wheel] + lost, Laps[wheel] + laps);
@@ -91,7 +91,7 @@ internal sealed record TyreNote : KnowledgeDocument
     public const float KeepLaps = 10, KeepAsHint = 1;
     public const int DryTrack = 0;
 
-    public List<TyreUse> Uses { get; init; } = [];
+    public List<TyreUse> Uses { get; set; } = [];
 
     [JsonIgnore]
     public bool HasNews { get; private set; }
@@ -136,5 +136,5 @@ internal sealed record TyreNote : KnowledgeDocument
 /// <summary>What a lap on wets in the wet takes, as a share of the best dry lap.</summary>
 internal sealed record WetNote : KnowledgeDocument
 {
-    public float Pace { get; init; } = float.NaN;
+    public float Pace { get; set; } = float.NaN;
 }

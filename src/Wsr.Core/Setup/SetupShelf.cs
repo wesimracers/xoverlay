@@ -15,7 +15,7 @@ internal sealed record ShelfSetup(long Print, string Name, SetupOrigin Told, lon
 
 internal sealed record ShelfDocument : KnowledgeDocument
 {
-    public IReadOnlyList<ShelfSetup> Setups { get; init; } = [];
+    public IReadOnlyList<ShelfSetup> Setups { get; set; } = [];
 }
 
 /// <summary>

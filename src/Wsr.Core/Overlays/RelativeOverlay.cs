@@ -9,7 +9,7 @@ public sealed class RelativeOverlay : Overlay
 {
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 5, OnByDefault = true,
+        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 10, OnByDefault = true,
         Columns =
         [
             CarColumns.Position, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating, CarColumns.Gained, CarColumns.Best, CarColumns.Average, CarColumns.Last,

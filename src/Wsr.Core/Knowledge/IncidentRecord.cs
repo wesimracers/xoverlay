@@ -18,39 +18,39 @@ public sealed record IncidentRecord
     /// <summary>Nothing happened, but nearly.</summary>
     public bool CloseCall { get; init; }
     /// <summary>-1 when the game has no points (LMU, rFactor 2).</summary>
-    public int Points { get; init; } = -1;
+    public int Points { get; set; } = -1;
     public IncidentCause Cause { get; init; }
-    public string Car { get; init; } = "";
-    public string GameBuild { get; init; } = "";
+    public string Car { get; set; } = "";
+    public string GameBuild { get; set; } = "";
     /// <summary>Number of the session on this track in this class: the same number = the same session.</summary>
     public int Visit { get; init; }
     /// <summary>What was special at that moment: bit n is set for the <see cref="Condition"/> with the number n.</summary>
     public int Conditions { get; init; }
 
     public float Wetness { get; init; }
-    public float TrackTemp { get; init; } = float.NaN;
-    public float HeadWind { get; init; } = float.NaN;
-    public float SideWind { get; init; } = float.NaN;
+    public float TrackTemp { get; set; } = float.NaN;
+    public float HeadWind { get; set; } = float.NaN;
+    public float SideWind { get; set; } = float.NaN;
     /// <summary>Laps on these tyres before the running one, -1 when unknown.</summary>
-    public int TyreLaps { get; init; } = -1;
-    public float Tread { get; init; } = float.NaN;
+    public int TyreLaps { get; set; } = -1;
+    public float Tread { get; set; } = float.NaN;
     public TyreKind Tyre { get; init; }
-    public float Fuel { get; init; } = float.NaN;
+    public float Fuel { get; set; } = float.NaN;
     public int StintLap { get; init; }
 
-    public float Speed { get; init; } = float.NaN;
-    public float Throttle { get; init; } = float.NaN;
-    public float Brake { get; init; } = float.NaN;
+    public float Speed { get; set; } = float.NaN;
+    public float Throttle { get; set; } = float.NaN;
+    public float Brake { get; set; } = float.NaN;
     /// <summary>Largest rear slip angle from three seconds before until it was over, degrees.</summary>
-    public float PeakSlide { get; init; } = float.NaN;
+    public float PeakSlide { get; set; } = float.NaN;
     public bool OnKerb { get; init; }
     /// <summary>The floor touched the ground.</summary>
     public bool Bottomed { get; init; }
     /// <summary>Seconds to the nearest car on the track ahead and behind.</summary>
-    public float GapAhead { get; init; } = float.NaN;
-    public float GapBehind { get; init; } = float.NaN;
+    public float GapAhead { get; set; } = float.NaN;
+    public float GapBehind { get; set; } = float.NaN;
     /// <summary>What happened from ten seconds before until it was over, in order: "kerb", "lift", "slide", "off track".</summary>
-    public IReadOnlyList<string> Chain { get; init; } = [];
+    public IReadOnlyList<string> Chain { get; set; } = [];
 }
 
 /// <summary>What the bad passes at a place have in common, compared with the driver's other passes there.</summary>

@@ -16,7 +16,7 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
     private const double Tick = 0.00005;
 
     /// <summary>See <see cref="TargetLap.Turns"/>.</summary>
-    public byte[] Turns { get; init; } = [];
+    public byte[] Turns { get; set; } = [];
 
     public static KnowledgeKey KeyOf(Sim sim, string track, string car) => new("own-lap", sim, track, car);
 
