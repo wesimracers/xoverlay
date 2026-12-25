@@ -1,3 +1,6 @@
 set -o pipefail
 mkdir -p out
-dotnet run --project tools/Wsr.Lab -c Release -- pages out/pages only=target,setup,before-known,after size=1180x820,860x560,1600x1000 2>&1 | tail -20
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
+for i in 1 2 3 4; do dotnet test tests/Wsr.App.Tests -c Release --no-build --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | grep -E "FAIL|Failed|Passed!|Assert|Expected|Actual|hang" | tail -14 || bad=1; done
+for i in 1 2 3; do dotnet test tests/Wsr.Engineer.Tests -c Release --no-build --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | grep -E "FAIL|Failed|Passed!|Assert|Expected|Actual" | tail -14 || bad=1; done
+[ -z "$bad" ]

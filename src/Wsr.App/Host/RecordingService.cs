@@ -40,7 +40,8 @@ internal sealed class RecordingService : IAppService
             var status = _memory.Recorder.Status;
             return _failures >= MostFailures ? new ServiceState(ServiceHealth.Broken, "Recording has stopped after repeated errors. Everything else goes on. The log says more.")
                 : status.Problem.Length > 0 ? new ServiceState(ServiceHealth.Attention, status.Problem)
-                : status.File.Length > 0 ? new ServiceState(ServiceHealth.Good, $"Recording, {status.Bytes / 1048576f:F0} MB so far.")
+                // After the game has closed the file stays open, because it may come back. But nothing goes into it.
+                : status.File.Length > 0 && _loop.Status.Connected ? new ServiceState(ServiceHealth.Good, $"Recording, {status.Bytes / 1048576f:F0} MB so far.")
                 : _on ? new ServiceState(ServiceHealth.Waiting, "Begins with the next session.") : ServiceState.Off;
         }
     }
