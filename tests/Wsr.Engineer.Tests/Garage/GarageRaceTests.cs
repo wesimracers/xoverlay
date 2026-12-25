@@ -401,6 +401,10 @@ public sealed class GarageRaceTests : WithFolder
         public string? RecordingOf(SessionRecord session) => files.RecordingOf(session);
         public bool HasSummary(SessionRecord session) => files.HasSummary(session);
         public void KeepSummary(SessionRecord session, string text) => files.KeepSummary(session, text);
+        public string? RaceOf(SessionRecord session) => files.RaceOf(session);
+        public bool HasRaceText(SessionRecord session) => files.HasRaceText(session);
+        public void KeepRaceText(SessionRecord session, RaceText text) => files.KeepRaceText(session, text);
+        public IReadOnlyList<string> EarlierRaces(Sim sim, string trackKey, string carPath, int most) => files.EarlierRaces(sim, trackKey, carPath, most);
     }
 
     [Fact]

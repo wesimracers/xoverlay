@@ -47,7 +47,7 @@ public sealed class GarageBrainTests
         var (outcome, spoken, _) = await Ask(stage, said, """tool:setup_work {"says":"nothing_of_these","minutes":0,"complaint":"understeer","where":"exit","turn":0,"gear":0,"brake_later_m":0}""");
         Assert.Equal((Outcome.Noted, ""), (outcome, spoken));
         stage.Live(8);
-        Assert.StartsWith("Copy, understeer on the exit.", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
+        Assert.Equal("Noted. Understeer on the exit.", stage.Line.Heard[^1].Text);
         // His own words stay with the feeling, for the talk about it later.
         Assert.Contains(stage.Lab.ForAi().Said, felt => felt.Note.Words == said);
     }
@@ -56,7 +56,7 @@ public sealed class GarageBrainTests
     public async Task A_whole_plan_in_one_sentence_leaves_only_the_questions_that_are_open()
     {
         var stage = Garage();
-        stage.WantsTest();
+        stage.Until(() => stage.Said.Contains("setup.open"), 60);
         stage.Live(3);
         await Ask(stage, "Got about three quarters of an hour and she's understeering like a barge the moment I touch the throttle", """tool:setup_work {"says":"plan_a_test","minutes":"45","complaint":"understeer","where":"exit","turn":0,"gear":0,"brake_later_m":0}""");
         stage.Live(8);
@@ -196,10 +196,9 @@ public sealed class GarageBrainTests
         stage.Live(12);
         Assert.Equal(("By sleepy, do you mean no grip, front and rear?", true), (stage.Line.Heard[^1].Text, stage.Desk.WantsYes));
         stage.Press(CommandKind.Confirm);
-        stage.Live(20);
+        stage.Live(12);
         Assert.Equal([new OwnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere, 0)], stage.Lab.Words);
-        // What it means against the car comes right behind it.
-        Assert.Equal(["word.learned", "lead.try", "lead.why"], stage.Said.TakeLast(3));
+        Assert.StartsWith("How long do you have", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
     [Fact]

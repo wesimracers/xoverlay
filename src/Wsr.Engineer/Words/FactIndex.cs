@@ -17,7 +17,7 @@ internal sealed class FactIndex
     /// <summary>For each car the places it has in the sheet: the leader may be the car ahead too, and one from a look-up is in front or behind.</summary>
     private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
-    private readonly HashSet<string> _given = [];
+    private readonly HashSet<string> _given = [], _changed = [];
 
     public FactIndex(FactSheet sheet, Lexicon lexicon)
     {
@@ -52,6 +52,7 @@ internal sealed class FactIndex
             var tokens = Token.Split(fact.Text, lexicon).Where(token => token.Kind is TokenKind.Word or TokenKind.Whole).Select(token => token.Text).ToArray();
             _given.UnionWith(tokens);
             _given.UnionWith(tokens.Zip(tokens.Skip(1), (word, number) => word + number)); // "GT3" is more than "GT" and "3"
+            if (fact.Path.StartsWith("program_", StringComparison.Ordinal)) _changed.UnionWith(tokens);
             switch (Ending(fact.Path).Key)
             {
                 case "car": _numbers[fact.Text] = _numbers.GetValueOrDefault(fact.Text) | car; break;
@@ -124,6 +125,12 @@ internal sealed class FactIndex
 
     /// <summary>A word that stands in one of the texts of the sheet.</summary>
     public bool IsGiven(string word) => _given.Contains(word);
+
+    /// <summary>A word in the name or the values of a setting that he has just changed, see <see cref="Talk.AppTools"/>.</summary>
+    public bool IsChanged(string word) => _changed.Contains(word);
+
+    /// <summary>He has done something in the program on the driver's word.</summary>
+    public bool HasChange => Entries.Exists(static entry => entry.Fact.Path == "program.workshop" || (entry.Fact.Path.StartsWith("program_", StringComparison.Ordinal) && entry.Fact.Path.EndsWith(".done", StringComparison.Ordinal)));
 
     /// <summary>The next car for position that has this place: "3.8 to P3".</summary>
     public Subject CarsPlaced(FoundNumber number)

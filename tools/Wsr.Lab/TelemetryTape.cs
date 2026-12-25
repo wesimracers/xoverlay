@@ -25,7 +25,9 @@ internal static class TelemetryTape
     public static void Play(string path, long session, double clock, Action<Frame, RaceInfo> each)
     {
         using var file = IbtFile.Open(path, NoCars.Instance) ?? throw new InvalidDataException($"{path} is no telemetry file");
-        var info = file.Info with { SessionId = session, Version = session, Sessions = [new SessionItem(0, SessionKind.Practice, "Practice", double.NaN, -1)] };
+        // His car is the only one there is, whatever number it had among the others.
+        var me = file.Info.Driver(file.Player);
+        var info = file.Info with { SessionId = session, Version = session, Sessions = [new SessionItem(0, SessionKind.Practice, "Practice", double.NaN, -1)], Drivers = [me is null ? null : me with { CarIndex = 0 }] };
         var frame = new Frame();
         var step = 1.0 / file.RowsPerSecond;
         file.Read(Channels, (number, row) =>

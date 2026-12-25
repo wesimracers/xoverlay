@@ -14,16 +14,17 @@ namespace Wsr.Engineer.Garage;
 /// The engineer beside the car: he makes a plan with the driver, leads him through the test and says honestly what came out of it. The
 /// <see cref="SetupLab"/> knows the setups, plans the runs and does the counting; this class only talks about it. Every question can be
 /// answered with words or with the buttons for tests, so all of it works without any AI. Belongs to the race thread.
-/// <para>This file: what he says and when. SetupTalk.Lead.cs: he begins it, and brings one thing after the other. SetupTalk.Plan.cs: the plan of a real test. SetupTalk.Answers.cs: what the driver answers. SetupTalk.Words.cs: what the driver means by a word of his own.</para>
+/// <para>This file: what he says and when. SetupTalk.Plan.cs: the plan. SetupTalk.Answers.cs: what the driver answers. SetupTalk.Words.cs: what the driver means by a word of his own.</para>
 /// </summary>
-/// <param name="isReading">A passage of the manual is on his screen.</param>
-internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings, Func<bool> isReading) : DeskNotice("setup")
+internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : DeskNotice("setup")
 {
     // Seconds.
     /// <summary>Until he has sat down in the garage; how long a question stays open there, and in which a late answer is still one; how long he may think about how it felt before he is asked again.</summary>
     private const double Settled = 3, StaysOpen = 150, IsLate = 600, AsksAgain = 25;
     /// <summary>What belongs to this moment on the track, what is right for the whole run, and what can wait until he listens.</summary>
     private const double OnTrack = 40, InThisRun = 120, InPeace = 600;
+    /// <summary>Metres per second: from here on he is on his way.</summary>
+    private const float Rolls = 3;
     /// <summary>LMU shows a new setup some seconds after he has left the garage: until then what looks like the old one may be the new one.</summary>
     private const double SetupIsKnownAfter = 12;
     /// <summary>Laps. Whatever needs more than these is too small to be worth a proof.</summary>
@@ -32,10 +33,9 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     /// <summary>What he has asked the driver and waits for.</summary>
     private enum Asks : byte
     {
-        Nothing,
-        /// <summary>"How does the car feel?"</summary>
-        Feels,
-        Time, Complaint, Where, Origin, Offer,
+        Nothing, Time, Complaint, Where, Origin, Offer,
+        /// <summary>"Shall we try something against it?"</summary>
+        Something,
         /// <summary>The driver does not want what he proposes. What then?</summary>
         Instead,
         TrialWhere,
@@ -45,7 +45,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     /// <summary>What was said about the present run, each thing once.</summary>
     [Flags]
-    private enum Told : ushort { Nothing = 0, ToDo = 1, Ready = 2, Also = 4, Wrong = 8, Enough = 0x10, Feeling = 0x20, Where = 0x40, Result = 0x80, End = 0x100, Decision = 0x200 }
+    private enum Told : ushort { Nothing = 0, ToDo = 1, Ready = 2, Also = 4, Wrong = 8, Enough = 0x10, Feeling = 0x20, Where = 0x40, Result = 0x80, End = 0x100 }
 
     private readonly Queue<(string Call, FactSheet Facts, int Urgency, double Lasts)> _next = new();
 
@@ -54,6 +54,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private LabForAi _lab = new();
     private bool _isLooking;
     private double _outSince = double.NaN, _wentOutAt;
+    /// <summary>He has driven in this session. Whoever comes back then may be about to leave, and is not asked how much time he has.</summary>
+    private bool _wasOut;
 
     // The running test.
     private TestForAi? _test;
@@ -84,16 +86,16 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private volatile bool _takesButtons;
 
     /// <summary>One press of "yes" is an answer now.</summary>
-    public bool WantsYes => _asks is Asks.Offer or Asks.Time || (_asks == Asks.Feels && _seen.What != Feeling.Good) || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
+    public bool WantsYes => _asks is Asks.Offer or Asks.Something or Asks.Time || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
 
     /// <summary>He has asked something, and what the driver says now is most likely the answer.</summary>
-    public bool Expects => _asks != Asks.Nothing || (_test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load } test && (!test.IsByFeel || _awaits));
+    public bool Expects => _asks != Asks.Nothing || _test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load };
 
-    /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before. By feel only for the two laps, and for a moment after the question.</summary>
-    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true && (!_test.IsByFeel || _test.Phase == TestPhase.Drive || (_test.Phase == TestPhase.Ask && _awaits));
+    /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before.</summary>
+    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true;
 
     /// <summary>A new setup is on trial and he has not said yet how it feels. Then he gets no times either when he asks for them.</summary>
-    public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1, IsByFeel: false };
+    public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1 };
 
     /// <summary>They are in the middle of something: whatever else there is to say in the garage waits.</summary>
     public bool IsAtWork => _asks != Asks.Nothing || _isPlanning || _next.Count > 0 || Waits is not null || _test is { Phase: not TestPhase.Done };
@@ -102,21 +104,14 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public bool ClicksDoNotHelp => _lab.ClicksDoNotHelp;
 
     /// <summary>He has begun it himself, or it answers what the driver does.</summary>
-    public override bool MayBeSilenced(Remark remark) => remark.Call is "lead.ask" or "fixed.today";
-
-    /// <summary>What becomes of a change that he has just judged.</summary>
-    public override bool IsAnswer(Remark remark) => remark.Call is "lead.off" or "lead.better" or "lead.copy";
+    public override bool MayBeSilenced(Remark remark) => remark.Call is "setup.open" or "feel.data";
 
     public override void Reset()
     {
         _next.Clear();
-        var isByFeel = _test is { IsByFeel: true };
         (_news, _lab, _isLooking, _test, _told, _outSince, _lost) = (null, new LabForAi(), false, null, Told.Nothing, double.NaN, 0);
-        // What goes by feel belongs to this session. A real test goes on in the next one.
-        if (isByFeel) lab.Stop();
         ForgetPlan();
-        ForgetLead();
-        (_toldTrust, _explained, _ignored) = (false, ("", null, double.NegativeInfinity), 0);
+        (_opened, _wasOut, _feeling, _toldTrust, _explained, _ignored) = (false, false, null, false, ("", null, double.NegativeInfinity), 0);
         _askedAbout.Clear();
         Close();
     }
@@ -124,14 +119,22 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public override void Look(RaceState race)
     {
         var drives = race.Frame.Player.Driving;
+        var rolls = drives && race.Frame.Player.Speed > Rolls;
+        // He was asked in the car and has driven off. He may still say it.
+        if (rolls && !_wasOut && _asks == Asks.Time)
+        {
+            Close();
+            _unanswered = Asks.Time;
+        }
+        _wasOut |= rolls || (race.Me >= 0 && race.Frame.PlayerCar.LapsCompleted > 0);
         if (drives && !double.IsNaN(_outSince))
         {
             (_outSince, _wentOutAt) = (double.NaN, race.Now);
             // Every time he goes out with the wrong setup he has to hear it.
             _told &= ~Told.Wrong;
-            // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
+            // He goes out without an answer. The plan is not forgotten, but he is not asked again before he is back. How much time he has he can say in the car too, as long as it stands.
             if (_word is { } open) _askedAbout.Remove(open.Word);
-            Close();
+            if (_asks != Asks.Time || _wasOut) Close();
         }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
@@ -150,7 +153,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         if (_test is { } test) FollowTest(race, test);
         FollowTrial(race);
-        LeadOn(race);
+        if (race.Now - (drives ? _wentOutAt : _outSince) > Settled) Begin(race);
         if (Waits is null && _next.TryDequeue(out var next)) Say(race, next.Call, next.Facts, next.Lasts, next.Urgency);
         ShowCard();
     }
@@ -159,7 +162,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Fate == Fate.CutOff) _next.Clear();
-        if (remark.Call == "lead.ask" && race.Frame.Player.Driving) HasAsked(race, remark);
     }
 
     // ---- saying something ----
@@ -240,27 +242,23 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             _told = Told.Nothing;
             return;
         }
-        // Whoever tests already is not asked how the car feels.
-        _hasSpoken |= now.Phase != TestPhase.Done;
+        // Whoever tests already needs no invitation.
+        _opened |= now.Phase != TestPhase.Done;
         if (now is { Run: > 1, IsWayBack: false }) _onTrial = now.Setup;
         _hasAgreed = before?.Phase == TestPhase.Choose;
-        var isOtherRun = before is null || before.Number != now.Number || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);
+        // Where a change was left out, the next one has the same number.
+        var isOtherRun = before is null || (before.Run, before.Setup) != (now.Run, now.Setup) || (before.Phase == TestPhase.Done && now.Phase != TestPhase.Done);
         // A test that was over when this session began: he knows how it ended.
-        if (isOtherRun) (_told, _lost) = (before is null && now.Phase == TestPhase.Done ? Told.End | Told.Decision : Told.Nothing, 0);
+        if (isOtherRun) (_told, _lost) = (before is null && now.Phase == TestPhase.Done ? Told.End : Told.Nothing, 0);
         if (now.Run == 1) (_toldCure, _toldResult) = (("", false), ("", Verdict.TooEarly));
         // Once more the same run: he had turned the wrong thing back.
         else if (now.Phase == TestPhase.Load && before?.Phase == TestPhase.Drive) _told &= ~(Told.ToDo | Told.Ready);
         if (!isOtherRun && before!.Phase == now.Phase) return;
         _phaseSince = race.Now;
-        // By feel, and it was no better.
-        _comesOff |= now is { IsByFeel: true, IsLastKept: false } && before is { Run: > 1, Phase: TestPhase.Drive or TestPhase.Ask or TestPhase.Choose } && (now.Phase == TestPhase.Load ? isOtherRun : now is { Phase: TestPhase.Done, IsOnCar: false });
-        // What he was told about the step before is over. A question about the plan is too: the test has begun. Unless they are at the next thing that bothers him already.
-        if (_plan is not { IsLed: true, Complaint: not null })
-        {
-            _next.Clear();
-            Drop();
-            if (_asks != Asks.TrialWhere) Close();
-        }
+        // What he was told about the step before is over. A question about the plan is too: the test has begun.
+        _next.Clear();
+        Drop();
+        if (_asks != Asks.TrialWhere) Close();
         // After the first run there is nothing to compare with yet, so nothing is asked either.
         if (before is { Run: 1 } && now.Run == 2 && race.Frame.Player.Driving) SayNow("test.enough", Sheet().Word("first", "yes"), 2);
     }
@@ -278,11 +276,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         // The next thing comes when he has said the last one, and no second question while he waits to hear what a word means: the same buttons answer both.
         if (Waits is not null || _next.Count > 0 || AsksForWord) return;
-        if (test.IsByFeel)
-        {
-            FollowLead(race, test);
-            return;
-        }
         var drives = race.Frame.Player.Driving;
         switch (test.Phase)
         {
@@ -320,7 +313,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private (string Call, FactSheet Facts) Run(TestForAi test)
     {
         var facts = Sheet().Add("run", test.LapsWanted, FactKind.Laps);
-        if (test.IsByFeel) return ("lead.on", facts);
         if (test.Run == 1) return ("test.first-run", facts);
         if (_lab.OnCar is null) return ("test.ready", facts.Word("seen", "never"));
         return ("test.ready", test.Area is { } area && GarageFacts.WhereToWatch(area) is { Length: > 0 } where ? facts.Word("watch", where) : facts);
@@ -336,10 +328,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         {
             var (call, facts) = Run(test);
             SayNow(call, facts, 2, InThisRun);
-        }
-        else if (test.IsByFeel)
-        {
-            if (isOut && test.IsUnchanged && Once(Told.Wrong)) HasGoneWithout();
         }
         else if (((isOut && test.IsUnchanged) || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", !test.IsUnchanged ? "another" : test.IsWayBack ? "new" : "old"), 2);
         // Of a new change it is what he really drives that is tested. An old setup has to be the very same.
@@ -438,16 +426,16 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         if (ReferenceEquals(_shownFor.News, _news) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
         _shownFor = (_news, _asks, _plan.Minutes, _ideas);
-        _takesButtons = _asks is Asks.Feels or Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Word;
+        _takesButtons = _asks is Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Something or Asks.Word;
         const CommandKind better = CommandKind.BetterThanBefore, same = CommandKind.SameAsBefore, worse = CommandKind.WorseThanBefore, next = CommandKind.NextTestStep;
         Card = _asks switch
         {
-            Asks.Feels => new GarageCard([], "", "", _seen.What == Feeling.Good ? Keys((better, "The front"), (worse, "The rear"), (same, "It is fine")) : Keys((better, "Yes"), (worse, "No"))),
             Asks.Time => new GarageCard([], "", Minutes(PlannedMinutes), Keys((better, "Longer"), (worse, "Shorter"))),
             Asks.Complaint => new GarageCard([], "", "", Keys((better, "The front"), (worse, "The rear"), (same, "Nothing special"))),
             Asks.Where when EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere) is { } either => new GarageCard([], "", "", Keys((better, either.First), (worse, either.Second), (next, "I cannot tell"))),
             Asks.Origin => new GarageCard([], "", "", Keys((better, "My own"), (worse, "Bought"), (next, "Decide later"))),
             Asks.Offer => new GarageCard(_ideas, _manual.Length == 0 ? "WORTH TRYING" : $"WORTH TRYING, by the manual: {_manual}", $"Quick tests, {Minutes(_plan.Minutes)}", _plan.Sure is null ? [] : Keys((worse, "One of them, properly"))),
+            Asks.Something => GarageCard.Empty with { Proposal = "Plan a test" },
             Asks.Word => new GarageCard([], "", "", _word is { Guess: not Feeling.Good } ? Keys((better, "Yes"), (worse, "No")) : Keys((better, "The front slides"), (worse, "The rear slides"), (same, "Something else"))),
             _ => _test switch
             {
