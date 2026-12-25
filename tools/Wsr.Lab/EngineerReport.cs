@@ -218,7 +218,7 @@ internal static class EngineerReport
             var judged = director.Calls.All.Where(remark => remark.Right is not null).ToList();
             Console.WriteLine();
             Console.WriteLine($"{said.Count} calls of his own in {_raced / 60:0} minutes of racing, {_laps} laps: {said.Count / Math.Max(1.0, _laps):0.00} per lap{(_raced > 0 ? $", {said.Count * 3600 / _raced:0} per hour" : "")}; {director.Calls.All.Count(remark => remark.Fate == Fate.HeldBack)} held back");
-            var tips = said.Count(remark => remark.Kind is "coaching" or "target-lap");
+            var tips = said.Count(remark => remark.Kind == "coaching");
             var again = _said.Where((one, i) => _said.Take(i).Any(before => before.Text == one.Text && one.Lap - before.Lap <= SoonAgain)).ToList();
             Console.WriteLine($"tips: {tips} of {said.Count} ({(said.Count == 0 ? 0 : tips * 100 / said.Count)} %); the same words again within {SoonAgain} laps: {again.Count}{(again.Count > 0 ? $" ({string.Join(", ", again.GroupBy(one => one.Call).Select(call => $"{call.Key} {call.Count()}"))})" : "")}");
             Console.WriteLine($"over a braking zone: {_overBraking}; he talks {_said.Sum(one => one.Seconds) / Math.Max(1, _driven) * 100:0} % of the time; longest silence {_silence.Seconds:0} s, on lap {_silence.Lap}");

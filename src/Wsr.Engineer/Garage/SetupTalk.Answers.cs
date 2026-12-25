@@ -37,12 +37,6 @@ internal sealed partial class SetupTalk
         }
         switch (_asks)
         {
-            case Asks.Feels when Pressed(command) is { } way:
-                var isSeen = _seen.What != Feeling.Good;
-                if (isSeen ? way < 0 : way == 0) EndLead(isLater: false);
-                else if (isSeen) Take(_seen.What, _seen.Where, race);
-                else Take(way > 0 ? Feeling.Understeer : Feeling.Oversteer, FeelingPhase.Everywhere, race);
-                return true;
             case Asks.Time when command is CommandKind.BetterThanBefore or CommandKind.WorseThanBefore:
                 _longer = Math.Clamp(PlannedMinutes + (command == CommandKind.BetterThanBefore ? OneMore : -OneMore), OneMore, MostMinutes) - UsualMinutes;
                 _plan.Minutes = 0;
@@ -59,16 +53,16 @@ internal sealed partial class SetupTalk
             case Asks.Where when Pressed(command) is { } way: KnowWhere(race, way == 0 ? null : way > 0); return true;
             case Asks.Origin when Pressed(command) is { } way: KnowOrigin(race, way switch { > 0 => SetupOrigin.Own, < 0 => SetupOrigin.Bought, _ => SetupOrigin.Unknown }); return true;
             case Asks.Offer when Pressed(command) is { } way: return Agree(isSure: way < 0, race);
+            case Asks.Something when Pressed(command) is not null: GoOn(race); return true;
             case Asks.Word when Pressed(command) is { } way: PressWord(way, race); return true;
         }
         if (_test is not { } test) return false;
         return (command, test.Phase) switch
         {
             (CommandKind.Confirm, TestPhase.Choose) => Press(test.Suggested),
-            // By feel it only says that he will do it: the game shows when it is done.
-            (CommandKind.Confirm, TestPhase.Load) => (test.IsByFeel && _lab.OnCar is not null) || IsDone(test, race),
+            (CommandKind.Confirm, TestPhase.Load) => IsDone(test, race),
             (CommandKind.Dismiss, TestPhase.Load) => LeaveOut(test),
-            (CommandKind.Dismiss, TestPhase.Choose) => test.IsByFeel ? Press(CommandKind.SameAsBefore) : AskInstead(race),
+            (CommandKind.Dismiss, TestPhase.Choose) => AskInstead(race),
             _ => false,
         };
     }
@@ -114,15 +108,13 @@ internal sealed partial class SetupTalk
             return true;
         }
         if (AnswerLate(words, race) || (_asks != Asks.Nothing && Answer(words, race))) return true;
-        // "I have 45 minutes for the setup": he wants a proof now, and what is on trial by feel is over.
-        if (_test is { IsByFeel: true } && (words.Any(Says.Compare) || (words.Any(Says.Test) && !float.IsNaN(words.Minutes)))) lab.Stop();
-        else if (_test is { Phase: not TestPhase.Done } test && Answer(test, words, race)) return true;
+        if (_test is { Phase: not TestPhase.Done } test && Answer(test, words, race)) return true;
         if (words.Any(Says.Helped))
         {
             TellClick();
             return true;
         }
-        if (TakeTrial(words, race) || GoesOn(words, race)) return true;
+        if (TakeTrial(words, race)) return true;
         if (words.Any(Says.Compare) || words.Any(Says.Test))
         {
             if (words.Any(Says.Compare) || _plan.Complaint is null) _plan = new Plan { Setups = words.Any(Says.Compare) };
@@ -133,11 +125,10 @@ internal sealed partial class SetupTalk
         return words.HasComplaint && Hear(words, race, canThink);
     }
 
-    /// <summary>The question was taken back some minutes ago, but he still means it. On the track only how much time he has, right after he was asked in the car: there minutes may soon be about something else.</summary>
+    /// <summary>The question was taken back some minutes ago, but he still means it.</summary>
     private bool AnswerLate(GarageWords words, RaceState race)
     {
-        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate) return false;
-        if (race.Frame.Player.Driving && _unanswered != Asks.Feels && (_unanswered != Asks.Time || race.Now - _askedAt > StaysOpen)) return false;
+        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate || race.Frame.Player.Driving) return false;
         var late = _unanswered;
         _asks = late;
         if (Answer(words, race)) return true;
@@ -186,17 +177,13 @@ internal sealed partial class SetupTalk
     private bool Answer(GarageWords words, RaceState race)
     {
         // "What bothers you most: the front, the rear?" "The rear." And a question later: "No, the front."
-        if (_asks is Asks.Feels or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear))
+        if (_asks is Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear))
             words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
-        // "Both."
-        else if (_asks is Asks.Feels or Asks.Complaint && !words.HasComplaint && words.Any(Says.Both)) words = words with { Complaint = Feeling.NoGrip, Denies = false };
-        // He was only asked how long he has. "Let's test the setup, I have an hour and it pushes" is more than the answer: then he wants a proof.
-        if (_asks == Asks.Time && _plan.IsLed && words.HasComplaint && words.Any(Says.Test | Says.Compare)) _plan = new Plan { Setups = words.Any(Says.Compare) };
         var isMore = Fill(words, race);
+        // "Shall we try something?" "Leave it like that."
         var no = words.Any(Says.No | (_asks == Asks.Instead ? Says.None : Says.Stay));
         switch (_asks)
         {
-            case Asks.Feels: return AnswerFeel(words, isMore, no, race);
             case Asks.Time when isMore: GoOn(race, isNew: _plan.Minutes == 0); return true;
             case Asks.Time when words.Any(Says.Yes | Says.Unsure):
                 _plan.Minutes = PlannedMinutes;
@@ -215,6 +202,7 @@ internal sealed partial class SetupTalk
             case Asks.Where or Asks.Origin or Asks.Offer when isMore: GoOn(race); return true;
             case Asks.Offer when words.Any(Says.Thorough): return Agree(isSure: true, race);
             case Asks.Offer when words.Any(Says.Quick) || (words.Any(Says.Yes) && !no): return Agree(isSure: false, race);
+            case Asks.Something when (words.Any(Says.Yes) && !no) || isMore: GoOn(race); return true;
             case Asks.Instead when _test is { } test && Decision(test, words) is { } decision: return Choose(decision);
             case Asks.TrialWhere when CornerIn(words, race) is > 0 and var corner: return StartTrial(race, corner);
         }
@@ -269,15 +257,12 @@ internal sealed partial class SetupTalk
     /// <summary>In the running test.</summary>
     private bool Answer(TestForAi test, GarageWords words, RaceState race)
     {
-        if (test.IsByFeel && AnswerLead(test, words, race) is { } taken) return taken;
         if (words.Any(Says.Next | Says.Helped)) return Repeat(test);
         switch (test.Phase)
         {
             case TestPhase.Load when words.Any(Says.Skip) || (words.Any(Says.No) && !words.HasComplaint): return LeaveOut(test);
             case TestPhase.Load when words.Any(Says.Done | Says.Yes): return IsDone(test, race);
-            case TestPhase.Drive when words.Any(Says.Enough | Says.Skip) || (test.Laps > 0 && words.Any(Says.Done | Says.Coming)): return Press(CommandKind.NextTestStep);
-            // The change is on the car, and he only says so.
-            case TestPhase.Drive when words.Any(Says.Done): return Repeat(test);
+            case TestPhase.Drive when words.Any(Says.Enough | Says.Skip | Says.Done): return Press(CommandKind.NextTestStep);
             // "Better on entry, worse on exit", "the understeer is gone": and what does all of it feel like?
             case TestPhase.Drive or TestPhase.Ask when words.IsTorn || (words.Denies && words.Compares(test.IsWayBack) is null): Say("test.overall"); return true;
             case TestPhase.Drive or TestPhase.Ask when words.Compares(test.IsWayBack) is { } feels && !words.HasComplaint:
@@ -380,13 +365,15 @@ internal sealed partial class SetupTalk
             if (isRacing) facts.Block("feel").Word("racing", "yes");
             Say(("feel.cockpit", facts));
         }
-        else if (race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing)) Say(("feel.noted", facts));
+        else if (race.Frame.Player.Driving || race.Session.IsRace)
+        {
+            _feeling = note;
+            Say(("feel.noted", facts));
+        }
         else
         {
-            // "I have half an hour, and it pushes on exit" asks for a test. Who only says how it feels gets one thing to try.
-            var hasTime = !float.IsNaN(words.Minutes);
-            _plan = new Plan { IsLed = !hasTime, Complaint = words.Complaint, Where = words.Where, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
-            _hasSpoken = true;
+            // "I have half an hour, and it pushes on exit."
+            _plan = new Plan { Complaint = words.Complaint, Where = words.Where, Minutes = float.IsNaN(words.Minutes) ? 0 : (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) };
             GoOn(race, isNew: true);
         }
         return true;

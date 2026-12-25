@@ -151,17 +151,9 @@ internal sealed partial class SetupTalk
         word = before?.Word ?? word;
         lab.LearnWord(word, means, where);
         _next.Clear();
-        // What is on trial was chosen for what the word meant so far. By feel, and as long as it is not on the car, something else takes its place.
-        var isForOldMeaning = _test is { Phase: not TestPhase.Done } running && before is { } old && old.Means != means && old.Means == running.Complaint;
-        var isNotOnCar = _test is { IsByFeel: true, Phase: TestPhase.Load };
-        var clear = said?.As(means, where);
-        if (isForOldMeaning && isNotOnCar)
+        if (said is not null)
         {
-            lab.Stop();
-            Take(clear?.Complaint ?? means, clear?.Where ?? where, race, clear);
-        }
-        else if (clear is not null)
-        {
+            var clear = said.As(means, where);
             // What he has told about the time meanwhile stays.
             if (isCorrected && _asks != Asks.Nothing && _plan.Complaint is not null)
             {
@@ -174,7 +166,8 @@ internal sealed partial class SetupTalk
         }
         _explained = (word, said, race.Now);
         SayFirst("word.learned", Meaning(word, means, where));
-        if (isForOldMeaning && !isNotOnCar) _next.Enqueue(("word.test", Sheet().Feel(before!.Means, FeelingPhase.Everywhere), 1, InPeace));
+        // What is on trial was chosen for what the word meant so far.
+        if (_test is { Phase: not TestPhase.Done } test && before is { } old && old.Means != means && old.Means == test.Complaint) _next.Enqueue(("word.test", Sheet().Feel(old.Means, FeelingPhase.Everywhere), 1, InPeace));
         return true;
     }
 

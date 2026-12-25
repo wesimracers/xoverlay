@@ -24,7 +24,7 @@ internal static class WholeApp
     public static IReadOnlyList<Page> Pages() =>
     [
         new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
-        new GeneralPage(), new WorkshopPage(), new UpdatesPage(),
+        new GeneralPage(), new UpdatesPage(),
     ];
 
     /// <param name="folder">An empty one, for what past races, manuals and the driver's own facts keep on the disk.</param>

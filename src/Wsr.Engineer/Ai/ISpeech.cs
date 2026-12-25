@@ -16,12 +16,6 @@ public interface ISpeechToTextSession : IAsyncDisposable
     void Send(ReadOnlySpan<byte> pcm);
 
     Task<string> FinishAsync(CancellationToken stop);
-
-    /// <summary>After that, 0 to 1: how sure the words are. NaN when these ears do not say.</summary>
-    float Certainty => float.NaN;
-
-    /// <summary>After that: what was written down before anything in it was put right or thrown away. Empty = it is the same.</summary>
-    string Raw => "";
 }
 
 public interface ITextToSpeech

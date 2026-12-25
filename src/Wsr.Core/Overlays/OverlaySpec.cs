@@ -12,13 +12,7 @@ namespace Wsr.Core.Overlays;
 /// <param name="Not">The one game that does not have it.</param>
 public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody, Sim Not = Sim.None)
 {
-    /// <summary>It is about this sector. Many ovals have only two, and an empty column looks like a fault.</summary>
-    public int Sector { get; init; }
-
     public bool IsIn(Sim game) => game == Sim.None || (Not != game && (Only == Sim.None || Only == game));
-
-    /// <summary>Where the game does not say how many there are, all columns stay.</summary>
-    public bool IsOn(TrackInfo track) => track.SectorStarts.Count < 2 || Sector <= track.SectorStarts.Count;
 }
 
 /// <summary>Who may see it. The stream page leaves the rest out by itself, so no overlay has to remember it.</summary>
@@ -56,7 +50,7 @@ public sealed record OverlaySpec
     public bool OnByDefault { get; init; }
     /// <summary>Start value of "show when not driving".</summary>
     public bool InGarageByDefault { get; init; }
-    /// <summary>What it shows comes from somewhere else than the game, for example the chat: a page on a phone or in OBS has it all the time. On the screen it goes with the game like every other one.</summary>
+    /// <summary>Has something to show even when no game runs, for example the chat.</summary>
     public bool WorksWithoutGame { get; init; }
     /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
     public (int Width, int Height) FreeSize { get; init; }

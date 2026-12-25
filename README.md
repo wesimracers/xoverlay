@@ -20,8 +20,6 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **Nothing interrupts you.** Windows of other programs go away while you race and come back afterwards.
 
-**It changes itself.** Say what is wrong or what you would like. A setting changes at once; for anything else an AI, with your key, changes the program on your PC, builds it and starts it again. One click takes it back.
-
 **Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
 **For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.
@@ -51,7 +49,7 @@ Everything else is in the [guide](docs/GUIDE.md).
 
 ## What it never does
 
-It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you have said yes to it or pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
+It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
 
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. Nobody has an official answer, so the choice is yours. Everything else in the app works without him.
 

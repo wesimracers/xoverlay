@@ -48,15 +48,6 @@ public sealed class CostBook : ISpending, IDisposable
         }
     }
 
-    /// <summary>All that is known here. It never gets less while the app runs, whatever race or month begins: for whoever wants to know what something has cost.</summary>
-    public Money All
-    {
-        get
-        {
-            lock (_gate) return Sum(static _ => true);
-        }
-    }
-
     public Money Month
     {
         get

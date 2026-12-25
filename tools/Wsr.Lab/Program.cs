@@ -78,7 +78,7 @@ static int Usage()
     Console.WriteLine("wsr-lab remember <data folder> <old recording.jsonl> [another one ...]: past races for the app from recordings of Overlay Manager");
     Console.WriteLine("wsr-lab screen <output.png> [width=1920] [height=1080] [pixels=19] [from=1500]");
     Console.WriteLine("wsr-lab views <folder> [scale=1] [only=strategy,map,engineer] [colours=blind] [ground=bright|dark]");
-    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small|wind|rpm|...] [scale=1] [ground=bright|dark] [colors=blind]");
+    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
     Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|rain|lmu] [time=3900] [player=45]");
     Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
@@ -88,7 +88,7 @@ static int Usage()
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
     Console.WriteLine("wsr-lab target <lap.blap> ... [telemetry.ibt ...], or target <output.png> [scale=1] [ground=bright|dark] [colours=blind] [ahead=3]");
-    Console.WriteLine("wsr-lab look <game-....look of a debug folder, or file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
+    Console.WriteLine("wsr-lab look <file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl] | telemetry.ibt ...] [scene=iracing|lmu|busy|gt3|calm|alone|drying|rain|trouble|short|oval] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying (another sign on the door of the same drive)] [habit=BrakesEarly|SlowInside|Lifts,0.29,20,<from second>,<until second>] [coach=yes (against the best lap of such a car)]");
@@ -96,7 +96,7 @@ static int Usage()
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
     Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");
     Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
-    Console.WriteLine("wsr-lab garage [evening=lead|lead-buttons|lead-lmu|lead-loose|lead-ignored|quick|sure|trouble|lmu|bought|useless|prototype|own|fixed|race|keeps] [lang=pt-BR]");
+    Console.WriteLine("wsr-lab garage [evening=quick|buttons|sure|trouble|lmu|bought|useless|prototype|own|corner|practice|race|keeps] [lang=pt-BR]");
     Console.WriteLine("wsr-lab garage <old recording.jsonl> [its next part.jsonl] [lang=pt-BR]   (what he would write about it without an AI)");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
