@@ -103,6 +103,11 @@ public sealed class RaceState
     public ResourcePlan Energy { get; }
     /// <summary>Of the two the one that runs out first.</summary>
     public ResourcePlan Scarcer => Energy.Limiting ? Energy : Fuel;
+    /// <summary>
+    /// Litres for one percent of virtual energy, so that both end together: "fuel ratio" in the garage and in the pit menu of LMU, which takes no litres for
+    /// such a car. Rounded up to what can be set, because fuel that ends first costs a lap of the stint. NaN when the car has no energy or nobody knows yet.
+    /// </summary>
+    public float FuelRatio => Energy.Available && Fuel.PerLap > 0 && Energy.PerLap > 0 ? MathF.Ceiling((Fuel.PerLap / Energy.PerLap * 100) - 0.01f) / 100 : float.NaN;
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }
@@ -319,10 +324,10 @@ public sealed class RaceState
         return true;
     }
 
+    /// <summary>Same car class, both known.</summary>
     /// <summary>In a race before the green flag, and after his own flag or when it is over: the player only rolls.</summary>
     internal bool OnlyRolls => Session.IsRace && (Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Laps[Me].Finished);
 
-    /// <summary>Same car class, both known.</summary>
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
 
     /// <summary>

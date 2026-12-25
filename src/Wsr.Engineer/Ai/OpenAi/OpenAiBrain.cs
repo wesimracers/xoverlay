@@ -20,8 +20,6 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
 
     public string Provider => _calls.Provider;
 
-    public bool CostsNothing => plan;
-
     public IReadOnlyList<string> Recommended(bool quick) => quick ? OpenAiModels.Quick : OpenAiModels.Deep;
 
     /// <summary>Only models that can think and answer in text, the ones we know first.</summary>
@@ -70,7 +68,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
 
     public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
-        if (!CostsNothing && !spending.MaySpend) throw OpenAiCalls.Failed(OpenAiErrors.OwnLimit);
+        if (!plan && !spending.MaySpend) throw OpenAiCalls.Failed(OpenAiErrors.OwnLimit);
         for (var tries = 1; ; tries++)
         {
             AiError fault;

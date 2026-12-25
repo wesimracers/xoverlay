@@ -47,7 +47,7 @@ public sealed record SetupName
         if (Fast) parts.Add("fastest");
         if (OneLap) parts.Add("one lap");
         if (FullTank) parts.Add("full tank");
-        if (Litres > 0) parts.Add(metric ? $"{Litres:0} litres" : $"{new Model.Units(metric, celsius).Volume(Litres):0.0} gallons");
+        if (Litres > 0) parts.Add(metric ? $"{Litres:0} litres" : $"{Litres / 3.785412f:0.0} gallons");
         if (Bop) parts.Add("BOP");
         if (Week is { } week) parts.Add($"week of {week:d MMMM}");
         if (Weather is { } weather) parts.Add($"made for {(celsius ? $"{(weather.AirF - 32) / 1.8f:0} °C" : $"{weather.AirF} °F")}, {weather.Humidity} % humidity");

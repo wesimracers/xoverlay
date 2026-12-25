@@ -32,7 +32,23 @@ public readonly record struct Hinge(HingeKind Kind, float Value);
 /// <param name="Fuel">Litres to add, whole ones as every game fills them, 0 = none.</param>
 /// <param name="Energy">Percent of virtual energy to add (LMU), whole ones too, NaN when the car has none.</param>
 /// <param name="Tyres">Compound to fit, see <see cref="Model.TyreMark"/>; Unknown = keep the old ones.</param>
-public readonly record struct PlannedStop(int Lap, float Fuel, float Energy, char Tyres);
+public readonly record struct PlannedStop(int Lap, float Fuel, float Energy, char Tyres)
+{
+    /// <summary>What shall be in the car when it leaves, whole litres and percent too.</summary>
+    public float FuelAfter { get; init; }
+    public float EnergyAfter { get; init; }
+
+    /// <summary>
+    /// What the driver sets in the pit menu of his game, 0 = fill nothing, NaN = it does not ask for this. LMU wants the level after the stop, and of a
+    /// car with virtual energy no litres at all: they follow from <see cref="RaceState.FuelRatio"/>.
+    /// </summary>
+    public (float Litres, float Percent) InMenuOf(Model.Sim sim)
+    {
+        if (!Model.Names.FillsUpTo(sim)) return (Fuel, Energy);
+        var fills = Fuel > 0 || Energy > 0;
+        return float.IsNaN(Energy) ? (fills ? FuelAfter : 0, float.NaN) : (float.NaN, fills ? EnergyAfter : 0);
+    }
+}
 
 /// <summary>One way to drive the rest of the race.</summary>
 public sealed record StopOption
@@ -51,8 +67,8 @@ public sealed record StopOption
 
 /// <summary>A plan the driver asks about. Null = the strategist chooses.</summary>
 /// <param name="StopInLaps">0 = at the end of this lap, -1 = no more stop.</param>
-/// <param name="Fuel">Litres.</param>
-/// <param name="Energy">Percent of virtual energy (LMU).</param>
+/// <param name="Fuel">Litres as he sets them in the pit menu: to add, or in LMU what shall be in the tank afterwards.</param>
+/// <param name="Energy">The same in percent of virtual energy (LMU).</param>
 public readonly record struct PlanQuestion(int StopInLaps, float? Fuel, float? Energy, Model.TyreKind? Tyres);
 
 /// <summary>Will one car catch another? Honest about how fast such forecasts lose their value.</summary>
@@ -414,7 +430,7 @@ public sealed partial class StrategyDesk : RaceModule
     /// </summary>
     private void Think(int me)
     {
-        if (Race.Session is { IsRace: true, Racing: true } && (!Frame.PlayerCar.InWorld || Race.Pits[me].IsIn)) return;
+        if (Race.Session is { IsRace: true, Racing: true } && (!Frame.PlayerCar.InWorld || Race.Pits[me] is { InLane: true } or { Visiting: true })) return;
         if (Race.Laps[me].Finished)
         {
             if (Plan is not null) Take(new StrategyAnswer());

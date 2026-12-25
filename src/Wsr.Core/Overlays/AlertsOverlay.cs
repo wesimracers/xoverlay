@@ -118,6 +118,7 @@ public sealed class AlertsOverlay : Overlay
 
     private static bool Lasts(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
 
+
     /// <summary>Also notes what the card says about it.</summary>
     /// <param name="isOn">He has just been told.</param>
     private bool IsTrue(RaceState race, string id, bool isOn)

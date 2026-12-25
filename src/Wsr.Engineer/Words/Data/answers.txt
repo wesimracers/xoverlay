@@ -688,12 +688,23 @@ en    any  The chance of rain is {weather.rain_chance_pct} at most.
 pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo.
 pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
 es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
+? weather.forecast=off
+en    any  I have no forecast. You can switch it on in the app.
+pt-BR any  Não tenho previsão. Você pode ligar no aplicativo.
+pt-PT any  Não tenho previsão. Podes ligá-la na aplicação.
+es    any  No tengo previsión. Puedes activarla en la aplicación.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
 es    any  No tengo previsión del tiempo.
 
 [answer.damage] 1
+? damage.flat_tyre
+en    any  Your {damage.flat_tyre} is flat. Come in.
+pt-BR any  Pneu {damage.flat_tyre} furado. Vem para o box.
+pt-PT any  Pneu {damage.flat_tyre} furado. Vem às boxes.
+es-ES any  Neumático {damage.flat_tyre} pinchado. Entra en boxes.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Entra a los pits.
 ? damage.repair=yes
 en    any  The car has to be repaired. The game asks for a stop.
 pt-BR any  O carro precisa de conserto. O jogo pede uma parada.
@@ -790,6 +801,14 @@ es-ES any  Aún no sé quién va detrás.
 es-419 any  Aún no sé quién va atrás.
 
 [answer.incidents] 1
+? limits.track_limit_left_points limits.where
+en    any  {limits.track_limit_left_points} left on track limits. Most of them {limits.where}. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left. Most of them {limits.where}.
+pt    any  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}.
+es    any  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}.
+? limits.track_limit_left_points
+en    any  Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left.
+pt    any  Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}.
+es    any  Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}.
 ? limits.track_limit_points !limits.points
 en    any  {limits.track_limit_points} for track limits.
 pt    any  {limits.track_limit_points} por limites de pista.

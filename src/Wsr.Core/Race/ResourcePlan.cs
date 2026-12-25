@@ -71,6 +71,11 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// fits. On track that means a tank driven empty first, in the pit lane the room there is now. 0 when enough.
     /// </summary>
     public float ToAdd { get; private set; } = float.NaN;
+    /// <summary>
+    /// The same as he sets it in the pit menu of his game, at the end of this lap: in LMU the level with which he reaches the finish. NaN also where the
+    /// menu does not ask for it, see <see cref="PlannedStop.InMenuOf"/>.
+    /// </summary>
+    public float ToSet { get; private set; } = float.NaN;
     /// <summary>The same without looking at the size of the tank, below 0 when there is more than enough; and what stays in the tank at the end. For the strategist.</summary>
     internal float Need { get; private set; } = float.NaN;
     internal float Reserve { get; private set; }
@@ -95,14 +100,14 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private ResourcePlan Other => Kind == ResourceKind.Fuel ? Race.Energy : Race.Fuel;
 
     /// <summary>-1 in the pits, and when nobody knows.</summary>
-    private int StopsIfOut => Race.Pits[_me] is { Complete: true, IsIn: false } pits ? pits.Count : -1;
+    private int StopsIfOut => Race.Pits[_me] is { Complete: true, InLane: false, Visiting: false } pits ? pits.Count : -1;
 
     public override void Reset()
     {
         (_earlier, _key) = (new UseNote(), null);
         (_settings, _me, _seen, _stops, _level, _thirsty, _total) = (null, -1, 0, -1, float.NaN, float.NaN, default);
         _met = _wet = _low = _rolling = Available = ToAddIsFullTank = false;
-        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = SaveTarget = Need = float.NaN;
+        Level = Capacity = LastLap = PerLap = Noise = Used = LapsLeft = Margin = ToAdd = ToSet = SaveTarget = Need = float.NaN;
         LapsKnown = 0;
     }
 
@@ -136,7 +141,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         if (Race.Me < 0)
         {
             Available = false;
-            Level = _level = LapsLeft = Margin = ToAdd = SaveTarget = float.NaN;
+            Level = _level = LapsLeft = Margin = ToAdd = ToSet = SaveTarget = float.NaN;
             return;
         }
         if (Race.Me != _me) (_me, _seen, _met) = (Race.Me, 0, false);
@@ -222,6 +227,11 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         ToAddIsFullTank = need > room - (ToAddIsFullTank ? Play : 0);
         if (need > room) need = room;
         if (!(need <= ToAdd && need > ToAdd - 1 - Play)) ToAdd = Math.Max(0, MathF.Ceiling(need));
+        // Counted from the line on, so that the number stands still for a lap.
+        var after = Race.Pits[_me].InLane ? toGo : MathF.Floor(toGo);
+        var isEnergy = Kind == ResourceKind.Energy;
+        ToSet = !Info.Sim.FillsUpTo() || !(ToAdd > 0 || (isEnergy && Other.ToAdd > 0)) ? ToAdd
+            : Other.Available && !isEnergy ? float.NaN : Math.Min(Capacity, MathF.Ceiling((after * _thirsty) + reserve));
 
         if (LapsLeft > LowLaps * 2) _low = false;
         if (_low || !(LapsLeft < LowLaps) || Margin >= 0 || Race.Laps[_me].Finished) return;

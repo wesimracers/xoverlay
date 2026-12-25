@@ -27,8 +27,6 @@ public readonly record struct Outlook(int Lap, int MostLaps)
     public bool TyresAreFree { get; init; } = false;
     /// <summary>Whoever came in now would get a penalty: the first laps of a full-course yellow in iRacing.</summary>
     public bool PitsClosed { get; init; } = false;
-    /// <summary>See <see cref="StrategyDesk.CallsIn"/>: a plan that has only just thought of this lap has to stand before anybody says "box".</summary>
-    public bool CallsIn { get; init; } = true;
 
     /// <summary>The next stop, null when none is left or nobody has a plan.</summary>
     public PlannedStop? Stop => Plan?.Stops is [var next, ..] ? next : null;
@@ -48,7 +46,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         var now = new Outlook(Math.Max(1, me < 0 ? 0 : race.Frame.PlayerCar.Lap), race.Finish.LapsTotalSafe)
         {
             Plan = desk.Plan, Options = desk.Options, Letters = desk.Letters, Made = me < 0 ? -1 : race.Pits[me].Count, Window = desk.Window, Rejoin = desk.Rejoin, Next = desk.Next, Doors = desk.Doors,
-            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen, CallsIn = desk.CallsIn,
+            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen,
             TyresAreFree = desk.Plan is { Stops: [var next, ..] } && TyreMark.KindOf(next.Tyres) == TyreKind.Unknown && desk.TakesTyres(next),
         };
         return me >= 0 && race.Pits[me].InLane ? now.InTheLane() : now;
@@ -147,17 +145,16 @@ public sealed class StrategyOverlay : Overlay
         var (stop, (first, last)) = (now.Stop, now.Window);
         // The strategist answers within a moment after the line. Until then his last word is old.
         var (here, old) = (stop?.Lap == now.Lap, stop?.Lap < now.Lap);
-        var isCalled = here && now.CallsIn;
         var text = now.Plan is null ? "NO PLAN YET"
             : stop is not { } next ? "TO THE FLAG"
-            : isCalled ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
+            : here ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
             : !old && first < last && next.Lap >= first && next.Lap <= last ? Format.Line(buffer, $"ANY LAP {Math.Max(first, now.Lap)}\u2013{last}")
             : Format.Line(buffer, $"BOX L{next.Lap}");
         var place = Box.FromEdges(row.X, row.Y, Goal(now.Goal, race, style, list, row) - (2 * unit), row.Bottom);
         if (now.Plan is { } plan && now.LetterOf(plan) is not '\0' and var letter) place = Box.FromEdges(place.X + Letter(list, style, row, letter, theme.Key) + (2 * unit), place.Y, place.Right, place.Bottom);
         var font = style.Key.Measure(text) <= place.Width ? style.Key : style.ValueBold;
         // The same words on the same colour as on the Now panel.
-        var call = isCalled && !now.PitsClosed;
+        var call = here && !now.PitsClosed;
         if (call) list.Fill((place with { X = place.X - unit, Width = Wide(font, text) + (2 * unit) }).Inset(0, unit), theme.Caution, unit * 0.6f);
         list.Text(place, text, font, call ? theme.Panel : now.Plan is null || old ? theme.Off : theme.Key);
 
@@ -165,7 +162,7 @@ public sealed class StrategyOverlay : Overlay
         else if (stop is { } planned && !old)
         {
             Back(now, race, style, list, second, planned.Lap - now.Lap, best: true);
-            Service(planned, now.TyresAreFree, style, list, second);
+            Service(planned, race.Info.Sim, now.TyresAreFree, style, list, second);
             Back(now, race, style, list, third, here ? 1 : 0, best: false);
         }
         else Back(now, race, style, list, second, 0, best: false);
@@ -208,8 +205,8 @@ public sealed class StrategyOverlay : Overlay
         return float.IsFinite(back.GapAhead) ? Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {cars}") : Format.Line(buffer, $"behind {cars}");
     }
 
-    /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
-    private static void Service(in PlannedStop stop, bool tyresAreFree, OverlayStyle style, DisplayList list, Box row)
+    /// <summary>What to set for the stop, at the right edge: "62 L  M", in LMU "NRG 94%  M" or "TO 62 L  M". Rounded up: a little too little is far too little.</summary>
+    private static void Service(in PlannedStop stop, Sim sim, bool tyresAreFree, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, right) = (style.Theme, row.Right);
         Span<char> buffer = stackalloc char[16], number = stackalloc char[16];
@@ -221,12 +218,10 @@ public sealed class StrategyOverlay : Overlay
             list.Shape(new Box(right, row.Y + ((row.Height - size) / 2), size, size), Shapes.Tyre, theme.Label);
         }
         right -= 3 * style.Unit;
-        if (stop.Energy > 0)
-        {
-            right -= Right(Format.Line(buffer, $"{Format.Number(number, stop.Energy)}%"), style.ValueBold, theme.Text) + style.Unit;
-            Right("NRG", style.Label, theme.Label);
-        }
-        else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(stop.Fuel), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
+        var (litres, percent) = stop.InMenuOf(sim);
+        if (!(litres > 0 || percent > 0)) return;
+        right -= Right(percent > 0 ? Format.Line(buffer, $"{Format.Number(number, percent)}%") : Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(litres), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text) + style.Unit;
+        Right(percent > 0 ? "NRG" : sim.FillsUpTo() ? "TO" : "", style.Label, theme.Label);
 
         int Right(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {

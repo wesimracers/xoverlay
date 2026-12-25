@@ -54,7 +54,7 @@ internal sealed class OpenAiCalls(IWeb web, ICredentials keys, bool plan, TimePr
                 {
                     // The status alone has to do.
                 }
-                var error = OpenAiErrors.From(OpenAiErrors.Read(body), answer.Status, plan, AiFaults.WaitOf(answer, clock.GetUtcNow()));
+                var error = OpenAiErrors.From(OpenAiErrors.Read(body), answer.Status, plan, OpenAiErrors.Wait(answer, clock.GetUtcNow()));
                 throw Failed(answer.Header("x-should-retry") == "false" ? error with { Retryable = false } : error);
             }
         }

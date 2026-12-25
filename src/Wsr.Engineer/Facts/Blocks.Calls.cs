@@ -287,6 +287,7 @@ internal sealed partial class Blocks
         // "Slicks are faster now" is no news to whoever is on slicks.
         if (call == "tyres.switch" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.faster_tyre");
         if (call == "tyres.maybe" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.maybe_tyre");
+        if (call == "answer.forecast" && HasSwitchForForecast && race.Weather.Forecast.Count == 0) Sheet.Word("forecast", "off");
         // Dry weather is not the end of a shower.
         if (call == "rain.stop" && !IsNews(RaceEventKind.RainStopped, subject)) Sheet.Drop("weather.rain");
         if (call == "weather.declared" && !IsNews(Frame.Weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry, subject)) Sheet.Drop("weather.declared");
@@ -463,8 +464,11 @@ internal sealed partial class Blocks
     private void PitOrder()
     {
         Sheet.Block("pit");
-        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        ToAdd(stop);
+        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown) { FuelAfter = race.Fuel.ToSet, EnergyAfter = race.Energy.ToSet };
+        ToSet(stop);
+        // The ratio stays as he has set it once. He hears of it when the fuel ends clearly before the energy, or when he carries litres that he never burns.
+        const float laps = 0.5f, litres = 5;
+        if (race.Fuel.Level - (race.Energy.Level * race.FuelRatio) is var spare && (spare > litres || spare < -laps * race.Fuel.PerLap)) Ratio();
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
     }
 

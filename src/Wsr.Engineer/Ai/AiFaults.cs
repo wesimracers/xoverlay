@@ -66,7 +66,7 @@ internal static class AiFaults
         using (answer)
         {
             _ = AiJson.TryParse((await answer.ReadAllAsync(stop, most: 1 << 20)).Span, out var root);
-            return From(root, provider, answer.Status, WaitOf(answer, DateTimeOffset.UtcNow));
+            return From(root, provider, answer.Status, WaitOf(answer.Header("retry-after")));
         }
     }
 
@@ -126,12 +126,11 @@ internal static class AiFaults
         };
     }
 
-    /// <summary>How long the service wants us to wait: "Retry-After-Ms" goes first, then "Retry-After" as seconds or as a date. Null when neither makes sense.</summary>
-    public static TimeSpan? WaitOf(WebAnswer answer, DateTimeOffset now)
+    private static TimeSpan? WaitOf(string header)
     {
-        if (double.TryParse(answer.Header("retry-after-ms"), NumberStyles.Float, CultureInfo.InvariantCulture, out var ms) && ms is >= 0 and < 1e9) return TimeSpan.FromMilliseconds(ms);
-        var text = answer.Header("retry-after");
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds is >= 0 and < 1e6) return TimeSpan.FromSeconds(seconds);
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) && at > now ? at - now : null;
+        if (double.TryParse(header, CultureInfo.InvariantCulture, out var seconds) && seconds >= 0) return TimeSpan.FromSeconds(Math.Min(seconds, 86_400));
+        if (!DateTimeOffset.TryParse(header, CultureInfo.InvariantCulture, out var moment)) return null;
+        var wait = moment - DateTimeOffset.UtcNow;
+        return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
     }
 }

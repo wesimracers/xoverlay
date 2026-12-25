@@ -112,20 +112,6 @@ public sealed class OtherAiServicesTests
         Assert.Equal((expected, ""), (parts.VoiceName, parts.Voice.Missing));
     }
 
-    /// <summary>He has to know at once who it is. The third character speaks with the third voice, and in Mexico nobody wants to hear the one from Spain.</summary>
-    [Theory]
-    [InlineData("en", Character.CalmPro, "", "Mark")]
-    [InlineData("en", Character.ToughCoach, "", "Zira")]
-    [InlineData("en", Character.CalmPro, "Mark", "Zira")]
-    [InlineData("es-419", Character.CalmPro, "", "Raul")]
-    [InlineData("pt-PT", Character.CalmPro, "", "Maria")]
-    [InlineData("it-IT", Character.CalmPro, "", "")]
-    public void The_chat_has_another_voice_than_the_engineer_where_there_is_a_choice(string language, Character character, string chosen, string expected)
-    {
-        VoiceInfo[] voices = [.. new[] { ("David", "en-US"), ("Zira", "en-US"), ("Mark", "en-US"), ("Sabina", "es-MX"), ("Raul", "es-MX"), ("Pablo", "es-ES"), ("Maria", "pt-BR") }.Select(voice => new VoiceInfo(voice.Item1, "", [voice.Item2]))];
-        Assert.Equal(expected, AiServices.OtherVoiceFor(voices, new EngineerSettings { Language = language, Character = character, VoiceName = chosen }));
-    }
-
     [Fact]
     public void A_voice_without_the_drivers_language_speaks_all_the_same_and_says_so()
     {

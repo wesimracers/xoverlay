@@ -68,8 +68,6 @@ public sealed class FactSheet(Units units, bool sendNames)
         {
             FactKind.Share => value * 100,
             FactKind.Speed => units.Speed(value),
-            // What he fills in is the same number for the ear as on the overlays.
-            FactKind.Litres when key == "add" => units.Refill(value),
             FactKind.Litres or FactKind.LitresPerLap => units.Volume(value),
             FactKind.Celsius => units.Temperature(value),
             FactKind.Angle => value * (180 / MathF.PI),

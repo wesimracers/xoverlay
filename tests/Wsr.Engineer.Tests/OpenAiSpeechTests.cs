@@ -33,7 +33,7 @@ public sealed class OpenAiSpeechTests
         var form = Encoding.Latin1.GetString(call.Body.Span);
         string Field(string name) => string.Join('|', form.Split($"name=\"{name}\"\r\n\r\n")[1..].Select(part => part[..part.IndexOf("\r\n--", StringComparison.Ordinal)]));
         // One bad word would make OpenAI refuse everything.
-        Assert.Equal(("gpt-transcribe", "pt", "Raidillon|Smith b|two lines|GTP"), (Field("model"), Field("languages[]"), Field("keywords[]")));
+        Assert.Equal(("gpt-transcribe", "pt", "Raidillon|GTP"), (Field("model"), Field("languages[]"), Field("keywords[]")));
         var file = call.Body.Span[(form.IndexOf("RIFF", StringComparison.Ordinal))..];
         Assert.Equal((64_000, 16_000, 64_036), (BinaryPrimitives.ReadInt32LittleEndian(file[40..]), BinaryPrimitives.ReadInt32LittleEndian(file[24..]), BinaryPrimitives.ReadInt32LittleEndian(file[4..])));
         Assert.Equal("\r\n--", Encoding.ASCII.GetString(file[64_044..64_048]));

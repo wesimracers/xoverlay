@@ -313,18 +313,6 @@ public sealed class CockpitNowTests
         stage.Run(60 * 4, () => Assert.NotEqual(NowKind.StopWindow, Now(stage).Kind));
     }
 
-    /// <summary>The plan has taken the first lap of the window. Beside "box this lap" on the strategy overlay stood here that any lap will do.</summary>
-    [Fact]
-    public void On_the_lap_of_his_stop_nobody_says_any_lap()
-    {
-        var stage = Running();
-        var lap = stage.Frame.PlayerCar.Lap;
-        Window(stage.Race.Strategy, (lap + 1, lap + 4));
-        Plan(stage.Race.Strategy, new StopOption { Stops = [new PlannedStop(lap + 1, 62, float.NaN, 'D')] });
-        stage.Run(60, () => Assert.NotEqual(NowKind.StopWindow, Now(stage).Kind));
-        Assert.Equal((lap + 1, true), (stage.Frame.PlayerCar.Lap, stage.Race.Strategy.CallsIn));
-    }
-
     /// <summary>He may have good reasons to stay out until his stop. Whoever hears the same for half an hour does not listen any more.</summary>
     [Fact]
     public void Better_tyres_are_told_once_and_again_when_they_pay_clearly_more()

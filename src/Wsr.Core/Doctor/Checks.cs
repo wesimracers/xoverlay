@@ -151,7 +151,7 @@ public static class Checks
             : setup.Version.Length > 0 && string.CompareOrdinal(setup.Version, rebuilt) < 0 ? "older" : "";
     }
 
-    private static string Amount(float litres, bool metric) => metric ? $"{litres:F0} litres" : $"{new Units(metric, true).Volume(litres):F1} gallons";
+    private static string Amount(float litres, bool metric) => metric ? $"{litres:F0} litres" : $"{litres / 3.785412f:F1} gallons";
 
     private static string Laps(float laps) => MathF.Round(laps) is var whole && whole <= 1 ? "one lap" : $"{whole:F0} laps";
 }

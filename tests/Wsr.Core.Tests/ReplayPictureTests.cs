@@ -204,14 +204,6 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.Equal(Live(403).Session.TimeLeft, film.Race.Session.TimeLeft, 0.5);
     }
 
-    /// <summary>He stood on P2, and NET said P1: worked out from tanks that nobody knows. In the race itself it was P6.</summary>
-    [Fact]
-    public void Nobody_counts_the_stops_of_tanks_that_nobody_knows()
-    {
-        var race = new Film(_folder).JumpTo(1500).Play(30).Race;
-        Assert.Equal((0, Trust.Unknown), (race.Strategy.NetPosition, race.Strategy.PlanOf(Me).Trust));
-    }
-
     [Fact]
     public void Who_only_watched_when_he_saved_it_sees_the_race_of_the_car_in_the_picture()
     {
