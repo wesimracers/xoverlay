@@ -8,6 +8,7 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Ears;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
@@ -42,13 +43,14 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private string _choices = "";
     private bool _knowsWindowsVoices;
 
+    /// <param name="ears">The free ones of this PC.</param>
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
-    public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, IWeb web, EngineerLogins logins, string folder)
+    public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, LocalEars ears, IWeb web, EngineerLogins logins, string folder)
     {
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
         _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows);
+        _services = new AiServices(web, logins, _costs, windows, ears);
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -73,13 +75,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             {
                 null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}",
             };
-            var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
+            var hears = parts.Listener is not null;
             var spent = _costs.Session.Usd;
             return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
-                { } => $"{speaks}. {parts.Ears.Missing}",
-                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. To hear you he needs a key.",
+                _ when parts.Ears.Missing.Length > 0 => $"{speaks}. {parts.Ears.Missing}",
+                _ when hears => $"{speaks} and hears you{(parts.Listener == LocalEars.Id ? " on this PC" : "")}, without an AI",
                 _ => $"{speaks}, only fixed sentences",
             });
 
@@ -102,8 +104,12 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>On the race thread.</summary>
     public bool SaysUrgent => _shift?.SaysUrgent ?? false;
 
-    /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
-    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
+    /// <summary>He may talk, and it is this PC that hears the driver.</summary>
+    public bool ListensHere => _shift is { MayTalk: true } && _parts?.Listener == LocalEars.Id;
+
+    /// <summary>Who writes down what the driver says to others. Null when nobody can.</summary>
+    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) =>
+        _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears is LocalEars here ? here.Dictation : ears, chosen.Model) : null;
 
     // ---- the page after the race, on the race thread ----
 
@@ -176,7 +182,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     // ---- the settings page ----
 
     public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
-        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Voice.Part is not (null or CascadeVoice) ? parts.Voice.Part.Provider : parts.Ears.Part?.Provider),
+        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Listener),
             NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
 
     public IReadOnlyList<(string Id, string Title)> Voices
@@ -244,6 +250,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>As the settings page calls them.</summary>
     private static string NameOf(string? provider) => provider switch
     {
-        "openai" => "ChatGPT", "openai-plan" => "ChatGPT plan", "anthropic" => "Claude", "google" => "Gemini", "xai" => "Grok", "windows" => "Windows voice", _ => "",
+        "openai" => "ChatGPT", "openai-plan" => "ChatGPT plan", "anthropic" => "Claude", "google" => "Gemini", "xai" => "Grok", "windows" => "Windows voice", LocalEars.Id => "This PC", _ => "",
     };
 }
