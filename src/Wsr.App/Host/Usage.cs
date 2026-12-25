@@ -5,60 +5,50 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
-/// <summary>What the app itself uses, measured once per second with the two cheapest calls Windows has.</summary>
-/// <param name="helper">Processor time and memory of a helper program of ours, zero while there is none.</param>
-internal sealed class Usage(Func<(TimeSpan Processor, float Memory)> helper)
+/// <summary>What the app itself uses, measured once per second with the two cheapest calls Windows has, and what follows from the driver's limits.</summary>
+internal sealed class Usage
 {
-    private const int Window = 10;
-    private readonly double[] _recent = new double[Window], _helped = new double[Window];
-    private TimeSpan _lastCpu = Environment.CpuUsage.TotalTime, _lastHelper;
+    private readonly Slowdown _slowdown = new();
+    private TimeSpan _lastCpu = Environment.CpuUsage.TotalTime;
     private long _lastTime = Stopwatch.GetTimestamp();
-    private int _count, _slower = 1, _calm, _lastCleaning = -60;
-    /// <summary>Without the helper: only this part gets less when we do less.</summary>
-    private float _ownCpu, _ownMemory;
+    /// <summary>At most one clean-up per minute, the first one when the start is over. And so much must have been used since for one without need.</summary>
+    private const int CleanEvery = 60, StartTakes = 30, Leftovers = 16 << 20;
+    private int _seconds, _cleanedAt = StartTakes - CleanEvery;
+    private long _usedBefore;
 
-    /// <summary>Share of the whole processor over the last ten seconds, the same way the Task Manager counts. The helper is in it.</summary>
-    public float CpuPercent { get; private set; }
-    /// <summary>Private memory in use, the number the Task Manager shows, and the part of it that the helper has.</summary>
-    public float MemoryMb => _ownMemory + HelperMb;
-    public float HelperMb { get; private set; }
+    /// <summary>Share of the whole processor over the last ten seconds, the same way the Task Manager counts.</summary>
+    public float CpuPercent => _slowdown.Percent;
+    /// <summary>Private memory in use, the number the Task Manager shows. An older Windows 10 only says what is reserved, which is a little more.</summary>
+    public float MemoryMb { get; private set; }
+    /// <summary>See <see cref="OverlayHost.Slower"/>.</summary>
+    public int Slower => _slowdown.Times;
 
-    public void Measure()
+    /// <param name="catchesUp">See <see cref="RaceLoop.CatchesUp"/>.</param>
+    /// <param name="drives">He sits in the car.</param>
+    public unsafe void Measure(LimitSettings limits, bool catchesUp, bool drives)
     {
-        var (cpu, time, (helped, memory)) = (Environment.CpuUsage.TotalTime, Stopwatch.GetTimestamp(), helper());
-        var whole = Math.Max(1, Stopwatch.GetElapsedTime(_lastTime, time).TotalMilliseconds) * Environment.ProcessorCount / 100;
-        _recent[_count % Window] = (cpu - _lastCpu).TotalMilliseconds / whole;
-        // A new one begins at zero again.
-        _helped[_count++ % Window] = Math.Max(0, (helped - (helped < _lastHelper ? TimeSpan.Zero : _lastHelper)).TotalMilliseconds) / whole;
-        (_lastCpu, _lastTime, _lastHelper) = (cpu, time, helped);
-        var seen = Math.Min(_count, Window);
-        _ownCpu = (float)(_recent.AsSpan(0, seen).Sum() / seen);
-        CpuPercent = _ownCpu + (float)(_helped.AsSpan(0, seen).Sum() / seen);
-        (_ownMemory, HelperMb) = (MemoryOf(Kernel32.GetCurrentProcess()), memory);
-    }
-
-    /// <summary>In MB.</summary>
-    public static unsafe float MemoryOf(nint process)
-    {
+        var cpu = Environment.CpuUsage.TotalTime;
+        var time = Stopwatch.GetTimestamp();
+        var wall = Stopwatch.GetElapsedTime(_lastTime, time).TotalMilliseconds;
+        _slowdown.Take((float)((cpu - _lastCpu).TotalMilliseconds / Math.Max(1, wall) / Environment.ProcessorCount * 100), limits.MaxCpuPercent, mayGrow: !catchesUp);
+        (_lastCpu, _lastTime) = (cpu, time);
         var memory = new ProcessMemory { Size = (uint)sizeof(ProcessMemory) };
-        return Kernel32.GetProcessMemoryInfo(process, ref memory, memory.Size) ? memory.PrivateWorkingSet / 1048576f : 0;
+        if (Kernel32.GetProcessMemoryInfo(Kernel32.GetCurrentProcess(), ref memory, memory.Size)) MemoryMb = (memory.PrivateWorkingSet > 0 ? memory.PrivateWorkingSet : memory.PrivateUsage) / 1048576f;
+        _seconds++;
+        if (_seconds - _cleanedAt >= CleanEvery) CleanUp(limits.MaxMemoryMb, drives);
     }
 
-    /// <summary>Gives back what is no longer used when the driver's memory limit is broken, at most once per minute.</summary>
-    public void KeepMemoryBelow(int limitMb)
+    /// <summary>
+    /// Gives back to Windows what is no longer used: when the driver's limit is broken, and after the start, the window or a session have left
+    /// a lot behind. Everything here stands still for some ten milliseconds, also the thread that passes on keys and mouse, so in the car
+    /// it waits, unless it is far too much.
+    /// </summary>
+    private void CleanUp(int limitMb, bool drives)
     {
-        if (_ownMemory <= limitMb || _count - _lastCleaning < 60) return;
-        _lastCleaning = _count;
-        Log.Warn($"memory {_ownMemory:F0} MB is above the limit of {limitMb} MB");
+        var (used, isTooMuch) = (GC.GetTotalAllocatedBytes(), MemoryMb > (drives ? limitMb * 2 : limitMb));
+        if (!isTooMuch && (drives || used - _usedBefore < Leftovers)) return;
+        if (isTooMuch) Log.Warn($"memory {MemoryMb:F0} MB is above the limit of {limitMb} MB");
+        (_cleanedAt, _usedBefore) = (_seconds, used);
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
-    }
-
-    /// <summary>1 = full speed. Goes up one step at once when the processor limit is broken, and down again after a calm minute.</summary>
-    public int SlowdownFor(LimitSettings limits)
-    {
-        var over = _ownCpu > limits.MaxCpuPercent;
-        if (over && _count % Window == 0) (_slower, _calm) = (Math.Min(8, _slower * 2), 0);
-        else if (_ownCpu < limits.MaxCpuPercent * 0.6f && ++_calm > 60) (_slower, _calm) = (Math.Max(1, _slower / 2), 0);
-        return _slower;
     }
 }
