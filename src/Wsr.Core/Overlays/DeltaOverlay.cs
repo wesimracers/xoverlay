@@ -47,7 +47,7 @@ public sealed class DeltaOverlay : Overlay
         if (style.Switch("last-race")) LastRace(race, style, list, line);
     }
 
-    /// <param name="isAbout">The lap he is compared with does not count.</param>
+    /// <param name="isAbout">He is compared with another lap than he has asked for.</param>
     private static void Bar(OverlayStyle style, DisplayList list, Box bar, float delta, bool isAbout)
     {
         var theme = style.Theme;

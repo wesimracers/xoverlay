@@ -61,6 +61,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
     public Action<OverlayWindow>? Dropped { get; set; }
     public Action<OverlayWindow, int, int>? Clicked { get; set; }
+    /// <summary>Another program wants this app to end, and asks it through this window.</summary>
+    public Action? AskedToEnd { get; set; }
 
     private void Set(int attribute, int value) => Dwm.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
 
@@ -168,6 +170,10 @@ internal sealed unsafe class OverlayWindow : IDisposable
             {
                 case User32.WM_MOUSEACTIVATE: return noActivate;
                 case User32.WM_ERASEBKGND: return 1;
+                case User32.WM_CLOSE when Open.TryGetValue(handle, out var asked):
+                    // Windows would take away this window alone, and the app would go on with a hole in its picture.
+                    asked.AskedToEnd?.Invoke();
+                    return 0;
                 case User32.WM_PAINT when Open.TryGetValue(handle, out var window):
                     var dc = User32.BeginPaint(handle, out var paint);
                     if (window.Glass != Glass.Layered)
