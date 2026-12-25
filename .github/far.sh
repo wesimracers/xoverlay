@@ -22,5 +22,5 @@ for l in lines:
     t,i=l.rsplit(' ',1); out.write(f'{t}\t{-int(i)}\n')
 P
 date +%T; v1/bin/python sayhear.py say s.tsv said 0 2>&1 | tail -3; date +%T
-for var in hp200 hp350; do v2/bin/python sayhear.py hear said ../out/$var-0.jsonl $var 0 2 2>/dev/null & v2/bin/python sayhear.py hear said ../out/$var-1.jsonl $var 1 2 2>/dev/null; wait; date +%T; wc -l ../out/$var-*; done
+for var in bp0.7 bp1.5; do v2/bin/python sayhear.py hear said ../out/$var-0.jsonl $var 0 2 2>/dev/null & v2/bin/python sayhear.py hear said ../out/$var-1.jsonl $var 1 2 2>/dev/null; wait; date +%T; wc -l ../out/$var-*; done
 cd .. && rm -rf lab
