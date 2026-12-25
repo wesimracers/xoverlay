@@ -70,6 +70,8 @@ public static class Hearing
         Both = 0x2000_0000_0000,
         /// <summary>"Do I make it to the end?" That may be the fuel or the energy.</summary>
         Home = 0x4000_0000_0000,
+        /// <summary>"Where did I start?"</summary>
+        Start = 0x8000_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -79,7 +81,7 @@ public static class Hearing
         (Word.Both, "gaps"), (Word.Gap | Word.Both, "gaps"), (Word.Ahead | Word.Behind, "gaps"), (Word.Gap | Word.Ahead | Word.Behind, "gaps"),
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"), (Word.Home, "to-the-end"), (Word.Home | Word.Laps, "to-the-end"), (Word.Home | Word.Fuel, "fuel"), (Word.Home | Word.Energy, "energy"),
-        (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
+        (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Start, "start"), (Word.Start | Word.Position, "start"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
         (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
         (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
         (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),

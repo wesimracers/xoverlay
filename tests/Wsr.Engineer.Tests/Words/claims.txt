@@ -498,3 +498,11 @@ es-ES | me.place=4 | no | Tienes que devolver la posición.
 es-419 | me.place=4 | no | Las llantas están muy calientes.
 es-419 | me.place=4 | no | Hay un auto parado adelante.
 es-419 | me.place=4 | no | Ya ganaste aquí.
+en | me.place=9 me.grid_place=12 | yes | You started {me.grid_place}, and you're {me.place} now.
+en | me.place=9 me.grid_place=12 | no | You started P9.
+en | me.place=9 me.grid_place=12 | no | You're P12.
+en | me.place=9 me.grid_place=12 | yes | Good start, you're P9 now.
+pt-BR | me.place=9 me.grid_place=12 | no | Você largou em P9.
+pt-PT | me.place=9 me.grid_place=12 | no | Arrancaste de P9.
+es-ES | me.place=9 me.grid_place=12 | no | Saliste desde P9.
+es-419 | me.place=9 me.grid_place=12 | no | Arrancaste en P9.

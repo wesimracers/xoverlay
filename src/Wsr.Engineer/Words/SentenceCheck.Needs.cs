@@ -45,6 +45,7 @@ public sealed partial class SentenceCheck
     {
         if (_isOurs) return;
         var clause = read.Clauses[at].Items;
+        CheckStart(read, clause, used, problems);
         foreach (var (words, isSo) in Needed)
         {
             if (Find(clause, words) is not var (from, to)) continue;
@@ -55,5 +56,14 @@ public sealed partial class SentenceCheck
             if (isCounted || IsNegated(clause, from) != isSo(_facts, view.Cars)) continue;
             problems.Add(new Problem(ProblemKind.Claim, read.Text[clause[from].Start..clause[to - 1].End], "Nothing in the facts shows this."));
         }
+    }
+
+    /// <summary>The place he has started from is not the one he has now, and both are places in class: "you started P nine", "you're P twelve". "P twelve to P nine" says it too.</summary>
+    private void CheckStart(Sentence read, List<Item> clause, List<Use> used, List<Problem> problems)
+    {
+        var places = used.FindAll(use => use.Entry.Fact.Kind == FactKind.Place && use.Start >= clause[0].Start && use.End <= clause[^1].End);
+        var start = places.Find(use => use.Entry.Fact.Path is "me.grid_place" or "race.start_place");
+        if (start.Entry is not null && places.Count == 1 && Find(clause, "from-start") is null) problems.Add(new Problem(ProblemKind.Number, read.Text[start.Start..start.End], "This is the place he has started from, and the sentence does not say so."));
+        if (start.Entry is null && places.Count > 0 && Find(clause, "needs.start") is var (from, to)) problems.Add(new Problem(ProblemKind.Number, read.Text[clause[from].Start..clause[to - 1].End], "This is not the place he has started from."));
     }
 }

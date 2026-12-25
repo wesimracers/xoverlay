@@ -240,6 +240,32 @@ pt-BR any  Ainda não tenho a sua posição.
 pt-PT any  Ainda não tenho a tua posição.
 es    any  Aún no tengo tu posición.
 
+[answer.start] 1
+? me.grid_place me.place me.places_gained_since_start
+en     any  You started {me.grid_place}. {me.place} now, {me.places_gained_since_start} up.
+pt-BR  any  Você largou em {me.grid_place}. Agora {me.place}, ganhou {me.places_gained_since_start}.
+pt-PT  any  Arrancaste de {me.grid_place}. Agora {me.place}, ganhaste {me.places_gained_since_start}.
+es-ES  any  Saliste desde {me.grid_place}. Ahora {me.place}, has ganado {me.places_gained_since_start}.
+es-419 any  Arrancaste desde {me.grid_place}. Ahora {me.place}, ganaste {me.places_gained_since_start}.
+? me.grid_place me.place me.places_lost_since_start
+en     any  You started {me.grid_place}. {me.place} now, {me.places_lost_since_start} down.
+pt-BR  any  Você largou em {me.grid_place}. Agora {me.place}, perdeu {me.places_lost_since_start}.
+pt-PT  any  Arrancaste de {me.grid_place}. Agora {me.place}, perdeste {me.places_lost_since_start}.
+es-ES  any  Saliste desde {me.grid_place}. Ahora {me.place}, has perdido {me.places_lost_since_start}.
+es-419 any  Arrancaste desde {me.grid_place}. Ahora {me.place}, perdiste {me.places_lost_since_start}.
+? me.grid_place
+en     any  You started {me.grid_place}, and that's where you are now.
+pt-BR  any  Você largou em {me.grid_place}, e é onde você está agora.
+pt-PT  any  Arrancaste de {me.grid_place}, e é onde estás agora.
+es-ES  any  Saliste desde {me.grid_place}, y ahí sigues.
+es-419 any  Arrancaste desde {me.grid_place}, y ahí sigues.
+?
+en     any  I don't know where you started.
+pt-BR  any  Não sei de onde você largou.
+pt-PT  any  Não sei de onde arrancaste.
+es-ES  any  No sé desde dónde saliste.
+es-419 any  No sé desde dónde arrancaste.
+
 [answer.last-lap] 1
 ? me.last_lap_time me.last_lap_counts=no
 en    any  Last lap, {me.last_lap_time}, but it doesn't count.

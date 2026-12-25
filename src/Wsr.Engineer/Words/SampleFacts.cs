@@ -20,7 +20,7 @@ public static class SampleFacts
         ("_c", FactKind.Celsius, [27, 1, -3, 40, 21, 12]), ("points", FactKind.Points, [9, 1, 2, 21, 16, 5]), ("stops_left", FactKind.Count, [1, 2, 3, 1, 2, 4]), ("stop.count", FactKind.Count, [3, 2, 1, 3, 2, 1]), ("place", FactKind.Place, [4, 1, 12, 21, 2, 3]),
         ("_kmh", FactKind.Speed, [0.84f, 0.28f, 1.4f, 2.8f, 0.56f, 5.9f]), ("_deg", FactKind.Angle, [0.052f, 0.017f, 0.035f, 0.07f, 0.087f, 0.026f]),
         (".cars", FactKind.Count, [3, 4, 5, 3, 6, 21]), (".changes", FactKind.Count, [2, 3, 4, 2, 5, 3]), (".right", FactKind.Count, [8, 9, 7, 11, 10, 6]), (".asked", FactKind.Count, [10, 12, 11, 15, 13, 10]), (".page", FactKind.Count, [12, 3, 21, 1, 7, 30]), (".times", FactKind.Count, [3, 4, 2, 5, 3, 6]), ("race.laps", FactKind.Count, [24, 11, 32, 71, 15, 40]),
-        ("race.gained", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("race.lost", FactKind.Places, [2, 1, 3, 5, 4, 1]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]), ("corner.turn", FactKind.Corner, [5, 1, 12, 3, 9, 21]),
+        ("race.gained", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("race.lost", FactKind.Places, [2, 1, 3, 5, 4, 1]), ("since_start", FactKind.Places, [2, 1, 3, 5, 4, 1]), (".gear", FactKind.Gear, [3, 2, 4, 1, 5, 6]), ("corner.turn", FactKind.Corner, [5, 1, 12, 3, 9, 21]),
         ("place_all", FactKind.Place, [7, 1, 30, 41, 16, 9]), ("event.gained", FactKind.Places, [1, 2, 3, 1, 2, 1]), ("event.lost", FactKind.Places, [1, 2, 3, 1, 2, 1]),
     ];
 

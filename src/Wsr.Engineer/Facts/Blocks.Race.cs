@@ -78,6 +78,7 @@ internal sealed partial class Blocks
             Sheet.Add("class_cars", table.Count, FactKind.Count);
             if (IsOn && race.Strategy.NetPosition > 0) Sheet.Add("net_place", race.Strategy.NetPosition, FactKind.Place, 0, Trust.Estimated);
             if (InRace && place > 0 && row.PlacesGained + row.ClassPosition - place is { } gained and not 0) Sheet.Add(gained > 0 ? "places_gained_since_start" : "places_lost_since_start", Math.Abs(gained), FactKind.Places);
+            if (InRace && race.Standings.StartOf(me) is > 0 and var start) Sheet.Add("grid_place", start, FactKind.Place);
             Yes("nobody_behind", session.IsRace && Next(1) < 0);
         }
         Yes("finished", race.Finish.Finished);

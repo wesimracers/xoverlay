@@ -1112,3 +1112,16 @@ pt-BR | tem um carro na pista | Unsure
 pt-BR | quanto tá a temperatura na pista | weather
 pt-BR | a volta foi boa? | last-lap
 es-ES | hay un coche en la pista | Unsure
+
+# Where he has started, and what has become of it.
+en | where did I start? | start
+en | what was my grid position | start
+en | how many places have I made up? | start
+en | where did I qualify | start
+en | where am I | position
+pt-BR | de onde eu larguei? | start
+pt-BR | quantas posições eu ganhei? | start
+pt-PT | em que lugar arranquei? | start
+es-ES | ¿desde dónde he salido? | start
+es-ES | ¿cuántos puestos he ganado? | start
+es-419 | ¿en qué lugar arranqué? | start
