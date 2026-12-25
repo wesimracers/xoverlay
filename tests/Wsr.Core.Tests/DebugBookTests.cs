@@ -416,7 +416,7 @@ public sealed class DebugBookTests : WithFolder
         book.Set(false, 5000);
         Assert.Single(Directory.GetFiles(Assert.Single(Directory.GetDirectories(place)), "talk.txt"));
 
-        void Count(string line) => told += line.Contains(" error debug: ", StringComparison.Ordinal) ? 1 : 0;
+        void Count(string line) => told += line.Contains(_folder, StringComparison.Ordinal) ? 1 : 0;
     }
 
     [Fact]

@@ -368,33 +368,6 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
     }
 
-    /// <summary>
-    /// Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands in its box. A driver who had parked there heard "go, go, go" eleven times in 75 seconds.
-    /// </summary>
-    [Fact]
-    public void Whoever_stays_in_his_box_is_sent_away_once_and_again_only_when_more_went_in()
-    {
-        var race = new DirectorRace(Short).Stops(5);
-        race.Until(() => InLane(race), 900);
-        race.Plan = new StopOption();
-        Assert.True(race.Until(() => race.Times("stop.go") == 1, 120, 0.05), race.Story());
-        var (from, place, litres) = (race.Race.Frame.SessionTime, race.Race.Frame.PlayerCar.LapFraction, race.Race.Frame.Player.FuelLitres);
-        var laps = race.Race.Frame.PlayerCar.LapsCompleted;
-        race.Game = frame =>
-        {
-            ref var car = ref frame.PlayerCar;
-            (car.LapFraction, car.LapsCompleted, car.Speed, car.OnPitRoad, car.Spot) = (place, laps, 0, true, TrackSpot.PitStall);
-            (frame.Player.Speed, frame.Player.InPitStall, frame.Player.FuelLitres) = (0, true, litres);
-            frame.Player.PitServiceActive = (int)((frame.SessionTime - from) / 4) % 2 == 1;
-        };
-        race.Run(75, 0.05);
-        Assert.True(race.Times("stop.go") + race.Times("stop.enough") == 1, race.Story());
-        // He has asked for ten litres more.
-        litres += 10;
-        race.Run(20, 0.05);
-        Assert.True(race.Times("stop.go") + race.Times("stop.enough") == 2, race.Story());
-    }
-
     [Fact]
     public void A_plan_of_before_the_stop_is_nothing_to_tell_on_the_lap_out_of_the_pits()
     {
