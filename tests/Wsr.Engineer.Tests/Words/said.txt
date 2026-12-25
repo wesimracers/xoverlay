@@ -66,7 +66,6 @@ pt-BR | Tá muito solto na entrada | Oversteer Entry, a lot
 pt-BR | O carro tá arisco | Snappy Everywhere
 pt-BR | Não traciona nas curvas lentas | NoTraction Everywhere
 pt-BR | Instável na freada | UnstableBraking Everywhere
-pt-BR | Instável pro | UnstableBraking Everywhere
 pt-BR | Tá raspando no chão na reta | Bottoms Straight
 pt-BR | Trava a dianteira | LocksFront Everywhere
 pt-BR | A frente. | front
@@ -194,7 +193,7 @@ es-ES | Ya no se va de morro. | not Understeer Everywhere
 en | The car in front is sliding all over the place. | others
 en | He keeps running wide. | others
 en | The Porsche ahead is sliding everywhere. | others
-pt-BR | O cara da frente está saindo de traseira. | others, front
+pt-BR | O cara da frente está saindo de traseira. | others
 es-ES | El coche de delante derrapa mucho. | others, a lot
 # Two things at once
 en | It's fine on entry but it pushes on exit. | Understeer Exit, nothing

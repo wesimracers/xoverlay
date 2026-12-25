@@ -95,14 +95,10 @@ public sealed class ChatSoundTests
     [Fact]
     public async Task What_is_missing_is_said_in_words()
     {
-        Assert.Contains("The page Engineer shows how", (await Assert.ThrowsAsync<ChatException>(() => new ChatEars(Sound, () => _settings).ListenAsync(default))).Message);
+        Assert.Contains("engineer page", (await Assert.ThrowsAsync<ChatException>(() => new ChatEars(Sound, () => _settings).ListenAsync(default))).Message);
         _ears = new Service { Trouble = new AiException(new AiError(AiErrorKind.NoCredit, "", "", null, false)) };
         await using (var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default))
             Assert.Contains("no credit", (await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default))).Message);
-        // The free ears are no service, and they know best what keeps them from listening.
-        _ears = new Service { Provider = "pc", Trouble = new AiException(new AiError(AiErrorKind.Unknown, "ears_off", "Too little memory is free.", null, false)) };
-        await using (var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default))
-            Assert.Equal("Too little memory is free.", (await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default))).Message);
         // Without sound the service that listens has nothing to work with: the microphone is the reason.
         _mixer.Problem = "The microphone is silent.";
         await using (var recording = await new ChatEars(Sound, () => _settings).ListenAsync(default))
@@ -191,7 +187,7 @@ public sealed class ChatSoundTests
         public TaskCompletionSource Opens { get; } = new();
         public AiException? Trouble { get; init; }
         public bool Closed { get; private set; }
-        public string Provider { get; init; } = "test";
+        public string Provider => "test";
         public int SampleRate => 16000;
 
         public async Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop)

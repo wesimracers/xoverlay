@@ -215,31 +215,6 @@ public sealed class CockpitOrderTests
     }
 
     [Fact]
-    public void How_much_is_left_is_told_once_whether_he_counts_in_laps_or_in_minutes()
-    {
-        Assert.False(Ask(OrderWhen.MinutesLeft, 5));    // this race has no clock
-        // He is on lap 3 of 9 and crosses the line every 60 seconds.
-        _stage.LapLimit = 9;
-        var end = _stage.Time + ((9 - _stage.Cars[0].Distance) * 60);
-        _stage.Left = 440;
-        Run(1);
-        Assert.True(Ask(OrderWhen.LapsLeft, 4));
-        Assert.True(Ask(OrderWhen.MinutesLeft, 7));
-        for (var i = 0; i < 300; i++)
-        {
-            _stage.Left--;
-            Run(1);
-        }
-        Assert.Equal([OrderWhen.MinutesLeft, OrderWhen.LapsLeft], _due.Select(due => due.Order.When));
-        Assert.InRange(_due[1].At, end - 240, end - 236);
-        // When there are fewer already he hears it at once.
-        Assert.True(Ask(OrderWhen.LapsLeft, 5));
-        Run(4);
-        Assert.Equal(3, _due.Count);
-        Assert.Empty(Orders.Open);
-    }
-
-    [Fact]
     public void Orders_without_sense_and_a_seventh_one_are_refused()
     {
         Assert.False(Ask(OrderWhen.OnLap, 2));      // gone
@@ -295,6 +270,8 @@ public sealed class CockpitOrderTests
         Assert.True(turn > 0);
         Assert.False(race.Orders.Add(new Order(OrderWhen.AtTurn, 77)));
         Assert.True(race.Orders.Add(new Order(OrderWhen.AtTurn, turn)));
+        // The same corner by its place: it can have a name of the driver's and no number.
+        Assert.True(race.Orders.Add(new Order(OrderWhen.AtTurn, race.Track.Corners[2].Apex, Words: "lift")));
         Assert.True(race.Orders.Add(new Order(OrderWhen.CanDrink)));
         var told = new List<OrderWhen>();
         simulator.RunUntil(700, 0.1, frame, _ =>
@@ -312,6 +289,6 @@ public sealed class CockpitOrderTests
                 }
             }
         });
-        Assert.Equal([OrderWhen.AtTurn, OrderWhen.CanDrink], told.Order());
+        Assert.Equal([OrderWhen.AtTurn, OrderWhen.AtTurn, OrderWhen.CanDrink], told.Order());
     }
 }

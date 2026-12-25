@@ -43,7 +43,7 @@ unit.kilometres = kilometro | kilometros | km
 unit.millimetres = milimetro | milimetros | mm
 unit.points = x | punto | puntos | incidente | incidentes
 unit.minutes = minuto | minutos | min
-unit.hours = hora | horas | h
+unit.hours = hora | horas | horita | horitas | h
 unit.stops = parada | paradas | detencion | detenciones | pit stop | pit stops
 unit.cars = coche | coches | auto | autos | carro | carros
 unit.places = posicion | posiciones | puesto | puestos | lugar | lugares | plaza | plazas
@@ -352,7 +352,7 @@ say = tyre dry=slicks | tyre wet=neumáticos de lluvia / llantas de lluvia | tyr
   | lf=delantero izquierdo / delantera izquierda | rf=delantero derecho / delantera derecha | lr=trasero izquierdo / trasera izquierda | rr=trasero derecho / trasera derecha | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
   | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
   | incident points=por puntos de incidentes | black flag=bandera negra
-  | entry=en la entrada | kerbs=en los pianos | straight=en la recta | understeer=subviraje | oversteer=sobreviraje | snappy=una trasera nerviosa / una cola nerviosa | slow to react=reacciones lentas | unstable braking=un coche inquieto al frenar / un auto inquieto al frenar
+  | entry=en la entrada | kerbs=en los pianos | straight=en la recta | no grip=falta de agarre en las cuatro | understeer=subviraje | oversteer=sobreviraje | snappy=una trasera nerviosa / una cola nerviosa | slow to react=reacciones lentas | unstable braking=un coche inquieto al frenar / un auto inquieto al frenar
   | locks front=bloqueos delante / bloqueos adelante | locks rear=bloqueos detrás / bloqueos atrás | no traction=falta de tracción | bottoms=un coche que roza el suelo / un auto que roza el piso | bouncy=un coche que rebota / un auto que rebota
 title = good=Lo que salió bien | time=Dónde está el tiempo | trouble=Lo que salió mal | next=Para la próxima vez | learned=Lo que aprendimos del coche y la pista / Lo que aprendimos del auto y la pista | race=Carrera | practice=Práctica | testing=Pruebas | qualifying=Clasificación | warmup=Warm-up
 
@@ -392,6 +392,12 @@ is-one = un | una | uno | medio | media | menos
 # ---- What the driver says. Every word must be in one of these lists, or the question goes to the AI. "slips" are typical mistakes of recognisers.
 hear.slips = gab=gap | cap=gap | gaps=gap | boxe=box | bos=box | boxs=boxes | neumatico=neumaticos | conbustible=combustible | combustibles=combustible | con bustible=combustible | bueltas=vueltas | buelta=vuelta | ultima buelta=ultima vuelta | dano=danos | posiciones=posicion | repita=repite | repiteme=repite
   | repitelo=repite | adelantes=adelante | radio cheque=radio check | lluvias=lluvia | incidente=incidentes | alante=delante
+# "Call this corner ...", with any name behind it. "Turn five is ..." gives one only when it is written like a name.
+corner.this = a esta curva | a esa curva | esta curva | esa curva | a la curva #turn | la curva #turn
+corner.call = llam~ <corner.this> | llam~ <corner.this> numero | esta curva se llama | esa curva se llama | la curva #turn se llama | curva #turn se llama | el nombre de esta curva es | el nombre de esa curva es | el nombre de la curva #turn es
+corner.is = esta curva es | esa curva es | la curva #turn es | curva #turn es
+corner.article = el | la | los | las
+corner.end = por favor | ahora | a partir de ahora | gracias | vale | ok
 hear.gap = gap | diferencia | distancia | hueco | intervalo | que tan lejos | que tan cerca | ventaja | cerca | lejos
 hear.who = quien | que coche | que auto | cual coche | cual auto | quien es | que numero | cual es el numero
 hear.ahead = delante | adelante | de delante | de adelante | el de delante | el de adelante | por delante | enfrente | coche de delante | auto de adelante | siguiente coche | delante de mi | adelante mio | siguiente auto
@@ -403,8 +409,7 @@ hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina
 hear.energy = energia | energia virtual | bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
-  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima | queden | quede | falten | falte | quedando | faltando | resten | antes del final | antes del fin
-hear.to-go = queda | quedan | quede | queden | falta | faltan | falte | falten | quedando | faltando | resten | final | fin
+  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
 hear.tyres = neumaticos | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
 hear.position = posicion | puesto | lugar | donde estoy | donde voy | en que posicion | que posicion | en que puesto | en que lugar | donde estamos | donde vamos | que lugar | que puesto
 hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tiempo de la ultima vuelta | mi ultimo tiempo | ultima | mi tiempo | que tiempo he hecho | que tiempo hice | cuanto he hecho | cuanto hice
@@ -465,34 +470,44 @@ garage.yes = sí | si | claro | vale | dale | venga | vamos | de acuerdo | perfe
 garage.no = no | ahora no | hoy no | ^ mas tarde $ | ^ luego $ | ^ despues $ | no gracias | olvidalo | otro dia | no quiero | mejor no | dejemoslo | dejalo estar
 garage.long = toda la noche | todo el dia | la noche entera | todo el tiempo del mundo | tiempo de sobra | el tiempo que haga falta | lo que haga falta | sin limite | sin prisa
 garage.wait = espera | un momento | un segundo | un minutito | todavia no | aun no | dejame pensar | dame
-garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores | prefiero
+garage.better = mejor | mejorcito | mejorcita | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores | prefiero
   | mejor que * antes | mejor que * primer~ | mejor que * anterior
 garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales | como antes | igual que * antes | igual que * anterior | igual que * primer~
 garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado | peor que * antes | peor que * primer~ | peor que * anterior
-garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~ | amigo | amiga | otra persona
-garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien
-garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | no quiere girar | se va largo | me voy largo
-  | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | desliza~ de delante | desliza~ de adelante
+garage.unsure = no se | poco de los dos | poco de las dos | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~ | amigo | amiga | otra persona
+garage.leave = da igual | no importa | dejalo | dejala | luego te | luego lo | luego hablamos | despues te | despues lo | despues hablamos | te digo luego | te cuento luego | te digo despues | te cuento despues | mas tarde | voy a salir | estoy saliendo | salgo ya | salgo a pista | voy a pista
+garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien | predecible | previsible | sobre railes | sobre rieles
+# The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
+garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | ya no gira | no quiere girar | se va largo | me voy largo
+  | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | no siento el morro | no siento la trompa | no me fio del morro | no me fio de la trompa | morro * no agarra | trompa * no agarra | desliza~ de delante | desliza~ de adelante
   | desliza~ de morro | no agarra delante | no agarra adelante | no apunta | sin tren delantero | pierde el morro | pierde la trompa | coche empuja | auto empuja | coche * empujando | auto * empujando | empuja de | coche no entra
   | auto no entra | no entra en la curva | no entra en curva | no quiere entrar en | coche se abre | auto se abre | se me abre
+  | mas el morro que la trasera | mas el morro que la cola | mas la trompa que la cola | mas delante que detras | mas adelante que atras
 garage.oversteer = sobrevira~ | suelto | suelta | se va de cola | se va de atras | se va de detras | se va de culo | va de cola | de cola | colea~ | derrapa~ | se me va de atras | se va la trasera | se va la cola
   | se me va la cola | se me va la trasera | pierde la cola | cola se va | trasera se va | trasero se va | cola se me va | trasera se me va | trasera se escapa | cola se escapa | se escapa la trasera | se escapa la cola
-  | trasera desliza~ | cola desliza~ | desliza~ de atras | desliza~ de detras | desliza~ de cola | gira demasiado | trasera se mueve | cola se mueve | pierde la trasera | trompea~ | hace trompos | se me cruza | coche se cruza
+  | no me fio de la trasera | no me fio de la cola | no confio en la trasera | no confio en la cola | trasera * adelantar * morro | cola * adelantar * morro | cola * pasar * trompa | trasera desliza~ | cola desliza~ | trasera * no agarra | cola * no agarra | no agarra detras | no agarra atras | desliza~ de atras | desliza~ de detras | desliza~ de cola | gira demasiado | trasera se mueve | cola se mueve | pierde la trasera | trompea~ | hace trompos | se me cruza | coche se cruza
   | auto se cruza | se cruza el coche | se cruza el auto | se cruza de atras | se cruza en la
-garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | tren delantero
-garage.rear = cola | culo | atras | detras | trasera | trasero | tren trasero
+  | mas la trasera que el morro | mas la cola que el morro | mas la cola que la trompa | mas detras que delante | mas atras que adelante
+garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | delanteros | delanteras | tren delantero
+garage.rear = cola | culo | atras | detras | trasera | trasero | traseras | traseros | tren trasero
 garage.snappy = latigazo~ | brusco | brusca | impredecible | traicionero | traicionera | coche * nervioso | auto * nervioso | trasera * nerviosa | cola * nerviosa | demasiado nervioso | se va de golpe | se va de repente
   | de golpe se va | de repente se va | se suelta de golpe | se suelta de repente | sin avisar | nervioso en | nervioso al | nerviosa en | nerviosa al
-garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | coche * pesado | auto * pesado
-garage.unstable = inestable | se mueve * fren~ | se menea * fren~ | baila~ * fren~ | inestabilidad
+garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | coche * pesado | auto * pesado | reaccion~ * tarde | reaccion~ * lento | respond~ * tarde | respond~ * lento | reacciones lentas | reaccion lenta | no responde | ya no responde | no reacciona | tarda * en reaccionar | tarda * en responder
+garage.unstable = inestable | se mueve * fren~ | se menea * fren~ | baila~ * fren~ | inquieto * fren~ | inestabilidad | falta~ estabilidad | sin estabilidad
 garage.locks-front = bloque~ delante | bloque~ adelante | bloque~ las de delante | bloque~ las de adelante | bloque~ las delanteras | bloque~ las ruedas delanteras | bloque~ la delantera | clava~ las delanteras | delanteras se bloque~ | bloque~ de delante
 garage.locks-rear = bloque~ detras | bloque~ atras | bloque~ las traseras | bloque~ las de atras | bloque~ las de detras | bloque~ las ruedas traseras | bloque~ la trasera | clava~ las traseras | traseras se bloque~
-garage.traction = no tracciona | sin traccion | falta traccion | patina~ | no tiene traccion | falta de traccion | poca traccion | pierde traccion | perdiendo traccion
+garage.traction = no tracciona | ya no tracciona | sin traccion | falta traccion | patina~ | no tiene traccion | falta de traccion | poca traccion | pierde traccion | perdiendo traccion
 garage.bottoms = toca el suelo | toca el piso | tocando el suelo | tocando el piso | pega abajo | golpea el suelo | raspa~ | toca fondo | toca abajo | roza el suelo | roza el piso | rozando el suelo | rozando el piso | roza abajo
 garage.bouncy = rebota~ | brinca~ | coche * salta~ | auto * salta~ | saltando | salta en los | salta en las | coche * bota~ | auto * bota~
+car.have = tiene | tenia | tuvo | tengo | tuve | hay | habia | hubo | queda | quedaba
+garage.grip = sin * agarre | sin * grip | no <car.have> * agarre | no <car.have> * grip | ya no <car.have> * agarre | ya no <car.have> * grip | ya no agarra~ | falta~ * agarre | falta~ * grip | poco agarre | poco grip | nada de agarre | nada de grip | cero agarre | cero grip | pierd~ * agarre | pierd~ * grip | perd~ * agarre | perd~ * grip | no agarra~ | no agarra nada
+  | parece hielo | como hielo | sobre hielo | en hielo | parece jabon | un jabon | resbaladizo | resbaladiza | resbala~ | desliza~
+# Front and rear alike. It is looked for in the whole sentence, across an "y".
+garage.both = ^ los dos $ | poco de los dos | poco de las dos | poco de ambos | poco de ambas | poco de cada | ^ los # neumaticos $ | ^ las dos $ | ^ los dos a la vez $ | ^ las dos cosas $ | las dos puntas | ambas puntas | ambos ejes | las-cuatro | # ruedas | delante y detras | delante y atras | de delante y de detras | adelante y atras | de adelante y de atras | atras y adelante | detras y delante | morro y cola | morro y la cola | morro y trasera
+  | morro y la trasera | trompa y cola | trompa y la cola | cola y trompa | los dos ejes | ^ todo $ | va todo | todo el coche | todo el auto | coche entero | auto entero | todos lados | todos los lados | todas partes
 garage.braking = fren~
 garage.entry = entrada | entradas | al girar | al entrar | cuando giro | entrando | cuando entro | al soltar el gas | al levantar | cuando suelto el gas | sin gas
-garage.middle = mitad | medio | vertice | apice | mitad de curva | en el medio | en medio
+garage.middle = mitad | ^ medio $ | al medio | vertice | apice | mitad de curva | en el medio | en medio
 garage.exit = salida | salidas | al acelerar | acelerando | cuando acelero | saliendo | al dar gas | con gas | traccionando | cuando doy gas | aceleracion
 garage.straight = recta | rectas | en linea recta | pista abierta | volante recto | ruedas rectas | asfalto
 garage.kerbs = piano | pianos | bordillo | bordillos | cordon | cordones
@@ -527,12 +542,62 @@ garage.earlier = antes | mas temprano | mas pronto
 garage.question = por que | ^ porque | ^ como | ^ cual | ^ cuales | ^ cuanto | ^ donde | ^ quien | ^ que | deberia | debo | que es | que hago | que cambio | como puedo | como hago | y si | explica | explicame
 garage.not = no | ni | sin | nunca | menos | dejo de | ya no
 garage.denies = no | ni | nunca
-garage.others = el de delante | el de adelante | el de atras | el de detras | coche de delante | coche de atras | coche de detras | auto de adelante | auto de atras | alguien | todos | lider | otro coche | otro auto | otros coches | otros autos | los demas | delante de mi | adelante mio | detras de mi | atras mio | el tipo | ese tipo | ese piloto
-garage.little = un poco | poco | un poquito | poquito | ligeramente | algo
+garage.others = estoy * nervios~ | pista * resbal~ | pista * sin agarre | pista * sin grip | pista no tiene * agarre | pista no tiene * grip | resbala * la pista | agarre en la pista | grip en la pista | safety car | quien | su coche | su auto | ese coche | ese auto | aquel coche | aquel auto | el de delante | el de adelante | el de atras | el de detras | coche de delante | coche de atras | coche de detras | auto de adelante | auto de atras | alguien | todos | lider | otro coche | otro auto | otros coches | otros autos | los demas | delante de mi | adelante mio | detras de mi | atras mio | el tipo | ese tipo | ese piloto
+# "Medio tonta" is a little, and not the middle of the corner.
+garage.little = medio | media | un poco | poco | un poquito | poquito | ligeramente | algo
 garage.much = mucho | mucha | muy | demasiado | bastante | totalmente | un monton | muchisimo
 garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | es | que | con | para | por | yo | me | te | se | le | lo | mi | tu | coche | auto | carro | curva | curvas | reglaje | setup | puesta | punto | esta | estoy | son | fue | era | tiene | tengo | tener | va | voy | solo | mas | aun | todavia | ya | alli | ahi | aqui | eso | ese | esa | este | bien
   | creo | entonces | pero | tipo | asi | unos | unas | minuto | minutos | hora | horas | cuando | sobre | todo | toda | casi | lenta | lentas | rapida | rapidas | media | medias | lado | parte | quisiera | queria | hacer | dar | da | hace | queda | siento | parece | molesta | problema | mayor | principal | horquilla | chicana | chicane | favor | gracias | vueltas | vuelta
   | hoy | tiempo | derecha | izquierda | recibido | entendido | o | a | mal | sino | mio | tambien | nos | han | ha | he | hay
+
+
+# ---- His own words for the car: "está nerviosa". Which word is said of it, and which one is worth a question.
+
+# "Con nerviosa quiero decir ...", and "no, quiero decir ...".
+garage.mean = quiero decir | yo quiero decir | quise decir | queria decir | quiere decir | significa | o sea | me refiero a | me referia a | ^ esta mal $ | eso esta mal | ^ equivocado $ | no es eso | no era eso | entendiste mal | has entendido mal
+car.define = con | digo | decir | la palabra
+car.part = coche | auto | carro | él | morro | trompa | cola | trasera | trasero | delantera | delantero | culo | eje | direccion | volante | freno | frenos | suspension | equilibrio | reglaje | setup | todo | parte | bicho | maquina | cacharro
+# With "es" and "fue" these can be the race or a person too.
+car.it = él | reglaje | setup | todo
+# Said of the tyres it may be one of his words, but more often they are only worn: no question about that.
+car.tyres = rueda | ruedas | neumatico | neumaticos | caucho | gomas
+car.feels = esta | estaba | estan | estaban | estar | va | iba | es | son | era | fue | ser | sido | estado | siente | sentia | parece | parecia | parecio | parecido | pone | puso | queda | quedo | quedado | anda | andaba | viene | sigue | seguia | vuelve | volvio | noto | note | notado | siento | senti | sentido | encuentro | creo
+# Somebody finds the car so: "noté el coche ...", "lo noto ...". Alone these verbs are about himself: "siento frío".
+car.find = noto | note | notado | siento | senti | sentido | encuentro | creo
+car.him = lo
+car.is = es | son | era | fue | ser | sido
+car.aux = se | ha | habia | vuelto | puesto | que | lo
+car.so = un | una | muy | mucho | mucha | bastante | tan | super | medio | media | algo | poco | poquito | demasiado | mas | aun | todavia | siempre | totalmente | completamente | extremadamente | como | tipo | de | nuevo | ahora | solo | tambien | veces | casi | re | harto
+  | puto | puta | realmente | simplemente | mismo | hoy | ayer | aqui | alli | todo | por
+car.a = un | una | el | la
+car.like = como | tipo
+car.that = que
+car.or = o
+# He looks for the word: "está, no sé, tonta".
+car.aside = no se | no se como decir lo | como decir lo | como te digo | como te lo digo | como lo digo | digamos | sabes | este | pues | bueno | eh | uh | mmm
+# He takes back what he has just said.
+car.slip = digo | mejor dicho | perdon
+car.we = yo
+# It is the rear, unless he names the front.
+car.loose = suelto | suelta
+car.fine = bueno | buena | bien $ | bien en | bien a | bien al | perfecto | perfecta | genial | ok | estable | firme
+# "A la salida está ...": nobody says who, and it is the car.
+car.place = entrada | salida | mitad | medio | frenada | recta | piano | pianos | curva | curvas | vertice
+car.noun = carrera
+# "El Porsche de atrás".
+car.of = de | del | en
+car.vague = nervioso | nerviosa | nerviosos | nerviosas | inquieto | inquieta | tonto | tonta | burro | burra | dormido | dormida | pesado | pesada | ligero | ligera | duro | dura | blando | blanda
+car.plain = genial | excelente | perfecto | perfecta | increible | fantastico | fantastica | estupendo | estupenda | maravilloso | maravillosa | espectacular | barbaro | barbara | guay | chevere | padre | bacan | copado | lindo | linda | bonito | bonita | precioso | bueno | buena
+  | raro | rara | extrano | extrana | gracioso | especial | interesante | malo | mala | mierda | basura | porqueria | asco | jodido | jodida | cagado | cagada | desastre | horrible | imposible | inconducible | inmanejable | dificil | facil | complicado | complicada | diferente | distinto | distinta | normal | loco
+  | loca | tarde | temprano | pronto | frio | fria | caliente | calor | oscuro | noche | dia | divertido | divertida | aburrido | cansado | caro | cara | barato | nuevo | nueva | viejo | vieja | usado | gastado | gastada | gastados | gastadas | desgastado | desgastados | listo | lista
+  | hora | carrera | vuelta | vueltas | sesion | juego | pista | curva | verdad | cierto | importante | vacio | lleno | abierto | cerrado | parado | roto | rota | destrozado | destrozada | danado | fino | fina | redondo | volando | encendido | conectado | desconectado | legal | ilegal | vibrando | temblando | tirando | lunes | martes | miercoles | jueves | viernes | sabado | domingo
+  | tranqui | mmm | lujo | chupado | chupada | tirado | tirada | padrisimo | chocado | prestado | alquilado | pipa
+  | cohete | avion | sueno | broma | monstruo | funcionando | cargando | lloviendo | manana | posible | ningun
+  | ninguna | alguna | algun | otro | otra | cena | mujer | casa | cerveza | cafe | trabajo | esperado
+  | estable | estabilidad | pegado | pegada | clavado | clavada | plantado | plantada | comodo | comoda | neutro | neutra | afilado | suave | razonable | justo | controlable | tranquilo | tranquila | firme
+  | brutal | intenso | tenso | tensa | caotico | caos | lio | locura | carniceria | apretado | molesto | frustrante | agotador | cansada | emocionante | verguenza | decepcionante | prometedor | impresionante | inutil | serio | peligroso | injusto | relajante | graciosa | pesadilla | odisea
+  | feo | fea | sucio | sucia | limpio | limpia | ruidoso | soleado | nublado | nevando | simple | hijo | madre | leche | hostia | pelotudo | error | accidente | culpa | suerte | idea | problema | pena | lastima | fiesta | lluvia | trafico | pelea | lucha | toque | gasolina | combustible | ahorrando | salvando | salvar | murio | rompio | paro | bloqueo | choco | volco
+  | sol | oscureciendo | lloviznando | nave | bala | bomba | joya | impecable | afinado | rojo | azul | negro | blanco | amarillo | verde | mentira | cuestion | locos | chulo | renido | bravo | fresco | pendiente | arriesgado | dolor | borroso | veo
 
 # Racing words a recogniser should expect. Spain / Latin America.
 racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción

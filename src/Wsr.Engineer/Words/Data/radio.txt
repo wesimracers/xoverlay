@@ -157,19 +157,11 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't hear you yet. The settings show what to do.
-pt-BR any  Ainda não consigo te ouvir. As configurações mostram o que fazer.
-pt-PT any  Ainda não te consigo ouvir. As definições mostram o que fazer.
-es-ES any  Aún no puedo oírte. Los ajustes dicen qué hacer.
-es-419 any  Aún no puedo oírte. La configuración dice qué hacer.
-
-# The recogniser on this PC has fallen over. It starts again by itself.
-[radio.ears-lost] 1
-en    any  I lost you there. Ask me again in a moment.
-pt-BR any  Perdi o que você disse. Me pergunta de novo daqui a pouco.
-pt-PT any  Perdi o que disseste. Pergunta-me outra vez daqui a pouco.
-es-ES any  He perdido lo que has dicho. Pregúntame otra vez en un momento.
-es-419 any  Perdí lo que dijiste. Pregúntame otra vez en un momento.
+en    any  I can't listen yet. Choose a service in the settings.
+pt-BR any  Ainda não consigo ouvir. Escolhe um serviço nas configurações.
+pt-PT any  Ainda não consigo ouvir. Escolhe um serviço nas definições.
+es-ES any  Aún no puedo escucharte. Elige un servicio en los ajustes.
+es-419 any  Aún no puedo escucharte. Elige un servicio en la configuración.
 
 # ---- What the driver asked to be told
 
@@ -226,16 +218,6 @@ en    any  Copy. I'll remind you on {order.on_lap}.
 pt-BR any  Copiado. Te lembro na {order.on_lap}.
 pt-PT any  Entendido. Lembro-te na {order.on_lap}.
 es    any  Recibido. Te lo recuerdo en la {order.on_lap}.
-? order.left_laps
-en    any  Copy. I'll tell you with {order.left_laps} to go.
-pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_laps}.
-pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_laps}.
-es    any  Recibido. Te aviso cuando [quede/queden] {order.left_laps}.
-? order.left_min
-en    any  Copy. I'll tell you with {order.left_min} to go.
-pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_min}.
-pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_min}.
-es    any  Recibido. Te aviso cuando [quede/queden] {order.left_min}.
 ? order.where
 en    any  Copy. I'll remind you {order.where}.
 pt-BR any  Copiado. Te lembro {order.where}.
@@ -293,6 +275,36 @@ en    any  There's nothing I should stop.
 pt-BR any  Não tem nenhum aviso ligado.
 pt-PT any  Não há nenhum aviso ligado.
 es    any  No hay ningún aviso activo.
+
+# ---- He has given a corner a name of his own. A number is one where the circuit has none.
+[corner.named] 1
+? word.said corner.turn
+en    any  Copy. {corner.turn} is {word.said} now.
+pt-BR any  Copiado. A {corner.turn} agora é {word.said}.
+pt-PT any  Entendido. A {corner.turn} agora é {word.said}.
+es    any  Recibido. La {corner.turn} ahora es {word.said}.
+? word.said
+en    any  Copy. That corner is {word.said} now.
+pt-BR any  Copiado. Essa curva agora é {word.said}.
+pt-PT any  Entendido. Essa curva agora é {word.said}.
+es    any  Recibido. Esa curva ahora es {word.said}.
+? corner.turn
+en    any  Copy. That's {corner.turn}.
+pt-BR any  Copiado. É a {corner.turn}.
+pt-PT any  Entendido. É a {corner.turn}.
+es    any  Recibido. Es la {corner.turn}.
+
+[corner.which] 1
+? corner.known=no
+en    any  I don't know this track yet. Tell me again after a few laps.
+pt-BR any  Ainda não conheço essa pista. Me fala de novo depois de algumas voltas.
+pt-PT any  Ainda não conheço esta pista. Diz-me outra vez depois de algumas voltas.
+es    any  Todavía no conozco esta pista. Dímelo otra vez después de unas vueltas.
+?
+en    any  Which corner? Say it right after that corner, or with its number.
+pt-BR any  Qual curva? Fala logo depois dela, ou com o número.
+pt-PT any  Que curva? Diz logo depois dela, ou com o número.
+es    any  ¿Qué curva? Dilo justo después de ella, o con su número.
 
 # ---- The forecast he has read aloud: what was noted, so that he can say no
 

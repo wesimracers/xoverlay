@@ -13,12 +13,10 @@ public enum OrderWhen : byte
     /// <summary>Fuel, or virtual energy when that ends first, for fewer laps than this.</summary>
     FuelUnder,
     RainStarts, RivalPits, LastLap,
-    /// <summary>Some seconds before this corner, by its official number.</summary>
+    /// <summary>Some seconds before this corner, by its official number, or below 1 by its place on the lap: a corner can have a name and no number.</summary>
     AtTurn,
     /// <summary>At the start of a straight of six seconds or more with nobody within 1.5 seconds.</summary>
     CanDrink,
-    /// <summary>No more than so many laps or minutes are left.</summary>
-    LapsLeft, MinutesLeft,
 }
 
 /// <summary>Which car the driver spoke of. Unsaid: ask back, or take the one the engineer spoke of last.</summary>
@@ -125,8 +123,6 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         OrderWhen.GapUnder or OrderWhen.GapOver => order.Value > 0 && order.Side != Side.Unsaid && Race.Session.IsRace,
         OrderWhen.RainStarts => !float.IsNaN(Frame.Weather.Rain) && !Race.Weather.Raining,
         OrderWhen.RivalPits => Race.Session.IsRace,
-        OrderWhen.LapsLeft => order.Value > 0 && Race.Session.IsRace,
-        OrderWhen.MinutesLeft => order.Value > 0 && !double.IsNaN(Race.Session.TimeLeft),
         OrderWhen.LastLap => Race.Session.IsRace && !Race.Finish.LastLap,
         // Before the corners of a new track are known nobody can say that there is no such turn.
         OrderWhen.AtTurn => order.Value > 0 && (!Race.Track.Ready || !float.IsNaN(BrakingFor(order))),
@@ -240,8 +236,6 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
             case OrderWhen.GapUnder: return Crosses(ref watch, GapTo(order.Side, ref watch), order.Value, below: true);
             case OrderWhen.GapOver: return Crosses(ref watch, GapTo(order.Side, ref watch), order.Value, below: false);
             case OrderWhen.FuelUnder: return Crosses(ref watch, float.MinNumber(Race.Fuel.LapsLeft, Race.Energy.LapsLeft), order.Value, below: true);
-            case OrderWhen.LapsLeft: return Crosses(ref watch, Race.Finish.LapsToGo, order.Value, below: true);
-            case OrderWhen.MinutesLeft: return Crosses(ref watch, (float)(Race.Session.TimeLeft / 60), order.Value, below: true);
             case OrderWhen.RainStarts: return _rains;
             case OrderWhen.LastLap: return _lastLap;
             case OrderWhen.RivalPits:
@@ -305,6 +299,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     private float BrakingFor(Order order)
     {
         if (order.When != OrderWhen.AtTurn) return float.NaN;
+        if (order.Value < 1) return Race.Track.CornerBefore(order.Value)?.BrakingStart ?? float.NaN;
         foreach (var corner in Race.Track.Corners)
             if (Race.Track.PlaceAt(corner.Apex).Turn == (int)order.Value) return corner.BrakingStart;
         return float.NaN;
