@@ -63,6 +63,9 @@ internal sealed class OverlayHost : IDisposable
         foreach (var overlay in overlays) _items.Add(new Item(overlay));
     }
 
+    /// <summary>The monitors of this PC. A test puts others there, because a machine without people has only one.</summary>
+    internal Func<List<Screen>> Monitors { get; init; } = Screens.All;
+
     /// <summary>Raised on the race thread after the driver moved an overlay or made it larger: id, its new place, the screen it is on, and its size.</summary>
     public event Action<string, Box, Screen, OverlaySize>? Moved;
 
@@ -138,6 +141,8 @@ internal sealed class OverlayHost : IDisposable
     /// <param name="what">See <see cref="CommandKind.EditLayout"/>.</param>
     public void Edit(bool on, string what)
     {
+        // A button at the wheel can end it while he still holds one of them: he keeps what he sees.
+        foreach (var item in _items) item.Window?.LetGo();
         (_editing, _arranged, Context.Example, _shown.Example, _pull) = (on, on ? what : "", on, on, null);
         Apply(_settings);
         if (on && _sampleOf != Arranged)
@@ -163,8 +168,9 @@ internal sealed class OverlayHost : IDisposable
 
     public void Apply(AppSettings settings)
     {
+        var areNew = !ReferenceEquals(settings, _settings);
         _settings = settings;
-        _screens = Screens.All();
+        _screens = Monitors();
         // While he makes something larger every step has letters of its own. All pictures are painted anew without them.
         var isFull = _fonts.Count > ManyFonts;
         if (isFull) _fonts.Clear();
@@ -173,7 +179,7 @@ internal sealed class OverlayHost : IDisposable
             if (isFull) item.Backdrop.Dispose();
             item.Fresh |= isFull;
             // What he had in his hand has arrived here.
-            if (item.Window is not { Held: true }) item.InHand = null;
+            if (areNew && item.Window is not { Held: true }) item.InHand = null;
         }
         LayOut();
     }
@@ -208,6 +214,8 @@ internal sealed class OverlayHost : IDisposable
             item.Errors = 0;
             item.Rebuild(settings.Look);
         }
+        // More rows, or another game: what he pulls finds room for them in what he gives it.
+        if (_pull is not null) _pull.IsNews = true;
     }
 
     /// <summary>The style for its settings. Returns how large the window is with it: Windows gives nobody one of any size, and a file with settings can be written by hand.</summary>
@@ -518,7 +526,11 @@ internal sealed class OverlayHost : IDisposable
         {
             LastPaint = 0;
             if (Window is null) return;
-            if (KindFor(look) != _kind) Dispose();
+            if (KindFor(look) != _kind)
+            {
+                Window.LetGo();
+                Dispose();
+            }
             else Fresh |= Window.Move(Place);
         }
 
@@ -548,7 +560,9 @@ internal sealed class OverlayHost : IDisposable
         public void ShowSign(in MoveSign sign, FontSet fonts)
         {
             var isNew = _signWindow is null;
-            _signWindow ??= new OverlayWindow($"wesimracers {Overlay.Spec.Title} (name)", sign.Window, SeeThrough, clickThrough: true, passive: false);
+            // Where nothing is painted the mouse goes through this kind of window, to the overlay or to the game.
+            _signWindow ??= new OverlayWindow($"wesimracers {Overlay.Spec.Title} (name)", sign.Window, Glass.Layered, clickThrough: false, passive: false) { Frames = Window };
+            Window!.Name = sign.Name;
             if (_signWindow.Move(sign.Window) || isNew || !sign.LooksLike(_sign))
             {
                 var list = new DisplayList();

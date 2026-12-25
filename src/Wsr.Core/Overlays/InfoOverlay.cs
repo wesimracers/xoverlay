@@ -36,7 +36,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     private static bool HasThreeDigits(RaceInfo info) =>
         info.Sessions.Any(session => session.LapLimit > 0 ? session.LapLimit > 98 : session.TimeLimit * 65 > 98 * info.Track.LengthMetres && session.TimeLimit < Endless);
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.HeightOf(1, style.Switch("headers") ? 1 : 0));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

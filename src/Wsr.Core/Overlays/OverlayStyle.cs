@@ -110,6 +110,12 @@ public sealed class OverlayStyle
     /// <summary>The same for their height.</summary>
     public int Raised(int height) => Stretched(height, High);
 
+    /// <summary>
+    /// So many rows and headings with the air that the driver has given them, to the pixel. All rows are equally high, and what is left after them stays empty: a window that ended with its last row would
+    /// stop a little before the place to which he has pulled it, and with every further pull it would lose some more.
+    /// </summary>
+    public int HeightOf(int rows, int headings) => Raised((rows * ValueHeight) + (headings * LabelHeight));
+
     /// <summary>The middle of a high row, as high as the row would be by itself.</summary>
     public static Box Middle(Box row, int height) => row.Height <= height ? row : row with { Y = row.Y + ((row.Height - height) / 2), Height = height };
 

@@ -76,7 +76,7 @@ internal unsafe struct LayeredUpdate
 internal static unsafe partial class User32
 {
     public const uint WS_POPUP = 0x80000000, WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
-    public const uint WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_SETCURSOR = 0x20, WM_DISPLAYCHANGE = 0x7E;
+    public const uint WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_CAPTURECHANGED = 0x215, WM_SETCURSOR = 0x20, WM_DISPLAYCHANGE = 0x7E;
     public const uint WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_PAINT = 0xF, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12;
     public const int SW_HIDE = 0, SW_SHOWNORMAL = 1, SW_SHOWMAXIMIZED = 3, SW_SHOWNOACTIVATE = 4, SW_SHOW = 5, SW_RESTORE = 9;
     /// <summary>A kind of window that is told of the second click of a double click.</summary>
@@ -179,6 +179,9 @@ internal static unsafe partial class User32
 
     [LibraryImport("user32")]
     public static partial nint SetCapture(nint window);
+
+    [LibraryImport("user32")]
+    public static partial nint GetCapture();
 
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]

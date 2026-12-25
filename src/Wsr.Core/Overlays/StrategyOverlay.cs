@@ -106,7 +106,8 @@ public sealed class StrategyOverlay : Overlay
     public override bool HasData(OverlayContext context) => context.Race is { Session.IsRace: true, Finish.Finished: false, IsFilm: false };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened((Laps * style.DigitsToPixels(2.7f)) + (4 * style.Unit)), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
+        (style.Widened((Laps * style.DigitsToPixels(2.7f)) + (4 * style.Unit)),
+            style.Switch("strip") ? style.HeightOf(3 + (int)style.Number("choices"), Lanes + 1) + ((Lanes + 1) * (style.Unit / 2)) + (6 * style.Unit) : style.HeightOf(3 + (int)style.Number("choices"), 0) + (3 * style.Unit));
 
     private static int HeadHeight(OverlayStyle style) => (3 * style.RowHeight) + (2 * style.Unit);
 
