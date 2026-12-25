@@ -15,15 +15,29 @@ public sealed partial class Ui
     /// <summary>For the search: beginnings of words that people know from other programs.</summary>
     private static readonly (string Theirs, string Ours)[] OtherNames =
     [
-        ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
+        ("transparen", "seethrough"), ("translucen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("scale", "size"), ("zoom", "size"), ("enlarge", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
         ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("budget", "limit"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
         ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
         ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
         ("position", "place"), ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
         ("miles", "mph"), ("imperial", "mph"), ("metric", "km/h"), ("kilomet", "km/h"), ("background", "seethrough"), ("theme", "colour"), ("radar", "side bars"), ("proximity", "side bars"), ("wear", "worn"),
         ("safety", "licence"), ("boot", "start with windows"), ("tray", "windows clock"), ("quit", "close wesimracers"), ("exit", "close wesimracers"), ("login", "sign in"), ("account", "sign in"), ("mute", "quiet"),
-        ("qr", "phone"), ("reminder", "race week"),
+        ("qr", "phone"), ("reminder", "race week"), ("loud", "volume"), ("portugu", "portugu\u00EAs"), ("spanish", "espa\u00F1ol"), ("brand", "maker"), ("manufact", "maker"), ("logo", "maker"), ("average", "avg"),
+        ("verbos", "talkative"), ("chatti", "talkative"), ("speak", "talk"), ("speech", "talk"), ("strict", "tough"), ("nationalit", "country"), ("tacho", "rpm"), ("personalit", "character"), ("tone", "character"), ("pulse", "heart rate"), ("pedal", "throttle"), ("consum", "used"), ("remain", "to the finish"),
+        ("rotat", "way up"), ("orient", "way up"), ("notif", "popup"),
     ];
+
+    /// <summary>A word as this program writes it, and what else it calls the same thing.</summary>
+    /// <param name="isWhole">False while somebody still types it.</param>
+    internal static IEnumerable<string> Meanings(string word, bool isWhole)
+    {
+        yield return word;
+        foreach (var (theirs, ours) in Spellings) if (word.Contains(theirs, StringComparison.OrdinalIgnoreCase)) yield return word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase);
+        // One of many: "columns".
+        if (word.Length > 3 && word.EndsWith('s') && !word.EndsWith("ss", StringComparison.Ordinal)) yield return word[..^1];
+        foreach (var (theirs, ours) in OtherNames)
+            if (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (!isWhole && word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) yield return ours;
+    }
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>
     /// <param name="also">Seen elsewhere, for example the choices of a list.</param>
@@ -32,18 +46,8 @@ public sealed partial class Ui
         if (Filter.Length == 0) return true;
         var text = $"{title} {help} {_cardTitle} {also}".Replace("-", "", StringComparison.Ordinal);
         foreach (var word in Filter.Replace("-", "", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var found = Says(word);
-            foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
-            // One of many: "columns".
-            if (word.Length > 3 && word.EndsWith('s')) found |= Says(word[..^1]);
-            // Already while it is being typed.
-            foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
-            if (!found) return false;
-        }
+            if (!Meanings(word, isWhole: false).Any(meaning => text.Contains(meaning, StringComparison.OrdinalIgnoreCase))) return false;
         return true;
-
-        bool Says(string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
     }
 
     private string Titles<T>(IReadOnlyList<(T Value, string Title)> choices) => Filter.Length == 0 ? "" : string.Join(' ', choices.Select(choice => choice.Title));
@@ -67,10 +71,9 @@ public sealed partial class Ui
         return true;
     }
 
-    /// <param name="also">See <see cref="Matches"/>.</param>
-    public bool Toggle(string title, ref bool value, string help = "", string also = "")
+    public bool Toggle(string title, ref bool value, string help = "")
     {
-        if (!Row(title, help, 44, out var place, also)) return false;
+        if (!Row(title, help, 44, out var place)) return false;
         var row = new Box(place.Right - Width, place.Y, Width, place.Height);
         var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = Interact(Id(title), row);
@@ -166,7 +169,7 @@ public sealed partial class Ui
         for (var i = 0; i < choices.Count; i++)
             if (EqualityComparer<T>.Default.Equals(choices[i].Value, value)) current = i;
         var touch = Interact(id, box, ownKeys: true);
-        Describe(id, UiRole.Choice, name, box, current >= 0 ? choices[current].Title : "", on: _popup == id);
+        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.Choice, name, box) { Value = current >= 0 ? choices[current].Title : "", On = _popup == id, Focusable = true, Choices = [.. choices.Select(static choice => choice.Title)] });
         DrawInput(box, touch);
         if (touch.Hover) Cursor = UiCursor.Hand;
         List.Text(new Box(box.X + Px(10), box.Y, box.Width - Px(36), box.Height), current >= 0 ? choices[current].Title : empty, Body, current >= 0 ? UiTheme.Strong : UiTheme.Soft);
@@ -174,7 +177,12 @@ public sealed partial class Ui
         List.Shape(new Box(box.Right - arrow - Px(8), box.Y + ((box.Height - arrow) / 2), arrow, arrow), Shapes.ChevronDown, UiTheme.Soft);
         var picked = _picked.Id == id ? _picked.Index : -1;
         if (picked >= 0) _picked = default;
-        if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
+        if (Asked(id, UiActionKind.Set))
+        {
+            for (var i = 0; i < choices.Count; i++)
+                if (choices[i].Title == _asked.Text) picked = i;
+        }
+        else if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
             picked = Math.Clamp(current + (_event.Key == UiKey.Down ? 1 : -1), 0, choices.Count - 1);
         else if (touch.Clicked)
         {

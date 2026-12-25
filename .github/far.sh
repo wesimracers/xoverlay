@@ -1,4 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~DebugServiceTests" --logger "console;verbosity=normal" 2>&1 | grep -v "^\s*at System\|^\s*at Xunit\|^\[xUnit" | cut -c1-1200 | tail -60
+export WSR_WORKSHOP=$GITHUB_SHA; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=detailed" -p:RunAnalyzers=false --filter "FullyQualifiedName~WorkshopToolsTests" 2>&1 | grep -vE "^\s+at |warning" | tail -60

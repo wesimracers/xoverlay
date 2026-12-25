@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
-using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -45,7 +44,7 @@ internal sealed class TalkStage
         (Quick, Deep, Ears) = (new StageBrain(this, "quick"), new StageBrain(this, "deep"), new StageEars(this));
         if (settings is not null) Settings = settings;
         prepare?.Invoke(this);
-        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump) { Book = Book };
+        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump);
         Radio.Changed += () => Cards.Add(Radio.Card);
         Radio.Tapped += () => Taps++;
         Radio.Direct = (heard, race) =>
@@ -74,13 +73,13 @@ internal sealed class TalkStage
     /// <summary>What may leave this PC.</summary>
     public (bool Names, bool BoughtSetups, bool BoughtLaps) Allowed { get; set; } = (true, false, false);
     public ClipStore? Store { get; set; }
-    /// <summary>What the switch "Debug" keeps. To be set before the radio is there.</summary>
-    public DebugBook Book { get; set; } = DebugBook.None;
     /// <summary>False: the driver's own limit is reached.</summary>
     public bool MaySpend { get; set; } = true;
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public List<OwnWord> OwnWords { get; } = [];
+    /// <summary>For the program itself. Null = nobody can change it.</summary>
+    public IAppHands? Hands { get; set; }
     public Func<ToolCall, FactSheet> LookUp { get; set; } = _ => new FactSheet(new Units(true, true), true).Block("car_63").Word("car", "63").Add("gap", 9.4f, FactKind.Seconds, 1);
 
     /// <summary>What the director does with words that need no brain.</summary>
@@ -106,11 +105,12 @@ internal sealed class TalkStage
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasQuick ? Quick : null, "quick-model", HasQuick ? "" : "No key yet."), new(HasDeep ? Deep : null, "deep-model", ""),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
+            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,
-                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords }, Store = Store, MaySpend = () => MaySpend,
+                Knows = Hands is { } hands ? knows.With(hands) : knows, Store = Store, MaySpend = () => MaySpend,
             };
         }
     }

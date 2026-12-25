@@ -85,7 +85,7 @@ public sealed partial class SentenceCheck
     private readonly List<FoundNumber> _asked = [];
     private readonly double _lapSeconds;
     private readonly SpeakingTime _time;
-    private readonly bool _isOurs;
+    private readonly bool _isOurs, _hasChange;
     private Subject _before;
     /// <summary>The first sentence still answers the question, the next ones may start something new.</summary>
     private bool _answers = true;
@@ -101,6 +101,7 @@ public sealed partial class SentenceCheck
         _lexicon = Lexicon.For(language);
         _otherCar = _lexicon.Patterns("him");
         _facts = new FactIndex(sheet, _lexicon);
+        _hasChange = _facts.HasChange;
         _lapSeconds = sheet.Facts.FirstOrDefault(fact => fact.Kind == FactKind.LapTime && fact.Path.StartsWith("me.", StringComparison.Ordinal)).Value;
         foreach (var clause in new Sentence(question, _lexicon, _facts).Clauses)
         {
