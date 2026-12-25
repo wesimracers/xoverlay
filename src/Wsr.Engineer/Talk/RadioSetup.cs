@@ -72,7 +72,7 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
     /// lap is in no recording: it belongs to the laps of today.
     /// </summary>
     public static readonly Knowledge Everything = new(static (race, rules) => RacePicture.Whole(race.OnScreen, rules), Lookups.All,
-        static (call, race, rules, stop) => Lookups.AnswerAsync(call, call.Name == Lookups.CompareTarget ? race : race.OnScreen, rules, stop));
+        static (call, race, rules, stop) => Lookups.AnswerAsync(call, call.Name == Lookups.CompareTarget ? race : race.OnScreen, rules, stop)) { Background = static (race, rules) => RacePicture.Seldom(race.OnScreen, rules) };
 
     /// <summary>What seldom changes: it goes to the AI before the conversation, and the services keep it. On the race thread. Null = nothing.</summary>
     public Func<RaceState, PictureRules, FactSheet?> Background { get; init; } = static (_, _) => null;

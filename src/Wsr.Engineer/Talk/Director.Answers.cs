@@ -133,9 +133,9 @@ public sealed partial class Director
         if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
-        // With an AI there is somebody who understands more of it than a list of words can.
-        var isClear = CanThink || heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
-        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
+        var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
+        // With an AI there is somebody who understands more of it than a list of words can. Only what a word of his own means is asked for here: then it is known for good.
+        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (desk.Expects(race) || !(isClear || (CanThink && words.Puzzle.Length == 0))) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;

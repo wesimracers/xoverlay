@@ -481,6 +481,7 @@ ordinal-ending = º | ª | o | a
 ordinals-spoken = primeiro=1 | segundo=2 | terceiro=3 | quarto=4 | quinto=5 | sexto=6 | sétimo=7 | oitavo=8 | nono=9 | décimo=10
 to = a
 plus = mais
+masculine-noun =
 feminine-noun = volta | voltas | posicao | posicoes | parada | paradas | paragem | paragens | hora | horas | vez | vezes | curva | curvas | milhas | milha | mudancas | marchas | libras | classes | equipes | rodadas
 acronym = abs | tc | drs | gt | gte | gtp | gtd | lmp | lmh | lmdh | lmgt | fcy | vsc | wec | imsa | bmw | amg | p | dnf
 # A value that starts like this takes the verb in singular.
