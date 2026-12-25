@@ -308,7 +308,7 @@ public sealed class AfterRacePage : Page
         ui.Space(4);
         ui.Paragraph($"Watched for {Format.Count((int)MathF.Round(smooth.Minutes), "minute")} on the track. What went on at the same time is not always the reason, and very short hitches stay unseen.", UiTheme.Soft, ui.Small);
         if (smooth.Hitches.Count == 0 || !ui.More("Every one of them")) return;
-        foreach (var hitch in smooth.Hitches) OnLap(ui, hitch.Lap, $"{char.ToUpperInvariant(hitch.Detail[0])}{hitch.Detail[1..]}.", UiTheme.Text);
+        foreach (var hitch in smooth.Hitches) OnLap(ui, hitch.Lap, $"{Format.Capital(hitch.Detail)}.", UiTheme.Text);
     }
 
     // ---- words ----

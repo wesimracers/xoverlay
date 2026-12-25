@@ -108,7 +108,7 @@ public sealed class BeforeRacePage : Page
     private static (int Icon, Rgba Color, string Title, string Text) Headline(Preparation now)
     {
         var open = now.Needs.Where(need => need.IsOpen).ToList();
-        var plan = now.Plans is [var best, ..] ? $"Plan {best.Letter}: {Small(StopsIn(best.Plan))}." : "";
+        var plan = now.Plans is [var best, ..] ? $"Plan {best.Letter}: {Format.Small(StopsIn(best.Plan))}." : "";
         return now.Stage switch
         {
             RaceStage.NoCar => (Shapes.Flag, UiTheme.Accent, "This PC is ready.", "Get into the car, and you see here what the app still has to learn about it on this track."),
@@ -122,12 +122,9 @@ public sealed class BeforeRacePage : Page
         static string WhatToDo(List<Need> open, float lapSeconds)
         {
             var minutes = $"about {MathF.Ceiling(Readiness.MinutesFor(open, lapSeconds)):F0} minutes.";
-            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Small(HowTo(open[0]))} In all {minutes}";
+            return open.Count == 1 ? $"{HowTo(open[0])} That takes {minutes}" : $"First: {Format.Small(HowTo(open[0]))} In all {minutes}";
         }
     }
-
-    /// <summary>For the middle of a sentence.</summary>
-    private static string Small(string sentence) => char.ToLowerInvariant(sentence[0]) + sentence[1..];
 
     // ---- what is missing ----
 
@@ -202,7 +199,7 @@ public sealed class BeforeRacePage : Page
         {
             var times = $"{spot.Count} times in {spot.Sessions} sessions{(spot.Points > 0 ? $", {Format.Count(spot.Points, "incident point")}" : "")}";
             var together = InWords(spot.Condition) is { Length: > 0 } condition ? $"{(spot.Strong ? "Much more often" : "Perhaps more often")} {condition}." : "";
-            var title = char.ToUpperInvariant(where[0]) + where[1..];
+            var title = Format.Capital(where);
             var row = ui.Take(ui.Px(together.Length > 0 ? 48 : 34));
             var text = row with { Y = row.Y + ui.Px(together.Length > 0 ? 5 : 0), Height = ui.Px(together.Length > 0 ? 20 : 34) };
             var right = (int)ui.Body.Measure(times) + 2;

@@ -83,7 +83,7 @@ public sealed partial class SetupPage
         parts.Add(entry.LapsHere > 0 ? $"{Format.Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Format.Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
         if (entry.Shop.Length > 0) parts.Add($"from {entry.Shop}");
         if (entry.Restricted) parts.Add("the engineer does not see it");
-        return Sentence(string.Join(", ", parts));
+        return Format.Capital(string.Join(", ", parts));
     }
 
     /// <summary>Two positions and no middle. The first time it is switched on the shops' rules come first.</summary>
@@ -192,7 +192,7 @@ public sealed partial class SetupPage
         var known = view.Clicks.Where(click => !float.IsNaN(click.Gain)).Reverse().Take(6).ToList();
         if (known.Count == 0) return;
         using var card = ui.Card("Did that click help?", "Up to eight clean laps before it and after it.");
-        foreach (var click in known) ui.Value($"{Sentence(ControlName(click.Control))} {click.From:0.##} \u2192 {click.To:0.##}", $"{WordsOf(click.Verdict)}, {Seconds(click.Gain)} {(click.Gain >= 0 ? "faster" : "slower")}", help: $"Lap {click.Lap}");
+        foreach (var click in known) ui.Value($"{Format.Capital(ControlName(click.Control))} {click.From:0.##} \u2192 {click.To:0.##}", $"{WordsOf(click.Verdict)}, {Seconds(click.Gain)} {(click.Gain >= 0 ? "faster" : "slower")}", help: $"Lap {click.Lap}");
         if (view.ClicksDoNotHelp) ui.Paragraph("The last four brought nothing. Go back to the settings of your best laps.", UiTheme.Soft);
     }
 
