@@ -78,6 +78,9 @@ public abstract class Page
     /// <summary>Picture in the menu, -1 = not in the menu.</summary>
     public abstract int Icon { get; }
 
+    /// <summary>A little room above it in the menu: something else begins here.</summary>
+    public virtual bool StartsGroup => false;
+
     public abstract void Draw(Ui ui, IAppModel app);
 
     /// <summary>True while this page takes the whole window and nothing else can be opened: the first start.</summary>
