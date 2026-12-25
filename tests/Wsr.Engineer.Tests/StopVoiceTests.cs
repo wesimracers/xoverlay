@@ -26,13 +26,13 @@ public sealed class StopVoiceTests
     [InlineData("en", "Five gallons", "Yes", "Five gallons. Yes?", All, 19)]
     [InlineData("en", "Five more litres", "Yes", "Thirty-five litres. Yes?", All, 35)]
     [InlineData("en", "Ten litres less", "Yes", "Twenty litres. Yes?", All, 20)]
-    [InlineData("pt-BR", "Vinte litros, sem pneus.", "Sim", "Vinte litros, sem trocar pneus. Sim?", Fuel | Screen | Repair, 20)]
-    [InlineData("pt-BR", "Só os pneus da esquerda", "Isso", "Só os pneus da esquerda. Sim?", Lefts | Fuel | Screen | Repair, 30)]
-    [InlineData("pt-BR", "Cancela a parada", "Confirma", "Tudo desligado, sem combustível, sem trocar pneus, sem limpar o para-brisa, sem reparo rápido. Sim?", 0, 30)]
-    [InlineData("pt-PT", "Mete quarenta litros e não troca os pneus", "Sim", "Quarenta litros, sem trocar pneus. Sim?", Fuel | Screen | Repair, 40)]
-    [InlineData("es-ES", "Veinte litros, sin neumáticos.", "Sí", "Veinte litros, sin cambiar neumáticos. ¿Sí?", Fuel | Screen | Repair, 20)]
-    [InlineData("es-ES", "Solo las ruedas delanteras", "Vale", "Solo los neumáticos delanteros. ¿Sí?", Fronts | Fuel | Screen | Repair, 30)]
-    [InlineData("es-419", "Carga veinte litros, sin llantas", "Dale", "Veinte litros, sin cambiar llantas. ¿Sí?", Fuel | Screen | Repair, 20)]
+    [InlineData("pt-BR", "Vinte litros, sem pneus.", "Sim", "Vinte litros, sem trocar pneus. Confirma?", Fuel | Screen | Repair, 20)]
+    [InlineData("pt-BR", "Só os pneus da esquerda", "Isso", "Só os pneus da esquerda. Confirma?", Lefts | Fuel | Screen | Repair, 30)]
+    [InlineData("pt-BR", "Cancela a parada", "Confirma", "Tudo desligado, sem combustível, sem trocar pneus, sem limpar o para-brisa, sem reparo rápido. Confirma?", 0, 30)]
+    [InlineData("pt-PT", "Mete quarenta litros e não troca os pneus", "Sim", "Quarenta litros, sem trocar pneus. Confirmas?", Fuel | Screen | Repair, 40)]
+    [InlineData("es-ES", "Veinte litros, sin neumáticos.", "Sí", "Veinte litros, sin cambiar neumáticos. ¿Confirmas?", Fuel | Screen | Repair, 20)]
+    [InlineData("es-ES", "Solo las ruedas delanteras", "Vale", "Solo los neumáticos delanteros. ¿Confirmas?", Fronts | Fuel | Screen | Repair, 30)]
+    [InlineData("es-419", "Carga veinte litros, sin llantas", "Dale", "Veinte litros, sin cambiar llantas. ¿Confirmas?", Fuel | Screen | Repair, 20)]
     public void What_he_orders_is_what_the_game_gets_and_nothing_else(string language, string said, string yes, string readBack, uint services, float litres)
     {
         using var stage = new StopStage(settings => settings.Engineer.Language = language);
@@ -61,7 +61,7 @@ public sealed class StopVoiceTests
         Assert.Equal((PitDeskState.Nothing, "pit.expired"), (stage.Desk.State, stage.Said.Last()));
         Assert.False(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
         // A late yes brings the question back, and only the yes to that counts.
-        Assert.Equal("Twenty litres, no tyres. Shall I set it?", stage.Ask("Yes"));
+        Assert.Equal("Twenty litres, no tyres. Shall I do it?", stage.Ask("Yes"));
         stage.Live(3);
         Assert.Empty(stage.Game.Received);
         stage.Ask("Yes");
@@ -85,7 +85,7 @@ public sealed class StopVoiceTests
         using var stage = new StopStage();
         stage.Ask("Twenty litres, no tyres.");
         stage.Ask("How much fuel do I have?");
-        Assert.Equal("Twenty litres, no tyres. Shall I set it?", stage.Ask("Yes"));
+        Assert.Equal("Twenty litres, no tyres. Shall I do it?", stage.Ask("Yes"));
         Assert.Empty(stage.Game.Received);
         stage.Ask("Yes");
         Assert.Equal((Fuel | Screen | Repair, 20f), (stage.Game.PitServices, stage.Game.PitFuel));
@@ -98,7 +98,7 @@ public sealed class StopVoiceTests
         stage.Tell("Twenty litres, no tyres.");
         Assert.True(stage.Until(() => stage.Line.State == LineState.Speaking));
         stage.Live(0.7);
-        Assert.Equal("Twenty litres, no tyres. Shall I set it?", stage.Ask("Yes"));
+        Assert.Equal("Twenty litres, no tyres. Shall I do it?", stage.Ask("Yes"));
         Assert.Empty(stage.Game.Received);
         // The row was over, only "Yes?" was still to come.
         stage.Ask("Forty litres.");
@@ -114,9 +114,14 @@ public sealed class StopVoiceTests
     {
         using var stage = new StopStage();
         Assert.Equal("Twenty litres, no tyres. Yes?", stage.Ask("Twenty litres, no tyres.", isSure: false));
-        Assert.Equal("Twenty litres, no tyres. Shall I set it?", stage.Ask("Yes", isSure: false));
+        Assert.Equal("I didn't get that. Twenty litres, no tyres: yes or no?", stage.Ask("Yes", isSure: false));
         Assert.Empty(stage.Game.Received);
-        stage.Ask("Yes");
+        // Said twice it is a yes, however softly he speaks.
+        stage.Ask("Yes", isSure: false);
+        Assert.Equal(20, stage.Game.PitFuel);
+        // For another order it has to be said twice again.
+        stage.Ask("Forty litres.");
+        Assert.EndsWith("yes or no?", stage.Ask("Yes", isSure: false), StringComparison.Ordinal);
         Assert.Equal(20, stage.Game.PitFuel);
     }
 
@@ -126,7 +131,7 @@ public sealed class StopVoiceTests
     {
         using var stage = new StopStage();
         stage.Ask("Twenty litres, no tyres.");
-        Assert.Equal("Twenty litres, no tyres. Shall I set it?", stage.Ask("Yeast"));
+        Assert.Equal("I didn't get that. Twenty litres, no tyres: yes or no?", stage.Ask("Yeast"));
         Assert.False(stage.Tell("Yeast"));
         stage.Live(20);
         Assert.Empty(stage.Game.Received);
@@ -264,7 +269,7 @@ public sealed class StopVoiceTests
 
     [Theory]
     [InlineData("Five gallons", "Five gallons. Yes?", 19)]
-    [InlineData("Ten", "Ten gallons. Shall I set it?", 38)]
+    [InlineData("Ten", "Ten gallons. Shall I do it?", 38)]
     [InlineData("Twenty litres", "Twenty litres. Yes?", 20)]
     [InlineData("Fuel to the end", "Fuel to the end, seven point eight gallons. Yes?", 30)]
     public void Who_reads_gallons_hears_gallons_unless_he_says_litres(string said, string answer, float litres)
