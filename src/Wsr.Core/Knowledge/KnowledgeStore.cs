@@ -60,6 +60,9 @@ public sealed class KnowledgeStore : IKnowledge
         set => _learning = value;
     }
 
+    /// <summary>Another Windows user may write into this folder too. Only then it is looked at again: a disk can be slow, and mostly the race thread asks.</summary>
+    public bool IsShared { get; set; }
+
     /// <summary>Files that could not be read or come from a newer version. They can only be erased.</summary>
     public int LeftAlone => _entries.Count(entry => entry.Value.State == State.LeftAlone);
 
@@ -77,7 +80,7 @@ public sealed class KnowledgeStore : IKnowledge
     public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
     {
         var path = PathOf(key);
-        LookAgain(path);
+        if (IsShared) LookAgain(path);
         var entry = Find(path);
         if (entry.Fresh is not null) return entry.Fresh as T;
         if (entry.Json is null)
@@ -133,7 +136,7 @@ public sealed class KnowledgeStore : IKnowledge
 
     private Entry Find(string path) => _entries.TryGetValue(path, out var known) ? known : _read ? Nothing : _entries.GetOrAdd(path, FromDisk);
 
-    /// <summary>Another Windows user of the folder may have driven here since, with his own copy of the app: what he has learned must not be overwritten with less.</summary>
+    /// <summary>The other one may have driven here since, with his own copy of the app: what he has learned must not be overwritten with less.</summary>
     private void LookAgain(string path)
     {
         if (!_entries.TryGetValue(path, out var known))

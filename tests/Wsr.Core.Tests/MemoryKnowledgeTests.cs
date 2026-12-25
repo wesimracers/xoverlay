@@ -37,6 +37,7 @@ public sealed class MemoryKnowledgeTests : IDisposable
         Open().Save(Pace, new Learned([1], []), LearnedJson.Default.Learned);
         _worker.Finish();
         var (anna, ben, wet) = (Open(), Open(), Pace with { Topic = "wet" });
+        anna.IsShared = ben.IsShared = true;
         _worker.Finish();
         Assert.Null(ben.Load(wet, LearnedJson.Default.Learned));
         Drive(anna, Pace, 2);

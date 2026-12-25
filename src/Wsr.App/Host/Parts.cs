@@ -57,7 +57,7 @@ internal sealed class Parts : IDisposable
         var played = replay is null ? null : new ReplayReader(replay) { RealTime = true };
         var isReal = !demo && played is null;
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
-        var memory = new RaceMemory(memoryFolder, Worker);
+        var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);

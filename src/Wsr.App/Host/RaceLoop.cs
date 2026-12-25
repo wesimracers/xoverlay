@@ -46,8 +46,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
     private double _nextSearch, _nextStatus;
-    /// <summary>When a step with the game has last come to its end, and when it has last brought a new picture of the race.</summary>
-    private double _workedAt, _givenAt;
+    /// <summary>When a step with the game has last come to its end, by the clock of the PC: ours can jump ahead.</summary>
+    private long _workedAt;
+    /// <summary>When a step has last brought a new picture of the race.</summary>
+    private double _givenAt;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
@@ -62,7 +64,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, () =>
         {
             Step();
-            _workedAt = Clock;
+            _workedAt = Stopwatch.GetTimestamp();
         }, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
@@ -116,7 +118,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
 
     /// <summary>The steps with the game end in an error again and again: its last numbers must not stay on the screen as if they were new.</summary>
-    private bool FallsOver => _reader is not null && Clock - _workedAt > 2;
+    private bool FallsOver => _reader is not null && Stopwatch.GetElapsedTime(_workedAt).TotalSeconds > 2;
 
     /// <summary>
     /// The driver waits for what the background thread finds: the first part of the session, or the texts of the game, without which
