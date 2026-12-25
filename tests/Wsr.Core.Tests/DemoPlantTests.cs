@@ -49,6 +49,41 @@ public sealed class DemoPlantTests
         Assert.Equal(normal * 0.12, Play(wet, 1).PerLap(0, wet.Plants[0]).Seconds, 0.03);
     }
 
+    /// <summary>One habit in one corner: the pedals show it where it is planted, it costs what the truth says, and the rest of the lap stays as it was.</summary>
+    [Theory]
+    [InlineData(PlantKind.BrakesEarly, 20)]
+    [InlineData(PlantKind.SlowInside, 0.1f)]
+    [InlineData(PlantKind.Lifts, 150)]
+    public void A_habit_in_one_corner_is_seen_there_and_nowhere_else(PlantKind kind, float strength)
+    {
+        // The corner at 34% of the lap, behind a long straight.
+        const float before = 0.29f, behind = 0.42f;
+        var plant = new Plant(kind, 0, 9999, 0, before, 0.02f, strength);
+        var (normal, faulty) = (Alone(DemoScript.Gt3), Alone(DemoScript.Gt3, plant));
+        var (truth, best) = (Drive(normal), Drive(faulty));
+        var lost = At(faulty, 0, 1 + behind) - At(faulty, 0, 1.25) - (At(normal, 0, 1 + behind) - At(normal, 0, 1.25));
+        Assert.InRange(lost, 0.1, 1.2);
+        Assert.Equal(Play(faulty, 1).PerLap(0, plant).Seconds, At(faulty, 0, 2) - At(faulty, 0, 1) - (At(normal, 0, 2) - At(normal, 0, 1)), 0.05);
+        Assert.Equal(At(normal, 0, 1.95) - At(normal, 0, 1.45), At(faulty, 0, 1.95) - At(faulty, 0, 1.45), 0.01);
+        if (kind == PlantKind.BrakesEarly) Assert.Equal(strength, truth.Brakes - best.Brakes, 5f);
+        if (kind == PlantKind.SlowInside) Assert.Equal(1 - strength, best.Slowest / truth.Slowest, 0.01f);
+        if (kind == PlantKind.Lifts) Assert.True(best.Brakes > truth.Brakes && best.Rolls > 0.8f, $"{best} {truth}");
+
+        // Metres where he brakes for it, m/s at the slowest place, and seconds with both feet up.
+        static (float Brakes, float Slowest, float Rolls) Drive(DemoScript script)
+        {
+            var (brakes, slowest, rolls) = (float.NaN, float.MaxValue, 0f);
+            Play(script, script.Formation + 220, (race, frame) =>
+            {
+                if (race.Distance(0) is < 1.25 or > 1 + behind) return;
+                if (float.IsNaN(brakes) && frame.Player.Brake > 0.1f) brakes = frame.Cars[0].LapFraction * race.Track.Length;
+                slowest = Math.Min(slowest, frame.Player.Speed);
+                if (frame.Player is { Brake: 0, Throttle: 0 }) rolls += 0.02f;
+            }, 0.02);
+            return (brakes, slowest, rolls);
+        }
+    }
+
     [Theory]
     [InlineData(50)]
     [InlineData(150)]

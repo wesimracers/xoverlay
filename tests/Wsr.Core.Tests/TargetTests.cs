@@ -44,11 +44,13 @@ public sealed class TargetTests
     [InlineData("throttle later", 8, TargetCause.ThrottleEarlier)]
     [InlineData("throttle later", 3, TargetCause.ThrottleEarlier)]
     [InlineData("lower gear", 7, TargetCause.OtherGear)]
+    [InlineData("lifts earlier", 0, TargetCause.LiftsLater)]
+    [InlineData("lifts earlier", 6, TargetCause.LiftsLater)]
     public void The_one_corner_where_he_does_something_else_is_named_with_its_reason_and_what_it_costs(string fault, int turn, TargetCause cause)
     {
         var driver = fault switch
         {
-            "brakes earlier" => TargetStage.BrakesEarlierAsHard(Limit, turn), "slower inside" => TargetStage.SlowerInside(Limit, turn), "throttle later" => TargetStage.ThrottleLater(Limit, turn), _ => TargetStage.LowerGear(Limit, turn),
+            "brakes earlier" => TargetStage.BrakesEarlierAsHard(Limit, turn), "slower inside" => TargetStage.SlowerInside(Limit, turn), "throttle later" => TargetStage.ThrottleLater(Limit, turn), "lifts earlier" => TargetStage.LiftsEarlier(Limit, turn), _ => TargetStage.LowerGear(Limit, turn),
         };
         var truth = Compare(Enumerable.Repeat(Driven(TargetStage.Lap(driver)), 3)).Corners[turn];
         var found = Compare(Laps(driver, laps: 20, seed: turn));
@@ -62,6 +64,80 @@ public sealed class TargetTests
         if (cause == TargetCause.CarriesSpeed) Assert.Equal(8 / 3.6f, corner.SlowestFaster, 0.5f);
         if (cause == TargetCause.ThrottleEarlier) Assert.Equal(20, corner.ThrottleEarlier, 3f);
         if (cause == TargetCause.OtherGear) Assert.Equal((2, 3), ((int)corner.Gear, (int)corner.HisGear));
+        if (cause == TargetCause.LiftsLater) Assert.Equal(60, corner.LiftsLater, 4f);
+    }
+
+    // ---- the newest lap ----
+
+    private static TargetLosses Losses(IEnumerable<TargetLap> others, params IEnumerable<TargetDrive> drives) => TargetReview.Losses(others, [.. drives], Known.Value.Corners, Known.Value.Cuts);
+
+    /// <summary>He has driven well once, and now he does one thing differently: two laps are enough to see where, what and how much.</summary>
+    [Theory]
+    [InlineData("brakes earlier", 2, TargetCause.BrakesLater)]
+    [InlineData("slower inside", 6, TargetCause.CarriesSpeed)]
+    [InlineData("throttle later", 8, TargetCause.ThrottleEarlier)]
+    [InlineData("lifts earlier", 0, TargetCause.LiftsLater)]
+    public void After_one_lap_the_corner_that_has_cost_the_time_is_known(string fault, int turn, TargetCause cause)
+    {
+        var driver = fault switch
+        {
+            "brakes earlier" => TargetStage.BrakesEarlierAsHard(Limit, turn), "slower inside" => TargetStage.SlowerInside(Limit, turn), "throttle later" => TargetStage.ThrottleLater(Limit, turn), _ => TargetStage.LiftsEarlier(Limit, turn),
+        };
+        var lap = TargetStage.Lap(driver);
+        var found = Losses([], Driven(Coach), Driven(lap));
+        var worst = found.Corners.MaxBy(loss => loss.Now)!;
+        Assert.Equal((turn + 1, cause), (worst.Corner.Corner.Number, worst.Corner.Cause));
+        Assert.True(Math.Abs(lap.Time - Coach.Time - worst.Now) < 0.03f, string.Join(", ", found.Corners.Select(loss => $"{loss.Corner.Corner.Number}: {loss.Now:0.000} from {loss.Corner.From * Coach.Length:0}")));
+        Assert.All(found.Corners, loss => Assert.Same(Coach, loss.Against));
+        Assert.Equal(lap.Time - Coach.Time, found.Corners.Sum(loss => loss.Now), 0.01f);
+        if (cause == TargetCause.BrakesLater) Assert.Equal(15, worst.Corner.BrakesLater, 2f);
+        if (cause == TargetCause.LiftsLater) Assert.Equal(60, worst.Corner.LiftsLater, 3f);
+    }
+
+    /// <summary>Every corner has its own quickest pass, so there is something to find in the best lap of the evening too.</summary>
+    [Fact]
+    public void His_best_lap_is_compared_with_better_passes_of_other_laps()
+    {
+        var (best, other) = (TargetStage.Lap(TargetStage.SlowerInside(Limit, 6)), TargetStage.Lap(TargetStage.SlowerInside(TargetStage.ThrottleLater(Limit, 1), 3, 4)));
+        var found = Losses([best], Driven(other), Driven(best));
+        var worst = found.Corners.MaxBy(loss => loss.Now)!;
+        Assert.Equal((7, TargetCause.CarriesSpeed), (worst.Corner.Corner.Number, worst.Corner.Cause));
+        Assert.All(found.Corners, loss => Assert.Same(other, loss.Against));
+        Assert.True(found.Corners[1].Now < 0 && found.Corners[3].Now < 0, "there his best lap was quicker");
+    }
+
+    [Fact]
+    public void One_slip_among_good_laps_costs_the_newest_lap_but_is_not_how_he_drives()
+    {
+        var found = Losses([], Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(Limit)), Driven(TargetStage.Lap(TargetStage.BrakesEarlierAsHard(Limit, 2, 30))));
+        var corner = found.Corners[2];
+        Assert.True(corner.Now > 0.15f && corner.Corner.Lost < 0.02f, $"{corner.Now} {corner.Corner.Lost} {corner.Corner.Passes}");
+        // Behind another car nobody shows how he drives, and what it costs beside the road is no way to take a corner.
+        var pass = found.Corners[2].Corner;
+        Assert.DoesNotContain(Losses([], Driven(Coach), Driven(TargetStage.Lap(TargetStage.SlowerInside(Limit, 2)), TraceMarks.Traffic, pass.From, pass.Until)).Corners, loss => loss.Corner.Corner.Number == 3);
+        Assert.True(Losses([], Driven(Coach), Driven(TargetStage.Lap(TargetStage.SlowerInside(Limit, 2)), TraceMarks.OffTrack, pass.From, pass.Until)).Corners[2].Spoiled);
+    }
+
+    [Fact]
+    public void Alone_there_is_nothing_to_compare_with() => Assert.Empty(Losses([Coach], Driven(Coach)).Corners);
+
+    /// <summary>What he does in the rain is compared with what he did in the rain, although his target was driven in the dry.</summary>
+    [Fact]
+    public void On_a_wet_road_only_laps_in_the_wet_count()
+    {
+        var stage = new TargetStage(perSecond: 20);
+        for (var lap = 0; lap < 3; lap++) stage.Drive(Coach);
+        stage.Race.Target.Choose(Coach);
+        stage.Edit = frame => frame.Weather.Wetness = 5;
+        var careful = TargetStage.AtTheLimit(1.5f);
+        stage.Drive(TargetStage.Lap(careful, 1.5f));
+        stage.Drive(TargetStage.Lap(careful, 1.5f));
+        Assert.Empty(stage.Race.Target.Newest.Corners);
+        stage.Drive(TargetStage.Lap(TargetStage.SlowerInside(careful, 6), 1.5f));
+        stage.Drive(Coach);
+        Assert.Equal(7, stage.Race.Target.Newest.Corners.MaxBy(loss => loss.Now)!.Corner.Corner.Number);
+        Assert.Equal(Coach.Time, stage.Race.Target.Own!.Time, 0.01f);
+        Assert.Empty(stage.Race.Target.Corners);
     }
 
     /// <summary>Judged after every lap, as in a practice: with every lap there is another chance to be wrong.</summary>

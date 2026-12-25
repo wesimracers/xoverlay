@@ -125,6 +125,24 @@ internal sealed class TrackPace
         return next;
     }
 
+    /// <summary>The last calm stretch of this length before he gets to a place: for a word that belongs right before it.</summary>
+    /// <param name="before">Where he begins to work, the end of what he can still listen to.</param>
+    public QuietStretch LastCalm(float place, float before, float seconds, bool busy, float slower, float earlier)
+    {
+        const float done = 0.3f;
+        var (now, last) = (TimeAt(place), QuietStretch.Unknown);
+        var end = TimeAt(before) - now;
+        if (end < 0) end += Lap;
+        foreach (var (from, until) in _calm)
+            for (var lap = -1; lap <= 1; lap++)
+            {
+                var begins = Math.Max(busy ? done : 0, (from + (lap * Lap) - now) * slower);
+                var lasts = (Math.Min(until + (lap * Lap) - now, end) * slower) - begins - Guard - earlier;
+                if (lasts >= seconds && !(begins <= last.StartsIn)) last = new QuietStretch(begins, lasts);
+            }
+        return last;
+    }
+
     /// <summary>Stretches where the driver was not busy on most laps.</summary>
     private void FindCalm(byte[] work)
     {
