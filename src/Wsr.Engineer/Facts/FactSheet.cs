@@ -74,7 +74,9 @@ public sealed class FactSheet(Units units, bool sendNames)
             FactKind.Minutes => value / 60,
             _ => value,
         };
-        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
+        // "Fill in 18 gallons" instead of 18.5 would be half a lap too little.
+        if (kind == FactKind.LapTime || (kind == FactKind.Litres && !units.Metric)) decimals = Math.Max(decimals, 1);
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
 
     /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
