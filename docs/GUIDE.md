@@ -102,7 +102,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
 
-**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
+**To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes. The line around the middle shows where the target turns, up is left; yours is the bright one. Lap files hold no steering wheel, but they tell how quickly the car turns, and that is what both lines show.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
 
@@ -114,7 +114,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. He goes on with the free Windows voice until you choose another one beside the key. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -219,11 +219,13 @@ Everything comes from your own PC, nothing goes to the internet.
 
 Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI.
 
+**Twitch and Pulsoid want to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
+
 The pulse comes from the app Pulsoid.
 
 ## Sharing a PC
 
-Several Windows accounts can share their settings and laps: *General*, *Other Windows users of this PC*. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. AI keys are shared only if you say so, with a code the others type in once. Sign-ins stay your own.
+Several Windows accounts can share their settings and laps: at the first start, or later under *General*, *Other Windows users of this PC*. You choose with whom. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. Your keys (AI services, YouTube, Discord) are shared only if you say so, with a code the others type in once. Sign-ins at Twitch, YouTube or ChatGPT stay your own: they renew themselves, and one that is used in two places ends. So each of you signs in once.
 
 ## When something is wrong
 

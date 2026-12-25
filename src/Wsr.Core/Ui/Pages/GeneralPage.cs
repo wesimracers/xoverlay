@@ -7,7 +7,7 @@ namespace Wsr.Core.Ui.Pages;
 public sealed record WindowsUser(string Id, string Name);
 
 /// <param name="With">Ids of the others who use the same settings and laps. Empty = only mine.</param>
-/// <param name="Logins">They also use the same AI keys.</param>
+/// <param name="Logins">They also use the same keys.</param>
 public sealed record Sharing(IReadOnlyList<string> With, bool Logins)
 {
     public static readonly Sharing Nobody = new([], false);
@@ -46,6 +46,8 @@ public sealed class GeneralPage : Page
     private static readonly (float, string)[] Processor = [(1, "1 %"), (2, "2 %"), (5, "5 %"), (10, "10 %"), (20, "20 %")];
     private static readonly (int, string)[] Memory = [(256, "256 MB"), (512, "512 MB"), (1024, "1 GB"), (2048, "2 GB"), (4096, "4 GB"), (8192, "8 GB")];
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
+    internal const string ShareKeys = "Share your keys too",
+        WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";
     private string _sharingNote = "";
     private string? _licences;
 
@@ -126,10 +128,10 @@ public sealed class GeneralPage : Page
             if (ui.Toggle($"Share with {user.Name}", ref on)) _sharingNote = home.Change(now with { With = on ? [.. now.With, user.Id] : [.. now.With.Where(id => id != user.Id)] });
         }
         var logins = now.Logins;
-        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle("Share your AI keys too", ref logins, "Then they also use your AI credit. Sign-ins, for example at Twitch or ChatGPT, stay your own.")) _sharingNote = home.Change(now with { Logins = logins });
+        if (now.With.Count > 0 && !home.WantsCode && ui.Toggle(ShareKeys, ref logins, WhichKeys)) _sharingNote = home.Change(now with { Logins = logins });
         if (home.Code.Length > 0 && ui.More("The code for the others")) ui.Value(home.Code, "", help: "They type it in once, at this place.");
         var code = "";
-        if (home.WantsCode && ui.TextBox("Code for the shared AI keys", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same keys now." : "This code does not fit. Please look at it again.";
+        if (home.WantsCode && ui.TextBox("Code for the shared keys", ref code, "", "Whoever shares them finds it at this place.")) _sharingNote = home.Enter(code) ? "Done. You use the same keys now." : "This code does not fit. Please look at it again.";
         if (_sharingNote.Length > 0) ui.Notice(_sharingNote, UiTheme.Accent, Shapes.Info);
         if (home.WaitsForStart && ui.Button("Start again now", enabled: !app.Service<IHelpDesk>().GameRuns)) app.Do(new AppCommand(CommandKind.StartAgain));
     }

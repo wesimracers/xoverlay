@@ -109,7 +109,7 @@ public static class BlapFile
         (time[0], time[^1]) = (0, head.Time);
         return new TargetLap(length, time, throttle, brake, gear)
         {
-            Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Speed = SpeedOf(length / steps, time, side, heading),
+            Source = isOwn ? TargetSource.OwnBest : TargetSource.LapFile, Bought = !isOwn, Driver = head.Driver, Build = head.Build, Speed = SpeedOf(length / steps, time, side, heading), Turns = TurnsOf(time, heading),
         };
     }
 
@@ -141,6 +141,28 @@ public static class BlapFile
             var (from, to) = Around(i, across);
             return (side[to] - side[from]) / ((to - from) * step);
         }
+    }
+
+    /// <summary>How quickly the heading changes. From row to row that jumps up and down: over a fifth of a second and five steps it is the line that the car has driven.</summary>
+    private static sbyte[] TurnsOf(float[] time, float[] heading)
+    {
+        const float over = 0.2f;
+        const int near = 2;
+        var (raw, turns) = (new float[time.Length], new sbyte[time.Length]);
+        for (var i = 0; i < raw.Length; i++)
+        {
+            var (from, to) = (i, i);
+            while (time[to] - time[from] < over && to - from < raw.Length - 1) (from, to) = (Math.Max(0, from - 1), Math.Min(raw.Length - 1, to + 1));
+            raw[i] = MathF.IEEERemainder(heading[to] - heading[from], MathF.Tau) / Math.Max(over / 2, time[to] - time[from]);
+        }
+        for (var i = 0; i < turns.Length; i++)
+        {
+            var (from, to) = (Math.Max(0, i - near), Math.Min(raw.Length - 1, i + near));
+            var sum = 0f;
+            for (var at = from; at <= to; at++) sum += raw[at];
+            turns[i] = TargetLap.TurnOf(sum / (to - from + 1));
+        }
+        return turns;
     }
 
     private static float Number(ReadOnlySpan<byte> bytes, int at) => BinaryPrimitives.ReadSingleLittleEndian(bytes[at..]);

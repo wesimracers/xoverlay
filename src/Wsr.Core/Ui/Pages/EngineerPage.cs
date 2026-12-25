@@ -165,12 +165,21 @@ public sealed class EngineerPage : Page
 
     // ---- how he talks ----
 
+    /// <summary>Who speaks, and what that costs. It starts with the voice of Windows, so whoever has a better one hears of it right here.</summary>
+    internal static bool DrawVoice(Ui ui, IAppModel app, EngineerSettings engineer)
+    {
+        var secrets = app.Service<ISecretStore>();
+        var better = engineer.Voice.Provider == "windows" ? AiService.All.FirstOrDefault(service => service.Id != "anthropic" && secrets.Has(service.Id)) : null;
+        if (!ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], better is null ? VoiceCost(engineer) : $"Free and without internet. With your key you can also choose {better.Name}. {VoiceOf(better.Id)}")) return false;
+        // Another company does not know them.
+        (engineer.Voice.Model, engineer.VoiceName) = ("", "");
+        return true;
+    }
+
     private static bool DrawManner(Ui ui, IAppModel app, EngineerSettings engineer)
     {
         using var card = ui.Card("How he talks");
-        var changed = ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], VoiceCost(engineer));
-        // Another company does not know them.
-        if (changed) (engineer.Voice.Model, engineer.VoiceName) = ("", "");
+        var changed = DrawVoice(ui, app, engineer);
         changed |= ui.Choice("Language", ref engineer.Language, Languages);
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
@@ -204,11 +213,13 @@ public sealed class EngineerPage : Page
 
     private static string VoiceCost(EngineerSettings engineer) => engineer.Voice.Provider switch
     {
-        "openai" => engineer.StayConnected ? "The most natural one. About $2.25 for a 45-minute race." : "The most natural one. About 30 cents for a 45-minute race with 15 talks.",
-        "google" or "xai" => "Says every number exactly. About 5 cents for a 45-minute race with 15 talks.",
+        "openai" when engineer.StayConnected => "The most natural voice. About $2.25 for a 45-minute race.",
+        "openai" or "google" or "xai" => VoiceOf(engineer.Voice.Provider),
         "none" => "Only text on the screen.",
         _ => "Free and without internet.",
     };
+
+    private static string VoiceOf(string service) => service == "openai" ? "The most natural voice. About 30 cents for a 45-minute race with 15 talks." : "Says every number exactly. About 5 cents for a 45-minute race with 15 talks.";
 
     private static List<(string, string)> Offers(IAppModel app, bool talks, bool automatic, string now = "")
     {

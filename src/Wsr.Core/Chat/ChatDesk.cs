@@ -376,7 +376,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
             Messages = [.. _feed.Messages], Everyone = Everyone(), Target = _target, TargetHeld = TargetHeld, Draft = _draft, DraftNumber = _draftNumber, LongestDraft = LongestDraft, Note = _note,
             Recording = _recording is not null, Reading = _reading is not null, Silent = now < _silentUntil, Services = _links.ToDictionary(link => link.Key, link => link.Value.Status), SignIn = _signIn, Kept = _kept.ToHashSet(),
             DiscordRooms = _links.GetValueOrDefault(ChatPlatform.Discord)?.Rooms ?? [], DiscordInvitation = (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Invitation ?? "",
-            TwitchClosed = _world.TwitchClient.Length == 0, TwitchNeedsLogin = _twitch is not { Ended: false } || !_twitch.Allows(TwitchRights), YouTubeNeedsLogin = _google is { Ended: true }, PulsoidClosed = _world.PulsoidClient.Length == 0,
+            TwitchWantsId = _world.TwitchClient.Length == 0, TwitchClosed = _twitch is null && TwitchClient.Length == 0, TwitchNeedsLogin = _twitch is not { Ended: false } || !_twitch.Allows(TwitchRights), YouTubeNeedsLogin = _google is { Ended: true }, PulsoidWantsId = _world.PulsoidClient.Length == 0, PulsoidClosed = PulsoidClient.Length == 0,
             YouTubeUsed = _budget?.Used ?? 0, Obs = _obsNote,
         };
     }
