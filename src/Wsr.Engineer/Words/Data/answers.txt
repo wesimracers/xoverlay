@@ -335,19 +335,16 @@ es    any  Neumáticos nuevos, recién puestos.
 en    any  {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
 pt-BR any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
 pt-PT any  {tyres.worst} com {tyres.worst_tread_pct}. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus. O mais gasto é o {tyres.worst}, com {tyres.worst_tread_pct}. Ainda duram {tyres.good_for_laps}.
-es-ES any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
-es-419 any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
+es    any  {tyres.worst} al {tyres.worst_tread_pct}. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos. El más gastado es el {tyres.worst}, al {tyres.worst_tread_pct}. Aún duran {tyres.good_for_laps}.
 ? tyres.good_for_laps tyres.worst_tread_pct
 en    any  {tyres.worst_tread_pct} on all four, good for {tyres.good_for_laps}. | {tyres.used_laps} on these tyres, {tyres.worst_tread_pct} left on all four. Good for {tyres.good_for_laps} more.
 pt-BR any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com esses pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
 pt-PT any  {tyres.worst_tread_pct} nos quatro pneus. Duram mais {tyres.good_for_laps}. | {tyres.used_laps} com estes pneus, {tyres.worst_tread_pct} nos quatro. Ainda duram {tyres.good_for_laps}.
-es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos, {tyres.worst_tread_pct} en los cuatro. Aún duran {tyres.good_for_laps}.
-es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estas llantas, {tyres.worst_tread_pct} en las cuatro. Aún duran {tyres.good_for_laps}.
+es    any  {tyres.worst_tread_pct} en los cuatro neumáticos. Duran {tyres.good_for_laps} más. | {tyres.used_laps} con estos neumáticos, {tyres.worst_tread_pct} en los cuatro. Aún duran {tyres.good_for_laps}.
 ? tyres.worst_tread_pct !tyres.worst
 en    any  {tyres.worst_tread_pct} left on all four. | {tyres.used_laps} on them, {tyres.worst_tread_pct} left on all four.
 pt    any  {tyres.worst_tread_pct} nos quatro pneus. | {tyres.used_laps} com os pneus, {tyres.worst_tread_pct} nos quatro.
-es-ES any  {tyres.worst_tread_pct} en los cuatro neumáticos. | {tyres.used_laps} con los neumáticos, {tyres.worst_tread_pct} en los cuatro.
-es-419 any  {tyres.worst_tread_pct} en las cuatro llantas. | {tyres.used_laps} con las llantas, {tyres.worst_tread_pct} en las cuatro.
+es    any  {tyres.worst_tread_pct} en los cuatro neumáticos. | {tyres.used_laps} con los neumáticos, {tyres.worst_tread_pct} en los cuatro.
 ? tyres.worst_tread_pct tyres.worst
 en    calm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on them. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left.
 en    warm  {tyres.worst} is the most worn, {tyres.worst_tread_pct} left. | {tyres.used_laps} on these tyres. Most worn is the {tyres.worst}, {tyres.worst_tread_pct} left. Good for {tyres.good_for_laps} more.
