@@ -27,6 +27,18 @@ public sealed class TargetPageTests : WithFolder
         return new Stage(app, WholeApp.Pages(), 1180, 2400).Open("Target lap").Send(default).Wait();
     }
 
+    /// <summary>He is faster than the lap he has chosen, so nothing is missing anywhere.</summary>
+    [Fact]
+    public void Whoever_is_faster_than_the_target_reads_that_and_nothing_else()
+    {
+        var (stage, watch, quick) = (new TargetStage(perSecond: 20), new TargetWatch(), TargetStage.Lap(TargetStage.AtTheLimit()));
+        stage.Race.Target.Choose(TargetStage.Lap(TargetStage.AtTheLimit(1.05f), 1.05f));
+        for (var lap = 0; lap < 5; lap++) stage.Drive(quick, each: _ => watch.Follow(stage.Race));
+        var page = Open(watch: watch);
+        Assert.True(page.Shows("It has nothing to teach you any more"));
+        Assert.False(page.Shows("What is missing is missing everywhere alike"));
+    }
+
     [Fact]
     public void It_says_which_lap_is_used_and_why_this_one()
     {
