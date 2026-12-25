@@ -242,7 +242,7 @@ public sealed partial class ShopDesk
         }
         catch (OperationCanceledException) when (limit.IsCancellationRequested)
         {
-            return new AddOnEnd(-1, $"It was stopped after {Format.Count(addOn.Minutes, "minute")}, because it did not come to an end.");
+            return new AddOnEnd(-1, $"It was stopped after {Count(addOn.Minutes, "minute")}, because it did not come to an end.");
         }
     }
 
@@ -271,7 +271,7 @@ public sealed partial class ShopDesk
             var parcels = AddOn.Results(work, addOn.Id, addOn.Address, out var isCut);
             foreach (var line in _sorter.Preview(parcels)) say(line);
             if (isCut) say(TooMuch);
-            say(parcels.Count == 0 ? "It has brought nothing." : $"{Format.Count(parcels.Count, "file")}. Nothing was put in place, this was only a try.");
+            say(parcels.Count == 0 ? "It has brought nothing." : $"{Count(parcels.Count, "file")}. Nothing was put in place, this was only a try.");
         }
         Empty(work);
         return end.Code == 0;

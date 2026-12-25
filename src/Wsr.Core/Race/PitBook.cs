@@ -191,7 +191,7 @@ public sealed partial class PitBook : RaceModule
         var gap = now - watch.SeenAt;
         // Cars are measured 5 to 60 times a second: what changed since the last time happened half way, as far as anybody knows.
         var between = gap is > 0 and < Hole ? now - (gap / 2) : now;
-        var length = Race.Track.AboutLength;
+        var length = Race.Track.Length > 0 ? Race.Track.Length : 5000;
         var lane = sample.OnPitRoad || sample.Spot == TrackSpot.PitStall;
         // Somebody who joins the race late has nothing behind him that we could have missed.
         var isNew = double.IsNaN(gap) && _started && Race.Session.SawStart && sample.LapsCompleted <= 0;
@@ -200,7 +200,7 @@ public sealed partial class PitBook : RaceModule
 
         var stood = watch.SeenAt - watch.StillFrom;
         var rolls = Frame.Sim != Sim.IRacing && sample.Speed > Creeping;
-        if (rolls || watch.Rolled || !(LapPlace.Apart(sample.LapFraction, watch.StillPlace) * length < Standstill))
+        if (rolls || watch.Rolled || !(Apart(sample.LapFraction, watch.StillPlace) * length < Standstill))
         {
             if (gap >= Hole && (lane ? watch.Open : watch.IsIn)) (watch.Blind, watch.Shown) = (true, Math.Max(watch.Shown, Flicker));
             if (watch.Open && stood >= 1)
@@ -220,7 +220,7 @@ public sealed partial class PitBook : RaceModule
         else if (lane)
         {
             // Too far, too fast or too long out of sight: nobody saw it drive in.
-            var moved = LapPlace.Apart(sample.LapFraction, watch.Place) * length;
+            var moved = Apart(sample.LapFraction, watch.Place) * length;
             var drove = gap < Blink ? moved < (TrafficTrail.FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
             if (!drove && gap >= Blink && _started && !(sample.PitStops >= 0 && sample.PitStops == pits.Count)) LoseTrack(pits, ref watch);
             Enter(car, ref watch, sample, between, drove);
@@ -424,6 +424,13 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>Mean tread of one wheel.</summary>
     private float Tread(int wheel) => (Frame.Player.TyreWear[wheel * 3] + Frame.Player.TyreWear[(wheel * 3) + 1] + Frame.Player.TyreWear[(wheel * 3) + 2]) / 3;
+
+    /// <summary>Distance between two places as a share of the lap, the short way round.</summary>
+    private static float Apart(float a, float b)
+    {
+        var way = MathF.Abs(a - b);
+        return MathF.Min(way, 1 - way);
+    }
 
     /// <summary>What is remembered of a car from one measurement to the next.</summary>
     private struct Watch
