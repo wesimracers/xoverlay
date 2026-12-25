@@ -51,8 +51,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return Reading.Unknown;
         var place = (int)(LapPlace.Within(fraction) * Places) % Places;
-        var price = TableOf(myClass, otherClass, Frame.Weather.IsWet).At(place);
-        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !Frame.Weather.IsWet).At(place) : price);
+        var price = TableOf(myClass, otherClass, Race.Field.IsWet).At(place);
+        return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !Race.Field.IsWet).At(place) : price);
     }
 
     /// <summary>
@@ -154,8 +154,8 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
         if (!IsFaster(faster, slower)) return;
         Known++;
         var place = part * Places / FieldScout.Parts;
-        passer.Meet(TableOf(faster.ClassId, slower.ClassId, Frame.Weather.IsWet), place, passerBack, PartsBefore);
-        passed.Meet(TableOf(slower.ClassId, faster.ClassId, Frame.Weather.IsWet), place, passedBack, before: 0);
+        passer.Meet(TableOf(faster.ClassId, slower.ClassId, Race.Field.IsWet), place, passerBack, PartsBefore);
+        passed.Meet(TableOf(slower.ClassId, faster.ClassId, Race.Field.IsWet), place, passedBack, before: 0);
     }
 
     private static bool IsFaster(DriverEntry one, DriverEntry other) =>

@@ -87,7 +87,6 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 - Small files with one job, sealed classes, clear names. A reader should understand a file without opening others.
 - Comments say why, or what a caller must know. Never what the next line does. Plain English, no jargon.
 - No abstraction without two real uses. No settings nobody asked for. No dead code, no "for later".
-- A rule that two parts need stands once, at the thing it is about: the way round the lap in `Race/LapPlace`, a tank that does not last in `ResourcePlan.RunsDry`, the crews in `StrategyPits`. Two copies say two things sooner or later, and then the voice calls a driver in while the panel does not.
 - The compiler is strict: warnings are errors, code must stay fit for ahead-of-time compilation (no reflection, no dynamic code; JSON through generated contexts).
 - On the race thread: `Span`, `stackalloc`, `TryFormat`; no LINQ, no lambdas that capture, no string building. The finished program differs from the tests there: .NET's own `Sort` makes an object with every call, so `span.Sort()` is ours (`Util/Sorting`).
 - Numbers format the same everywhere: the whole app runs without cultures.

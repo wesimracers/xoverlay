@@ -175,7 +175,7 @@ public sealed class IncidentBook : RaceModule
         foreach (var count in _counts) incidents += count;
         if (left < 0 || incidents < 2 || Race.Session is not { IsRace: true, Racing: true } || !(gone >= 0) || !(togo >= 0)) return;
         PenaltyChance = (float)IncidentBudget.Chance(left, gone, togo, _counts, usual, perHour);
-        var laps = IncidentBudget.HoursLeft(left, gone, _counts, usual, perHour) * 3600 / Race.Pace.LapOf(me);
+        var laps = IncidentBudget.HoursLeft(left, gone, _counts, usual, perHour) * 3600 / LapSeconds(me);
         GoneAtLap = Reading.Estimated((float)Math.Floor(Frame.Cars[me].Lap + Frame.Cars[me].LapFraction + laps));
     }
 
@@ -183,7 +183,13 @@ public sealed class IncidentBook : RaceModule
     private double SecondsToGo(int me) =>
         !float.IsNaN(Race.Finish.SecondsToGo) ? Race.Finish.SecondsToGo
         : !double.IsNaN(Race.Session.TimeLeft) ? Race.Session.TimeLeft
-        : Frame.LapLimit > 0 ? (Frame.LapLimit - Frame.Cars[me].RaceDistance) * Race.Pace.LapOf(me) : double.NaN;
+        : Frame.LapLimit > 0 ? (Frame.LapLimit - Frame.Cars[me].RaceDistance) * LapSeconds(me) : double.NaN;
+
+    private float LapSeconds(int me)
+    {
+        var pace = Race.Pace[me].Now;
+        return !float.IsNaN(pace) ? pace : Race.Curves.Seconds(me, 0, 0.5f).Value + Race.Curves.Seconds(me, 0.5f, 1).Value;
+    }
 
     // ---- what happens ----
 

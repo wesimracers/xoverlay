@@ -364,7 +364,7 @@ public sealed class RaceFinish : RaceModule
         var onWets = Race.Pace[car].Tyre == TyreKind.Wet && !(Race.Tyres.Kind(car) == TyreKind.Dry && TyreMark.KindOf(Frame.Cars[car].Tyre) == TyreKind.Wet);
         return new Plan(distance, pace, doubt, Race.Pace[car].Noise is > 0 and var noise ? noise : pace * 0.006, stint, Math.Max(0, fresh), loss,
             pits is { Visiting: true, LaneSeconds: > 0 } ? Math.Min(pits.LaneSeconds, loss) : 0, car == Race.Me || rival.Trust == Trust.Unknown ? float.NaN : rival.StopsOwed,
-            onWets ? PaceBook.DryGain : Frame.Weather.IsWet ? DampGain : 0);
+            onWets ? PaceBook.DryGain : Frame.Weather.Wetness >= 3 ? DampGain : 0);
     }
 
     /// <summary>
@@ -375,7 +375,7 @@ public sealed class RaceFinish : RaceModule
     /// </summary>
     private double PaceOf(int car, DriverEntry driver, in Usual usual, out double doubt)
     {
-        var (pace, wet) = (Race.Pace[car], Frame.Weather.IsWet);
+        var (pace, wet) = (Race.Pace[car], Frame.Weather.Wetness >= 3);
         var known = pace.Forecast;
         // More than nineteen laps are not behind it: the older ones hardly count any more.
         doubt = pace.Noise / Math.Sqrt(Math.Clamp(pace.CleanLaps, 1, 19));
