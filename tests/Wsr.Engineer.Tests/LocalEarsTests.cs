@@ -178,6 +178,34 @@ public sealed class LocalEarsTests : WithFolder
         Assert.InRange(clock.Seconds, 20, 30);
     }
 
+    /// <summary>Beside a game that needs every core each question cost two pictures, and behind everybody else none, with the same time to the answer.</summary>
+    [Fact]
+    public async Task It_works_behind_everybody_else_and_comes_forward_only_when_an_answer_is_late()
+    {
+        var clock = new FakeTime(running: 0);
+        using var ears = Ears(clock);
+        using var goOn = new ManualResetEventSlim();
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            Say(output, "How is my fuel?");
+            EarsLine.Read(input);
+            goOn.Wait();
+            Say(output, "Box this lap?");
+            EarsLine.Read(input);
+        });
+        Assert.Equal("How is my fuel?", await AskAsync(ears));
+        var helper = _started.Single();
+        Assert.DoesNotContain(true, helper.Hurries);
+        var question = AskAsync(ears);
+        await clock.Until(() => helper.Hurries.Contains(true));
+        Assert.InRange(clock.Seconds, 1, 3);
+        goOn.Set();
+        Assert.Equal("Box this lap?", await question);
+        Assert.False(helper.Hurries.Last());
+    }
+
     [Fact]
     public async Task A_damaged_file_is_thrown_away_and_he_knows_what_to_do()
     {
@@ -389,6 +417,9 @@ public sealed class LocalEarsTests : WithFolder
         public Stream Output => _out;
         public (TimeSpan, float) Cost => IsGone ? throw new InvalidOperationException("Windows knows no such program.") : (TimeSpan.FromSeconds(1), 900);
         public bool IsGone { get; private set; }
+        /// <summary>Whenever it was told how much of the processor it gets.</summary>
+        public ConcurrentQueue<bool> Hurries { get; } = [];
+        public void Hurry(bool on) => Hurries.Enqueue(on);
 
         public void Dispose()
         {

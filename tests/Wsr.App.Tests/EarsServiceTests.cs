@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Wsr.App.Host;
+using Wsr.App.Native;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Settings;
@@ -70,6 +72,10 @@ public sealed class EarsServiceTests : WithFolder
         (_settings.Engineer.On, _listensHere) = (false, false);
         _service.Apply(_settings.Copy());
         Assert.False(_service.Local.IsAwake);
+        // And when he comes back, they come with him.
+        (_settings.Engineer.On, _listensHere) = (true, true);
+        Pass(62);
+        Assert.Equal((true, 2), (_service.Local.IsAwake, _starts));
     }
 
     [Fact]
@@ -148,6 +154,21 @@ public sealed class EarsServiceTests : WithFolder
     }
 
     [Fact]
+    public void What_lies_in_the_box_works_behind_everybody_else_until_it_may_come_forward()
+    {
+        using var program = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        using (var box = new Job(Job.Idle))
+        {
+            box.Add(program.Handle);
+            Assert.Equal(ProcessPriorityClass.Idle, program.PriorityClass);
+            Assert.True(box.Rank(Job.BelowNormal));
+            program.Refresh();
+            Assert.Equal(ProcessPriorityClass.BelowNormal, program.PriorityClass);
+        }
+        Assert.True(program.WaitForExit(10_000));
+    }
+
+    [Fact]
     public void What_the_helper_costs_is_shown_as_ours()
     {
         var usage = new Usage(() => (TimeSpan.FromSeconds(3), 940));
@@ -162,6 +183,10 @@ public sealed class EarsServiceTests : WithFolder
         public Stream Input => Stream.Null;
         public Stream Output { get; } = new MemoryStream([EarsLine.Ready, 0, 0, 0, 0]);
         public (TimeSpan, float) Cost => default;
+
+        public void Hurry(bool on)
+        {
+        }
 
         public void Dispose()
         {

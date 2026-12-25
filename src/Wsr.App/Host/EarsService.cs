@@ -89,8 +89,12 @@ internal sealed class EarsService : IAppService, IEarsDesk
 
     public void Apply(AppSettings settings)
     {
-        // Off is off: whoever does without the engineer gets the memory back at once.
-        if (_settings.Engineer.On && !settings.Engineer.On) Local.Sleep();
+        // Off is off: whoever does without the engineer gets the memory back at once, and when he comes back that start was not in vain.
+        if (_settings.Engineer.On && !settings.Engineer.On)
+        {
+            Local.Sleep();
+            _vain = 0;
+        }
         _settings = settings;
     }
 
