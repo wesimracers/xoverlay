@@ -30,6 +30,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Put(own, "telemetry-files.txt", $"files in the documents of {name}");
         Put(own, "old-telemetry.txt", $"which old drives of {name} were read");
         Put(own, "notes/some-track/20261201-200000.wav", $"the voice of {name}");
+        Put(own, "debug/261201-200000_race/talk.txt", $"every word of {name}");
         return own;
     }
 
@@ -88,7 +89,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Assert.Equal(new Folders(anna, anna), Start(anna));
         Assert.Equal(("changed together", "a race of both", "laps of anna", "keys of anna"), (Get(anna, "settings.json"), Get(anna, "recordings/race.wsr"), Get(anna, "knowledge/iracing/pace.json"), Get(anna, "secrets.dat")));
         Assert.Equal("overlays of anna", Get(Directory.GetDirectories(anna, "before sharing*").Single(), "settings.json"));
-        Assert.Equal(["knowledge", "logs", "notes", "old-telemetry.txt", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
+        Assert.Equal(["debug", "knowledge", "logs", "notes", "old-telemetry.txt", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
         // Ben goes on, and the next start of Anna is an ordinary one.
         Put(Shared, "settings.json", "changed without her");
         Assert.Equal(new Folders(anna, anna), Start(anna));

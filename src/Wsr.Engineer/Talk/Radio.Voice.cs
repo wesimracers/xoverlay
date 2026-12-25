@@ -170,7 +170,7 @@ public sealed partial class Radio
     /// <summary>Not said: too late, or somebody more important is talking.</summary>
     private void Drop(Call call)
     {
-        KeepUnsaid(call, "too late, or somebody else was talking");
+        KeepUnsaid(call);
         _last = new Spoken("", call, Whole: false);
     }
 
