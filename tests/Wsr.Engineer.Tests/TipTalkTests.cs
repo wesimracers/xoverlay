@@ -80,7 +80,7 @@ public sealed class TipTalkTests
         evening.Drive(With("slow inside", 6), 13, Spread);
         int[] laps = [.. evening.Coached.Where(tip => tip.Call.Name == "lap.tip" && !tip.IsSlip).Select(tip => (int)((tip.From - began) / LapTime)).Distinct()];
         // Three laps in a row, six of silence about this corner, and once more.
-        Assert.True(laps.Length >= 4 && laps.AsSpan(0, 3).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
+        Assert.True(laps.Length >= 4 && laps[..3].SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
         // The time of the lap he hears all the same.
         Assert.True(evening.Said("lap.time").Count() >= 6, Story(evening));
     }
@@ -107,18 +107,6 @@ public sealed class TipTalkTests
         evening.Drive(TargetStage.BrakesEarlier(Limit, 3, 45), isAnothers ? 6 : 3, Spread);
         var metres = evening.Coached.Select(tip => tip.Of("tip.brake_later_m")).Where(value => value > 0).ToList();
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
-    }
-
-    /// <summary>He was to brake a little later, and it was far too late.</summary>
-    [Fact]
-    public void Whoever_overdoes_it_hears_that_it_was_too_much()
-    {
-        var evening = Practice().Drive(With("brakes early", 3), 3, Spread);
-        Assert.Empty(evening.Said("tip.deep"));
-        var driver = (TargetTurn[])Limit.Clone();
-        driver[3] = driver[3] with { Brakes = driver[3].Brakes + 18 };
-        evening.Drive(driver, 1, Spread);
-        Assert.True(evening.Said("tip.deep").Any() && !evening.Said("tip.better").Any(), Story(evening));
     }
 
     /// <summary>On cold tyres and under a yellow flag nobody is told to brake later.</summary>

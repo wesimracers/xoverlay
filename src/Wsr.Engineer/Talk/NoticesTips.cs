@@ -115,8 +115,7 @@ internal sealed class TipNotice() : Notice("coaching")
     private void AfterTheLine(RaceState race, in LapRecord lap)
     {
         const LapMarks noLap = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.First | LapMarks.Incomplete | LapMarks.Refuelled;
-        // In practice rolling home is no lap to speak of.
-        if ((lap.Marks & (_isRace ? noLap : noLap | LapMarks.Slow)) != 0 || !(lap.Time > 0)) return;
+        if ((lap.Marks & noLap) != 0 || !(lap.Time > 0)) return;
         var isWet = lap.Wetness >= WeatherSample.WetFrom || TyreMark.KindOf(lap.Tyre) == TyreKind.Wet;
         // The best lap in the dry is no measure in the rain.
         if (isWet != _bestWasWet) (_best, _bestWasWet) = (float.NaN, isWet);
@@ -157,8 +156,8 @@ internal sealed class TipNotice() : Notice("coaching")
         else if (loss is not null) TellOf(race, _tip!, talk, isNews);
         // Whoever always does the same has nothing of his own to be measured against. Then the quickest of his class are the measure.
         else if (teaches && WorstToTheLeaders(race, number) is var worst && worst.HasName()) Tell(race, _isRace ? ToTheLeaders : LapAndLeaders, _isRace ? LapTime(race) : isNews, talk, worst);
-        // In a race the time alone is worth a word only after a best lap, or when he has heard nothing for long.
-        else if (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || IsTooQuiet(race)) Tell(race, LapAlone, isNews, talk);
+        // Rolling home is no lap to speak of, and in a race the time alone is worth a word only after a best lap, or when he has heard nothing for long.
+        else if (_isRace ? (isBest && number - _toldBest >= BestLapsBetween) || IsTooQuiet(race) : (lap.Marks & LapMarks.Slow) == 0) Tell(race, LapAlone, isNews, talk);
     }
 
     /// <summary>The lap and the place. What he has to do there is said before he is there again: then the reminder takes its place. A corner right behind the line comes too soon for that.</summary>
@@ -186,9 +185,8 @@ internal sealed class TipNotice() : Notice("coaching")
     {
         if (_tip is not { } tip) return false;
         var now = default(TargetLoss);
-        // The corners may have been counted anew.
-        foreach (var loss in corners)
-            if (loss.Corner.Corner.Number == tip.Corner && LapPlace.Apart(loss.Corner.Corner.BrakingStart, tip.Brakes) <= SamePlace) now = loss;
+        foreach (var corner in corners)
+            if (corner.Corner.Corner.Number == tip.Corner) now = corner;
         // Behind another car, or on a lap that says nothing, nobody can tell: it stays as it was.
         if (now is null || now.Spoiled) return tip.Tried < Tries;
         if (now.Now < WorthTelling || tip.Tried >= (_isRace && Level != TalkLevel.Talkative ? TriesInRace : Tries))
