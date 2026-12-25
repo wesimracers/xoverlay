@@ -34,7 +34,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
 | Program | one file, 27 MB |
-| Free ears of the engineer, only if you get them | 700 MB on the drive and about 800 MB of memory while you drive |
+| Free ears of the engineer, only if you get them | 500 MB on the drive and about 800 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
 
@@ -65,6 +65,6 @@ With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotne
 
 ## Licence
 
-MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Parakeet by NVIDIA (CC BY 4.0), sherpa-onnx (Apache 2.0) and ONNX Runtime (MIT).
+MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Cohere Transcribe (Apache 2.0) and ONNX Runtime (MIT), and with those of an earlier version Parakeet by NVIDIA (CC BY 4.0) and sherpa-onnx (Apache 2.0).
 
 Not connected with iRacing, Studio 397, Motorsport Games, Image Space or any AI company.

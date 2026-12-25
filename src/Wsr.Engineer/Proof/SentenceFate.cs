@@ -4,7 +4,7 @@ namespace Wsr.Engineer.Proof;
 
 /// <summary>What became of a sentence that an AI has written, seen from outside: what was written beside what was heard.</summary>
 /// <param name="Spoken">Empty = the driver has never heard it.</param>
-/// <param name="IsChanged">He has heard other words than these. A number in digits or behind a {path} is no other word.</param>
+/// <param name="IsChanged">He has heard other words than these, or another number. What stands for a {path} is no other word.</param>
 internal sealed record SentenceFate(string Written, string Spoken, bool IsChanged)
 {
     /// <summary>So much of the words must be the same, or it is another sentence.</summary>
@@ -22,7 +22,7 @@ internal sealed record SentenceFate(string Written, string Spoken, bool IsChange
             var words = WordsOf(sentence, language);
             var best = heard.Count == 0 ? default : heard.MaxBy(other => Likeness(words, other.Words));
             if (best.Text is null || Likeness(words, best.Words) < Alike) fates.Add(new SentenceFate(sentence, "", false));
-            else fates.Add(new SentenceFate(sentence, best.Text, words.Except(best.Words).Any() || (!sentence.Contains('{', StringComparison.Ordinal) && best.Words.Except(words).Any())));
+            else fates.Add(new SentenceFate(sentence, best.Text, sentence.Contains('{', StringComparison.Ordinal) ? words.Except(best.Words).Any() : !LettersOf(SpeechText.Clean(sentence, language)).SequenceEqual(LettersOf(best.Text))));
         }
         return fates;
     }
@@ -32,6 +32,8 @@ internal sealed record SentenceFate(string Written, string Spoken, bool IsChange
         var stream = new SentenceStream();
         return [.. stream.Add(text).Append(stream.End()).Where(sentence => sentence.Any(char.IsLetterOrDigit))];
     }
+
+    private static IEnumerable<char> LettersOf(string text) => text.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant);
 
     private static double Likeness(HashSet<string> one, HashSet<string> other) => one.Count + other.Count == 0 ? 1 : 2.0 * one.Intersect(other).Count() / (one.Count + other.Count);
 

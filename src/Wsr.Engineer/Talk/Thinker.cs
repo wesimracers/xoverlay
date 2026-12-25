@@ -12,16 +12,27 @@ internal enum Outcome : byte
     Answered,
     /// <summary>A form was filled in. Whoever keeps it reads it back.</summary>
     Noted,
-    /// <summary>There was nothing he could say that the facts show.</summary>
+    /// <summary>Everything he said was wrong, twice.</summary>
     Nothing,
+    /// <summary>The service does not want to answer that.</summary>
+    Refused,
 }
 
-/// <summary>One question on its way through the brains.</summary>
+/// <summary>One question on its way through the AI.</summary>
+/// <param name="Question">What the driver has said, as the app understands it.</param>
 /// <param name="Say">Takes a sentence that has passed the check.</param>
-/// <param name="PassedOn">The brain that takes its time has it now, or has it from the beginning.</param>
 /// <param name="Forecast">Learns that a forecast was noted, and what stood there before. On the race thread.</param>
-internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say, Action PassedOn, Action<RaceState, IReadOnlyList<RainPoint>> Forecast, CancellationToken Stop)
+internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say, Action<RaceState, IReadOnlyList<RainPoint>> Forecast, CancellationToken Stop)
 {
+    /// <summary>What the recogniser has written down, before the app put it right. Empty = the same.</summary>
+    public string AsHeard { get; init; } = "";
+
+    /// <summary>What it may have been instead, as the recogniser wrote it. Empty = it has no other guess.</summary>
+    public string Other { get; init; } = "";
+
+    /// <summary>How sure the recogniser was, 0 to 1. NaN when it does not say.</summary>
+    public float Certainty { get; init; } = float.NaN;
+
     /// <summary>Learns that a setting is about to change, with an empty text, and then what has changed, see <see cref="AppTools.Told"/>.</summary>
     public Action<string> Changes { get; init; } = static _ => { };
 
@@ -30,50 +41,65 @@ internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say
 }
 
 /// <summary>
-/// Gets an answer from the brains and lets through only what the facts show. The quick one answers or passes the question on;
-/// both can look things up. A sentence that is wrong is never spoken: he gets one chance to say it right.
+/// Gets an answer from the AI the driver has chosen. It sees the race of now and all that was said, and looks up what else it needs. Every sentence is checked as
+/// soon as it is complete: one that the facts prove wrong is put right or left out, and the rest is spoken.
 /// </summary>
-/// <param name="direct">Handles what needs no brain, as if the driver had said it in the words we know. On the race thread.</param>
+/// <param name="direct">Handles what needs no AI, as if the driver had said it in the words we know. On the race thread.</param>
 internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, RaceState, bool> direct, SpeakingTime time, TimeProvider clock)
 {
-    public const string PassOn = "think_longer";
-    private const int QuickRounds = 2, DeepRounds = 4;
-    /// <summary>Looking for a setting and changing it are two rounds already, and the first value may not be possible.</summary>
-    private readonly int _quickRounds = QuickRounds + (setup.Knows.HasHands ? 1 : 0);
-    /// <summary>Seconds of speech. Somebody who drives cannot listen longer, whatever the brain thinks.</summary>
-    private const float MostWhileDriving = 9, MostStanding = 45;
+    /// <summary>How often he may look things up for one question, each time as many as he wants.</summary>
+    private const int Rounds = 4;
+    /// <summary>In tokens. How long he talks is in his rules, this only ends what never ends.</summary>
+    private const int LongestDriving = 900, LongestStanding = 2_500, OneSentence = 200;
+    /// <summary>The same in seconds of speech.</summary>
+    private const float MostDriving = 40, MostStanding = 150;
     /// <summary>Seconds after which the line to a service has gone cold.</summary>
     private const double ColdAfter = 90;
 
-    private static readonly ToolSpec PassOnTool = new(PassOn, "Hands the question to a colleague who can think longer. He answers the driver himself.",
-        System.Text.Json.JsonElement.Parse("""{"type":"object","properties":{"about":{"type":"string","description":"In a few English words: what has to be thought about."}},"required":["about"],"additionalProperties":false}"""));
-
     private readonly Language _language = Languages.Parse(setup.Settings.Language);
-    private readonly bool _canPassOn = setup.Parts is { Quick.Part: not null, Deep.Part: not null };
     private readonly string _aside = Guid.NewGuid().ToString("N");
     private long _used;
 
-    public bool CanThink => setup.Parts.Quick.Part is not null || setup.Parts.Deep.Part is not null;
+    public bool CanThink => setup.Parts.Deep.Part is not null || setup.Parts.Quick.Part is not null;
 
-    private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn, setup.Knows.HasHands);
-    private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false, setup.Knows.HasHands);
-    private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. DeepTools, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
-    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
+    private string TheRules => field ??= Rules.For(setup.Settings, setup.Knows.HasHands);
+    private IReadOnlyList<ToolSpec> Tools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 
-    /// <summary>The driver has begun to talk: whoever will answer can get ready.</summary>
+    /// <summary>Who answers, and who when that one cannot: his brain, or the other one while he drives.</summary>
+    private IEnumerable<Chosen<IBrain>> Brains(bool driving) =>
+        (driving ? new[] { setup.Parts.Quick, setup.Parts.Deep } : [setup.Parts.Deep, setup.Parts.Quick]).Where(brain => brain.Part is not null);
+
+    private static bool IsDriving(RaceState race) => race is { Live: true, Frame.Player.Driving: true };
+
+    /// <summary>The driver has begun to talk: the line is opened, and the service reads what comes again with every question.</summary>
     public async Task WarmUpAsync(Story story, CancellationToken stop)
     {
-        if (setup.Parts.Quick is not { Part: { } brain, Model: var model } || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
+        if (!CanThink || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
         _used = clock.GetTimestamp();
-        await brain.WarmUpAsync(new BrainRequest(model, ThinkDepth.Off, QuickRules, QuickTools, [], 100, story.Key), stop);
+        var (driving, background) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules)?.ToJson() ?? ""), stop);
+        var brain = Brains(driving).First();
+        await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, background, OneSentence, story.Key, mayLookUp: true), stop);
     }
+
+    private BrainRequest Request(Chosen<IBrain> brain, IReadOnlyList<BrainItem> history, int lasting, string background, int most, string key, bool mayLookUp) =>
+        new(brain.Model, brain.Manner, TheRules, Tools, history, most, key, MayLookUp: mayLookUp) { Background = background, Lasting = lasting };
 
     /// <exception cref="AiException">The services do not work. Sentences may have been given out before.</exception>
     public async Task<Outcome> AnswerAsync(Inquiry inquiry)
     {
-        var (facts, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), race is { Live: true, Frame.Player.Driving: true }), inquiry.Stop);
-        inquiry.Story.Asked(inquiry.Question, facts.ToJson(), driving);
-        var (quick, deep) = (setup.Parts.Quick, setup.Parts.Deep);
+        var (known, background, driving) = await race.AskAsync(race => (setup.Knows.Picture(race, setup.Rules), setup.Knows.Background(race, setup.Rules), IsDriving(race)), inquiry.Stop);
+        var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
+        if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);
+        if (inquiry.AsHeard.Length > 0 && inquiry.AsHeard != inquiry.Question) picture.Read("app_reads_it_as", inquiry.Question, 400);
+        if (inquiry.Other.Length > 0) picture.Read("or_he_said", inquiry.Other, 400);
+        foreach (var fact in known.Facts) picture.Take(fact);
+        if (known.StaysHere) picture.KeepHere();
+        var earlier = inquiry.Story.Items;
+        var question = new DriverSaid(inquiry.AsHeard.Length > 0 ? inquiry.AsHeard : inquiry.Question);
+        inquiry.Story.Asked(question.Text);
+        BrainItem[] history = [.. earlier, new RaceFacts(picture.ToJson()), question];
+        if (background is not null) known.Join(background);
+
         var said = false;
         var watched = inquiry with
         {
@@ -83,49 +109,33 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 inquiry.Say(sentence);
             },
         };
-        var passedOn = false;
-        if (quick.Part is not null)
+        var brains = Brains(driving).ToList();
+        for (var turn = 0; ; turn++)
         {
             try
             {
-                if (await RunAsync(quick, isDeep: false, watched, facts, driving, _canPassOn) is { } outcome) return outcome;
-                passedOn = true;
+                return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ToJson() ?? "", known, driving);
             }
             // Another company may still work. The same one has the same trouble.
-            catch (AiException) when (!said && deep.Part is not null && deep.Part.Provider != quick.Part.Provider)
+            catch (AiException) when (!said && turn + 1 < brains.Count && brains[turn + 1].Part!.Provider != brains[turn].Part!.Provider)
             {
             }
         }
-        inquiry.PassedOn();
-        try
-        {
-            return await RunAsync(deep, isDeep: true, watched, facts, driving, canPassOn: false) ?? Outcome.Nothing;
-        }
-        catch (AiException) when (passedOn && !said)
-        {
-            return await RunAsync(quick, isDeep: false, watched, facts, driving, canPassOn: false) ?? Outcome.Nothing;
-        }
     }
 
-    /// <returns>Null when he passes the question on.</returns>
-    private async Task<Outcome?> RunAsync(Chosen<IBrain> brain, bool isDeep, Inquiry inquiry, FactSheet known, bool driving, bool canPassOn)
+    private async Task<Outcome> RunAsync(Chosen<IBrain> brain, Inquiry inquiry, IReadOnlyList<BrainItem> history, int lasting, string background, FactSheet known, bool driving)
     {
-        var (story, stop) = (inquiry.Story, inquiry.Stop);
-        var (rounds, repaired) = (0, false);
+        // What he looks up and what he thinks about it is for this one question. Only the words that were spoken stay.
+        List<BrainItem> talk = [.. history];
         var written = new StringBuilder();
-        var length = 0f;
-        // An answer that was not spoken and what was wrong with it. It does not stay in the story.
-        List<BrainItem> refused = [];
+        var (rounds, isSecond, length) = (0, false, 0f);
         while (true)
         {
-            var check = new SentenceCheck(_language, known, inquiry.Question);
-            var stream = new SentenceStream();
-            (string Sentence, string Why)? wrong = null;
+            var (check, stream) = (new SentenceCheck(_language, known, inquiry.Question), new SentenceStream());
+            var (sentences, wrong, isAnswerWrong) = (0, new List<(string Sentence, string Why)>(), false);
             BrainDone? done = null;
-            var request = new BrainRequest(brain.Model, isDeep ? driving ? ThinkDepth.Low : ThinkDepth.Medium : ThinkDepth.Off, isDeep ? DeepRules : QuickRules, isDeep ? DeepTools : QuickTools,
-                [.. story.Items, .. refused], (driving, isDeep) switch { (true, false) => 120, (true, true) => 160, (false, false) => 400, _ => 600 },
-                isDeep ? story.Key + "d" : story.Key, MayLookUp: !repaired && rounds < (isDeep ? DeepRounds : _quickRounds));
-            await foreach (var news in brain.Part!.RunAsync(request, stop))
+            var request = Request(brain, talk, lasting, background, driving ? LongestDriving : LongestStanding, inquiry.Story.Key, mayLookUp: !isSecond && rounds < Rounds);
+            await foreach (var news in brain.Part!.RunAsync(request, inquiry.Stop))
             {
                 if (news is BrainText { Delta: var words }) foreach (var sentence in stream.Add(words)) Take(sentence);
                 else if (news is BrainDone end) done = end;
@@ -137,45 +147,43 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
             if (done.Reason == StopReason.Refused)
             {
-                story.TakeBack();
-                return Ended();
+                inquiry.Story.TakeBack();
+                return written.Length > 0 ? Outcome.Answered : Outcome.Refused;
             }
-            if (done.Reason == StopReason.NeedsTools && done.Turn.Calls.Count > 0)
+            if (done.Reason == StopReason.NeedsTools && done.Turn.Calls.Count > 0 && rounds++ <= Rounds)
             {
-                if (canPassOn && done.Turn.Calls.Any(call => call.Name == PassOn)) return null;
-                if (rounds++ > DeepRounds) return Ended();
                 var (answers, isNoted) = await LookUpAsync(done.Turn.Calls, known, inquiry);
-                story.Add([done.Turn, .. answers]);
                 if (isNoted) return Outcome.Noted;
+                talk.AddRange([done.Turn, .. answers]);
                 continue;
             }
-            if (wrong is not var (refusedWords, why) || repaired)
+            // The first sentence is the answer. When that was wrong he says it once more, while the driver already hears the rest.
+            if (!isSecond && (isAnswerWrong || (wrong.Count > 0 && written.Length == 0)))
             {
-                // What was refused does not stay in the story, or he would build on it.
-                story.Add(repaired || wrong is not null ? new EngineerSaid(written.ToString()) : done.Turn);
-                return Ended();
+                isSecond = true;
+                talk.AddRange([done.Turn, Story.Data(("not_spoken", string.Join(' ', wrong.Select(one => one.Sentence))), ("because", string.Join(' ', wrong.Select(one => one.Why))), ("he_has_heard", written.ToString()))]);
+                continue;
             }
-            repaired = true;
-            refused = [done.Turn, Story.Data(("not_spoken", refusedWords), ("because", why), ("he_has_heard", written.ToString())), new OperatorNote(Rules.Repair)];
+            if (written.Length == 0) return Outcome.Nothing;
+            inquiry.Story.Add(new EngineerSaid(written.ToString()));
+            return Outcome.Answered;
 
             void Take(string sentence)
             {
-                // What follows a wrong sentence may rest on it.
-                if (sentence.Length == 0 || wrong is not null || length > (driving ? MostWhileDriving : MostStanding)) return;
+                if (sentence.Length == 0 || length > (driving ? MostDriving : MostStanding)) return;
                 var result = check.Check(sentence, brief: driving);
-                if (!result.Ok)
+                if (result.Problems.Count > 0)
                 {
-                    wrong = (sentence, result.Complaint);
+                    wrong.Add((sentence, result.Complaint));
                     inquiry.Refused(sentence, result.Complaint);
                 }
-                if (!result.Ok || !result.Text.Any(char.IsLetter)) return;
+                isAnswerWrong |= sentences++ == 0 && result is { Text.Length: 0, Problems.Count: > 0 };
+                if (!result.Text.Any(char.IsLetter)) return;
                 length += time.Seconds(result.Text);
-                written.Append(written.Length > 0 ? " " : "").Append(sentence);
+                written.Append(written.Length > 0 ? " " : "").Append(result.Problems.Count > 0 ? result.Text : sentence);
                 inquiry.Say(result);
             }
         }
-
-        Outcome Ended() => written.Length > 0 ? Outcome.Answered : Outcome.Nothing;
     }
 
     /// <summary>A look-up on its way, or a form, with what is wrong about it.</summary>
@@ -186,7 +194,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
         if (calls.Any(static call => call.Name == AppTools.Change)) inquiry.Changes("");
-        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or Forms.StopName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or Forms.StopName || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
             ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(AppTools.InHisWords(call, inquiry.Question), race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
@@ -229,7 +237,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             case Lookups.CompareTarget:
                 var corner = Lookups.CornerIn(call, race);
                 return direct(new Heard(HeardKind.Question, corner.Kind != PlaceKind.Unknown ? "target-corner" : "losing-time") { Corner = corner.Turn, At = corner.Fraction, IsLast = true }, race) ? "" : "This cannot be compared now.";
-            default: return "Nobody else is there. Answer with what the data shows.";
+            default: return "There is no such look-up.";
         }
     }
 
@@ -237,15 +245,16 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     /// <param name="room">Seconds there are to speak.</param>
     public async Task<Line?> RewordAsync(Call call, Line line, float room, CancellationToken stop)
     {
-        if (setup.Parts.Quick is not { Part: { } brain, Model: var model }) return null;
-        using var patience = new Patience(5, clock, stop);
+        if (Brains(driving: true).FirstOrDefault() is not { } brain) return null;
+        using var patience = new Patience(6, clock, stop);
         try
         {
-            BrainItem[] history = [new RaceFacts(call.Facts.ToJson()), Story.Data(("say_this", line.Text)), new OperatorNote(Rules.InHisOwnWords)];
+            BrainItem[] history = [Story.Data(("say_this", line.Text)), new RaceFacts(call.Facts.ToJson())];
             var text = new StringBuilder();
-            await foreach (var news in brain.RunAsync(new BrainRequest(model, ThinkDepth.Off, QuickRules, QuickTools, history, 80, _aside, MayLookUp: false), patience.Token))
+            await foreach (var news in brain.Part!.RunAsync(Request(brain, history, 0, "", OneSentence, _aside, mayLookUp: false), patience.Token))
                 if (news is BrainText words) text.Append(words.Delta);
-            var result = new SentenceCheck(_language, call.Facts).Check(text.ToString().Trim(), brief: true);
+            // It stands for one of ours, so nothing may be in it that the facts do not show.
+            var result = new SentenceCheck(_language, call.Facts, isOurs: true).Check(text.ToString().Trim(), brief: true);
             var seconds = time.Seconds(result.Text);
             var isWhole = line.Facts.All(fact => result.Facts.Any(said => said.Path == fact.Path));
             return result.Ok && isWhole && result.Text.Length > 0 && seconds <= Math.Min(room, line.Seconds + 1) ? line with { Text = result.Text, Facts = result.Facts, Seconds = seconds } : null;
@@ -257,28 +266,6 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         catch (OperationCanceledException) when (!stop.IsCancellationRequested)
         {
             return null;
-        }
-    }
-
-    /// <summary>What a long conversation comes down to. Empty when nobody can write it.</summary>
-    public async Task<string> SummariseAsync(Story story, CancellationToken stop)
-    {
-        if (setup.Parts.Quick is not { Part: { } brain, Model: var model }) return "";
-        using var patience = new Patience(20, clock, stop);
-        try
-        {
-            var text = new StringBuilder();
-            await foreach (var news in brain.RunAsync(new BrainRequest(model, ThinkDepth.Off, Rules.Summary, [], [Story.Data(("conversation", story.Dialogue))], 300, story.Key + "s"), patience.Token))
-                if (news is BrainText words) text.Append(words.Delta);
-            return text.ToString().Trim();
-        }
-        catch (AiException)
-        {
-            return "";
-        }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
-        {
-            return "";
         }
     }
 }
