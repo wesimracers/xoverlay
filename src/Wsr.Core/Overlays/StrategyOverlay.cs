@@ -419,7 +419,7 @@ public sealed class StrategyOverlay : Overlay
             var order = now.Orders[i];
             if (LapOf(order, race) >= 0) continue;
             if (used > 0) Add(text, ", ", ref used);
-            Name(order, text, ref used);
+            Name(order, race.Track, text, ref used);
         }
         if (used == 0) return;
         var size = style.Label.Size;
@@ -433,7 +433,7 @@ public sealed class StrategyOverlay : Overlay
             used += more.Length;
         }
 
-        static void Name(Order order, Span<char> text, ref int used)
+        static void Name(Order order, TrackModel track, Span<char> text, ref int used)
         {
             Span<char> buffer = stackalloc char[32], number = stackalloc char[16];
             var who = order.Side switch { Side.Ahead => " ahead", Side.Behind => " behind", Side.Leader => " to P1", _ => "" };
@@ -446,7 +446,7 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.RainStarts => "rain",
                 OrderWhen.RivalPits => Format.Line(buffer, $"car{who} pits"),
                 OrderWhen.LastLap => "last lap",
-                OrderWhen.AtTurn => Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
+                OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
                 _ => "reminder",
             }, ref used);

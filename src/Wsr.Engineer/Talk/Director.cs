@@ -425,6 +425,7 @@ public sealed partial class Director
         if (!ReferenceEquals(last, _last))
         {
             (_last, _silentSince) = (last, _now);
+            if (last?.Facts.LastOrDefault(fact => fact.Kind == FactKind.Where) is { Where: { Kind: not PlaceKind.Unknown, Fraction: >= 0 } place }) _spokenPlace = (place.Fraction, _now);
             // Out of a conversation: the words are the AI's own.
             if (last is { Call: null, Text.Length: > 0 }) _again = new Call(SayItAgain, NoFacts, Line: new Line(SayItAgain, 1, last.Text, last.Facts, _time.Seconds(last.Text)));
             if (last is not null && _call is { } call && ReferenceEquals(last.Call?.Facts, call.Facts)) HasSaid(race, last, call);

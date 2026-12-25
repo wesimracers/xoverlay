@@ -13,7 +13,7 @@ public enum OrderWhen : byte
     /// <summary>Fuel, or virtual energy when that ends first, for fewer laps than this.</summary>
     FuelUnder,
     RainStarts, RivalPits, LastLap,
-    /// <summary>Some seconds before this corner, by its official number.</summary>
+    /// <summary>Some seconds before this corner, by its official number, or below 1 by its place on the lap: a corner can have a name and no number.</summary>
     AtTurn,
     /// <summary>At the start of a straight of six seconds or more with nobody within 1.5 seconds.</summary>
     CanDrink,
@@ -299,6 +299,7 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     private float BrakingFor(Order order)
     {
         if (order.When != OrderWhen.AtTurn) return float.NaN;
+        if (order.Value < 1) return Race.Track.CornerBefore(order.Value)?.BrakingStart ?? float.NaN;
         foreach (var corner in Race.Track.Corners)
             if (Race.Track.PlaceAt(corner.Apex).Turn == (int)order.Value) return corner.BrakingStart;
         return float.NaN;

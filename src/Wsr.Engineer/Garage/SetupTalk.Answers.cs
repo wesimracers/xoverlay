@@ -12,8 +12,6 @@ internal sealed partial class SetupTalk
 {
     /// <summary>Seconds after he began to speak in which what he says belongs to the corner before.</summary>
     private const double SaysItWithin = 60;
-    /// <summary>More words that mean nothing to us than this, and a brain understands it better.</summary>
-    private const int TooManyUnknown = 3;
 
     /// <summary>Where the driver was when he pressed the talk button.</summary>
     private (int Corner, int Lap, double At) _spokeAt = (0, 0, double.NegativeInfinity);
@@ -32,6 +30,7 @@ internal sealed partial class SetupTalk
     {
         if (command == CommandKind.Dismiss && _asks != Asks.Nothing)
         {
+            if (_asks == Asks.Word) return LeaveWord(race);
             if (_asks == Asks.Instead) Close();
             else Later();
             return true;
@@ -55,6 +54,7 @@ internal sealed partial class SetupTalk
             case Asks.Origin when Pressed(command) is { } way: KnowOrigin(race, way switch { > 0 => SetupOrigin.Own, < 0 => SetupOrigin.Bought, _ => SetupOrigin.Unknown }); return true;
             case Asks.Offer when Pressed(command) is { } way: return Agree(isSure: way < 0, race);
             case Asks.Something when Pressed(command) is not null: GoOn(race); return true;
+            case Asks.Word when Pressed(command) is { } way: PressWord(way, race); return true;
         }
         if (_test is not { } test) return false;
         return (command, test.Phase) switch
@@ -87,9 +87,18 @@ internal sealed partial class SetupTalk
     /// <param name="canThink">There is a brain that can answer what he wants to know.</param>
     public bool Take(GarageWords words, RaceState race, bool canThink)
     {
+        // "What do you mean by floaty?" "Sleepy." Then they speak of the other word.
+        var isAnswer = AsksForWord;
+        var isTaken = TakeWord(words, race, canThink) ?? TakeClear(words, race, canThink);
+        if (isTaken && !isAnswer && words is { Own: { } own, HasComplaint: true }) Use(own, words, race);
+        return isTaken;
+    }
+
+    private bool TakeClear(GarageWords words, RaceState race, bool canThink)
+    {
         // A question that is ours has words of its own: "what should I change?", "did that help?".
         var isOurs = words.Any(Says.Test | Says.Compare | Says.Stop | Says.Next | Says.Try | Says.Helped);
-        if (canThink && ((words.Any(Says.Question) && !isOurs) || words.Unknown > TooManyUnknown)) return false;
+        if (canThink && ((words.Any(Says.Question) && !isOurs) || words.Unknown > GarageWords.TooManyUnknown)) return false;
         if (words.Any(Says.Stop) && (_test is { Phase: not TestPhase.Done } || _lab.Trial is not null)) return End();
         // "Give me a minute." A real answer in it counts more.
         if (Expects && words.Any(Says.Wait) && (words.Has & ~(Says.Wait | Says.Not | Says.No)) == 0 && !(words.Minutes > 5) && float.IsNaN(words.Bare))
@@ -113,7 +122,7 @@ internal sealed partial class SetupTalk
             GoOn(race, isNew: true);
             return true;
         }
-        return words.HasComplaint && Hear(words, race);
+        return words.HasComplaint && Hear(words, race, canThink);
     }
 
     /// <summary>The question was taken back some minutes ago, but he still means it.</summary>
@@ -160,11 +169,8 @@ internal sealed partial class SetupTalk
     private static int CornerIn(GarageWords words, RaceState race)
     {
         foreach (var corner in race.Track.Corners)
-        {
-            if (words.Turn > 0 && race.Track.PlaceAt(corner.Apex).Turn == words.Turn) return corner.Number;
-            if (corner.Name.Length > 3 && Token.Fold(words.Text).Contains(Token.Fold(corner.Name), StringComparison.Ordinal)) return corner.Number;
-        }
-        return 0;
+            if (words.Turn > 0 && corner.Official == words.Turn) return corner.Number;
+        return CornerWords.Find(words.Text, race.Track)?.Corner.Number ?? 0;
     }
 
     /// <summary>To a question of the plan.</summary>
@@ -340,12 +346,16 @@ internal sealed partial class SetupTalk
     // ---- what he feels ----
 
     /// <summary>A complaint outside of a test: noted with its corner. In a race he hears what can be turned from the seat, in the garage the engineer wants to do something about it.</summary>
-    private bool Hear(GarageWords words, RaceState race)
+    /// <returns>False: a brain can say more about it.</returns>
+    private bool Hear(GarageWords words, RaceState race, bool canThink)
     {
         var note = NoteOf(words.Complaint, words, race);
-        lab.Feel(note);
-        var facts = Where(Sheet().Feel(words.Complaint, words.Where), words, race);
         var isRacing = race.Session.IsRace && !RaceTalk.IsOver(race);
+        // In a race it is not the setup when nothing grips any more, but the tyres or the road. Who sees the race knows which.
+        var isForBrain = isRacing && canThink && words.Complaint == Feeling.NoGrip;
+        if (!isForBrain || !words.FromBrain) lab.Feel(note);
+        if (isForBrain) return false;
+        var facts = Where(Sheet().Feel(words.Complaint, words.Where), words, race);
         if (isRacing || _lab.IsFixed)
         {
             var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);
@@ -361,7 +371,8 @@ internal sealed partial class SetupTalk
         }
         else
         {
-            _plan = new Plan { Complaint = words.Complaint, Where = words.Where };
+            // "I have half an hour, and it pushes on exit."
+            _plan = new Plan { Complaint = words.Complaint, Where = words.Where, Minutes = float.IsNaN(words.Minutes) ? 0 : (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) };
             GoOn(race, isNew: true);
         }
         return true;
