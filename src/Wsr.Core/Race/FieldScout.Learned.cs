@@ -97,15 +97,13 @@ public sealed partial class FieldScout
         var number = (group.Session * Numbers) + who;
         var before = 0;
         foreach (var moment in moments)
-            if (IsSame(moment.Car, number) && Apart(moment.Place, place) <= Near) before++;
+            if (IsSame(moment.Car, number) && LapPlace.Apart(moment.Place, place) <= Near) before++;
         // Who cuts the same corner on every lap says something about himself, not about the place.
         if (before < MomentsOfOneCar) moments.Add(new Moment(place, number));
     }
 
     /// <summary>In another session everybody else counts as somebody else, but the driver stays who he is: he alone never makes a trap.</summary>
     private static bool IsSame(int one, int other) => one == other || (one % Numbers == Frame.MaxCars && other % Numbers == Frame.MaxCars);
-
-    private static float Apart(float one, float other) => MathF.Abs(one - other - MathF.Round(one - other));
 
     /// <summary>
     /// A trap is a place where at least three different cars left the track at least four times, and four times as often as on
@@ -142,10 +140,10 @@ public sealed partial class FieldScout
                 if (!seen) cars++;
             }
             var middle = sum / trap.Length;
-            if (cars >= 3) _traps[_trapCount++] = new TrapPlace(middle - MathF.Floor(middle), length, cars);
+            if (cars >= 3) _traps[_trapCount++] = new TrapPlace(LapPlace.Within(middle), length, cars);
             var left = 0;
             foreach (var moment in places)
-                if (Apart(moment.Place, middle) > 2 * Near) places[left++] = moment;
+                if (LapPlace.Apart(moment.Place, middle) > 2 * Near) places[left++] = moment;
             places = places[..left];
         }
     }

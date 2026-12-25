@@ -158,10 +158,10 @@ public sealed class IRacingTextTests
     public void Nonsense_in_numbers_and_colours_is_unknown()
     {
         var info = Read(Weekend.Replace("TrackID: 145", "TrackID: 145\n TrackLength: \n TrackPitSpeedLimit: unlimited\n WeekendOptions:\n  IncidentLimit: unlimited\n  FastRepairsLimit: unlimited", StringComparison.Ordinal)
-            + Drivers(" - CarIdx: 1", "   IRating: 0", "   LicColor: 0xundefined", "   CarClassColor: 0xffda59", "   CarClassEstLapTime: ", " - CarIdx: 200", "   UserName: \"Nobody\"", " - UserName: \"Lost\"")).Info;
+            + Drivers(" - CarIdx: 1", "   IRating: 0", "   LicColor: 0xundefined", "   CarClassColor: 0xffda59", "   CarClassEstLapTime: ", "   FlairID: 2147483647", " - CarIdx: 200", "   UserName: \"Nobody\"", " - UserName: \"Lost\"")).Info;
         Assert.True(float.IsNaN(info.Track.LengthMetres) && float.IsNaN(info.Track.PitSpeedLimit) && float.IsNaN(info.Driver(1)!.ReferenceLap));
         Assert.Equal((-1, -1, -1, 0xffda59, -1), (info.Rules.IncidentDisqualifyAt, info.Rules.FastRepairs, info.Driver(1)!.LicenceColor, info.Driver(1)!.ClassColor, info.Driver(1)!.Rating));
-        Assert.Equal(2, info.Drivers.Count);
+        Assert.Equal((2, ""), (info.Drivers.Count, info.Driver(1)!.Country));
     }
 
     [Fact]

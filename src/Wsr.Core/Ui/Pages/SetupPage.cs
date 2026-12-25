@@ -2,6 +2,7 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -172,11 +173,9 @@ public sealed partial class SetupPage : Page
         _ => "",
     };
 
-    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
+    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Format.Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-
-    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 
     // ---- pictures ----
 

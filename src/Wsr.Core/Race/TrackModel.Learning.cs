@@ -83,7 +83,7 @@ public sealed partial class TrackModel
         }, Length);
         if (!isNew) return;
         var (place, now) = (Trace.Last.Place, Trace.Count - 1);
-        var way = place - before - MathF.Round(place - before);
+        var way = LapPlace.Way(before, place);
         _stretch = Trace.Last.Is(TraceMarks.Gap | TraceMarks.Pits) ? (0, now) : (_stretch.Laps + way, _stretch.From);
         _raced = _stretch.From == now || rolls ? (0, now) : (_raced.Laps + way, _raced.From);
         if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (now, Frame.SessionTime);
@@ -238,7 +238,7 @@ public sealed partial class TrackModel
         }
         foreach (var name in _names)
         {
-            var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => Math.Min(TrackCorners.Ahead(corners[i].Apex, name.At), TrackCorners.Ahead(name.At, corners[i].Apex))).FirstOrDefault(-1);
+            var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => LapPlace.Apart(corners[i].Apex, name.At)).FirstOrDefault(-1);
             if (here < 0) continue;
             // Where the circuit has no numbers his own count.
             var turn = OwnText.TurnIn(name.Name);
@@ -257,7 +257,7 @@ public sealed partial class TrackModel
         if (CornerBefore(place) is not { } corner) return new Place(PlaceKind.Unknown, 0, "", place);
         LoadNames();
         name = OwnText.Clean(name);
-        var (next, turn) = (Corners.MinBy(other => ReferenceEquals(other, corner) ? 1 : TrackCorners.Ahead(corner.Apex, other.Apex))!, OwnText.TurnIn(name));
+        var (next, turn) = (Corners.MinBy(other => ReferenceEquals(other, corner) ? 1 : LapPlace.Ahead(corner.Apex, other.Apex))!, OwnText.TurnIn(name));
         List<CornerName> names = [.. _names.Where(other => !other.Holds(corner.Apex) && !(moves && (string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase) || (turn > 0 && OwnText.TurnIn(other.Name) == turn))))];
         if (name.Length > 0) names.Add(new CornerName(name, corner.Apex, corner.BrakingStart, corner.Exit, next.BrakingStart));
         _names = names;
@@ -329,7 +329,7 @@ public sealed partial class TrackModel
         _bends = [.. known.Corners.Select(corner => new RoadBend(StepAt(corner.Start), StepAt(corner.Tightest), StepAt(corner.End), corner.Degrees))];
         _fromLastTime = [.. known.Corners.Select((corner, i) => new Corner
         {
-            Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
+            Number = i + 1, BrakingStart = corner.Braking, Entry = LapPlace.Within(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
             Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees), ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
         })];
         _restsOn = known.Laps;

@@ -56,7 +56,7 @@ internal sealed partial class SetupTalk
             {
                 (_toldSecond, _reminded, _hasDriven) = (null, 0, false);
                 lab.Start(plan);
-                Say(("trial.start", Sheet("trial").Where("where", PlaceOfCorner(race, corner))));
+                Say(("trial.start", Sheet("trial").Where("where", race.Track.PlaceOfCorner(corner))));
             }
         }
         return true;
@@ -76,7 +76,7 @@ internal sealed partial class SetupTalk
         // He has not done it: perhaps he has not heard it, or has forgotten it.
         if (_toldSecond is not null && !_lab.LastPassCounted && LapOf(race) - _toldOnLap >= SaysItAgainAfter && _reminded < Reminders) (_toldSecond, _reminded) = (null, _reminded + 1);
         // Said once for each change of the way, on the straight before the corner.
-        if (_toldSecond == _lab.WantsSecond || (_toldSecond is null && !_lab.WantsSecond) || Waits is not null || PlaceOfCorner(race, trial.Corner) is not { Kind: PlaceKind.Turn } place) return;
+        if (_toldSecond == _lab.WantsSecond || (_toldSecond is null && !_lab.WantsSecond) || Waits is not null || race.Track.PlaceOfCorner(trial.Corner) is not { Kind: PlaceKind.Turn } place) return;
         if (SecondsTo(race, place.Fraction) is not (> AtLeastBefore and < SaysItBefore)) return;
         (_toldSecond, _toldOnLap) = (_lab.WantsSecond, LapOf(race));
         var facts = Sheet("trial");
@@ -88,7 +88,7 @@ internal sealed partial class SetupTalk
 
     private FactSheet ResultOf(TrialPlan trial, TrialResult result, RaceState race)
     {
-        var facts = Sheet("trial").Where("where", PlaceOfCorner(race, trial.Corner)).Word("verdict", result.Verdict switch
+        var facts = Sheet("trial").Where("where", race.Track.PlaceOfCorner(trial.Corner)).Word("verdict", result.Verdict switch
         {
             Verdict.TooEarly or Verdict.NotComparable => result.Second == 0 && _toldSecond == true ? "not-done" : "early", Verdict.NoRealDifference => "same", Verdict.ProvenBetter or Verdict.ProvenWorse => "proven", _ => "open",
         });

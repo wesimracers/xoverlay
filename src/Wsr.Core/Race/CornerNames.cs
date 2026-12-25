@@ -9,7 +9,7 @@ namespace Wsr.Core.Race;
 internal sealed record CornerName(string Name, float At, float From, float Exit, float Until)
 {
     /// <summary>The place lies between the braking for this corner and that for the next one. The only corner of a track has all of it.</summary>
-    public bool Holds(float place) => From == Until || TrackCorners.Ahead(From, place) < TrackCorners.Ahead(From, Until);
+    public bool Holds(float place) => From == Until || LapPlace.Ahead(From, place) < LapPlace.Ahead(From, Until);
 }
 
 /// <param name="Length">Metres of a lap when he gave the names.</param>
@@ -38,7 +38,7 @@ internal static class CornerNames
             if (!name.Holds(place.Fraction)) continue;
             var turn = Util.OwnText.TurnIn(name.Name);
             if (turn > 0 && place.Turn > 0) return place;
-            return place with { Kind = TrackCorners.Ahead(name.From, place.Fraction) <= TrackCorners.Ahead(name.From, name.Exit) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, Turn = turn > 0 ? turn : place.Turn, Name = turn > 0 ? "" : name.Name };
+            return place with { Kind = LapPlace.Ahead(name.From, place.Fraction) <= LapPlace.Ahead(name.From, name.Exit) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, Turn = turn > 0 ? turn : place.Turn, Name = turn > 0 ? "" : name.Name };
         }
         return place;
     }

@@ -19,10 +19,10 @@ public sealed class DirectorAnswerTests
 
     private static bool Tap(DirectorRace race) => race.Director.Handle(Talk, race.Race, tapped: true);
 
-    /// <summary>In the middle of the race, on a straight, and he has just said nothing.</summary>
     /// <summary>rFactor 2 says places as they are, so a test can give and take them by hand. In iRacing the road decides.</summary>
     private static readonly DemoScript GivesPlaces = DirectorRace.Calm with { Sim = Sim.RFactor2 };
 
+    /// <summary>In the middle of the race, on a straight, and he has just said nothing.</summary>
     private static DirectorRace OnTrack(Action<AppSettings>? set = null, Wsr.Core.Knowledge.IKnowledge? knowledge = null, DemoScript? script = null)
     {
         var race = script is null ? new DirectorRace(set: set, knowledge: knowledge) : new DirectorRace(script, set: set, knowledge: knowledge);

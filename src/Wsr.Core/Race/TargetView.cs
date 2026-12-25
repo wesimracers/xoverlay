@@ -92,12 +92,12 @@ public sealed class TargetWatch(Action<Action<RaceState>>? onRaceThread = null)
             return new TargetRow(words, own, from, until, target, compared);
         }
 
-        float Begins(TargetBraking braking) => braking.From - (before / lap.Length) is var place && place < 0 ? place + 1 : place;
+        float Begins(TargetBraking braking) => LapPlace.Within(braking.From - (before / lap.Length));
 
         TargetBraking? In(float from, float until)
         {
             foreach (var braking in brakings)
-                if (TrackCorners.Ahead(from, braking.From) < TrackCorners.Ahead(from, until)) return braking;
+                if (LapPlace.Ahead(from, braking.From) < LapPlace.Ahead(from, until)) return braking;
             return null;
         }
     }
