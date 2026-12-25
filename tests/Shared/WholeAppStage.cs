@@ -7,6 +7,7 @@ using Wsr.Core.Manuals;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
@@ -111,9 +112,10 @@ internal static class WholeApp
         Services = new Dictionary<ChatPlatform, PartStatus>
         {
             [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first."), [ChatPlatform.YouTube] = new("YouTube", Health.Attention, "YouTube needs a key of your own Google project first."),
-            [ChatPlatform.Discord] = new("Discord", Health.Attention, "Discord needs the token of your own bot first."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Attention, "Paste the address of a Pulsoid widget first."),
+            [ChatPlatform.Discord] = new("Discord", Health.Attention, "Discord needs the token of your own bot first."), [ChatPlatform.Heart] = new("Heart rate", Health.Attention, "Choose your strap first."),
         },
         Note = "This could not be saved. Is the disk full?",
+        Search = new StrapSearch(true, [new(new Strap(1, false, "Helio Strap"), -52), new(new Strap(2, false, ""), -84)], ""),
     };
 
     public static ChatView ChatInUse()
@@ -136,9 +138,9 @@ internal static class WholeApp
             Services = new Dictionary<ChatPlatform, PartStatus>
             {
                 [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver."), [ChatPlatform.YouTube] = new("YouTube", Health.Good, "Reads the chat of \"Spa 24 hours\" every 32 seconds, so that YouTube's free limit lasts to the end."),
-                [ChatPlatform.Discord] = new("Discord", Health.Waiting, "No connection to Discord. It is tried again by itself."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Good, "Your heart rate arrives."),
+                [ChatPlatform.Discord] = new("Discord", Health.Waiting, "No connection to Discord. It is tried again by itself."), [ChatPlatform.Heart] = new("Heart rate", Health.Good, "Connected to your strap."),
             },
-            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid-widget", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
+            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulse-strap", "obs" }, StrapName = "Helio Strap", YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
             DiscordRooms = [new("d", "#team", "Night Shift Racing"), new("e", "#general", "Night Shift Racing", Read: false), new("f", "#results", "League")], Obs = "Connected to OBS 32.2.0. The replay buffer is running.",
         };
     }
@@ -258,6 +260,12 @@ internal sealed class StandInChat(ChatView view) : IChatDesk
     public void StopSignIn() { }
     public void Keep(string secret, string value) => Kept.Add((secret, value));
     public void TestObs() { }
+    public int Beats { get; set; }
+    /// <summary>What was asked for about straps, in order.</summary>
+    public List<string> Straps { get; } = [];
+    public void SearchStraps() => Straps.Add("search");
+    public void StopSearch() => Straps.Add("stop");
+    public void Choose(Strap strap) => Straps.Add(strap.Name);
 }
 
 /// <summary>Telemetry files without files. The heights are those of a prototype that is a little too high at the front.</summary>

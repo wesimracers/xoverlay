@@ -19,7 +19,7 @@
 | Lap files of others, with the name in them | Stay on your PC. The name stands only on the page *Target lap*, and viewers do not see the lap. What it does better than you goes to the AI service you chose | Only when you allow it |
 | Chat messages you write | Twitch, YouTube or Discord | Only when you press send. What others write is never given to an AI |
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
-| Your pulse | Comes from Pulsoid to your PC. The address of your widget there stays on your PC, encrypted by Windows: whoever has it can see your pulse | Only when you switched it on |
+| Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
 | The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |

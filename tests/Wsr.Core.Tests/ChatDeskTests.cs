@@ -4,6 +4,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -21,6 +22,7 @@ public sealed class ChatDeskTests : WithFolder
     private readonly MemorySecrets _secrets = new();
     private readonly FakeVoice _voice = new();
     private readonly FakeEars _ears = new("thanks, box in two laps");
+    private readonly FakeStrapRadio _radio = new();
     private readonly AppSettings _settings = new() { Chat = { Twitch = true } };
     private readonly List<string> _links = [], _notices = [];
     private int _pictures;
@@ -33,7 +35,7 @@ public sealed class ChatDeskTests : WithFolder
         _secrets.Write("twitch", """{"access":"a1","renew":"r1","client":"app","clientSecret":"","rights":"user:read:chat user:write:chat channel:manage:broadcast"}""");
         _desk = new ChatDesk(new ChatSurroundings
         {
-            Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, Voice = _voice, Ears = _ears, TwitchClient = "app", PulsoidClient = "pulse", ShowNotice = _notices.Add, ShowHeart = heart => _beats = heart.Beats,
+            Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, Voice = _voice, Ears = _ears, TwitchClient = "app", Straps = _radio, ShowNotice = _notices.Add, ShowHeart = heart => _beats = heart.Beats,
             ShowPanel = panel =>
             {
                 _panel = panel;
@@ -711,11 +713,12 @@ public sealed class ChatDeskTests : WithFolder
     {
         _settings.Chat.Twitch = false;
         _settings.Overlays["heart"] = new OverlaySettings { On = true };
-        _secrets.Write("pulsoid", "token");
-        var watch = _web.Live("wss://dev.pulsoid.net");
+        _desk.Choose(Mine);
+        _radio.Shows(Mine);
         _desk.Apply(_settings);
+        await _time.Until(() => _radio.IsConnected);
         Beat(120);
-        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Health.Good);
+        await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Heart)?.Health == Health.Good);
         await _desk.DoneAsync();
         var before = _pictures;
         for (var beats = 121; beats < 150; beats++)
@@ -727,7 +730,70 @@ public sealed class ChatDeskTests : WithFolder
         await _desk.DoneAsync();
         Assert.Equal(before, _pictures);
 
-        void Beat(int beats) => watch.Arrive($$"""{"type":"heart_rate","heartRate":{"bpm":{{beats}} } }""");
+        void Beat(int beats) => _radio.Says(0, (byte)beats);
+    }
+
+    private static readonly Strap Mine = new(0xC1_02_03_04_05_06, IsRandom: true, "Helio Strap"), Other = new(0xA0_02_03_04_05_07, IsRandom: false, "");
+
+    /// <summary>One search and one click: that is all he has to do, ever.</summary>
+    [Fact]
+    public async Task He_searches_takes_his_strap_and_it_comes_back_after_the_next_start()
+    {
+        _settings.Chat.Twitch = false;
+        _settings.Overlays["heart"] = new OverlaySettings { On = true };
+        var surroundings = new ChatSurroundings { Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, Straps = _radio, ShowHeart = heart => _beats = heart.Beats };
+        await using (var today = new ChatDesk(surroundings))
+        {
+            today.Apply(_settings);
+            await _time.Until(() => Pulse(today) == (Health.Attention, "Choose your strap first."));
+            today.SearchStraps();
+            await _time.Until(() => today.View.Search is { Running: true, Found.Count: 0, Trouble: "" });
+            _radio.Shows(Other, -80);
+            _radio.Shows(Mine with { Name = "" }, -50);
+            await _time.Until(() => today.View.Search?.Found.Count == 2);
+            // The name comes a moment later, and a line without it does not take it away again. Nothing changes its place.
+            _radio.Shows(Mine, -55);
+            await _time.Until(() => today.View.Search!.Found[1] == new FoundStrap(Mine, -55));
+            _radio.Shows(Mine with { Name = "" }, -58);
+            await _time.Until(() => today.View.Search!.Found[1] == new FoundStrap(Mine, -58));
+            Assert.Equal(Other, today.View.Search!.Found[0].Strap);
+
+            _radio.Shows(Mine);
+            today.Choose(Mine);
+            await _time.Until(() => _radio.IsConnected && today.View is { Search: null, StrapName: "Helio Strap" });
+            _radio.Says(0x06, 77);
+            await _time.Until(() => _beats == 77 && Pulse(today) == (Health.Good, "Connected to your strap."));
+            Assert.Equal((77, true), (today.Beats, today.View.Kept.Contains("pulse-strap")));
+        }
+        Assert.False(_radio.IsConnected);
+
+        await using var tomorrow = new ChatDesk(surroundings);
+        tomorrow.Apply(_settings);
+        await _time.Until(() => _radio.IsConnected);
+        // The heart is off: nobody needs the strap, and it is free for others.
+        _settings.Overlays["heart"].On = false;
+        tomorrow.Apply(_settings);
+        await _time.Until(() => !_radio.IsConnected && tomorrow.View.Services.Count == 0);
+
+        static (Health, string) Pulse(ChatDesk desk) => desk.View.Services.GetValueOrDefault(ChatPlatform.Heart) is { } status ? (status.Health, status.Text) : default;
+    }
+
+    [Theory]
+    [InlineData(BluetoothState.On, "")]
+    [InlineData(BluetoothState.Off, "Bluetooth is switched off. Switch it on in the settings of Windows.")]
+    [InlineData(BluetoothState.Missing, "This PC has no Bluetooth. A small USB adapter is enough.")]
+    public async Task A_search_ends_by_itself_and_says_why_it_found_nothing(BluetoothState state, string trouble)
+    {
+        _radio.State = state;
+        _desk.SearchStraps();
+        await _time.Until(() => View.Search is { Running: false } search && search.Trouble == trouble, step: 1);
+        Assert.Empty(View.Search!.Found);
+        // What comes in too late from the old search is nothing for the new one.
+        _desk.SearchStraps();
+        _desk.StopSearch();
+        _radio.Shows(Mine);
+        await _desk.DoneAsync();
+        await _time.Until(() => View.Search is null);
     }
 
     [Fact]
@@ -737,13 +803,11 @@ public sealed class ChatDeskTests : WithFolder
         _settings.Chat.Twitch = false;
         _settings.Overlays["heart"] = new OverlaySettings { On = true };
         _desk.Apply(_settings);
-        await _time.Until(() => Pulse() is (Health.Attention, "Paste the address of a Pulsoid widget first."));
+        await _time.Until(() => Pulse() is (Health.Attention, "Choose your strap first."));
         _desk.Keep("pulsoid-widget", "https://pulsoid.net/");
         await _time.Until(() => View.Note == "That is no address of a Pulsoid widget. Please copy it once more.", step: 0);
         Assert.False(_secrets.Has("pulsoid-widget"));
 
-        // The address goes before a token that he had as well.
-        _desk.Keep("pulsoid", "token");
         var watch = Widget("one");
         _desk.Keep("pulsoid-widget", $" https://pulsoid.net/widget/view/{id}\r\n");
         watch.Arrive("""{"data":{"heartRate":77}}""");
@@ -751,18 +815,25 @@ public sealed class ChatDeskTests : WithFolder
         Assert.Equal(id, _secrets.Read("pulsoid-widget"));
         Assert.Contains("pulsoid-widget", View.Kept);
 
-        // Another address is used at once, and without one the token counts again.
+        // Another address is used at once, and a strap of his own goes before all of them.
         var next = Widget("two");
         _desk.Keep("pulsoid-widget", id);
         next.Arrive("""{"data":{"heartRate":78}}""");
         await _time.Until(() => _beats == 78);
         await _time.Until(() => watch.Disposed, step: 0);
-        var old = _web.Live("wss://dev.pulsoid.net");
-        _desk.Keep("pulsoid-widget", "");
-        old.Arrive("""{"type":"heart_rate","heartRate":{"bpm":79}}""");
+        _radio.Shows(Mine);
+        _desk.Choose(Mine);
+        await _time.Until(() => _radio.IsConnected && next.Disposed);
+        _radio.Says(0, 79);
         await _time.Until(() => _beats == 79);
+        // Forgotten, the widget counts again.
+        var last = Widget("three");
+        _desk.Keep("pulse-strap", "");
+        last.Arrive("""{"data":{"heartRate":80}}""");
+        await _time.Until(() => _beats == 80 && !_radio.IsConnected);
+        Assert.False(_secrets.Has("pulse-strap"));
 
-        (Health, string) Pulse() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid) is { } status ? (status.Health, status.Text) : default;
+        (Health, string) Pulse() => View.Services.GetValueOrDefault(ChatPlatform.Heart) is { } status ? (status.Health, status.Text) : default;
 
         FakeSocket Widget(string at)
         {
@@ -797,12 +868,12 @@ public sealed class ChatDeskTests : WithFolder
             _web.Live("wss://ramiel.pulsoid.net/one").Arrive("""{"data":{"heartRate":77}}""");
             _settings.Overlays["heart"] = new OverlaySettings { On = true };
             desk.Apply(_settings);
-            await _time.Until(() => desk.View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Health.Good);
+            await _time.Until(() => desk.View.Services.GetValueOrDefault(ChatPlatform.Heart)?.Health == Health.Good);
             Assert.Equal((1, 1, id), (asked, remembered, _secrets.Read("pulsoid-widget")));
             // Thrown away it stays away.
             desk.Keep("pulsoid-widget", "");
             desk.Apply(_settings);
-            await _time.Until(() => desk.View.Services[ChatPlatform.Pulsoid].Health == Health.Attention);
+            await _time.Until(() => desk.View.Services[ChatPlatform.Heart].Health == Health.Attention);
         }
         _settings.Chat.OldWidgetSeen = true;
         await using (var later = new ChatDesk(surroundings))
@@ -861,7 +932,7 @@ public sealed class ChatDeskTests : WithFolder
     [Fact]
     public async Task A_version_without_a_registration_signs_in_with_the_drivers_own_id()
     {
-        await using var desk = new ChatDesk(new ChatSurroundings { Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, TwitchClient = "", PulsoidClient = "" });
+        await using var desk = new ChatDesk(new ChatSurroundings { Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, TwitchClient = "" });
         desk.Keep("twitch", "");
         desk.Apply(_settings);
         await _time.Until(() => desk.View is { TwitchWantsId: true, TwitchClosed: true } && desk.View.Services.GetValueOrDefault(ChatPlatform.Twitch) is { Health: Health.Attention, Text: "This version is not registered at Twitch. An id of your own makes it work: two steps, once and free." });
@@ -1057,8 +1128,8 @@ public sealed class ChatDeskTests : WithFolder
         var line = await Connect();
         var reads = 0;
         _secrets.BeforeRead = name => reads += name == "twitch" ? 1 : 0;
-        _desk.Keep("pulsoid", "token");
-        await _time.Until(() => View.Kept.Contains("pulsoid"), step: 0);
+        _desk.Keep("discord", "token");
+        await _time.Until(() => View.Kept.Contains("discord"), step: 0);
         Assert.Equal(0, reads);
         Assert.False(line.Disposed);
     }

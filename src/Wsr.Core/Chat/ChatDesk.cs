@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -370,13 +371,14 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
                 message.Paid.Length > 0 ? $"{message.Paid} {message.Text}" : message.Text, message.Mine, message.ToMe || message.Kind is ChatKind.Paid or ChatKind.Raid,
                 replies && _target is { } target && target.Platform == message.Platform && target.MessageId == message.Id));
         }
-        _world.ShowPanel(_links.Keys.All(platform => platform == ChatPlatform.Pulsoid) ? ChatPanel.Empty : new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note));
+        _world.ShowPanel(_links.Keys.All(platform => platform == ChatPlatform.Heart) ? ChatPanel.Empty : new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note));
         _view = new ChatView
         {
             Messages = [.. _feed.Messages], Everyone = Everyone(), Target = _target, TargetHeld = TargetHeld, Draft = _draft, DraftNumber = _draftNumber, LongestDraft = LongestDraft, Note = _note,
             Recording = _recording is not null, Reading = _reading is not null, Silent = now < _silentUntil, Services = _links.ToDictionary(link => link.Key, link => link.Value.Status), SignIn = _signIn, Kept = _kept.ToHashSet(),
             DiscordRooms = _links.GetValueOrDefault(ChatPlatform.Discord)?.Rooms ?? [], DiscordInvitation = (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Invitation ?? "",
-            TwitchWantsId = _world.TwitchClient.Length == 0, TwitchClosed = _twitch is null && TwitchClient.Length == 0, TwitchNeedsLogin = _twitch is not { Ended: false } || !_twitch.Allows(TwitchRights), YouTubeNeedsLogin = _google is { Ended: true }, PulsoidWantsId = _world.PulsoidClient.Length == 0, PulsoidClosed = PulsoidClient.Length == 0,
+            TwitchWantsId = _world.TwitchClient.Length == 0, TwitchClosed = _twitch is null && TwitchClient.Length == 0, TwitchNeedsLogin = _twitch is not { Ended: false } || !_twitch.Allows(TwitchRights), YouTubeNeedsLogin = _google is { Ended: true },
+            Search = _search, StrapName = _strap is null ? "" : _strap.Name.Length > 0 ? _strap.Name : Strap.Nameless,
             YouTubeUsed = _budget?.Used ?? 0, Obs = _obsNote,
         };
     }
@@ -388,6 +390,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
         {
             foreach (var link in _links.Values) link.Stop.Cancel();
             _signingIn?.Cancel();
+            _searching?.Cancel();
             StopReading();
             _work.Writer.TryComplete();
         });

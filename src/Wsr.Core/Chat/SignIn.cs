@@ -15,9 +15,7 @@ namespace Wsr.Core.Chat;
 /// <param name="Site">The only site the browser may be sent to.</param>
 internal sealed record CodeSignIn(string Service, string StartAt, string TokenAt, string RightsField, string Site)
 {
-    public static readonly CodeSignIn
-        Twitch = new("Twitch", "https://id.twitch.tv/oauth2/device", "https://id.twitch.tv/oauth2/token", "scopes", "www.twitch.tv"),
-        Pulsoid = new("Pulsoid", "https://pulsoid.net/oauth2/device_authorization", "https://pulsoid.net/oauth2/token", "scope", "pulsoid.net");
+    public static readonly CodeSignIn Twitch = new("Twitch", "https://id.twitch.tv/oauth2/device", "https://id.twitch.tv/oauth2/token", "scopes", "www.twitch.tv");
 
     /// <param name="show">Gets the address for the browser and the code to compare.</param>
     /// <returns>The answer with the keys.</returns>
