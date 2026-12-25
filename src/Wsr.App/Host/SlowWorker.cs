@@ -5,8 +5,8 @@ using Wsr.Core.Util;
 namespace Wsr.App.Host;
 
 /// <summary>
-/// A thread for hours of reading that nobody waits for: it gets disk, memory and processor only when nobody else wants them.
-/// It exists only while there is something to do.
+/// A thread for hours of reading that nobody waits for: it gets disk and memory only when nobody else wants them, but the processor like others,
+/// for the reason that stands above <see cref="Worker"/>. It exists only while there is something to do.
 /// </summary>
 internal sealed class SlowWorker : IWorker, IDisposable
 {
@@ -32,8 +32,9 @@ internal sealed class SlowWorker : IWorker, IDisposable
 
     private void Work()
     {
-        const int backgroundBegins = 0x10000;
+        const int backgroundBegins = 0x10000, ordinary = 0;
         Kernel32.SetThreadPriority(Kernel32.GetCurrentThread(), backgroundBegins);
+        Kernel32.SetThreadPriority(Kernel32.GetCurrentThread(), ordinary);
         while (true)
         {
             while (_jobs.TryDequeue(out var job))

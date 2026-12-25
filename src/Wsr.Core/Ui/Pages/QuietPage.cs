@@ -14,7 +14,7 @@ public sealed class QuietPage : Page
     public override string Title => "Quiet";
     public override int Icon => Shapes.Shield;
     public override double RefreshEvery => 2;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Quiet while racing", "protection focus steal do not disturb notification popup")];
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Quiet while racing", "protection focus do not disturb notification popup")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
