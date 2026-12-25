@@ -17,6 +17,9 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>Whoever stays out two laps in a row knows what he is doing.</summary>
     private const int MostLaps = 2;
     private const int WorthTelling = 3, ChangesPerStint = 2;
+    /// <summary>Seconds and laps a new plan has to stand before it is told. While the track changes, one car that tries other tyres can turn it round for a lap, and its next lap back again.</summary>
+    private const double Stands = 20;
+    private const int StandsLaps = 2;
 
     private int _told = -1, _times, _laps, _changes, _made;
     /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
@@ -108,7 +111,7 @@ internal sealed class StopNotice() : Notice("stops")
         }
         else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", 60);
         else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
-        else if (isNew && race.Now - _planSince > 20 && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
+        else if (isNew && race.Now - _planSince > (race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter ? StandsLaps * LapTime(race) : Stands) && _changes < ChangesPerStint && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
     }
 

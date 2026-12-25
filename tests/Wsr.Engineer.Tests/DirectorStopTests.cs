@@ -430,6 +430,29 @@ public sealed class DirectorStopTests
         Assert.Equal("New plan. No more stops.", race.Line.Heard[0].Text);
     }
 
+    /// <summary>In a recorded race the first cars on slicks were quick on one lap and spun on the next: the best stop was in five laps, then in eighteen, then in six, all within three minutes.</summary>
+    [Theory]
+    [InlineData(TrackTrend.Steady, 1)]
+    [InlineData(TrackTrend.Drying, 0)]
+    public void While_the_track_changes_a_plan_is_one_when_it_has_stood_for_two_laps(TrackTrend trend, int times)
+    {
+        var race = new DirectorRace();
+        race.To(4, 0.05f);
+        race.Stops(12);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(12, 40, float.NaN, 'D')] }) });
+            Planted.Set(state.Weather, nameof(WeatherTrend.Track), trend);
+        };
+        race.Run(20);
+        race.Stops(18);
+        race.Run(110);
+        Assert.True(times == race.Times("plan.changed"), race.Story());
+        // It still stands three laps later: now it is one there, too.
+        race.Run(200);
+        Assert.True(race.Times("plan.changed") == 1, race.Story());
+    }
+
     // ---- the card with the settings ----
 
     [Fact]
