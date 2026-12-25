@@ -137,7 +137,12 @@ public sealed partial class Radio
     {
         if (_question != question) return;
         if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) return;
+<<<<<<< HEAD
+        // Often it was only misheard, and then he says it once more.
+        if (!isApologised) await FixedAsync("radio.unknown", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
+=======
         if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.unknown" : "radio.not-understood", missing);
+>>>>>>> b/next
     }
 
     /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there, and a brain may still know it.</summary>
