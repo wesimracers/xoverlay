@@ -22,14 +22,26 @@ es-419 calm  Copiado.
 es    warm  Entendido.
 
 [radio.checking] 1
-en    any  Checking.
 en    any  One moment.
-pt-BR any  Verificando.
+en    any  Let me look.
+en    any  Good question, let me see.
+en    any  Hang on, checking.
+en    any  Bear with me.
 pt-BR any  Um momento.
-pt-PT any  A verificar.
+pt-BR any  Deixa eu ver.
+pt-BR any  Boa pergunta, deixa eu ver.
+pt-BR any  Peraí, estou vendo.
+pt-BR any  Só um instante.
 pt-PT any  Um momento.
-es    any  Lo miro.
+pt-PT any  Deixa-me ver.
+pt-PT any  Boa pergunta, deixa-me ver.
+pt-PT any  Espera, estou a ver.
+pt-PT any  Só um instante.
 es    any  Un momento.
+es    any  Déjame ver.
+es    any  Buena pregunta, déjame ver.
+es    any  Espera, lo miro.
+es    any  Un instante.
 
 [radio.check] 1
 en    calm  Loud and clear.
@@ -110,6 +122,14 @@ pt-PT any  Isso não sei.
 pt-PT any  Não sei dizer.
 es    any  Eso no lo sé.
 es    any  No te sé decir.
+
+# The AI has answered twice, and both times the data proves it wrong.
+[radio.mixed-up] 1
+en    any  I got my numbers mixed up there. Ask me again.
+pt-BR any  Embolei os números aqui. Pergunta de novo.
+pt-PT any  Baralhei os números. Pergunta outra vez.
+es-ES any  Me he liado con los números. Pregúntame otra vez.
+es-419 any  Me confundí con los números. Pregúntame de nuevo.
 
 # Without a brain he knows many questions by heart. The others he does not understand, and "I don't know that" would be no answer to "I'm staying out".
 [radio.not-understood] 1
@@ -733,13 +753,13 @@ es    any  Ya está así: {pit.row}.
 
 # He has said no.
 [pit.dropped] 1
-en    any  Alright, I leave it as it is.
+en    any  OK, I leave it as it is.
 en    any  Fine, it stays as it is.
 pt-BR any  Tá, deixo como está.
 pt-BR any  Beleza, não mexo em nada.
 pt-PT any  Está bem, deixo como está.
 pt-PT any  Certo, não mexo em nada.
-es    any  Está bien, lo dejo como está.
+es    any  Vale, lo dejo como está.
 es    any  De acuerdo, no toco nada.
 
 # His ten seconds are over.

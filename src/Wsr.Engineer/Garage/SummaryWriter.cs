@@ -219,7 +219,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         foreach (var (number, test) in tests.Index())
             foreach (var fact in test.Facts) facts.Take(fact with { Path = $"test_{number + 1}{fact.Path[4..]}" });
         var (language, written) = (Languages.Parse(settings.Language), new StringBuilder());
-        var request = new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false);
+        var request = new BrainRequest(deep.Model, deep.Manner, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false);
         using var patience = new CancellationTokenSource(Patience, _clock);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, patience.Token);
         try
@@ -239,7 +239,8 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             if (name is not null) part = name;
             if (part.Length == 0) continue;
             var stream = new SentenceStream();
-            var check = new SentenceCheck(language, facts);
+            // It is read long afterwards, when nobody can ask back: everything in it has to stand in the data.
+            var check = new SentenceCheck(language, facts, isOurs: true);
             foreach (var sentence in stream.Add((name is null ? line : line[(name.Length + 1)..].Trim()) + "\n").Append(stream.End()))
                 if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Ok: true, Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
         }

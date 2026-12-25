@@ -20,6 +20,8 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **Nothing interrupts you.** Windows of other programs go away while you race and come back afterwards.
 
+**It changes itself.** Say what is wrong or what you would like. A setting changes at once; for anything else an AI, with your key, changes the program on your PC, builds it and starts it again. One click takes it back.
+
 **Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
 **For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.
@@ -32,7 +34,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
 | Program | one file, 27 MB |
-| Free ears of the engineer, only if you get them | 700 MB on the drive and about 800 MB of memory while you drive |
+| Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
 
@@ -49,7 +51,7 @@ Everything else is in the [guide](docs/GUIDE.md).
 
 ## What it never does
 
-It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you have said yes to it or pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
+It only reads the games. It never touches pedals, steering or the memory of a game, never answers for you, never hides security questions of Windows, and needs no administrator rights. On its own it sends a game only two things, both official commands of iRacing: your pit-stop order, after you pressed confirm, and iRacing's own telemetry recording on and off, in testing and practice, until you choose something else. Keys go to a game only from buttons that you gave this job. In your setup folders it only ever adds what you downloaded: nothing there is replaced or removed, and *Undo* takes it out again.
 
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. Nobody has an official answer, so the choice is yours. Everything else in the app works without him.
 
@@ -63,6 +65,6 @@ With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotne
 
 ## Licence
 
-MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Parakeet by NVIDIA (CC BY 4.0), sherpa-onnx (Apache 2.0) and ONNX Runtime (MIT).
+MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Cohere Transcribe (Apache 2.0) and ONNX Runtime (MIT), and with those of an earlier version Parakeet by NVIDIA (CC BY 4.0) and sherpa-onnx (Apache 2.0).
 
 Not connected with iRacing, Studio 397, Motorsport Games, Image Space or any AI company.

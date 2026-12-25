@@ -296,6 +296,10 @@ internal static partial class Kernel32
     [LibraryImport("kernel32")]
     public static partial int TerminateProcess(nint process, int result);
 
+    /// <summary>A second name for a file on the same drive.</summary>
+    [LibraryImport("kernel32", EntryPoint = "CreateHardLinkW", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int CreateHardLink(string name, string file, nint security);
+
     [LibraryImport("kernel32")]
     public static partial nint GetCurrentThread();
 

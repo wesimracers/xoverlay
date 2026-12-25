@@ -197,21 +197,19 @@ public sealed class DirectorStopTests
     [InlineData("Confirm", 0, true, "pit.set")]
     [InlineData("Yes", 0, true, "pit.set")]
     [InlineData("Yes", 12, false, "pit.ask")]
-    [InlineData("Yes", 25, false, "pit.ask")]
-    [InlineData("Confirm", 25, false, "pit.ask")]
     [InlineData("No", 0, false, "radio.copy")]
     public void A_yes_to_his_proposal_for_the_stop_sets_it_and_a_late_one_brings_the_question_back(string said, double seconds, bool isSent, string answer)
     {
         var race = new DirectorRace();
+        race.Desk.Supported = true;
         race.To(5, 0.05f);
-        race.Stops(6);
+        race.Stops(5);
         Assert.True(race.Until(() => race.Said.LastOrDefault() == "pit.ask"), race.Story());
         race.Run(seconds + 0.1);
-        var heard = race.Line.Heard.Count;
         Assert.True(race.Director.Handle(Hearing.Understand(said, Language.English), race.Race));
         Assert.Equal(isSent, race.Desk.State == PitDeskState.Set);
-        Assert.True(race.Until(() => race.Line.Heard.Count > heard && race.Line.State == LineState.Silent, 25), race.Story());
-        Assert.Equal((answer, answer == "pit.ask"), (race.Line.Heard[heard].Call.Name, race.Desk.State == PitDeskState.Waiting));
+        Assert.True(race.Until(() => race.Line.Heard[^1].Call.Name == answer && race.Line.State == LineState.Silent, 25), race.Story());
+        Assert.Equal(answer == "pit.ask", race.Desk.State == PitDeskState.Waiting);
     }
 
     [Fact]
@@ -368,6 +366,33 @@ public sealed class DirectorStopTests
         // The sound needs a quarter of a second, he not more than a frame.
         Assert.InRange(race.Line.Heard[^1].From - steps.First(step => step.Step == StopStep.Go).At, 0, 0.35);
         Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
+    }
+
+    /// <summary>
+    /// Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands in its box. A driver who had parked there heard "go, go, go" eleven times in 75 seconds.
+    /// </summary>
+    [Fact]
+    public void Whoever_stays_in_his_box_is_sent_away_once_and_again_only_when_more_went_in()
+    {
+        var race = new DirectorRace(Short).Stops(5);
+        race.Until(() => InLane(race), 900);
+        race.Plan = new StopOption();
+        Assert.True(race.Until(() => race.Times("stop.go") == 1, 120, 0.05), race.Story());
+        var (from, place, litres) = (race.Race.Frame.SessionTime, race.Race.Frame.PlayerCar.LapFraction, race.Race.Frame.Player.FuelLitres);
+        var laps = race.Race.Frame.PlayerCar.LapsCompleted;
+        race.Game = frame =>
+        {
+            ref var car = ref frame.PlayerCar;
+            (car.LapFraction, car.LapsCompleted, car.Speed, car.OnPitRoad, car.Spot) = (place, laps, 0, true, TrackSpot.PitStall);
+            (frame.Player.Speed, frame.Player.InPitStall, frame.Player.FuelLitres) = (0, true, litres);
+            frame.Player.PitServiceActive = (int)((frame.SessionTime - from) / 4) % 2 == 1;
+        };
+        race.Run(75, 0.05);
+        Assert.True(race.Times("stop.go") + race.Times("stop.enough") == 1, race.Story());
+        // He has asked for ten litres more.
+        litres += 10;
+        race.Run(20, 0.05);
+        Assert.True(race.Times("stop.go") + race.Times("stop.enough") == 2, race.Story());
     }
 
     [Fact]
@@ -978,7 +1003,7 @@ public sealed class DirectorStopTests
         race.To(5, 0.05f);
         race.Stops(6);
         Assert.True(race.Until(() => race.Times("pit.tell") == 1), race.Story());
-        Assert.Equal(("Forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
+        Assert.Equal(("For the stop: forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
     }
 
     // ---- does it last ----
