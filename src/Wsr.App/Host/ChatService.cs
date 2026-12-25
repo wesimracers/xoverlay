@@ -9,6 +9,7 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Ears;
 using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
@@ -61,8 +62,6 @@ internal sealed class ChatService : IAppService
             return services.Any() ? new ServiceState(Health.Good, $"{string.Join(", ", services.Select(service => service.Name))} connected") : ServiceState.Off;
         }
     }
-
-    public bool NeedsEveryFrame => _desk.View.Services.Count > 0;
 
     public void Apply(AppSettings settings)
     {
@@ -145,7 +144,7 @@ internal sealed class ChatEars(ChatSound sound, Func<EngineerSettings> settings)
     public Task<IChatRecording> ListenAsync(CancellationToken stop)
     {
         var engineer = settings();
-        if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. Choose who listens on the engineer page.");
+        if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. The page Engineer shows how, also for free.");
         try
         {
             sound.Prepare(engineer);
@@ -167,12 +166,13 @@ internal sealed class ChatRecording : IChatRecording
     private readonly ISpeaker _speaker;
     private readonly IMicrophone _source;
     private readonly IDisposable _microphone;
+    private readonly ISpeechToText _ears;
     private readonly Task<ISpeechToTextSession> _heard;
 
     /// <summary>The click tells a driver who cannot look that the microphone is open.</summary>
     public ChatRecording(ChatSound sound, ISpeechToText ears, string model, EngineerSettings engineer)
     {
-        (_speaker, _source) = (sound.Speaker, sound.Microphone);
+        (_speaker, _source, _ears) = (sound.Speaker, sound.Microphone, ears);
         _microphone = _source.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
         _speaker.Click(down: true);
         _heard = HearAsync(ears, model, engineer.Language);
@@ -200,6 +200,8 @@ internal sealed class ChatRecording : IChatRecording
         {
             trouble = error.Error.Kind switch
             {
+                // It is no service, and it knows itself what keeps it from listening.
+                _ when _ears is LocalEars => error.Error.Message,
                 AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
                 AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
                 _ => "The service that listens did not answer. Please try again.",

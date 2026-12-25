@@ -18,8 +18,6 @@ public sealed class RaceState
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
     private readonly long[] _entries = new long[Frame.MaxCars];
-    /// <summary>The laps iRacing has counted for a car that has rolled back over the line, -1 for all others.</summary>
-    private readonly int[] _rolledBack = new int[Frame.MaxCars];
     private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
     private readonly IWorker _worker;
     /// <summary>Jobs on the worker that have not answered yet.</summary>
@@ -67,7 +65,6 @@ public sealed class RaceState
         ];
         _failures = new int[_modules.Length];
         Array.Fill(_now, (float.NaN, double.NaN));
-        Array.Fill(_rolledBack, -1);
     }
 
     public IKnowledge Knowledge { get; }
@@ -145,12 +142,11 @@ public sealed class RaceState
         if (!ReferenceEquals(info, Info)) TakeInfo(info);
         for (var car = 0; car < Frame.MaxCars; car++)
         {
-            ref var sample = ref frame.Cars[car];
+            ref readonly var sample = ref frame.Cars[car];
             _before[car] = _now[car];
             // A car that blinks for a second, a place that is no real one, and a new place without a new time (iRacing's clock
             // stalls for a step) are passed over, or the line gets lost.
             if (sample.InWorld && !sample.HeldAtLine && sample.SeenAt != _now[car].At) _now[car] = (sample.LapFraction, sample.SeenAt);
-            sample.Miscount = MiscountOf(car, sample);
         }
         Session.Update();
         if (Session.Settling) return;
@@ -162,21 +158,6 @@ public sealed class RaceState
         while (_finished.TryDequeue(out var done))
             if (done.Epoch == Epoch) Guard("result", done.Take);
         for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
-    }
-
-    /// <summary>
-    /// iRacing's count of laps does not always fit to the place. Who spins or rolls back over the line keeps the lap he has just begun: with it he
-    /// would lead the race by most of a lap, and everybody else would seem that far behind. And whoever is over the line at the green flag, or
-    /// starts from the pits behind it, has no lap yet. Our readers of the other games count by the place itself.
-    /// </summary>
-    private sbyte MiscountOf(int car, in CarSample sample)
-    {
-        const float roll = 0.01f, justOver = 0.2f;
-        if (Frame.Sim != Sim.IRacing || !sample.InWorld || Frame.Phase < SessionPhase.Racing) _rolledBack[car] = -1;
-        else if (sample.LapsCompleted < 0) return (sbyte)(sample.LapFraction < justOver ? 1 : 0);
-        else if (_before[car].Place + 1 - _now[car].Place is >= 0 and < roll && _now[car].At - _before[car].At < 2) _rolledBack[car] = sample.LapsCompleted;
-        else if (sample.LapFraction < 0.5f || sample.LapsCompleted != _rolledBack[car]) _rolledBack[car] = -1;
-        return (sbyte)(_rolledBack[car] >= 0 ? -1 : 0);
     }
 
     /// <summary>
@@ -342,7 +323,6 @@ public sealed class RaceState
         Info = RaceInfo.Empty;
         Array.Clear(_entries);
         Array.Fill(_now, (float.NaN, double.NaN));
-        Array.Fill(_rolledBack, -1);
         Each(static module => module.Reset());
     }
 }

@@ -24,9 +24,9 @@ public sealed class StrategySpeedTests
             Cars = [.. Enumerable.Range(0, 60).Select(i => new StrategyCar(i, 1 + (i % 3), 40, dice.NextSingle(), 0.03f, 95 + (i % 3 * 6) + dice.NextSingle(), 0, 3 + (i % 25), 2, 6 + (i % 25), 60, i % 3 == 2 ? 60 - (i * 2) : float.NaN))],
         };
         var brain = new StrategyBrain();
-        // Other tests run beside this one: one quick try is enough.
+        // Other tests run beside this one: the quickest of some tries counts.
         var least = double.PositiveInfinity;
-        for (var i = 0; i < 20 && least > 1000; i++)
+        for (var i = 0; i < 4; i++)
         {
             var watch = Stopwatch.StartNew();
             Assert.NotNull(brain.Solve(input).Plan);

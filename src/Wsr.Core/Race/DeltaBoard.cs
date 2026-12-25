@@ -24,8 +24,7 @@ internal sealed partial class DeltaJson : JsonSerializerContext;
 
 /// <summary>
 /// How the running lap compares with a reference lap at the same place. The reference is a lap of the driver, stored by
-/// distance, so it is right in every game. A lap that does not count only helps out in its own session until there is one that
-/// does: in iRacing a single point is enough, and in one recorded race every lap had one. Only ClassBest is somebody else's: <see cref="PaceCurves.BestLapCells"/>.
+/// distance, so it is right in every game and never uses an invalid lap. Only ClassBest is somebody else's: <see cref="PaceCurves.BestLapCells"/>.
 /// </summary>
 public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 {
@@ -37,10 +36,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Length and share of wet laps may differ by this much between two races that are compared.</summary>
     private const float SameKind = 0.1f;
 
-    /// <summary>Points and wide moments spoil a lap for the lists, hardly ever for a comparison.</summary>
-    private const LapMarks OnlySpoiled = LapMarks.Incident | LapMarks.OffTrack | LapMarks.Invalid;
-
-    private readonly Trace _best = new(), _allTime = new(), _last = new(), _spoiled = new();
+    private readonly Trace _best = new(), _allTime = new(), _last = new();
     /// <summary>The running lap, and the finished one that waits until the lap book knows whether it counts.</summary>
     private float[] _running = new float[Cells + 1], _done = new float[Cells + 1];
     private int _next;
@@ -58,10 +54,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     private float _length;
     private int _lapsSeen;
 
-    /// <summary>There is no lap that counts yet: until then it is the fastest one that does not.</summary>
-    public bool IsStandIn(DeltaAgainst reference) => !float.IsNaN(_spoiled.LapTime) && (reference == DeltaAgainst.SessionBest ? float.IsNaN(_best.LapTime) : reference == DeltaAgainst.LastLap && float.IsNaN(_last.LapTime));
-
-    /// <summary>Seconds, negative = faster than the reference. NaN until a whole reference lap exists.</summary>
+    /// <summary>Seconds, negative = faster than the reference. NaN until a clean reference lap exists.</summary>
     public float Against(DeltaAgainst reference) => IsRunning ? (float)(_seenAt - _began) - SecondsAt(reference, _place) : float.NaN;
 
     /// <summary>Seconds ahead (+) of or behind (-) the driver's last race of the same length on this track in this car, at the same lap.</summary>
@@ -77,7 +70,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 
     public override void Reset()
     {
-        foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last, _spoiled]) trace.LapTime = float.NaN;
+        foreach (var trace in (ReadOnlySpan<Trace>)[_best, _allTime, _last]) trace.LapTime = float.NaN;
         (_next, _place, _seenAt, _began, _doneAt, _newAllTime) = (0, float.NaN, double.NaN, double.NaN, double.NaN, false);
         _seconds.Clear();
         _fuel.Clear();
@@ -170,12 +163,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
             return;
         }
         _doneAt = double.NaN;
-        if ((lap.Marks & LapRecord.Explained & ~OnlySpoiled) != 0 || !(MathF.Abs(lap.Time - _done[Cells]) < 0.5f)) return;
-        if ((lap.Marks & OnlySpoiled) != 0)
-        {
-            if (!(lap.Time >= _spoiled.LapTime)) _spoiled.Take(_done, lap.Time);
-            return;
-        }
+        if ((lap.Marks & LapRecord.Explained) != 0 || !(MathF.Abs(lap.Time - _done[Cells]) < 0.5f)) return;
         _last.Take(_done, lap.Time);
         if (!(lap.Time >= _best.LapTime)) _best.Take(_done, lap.Time);
         if (lap.Time >= _allTime.LapTime) return;
@@ -194,7 +182,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
             for (var i = 0; i < whole && i < cells.Length; i++) seconds += cells[i];
             return whole >= cells.Length ? seconds : seconds + (cells[whole] * ((place * cells.Length) - whole));
         }
-        var trace = IsStandIn(reference) ? _spoiled : reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
+        var trace = reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
         if (float.IsNaN(trace.LapTime)) return float.NaN;
         var cell = Math.Min((int)(place * Cells), Cells - 1);
         return trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));
