@@ -77,7 +77,7 @@ internal sealed class Parts : IDisposable
         var places = new UserFolders(Program.IsTest ? ownFolder : "");
         SetupLab? lab = null;
         var shops = SetupService.Shops(places, ownFolder, () => lmu.UserData, Worker, secrets, () => lab?.Tracks ?? []);
-        shops.Told += (title, text) => app.Post(() => app.Tell(title, text));
+        shops.Told += (title, text) => app.Post(() => app.Tell(title, text, "Setup"));
         if (isReal) Loop.Watch(shops.Follow);
         lab = new SetupLab(memory.Knowledge, cars, Worker) { ShopOf = shops.ShopOf };
         Loop.Watch(lab.Follow);
@@ -108,11 +108,7 @@ internal sealed class Parts : IDisposable
         Loop.Watch(laps.Follow);
         var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post);
         Loop.Watch(target.Follow);
-        var view = new TargetWatch(work => _ = Loop.AskAsync(race =>
-        {
-            work(race);
-            return true;
-        }, CancellationToken.None));
+        var view = new TargetWatch();
         Loop.Watch(view.Follow);
         chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);

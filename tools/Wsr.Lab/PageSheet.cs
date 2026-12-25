@@ -110,8 +110,8 @@ internal static class PageSheet
         {
             // The page of the same name comes first.
             var stage = Open(at, "Overlays");
-            var rpm = stage.Find("RPM")!.Value;
-            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
+            var map = stage.Find("Map")!.Value;
+            return stage.Click(map.X + 5, map.Y + map.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
@@ -123,8 +123,10 @@ internal static class PageSheet
         ("overlays-layout", at => Open(at, "Overlays", app => app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race", When = new() { Game = Sim.LeMansUltimate, Sessions = [SessionKind.Race] } })).ScrollTo("Add a layout", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Add a layout")),
         ("overlays-moving", at => Open(at, "Overlays", app =>
         {
-            (app.Status, app.Settings.FixedLayout) = (app.Status with { Arranging = true }, "Night race");
+            (app.Status, app.Settings.FixedLayout) = (app.Status with { Arranging = true, ArrangedFor = "the layout Night race in iRacing" }, "Night race");
             app.Settings.Layouts.Add(new LayoutSettings { Name = "Night race" });
+            app.Settings.Meet(Sim.IRacing);
+            app.Settings.Meet(Sim.LeMansUltimate);
         }).Click("Normal layout").Click("Night race")),
         ("look", at => Open(at, "Look")),
         ("look-check", at => Open(at, "Look").Wait().ScrollTo("Not sure?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Not sure?")),
@@ -157,28 +159,14 @@ internal static class PageSheet
         ("setup-test", at => Open(at, "Setup").ScrollTo("Start", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Start")),
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
-        ("setup-words", at => Open(at, "Setup", app =>
-        {
-            var lab = app.Service<SetupLab>();
-            lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Exit);
-            lab.LearnWord("nervosa", Feeling.Snappy, FeelingPhase.Everywhere);
-        }).Click("Results").Turn(at, 9).ScrollTo("Add a word", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Add a word").Turn(at, 9)),
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
+        ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("target", at => Open(at, "Target lap")),
         ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
         ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
         ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
         ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
-        ("target-names", at =>
-        {
-            var stage = Against(at, laps: 5, TargetPages.Coach);
-            var watch = stage.App.Service<TargetWatch>();
-            var worst = watch.Now.Rows.OrderByDescending(row => row.Compared?.Worth).ToList();
-            watch.Call(worst[1], "Karussell");
-            watch.Call(worst[0], "Where I always go wide");
-            return stage.Send(default).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3);
-        }),
         ("target-none", at => Open(at, "Target lap", app =>
         {
             app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs in ROA." });
@@ -230,6 +218,7 @@ internal static class PageSheet
         ("welcome", at => Help(at, desk => desk.AsksWhereToLive = true)),
         ("welcome-newer", at => Help(at, desk => (desk.AsksWhereToLive, desk.InstalledVersion) = (true, "1.3.2"))),
         ("first-people", at => First(at)),
+        ("first-invited", at => First(at, by: [new("1", "Maria")])),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
         ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
@@ -247,7 +236,8 @@ internal static class PageSheet
     });
 
     /// <param name="old">Other people and old apps on this PC, so that every question is asked.</param>
-    private static Stage First((int Width, int Height, float Scale) at, bool old = true)
+    /// <param name="by">Those who share already and let him in.</param>
+    private static Stage First((int Width, int Height, float Scale) at, bool old = true, params WindowsUser[] by)
     {
         File.WriteAllText(Path.Combine(Old.FullName, "overlay.json"), """{"ui":{"font_size":12},"windows":{"relative":{"x":900,"y":700,"width":365,"height":166,"enabled":true},"rpm":{"x":700,"y":40,"width":570,"height":10},"fuel":{"x":9000,"y":40}},"fuel_settings":{"reserve_liters":1},"heart_settings":{"widget_url":"x"},"race_protection":{"enabled":true}}""");
         File.WriteAllText(Path.Combine(Old.FullName, "blacklist.json"), """{"ids":[11,12,13]}""");
@@ -256,6 +246,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
+            app.SharedBy = by;
             if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
@@ -288,9 +279,13 @@ internal static class PageSheet
     private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
     {
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
-        // As after a real race: with its recording.
-        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(memory.Recordings).FullName, "race.wsr"), [1]);
-        foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
+        // As after a real race: with its recording. Two with the same one would be the same race.
+        Directory.CreateDirectory(memory.Recordings);
+        foreach (var race in races)
+        {
+            File.WriteAllBytes(Path.Combine(memory.Recordings, race.Id + ".wsr"), [1]);
+            memory.History.Add(race with { Recordings = [race.Id + ".wsr"] });
+        }
         app.Extras.Insert(0, memory);
     });
 

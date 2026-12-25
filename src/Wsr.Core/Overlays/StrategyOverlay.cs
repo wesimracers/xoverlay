@@ -277,7 +277,7 @@ public sealed class StrategyOverlay : Overlay
             Mark(list, style, lanes, taken, lap, lap, words, theme.Text, 1, Bell);
         }
         for (var i = 0; i < now.Next.Count; i++)
-            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, "low sun", theme.Text, 0);
+            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, NowOverlay.LowSun(text, race, mark), theme.Text, 0);
     }
 
     /// <summary>The numbers of the laps: the running one and every planned stop on a plate, those of the window bright, and the flag behind the last one.</summary>
@@ -419,7 +419,7 @@ public sealed class StrategyOverlay : Overlay
             var order = now.Orders[i];
             if (LapOf(order, race) >= 0) continue;
             if (used > 0) Add(text, ", ", ref used);
-            Name(order, race.Track, text, ref used);
+            Name(order, text, ref used);
         }
         if (used == 0) return;
         var size = style.Label.Size;
@@ -433,7 +433,7 @@ public sealed class StrategyOverlay : Overlay
             used += more.Length;
         }
 
-        static void Name(Order order, TrackModel track, Span<char> text, ref int used)
+        static void Name(Order order, Span<char> text, ref int used)
         {
             Span<char> buffer = stackalloc char[32], number = stackalloc char[16];
             var who = order.Side switch { Side.Ahead => " ahead", Side.Behind => " behind", Side.Leader => " to P1", _ => "" };
@@ -446,7 +446,7 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.RainStarts => "rain",
                 OrderWhen.RivalPits => Format.Line(buffer, $"car{who} pits"),
                 OrderWhen.LastLap => "last lap",
-                OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
+                OrderWhen.AtTurn => Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
                 _ => "reminder",
             }, ref used);

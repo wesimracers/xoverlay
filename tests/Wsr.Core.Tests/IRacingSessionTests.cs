@@ -202,7 +202,7 @@ public sealed class IRacingSessionTests
         evening.Step();
         Assert.Same(info, evening.Reader.Info);
         evening.Wait(3);
-        Assert.Equal("RACE TWO", evening.Reader.Info.Session(1)!.Name);
+        Assert.Equal("Race two", evening.Reader.Info.Session(1)!.Name);
         Assert.Equal(info.Drivers.Count, evening.Reader.Info.Drivers.Count);
     }
 
