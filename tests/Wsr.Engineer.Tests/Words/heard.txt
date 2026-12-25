@@ -938,3 +938,27 @@ es-ES | ¿cómo dices? | SayAgain
 es-ES | ¿me recibes? | RadioCheck
 es-419 | podés hablar | Talk
 es-419 | decime el gap con el de atrás | gap-behind
+
+# Ordinary words that are one letter away from one of ours are themselves.
+en | this is boring | Unsure
+en | that's quite good | Unsure
+en | I forgot the fuel | Unsure
+pt-BR | esqueci o combustível | Unsure
+pt-BR | falha no carro | Unsure
+pt-BR | vou pra garagem | Unsure
+es-ES | voy a pasar | Unsure
+es-ES | lo quiero adelantar | Unsure
+es-ES | olvidé el combustible | Unsure
+es-419 | esto es un desastre | Unsure
+es-ES | coger | Unsure
+
+# Whoever is behind himself wants to know about the car ahead.
+en | how far am I behind | gap-ahead
+en | how much am I behind the leader | gap-leader
+en | how far am I ahead | gap-behind
+en | how far am I behind him | gap-ahead
+pt-BR | quanto eu tô atrás | gap-ahead
+pt-BR | quanto eu tô atrás do líder | gap-leader
+pt-BR | quanto eu tô na frente | gap-behind
+es-ES | ¿cuánto voy por detrás? | gap-ahead
+es-419 | ¿por cuánto voy adelante? | gap-behind

@@ -335,7 +335,8 @@ hear.slips = few all=fuel | few will=fuel | fuels=fuel | fuel is=fuel | tired=ty
 hear.gap = gap | how far | distance | difference | interval | how close | close | far
 hear.who = who | which car | what car | what number | which number | what is the number
 hear.ahead = ahead | has # on you | has got # on you | is got # on you | in front | car ahead | car in front | guy in front | guy ahead | next car | front | up front | one ahead | one in front | car up ahead | how far behind am i | how far back am i
-hear.behind = behind | you have # on @ | you have got # on @ | behind me | car behind | guy behind | one behind | following me | chasing me | on my tail | back | how far ahead am i | how far in front am i
+  | am i behind | i am behind
+hear.behind = behind | you have # on @ | you have got # on @ | behind me | car behind | guy behind | one behind | following me | chasing me | on my tail | back | how far ahead am i | how far in front am i | am i ahead | i am ahead
 hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
@@ -385,7 +386,8 @@ hear.other = what lap are | which lap are | what lap is | laps have i done | lap
   | when it stops raining | if it stops raining | when the rain stops | if the rain stops | behind him | ahead of him | in front of him | is he in my class | is the car * in my class | is the guy * in my class
   | is the next car in my class | same class | left front | front left | right front | front right | left rear | rear left | right rear | rear right | how is the front | is the front | front wing | rear wing | front end | rear end
   | stop the car | do not like | i am pitting | i am boxing | i am stopping | we are pitting | we are boxing | we are stopping | ^ pitting now $ | ^ boxing now $ | ^ stopping now $ | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel
-  | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit | my pit box | what track | been out | is the lap | is my lap | is a lap
+  | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit | my pit box | what track | been out | is the lap | is my lap | is a lap | boring | forgot | quite | starting
+  | started
 hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may

@@ -54,7 +54,7 @@ public static class Hearing
     private static readonly (Word Words, string Topic)[] Topics =
     [
         (Word.Gap | Word.Ahead, "gap-ahead"), (Word.Ahead, "gap-ahead"), (Word.Gap | Word.Behind, "gap-behind"), (Word.Behind, "gap-behind"),
-        (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
+        (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Ahead | Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"),
         (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
@@ -67,7 +67,8 @@ public static class Hearing
     public static Heard Understand(string said, Language language)
     {
         var heard = Read(said, Lexicon.For(language));
-        return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English)) : heard;
+        // "Coger" is a Spanish word and no "roger" that somebody has misheard.
+        return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English), repair: false) : heard;
     }
 
     /// <summary>
@@ -92,9 +93,9 @@ public static class Hearing
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
     public static IReadOnlyList<string> RacingWords(Language language) => [.. Lexicon.For(language)["racing-words"].Select(word => Lexicon.Variant(word, language))];
 
-    private static Heard Read(string said, Lexicon lexicon)
+    private static Heard Read(string said, Lexicon lexicon, bool repair = true)
     {
-        var items = new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items).ToList();
+        var items = new Sentence(Correct(said, lexicon, repair), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items).ToList();
         if (Meanings(items, lexicon) is not { } words) return Heard.Unsure;
         var numbers = items.Where(item => item.Number is not null).Select(item => item.Number!).ToList();
         var core = words & ~(Word.Filler | Word.Me | Word.He | Word.That);
@@ -214,7 +215,7 @@ public static class Hearing
     }
 
     /// <summary>Repairs what recognisers get wrong: known slips first, then words one or two letters away from one we know.</summary>
-    private static string Correct(string said, Lexicon lexicon)
+    private static string Correct(string said, Lexicon lexicon, bool repair = true)
     {
         var words = Token.Split(said, lexicon).Where(token => token.Kind != TokenKind.Mark || token.Text is "%" or "#").Select(token => token.Text).ToList();
         var text = $" {string.Join(' ', words)} ";
@@ -225,7 +226,7 @@ public static class Hearing
         }
         return string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
         {
-            if (word.Length < 5 || !word.All(char.IsLetter) || lexicon.Knows(word)) return word;
+            if (!repair || word.Length < 5 || !word.All(char.IsLetter) || lexicon.Knows(word)) return word;
             var near = lexicon.HeardWords.Where(known => known.Length > 4).Select(known => (Word: known, Distance: Fuzzy.Distance(known, word))).MinBy(match => match.Distance);
             return near.Distance <= (word.Length > 7 ? 2 : 1) ? near.Word : word;
         }));

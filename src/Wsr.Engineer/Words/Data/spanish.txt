@@ -356,9 +356,10 @@ hear.slips = gab=gap | cap=gap | gaps=gap | boxe=box | bos=box | boxs=boxes | ne
 hear.gap = gap | diferencia | distancia | hueco | intervalo | que tan lejos | que tan cerca | ventaja | cerca | lejos
 hear.who = quien | que coche | que auto | cual coche | cual auto | quien es | que numero | cual es el numero
 hear.ahead = delante | adelante | de delante | de adelante | el de delante | el de adelante | por delante | enfrente | coche de delante | auto de adelante | siguiente coche | delante de mi | adelante mio | siguiente auto
-  | me saca el de delante | me saca el de adelante | me lleva el de delante | me lleva el de adelante | tio de delante | tipo de delante | tipo de adelante
+  | me saca el de delante | me saca el de adelante | me lleva el de delante | me lleva el de adelante | tio de delante | tipo de delante | tipo de adelante | voy detras | voy atras | voy por detras | voy por atras | estoy detras
+  | estoy atras | estoy por detras
 hear.behind = detras | atras | de detras | de atras | el de detras | el de atras | por detras | coche de detras | auto de atras | detras de mi | atras mio | a mi espalda | le saco al de detras | le saco al de atras | tio de detras
-  | tio de atras | tipo de atras
+  | tio de atras | tipo de atras | voy delante | voy adelante | voy por delante | estoy delante | estoy adelante | estoy por delante
 hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina
 hear.energy = energia | energia virtual | bateria
@@ -408,7 +409,8 @@ hear.filler = pronto | llevo | ese | esa | rato | ya | menor | mayor | curva | p
   | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el | eh | em | pues | ratito | que tal
 hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro | cuando pare de llover | cuando deje de llover | si para de llover | si deja de llover | cuando pare la lluvia
   | en cuanto pare de llover | en cuanto deje de llover | tiene que parar | tiene que entrar | va a parar | va a entrar | el de delante para $ | el de adelante para $ | el de detras para $ | el de atras para $ | el lider para $
-  | el de delante todavia para $ | el de adelante todavia para $ | el de atras todavia para $ | se me va | se va de atras | se va de cola | ha sido la parada | fue la parada | por que
+  | el de delante todavia para $ | el de adelante todavia para $ | el de atras todavia para $ | se me va | se va de atras | se va de cola | ha sido la parada | fue la parada | por que | adelanta | adelantar | adelanto | atencion
+  | coger | dando | falla | quema | queja | manda | olvide | pasar | pasa | desastre | salto | vista
 hear.asks = sera
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may

@@ -356,7 +356,9 @@ hear.slips = num=nao | gape=gap | guep=gap | gepe=gap | gapi=gap | gab=gap | cap
 hear.gap = gap | diferenca | distancia | intervalo | quao longe | quao perto | perto | longe
 hear.who = quem | quem é | qual carro | que carro | qual é o carro | que numero | qual numero | qual é o numero
 hear.ahead = frente | da frente | na frente | a frente | de frente | carro da frente | o da frente | adiante | na minha frente | a minha frente | proximo carro | cara da frente | gajo da frente | o gajo da frente | piloto da frente
-hear.behind = atras | tras | de tras | carro de tras | o de tras | atras de mim | na minha cola | cara de tras | gajo de tras | o gajo de tras | piloto de tras
+  | estou atras | vou atras | estamos atras
+hear.behind = atras | tras | de tras | carro de tras | o de tras | atras de mim | na minha cola | cara de tras | gajo de tras | o gajo de tras | piloto de tras | estou na frente | estou a frente | vou na frente | vou a frente
+  | estamos na frente | estamos a frente
 hear.leader = lider | primeiro | primeiro colocado | ponteiro
 hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | combustivel no tanque
 hear.energy = energia | energia virtual | bateria
@@ -410,7 +412,7 @@ hear.filler = como é que | bocadinho | vem | vindo | algum | alguma | menor | m
   | tudo | estamos | sao | ser | da corrida | corrida | estas | restantes | nosso | tempo | disso | nisso | onde | hum | ah | eh | uh | pa | vao
 hear.other = em que volta | qual volta | que volta | sente | sinto | alcanco | pego | porque | acelero | poupo | rapido | mais rapido | quando parar de chover | se parar de chover | quando deixar de chover | quando a chuva parar
   | assim que parar de chover | tem que parar | tem de parar | vai parar | vai entrar | o da frente para $ | o de tras para $ | da frente ainda para $ | de tras ainda para $ | o lider para $ | ele para $ | frente do carro
-  | frente do meu carro | foi a parada | foi a paragem | o da frente ainda para $ | o de tras ainda para $ | por que
+  | frente do meu carro | foi a parada | foi a paragem | o da frente ainda para $ | o de tras ainda para $ | por que | vista | falha | garagem | dinheiro | brigando | esqueci | esquenta | ligar | passei
 hear.asks = sera
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may

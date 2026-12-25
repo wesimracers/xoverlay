@@ -499,6 +499,39 @@ public sealed class DirectorAnswerTests
         Assert.Equal("radio.not-again", race.Said.Last());
     }
 
+    /// <summary>"Last lap?" "Last lap, thirty-five two." With two laps to go he would take that for a yes.</summary>
+    [Fact]
+    public void Near_the_end_nobody_mistakes_his_last_lap_time_for_the_last_lap()
+    {
+        var race = OnTrack();
+        race.Director.Handle(Hearing.Understand("Last lap?", Language.English), race.Race);
+        race.Run(8);
+        Assert.Equal(["answer.last-lap"], race.Said);
+        race.Modules = now => Planted.Set(now.Finish, nameof(RaceFinish.LapsToGo), 2.4f);
+        race.Run(1);
+        race.Director.Handle(Hearing.Understand("Last lap?", Language.English), race.Race);
+        race.Run(12);
+        Assert.Equal(["answer.last-lap", "answer.laps", "answer.last-lap"], race.Said);
+        Assert.Contains("laps to go", race.Line.Heard[^2].Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>"Do I still have to stop?" is a question about the race, and he goes on speaking about stops afterwards.</summary>
+    [Theory]
+    [InlineData("Do I still have to stop?")]
+    [InlineData("does he have to stop")]
+    [InlineData("that's not good")]
+    public void A_question_with_stop_in_it_silences_nothing(string said)
+    {
+        var race = OnTrack();
+        race.Race.Orders.Add(new Order(OrderWhen.EveryLaps, 9, "fuel"));
+        race.Goal = Push;
+        Assert.True(race.Until(() => race.Times("goal.push") == 1));
+        Assert.False(race.Director.Handle(Hearing.Understand(said, Language.English), race.Race));
+        race.Run(5);
+        Assert.Single(race.Race.Orders.Open);
+        Assert.DoesNotContain("radio.not-again", race.Said);
+    }
+
     [Fact]
     public void His_own_rules_are_read_back_at_most_twice_and_only_where_he_made_them()
     {
