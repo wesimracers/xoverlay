@@ -99,6 +99,17 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
     public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
 
+    /// <summary>By the settings or by a button, whether it is on the screen now or not.</summary>
+    public bool AnyOn
+    {
+        get
+        {
+            foreach (var item in _items)
+                if (IsOn(item)) return true;
+            return false;
+        }
+    }
+
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
     public bool Editing => _editing;
@@ -239,7 +250,8 @@ internal sealed class OverlayHost : IDisposable
         item.LastPaint = step;
         try
         {
-            item.EnsureWindow(this, _settings.Look);
+            // Asked here and not in there: with its three answers to the mouse the method makes an object with every call.
+            if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
@@ -360,9 +372,8 @@ internal sealed class OverlayHost : IDisposable
         private (Glass, bool, bool) KindFor(LookSettings look) =>
             (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
-        public void EnsureWindow(OverlayHost host, LookSettings look)
+        public void OpenWindow(OverlayHost host, LookSettings look)
         {
-            if (Window is not null) return;
             _kind = KindFor(look);
             Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
             {
