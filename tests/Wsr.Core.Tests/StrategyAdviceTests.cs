@@ -3,6 +3,7 @@ using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 
 namespace Wsr.Core.Tests;
@@ -122,7 +123,7 @@ public sealed class StrategyAdviceTests
     public void Low_sun_is_told_when_it_shines_into_a_braking_zone(bool aside, float degrees, bool isTold)
     {
         var (told, from) = (false, float.NaN);
-        Play(DemoScript.Dry, 1000, (race, _) =>
+        var after = Play(DemoScript.Dry, 1000, (race, _) =>
         {
             float[] brakes = [.. race.Track.Corners.Where(corner => corner.Slows).Select(corner => race.Track.DirectionAt(corner.BrakingStart))];
             // Straight into one of them, or as far as possible from all.
@@ -132,6 +133,8 @@ public sealed class StrategyAdviceTests
         }, frame => frame.Weather = frame.Weather with { SunHeight = degrees * MathF.PI / 180, SunFrom = from }, step: 0.5);
         Assert.False(float.IsNaN(from));
         Assert.Equal(isTold, told);
+        // With the number of the corner: "low sun" alone helps nobody.
+        if (isTold) Assert.Contains($"low sun T{after.Track.Corners.First(corner => corner.Slows).Official}", string.Join('|', ViewsStage.Rows(new ViewsStage(after).Draw(new StrategyOverlay()))));
     }
 
     // ---- his own idea ----

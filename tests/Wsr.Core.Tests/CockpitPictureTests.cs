@@ -224,6 +224,9 @@ public sealed class CockpitPictureTests
             CockpitStage.TextsOf(stage.Says("Hold this pace. Thirty-five seconds to the car ahead and fifty-three to the one behind.", tap: "say again").Draw(panel)));
         stage.Context.Tap = "";
         Assert.Equal("HOLD | 35 s / 53 s | L41 last lap", CockpitStage.TextsOf(stage.Run(7).Calm().Topic(NowTopic.None).Draw(panel)));
+        // Where the corners have no numbers yet, it is still true.
+        stage.Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LowSun, 41, 44, -1, 0.3f));
+        Assert.Equal("HOLD | 35 s / 53 s | L41 low sun", CockpitStage.TextsOf(stage.Draw(panel)));
     }
 
     /// <summary>"L20 last lap" stood there for ten minutes in two recorded races, and he drove 21.</summary>

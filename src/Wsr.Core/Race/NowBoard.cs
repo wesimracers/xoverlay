@@ -190,14 +190,12 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         ref readonly var car = ref Frame.PlayerCar;
-        // Until the first car has shown the way into the pits: the line.
-        var entry = Race.Track.PitEntry is >= 0 and var seen ? seen : 1;
-        var way = entry - car.LapFraction;
+        var way = Race.Track.WayToPits;
         if (!Race.Session.Racing || !Frame.PitsOpen || !(way > 0)) return false;
-        var seconds = Race.Curves.Seconds(me, car.LapFraction, entry).Value;
+        var seconds = Race.Curves.Seconds(me, car.LapFraction, car.LapFraction + way).Value;
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
         var planned = Race.Strategy is { CallsIn: true, Plan.Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
-        if (planned == default && !RunsDry(way)) return false;
+        if (planned == default && !RunsDry()) return false;
         topic = topic with
         {
             Kind = NowKind.BoxThisLap, Car = me, Seconds = MathF.Ceiling(seconds), Trust = planned == default ? Trust.Measured : Trust.Estimated,
@@ -209,16 +207,13 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     }
 
     /// <summary>
-    /// Fuel or energy lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that. The strategist
-    /// may count with a driver who saves; without him the reserve stays in the tank. On the last lap the flag is as near as the pits.
-    /// In qualifying it is that way on purpose, and a call at the end of a fast lap would cost just that lap.
+    /// The strategist may count with a driver who saves; without him the reserve stays in the tank. In qualifying the tank is nearly empty on purpose,
+    /// and a call at the end of a fast lap would cost just that lap.
     /// </summary>
-    private bool RunsDry(float way)
+    private bool RunsDry()
     {
-        return Race.Session.Kind != SessionKind.Qualifying && (Ends(Race.Fuel) || Ends(Race.Energy));
-
-        bool Ends(ResourcePlan plan) => plan.Available && (Race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) is var laps && laps < way + 1
-            && !(Race.Finish.LapsToGo <= Math.Max(laps, 1.05f - Frame.PlayerCar.LapFraction));
+        var hasPlan = Race.Strategy.Plan is not null;
+        return Race.Session.Kind != SessionKind.Qualifying && (Race.Fuel.RunsDry(hasPlan) || Race.Energy.RunsDry(hasPlan));
     }
 
     // ---- what comes towards him ----
@@ -259,8 +254,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         var (here, nearest) = (Frame.PlayerCar.LapFraction, SlipperyFrom);
         foreach (ref readonly var stretch in Race.Field.Slippery)
         {
-            var (length, into) = (stretch.To - stretch.From, here - stretch.From);
-            var seconds = into - MathF.Floor(into) < length - MathF.Floor(length) ? 0 : Race.Curves.Seconds(me, here, stretch.From).Value;
+            var seconds = LapPlace.Ahead(stretch.From, here) < LapPlace.Ahead(stretch.From, stretch.To) ? 0 : Race.Curves.Seconds(me, here, stretch.From).Value;
             if (!(seconds <= nearest)) continue;
             nearest = seconds;
             topic = new(NowKind.Slippery, -1, stretch.Cars, MathF.Round(seconds), Race.Track.PlaceAt(stretch.From), stretch.To, float.NaN, Trust.Measured);

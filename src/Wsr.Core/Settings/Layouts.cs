@@ -24,6 +24,15 @@ public sealed class LayoutSettings
     public string Name = "";
     public UseWhen When = new();
     public Dictionary<string, OverlaySettings> Overlays = [];
+    /// <summary>Where they are in every game, by overlay id. What is missing, as in a game that came later, stands where it stands in <see cref="Overlays"/>.</summary>
+    public Dictionary<Sim, Dictionary<string, OverlayPlace>> Places = [];
+
+    /// <summary>The overlay is as in the normal layout again.</summary>
+    public void Forget(string overlay)
+    {
+        Overlays.Remove(overlay);
+        foreach (var places in Places.Values) places.Remove(overlay);
+    }
 }
 
 /// <summary>A picture for somebody else (viewers, a phone) with its own overlays, columns and look. Nothing here changes what the driver sees.</summary>

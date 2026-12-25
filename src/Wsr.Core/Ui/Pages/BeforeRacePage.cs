@@ -44,7 +44,7 @@ public sealed class BeforeRacePage : Page
         ui.PageTitle(Title);
         // Nothing for a moment is better than something wrong.
         if (_waiting) return;
-        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp, now);
+        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, now);
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
         if (now.Stage is not (RaceStage.NoCar or RaceStage.Over)) DrawPlans(ui, app, now);
@@ -264,7 +264,7 @@ public sealed class BeforeRacePage : Page
     {
         var stops = plan.Stops.Select(stop => Format.List([.. new[]
         {
-            stop.Fuel > 0 ? $"{units.Volume(stop.Fuel):F0} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
+            stop.Fuel > 0 ? $"{units.Refill(stop.Fuel).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{MathF.Ceiling(stop.Energy - 0.01f):F0} % energy" : "",
             TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
         }.Where(part => part.Length > 0)]));
         var hinge = plan.Hinge switch
@@ -316,7 +316,7 @@ public sealed class BeforeRacePage : Page
     private static void DrawTellMe(Ui ui, IAppModel app)
     {
         var wishes = app.Settings.Race.TellMe;
-        using var card = ui.Card("Tell me in every race", app.Settings.Engineer.On ? "Your PC watches for it, also without an AI. \"No, leave it\" after one of them stops it for this race."
+        using var card = ui.Card("Tell me in every race", app.Settings.Engineer.On ? "Your PC watches for it, also without an AI. Press \"No, leave it\" after one of them, and it stops for this race."
             : "The engineer would tell you this, but he is switched off.");
         foreach (var kind in Enum.GetValues<TellMeKind>())
         {

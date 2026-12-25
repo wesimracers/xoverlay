@@ -99,6 +99,8 @@ public sealed class RaceState
     public TyreBook Tyres { get; }
     public ResourcePlan Fuel { get; }
     public ResourcePlan Energy { get; }
+    /// <summary>Of the two the one that runs out first.</summary>
+    public ResourcePlan Scarcer => Energy.Limiting ? Energy : Fuel;
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }
