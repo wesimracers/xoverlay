@@ -59,7 +59,7 @@ internal sealed record NameFacts
         if (shop.Length == 0 && taken[0] && season > 0 && Array.Exists(words, word => word.TrimStart('w') is ['e' or 'q' or 's', '0', >= '1' and <= '9'])) shop = "cda";
         var tracks = SetupTracks.Find(words, taken, inSetups: true, shopCodes: shop is "cda" or "go");
         var cars = SetupCars.Find(words, taken, learned ?? NoCars, isUsed ?? (_ => false));
-        var setup = new SetupName { Week = downloaded is { } day ? RaceWeek.Of(year, season, week, day) : null, Version = year > 0 && season > 0 ? RaceWeek.VersionOf(year, season) : "" };
+        var setup = new SetupName { Week = downloaded is { } day ? RaceWeek.Of(year, season, week, day) : null };
         for (var i = 0; i < words.Length; i++)
             if (!taken[i] && !(i > 0 && words[i - 1] is "no" or "not" or "non") && Read(words[i], shop, setup) is { } more) (setup, taken[i]) = (more, true);
         // Also the name of a series, so it counts only when nothing else tells more.
@@ -100,8 +100,7 @@ internal sealed record NameFacts
         }
         var weather = SetupWeather.Of(words.AsSpan(next + 1));
         // Whoever writes down the weather would say so when it was made for a wet track. And a date that is no Tuesday was put there for another reason.
-        setup = setup with { Dry = !isWet && weather is not null, Weather = weather };
-        if (day.DayOfWeek == DayOfWeek.Tuesday) setup = setup with { Week = day, Version = $"{day.Year}.{day.Month:00}" };
+        setup = setup with { Dry = !isWet && weather is not null, Week = day.DayOfWeek == DayOfWeek.Tuesday ? day : null, Weather = weather };
         var kind = setup.Kind;
         foreach (var word in words.AsSpan(next + 1)) setup = Read(word, "", setup) ?? setup;
         // Behind it can stand what the shop has called it: "_R1_FULL_SAFE".

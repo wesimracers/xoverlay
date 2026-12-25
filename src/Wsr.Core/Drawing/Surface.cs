@@ -200,7 +200,7 @@ public sealed unsafe class Surface : IDisposable
         float Level(byte value) => box.Bottom - half - (value / 255f * usable);
     }
 
-    public void DrawShape(Box box, Shape shape, Rgba color, float turn)
+    public void DrawShape(Box box, Shape shape, Rgba color, float turn = 0)
     {
         if (box.IsEmpty || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;

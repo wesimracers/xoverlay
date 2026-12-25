@@ -217,16 +217,25 @@ public sealed partial class PitBook
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;
         if (!double.IsNaN(_tyresFrom)) tyres = Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
-        return repair + (EventRules.BothAtOnce(Info.Rules.SeriesTag) ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
+        return repair + (TyresBesideFuel ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
 
-    private (float Fill, float Four) UsualCrew => StrategyPits.UsualCrew(Info.Rules.SeriesTag, _driver?.CarPath ?? "");
+    /// <summary>In iRacing the rules of the series say whether the crew works on the tyres while the fuel runs in.</summary>
+    private bool TyresBesideFuel => Info.Rules.SeriesTag is "IMSA" or "NEC" or "DTM";
 
-    /// <summary>Litres per second in iRacing: as the driver has seen it, else as usual for a whole tank, however much of it is allowed.</summary>
-    private float FillRate => _fillRate > 0 ? _fillRate : float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres) / UsualCrew.Fill;
+    /// <summary>Litres per second in iRacing: as the driver has seen it, else a whole tank in 40 seconds, however much of it is allowed.</summary>
+    private float FillRate => _fillRate > 0 ? _fillRate : float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres) / (Info.Rules.SeriesTag == "NEC" ? 120 : 40);
 
     /// <summary>Seconds for two tyres in iRacing. A car that needs longer shows it when the crew goes to the second pair.</summary>
-    private float PairSeconds => float.MaxNumber(UsualCrew.Four / 2, (float)(_lastPairFrom - _tyresFrom));
+    private float PairSeconds
+    {
+        get
+        {
+            var path = _driver?.CarPath ?? "";
+            var usual = Info.Rules.SeriesTag == "DTM" ? 3.5f : path.Contains("gt4", StringComparison.OrdinalIgnoreCase) ? 17.5f : path.Contains("tcr", StringComparison.OrdinalIgnoreCase) ? 20 : 10;
+            return float.MaxNumber(usual, (float)(_lastPairFrom - _tyresFrom));
+        }
+    }
 
     /// <summary>
     /// What this stop has cost more than a clean one. A clean one is what a quarter of the class has done today, or the way at the

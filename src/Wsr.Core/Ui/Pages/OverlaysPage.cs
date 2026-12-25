@@ -456,6 +456,7 @@ public sealed class OverlaysPage : Page
         SwitchOption o => o.Default ? "on" : "off",
         NumberOption o => o.Default.ToString("0.###"),
         ChoiceOption o => o.Default,
+        ColorOption o => $"#{o.Default:X6}",
         OrderOption o => string.Join(',', o.Items.Select(item => item.Value)),
         _ => "",
     };
@@ -480,6 +481,9 @@ public sealed class OverlaysPage : Page
                 if (!o.Choices.Any(choice => choice.Value == known)) text = o.Default;
                 var few = o.Choices.Count <= 3 && o.Choices.All(choice => choice.Title.Length <= 12);
                 return few ? ui.Segments(o.Title, ref text, o.Choices, o.Help) : ui.Choice(o.Title, ref text, o.Choices, o.Help);
+            case ColorOption o:
+                if (!Rgba.TryParse(text, out _)) text = StartOf(o);
+                return ui.Color(o.Title, ref text, o.Help);
             case OrderOption o: return DrawOrder(ui, o, ref text);
             default: return false;
         }

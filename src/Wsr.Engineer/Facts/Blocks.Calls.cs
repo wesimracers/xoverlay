@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
-using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -39,8 +38,9 @@ internal sealed partial class Blocks
         ["ahead"] = static (blocks, _, _, in _) => blocks.Ahead(),
         ["behind"] = static (blocks, _, _, in _) => blocks.Behind(),
         ["leader"] = static (blocks, _, _, in _) => blocks.TheLeader(),
-        ["road_behind"] = static (blocks, _, _, in subject) => blocks.RoadBehind(subject),
-        ["hazard"] = static (blocks, _, _, in subject) => blocks.Hazard(subject),
+        ["road_ahead"] = static (blocks, _, call, in subject) => blocks.RoadAhead(call, subject),
+        ["road_behind"] = static (blocks, _, call, in subject) => blocks.RoadBehind(call, subject),
+        ["hazard"] = static (blocks, _, call, in subject) => blocks.Hazard(call, subject),
         ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
         ["energy"] = static (blocks, _, call, in _) => blocks.EnergyFor(call),
         ["tyres"] = static (blocks, _, _, in _) => blocks.Tyres(),
@@ -68,13 +68,11 @@ internal sealed partial class Blocks
         ["grip"] = static (blocks, _, _, in _) => blocks.Grip(),
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
-        ["wind"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Wind),
         ["spot"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Spot),
         ["cheap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Cheap),
         ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
         ["order"] = static (blocks, _, _, in subject) => blocks.Order(subject.Order),
         ["cockpit"] = static (blocks, _, _, in _) => blocks.Cockpit(),
-        ["setup"] = static (blocks, _, _, in _) => blocks.WrongSetup(),
         ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
         ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
         ["pit"] = static (blocks, _, _, in _) => blocks.PitOrder(),
@@ -143,19 +141,38 @@ internal sealed partial class Blocks
 
     // ---- cars in the way ----
 
-    /// <summary>One car or a group that comes from behind. Whoever does not come nearer is not on his way.</summary>
-    private void RoadBehind(in CallSubject subject)
+    private void RoadAhead(string call, in CallSubject subject)
+    {
+        Sheet.Block("road_ahead");
+        var traffic = race.Traffic;
+        if (call == "closing.fast")
+        {
+            if (!traffic.ClosingFast) return;
+            Identity(traffic.ClosingCar, withClass: true);
+            Put("gap", traffic.ClosingGap, FactKind.Seconds, 1);
+            Sheet.Word("gap_trend", "closing");
+        }
+        else Meets(traffic.SlowerAhead, subject.Car, isGroup: false);
+    }
+
+    private void RoadBehind(string call, in CallSubject subject)
     {
         Sheet.Block("road_behind");
-        foreach (ref readonly var item in race.Traffic.FasterBehind)
+        Meets(race.Traffic.FasterBehind, subject.Car, isGroup: call == "traffic.group");
+    }
+
+    /// <summary>Whoever does not come nearer is not on his way.</summary>
+    private void Meets(ReadOnlySpan<TrafficItem> items, int car, bool isGroup)
+    {
+        foreach (ref readonly var item in items)
         {
-            if (float.IsNaN(item.MeetsIn) || (subject.Car >= 0 && item.Car != subject.Car)) continue;
-            Traffic(item);
+            if (float.IsNaN(item.MeetsIn) || (car >= 0 && item.Car != car)) continue;
+            Traffic(item, isGroup);
             return;
         }
     }
 
-    private void Hazard(in CallSubject subject)
+    private void Hazard(string call, in CallSubject subject)
     {
         Sheet.Block("hazard");
         if (subject.Place.Kind != PlaceKind.Unknown)
@@ -163,9 +180,10 @@ internal sealed partial class Blocks
             Sheet.Where("where", subject.Place);
             return;
         }
+        if (call == "hazard.debris") return;
         foreach (ref readonly var item in race.Traffic.Hazards)
         {
-            if (subject.Car >= 0 && item.Car != subject.Car) continue;
+            if (subject.Car >= 0 ? item.Car != subject.Car : call == "hazard.stopped" && item.Hazard != HazardKind.StoppedCar) continue;
             At("where", Frame.Cars[item.Car].LapFraction);
             return;
         }
@@ -246,7 +264,7 @@ internal sealed partial class Blocks
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
-        if (call == "answer.last-lap" && race.Laps[race.Me].Last <= TableParts.BestLap(race, race.Me) + SameTime) Sheet.Drop("me.best_lap_time");
+        if (call is "lap.time" or "answer.last-lap" && race.Laps[race.Me].Last <= TableParts.BestLap(race, race.Me) + SameTime) Sheet.Drop("me.best_lap_time");
     }
 
     /// <summary>"We need a stop soon" is only true when it is.</summary>
@@ -276,8 +294,9 @@ internal sealed partial class Blocks
         }
         Stop();
         if (!HasRace) return;
-        // "Any time" is more than one lap.
-        if (call == "window.any" && race.Strategy.Window is var (first, last) && last <= first) Sheet.Drop("stop.to_lap");
+        // Open is it from its first lap on, and "any time" is more than one lap.
+        var (first, last) = race.Strategy.Window;
+        if ((call == "window.open" && !(Mine.Lap >= first && Mine.Lap <= last)) || (call == "window.any" && last <= first)) Sheet.Drop("stop.to_lap");
     }
 
     private void WeatherFor(string call, in CallSubject subject)
@@ -299,6 +318,7 @@ internal sealed partial class Blocks
         Sheet.Block("fight");
         if (!IsOn || _order.PlaceOf(subject.Car) is not (> 0 and var his) || _order.PlaceOf(race.Me) is not (> 0 and var mine)) return;
         Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).MustStopIn >= 0);
+        Sheet.Word("he_is", Frame.Cars[subject.Car].RaceDistance < Mine.RaceDistance ? "behind" : "ahead");
         if (call == "race.yours")
         {
             Sheet.Add("place", Math.Min(his, mine), FactKind.Place);
@@ -322,7 +342,7 @@ internal sealed partial class Blocks
 
     private void Door(string call)
     {
-        var kind = call == "door.skip-stop" ? DoorKind.SkipAStop : DoorKind.OtherTyres;
+        var kind = call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival };
         foreach (var door in race.Strategy.Doors)
         {
             if (door.Kind != kind) continue;
@@ -411,7 +431,7 @@ internal sealed partial class Blocks
         {
             case OrderWhen.EveryLaps:
                 Sheet.Add("every", order.Value, FactKind.Laps);
-                if (order.ForLaps is > 0 and < OrderBook.WholeRace) Sheet.Add("for", order.ForLaps, FactKind.Laps);
+                if (order.ForLaps > 0) Sheet.Add("for", order.ForLaps, FactKind.Laps);
                 break;
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
@@ -425,13 +445,6 @@ internal sealed partial class Blocks
     }
 
     // ---- before the race, and small things ----
-
-    /// <summary>What the setup on the car is made for, when that is something else. Its name says so, and nobody hears that name.</summary>
-    private void WrongSetup()
-    {
-        Sheet.Block("setup");
-        if (GridCheck.WrongSetup(race) is { Length: > 0 } what) Sheet.Word("for", what);
-    }
 
     private void Cockpit()
     {
@@ -456,7 +469,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block("rules");
         if (race.Info.PitTimes is { } times) Sheet.Word("pit", times.TyresBesideFuel ? "together" : "fuel_first");
-        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
+        else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", tag is "IMSA" or "NEC" or "DTM" ? "together" : "fuel_first");
     }
 
     private void LastRace()

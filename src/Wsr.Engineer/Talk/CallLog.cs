@@ -26,9 +26,10 @@ public sealed class Remark
     public required string Kind { get; init; }
     /// <summary>The fixed call, as in Words/Data.</summary>
     public required string Call { get; init; }
-    /// <summary>Our steady clock when the reason arose, and the lap of the car then.</summary>
+    /// <summary>Our steady clock when the reason arose, and where the car was then.</summary>
     public required double Clock { get; init; }
     public int Lap { get; init; }
+    public Place Place { get; init; }
     /// <summary>What the driver heard. For what was held back what he would have heard, empty when it never came to a sentence.</summary>
     public string Text { get; internal set; } = "";
     public Fate Fate { get; internal set; }
@@ -40,8 +41,6 @@ public sealed class Remark
     public string Off { get; internal set; } = "";
     public float Miss { get; internal set; }
 
-    /// <summary>What the strategist went by when this was said, null when it is no advice of his.</summary>
-    internal byte[]? Reasons { get; set; }
     internal CallSubject Subject { get; init; }
     /// <summary>0 cannot wait, 1 answers, 2 is over soon, 3 is useful, 4 is nice.</summary>
     internal int Urgency { get; init; }
@@ -125,7 +124,7 @@ public sealed class CallLog
 
     /// <summary>For the page after the race: what he has said, and what he kept to himself and why.</summary>
     public IReadOnlyList<CallNote> ForReview() =>
-        [.. _all.Where(remark => remark is { Fate: Fate.Said or Fate.CutOff or Fate.HeldBack, Text.Length: > 0 }).Select(remark => new CallNote(remark.Lap, remark.Text, remark.Fate == Fate.HeldBack ? remark.Why : "", remark.Right, remark.Off, remark.Miss) { Reasons = remark.Reasons })];
+        [.. _all.Where(remark => remark is { Fate: Fate.Said or Fate.CutOff or Fate.HeldBack, Text.Length: > 0 }).Select(remark => new CallNote(remark.Lap, remark.Text, remark.Fate == Fate.HeldBack ? remark.Why : "", remark.Right, remark.Off, remark.Miss))];
 
     /// <summary>Its forecasts are too often wrong to be said, or it still has to show that they are right.</summary>
     internal bool IsSilent(Remark remark, bool startsSilent) => _scores.Calls.TryGetValue(remark.Call, out var score) && score.Checked >= Enough ? score.Silent : startsSilent;

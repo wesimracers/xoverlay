@@ -112,7 +112,7 @@ internal sealed class RealCar : IAsyncDisposable
 
     public PretendGrok Grok { get; } = new();
     public FakeSound Sound { get; } = new();
-    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"]));
+    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"], true));
     public StandingRace Race { get; } = new();
     public CostBook Costs { get; }
     public Radio Radio { get; }

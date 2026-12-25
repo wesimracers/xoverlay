@@ -33,15 +33,23 @@ internal static class EngineerReport
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
         (settings.Engineer.SpeakPlace, settings.Engineer.SpeakDelay) = (Enum.Parse<SpeakPlace>(place, true), delay);
-        var (line, pits) = (new StageLine(), new StageDesk());
+        var (line, crew, now) = (new StageLine(), new Crew(), 0.0);
+        using var pits = new PitDesk(crew, () => now);
         var director = new Director(line, pits, () => settings) { CanThink = true };
-        var show = new Show(director, line, held, numbers, why);
+        var show = new Show(director, line, held, numbers, why)
+        {
+            Before = race =>
+            {
+                now = race.Now;
+                pits.Watch(race);
+            },
+        };
         Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
             var script = scene == "trouble" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
             // Only iRacing takes orders for the pit stop.
-            pits.Supported = script.Sim == Sim.IRacing;
+            crew.Supported = script.Sim == Sim.IRacing;
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
             // The simulator knows only races. For the others the sign on the door is changed, which is all the engineer goes by.
             var kind = Enum.Parse<SessionKind>(session, true);
@@ -62,6 +70,14 @@ internal static class EngineerReport
         return 0;
     }
 
+    /// <summary>A crew that waits for orders. The driver never presses, so none is ever sent.</summary>
+    private sealed class Crew : IPitCommands
+    {
+        public bool Supported { get; set; } = true;
+
+        public Task<PitOrderResult> SendAsync(PitOrder order, CancellationToken stop) => Task.FromResult(PitOrderResult.Done);
+    }
+
     /// <param name="numbers">Also what he knew about the fuel and the end of the race at the beginning of every lap: was he right?</param>
     /// <param name="why">Also every new reason that lets a remark wait.</param>
     private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why)
@@ -75,6 +91,8 @@ internal static class EngineerReport
         private string _from = "";
         private byte _load;
 
+        public Action<RaceState>? Before { get; init; }
+
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
             race.Update(frame, info);
@@ -84,6 +102,7 @@ internal static class EngineerReport
         public void After(RaceState race)
         {
             line.Step(race.Now);
+            Before?.Invoke(race);
             var silent = line.State != LineState.Speaking;
             director.Watch(race);
             if (silent && line.State == LineState.Speaking) (_from, _load) = (Place(race), 0);
