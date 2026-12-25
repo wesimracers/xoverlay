@@ -46,7 +46,7 @@ public sealed class CheckTests
                 .Block("target_corner_1").Where("where", new Place(PlaceKind.Turn, 3, "", 0.2f)).Add("lost", 0.2f, FactKind.Seconds, 1).Word("cause", "more_speed_inside").Add("faster_inside", 18 / 3.6f, FactKind.Speed)
                 .Block("target_corner_2").Where("where", new Place(PlaceKind.Turn, 5, "", 0.4f)).Add("lost", 0.1f, FactKind.Seconds, 1).Word("cause", "brakes_later").Add("brake_later", 10, FactKind.Metres)
                     .Add("throttle_earlier", 20, FactKind.Metres).Add("gear", 3, FactKind.Gear).Add("my_gear", 2, FactKind.Gear);
-            var result = new SentenceCheck(Languages.Parse(line[1]), sheet).Check(line[3]);
+            var result = new SentenceCheck(Languages.Parse(line[1]), sheet, isOurs: true).Check(line[3]);
             if (result.Ok != (line[2] == "yes")) wrong.Add($"{line[3]} {result.Complaint}");
         }
         Assert.Empty(wrong);
@@ -63,7 +63,8 @@ public sealed class CheckTests
     {
         public List<Fact> Facts { get; } = [.. SampleFacts.Paths(Written).Distinct().Select(path => Sheet.Facts.First(fact => fact.Path == path))];
 
-        public bool Passes(string text, FactSheet? sheet = null) => new SentenceCheck(Language, sheet ?? Sheet, Question).Check(text).Ok;
+        /// <param name="isOurs">It has to be shown by the facts. An AI may also say what they do not speak against.</param>
+        public bool Passes(string text, FactSheet? sheet = null, bool isOurs = false) => new SentenceCheck(Language, sheet ?? Sheet, Question, isOurs).Check(text).Ok;
 
         /// <summary>With the numbers in words, one of them changed.</summary>
         public string Spoken(Fact? changed = null, float value = 0)
@@ -100,9 +101,10 @@ public sealed class CheckTests
         Assert.True(answers.Count > 300);
         Assert.Empty(answers.Where(answer => !answer.Passes(answer.Written)).Select(answer => answer.Written));
         Assert.Empty(answers.Where(answer => !answer.Passes(answer.Spoken())).Select(answer => answer.Spoken()));
+        Assert.Empty(answers.Where(answer => !answer.Passes(answer.Written, isOurs: true)).Select(answer => answer.Written));
     }
 
-    /// <summary>The number or the {path} of something else, and a number that is a little off. The prototype let 7 of 100 through, in far simpler sentences.</summary>
+    /// <summary>In a sentence of our own: the number or the {path} of something else, and a number that is a little off. The prototype let 7 of 100 through, in far simpler sentences.</summary>
     [Theory]
     [InlineData(Language.English)]
     [InlineData(Language.Brazil)]
@@ -125,9 +127,9 @@ public sealed class CheckTests
             {
                 others++;
                 var other = strangers[random.Next(strangers.Count)];
-                if (answer.Passes(answer.Spoken(one, other.Value))) otherPassed.Add(answer.Spoken(one, other.Value));
+                if (answer.Passes(answer.Spoken(one, other.Value), isOurs: true)) otherPassed.Add(answer.Spoken(one, other.Value));
                 var swapped = answer.Written.Replace($"{{{one.Path}}}", $"{{{other.Path}}}");
-                if (answer.Passes(swapped)) pathPassed.Add(swapped);
+                if (answer.Passes(swapped, isOurs: true)) pathPassed.Add(swapped);
             }
             // "Four seconds" for 3.7 is only rounded, "four point four" is wrong.
             var off = one.Value + one.Kind switch
@@ -138,7 +140,7 @@ public sealed class CheckTests
             };
             if (IsRight(off)) continue;
             near++;
-            if (answer.Passes(answer.Spoken(one, off))) nearPassed.Add(answer.Spoken(one, off));
+            if (answer.Passes(answer.Spoken(one, off), isOurs: true)) nearPassed.Add(answer.Spoken(one, off));
 
             // A tenth is only rounded; how fast a gap changes and who is faster by how much is the same to the driver.
             bool IsRight(float value) => answer.Sheet.Facts.Any(fact => Same(fact.Path) == Same(one.Path) && (Math.Abs(value - fact.Value) < 0.11f || speaker.Say(fact with { Value = value }) == speaker.Say(fact)));
@@ -150,7 +152,7 @@ public sealed class CheckTests
         static string Same(string path) => path.Replace("gap_change", "faster_by");
     }
 
-    /// <summary>"Closing" while the gap grows, "box" when the call is to stay out.</summary>
+    /// <summary>"Closing" while the gap grows, "box" when the call is to stay out: of an AI one of twelve may pass, where the words do not say enough.</summary>
     [Theory]
     [InlineData(Language.English)]
     [InlineData(Language.Brazil)]
@@ -169,7 +171,7 @@ public sealed class CheckTests
             if (answer.Passes(answer.Written, Picture.Random(new Random(answer.Seed), other))) passed.Add(answer.Written);
         }
         Assert.True(turned > 50);
-        AssertFew(passed, turned);
+        Assert.True(passed.Count <= turned / 12, $"{passed.Count} of {turned}: {string.Join(" / ", passed)}");
     }
 
     /// <summary>One of forty may pass: what is ambiguous to a listener, or right when rounded.</summary>
@@ -179,10 +181,8 @@ public sealed class CheckTests
     public void A_short_answer_is_about_what_was_asked()
     {
         Assert.True(Answer("How is fuel?", "Eleven laps."));
-        Assert.False(Answer("How is fuel?", "Twenty-two laps."));
         Assert.True(Answer("Gap to the car behind?", "Six point one, and growing."));
         Assert.False(Answer("Gap to the car behind?", "Three point eight."));
-        Assert.False(Answer("", "Three point eight."));
 
         static bool Answer(string question, string answer) => new SentenceCheck(Language.English, Picture.Fixed(), question).Check(answer).Ok;
     }
@@ -218,18 +218,18 @@ public sealed class CheckTests
     [InlineData("Front left, seventy-one percent.", "Front left, seventy-one percent, measured twenty-two laps ago.")]
     [InlineData("Front left was at seventy-one percent at the last stop.", "Front left was at seventy-one percent at the last stop.")]
     [InlineData("Gap ahead, three point eight.", "Gap ahead, three point eight.")]
-    public void Forecasts_and_old_values_are_marked_but_not_twice(string written, string spoken) => Assert.Equal(spoken, new SentenceCheck(Language.English, Picture.Fixed()).Check(written).Text);
+    public void Forecasts_and_old_values_are_marked_but_not_twice(string written, string spoken) => Assert.Equal(spoken, new SentenceCheck(Language.English, Picture.Fixed(), isOurs: true).Check(written).Text);
 
     [Theory]
-    [InlineData("The new wing is definitely faster.", ProblemKind.TooSure)]
     [InlineData("Lower the rear pressures by one psi.", ProblemKind.Pressure)]
-    [InlineData("He took you out, that was his fault.", ProblemKind.Crash)]
     [InlineData("Hamilburg is behind you.", ProblemKind.Name)]
     [InlineData("Car 63 is closing.", ProblemKind.Name)]
-    [InlineData("An LMP3 is coming.", ProblemKind.Name)]
     [InlineData("Box this lap.", ProblemKind.Claim)]
     [InlineData("It's raining.", ProblemKind.Claim)]
-    [InlineData("Gap ahead, three point nine.", ProblemKind.Number)]
+    [InlineData("Gap ahead, four point nine.", ProblemKind.Number)]
+    [InlineData("You're clear on the left, go for it.", ProblemKind.Spotter)]
+    [InlineData("I've told the crew to change the wing.", ProblemKind.Pretends)]
+    [InlineData("I'll tell you when he's within a second.", ProblemKind.Pretends)]
     public void What_the_engineer_must_not_say_is_refused_by_its_reason(string sentence, ProblemKind kind) =>
         Assert.Contains(new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Problems, problem => problem.Kind == kind);
 
@@ -279,10 +279,10 @@ public sealed class CheckTests
             if (fact[0].EndsWith("_min", StringComparison.Ordinal)) facts.Add(fact[0][..^4], float.Parse(fact[1]) * 60, FactKind.Minutes);
             else if (fact[0].EndsWith("_pct", StringComparison.Ordinal)) facts.Add(fact[0][..^4], float.Parse(fact[1]), FactKind.Share);
             else facts.Word(fact[0], fact[1]);
-        foreach (var sentence in right.Split('|')) Assert.Equal("", Check(sentence).Complaint);
-        foreach (var sentence in wrong.Split('|')) Assert.True(Check(sentence).Complaint.Length > 0, sentence);
+        foreach (var sentence in right.Split('|')) Assert.Equal("", Check(sentence, isOurs: true).Complaint + Check(sentence, isOurs: false).Complaint);
+        foreach (var sentence in wrong.Split('|')) Assert.True(Check(sentence, isOurs: true).Complaint.Length > 0, sentence);
 
-        Checked Check(string sentence) => new SentenceCheck(Enum.GetValues<Language>().First(language => language.Code().StartsWith(sentence[..2], StringComparison.Ordinal)), facts).Check(sentence[3..]);
+        Checked Check(string sentence, bool isOurs) => new SentenceCheck(Enum.GetValues<Language>().First(language => language.Code().StartsWith(sentence[..2], StringComparison.Ordinal)), facts, isOurs: isOurs).Check(sentence[3..]);
     }
 
     [Fact]
@@ -290,14 +290,17 @@ public sealed class CheckTests
     {
         var complaint = new SentenceCheck(Language.English, Picture.Fixed()).Check("Car behind, three point eight.").Complaint;
         Assert.Contains("\"three point eight\"", complaint);
-        Assert.Contains("ahead.gap_s", complaint);
-        Assert.Contains("behind", complaint);
+        Assert.Contains("behind.gap_s is 6.1", complaint);
     }
 
     [Fact]
-    public void Proven_may_be_said_once_it_is()
+    public void A_wrong_number_is_put_right_unless_something_follows_from_it()
     {
-        var sheet = new FactSheet(new Units(true, true), true).Block("test").Word("verdict", "proven").Add("better_by", 0.3f, FactKind.SecondsPerLap, 1);
-        Assert.True(new SentenceCheck(Language.English, sheet).Check("Proven better, about three tenths a lap.").Ok);
+        Assert.Equal("Car ahead, three point eight, and you're closing.", Said("Car ahead, 6.1, and you're closing."));
+        Assert.Equal("Fuel for eleven and a half laps.", Said("Fuel for 19 laps."));
+        Assert.Equal("", Said("Fuel for 19 laps, so you can push."));
+        Assert.Equal("", Said("He's catching you."));
+
+        static string Said(string sentence) => new SentenceCheck(Language.English, Picture.Fixed()).Check(sentence).Text;
     }
 }

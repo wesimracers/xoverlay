@@ -67,17 +67,6 @@ public sealed partial class Radio
         public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
         public bool IsSure => Noise.IsSure(Certainty);
-        /// <summary>The text for a brain. Where the ears were in doubt it learns that, because it knows best what makes sense.</summary>
-        public string ForBrain
-        {
-            get
-            {
-                const float clear = 0.9f;
-                var others = new[] { AsHeard, Other }.Where(guess => guess.Length > 0 && guess != Text).Select(guess => $"\"{guess}\"").ToList();
-                var doubt = $"{(Certainty is > 0 and < clear ? $", {Certainty * 100:0} % certain" : "")}{(others.Count > 0 ? $", it may have been {string.Join(" or ", others)}" : "")}";
-                return doubt.Length > 0 ? $"{Text} [not heard clearly{doubt}]" : Text;
-            }
-        }
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }

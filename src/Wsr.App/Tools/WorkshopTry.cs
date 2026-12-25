@@ -41,7 +41,7 @@ internal static class WorkshopTry
         var (before, made) = ("", "");
         desk = new WorkshopDesk(new WorkshopSurroundings
         {
-            Brain = () => services.Make(settings).Deep, Spent = () => costs.All.Usd, MaySpend = () => costs.MaySpend, Limit = () => settings.WorkshopLimit, Report = static _ => Task.FromResult(""), Drives = static () => false,
+            Brain = () => services.ForTheWorkshop(settings), Spent = () => costs.All.Usd, MaySpend = () => costs.MaySpend, Limit = () => settings.WorkshopLimit, Report = static _ => Task.FromResult(""), Drives = static () => false,
             Take = program =>
             {
                 made = program;
