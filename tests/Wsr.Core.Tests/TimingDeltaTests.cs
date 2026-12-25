@@ -48,23 +48,25 @@ public sealed class TimingDeltaTests
             var place = frame.Cars[0].LapFraction;
             if (place is > 0.06f and < 0.9f && !float.IsNaN(delta) && !float.IsNaN(last)) largest = Math.Max(largest, MathF.Abs(delta - last));
             // The lap time comes 1.6 seconds after the line.
-            if (place > 0.05f) (last, predicted) = (delta, race.Delta.Predicted(DeltaAgainst.SessionBest));
+            if (place > 0.05f) (last, predicted) = (delta, race.Delta.PredictedLap);
         });
         Assert.True(checkedLaps >= 3);
         Assert.True(largest < 0.03, $"it never jumps while driving: {largest:F3} s");
     }
 
     [Fact]
-    public void What_is_lost_shows_against_every_lap_he_is_compared_with()
+    public void The_trend_says_how_fast_the_time_is_lost()
     {
         var stage = LapsStage.Started(2);
         stage.RunTo(3.2);
         Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.LastLap), 0.02);
+        Assert.Equal(0, stage.Race.Delta.Trend(DeltaAgainst.LastLap), 0.02);
         // Ten percent slower: a tenth is lost in every second of the reference.
         stage.Cars[0].Slower = 1.1;
         stage.RunTo(3.5);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
-        Assert.Equal(61.8, stage.Race.Delta.Predicted(DeltaAgainst.SessionBest), 0.05);
+        Assert.Equal(0.091, stage.Race.Delta.Trend(DeltaAgainst.SessionBest), 0.005);
+        Assert.Equal(61.8, stage.Race.Delta.PredictedLap, 0.05);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.ClassBest), 0.1);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.AllTimeBest), 0.05);
     }
@@ -88,7 +90,7 @@ public sealed class TimingDeltaTests
         stage.RunTo(7.3);
         Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.LastLap), 0.02);
 
-        void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
+        void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.PredictedLap));
     }
 
     [Fact]

@@ -118,6 +118,18 @@ internal sealed partial class StrategyBrain
         return filling >= _in.Crew.FourTyres ? 4 : filling >= _in.Crew.TwoTyres ? 2 : 0;
     }
 
+    /// <summary>The price of a litre: a whole stop when saving can avoid one, else the time it takes to fill it, and nothing when the tyres take longer anyway.</summary>
+    /// <param name="share">What would have to be saved per lap for one stop less.</param>
+    private float LitreWorthOf(Idea plan, float share)
+    {
+        var (problem, laps) = (_worlds[0].Problem, _worlds[0].Laps);
+        var saved = plan.Save > 0 ? plan.Save : share;
+        if (saved > 0 && saved <= MostSaving(laps)) return problem.StopCost(1, false) / Math.Max(1, saved * _in.Fuel.PerLap * (laps + 1 - _in.Share));
+        if (plan.First < 0) return 0;
+        var filling = problem.FillLap * Math.Max(0, plan.Likely[0].Range - problem.Range + plan.First);
+        return problem.Together && plan.Likely[0].Tyres >= 0 && filling < problem.FourTyres ? 0 : problem.FillLap / _in.Fuel.PerLap;
+    }
+
     // ---- what would change it ----
 
     private Hinge HingeOf(Idea other, Idea plan)

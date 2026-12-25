@@ -50,7 +50,7 @@ public sealed class StrategyRaceTests
             if (desk.Plan is not null && double.IsNaN(spoke)) spoke = race.Frame.PlayerCar.RaceDistance;
             if (desk.Plan is not null) return;
             Assert.True(desk is { Options.Count: 0, Window: (-1, -1), Doors.Count: 0, Next.Count: 0, Saving: null, FreeTyres: 0 });
-            Assert.True(desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
+            Assert.True(float.IsNaN(desk.LitreWorth) && desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
         });
         Assert.InRange(spoke, 1, 4);
     }

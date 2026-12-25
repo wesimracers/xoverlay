@@ -19,7 +19,8 @@ public sealed record Call(string Name, FactSheet Facts, float Room = float.Posit
 /// <param name="Text">What the driver really heard, cut where it was cut off.</param>
 /// <param name="Call">Null for an answer out of a conversation.</param>
 /// <param name="Whole">False when it was stopped half-way or could not be said.</param>
-public sealed record Spoken(string Text, Call? Call, bool Whole)
+/// <param name="Clock">Our steady clock at its end.</param>
+public sealed record Spoken(string Text, Call? Call, bool Whole, double Clock)
 {
     /// <summary>What the words rest on, for "prove it".</summary>
     public IReadOnlyList<Fact> Facts { get; init; } = [];

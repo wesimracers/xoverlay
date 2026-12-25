@@ -12,7 +12,9 @@ public sealed record FeelingScore(FeelingPhase Phase, int Right, int Asked)
 
 /// <summary>What the numbers say about something the driver has said. It never says that he is wrong, only what was measured.</summary>
 /// <param name="Agrees">Null when the numbers cannot tell.</param>
-public sealed record FeelingCheck(FeelingNote Note, bool? Agrees);
+/// <param name="Here">What was measured where he meant it: degrees of understeer (below zero = oversteer) or seconds of sliding per lap.</param>
+/// <param name="Usual">The same over all his runs with this car here.</param>
+public sealed record FeelingCheck(FeelingNote Note, bool? Agrees, Measure About, float Here, float Usual);
 
 internal sealed record FeelingDocument : KnowledgeDocument
 {
@@ -55,13 +57,12 @@ internal sealed class FeelingBook(IKnowledge knowledge)
     /// <summary>A complaint against what was measured in the same corner and phase, compared with the driver's other runs.</summary>
     public FeelingCheck Check(FeelingNote note, TestRun run, IReadOnlyList<TestRun> all, bool count)
     {
-        if (MeasureOf(note.Feeling) is not { } about) return new FeelingCheck(note, null);
-        // Degrees of understeer (below zero = oversteer) or seconds of sliding per lap, where he meant it: in this run, and more than in all of his runs.
-        var here = (float)Judge.MeanOf([run], about, note.Phase, note.Corner);
-        var more = here - (float)Judge.MeanOf(all, about, note.Phase, note.Corner);
+        if (MeasureOf(note.Feeling) is not { } about) return new FeelingCheck(note, null, Measure.LapTime, float.NaN, float.NaN);
+        var (here, usual) = ((float)Judge.MeanOf([run], about, note.Phase, note.Corner), (float)Judge.MeanOf(all, about, note.Phase, note.Corner));
+        var more = here - usual;
         bool? agrees = about == Measure.Balance ? more > BalanceApart || here > 1 ? true : more < -BalanceApart ? false : null : more > SlidesApart ? true : more < -SlidesApart || here < 0.05f ? false : null;
         if (count && agrees is { } known) Count(note.Phase, known);
-        return new FeelingCheck(note, agrees);
+        return new FeelingCheck(note, agrees, about, here, usual);
     }
 
     private void Count(FeelingPhase phase, bool right)

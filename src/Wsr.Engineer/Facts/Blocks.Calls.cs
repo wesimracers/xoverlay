@@ -430,7 +430,7 @@ internal sealed partial class Blocks
         {
             case OrderWhen.EveryLaps:
                 Sheet.Add("every", order.Value, FactKind.Laps);
-                if (order.ForLaps > 0) Sheet.Add("for", order.ForLaps, FactKind.Laps);
+                if (order.ForLaps is > 0 and < OrderBook.WholeRace) Sheet.Add("for", order.ForLaps, FactKind.Laps);
                 break;
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;

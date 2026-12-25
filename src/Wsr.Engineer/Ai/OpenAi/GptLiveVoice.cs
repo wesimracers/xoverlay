@@ -19,7 +19,8 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     private readonly OpenAiCalls _calls = new(web, keys, plan: false, clock ?? TimeProvider.System);
 
     public string Provider => OpenAiModels.Key;
-    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true);
+    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true, IdleLimit: null);
+    public IReadOnlyList<VoiceInfo> Voices => OpenAiModels.Voices;
     public IReadOnlyList<string> Models => OpenAiModels.Live;
 
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop)

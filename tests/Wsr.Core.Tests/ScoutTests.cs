@@ -408,7 +408,7 @@ public sealed class ScoutTests
         Assert.Single(traps, trap => Apart(trap.Fraction, 0.342f) < 0.01f);
         Assert.Single(traps, trap => Apart(trap.Fraction, 0.998f) < 0.01f);
         Assert.True(traps[0].Moments >= traps[1].Moments && traps[1].Moments >= 4);
-        Assert.All(traps, trap => Assert.True(trap.Cars is >= 3 and <= 12));
+        Assert.All(traps, trap => Assert.True(trap.Cars is >= 3 and <= 12 && !trap.Wet));
     }
 
     [Fact]

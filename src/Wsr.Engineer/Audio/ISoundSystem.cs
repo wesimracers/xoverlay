@@ -1,10 +1,8 @@
-using System.Runtime.InteropServices;
-
 namespace Wsr.Engineer.Audio;
 
 /// <summary>
 /// What Windows has to provide for sound. Drivers may take seconds or hang, so only sound threads call this. Every method
-/// may throw an <see cref="ExternalException"/> with Windows' own code, see <see cref="SoundFault"/>.
+/// may throw <see cref="SoundException"/>.
 /// </summary>
 public interface ISoundSystem
 {
@@ -49,9 +47,11 @@ public interface IOpenMicrophone : IDisposable
     void Read(SoundHandler onSound);
 }
 
-/// <summary>What Windows says when it refuses something. It decides what the user is told.</summary>
-public static class SoundFault
+/// <summary>Windows refused something. The code decides what the user is told.</summary>
+public sealed class SoundException(int code) : Exception($"Windows reports 0x{code:X8}")
 {
     public const int NotFound = unchecked((int)0x80070490), PulledOut = unchecked((int)0x88890004), Denied = unchecked((int)0x80070005), InUse = unchecked((int)0x8889000A),
         NoService = unchecked((int)0x88890010), Stalled = unchecked((int)0x800705B4);
+
+    public int Code => code;
 }

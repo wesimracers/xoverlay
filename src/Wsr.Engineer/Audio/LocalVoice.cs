@@ -39,6 +39,7 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
     public string Provider => "windows";
     public int SampleRate => Mixer.Rate;
     public bool Exact => true;
+    public TimeSpan LeadTime => TimeSpan.FromSeconds(1);
 
     /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
     public IReadOnlyList<VoiceInfo> Voices

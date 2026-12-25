@@ -79,6 +79,8 @@ public sealed class FactSheet(Units units, bool sendNames)
         return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
 
+    public FactSheet Add(string key, Reading reading, FactKind kind, int decimals = 0) => Add(key, reading.Value, kind, decimals, reading.Trust, reading.AgeSeconds);
+
     /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
     public FactSheet Where(string key, Place place)
     {

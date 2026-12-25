@@ -180,7 +180,7 @@ public sealed class DirectorReasonTests
         race.Modules = state =>
         {
             var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
-            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.3f, 2, 0, 0) });
+            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.1f, 0.3f, 2, 0, 0) });
         };
         race.Until(() => race.Times("coach") > 0, 400);
         race.Run(5);

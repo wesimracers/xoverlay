@@ -175,6 +175,10 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
+    /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race and while the track changes: nobody can know then.</summary>
+    public IReadOnlyList<float> PlaceChances { get; private set; } = [];
+    /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
+    public float LitreWorth { get; private set; } = float.NaN;
     /// <summary>What the newest plan was made from, as JSON of a few kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
     public byte[] Reasons => _input is null ? [] : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput);
 
@@ -373,7 +377,8 @@ public sealed partial class StrategyDesk : RaceModule
         var isRace = Race.Session is { IsRace: true };
         (Options, Plan, Window) = isRace ? (answer.Options, answer.Plan, answer.Window) : ([], null, (-1, -1));
         _wish = answer.Wish;
-        (Rejoin, FreeTyres, Goal, Doors) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.Doors) : ([], 0, PaceGoal.None, []);
+        (Rejoin, FreeTyres, Goal, LitreWorth, PlaceChances) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.LitreWorth, answer.PlaceChances) : ([], 0, PaceGoal.None, float.NaN, []);
+        Doors = isRace ? answer.Doors : [];
         if (answer.Letters.Count > 0 || !_begun) Letters = answer.Letters;
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
         _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;

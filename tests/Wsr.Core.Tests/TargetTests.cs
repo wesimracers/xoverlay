@@ -254,7 +254,7 @@ public sealed class TargetTests
         Assert.Same(Coach, target.Lap);
         stage.Edit = frame => frame.Weather.Wetness = 4;
         stage.Drive(Coach);
-        Assert.Null(target.Lap);
+        Assert.Equal((null, default), (target.Lap, target.At(0)));
         stage.Edit = null;
         stage.Drive(Coach);
         Assert.Same(Coach, target.Lap);
@@ -304,8 +304,10 @@ public sealed class TargetTests
         {
             if (metres is < 400 or > 1500 || float.IsNaN(stage.Race.Track.Here)) return;
             // The samples are taken 30 times a second, the pictures come twice as often: the newest may be from two metres before.
-            var then = target.Then(0);
+            var (now, then) = (Coach.PedalsAt(metres / TargetStage.Length), target.Then(0));
             Assert.Contains(Enumerable.Range(0, 25), back => Coach.PedalsAt((metres - (back * 0.1f)) / TargetStage.Length) is var at && Math.Abs(at.Throttle - then.Throttle) + Math.Abs(at.Brake - then.Brake) < 20);
+            Assert.Equal(target.At(0), now);
+            Assert.Equal(target.At(1), Coach.PedalsAt(Coach.PlaceAt(Coach.SecondsAt(metres / TargetStage.Length) + 1)));
             if (then.Brake > 100) seen++;
         });
         Assert.True(seen > 60);

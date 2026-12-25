@@ -500,6 +500,45 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
+    public void Stop_telling_me_that_means_what_he_has_just_heard_and_not_another_order()
+    {
+        var race = OnTrack();
+        race.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.FuelBelow, Value = 1 }, new() { Kind = TellMeKind.BehindEvery, Value = 1 }, new() { Kind = TellMeKind.AheadWithin, Value = 0.1f }] };
+        Assert.True(race.Until(() => race.Times("answer.gap-behind") == 1), race.Story());
+        // Without a word about it nobody can know what "no" would mean: it is the one he has just heard.
+        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
+        Assert.Equal([OrderWhen.FuelUnder, OrderWhen.GapUnder], race.Race.Orders.Open.Select(order => order.When));
+        race.Run(5);
+        Assert.Equal("order.stopped", race.Said.Last());
+        // Now none of them was just heard, and he has given none himself.
+        Assert.False(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
+
+        // An order is open, but he has just heard something else.
+        race.Goal = Push;
+        Assert.True(race.Until(() => race.Times("goal.push") == 1), race.Story());
+        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
+        race.Run(5);
+        Assert.Equal("radio.not-again", race.Said.Last());
+        Assert.Equal(2, race.Race.Orders.Open.Count);
+
+        // What he has just ordered himself is meant before what he heard earlier.
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "", new Order(OrderWhen.OnLap, 40)), race.Race));
+        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
+        Assert.Equal(2, race.Race.Orders.Open.Count);
+        Assert.Null(race.Race.Orders.Newest);
+    }
+
+    [Fact]
+    public void A_button_asks_for_the_moment_to_drink()
+    {
+        var race = OnTrack();
+        for (var presses = 0; presses < 2; presses++) Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, "drink"), race.Race));
+        Assert.Equal(OrderWhen.CanDrink, Assert.Single(race.Race.Orders.Open).When);
+        race.Run(5);
+        Assert.Equal("order.set", race.Said.Last());
+    }
+
+    [Fact]
     public void His_own_rules_are_read_back_at_most_twice_and_only_where_he_made_them()
     {
         var race = OnTrack();
