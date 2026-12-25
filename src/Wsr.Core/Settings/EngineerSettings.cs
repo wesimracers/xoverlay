@@ -66,6 +66,8 @@ public sealed class EngineerSettings
     public float MonthlyLimit;
     /// <summary>US dollars per session, 0 = no limit.</summary>
     public float SessionLimit;
+    /// <summary>US dollars for one order to the workshop, after which it asks whether to go on. 0 = it never asks.</summary>
+    public float WorkshopLimit = 5;
     public bool RadioSound = true;
     /// <summary>0..1.</summary>
     public float Volume = 0.9f;

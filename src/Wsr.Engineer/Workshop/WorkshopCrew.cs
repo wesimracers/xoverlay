@@ -77,6 +77,9 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
     public void Answer(string words) => Say(new DriverSaid(words));
 
+    /// <summary>Something the app has found out about the work.</summary>
+    public void Note(string words) => Say(new OperatorNote(words));
+
     /// <param name="maySpend">Asked before every answer that costs money.</param>
     /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
     public async Task<WorkResult> WorkAsync(Func<bool> maySpend, CancellationToken stop)

@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using System.Text.Json;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Workshop;
 using Wsr.Tests;
@@ -12,7 +10,7 @@ public sealed class WorkshopTests : WithFolder
 {
     private const string Relative = "src/Wsr.Core/Overlays/RelativeOverlay.cs", Before = "namespace A;\n\npublic class RelativeOverlay\n{\n    public int Rows = 2;\n    public int More = 2;\n}\n";
     private readonly SourceFolder _source;
-    private readonly Script _brain = new();
+    private readonly ScriptedBrain _brain = new();
     private readonly Bench _bench = new();
 
     private string Folder => Path.Combine(_folder, "source");
@@ -219,28 +217,6 @@ public sealed class WorkshopTests : WithFolder
     private int _calls;
 
     private ToolCall Call(string name, string given) => new($"c{++_calls}", name, $"{{{given}}}");
-
-    /// <summary>Gives the answers that a test has written down.</summary>
-    private sealed class Script : IBrain
-    {
-        private readonly Queue<(StopReason Reason, string Text, ToolCall[] Calls)> _answers = [];
-        public List<BrainRequest> Asked { get; } = [];
-        public string Provider => "anthropic";
-        public void Says(params ToolCall[] calls) => _answers.Enqueue((StopReason.NeedsTools, "", calls));
-        public void Says(StopReason reason, string text) => _answers.Enqueue((reason, text, []));
-        public IReadOnlyList<string> Recommended(bool quick) => ["model"];
-        public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult(Recommended(false));
-        public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => default;
-
-        public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
-        {
-            await Task.Yield();
-            Asked.Add(request with { History = [.. request.History] });
-            var (reason, text, calls) = _answers.Dequeue();
-            if (text.Length > 0) yield return new BrainText(text);
-            yield return new BrainDone(reason, new BrainTurn(request.CacheKey, request.Model, text, calls, default(JsonElement)));
-        }
-    }
 
     private sealed class Bench : IWorkbench
     {
