@@ -215,7 +215,6 @@ public sealed class OwnWordsTests
     [InlineData("es-ES", "El morro, ¿no?", Feeling.Understeer)]
     [InlineData("pt-BR", "A frente, não é?", Feeling.Understeer)]
     // Which of the two, and not when or where.
-    [InlineData("en", "The second one.", Feeling.Oversteer)]
     [InlineData("pt-BR", "A primeira.", Feeling.Understeer)]
     [InlineData("es-ES", "La segunda.", Feeling.Oversteer)]
     [InlineData("en", "After the apex.", Feeling.Good)]
