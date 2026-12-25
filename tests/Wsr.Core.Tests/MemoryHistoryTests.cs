@@ -551,9 +551,14 @@ public sealed class MemoryHistoryTests : WithFolder
     public void Two_users_of_one_folder_keep_the_marks_of_both()
     {
         var (anna, ben) = (new DriverMarks(_folder, RunAtOnce.Instance), new DriverMarks(_folder, RunAtOnce.Instance));
+        // On an older Windows two files written within sixteen milliseconds have the same time. No two people are that quick.
+        const int aMoment = 20;
         anna.Set(new DriverMark(Sim.IRacing, 1, "", "brakes late", DateTimeOffset.Now));
+        Thread.Sleep(aMoment);
         ben.Set(new DriverMark(Sim.IRacing, 2, "", "", DateTimeOffset.Now));
+        Thread.Sleep(aMoment);
         anna.Remove(new DriverMark(Sim.IRacing, 2, "", "", default));
+        Thread.Sleep(aMoment);
         ben.Add([new(Sim.IRacing, 3, "", "", default)]);
         Assert.Equal([(1, "brakes late"), (3, "")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Note)));
     }

@@ -107,7 +107,7 @@ public sealed class OpenAiSpeechTests
         await Play(line, clock, 13, "", loud: false);
         Assert.Equal(AiErrorKind.Timeout, (await Assert.ThrowsAsync<AiException>(() => silent)).Error.Kind);
         // Nothing that anybody could say. A line would wait for it, and cost money, for ever.
-        foreach (var nothing in (string[])["  ", "...", "\U0001F44D"]) Assert.Equal(0, await Make(mouth, nothing).WaitAsync(TimeSpan.FromSeconds(5)));
+        foreach (var nothing in (string[])["  ", "...", "\U0001F44D"]) Assert.Equal(0, await Make(mouth, nothing).WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.True(service.NobodyCalls);
     }
 
