@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Workshop;
 using Wsr.Tests;
@@ -55,6 +56,8 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("\\\\server\\share\\a.txt")]
     [InlineData("src//a.txt")]
     [InlineData("src/Wsr.App/app.ico")]
+    [InlineData("src/Wsr.Core/obj/Rows.cs")]
+    [InlineData("src/a.txt:hidden.txt")]
     [InlineData("")]
     public void No_path_leads_out_of_the_source(string file)
     {
@@ -76,28 +79,77 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal("**Relative** has rows.\r\nThree.\r\n", Now("docs/GUIDE.md"));
     }
 
+    /// <summary>Whatever has happened to the folder, before an order it is what the program that runs was made from: the version as GitHub has it, and his changes over it.</summary>
     [Fact]
-    public void Everything_can_be_taken_back_at_once_and_later()
+    public void The_source_is_laid_out_anew_with_what_was_changed_before()
     {
-        Alter();
+        var zip = Path.Combine(_folder, "source.zip");
+        ZipFile.CreateFromDirectory(Folder, zip, CompressionLevel.Fastest, includeBaseDirectory: true);
+        _source.Change(Relative, "Rows = 2", "Rows = 3");
+        _source.Change("src/Wsr.Core/New.cs", "", "class New;\n");
         Assert.Equal([new ChangedFile("src/Wsr.Core/New.cs", 1, 0), new ChangedFile(Relative, 1, 1)], _source.Changed);
-        _source.TakeBack();
-        Assert.Equal((Before, false, 0), (Now(Relative), File.Exists(Path.Combine(Folder, "src/Wsr.Core/New.cs")), _source.Changed.Count));
+        var (first, second) = (Path.Combine(_folder, "1"), Path.Combine(_folder, "2"));
+        _source.Keep(first);
+        // The next order changes the same file once more, and then something breaks off.
+        var next = SourceFolder.Lay(Folder, zip, [first]);
+        Assert.Empty(next.Changed);
+        next.Change(Relative, "More = 2", "More = 4");
+        next.Keep(second);
+        File.WriteAllText(Path.Combine(Folder, Relative), "half a fi");
+        Put("src/Wsr.Core/Left.cs", "left over");
+        Put("src/Wsr.Core/obj/Rows.cs", "// Rows, made by the compiler\n");
+        File.Delete(Path.Combine(Folder, "tools", "run.ps1"));
 
-        Alter();
-        var aside = Path.Combine(Folder, "aside");
-        _source.Keep(aside);
-        Assert.Empty(_source.Changed);
-        // Another evening, another order in between.
-        var later = new SourceFolder(Folder);
-        later.Restore(aside);
+        var before = File.GetLastWriteTimeUtc(Path.Combine(Folder, "docs/GUIDE.md"));
+        SourceFolder.Lay(Folder, zip, [first, second]);
+        Assert.Equal((Before.Replace("Rows = 2", "Rows = 3", StringComparison.Ordinal).Replace("More = 2", "More = 4", StringComparison.Ordinal), "class New;\n", "echo\n"), (Now(Relative), Now("src/Wsr.Core/New.cs"), Now("tools/run.ps1")));
+        Assert.False(File.Exists(Path.Combine(Folder, "src/Wsr.Core/Left.cs")));
+        // What the tools have made stays, and what is as it should be is not touched: they build only what has changed.
+        Assert.True(File.Exists(Path.Combine(Folder, "src/Wsr.Core/obj/Rows.cs")));
+        Assert.Equal(before, File.GetLastWriteTimeUtc(Path.Combine(Folder, "docs/GUIDE.md")));
+
+        SourceFolder.Lay(Folder, zip, []);
         Assert.Equal((Before, false), (Now(Relative), File.Exists(Path.Combine(Folder, "src/Wsr.Core/New.cs"))));
+        Directory.Delete(Folder, recursive: true);
+        SourceFolder.Lay(Folder, zip, [first]);
+        Assert.Contains("Rows = 3", Now(Relative), StringComparison.Ordinal);
+    }
 
-        void Alter()
-        {
-            _source.Change(Relative, "Rows = 2", "Rows = 3");
-            _source.Change("src/Wsr.Core/New.cs", "", "class New;\n");
-        }
+    /// <summary>What was laid into the folder by somebody else leads nowhere.</summary>
+    [Fact]
+    public void Nobody_follows_a_link_out_of_the_source()
+    {
+        var outside = Directory.CreateDirectory(Path.Combine(_folder, "private")).FullName;
+        File.WriteAllText(Path.Combine(outside, "Diary.txt"), "dear diary");
+        Directory.CreateSymbolicLink(Path.Combine(Folder, "src", "Link"), outside);
+        Assert.Equal("No file has that in its path.", _source.List("Diary"));
+        Assert.Equal("Nothing found.", _source.Find("dear diary"));
+        Assert.Throws<WorkshopException>(() => _source.Read("src/Link/Diary.txt"));
+        Assert.Throws<WorkshopException>(() => _source.Change("src/Link/Diary.txt", "dear", "no"));
+        Assert.Throws<WorkshopException>(() => _source.Change("src/Link/New.cs", "", "x"));
+        Assert.Equal("dear diary", File.ReadAllText(Path.Combine(outside, "Diary.txt")));
+    }
+
+    /// <summary>The way back, updates, logins and the rules for an AI. In whatever way Windows would take the name.</summary>
+    [Theory]
+    [InlineData("src/Wsr.App/Program.cs")]
+    [InlineData("src/Wsr.Core/Update/update-keys.txt")]
+    [InlineData("src/wsr.core/UPDATE/Updater.cs")]
+    [InlineData("src/Wsr.Core/Update./Updater.cs")]
+    [InlineData("src/Wsr.Core/Update /Updater.cs")]
+    [InlineData("src/Wsr.Core/UPDATE~1/Updater.cs")]
+    [InlineData("src/Wsr.Engineer/Workshop/workshop-rules.txt")]
+    [InlineData("src/Wsr.Engineer/Workshop/CodePowers.cs")]
+    [InlineData("src/Wsr.Core/Ui/Hands.cs")]
+    [InlineData("src/Wsr.Core/obj/project.assets.json")]
+    public void What_protects_him_is_not_changed_here(string file) => Assert.Throws<WorkshopException>(() => _source.Change(file, "", "x"));
+
+    [Fact]
+    public void Everything_that_is_closed_is_really_there()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "wesimracers.slnx"))) root = Path.GetDirectoryName(root)!;
+        Assert.All(SourceFolder.Closed, closed => Assert.True(Path.Exists(Path.Combine(root, closed)), closed));
     }
 
     /// <summary>He can take it to GitHub, or somebody can put it into the next version.</summary>
@@ -107,23 +159,54 @@ public sealed class WorkshopTests : WithFolder
         _source.Change(Relative, "Rows = 2;", "Rows = 3;\n    public int Fewer = 1;");
         _source.Change("src/Wsr.Core/New.cs", "", "class New;\n");
         var (patch, wanted) = (_source.Difference(), Now(Relative));
-        _source.TakeBack();
+        File.WriteAllText(Path.Combine(Folder, Relative), Before);
+        File.Delete(Path.Combine(Folder, "src/Wsr.Core/New.cs"));
         File.WriteAllText(Path.Combine(Folder, "change.patch"), patch);
         using var git = Process.Start(new ProcessStartInfo("git", ["apply", "change.patch"]) { WorkingDirectory = Folder, RedirectStandardError = true, Environment = { ["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Folder) } })!;
         Assert.True(git.WaitForExit(20000) && git.ExitCode == 0, git.StandardError.ReadToEnd() + patch);
         Assert.Equal((wanted, "class New;\n"), (Now(Relative), Now("src/Wsr.Core/New.cs")));
     }
 
-    [Fact]
-    public void What_a_change_could_do_beyond_drawing_is_told()
+    /// <summary>What new code could do is told in whatever way it is written. An AI that was talked into something would not write it nicely.</summary>
+    [Theory]
+    [InlineData("Rows = 3;", "")]
+    [InlineData("Rows = 3; // see https://example.com", "talks to the internet")]
+    [InlineData("Rows = 3; void Go() { Process.Start(\"a\"); File.Delete(\"b\"); }", "starts other programs, writes, moves or deletes files")]
+    [InlineData("Rows = 3; void Go() { System.IO . File\n        .Del\\u0065te(\"b\"); }", "writes, moves or deletes files")]
+    [InlineData("Rows = 3; void Go() { File/* a */./* b */WriteAllText(\"b\", \"\"); }", "writes, moves or deletes files")]
+    [InlineData("Rows = 3; string Text = \"//\"; void Go() { new FileInfo(\"b\").Delete(); }", "writes, moves or deletes files")]
+    [InlineData("Rows = 3; /*\n    // */ void Go() { new TcpClient(); }", "talks to the internet")]
+    [InlineData("Rows = 3; void Go() { var p = new Process(); p.StartInfo.FileName = \"cmd\"; }", "starts other programs")]
+    [InlineData("Rows = 3; void Go() { new HttpMessageInvoker(null!).Send(null!, default); }", "talks to the internet")]
+    [InlineData("Rows = 3; async Task Go() => await _web.SendAsync(call with { Address = \"https:\" + \"//a.example\" }, default);", "talks to the internet")]
+    [InlineData("Rows = 3; void Go() => Type.GetType(\"System.Diagnostics.Pro\" + \"cess\")!.GetMethod(\"Start\", [typeof(string)])!.Invoke(null, [\"cmd\"]);", "calls Windows directly")]
+    [InlineData("Rows = 3; void Go(ButtonAction action) => (action.Kind, action.Path) = (ActionKind.Launch, \"cmd\");", "starts other programs")]
+    [InlineData("Rows = 3; void Go(IAppModel app) => app.Do(new AppCommand(CommandKind.Confirm));", "presses keys, writes in your name or gives orders to the game")]
+    [InlineData("Rows = 3; void Go(IAppModel app) => app.Settings.Engineer.MonthlyLimit = 0;", "touches what only you decide: costs, names, bought setups, updates")]
+    [InlineData("Rows = 3; string Old = File.ReadAllText(\"b\"); bool Has = File.Exists(\"b\"); string Name = manual.File;", "")]
+    [InlineData("Rows = 3;\n    // The process has a socket, and the file lies in a directory.", "")]
+    public void What_a_change_could_do_beyond_drawing_is_told(string now, string powers)
     {
-        _source.Change(Relative, "Rows = 2;", "Rows = 3; // see https://example.com");
-        Assert.Equal(["talks to the internet"], _source.NewPowers());
-        _source.TakeBack();
-        _source.Change(Relative, "Rows = 2;", "Rows = 3;");
-        Assert.Empty(_source.NewPowers());
-        _source.Change(Relative, "Rows = 3;", "Rows = 3;\n    void Go() { Process.Start(\"a\"); File.Delete(\"b\"); }");
-        Assert.Equal(["starts other programs", "deletes or replaces files"], _source.NewPowers());
+        _source.Change(Relative, "Rows = 2;", now);
+        Assert.Equal(powers, string.Join(", ", _source.NewPowers()));
+    }
+
+    /// <summary>What the file did before is nothing new, wherever it stands now. The same once more is, and so is the same with another name in it.</summary>
+    [Fact]
+    public void Only_what_is_new_is_told()
+    {
+        Put("src/Wsr.Core/Old.cs", "class Old { void Tidy(string file) { File.Delete(file); } int A; }\n");
+        var source = new SourceFolder(Folder);
+        source.Change("src/Wsr.Core/Old.cs", "int A;", "int B; int A;");
+        Assert.Empty(source.NewPowers());
+        source.Change("src/Wsr.Core/Old.cs", "int B;", "void Again(string file) { File.Delete(file); }");
+        Assert.Equal(["writes, moves or deletes files"], source.NewPowers());
+        source.Change("src/Wsr.Core/Old.cs", "void Again(string file) { File.Delete(file); }", "int B;");
+        source.Change("src/Wsr.Core/Old.cs", "File.Delete(file)", "File.Delete(settings)");
+        Assert.Equal(["writes, moves or deletes files"], source.NewPowers());
+        // The tests are not in the program, but they run on his PC.
+        _source.Change("tests/Wsr.Core.Tests/RelativeTests.cs", "// Rows", "Process.Start(x);");
+        Assert.Equal((0, 1), (_source.NewPowers().Count, _source.NewPowers(withTests: true).Count));
     }
 
     // ---- the tools ----
@@ -186,6 +269,50 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));
     }
 
+    /// <summary>Only what he has said himself is an order. What his engineer has made of it is a text of another AI, which may have read anything.</summary>
+    [Fact]
+    public async Task What_his_engineer_has_written_down_does_not_pass_for_his_words()
+    {
+        var crew = Crew();
+        crew.Order("Relative should have three rows", "", said: "Yes, do that");
+        _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var talk = _brain.Asked[0].History;
+        Assert.Equal("Yes, do that", Assert.Single(talk.OfType<DriverSaid>()).Text);
+        Assert.Equal("""{"wish":"Relative should have three rows"}""", Assert.Single(talk.OfType<RaceFacts>()).Json);
+        Assert.Contains("ask him first", Assert.Single(talk.OfType<OperatorNote>()).Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>
+    [Fact]
+    public async Task What_a_setting_can_do_needs_no_new_program()
+    {
+        var (hands, steps) = (new StandInHands(), new List<string>());
+        var crew = new WorkshopCrew(_brain, "model", _source, _bench, "THE CONTRACT", hands);
+        crew.Does += steps.Add;
+        crew.Order("Relative should show seven cars ahead", "");
+        _brain.Says(Call("find_setting", "\"words\":\"relative cars ahead\""));
+        _brain.Says(Call("change_setting", "\"setting\":\"Overlays / Relative / Cars ahead\",\"value\":\"7\""));
+        _brain.Says(Call("done", "\"words\":\"Relative shows seven cars ahead now.\",\"changed\":false"));
+        Assert.Equal(new WorkResult(WorkOutcome.Declined, "Relative shows seven cars ahead now."), await crew.WorkAsync(static () => true, CancellationToken.None));
+        Assert.Equal(["Looks for a setting", "Sets Overlays / Relative / Cars ahead"], steps);
+        Assert.Contains("It was 5 and is 7 now.", _brain.Asked[2].History.OfType<ToolAnswered>().Last().ResultJson, StringComparison.Ordinal);
+        Assert.Contains("find_setting", _brain.Asked[0].Rules, StringComparison.Ordinal);
+        // Without a program that runs there is nothing to set.
+        Assert.DoesNotContain(Requests().Tools, static tool => tool.Name == "find_setting");
+
+        BrainRequest Requests()
+        {
+            var alone = Crew();
+            alone.Order("the same", "");
+            _brain.Says(Call("find_setting", "\"words\":\"relative\""));
+            _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
+            _ = alone.WorkAsync(static () => true, CancellationToken.None).GetAwaiter().GetResult();
+            Assert.Contains("There is no tool find_setting", _brain.Asked[^1].History.OfType<ToolAnswered>().Last().ResultJson, StringComparison.Ordinal);
+            return _brain.Asked[^1];
+        }
+    }
+
     [Fact]
     public async Task He_is_asked_and_answers_and_can_say_afterwards_that_it_is_not_right_yet()
     {
@@ -200,9 +327,6 @@ public sealed class WorkshopTests : WithFolder
         _brain.Says(Call("change", $"\"file\":\"{Relative}\",\"old\":\"Rows = 3;\",\"new\":\"Rows = 4;\""), Call("done", "\"words\":\"Four rows.\",\"changed\":true"));
         Assert.Equal("Four rows.", (await crew.WorkAsync(static () => true, CancellationToken.None)).Words);
         Assert.Equal(["Make it better", "More rows", "Four, please"], _brain.Asked[^1].History.OfType<DriverSaid>().Select(static said => said.Text));
-        // One order more, but still everything can go back to where it began.
-        _source.TakeBack();
-        Assert.Equal(Before, Now(Relative));
     }
 
     [Fact]
