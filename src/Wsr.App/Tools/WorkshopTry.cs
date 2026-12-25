@@ -30,12 +30,11 @@ internal static class WorkshopTry
         }
 
         using var web = new WinHttpWeb();
-        var dataFolder = SetUpHere.DataOf(ownFolder);
-        var settings = new SettingsStore(dataFolder).Current.Engineer;
+        var settings = new SettingsStore(ownFolder).Current.Engineer;
         var secrets = new SecretStore(ownFolder);
         using var costs = new CostBook(folder, () => settings);
         var services = new AiServices(web, new EngineerLogins(secrets, new ChatGptSignIn(web, secrets, static _ => { })), costs, new LocalVoice(static () => new WinRtVoices(), static () => new SapiVoices()));
-        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false, static () => false, Path.Combine(dataFolder, "settings.json"));
+        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false, static () => false, Path.Combine(ownFolder, "settings.json"));
         using var ends = new ManualResetEventSlim();
         WorkshopDesk? desk = null;
         var (before, made) = ("", "");

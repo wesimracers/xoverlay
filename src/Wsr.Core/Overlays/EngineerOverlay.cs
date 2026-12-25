@@ -122,7 +122,7 @@ public sealed class EngineerOverlay : Overlay
         {
             // The same sign as on the Now panel.
             var plate = row with { Width = (int)MathF.Ceiling(style.Label.Measure("TAP")) + (2 * unit) };
-            list.Stroke(plate, theme.Label, style.Hair, unit * 0.6f);
+            list.Stroke(plate, theme.Label, 1, unit * 0.6f);
             list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
             row = Box.FromEdges(plate.Right + unit, row.Y, row.Right, row.Bottom);
         }
@@ -175,7 +175,7 @@ public sealed class EngineerOverlay : Overlay
             if (list is not null)
             {
                 var row = new Box(x, y, plate, height - unit);
-                list.Stroke(row, style.Theme.Label, style.Hair, unit * 0.6f);
+                list.Stroke(row, style.Theme.Label, 1, unit * 0.6f);
                 list.Text(row, button, style.Label, style.Theme.Label, TextAlign.Center);
                 list.Text(new Box(row.Right + unit, y, text, row.Height), meaning, style.ValueBold, style.Theme.Key);
             }
@@ -188,7 +188,7 @@ public sealed class EngineerOverlay : Overlay
     private static Box Title(string text, ReadOnlySpan<char> right, OverlayStyle style, DisplayList list, Box room)
     {
         var head = room with { Height = style.HeaderHeight };
-        list.Fill(new Box(0, head.Y, list.Width, style.Hair), style.Theme.Line);
+        list.Fill(new Box(0, head.Y, list.Width, Math.Max(1, style.Unit / 3)), style.Theme.Line);
         list.Text(head, text, style.Label, style.Theme.Label);
         list.Text(head, right, style.Label, style.Theme.Label, TextAlign.Right);
         return head;
@@ -222,7 +222,7 @@ public sealed class EngineerOverlay : Overlay
         if (!isToDo) list.Shape(box.Inset(size / 4), Shapes.ChevronRight, theme.Label);
         else if (step.Done == true) list.Shape(box, Shapes.Check, theme.Gain);
         else if (step.Done == false) list.Shape(box, Shapes.Warning, theme.Caution);
-        else list.Stroke(box.Inset(1), theme.Label, style.Hair, unit * 0.6f);
+        else list.Stroke(box.Inset(1), theme.Label, Math.Max(1, unit / 3), unit * 0.6f);
         var right = row.Right;
         var ink = step.Done == true ? theme.Label : theme.Key;
         // The value to set must never be cut: "about 207 N/mm".

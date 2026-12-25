@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Talk;
 
@@ -40,7 +39,7 @@ public sealed record WorkResult(WorkOutcome Outcome, string Words);
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
 /// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
-public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
+public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -94,7 +93,7 @@ public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolde
     public void Answer(string words) => Say(new DriverSaid(words));
 
     /// <summary>Something the app has found out about the work.</summary>
-    public void Note(string words) => Say(new OperatorNote(Nameless(words)));
+    public void Note(string words) => Say(new OperatorNote(words));
 
     /// <param name="maySpend">Asked before every answer that costs money.</param>
     /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
@@ -141,7 +140,7 @@ public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolde
                 }
                 catch (Exception error) when (error is WorkshopException or IOException or UnauthorizedAccessException)
                 {
-                    (text, isWrong) = (Nameless(error.Message), true);
+                    (text, isWrong) = (error.Message, true);
                 }
                 if (!isWrong && call.Name is "ask" or "done") end = _end;
             }
@@ -202,14 +201,8 @@ public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolde
         }
 
         static string Or(string text, string other) => text.Length > 0 ? text : other;
-        string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : Nameless(result.Text);
+        static string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : result.Text;
     }
-
-    /// <summary>In the paths of this PC stands the name of his Windows account, and folders are often called like people. The tools and Windows write such paths into everything.</summary>
-    private string Nameless(string text) => Home().Replace(text.Replace(source.Folder + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase), "~");
-
-    [GeneratedRegex(@"[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Home();
 
     private async Task<BenchResult> BuildAsync(CancellationToken stop)
     {

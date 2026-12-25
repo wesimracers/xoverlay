@@ -18,8 +18,7 @@ public sealed class LmuReader : EngineReader
 
     // Where the tables lie in the block.
     private const int Size = 324_824, Version = 64 /* int */, UserFolder = 332 /* text 260 */, SessionStart = 1632, TextLength = 2184 /* int */, TimingStart = 2192;
-    internal const int TextBytes = 65_536;
-    private const int TextStart = 62_928, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
+    private const int TextStart = 62_928, TextBytes = 65_536, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
     private const double StuckSeconds = 1;
     private readonly IGameMemory _memory, _gate;
     private readonly LmuPage? _page;
@@ -189,18 +188,6 @@ public sealed class LmuReader : EngineReader
         if (!sameCar) _setup.Forget();
     }
 
-    /// <summary>The lines that came with the newest table, and how many tables there were: whoever looks less often than the game writes finds here what he has missed.</summary>
-    internal ReadOnlySpan<byte> Told => _text.AsSpan(0, _textLength);
-    internal int Tables { get; private set; }
-
-    /// <summary>Puts such lines into a copy of the memory, as the game would have written them.</summary>
-    internal static void Tell(Span<byte> memory, ReadOnlySpan<byte> lines)
-    {
-        BinaryPrimitives.WriteInt64LittleEndian(memory[TextLength..], lines.Length);
-        memory.Slice(TextStart, TextBytes).Clear();
-        lines.CopyTo(memory[TextStart..]);
-    }
-
     /// <summary>The text of events stands in the memory for one update only.</summary>
     private protected override bool TryCopyMore()
     {
@@ -210,8 +197,7 @@ public sealed class LmuReader : EngineReader
 
     private protected override void TakeMore(bool standing)
     {
-        Tables++;
-        _results.Read(Told);
+        _results.Read(_text.AsSpan(0, _textLength));
         var rules = (SessionCopy[SessionAt.FixedSetup] << 16) | (SessionCopy[SessionAt.StepsPerPenalty] << 8) | SessionCopy[SessionAt.StepsPerPoint];
         if (rules != _rules) FactsChanged();
         _rules = rules;

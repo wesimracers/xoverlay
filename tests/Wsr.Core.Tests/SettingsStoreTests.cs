@@ -38,7 +38,7 @@ public sealed class SettingsStoreTests : WithFolder
         System.IO.File.Copy(File, File + ".bak");
         var store = new SettingsStore(_folder);
         var now = store.Current;
-        Assert.Equal(("", true, 1.3f, 0.5f), (store.Problem, now.General.FirstRunDone, now.Overlays["relative"].TextSize, now.Engineer.Volume));
+        Assert.Equal(("", true, 1.3f, 0.5f), (store.Problem, now.General.FirstRunDone, now.Look.TextSize, now.Engineer.Volume));
         Assert.Equal((TalkLevel.Normal, 5, 2, 2f), (now.Engineer.TalkLevel, now.Race.FuelLaps, now.Race.TellMe.Count, now.Race.TellMe[0].Value));
         Assert.Equal((true, 40, Anchor.TopLeft, 5), (now.Overlays["relative"].On, now.Overlays["relative"].X, now.Overlays["relative"].Anchor, now.Overlays["heart rate.new"].Y));
         Assert.Equal([Sim.IRacing], now.Places.Keys);
@@ -51,7 +51,7 @@ public sealed class SettingsStoreTests : WithFolder
     public void A_program_that_would_lose_one_of_his_settings_is_noticed()
     {
         var store = new SettingsStore(_folder);
-        (store.Master.Look.Padding, store.Master.Race.RedlineByCar["porsche992rgt3"]) = (1.3f, 9100);
+        (store.Master.Look.TextSize, store.Master.Race.RedlineByCar["porsche992rgt3"]) = (1.3f, 9100);
         store.Master.Overlays["relative"] = new OverlaySettings { On = true, X = 40 };
         store.Commit();
         store.Flush();
@@ -60,7 +60,7 @@ public sealed class SettingsStoreTests : WithFolder
         // As if this program had another name for one, another kind for the next, and did not know a third any more.
         foreach (var (was, now, lost) in new[]
         {
-            ("\"padding\": 1.3", "\"room\": 1.3", "look.room"), ("\"padding\": 1.3", "\"padding\": \"large\"", "look.padding"), ("9100", "9100.5", "race.redlineByCar"),
+            ("\"textSize\": 1.3", "\"sizeOfTexts\": 1.3", "look.sizeOfTexts"), ("\"textSize\": 1.3", "\"textSize\": \"large\"", "look.textSize"), ("9100", "9100.5", "race.redlineByCar"),
             ("\"x\": 40", "\"x\": 40, \"tilt\": 3", "overlays.relative"), ("\"race\":", "\"old\": 1, \"race\":", "old"),
         })
         {
