@@ -175,7 +175,7 @@ public sealed class OverlayHostTests
         using var seen = new Dib(place.Width, place.Height);
         var dc = User32.GetDC(window);
         Assert.True(Gdi32.BitBlt(seen.Dc, 0, 0, place.Width, place.Height, dc, 0, 0, Gdi32.SRCCOPY));
-        User32.ReleaseDC(window, dc);
+        _ = User32.ReleaseDC(window, dc);
         var count = 0;
         for (var y = 0; y < place.Height; y++)
             foreach (var pixel in seen.Surface.Row(y))

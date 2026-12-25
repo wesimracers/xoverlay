@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Setup;
@@ -24,7 +25,6 @@ public sealed class ReplayPictureTests : WithFolder
     /// <summary>iRacing plays a file: any moment of the evening, at any speed.</summary>
     private sealed class Film
     {
-        private readonly IRacingReader _reader;
         private double _clock = 10;
 
         public Film(string folder, FakeIRacingReplay file)
@@ -32,7 +32,7 @@ public sealed class ReplayPictureTests : WithFolder
             Replay = new ReplayRace(new Recorder(folder, RunAtOnce.Instance), RunAtOnce.Instance, new WallClock(() => _clock), Kept);
             // The text of a file has no names for the classes: they come from what we know about the cars.
             var cars = new StageCars([.. Script.Field.Select(part => new CarFacts { Name = part.Class.CarName, Paths = [part.Class.CarPath], Class = part.Class.Name })]);
-            _reader = new IRacingReader(Game, cars, RunAtOnce.Instance);
+            Reader = new IRacingReader(Game, cars, RunAtOnce.Instance);
             File = file;
             Open(file);
         }
@@ -43,11 +43,12 @@ public sealed class ReplayPictureTests : WithFolder
         }
 
         public FakeIRacing Game { get; } = new();
+        private IRacingReader Reader { get; }
         public FakeIRacingReplay File { get; private set; }
         public KeptKnowledge Kept { get; } = new();
         public ReplayRace Replay { get; }
         public RaceState Race => Replay.Race ?? throw new InvalidOperationException("nothing is shown");
-        public string? Problem => _reader.Problem;
+        public string? Problem => Reader.Problem;
         /// <summary>What everybody else gets to see of the replay.</summary>
         public Frame Session { get; } = new();
 
@@ -83,8 +84,8 @@ public sealed class ReplayPictureTests : WithFolder
         public void Look()
         {
             _clock += Rate;
-            _reader.Read(Session);
-            Replay.Follow(_reader.Replay, _reader.Picture);
+            Reader.Read(Session);
+            Replay.Follow(Reader.Replay, Reader.Picture);
         }
     }
 
@@ -92,6 +93,8 @@ public sealed class ReplayPictureTests : WithFolder
     private static RaceState Live(double time)
     {
         var evening = new IRacingEvening(Script);
+        // For the laps long ago half-second steps are enough.
+        evening.Until(time - 150, 0.5);
         evening.Until(time, 0.05);
         return evening.Race;
     }
@@ -125,6 +128,15 @@ public sealed class ReplayPictureTests : WithFolder
         // Nobody takes it for a running session, and nothing of it is learned.
         Assert.Equal((0, -1), (film.Session.CarCount, film.Session.PlayerIndex));
         Assert.Empty(film.Kept.Texts);
+    }
+
+    /// <summary>A file holds no tank and no tyres. Dashes, and a plan that "needs a few clean laps", would promise what never comes.</summary>
+    [Fact]
+    public void What_lives_from_tank_and_tyres_stays_away()
+    {
+        var (film, live) = (new OverlayContext(new Film(_folder).JumpTo(500).Play(2).Race), new OverlayContext(Live(60)));
+        Assert.All<Overlay>([new FuelOverlay(), new TyresOverlay(), new StrategyOverlay()], overlay => Assert.Equal((false, true), (overlay.HasData(film), overlay.HasData(live))));
+        Assert.All<Overlay>([new RelativeOverlay(), new StandingsOverlay(), new InputsOverlay(), new RpmOverlay()], overlay => Assert.True(overlay.HasData(film)));
     }
 
     /// <summary>For one picture the game counts a lap too many for whoever comes to the line.</summary>

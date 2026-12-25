@@ -113,7 +113,9 @@ internal static partial class Program
             coach?.Follow(race, frame, rows / Rate);
             if (isInGarage)
             {
-                frame.Cars[frame.PlayerIndex] = CarSample.Unknown;
+                // The road does not know him any more, the table of the game does.
+                ref var me = ref frame.Cars[frame.PlayerIndex];
+                me = CarSample.Unknown with { Position = me.Position, ClassPosition = me.ClassPosition, LastLap = me.LastLap, BestLap = me.BestLap, PitStops = me.PitStops };
                 frame.Player.Clear();
                 frame.Player.InGarage = frame.Player.GarageScreenVisible = true;
             }
@@ -136,11 +138,19 @@ internal sealed class Orders(string path)
     {
         const int every = 6;
         if (path.Length == 0 || _looks++ % every != 0 || !File.Exists(path)) return [];
-        using var from = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        var lines = from.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var news = lines.Skip(_known).Select(line => line.Split(' ')).ToList();
-        _known = lines.Length;
-        return news;
+        try
+        {
+            using var from = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            var lines = from.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var news = lines.Skip(_known).Select(line => line.Split(' ')).ToList();
+            _known = lines.Length;
+            return news;
+        }
+        catch (IOException)
+        {
+            // Somebody is writing into it right now.
+            return [];
+        }
     }
 }
 

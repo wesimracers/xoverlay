@@ -26,7 +26,7 @@ internal sealed class PretendEngine : IPretendGame
     {
         _game.Show(race, frame);
         // Here everybody has his box at the line.
-        foreach (var car in _game.Cars) car.PitBox = race.Info.Track.LengthMetres;
+        foreach (var car in _game.Cars) (car.PitBox, car.InGarage) = (race.Info.Track.LengthMetres, car.IsPlayer && frame.Player.InGarage);
         if (row % 12 == 0) _game.WriteTiming();
         _game.WriteInstruments();
         foreach (var (_, view, data) in _shown) view.WriteArray(0, data, 0, data.Length);
