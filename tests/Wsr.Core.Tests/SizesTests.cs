@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;
 
@@ -179,8 +181,8 @@ public sealed class SizesTests : WithFolder
 
         var stage = new Stage(app, [new LookPage(), new OverlaysPage()]).Open("Look").Wait();
         var name = stage.Find("Size of all overlays")!.Value;
-        stage.Click(name.X + 5, name.Y + 5).Key(Ui.UiKey.Tab);
-        for (var i = 0; i < 3 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(Ui.UiKey.Tab).Key(Ui.UiKey.PageUp);
+        stage.Click(name.X + 5, name.Y + 5).Key(UiKey.Tab);
+        for (var i = 0; i < 3 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(UiKey.Tab).Key(UiKey.PageUp);
         Assert.Equal((110, 165, 110, 1f), (Percent(0, Sim.IRacing), Percent(0, Sim.LeMansUltimate), Percent(1, Sim.IRacing), app.Settings.Look.TextSize));
         Assert.True(stage.Shows("110 %"));
         stage.Click("Every overlay at 100 %");
@@ -339,6 +341,52 @@ public sealed class SizesTests : WithFolder
         // The rest stands evenly between the columns.
         var gaps = wide.Zip(wide.Skip(1)).Select(pair => pair.Second.X - pair.First.X - pair.First.Width).ToList();
         Assert.InRange(gaps.Max() - gaps.Min(), 0, 1);
+    }
+
+    /// <summary>The same as pulling it on the screen, in numbers. An AI does it this way when he asks for it.</summary>
+    [Fact]
+    public void The_page_gives_an_overlay_its_size_its_width_and_its_height_and_has_a_way_back()
+    {
+        var app = new StandInApp();
+        app.Settings.General.FirstRunDone = true;
+        var (weather, _) = Take("weather");
+        app.Settings.EditOverlay(weather.Spec).On = true;
+        var (hands, pixels) = (new Hands([new OverlaysPage()], app), app.Screens[0].ValuePixels(app.Settings.Look));
+        var start = Now();
+        Assert.Equal(("100 %", $"{start.Width} px", $"{start.Height} px"), (Value("Size"), Value("Width"), Value("Height")));
+
+        // More width is air between the columns, more height with it makes everything larger.
+        hands.Set("Overlays / Weather / Width", "500");
+        Assert.Equal(((500, start.Height), "100 %"), (Now(), Value("Size")));
+        hands.Set("Overlays / Weather / Height", $"{start.Height * 2}");
+        Assert.Equal(500, Now().Width);
+        Assert.InRange(Now().Height, (start.Height * 2) - 3, start.Height * 2);
+        Assert.InRange(int.Parse(Value("Size").Split(' ')[0], CultureInfo.InvariantCulture), 180, 210);
+        // All of it smaller again, in the shape that he has given it.
+        var shape = (float)Now().Width / Now().Height;
+        hands.Set("Overlays / Weather / Size", "120");
+        Assert.InRange((float)Now().Width / Now().Height / shape, 0.93f, 1.07f);
+
+        var stage = new Stage(app, [new OverlaysPage()]).Open("Overlays").Wait().Click("Weather").Click("Back to the start size");
+        Assert.True(app.Settings.Overlay(weather.Spec).IsStart(weather.Spec));
+        Assert.Equal(start, Now());
+        Assert.False(stage.Shows("Back to the start size"));
+
+        string Value(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}").Value;
+        (int Width, int Height) Now() => new Sizing(weather, Race.Value, app.Settings.Overlay(weather.Spec), app.Settings.Look, CockpitStage.Fonts, pixels).Now;
+    }
+
+    /// <summary>A monitor on which 100 % is hardly larger than what can be read: below that nothing would get smaller, so the page does not offer it.</summary>
+    [Fact]
+    public void The_smallest_size_on_the_page_is_the_smallest_that_can_be_read()
+    {
+        var app = new StandInApp();
+        app.Settings.EditOverlay(Specs[0]).TextSize = 0.6f;
+        var hands = new Hands([new OverlaysPage()], app);
+        var size = hands.All().Single(one => one.Id == $"Overlays / {Specs[0].Title} / Size");
+        var least = int.Parse(size.Value.Split(' ')[0], CultureInfo.InvariantCulture);
+        Assert.InRange(least, 60, 75);
+        Assert.Equal((11, 11), (OverlayStyle.SizeOf(app.Screens[0].ValuePixels(app.Settings.Look), least / 100f * Specs[0].HundredPercent), OverlayStyle.SizeOf(app.Screens[0].ValuePixels(app.Settings.Look), 0.6f)));
     }
 
     // ---- the mouse ----
