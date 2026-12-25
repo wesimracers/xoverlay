@@ -268,12 +268,14 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     /// <summary>The last two minutes of the earlier run are not brought back: they are in the file. When it cannot be opened, the session gets another one, as if it began now.</summary>
     private void TakeOver(long session, string name, long goodBytes)
     {
+        // An app that has fallen over a moment ago may still hold it: all its threads must end first, and beside a game that takes every core the
+        // last of them gets its turn only after seconds.
+        const int longestEnd = 10_000;
         Finish();
         FileStream? file = null;
         try
         {
-            // An app that has fallen over a moment ago may still hold it: Windows takes its time to clear that away.
-            SafeFile.Patiently(() => file = new FileStream(Path.Combine(folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete));
+            SafeFile.Patiently(() => file = new FileStream(Path.Combine(folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete), longestEnd);
             _parts = [.. RecordingFile.Parts(file!).Where(place => place.Kind is PartKind.About or PartKind.Learned).Select(place => RecordingFile.Read(file!, place))];
             _startedAt = RecordingFile.ValueOf(_parts[0], RecordingJson.Default.RecordingAbout).At;
             file!.SetLength(goodBytes);

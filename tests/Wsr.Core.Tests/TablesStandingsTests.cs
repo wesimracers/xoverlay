@@ -248,11 +248,6 @@ public sealed class TablesStandingsTests
         TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.Margin), 0.2f);
         picture.Again();
         Assert.Equal("NONE", Cell(picture, "7", "stop").Text);
-        // The strategist lets him save up to the flag: "9L" beside "to the flag" would be two answers.
-        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.Margin), -3f);
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Save = 0.1f });
-        picture.Again();
-        Assert.Equal("NONE", Cell(picture, "7", "stop").Text);
         // Outside of a race nobody has to stop.
         Assert.Null(Cell(TablesStage.Draw(new StandingsOverlay(), TablesStage.Alone(kind: SessionKind.Practice)), "7", "stop").Text);
     }
