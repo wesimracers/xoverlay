@@ -39,9 +39,9 @@ public sealed class TalkFormsTests
     [Fact]
     public void Every_kind_of_order_can_be_asked_for()
     {
-        var forms = Forms.Remind.Schema.GetProperty("properties").GetProperty("when").GetProperty("enum").EnumerateArray().Select(name => $$"""{"when":"{{name.GetString()}}","number":3,"tell":"fuel"}""").ToLookup(form => Forms.EndingFrom(form) is null);
-        Assert.Equal(Enum.GetValues<OrderWhen>().Order(), forms[true].Select(form => Forms.OrderFrom(form, out _)!.When).Order());
-        Assert.Equal([new Heard(HeardKind.StopOrder, "fuel"), new Heard(HeardKind.Quiet), new Heard(HeardKind.Talk)], forms[false].Select(form => Forms.EndingFrom(form)!));
+        var names = Forms.Remind.Schema.GetProperty("properties").GetProperty("when").GetProperty("enum").EnumerateArray().Select(name => name.GetString());
+        var orders = names.Select(name => Forms.OrderFrom($$"""{"when":"{{name}}","number":3,"tell":"fuel"}""", out _)!.When);
+        Assert.Equal(Enum.GetValues<OrderWhen>().Order(), orders.Order());
     }
 
     [Fact]

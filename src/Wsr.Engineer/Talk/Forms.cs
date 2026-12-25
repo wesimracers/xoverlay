@@ -3,7 +3,6 @@ using System.Text.Json;
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Garage;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
 
@@ -25,9 +24,6 @@ internal static class Forms
         ("rival_pits", OrderWhen.RivalPits, 0, 0, ""), ("last_lap", OrderWhen.LastLap, 0, 0, ""), ("can_drink", OrderWhen.CanDrink, 0, 0, ""),
     ];
 
-    /// <summary>The opposite of a reminder: he wants to hear less.</summary>
-    private static readonly (string Name, HeardKind Kind)[] Endings = [("no_more", HeardKind.StopOrder), ("be_quiet", HeardKind.Quiet), ("talk_again", HeardKind.Talk)];
-
     private static readonly string[] Topics =
         ["fuel", "energy", "laps", "tyres", "position", "gap-ahead", "gap-behind", "gap-leader", "last-lap", "best-lap", "weather", "forecast", "pit", "rejoin", "incidents", "damage"];
 
@@ -35,11 +31,10 @@ internal static class Forms
 
     private static readonly (string Name, float Strength)[] Rains = [("none", 0), ("light", 0.15f), ("medium", 0.4f), ("heavy", 0.8f), ("not_said", float.NaN)];
 
-    public static ToolSpec Remind { get; } = Form(RemindName, "Only when the driver asks to be told something later or again and again, or wants to hear less. The PC watches for it and tells him.", json =>
+    public static ToolSpec Remind { get; } = Form(RemindName, "Only when the driver asks to be told something later or again and again. The PC watches for it and tells him.", json =>
     {
         var numbers = string.Join(", ", Kinds.Where(kind => kind.Unit.Length > 0).Select(kind => $"{kind.Name} = {kind.Unit}"));
-        Choice(json, "when", $"What to wait for. The number belongs to it: {numbers}. "
-            + "no_more = he does not want to hear what stands in \"tell\" any more, or with nothing there what he has just heard. be_quiet = only what he must know, until talk_again.", [.. Kinds.Select(kind => kind.Name), .. Endings.Select(ending => ending.Name)]);
+        Choice(json, "when", $"What to wait for. The number belongs to it: {numbers}.", Kinds.Select(kind => kind.Name));
         Value(json, "number", "number", "0 when the kind needs none.");
         Choice(json, "car", "The car a gap or a stop is about.", Sides.Select(side => side.Name));
         Choice(json, "tell", "What he wants to hear then, or nothing when the reminder itself is enough.", [.. Topics, "nothing"]);
@@ -105,14 +100,6 @@ internal static class Forms
         int Whole(string name, int most) => root.Amount(name) is > 0 and var number && number <= most ? (int)number : 0;
     }
 
-    /// <summary>When he wants to hear less, or more again: as if he had said it in the words we know. Null = it is a reminder.</summary>
-    public static Heard? EndingFrom(string form)
-    {
-        _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
-        var (name, kind) = Array.Find(Endings, ending => Same(ending.Name, root.Text("when")));
-        return name is null ? null : new Heard(kind, kind == HeardKind.StopOrder ? TopicIn(root) : "");
-    }
-
     /// <summary>Null when it makes no sense; then <paramref name="why"/> tells the brain what is wrong.</summary>
     public static Order? OrderFrom(string form, out string why)
     {
@@ -123,7 +110,7 @@ internal static class Forms
         var number = (float)root.Amount("number");
         if (!(number >= least && number <= most) && unit.Length > 0) return Wrong<Order>($"\"number\" must be {least} to {most}: {unit}.", out why);
         var side = Sides.FirstOrDefault(side => Same(side.Name, root.Text("car"))).Side;
-        var topic = TopicIn(root);
+        var topic = Topics.FirstOrDefault(topic => Same(topic, root.Text("tell"))) ?? "";
         var words = Clean(root.Text("words"));
         var laps = root.Amount("for_laps") is > 0 and var ends ? (int)Math.Min(ends, 200) : 0;
         if (when is not (OrderWhen.OnLap or OrderWhen.InLaps or OrderWhen.InMinutes or OrderWhen.AtTurn or OrderWhen.EveryLaps)) words = "";
@@ -155,8 +142,6 @@ internal static class Forms
             if (double.IsNaN(points[i].To)) points[i] = points[i] with { To = i + 1 < points.Count ? points[i + 1].From : points[i].From + RainPoint.Assumed };
         return points;
     }
-
-    private static string TopicIn(JsonElement form) => Topics.FirstOrDefault(topic => Same(topic, form.Text("tell"))) ?? "";
 
     private static T? Wrong<T>(string what, out string why) where T : class
     {

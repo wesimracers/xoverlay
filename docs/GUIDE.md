@@ -129,7 +129,6 @@ Good things to try:
 
 - "What if I stop now?" · "Can I skip a stop?" · "When do I catch him?"
 - "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds."
-- "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.
 - *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
