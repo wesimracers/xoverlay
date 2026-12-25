@@ -47,12 +47,9 @@ internal static class TrackTurns
         using var text = new StreamReader(stream);
         var known = new List<(string, string, KnownTurn[])>();
         while (text.ReadLine() is { } line)
-            if (!line.StartsWith('#') && line.Split('|') is [var ids, var names, var turns]) known.Add((ids, names, Counted([.. turns.Split(", ").Select(turn => One(turn.Trim()))])));
+            if (!line.StartsWith('#') && line.Split('|') is [var ids, var names, var turns]) known.Add((ids, names, [.. turns.Split(", ").Select(turn => One(turn.Trim()))]));
         return [.. known];
     }
-
-    /// <summary>Where the circuit numbers none of its turns, as Le Mans, they are counted in driving order. Where it only leaves some out, those stay without: a number of our own would shift all others.</summary>
-    private static KnownTurn[] Counted(KnownTurn[] turns) => turns.Any(turn => turn.Number > 0) ? turns : [.. turns.Select((turn, i) => turn with { Number = i + 1 })];
 
     /// <summary>For example "9L~ Fangio" or "-R Arnage".</summary>
     private static KnownTurn One(string text)

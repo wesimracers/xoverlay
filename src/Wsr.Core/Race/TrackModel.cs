@@ -13,8 +13,8 @@ public sealed record Corner
     /// <summary>From 1 in driving order. Our own count: to show or say it use <see cref="Official"/> or <see cref="TrackModel.PlaceAt"/>.</summary>
     public int Number { get; init; }
     /// <summary>
-    /// The number to show and to say, the same everywhere in the app. It comes from our list of circuits; for a track that is not on it from counting, and then it can differ from
-    /// what others say. 0 only where the circuit itself gives none to a bend between two numbered ones. The two halves of one turn have the same.
+    /// The number everybody knows it by, from our list of circuits; 0 when that is not certain. Our own count is no proof, even
+    /// when it is as high as the game's: on seven of eight circuits the turns had other numbers. The two halves of one turn have the same.
     /// </summary>
     public int Official { get; init; }
     /// <summary>Empty when no name is known.</summary>
@@ -81,7 +81,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     private readonly TrackEffort _effort = new();
     private bool _wet;
 
-    /// <summary>Corners are known, from this session or an earlier one. Until then <see cref="Corners"/> is empty, or a draft: from the shape of the road, or from the first lap.</summary>
+    /// <summary>Corners are known, from this session or an earlier one. Until then <see cref="Corners"/> is empty or a draft from the first lap.</summary>
     public bool Ready { get; private set; }
     public IReadOnlyList<Corner> Corners { get; private set; } = [];
     /// <summary>The outline at 400 equal steps of the lap, empty until known.</summary>
@@ -158,10 +158,9 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
         var corner = CornerBefore(fraction);
-        // A bend without a number lies behind one that has one: "after turn four" says where it is.
-        for (var i = 0; i < Corners.Count && corner is { Official: 0, Own: "" }; i++) corner = CornerBefore(corner.BrakingStart - 0.0001f);
-        if (corner is null or { Official: 0, Own: "" }) return new Place(PlaceKind.Share, 0, "", fraction);
-        return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, corner.Called, fraction);
+        var name = corner?.Called ?? "";
+        if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
+        return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
     }
 
     /// <summary>Where an order counts, see <see cref="OrderWhen.AtTurn"/>.</summary>
@@ -235,7 +234,6 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
             _outline.Note(car, sample);
         }
         _outline.Look(Race.Now);
-        ReadShape();
     }
 
     /// <summary>What a normal lap says about the next seconds. Not in the pit lane and not for a car that stands: there the normal lap means nothing.</summary>
