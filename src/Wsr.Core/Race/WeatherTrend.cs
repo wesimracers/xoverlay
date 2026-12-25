@@ -163,8 +163,9 @@ public sealed partial class WeatherTrend : RaceModule
         var now = LookAtField(weather);
         TrackTempChange = weather.TrackTemp - Ago(TenMinutes).TrackTemp;
         FollowReference(now.Reference);
-        // The first word counts at once, another one when it has held for a minute, or for two looks when the game itself measures the water.
-        _track.Take((int)TrendOf(now, weather), Race.Now, Track == TrackTrend.Unknown ? 0 : float.IsNaN(now.Reference) ? OneMinute : TwoLooks, out _);
+        var trend = TrendOf(now, weather);
+        // The first word counts at once, another one when it has held for a minute. When the game itself measures the water two looks are enough, but not for "it is over": a road dries ever more slowly.
+        _track.Take((int)trend, Race.Now, Track == TrackTrend.Unknown ? 0 : trend == TrackTrend.Steady || float.IsNaN(now.Reference) ? OneMinute : TwoLooks, out _);
         Track = (TrackTrend)_track.Value;
         Compare(weather);
         FindDampParts(now, weather);
@@ -193,17 +194,18 @@ public sealed partial class WeatherTrend : RaceModule
         // iRacing makes its reference lap slower with the water on the track, long before the next step. On a dry track it stands still to the last digit, so a short look back is enough: in
         // recorded showers it knew a minute sooner than with a long one that it got wetter, and did not go on saying "drying" when the rain had begun again.
         var reference = (now.Reference / Ago(justNow).Reference) - 1;
-        if (_way > 0 && reference > (Track == TrackTrend.GettingWetter ? stillMoves : moves)) return TrackTrend.GettingWetter;
+        if (_way > 0 && now.Reference >= _highest && reference > (Track == TrackTrend.GettingWetter ? stillMoves : moves)) return TrackTrend.GettingWetter;
         // In the crowd of the first laps everybody is slow.
         var enough = Race.Session is { IsRace: true, TimeGone: < 2 * FourMinutes } ? int.MaxValue : 5;
         var (onDry, onWet) = (Math.Min(now.DryCars, before.DryCars) >= enough, Math.Min(now.WetCars, before.WetCars) >= enough);
         var slower = onDry ? now.Dry - before.Dry : onWet ? now.Wet - before.Wet : float.NaN;
         if (weather.Wetness == 0 && float.IsNaN(slower)) return TrackTrend.Unknown;
         if (weather.Wetness == 1 && !Raining) return TrackTrend.Steady;
-        if (_way < 0 && reference < -(Track == TrackTrend.Drying ? stillMoves : moves)) return TrackTrend.Drying;
-        if (Race.Now - _wetterAt < TenMinutes || slower > (Track == TrackTrend.GettingWetter ? hardly : clearly)) return TrackTrend.GettingWetter;
+        if (_way < 0 && now.Reference <= _lowest && reference < -(Track == TrackTrend.Drying ? stillMoves : moves)) return TrackTrend.Drying;
+        // Its last step says nothing any more when the reference lap has turned round since.
+        if ((_way >= 0 && Race.Now - _wetterAt < TenMinutes) || slower > (Track == TrackTrend.GettingWetter ? hardly : clearly)) return TrackTrend.GettingWetter;
         if (slower < (Track == TrackTrend.Drying ? -hardly : -clearly)) return TrackTrend.Drying;
-        if (Race.Now - _drierAt < (Raining ? TenMinutes : double.PositiveInfinity) && !(onDry && MathF.Abs(slower) < hardly)) return TrackTrend.Drying;
+        if (_way <= 0 && Race.Now - _drierAt < (Raining ? TenMinutes : double.PositiveInfinity) && !(onDry && MathF.Abs(slower) < hardly)) return TrackTrend.Drying;
         return double.IsNaN(before.At) ? TrackTrend.Unknown : TrackTrend.Steady;
     }
 
