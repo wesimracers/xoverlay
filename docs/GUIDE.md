@@ -152,9 +152,7 @@ Good things to try:
 
 He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin America), as a calm professional, a motivator or a tough coach.
 
-He answers in the language you speak to him and goes on in it, when he has a voice for it. Your choice under *Language* moves along. *Answer in the language I speak* switches that off.
-
-A Windows in English has only English voices, and one of those reads Portuguese with a foreign accent. *Engineer*, *How he talks*, *Voices for Portuguese and Spanish* lets Windows put in Microsoft's free voices, all in one go. Windows asks once whether it may.
+A Windows in English has only English voices, and one of those reads Portuguese with a foreign accent. On the page *Engineer*, below *How he talks*, the button *Install* lets Windows put in Microsoft's free voices, all in one go. Windows asks once whether it may.
 
 **iRacing and AI:** iRacing's terms name AI tools among the forbidden ones and do not say what is meant. This engineer reads, calculates and talks, as spotter programs have done for years. He never drives, presses buttons or changes the car. Nobody has an official answer, so the choice is yours, and the app asks you once before he speaks. Car numbers instead of names are the careful choice: the switch is on the same page.
 
@@ -259,10 +257,8 @@ Needs a key for an AI (page *Engineer*).
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
-- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. While *Debug* is on, the report says what every overlay costs.
+- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
 - **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
-
-**It happens only while you drive, and nobody can say why?** Switch on *Debug* on the page *General* before you go out. From then on every session gets a folder with all of it: what the game handed out, your voice and what was understood of it, every word of the engineer, what he held back and why, what an AI was asked, what the overlays showed, and the log. Begin with `talk.txt` in it. An hour takes about 100 MB, so *Debug* is off at first, the menu and *Home* say so as long as it is on, and when your limit is reached the oldest sessions go. Switch it off, and it asks whether to delete what was saved. The files stay on this PC. They hold your voice and the names of everybody who was there: give them only to somebody you trust.
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

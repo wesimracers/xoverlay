@@ -41,7 +41,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>The questions about sessions that are over, by the id of the session.</summary>
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
-    private string _choices = "", _language = "";
+    private string _choices = "";
     private int _windowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
@@ -51,7 +51,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
         _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows, ears) { Book = with.Book };
+        _services = new AiServices(web, logins, _costs, windows, ears);
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -98,8 +98,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>Who thinks when there is time for it, with the driver's choice and key. Also while the engineer is off.</summary>
     public Chosen<IBrain> Thinker => _services.Make(_settings.Engineer).Deep;
 
-    /// <summary>US dollars since the start of the app, and whether his limits allow more.</summary>
-    public decimal SpentUsd => _costs.Session.Usd;
+    /// <summary>US dollars, and whether his limits allow more.</summary>
+    public decimal SpentUsd => _costs.All.Usd;
     public bool MaySpend => _costs.MaySpend;
 
     /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>
@@ -163,18 +163,16 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
-            engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
+            engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
             settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
-        if (_shift is null || choices != _choices || engineer.Language != _language)
+        if (_shift is null || choices != _choices)
         {
-            // He has gone over to the language of the driver, and the settings have followed him: nothing has to be interrupted for that.
-            var isHisOwn = choices == _choices && _shift?.LanguageNow == engineer.Language;
-            (_choices, _language) = (choices, engineer.Language);
+            _choices = choices;
             var parts = _parts = _services.Make(engineer);
             var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf) { BoughtLaps = settings.Race.Target.BoughtAllowed };
             var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
-            if (_shift is null) _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
-            else if (!isHisOwn) _shift.Use(setup);
+            if (_shift is { } running) running.Use(setup);
+            else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
         }
         _shift.MayTalk = engineer.WarningAccepted >= EngineerPage.WarningVersion;
     }

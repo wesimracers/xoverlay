@@ -127,21 +127,8 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         var status = app.Status;
         var foot = new Box(0, ui.List.Height - ui.Px(44), ui.Px(212), ui.Px(44));
         var color = status.Problem.Length > 0 ? UiTheme.Warn : status.Connected ? UiTheme.Good : UiTheme.Off;
-        if (status.Debug.Length > 0)
-        {
-            foot = foot with { Height = ui.Px(22) };
-            var mark = foot with { Y = foot.Bottom, Height = ui.Px(20) };
-            if (ui.SurfaceAt(mark.Inset(ui.Px(8), 0), status.Debug, chosen: false)) ui.GoTo = "General";
-            Say(ui, mark, status.Debug, UiTheme.Bad, UiTheme.Text);
-        }
-        Say(ui, foot, status.Connected ? status.Game : status.Game.Length > 0 ? $"{status.Game}, no session" : "No game running", color, UiTheme.Soft);
-    }
-
-    /// <summary>A line at the bottom of the menu.</summary>
-    private static void Say(Ui ui, Box line, string text, Rgba dot, Rgba color)
-    {
-        ui.List.Fill(new Box(line.X + ui.Px(20), line.Y + ((line.Height - ui.Px(8)) / 2), ui.Px(8), ui.Px(8)), dot, ui.Px(4));
-        ui.List.Text(new Box(line.X + ui.Px(38), line.Y, line.Width - ui.Px(44), line.Height), text, ui.Small, color);
+        ui.List.Fill(new Box(foot.X + ui.Px(20), foot.Y + ui.Px(18), ui.Px(8), ui.Px(8)), color, ui.Px(4));
+        ui.List.Text(new Box(foot.X + ui.Px(38), foot.Y, foot.Width - ui.Px(44), foot.Height), status.Connected ? status.Game : status.Game.Length > 0 ? $"{status.Game}, no session" : "No game running", ui.Small, UiTheme.Soft);
     }
 
     private void DrawResults(Ui ui, IAppModel app)

@@ -24,8 +24,6 @@ public enum HeardKind : byte
     Reply,
     /// <summary>"Call this corner Karussell": the name is <see cref="Heard.Topic"/>.</summary>
     NameCorner,
-    /// <summary>"Twenty litres, no tyres": <see cref="Heard.Wish"/>.</summary>
-    PitOrder,
 }
 
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
@@ -34,9 +32,6 @@ public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = nul
 
     /// <summary>His own words.</summary>
     public string Said { get; init; } = "";
-
-    /// <summary>False when the ears were not certain of it. That is no yes to anything.</summary>
-    public bool IsSure { get; init; } = true;
 
     /// <summary>Official number of the corner it is about, 0 = none.</summary>
     public int Corner { get; init; }
@@ -49,9 +44,6 @@ public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = nul
 
     /// <summary>What it may mean in the garage: about the car, a setup test or the race that is over. Null when nothing.</summary>
     public GarageWords? Car { get; init; }
-
-    /// <summary>What it may mean for the next stop, also when it is something else by itself: "yes", "thirty". Null when nothing.</summary>
-    public StopWish? Wish { get; init; }
 }
 
 /// <summary>
@@ -119,12 +111,9 @@ public static class Hearing
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
     public static Heard Understand(string said, Language language)
     {
-        var wish = StopWords.Read(said, language);
-        if (wish is { IsOrder: true }) return new Heard(HeardKind.PitOrder) { Wish = wish };
         var heard = Read(said, Lexicon.For(language));
         // "Coger" is a Spanish word and no "roger" that somebody has misheard.
-        if (heard.Kind == HeardKind.Unsure && language != Language.English) heard = Read(said, Lexicon.For(Language.English), repair: false);
-        return wish is null ? heard : heard with { Wish = wish };
+        return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English), repair: false) : heard;
     }
 
     /// <summary>

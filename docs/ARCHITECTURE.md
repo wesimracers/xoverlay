@@ -102,7 +102,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `debug/` (what the switch "Debug" keeps, one folder for each session), `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `workshop/` (the source as it is in his program, what was changed, and Microsoft's build tools), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `workshop/` (the source as it is in his program, what was changed, and Microsoft's build tools), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -114,14 +114,6 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 
 `Shops/ShopDesk` does everything on the worker and only while nobody drives; Windows itself watches the folder of the downloads, and with the switch off nobody does. `SetupSorter` decides where a file belongs: first what stands in the file, then the folders around it, then its name with the words of its own shop (`NameFacts`), then what came with it. What is not certain is a question for the driver, never a guess, so a new rule for names may only turn questions into answers. An answer is learned only when the word can mean nothing else next week. The facts about cars, tracks and shops are three text files beside the code.
 We only ever add files and never write over one that is there, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
-
-## For finding a fault
-
-`Doctor/DebugBook` keeps everything while the driver has "Debug" switched on: one folder for each session, `read-me.txt` in it says what is what, `talk.txt` is the place to begin.
-- Whoever has something for it asks `IsOn` before he puts anything together, hands it over (`Say`, `Add`, `Hear`) and goes on. The files are the work of the worker. What a slow or full disk does not take in time is left out: nobody waits, and nothing fails but the book.
-- `Doctor/GameLook` keeps the memory of the game as it is, not what our reader makes of it: when the reader is wrong, only that shows it. The format is that of `tools/look-at-game.ps1`, and `wsr-lab look` plays such a file into the reader. Each lasts half an hour at most, begins with everything the game has, and is packed in small pieces: so each can be read alone, the oldest can go when the room is used up, and after a crash only the last seconds are missing.
-- Never a key, never the chat: questions to an AI are taken where they still are our own words (`Ai/BookedBrain`), before a call with a key is made of them.
-- Off it is nothing: no file, no thread, no object on the race thread. A test looks for that.
 
 ## Before a race
 
