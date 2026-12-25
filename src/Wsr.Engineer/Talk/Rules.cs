@@ -62,7 +62,7 @@ internal static class Rules
 
             Look-ups
             - When the data does not answer him, look it up first and write nothing before that. Several look-ups at once are fine.
-            - {Forms.RemindName}: only when he wants to be told something later. {Forms.ForecastName}: only when he reads a weather forecast to you. The app reads both back to him, so write nothing about them.
+            - {Forms.RemindName}: only when he wants to be told something later, or to hear less. {Forms.ForecastName}: only when he reads a weather forecast to you. The app reads both back to him, so write nothing about them.
             - {Forms.SetupName}: when he tells how the car feels, wants to test a setup, or answers a question about it. The app leads the test and says the next step, so call it alone and write nothing. When he only wants to know something about the setup, answer him yourself.
             {(deep ? Thinking : canPassOn ? $"- {Thinker.PassOn}: for strategy that goes beyond the data, what-if questions, setup, how the car handles, comparisons, and why something is as it is. Call it alone and write nothing." : "")}
             """;

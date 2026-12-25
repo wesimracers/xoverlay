@@ -1,21 +1,13 @@
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
 /// <summary>The driver's own voice from one evening to the next, and what else is said before and after the driving.</summary>
-public sealed class DirectorNoteTests : IDisposable
+public sealed class DirectorNoteTests : WithFolder
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsr-notes-" + Guid.NewGuid().ToString("N"));
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
-    }
-
     private VoiceNotes Notes => new(_folder, RunAtOnce.Instance);
 
     private static byte[] Voice(int seconds, byte mark = 1)
@@ -157,7 +149,7 @@ public sealed class DirectorNoteTests : IDisposable
     [Fact]
     public void In_practice_he_says_once_in_the_garage_what_would_help_him_most()
     {
-        var race = new DirectorRace(knowledge: new TestShelf()) { Game = frame => frame.Player.Driving = false };
+        var race = new DirectorRace(knowledge: new KeptKnowledge()) { Game = frame => frame.Player.Driving = false };
         race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
         race.Run(60);
         Assert.Equal(["need.first"], race.Said);

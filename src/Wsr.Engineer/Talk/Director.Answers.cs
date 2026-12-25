@@ -1,4 +1,3 @@
-using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -18,6 +17,8 @@ public sealed partial class Director
     /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
     private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
     private const double NoteWithin = 60, HalfAnOrder = 15;
+    /// <summary>So few laps before the flag, "last lap?" asks whether this is it.</summary>
+    private const float NearlyOver = 3.5f;
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
@@ -136,7 +137,9 @@ public sealed partial class Director
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
             case HeardKind.RadioCheck: Answer(race, "radio.check"); return true;
-            case HeardKind.Noted: _stops.Answer(); return true;
+            // Right after our call it is his answer to it.
+            case HeardKind.Coming when !_stops.Waiting: Answer(race, "radio.copy"); return true;
+            case HeardKind.Noted or HeardKind.Coming: _stops.Answer(); return true;
             case HeardKind.Order: return heard.Order is { } order && Take(race, order);
             case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;
             default: return false;
@@ -162,6 +165,8 @@ public sealed partial class Director
                 break;
             // First he feels, then he hears times.
             case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
+            // "Last lap, thirty-five two" would sound like a yes.
+            case "last-lap" when race.Session.IsRace && race.Finish.LapsToGo is > 0 and < NearlyOver: Answer(race, [("answer.laps", new CallSubject(-1)), ("answer.last-lap", new CallSubject(-1))]); break;
             default: Answer(race, "answer." + topic, corner > 0 ? new CallSubject(-1, new Place(PlaceKind.Turn, corner, "", float.NaN)) : null); break;
         }
         return true;
@@ -307,19 +312,33 @@ public sealed partial class Director
     /// <summary>What was said to him after his newest order, null when nothing was.</summary>
     private Remark? HeardLast => _spokenOf.At > _orderedAt ? _spokenOf.Remark : null;
 
-    /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of.</summary>
+    /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of. "About the tyres" without such an order is what he says about them by himself.</summary>
     private void StopTelling(RaceState race, string topic)
     {
-        if (topic.Length == 0 && HeardLast is { Subject.Order: null } remark && CanForget(_spokenOf.Notice, remark))
+        var isSpokenOf = topic.Length == 0 && CanForget(_spokenOf.Notice, _spokenOf.Remark);
+        // "Gap" is both gaps.
+        var meant = topic.Length > 0 ? race.Orders.Open.Where(order => Broad(order.Topic).StartsWith(Broad(topic), StringComparison.Ordinal)).ToList()
+            : !(isSpokenOf && HeardLast is { Subject.Order: null }) && MeantBy(race) is { } order ? [order] : [];
+        if (isSpokenOf && meant.Count == 0)
         {
-            SwitchOff(race, _spokenOf.Notice!, remark);
+            SwitchOff(race, _spokenOf.Notice!, _spokenOf.Remark!);
             return;
         }
-        // "Gap" is both gaps.
-        var meant = topic.Length > 0 ? race.Orders.Open.Where(order => order.Topic.StartsWith(topic, StringComparison.Ordinal)).ToList() : MeantBy(race) is { } order ? [order] : [];
         foreach (var one in meant) race.Orders.Remove(one);
-        Answer(race, meant.Count > 0 ? "order.stopped" : "order.none");
+        string[] kinds = meant.Count > 0 ? [] : KindsAbout(topic);
+        foreach (var kind in kinds) Mute(race, kind);
+        Answer(race, meant.Count + kinds.Length > 0 ? "order.stopped" : "order.none");
     }
+
+    /// <summary>"Tell me when it rains" is about the weather, "nothing more about the rain" about the forecast.</summary>
+    private static string Broad(string topic) => topic == "forecast" ? "weather" : topic;
+
+    /// <summary>What the engineer says about a topic by himself. Of what he must hear nothing is silenced by this.</summary>
+    private static string[] KindsAbout(string topic) => topic switch
+    {
+        "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
+        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
+    };
 
     // ---- one touch ----
 
@@ -355,13 +374,16 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark))
-        {
-            race.Orders.Mute(notice.Kind);
-            if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
-        }
+        if (!notice.Forget(remark)) Mute(race, notice.Kind);
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
+    }
+
+    private void Mute(RaceState race, string kind)
+    {
+        if (race.Orders.Muted.Contains(kind)) return;
+        race.Orders.Mute(kind);
+        if (Calls.SwitchOff(kind)) SwitchedOff?.Invoke(kind);
     }
 
     /// <summary>The panel changes only while the driver has eyes for it, and so does the meaning.</summary>

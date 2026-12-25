@@ -10,14 +10,15 @@ using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Tests.FactTests;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests.GarageTests;
 
 /// <summary>A race that was really driven and kept, and the talk about it afterwards.</summary>
-public sealed class GarageRaceTests : IDisposable
+public sealed class GarageRaceTests : WithFolder
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsr-garage-" + Guid.NewGuid().ToString("N")[..8]);
     private readonly RaceMemory _memory;
     private readonly RaceSimulator _truth;
     private readonly RaceState _race;
@@ -40,10 +41,10 @@ public sealed class GarageRaceTests : IDisposable
         _director = new Director(_line, new StageDesk(), () => _settings, _desk);
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         _memory.Dispose();
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+        base.Dispose();
     }
 
     private void Run(double seconds, double step = 0.2) => _truth.RunUntil(_truth.Time + seconds, step, _frame, frame =>

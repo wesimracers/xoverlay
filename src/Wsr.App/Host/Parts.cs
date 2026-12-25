@@ -19,7 +19,6 @@ using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
-using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;

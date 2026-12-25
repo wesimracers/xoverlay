@@ -3,7 +3,6 @@ using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
-using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;

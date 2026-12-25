@@ -22,8 +22,6 @@ public interface IRaceAccess
     Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop);
 }
 
-public enum PitOrderResult : byte { Done, NotAccepted, NotSupported, NotNow }
-
 /// <summary>What to set for the next stop. Null = leave as it is.</summary>
 /// <param name="Services">Everything that shall be on, the rest goes off. The same flags the game reports back in <see cref="PlayerSample.PitRequest"/>.</param>
 public sealed record PitOrder(float? FuelLitres, PitService? Services, int? TyreIndex);

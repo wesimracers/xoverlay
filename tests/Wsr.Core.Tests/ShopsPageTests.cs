@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Wsr.Core.Doctor;
 using Wsr.Core.Model;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
 using Wsr.Core.Ui;

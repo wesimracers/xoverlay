@@ -1,14 +1,12 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Games;
-using Wsr.Core.Games.IRacing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
-using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -392,7 +390,7 @@ public sealed class IRacingReaderTests
     public void Names_of_controls_follow_the_car_library()
     {
         var car = new CarFacts { Paths = ["demogtp"], Class = "GTP", Wheelbase = 3.15f, RebuiltIn = "2026.12", ControlNames = new Dictionary<string, InCarControl> { ["dcABS"] = InCarControl.BrakeBiasMigration } };
-        var evening = new IRacingEvening(cars: new SomeCars(car)) { Also = game => game.Set("dcABS", 3) };
+        var evening = new IRacingEvening(cars: new StageCars(car)) { Also = game => game.Set("dcABS", 3) };
         evening.Wait(10);
         var player = evening.Frame.Player;
         Assert.Equal((3f, 52.5f), (player.Control(InCarControl.BrakeBiasMigration), player.Control(InCarControl.BrakeBias)));

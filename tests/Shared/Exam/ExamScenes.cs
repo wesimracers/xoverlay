@@ -9,7 +9,7 @@ using static Wsr.Core.Demo.DemoScript;
 namespace Wsr.Engineer.Tests.FactTests;
 
 /// <summary>A moment of an invented race that somebody can be asked about.</summary>
-internal sealed record ExamScene(string Name, FactsRace Play, PictureRules Rules)
+internal sealed record ExamScene(FactsRace Play, PictureRules Rules)
 {
     public RaceState Race => Play.Race;
 }
@@ -28,7 +28,7 @@ internal static class ExamScenes
     private static ExamScene Make(string name)
     {
         var rules = FactsRace.Rules with { BoughtSetups = false };
-        return new ExamScene(name, name switch
+        return new ExamScene(name switch
         {
             // Wets on a drying track, a lap of fuel left, in front only because two others have stopped.
             "G1" => Planned(Ending(Played(Drying with { Field = [(Gt3, 10)], Player = 2, RaceSeconds = 10800, FuelAtStart = 0.5f, Plants = [Repair(0, 900, 25), Repair(1, 950, 25)] }), race => race.Fuel.LapsLeft < 1.45), 0, 70, TyreMark.Unknown),

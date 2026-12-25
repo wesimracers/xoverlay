@@ -2,12 +2,12 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
 using Wsr.Core.History;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -41,7 +41,7 @@ public sealed class DirectorLogTests
     [Fact]
     public void What_he_was_told_in_silence_is_judged_as_well_and_known_the_next_evening()
     {
-        var shelf = new TestShelf();
+        var shelf = new KeptKnowledge();
         var first = new DirectorRace(knowledge: shelf);
         first.To(5, 0.05f);
         for (var i = 0; i < 10; i++) first.Director.Calls.Count("goal.hold", right: false);
@@ -82,7 +82,7 @@ public sealed class DirectorLogTests
     [Fact]
     public void After_an_update_of_the_game_the_old_count_is_worth_half()
     {
-        var shelf = new TestShelf();
+        var shelf = new KeptKnowledge();
         var first = new DirectorRace(knowledge: shelf);
         first.Info = first.Info with { GameBuild = "one" };
         first.Run(20);

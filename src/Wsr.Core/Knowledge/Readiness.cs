@@ -51,7 +51,7 @@ public sealed record Remembered(Known Fuel, Known Pace, Known Map, Known Steerin
 /// <summary>What the app still needs from the driver before the race: only what the coming race makes worth it, and never more than a quarter of an hour of it.</summary>
 public static class Readiness
 {
-    private const float MostMinutes = 15, UsualLap = 100, UsualStint = 3000;
+    private const float MostMinutes = 15, UsualLap = 100;
 
     public static IReadOnlyList<Need> Of(RaceState race) => Of(race, Remembered.Of(race));
 
@@ -137,6 +137,6 @@ public static class Readiness
         foreach (var session in race.Info.Sessions)
             if (session.Kind == SessionKind.Race) length = session.TimeLimit > 0 ? (float)session.TimeLimit : session.LapLimit > 0 ? session.LapLimit * lap : float.NaN;
         var stint = race.Fuel.Capacity / race.Fuel.PerLap * lap;
-        return float.IsNaN(length) ? 1 : (int)MathF.Ceiling(length / (stint > 0 ? stint : UsualStint)) - 1;
+        return float.IsNaN(length) ? 1 : (int)MathF.Ceiling(length / (stint > 0 ? stint : RaceFinish.UsualStint)) - 1;
     }
 }

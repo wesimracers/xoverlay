@@ -63,6 +63,13 @@ internal enum Claim : ulong
     Damaged = 0x200_0000_0000, NoDamage = 0x400_0000_0000,
     StopAgain = 0x800_0000_0000, NoMoreStops = 0x1000_0000_0000, BoxNext = 0x2000_0000_0000, BoxLater = 0x4000_0000_0000,
     Softs = 0x8000_0000_0000, Mediums = 0x1_0000_0000_0000, Hards = 0x2_0000_0000_0000,
+    HasPenalty = 0x8_0000_0000_0000, Disqualified = 0x10_0000_0000_0000, RaceOver = 0x20_0000_0000_0000,
+    Punctured = 0x40_0000_0000_0000, EngineTrouble = 0x80_0000_0000_0000, TyresGone = 0x100_0000_0000_0000,
+    /// <summary>One of the two is a lap down; a car is out of the race.</summary>
+    LapApart = 0x200_0000_0000_0000, Retired = 0x400_0000_0000_0000,
+    TakeTyres = 0x800_0000_0000_0000, KeepTyres = 0x1000_0000_0000_0000,
+    /// <summary>It will not rain: only a forecast shows that. And another car saves fuel.</summary>
+    StaysDry = 0x2000_0000_0000_0000, HeSaves = 0x4000_0000_0000_0000,
 }
 
 internal enum Rounding : byte { Nearest, Down, Up, WholeUp }
@@ -94,7 +101,7 @@ internal static class Meaning
         Claim.Closing | Claim.Growing | Claim.Steady, Claim.MeFaster | Claim.HimFaster | Claim.Equal, Claim.InPits | Claim.NotInPits, Claim.Drying | Claim.Wetter | Claim.SteadyTrack, Claim.Raining | Claim.RainOver | Claim.RainsNow,
         Claim.TrackDry | Claim.TrackWet, Claim.ShortNow | Claim.Enough, Claim.BoxNow | Claim.StayOut, Claim.Push | Claim.SaveNow, Claim.Slicks | Claim.Wets,
         Claim.Softs | Claim.Mediums | Claim.Hards, Claim.PlacesGained | Claim.PlacesLost,
-        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater,
+        Claim.MyPaceUp | Claim.MyPaceDown | Claim.MyPaceSteady, Claim.DriveThrough | Claim.StopAndGo, Claim.Damaged | Claim.NoDamage, Claim.StopAgain | Claim.NoMoreStops, Claim.BoxNext | Claim.BoxLater, Claim.TakeTyres | Claim.KeepTyres,
         Claim.Leading, Claim.FinalLap, Claim.Caution, Claim.Yellow, Claim.RedFlag, Claim.Green, Claim.Blue,
     ];
 
@@ -134,13 +141,16 @@ internal static class Meaning
         ["track dry"] = Claim.TrackDry, ["track mostly dry"] = Claim.TrackDry | Claim.TrackWet, ["track very lightly wet"] = Claim.TrackWet,
         ["track lightly wet"] = Claim.TrackWet, ["track moderately wet"] = Claim.TrackWet,
         ["track very wet"] = Claim.TrackWet, ["track extremely wet"] = Claim.TrackWet, ["enough yes"] = Claim.Enough, ["enough no"] = Claim.ShortNow, ["call box"] = Claim.BoxNow, ["call stay out"] = Claim.StayOut,
-        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow,
+        ["call push"] = Claim.Push, ["call save"] = Claim.SaveNow, ["why reaches flag"] = Claim.NoMoreStops,
         ["tyre dry"] = Claim.Slicks, ["tyre soft"] = Claim.Slicks | Claim.Softs, ["tyre medium"] = Claim.Slicks | Claim.Mediums, ["tyre hard"] = Claim.Slicks | Claim.Hards, ["tyre wet"] = Claim.Wets,
         ["flag yellow"] = Claim.Yellow, ["flag caution"] = Claim.Caution, ["flag red"] = Claim.RedFlag,
         ["flag green"] = Claim.Green, ["flag blue"] = Claim.Blue,
         ["flag green next"] = Claim.Green, ["phase green"] = Claim.Green, ["phase neutralised"] = Claim.Caution,
-        ["flag black"] = Claim.BoxNow, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["not now wet"] = Claim.TrackWet, ["level yes"] = Claim.Equal,
-        ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
+        ["flag black"] = Claim.BoxNow | Claim.HasPenalty, ["flag repair"] = Claim.BoxNow, ["flag disqualified"] = Claim.BoxNow | Claim.Disqualified, ["status disqualified"] = Claim.Disqualified, ["end disqualified"] = Claim.Disqualified,
+        ["status has a penalty"] = Claim.HasPenalty, ["what penalty given"] = Claim.HasPenalty, ["status must repair"] = Claim.Damaged, ["damaged yes"] = Claim.Damaged,
+        ["phase finished"] = Claim.RaceOver, ["phase the first have finished"] = Claim.RaceOver, ["finished yes"] = Claim.RaceOver, ["what chequered flag"] = Claim.RaceOver, ["end finished"] = Claim.RaceOver,
+        ["same class a lap down"] = Claim.LapApart, ["same class a lap up"] = Claim.LapApart, ["laps down"] = Claim.LapApart, ["laps up"] = Claim.LapApart, ["saving fuel yes"] = Claim.HeSaves, ["status out of the race"] = Claim.Retired, ["what retired"] = Claim.Retired, ["declared wet"] = Claim.TrackWet | Claim.Wets, ["declared dry"] = Claim.TrackDry, ["not now wet"] = Claim.TrackWet, ["level yes"] = Claim.Equal,
+        ["me yes"] = Claim.Leading, ["forecast dry"] = Claim.RainOver | Claim.StaysDry, ["pits lane"] = Claim.InPits, ["pits box"] = Claim.InPits,
         ["pits out lap"] = Claim.InPits, ["pits no"] = Claim.NotInPits,
         ["kind drive through"] = Claim.DriveThrough, ["kind stop and go"] = Claim.StopAndGo, ["body yes"] = Claim.Damaged,
         ["ahead role slower class"] = Claim.MeFaster | Claim.Closing, ["behind role faster class"] = Claim.HimFaster | Claim.Closing,
@@ -171,7 +181,13 @@ internal static class Meaning
             var text = fact.Text.Replace('_', ' ');
             var key = IsTyre(fact.Path) ? "tyre" : Parts(fact.Path)[^1];
             if (key == "tyre" || !(Proves.TryGetValue(text, out var claim) || Proves.TryGetValue($"{string.Join(' ', Parts(fact.Path)[^2..])} {text}", out claim))) claim = Proves.GetValueOrDefault($"{key} {text}");
-            return fact.Path == "session.last_lap" && text == "yes" ? Claim.FinalLap : claim;
+            return claim | fact.Path switch
+            {
+                "session.last_lap" when text == "yes" => Claim.FinalLap, "damage.flat_tyre" => Claim.Punctured, "damage.engine" => Claim.EngineTrouble,
+                "stop.new_tyres_cost_no_time" => Claim.TakeTyres,
+                _ when IsTyre(fact.Path) && fact.Path.Split('.', '_')[0] is "stop" or "pit" or "plan" => text == "keep" ? Claim.KeepTyres : Claim.TakeTyres,
+                _ => fact.Path.StartsWith("penalty.", StringComparison.Ordinal) ? Claim.HasPenalty : Claim.None,
+            };
         }
         var subject = Of(fact.Path);
         var proven = subject.HasFlag(Subject.Catch) ? Claim.Closing : Claim.None;
@@ -182,6 +198,11 @@ internal static class Meaning
         if (fact.Kind == FactKind.Place && fact.Value == 1 && (subject & ~Subject.Overall) == 0) proven |= Claim.Leading;
         if (fact.Kind == FactKind.Minutes && (subject & ~Subject.Opens) == Subject.Rain) proven |= Claim.Raining;
         if (fact.Kind == FactKind.Laps && subject == Subject.ToGo && fact.Value <= 1) proven |= Claim.FinalLap;
+        // So little is left of them that a driver calls them gone.
+        const float gone = 0.35f, lastLaps = 3, unlikely = 0.2f;
+        if (fact.Kind == FactKind.Share && subject == (Subject.Rain | Subject.Chance) && fact.Value < unlikely) proven |= Claim.StaysDry;
+        if (subject.HasFlag(Subject.Tyres) && (fact.Kind == FactKind.Share && fact.Value <= gone || fact.Kind == FactKind.Laps && subject.HasFlag(Subject.GoodFor) && fact.Value <= lastLaps)) proven |= Claim.TyresGone;
+        if (fact.Kind == FactKind.Laps && Parts(fact.Path).Contains("apart")) proven |= Claim.LapApart;
         if (Parts(fact.Path) is ["againsttarget" or "targetcorner", var difference, ..]) proven |= difference switch { "won" or "slower" => Claim.MeFaster, "lost" or "faster" => Claim.HimFaster, _ => Claim.None };
         if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;

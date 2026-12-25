@@ -1,6 +1,5 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup.Cars;
 
 namespace Wsr.Core.Ui.Pages;

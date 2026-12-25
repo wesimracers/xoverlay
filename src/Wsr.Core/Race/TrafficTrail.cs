@@ -11,8 +11,10 @@ internal sealed class TrafficTrail
     private const int Marks = 32;
     /// <summary>Seconds. A car older than Fresh has a bad connection.</summary>
     private const double Every = 0.19, LongestGap = 1.5, Fresh = 1, Settled = 2;
-    /// <summary>Metres per second, and metres that a car may be corrected by without having jumped.</summary>
-    private const float FastestCar = 130, Shaken = 15;
+    /// <summary>Metres per second.</summary>
+    public const float FastestCar = 130;
+    /// <summary>Metres that a car may be corrected by without having jumped.</summary>
+    private const float Shaken = 15;
     private readonly (double At, float Place)[] _marks = new (double, float)[Frame.MaxCars * Marks], _newest = new (double, float)[Frame.MaxCars];
     private readonly int[] _count = new int[Frame.MaxCars];
     private readonly double[] _since = new double[Frame.MaxCars];

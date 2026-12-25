@@ -72,9 +72,9 @@ internal sealed class DoctorService : IAppService
     /// <summary>Gets what was found, for the grid; null as soon as it says nothing any more. Called on any thread.</summary>
     public Action<CheckUp?>? Found { get; init; }
 
-    public ServiceState State => _result is { } result ? new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short)
-        : RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
-        : new(ServiceHealth.Waiting, "Not looked yet.");
+    public ServiceState State => _result is { } result ? new(result.Ready ? Health.Good : Health.Attention, result.Short)
+        : RaceIsOn ? new(Health.Good, "The race is on.")
+        : new(Health.Waiting, "Not looked yet.");
 
     /// <summary>Another check, before the app starts. It runs on the background thread and must not wait for anything.</summary>
     public void Add(Func<IEnumerable<Finding?>> check) => _checks.Add(check);

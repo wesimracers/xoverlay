@@ -11,7 +11,7 @@ namespace Wsr.Engineer.Tests;
 public sealed class DirectorFuzzTests
 {
     private static readonly string[] Topics = [.. Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..])];
-    private static readonly HeardKind[] Kinds = [HeardKind.Question, HeardKind.SayAgain, HeardKind.Quiet, HeardKind.Talk, HeardKind.RadioCheck, HeardKind.Noted, HeardKind.Order, HeardKind.StopOrder];
+    private static readonly HeardKind[] Kinds = [HeardKind.Question, HeardKind.SayAgain, HeardKind.Quiet, HeardKind.Talk, HeardKind.RadioCheck, HeardKind.Noted, HeardKind.Order, HeardKind.StopOrder, HeardKind.Coming];
     private static readonly string[] Languages = ["en", "pt-BR", "pt-PT", "es-ES", "es-419"];
 
     [Theory]

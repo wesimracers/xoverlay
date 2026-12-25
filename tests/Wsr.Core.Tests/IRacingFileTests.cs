@@ -11,7 +11,7 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>iRacing's telemetry files, written here from simulated drives.</summary>
-public sealed class IRacingFileTests : IDisposable
+public sealed class IRacingFileTests : WithFolder
 {
     private static readonly DateTimeOffset Start = new(2026, 12, 24, 19, 0, 0, TimeSpan.Zero);
     private static readonly string[] OnlyInFiles = ["LFrideHeight", "RFrideHeight", "LRrideHeight", "RRrideHeight", "CFSRrideHeight", "Lat", "Lon"];
@@ -20,11 +20,8 @@ public sealed class IRacingFileTests : IDisposable
     {
         Track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55)), Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0,
     };
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-ibt").FullName;
 
     private IbtFiles Files => new(_folder, NoCars.Instance, RunAtOnce.Instance);
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>Drives and writes a file.</summary>
     /// <param name="clock">Clock of the session when the driver gets in.</param>
