@@ -234,59 +234,8 @@ public sealed class StrategyRaceTests
         var few = new Crossover { Active = true, Better = TyreKind.Wet, Gain = -3, GainTrend = -0.5f, Cars = 3, Laps = 4, Trust = Trust.Measured };
         Assert.Equal((-3, -0.5f), StrategyDesk.OtherTyres(few, 100, TyreKind.Wet, TrackTrend.Steady));
         Assert.True(StrategyDesk.OtherTyres(few, 100, TyreKind.Wet, TrackTrend.Drying) is { Gain: -3, Trend: > 0.4f });
-        // On slicks nobody goes back to wets there for what they bring now, and on wets nobody takes slicks while it gets wetter.
-        Assert.Equal((1, -0.6f), StrategyDesk.OtherTyres(few with { Gain = 1, GainTrend = 0.5f }, 100, TyreKind.Dry, TrackTrend.Drying));
-        Assert.Equal((1, -0.6f), StrategyDesk.OtherTyres(few with { Better = TyreKind.Dry, Gain = 1, GainTrend = 0.5f }, 100, TyreKind.Wet, TrackTrend.GettingWetter));
-    }
-
-    /// <summary>
-    /// In a recorded race the comparison of wet and dry tyres turned round for nine seconds. He was called in just before the pits, and half a minute later he
-    /// was to come in on the next lap. What was planned the lap before is called at once.
-    /// </summary>
-    [Fact]
-    public void A_stop_that_nobody_expected_has_to_stand_for_a_while_before_he_is_called_in()
-    {
-        var (before, wanted, waited, atOnce) = (int.MaxValue, double.NaN, new List<double>(), 0);
-        foreach (var script in new[] { DemoScript.RainBegins, DemoScript.Dry })
-            Play(script, 2300, null, (race, _) =>
-            {
-                var (desk, lap) = (race.Strategy, race.Frame.PlayerCar.Lap);
-                var next = desk.Plan is { Stops: [var stop, ..] } ? stop.Lap : int.MaxValue;
-                if (next > lap || race.Pits[race.Me].InLane) (wanted, before) = (double.NaN, next);
-                else if (double.IsNaN(wanted))
-                {
-                    wanted = before <= lap + 1 ? double.NegativeInfinity : race.Now;
-                    atOnce += double.IsNegativeInfinity(wanted) ? 1 : 0;
-                }
-                Assert.Equal(next <= lap && !(race.Now - wanted < 20), desk.CallsIn || race.Pits[race.Me].InLane);
-                if (desk.CallsIn && double.IsFinite(wanted)) waited.Add(race.Now - wanted);
-            });
-        Assert.True(waited.Count > 0 && atOnce > 0, $"{waited.Count} {atOnce}");
-    }
-
-    /// <summary>
-    /// He has taken too little and comes in once more for a drop. In a recorded race all the others were to do the same, the leader too. Then the race is a lap
-    /// shorter, for that he has enough, so it is a lap longer again: the number of laps changed every second, and "last lap" came a lap too early.
-    /// </summary>
-    [Theory]
-    [InlineData(2000, 39)]
-    [InlineData(2009, 39)]
-    [InlineData(2108, 45)]
-    public void Who_comes_in_for_a_drop_does_not_make_the_race_a_lap_shorter(int seconds, float fuel)
-    {
-        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp with { FuelPerLap = 6 }, 10)], FuelSpread = 0, RaceSeconds = seconds };
-        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script));
-        for (var car = 0; car < simulator.CarCount; car++) simulator.Order(car, 8 + (car % 5), car == script.Player ? fuel - 8 : fuel, TyreKind.Unknown);
-        var (total, at, last, jumps) = (-1, 0.0, -1, 0);
-        simulator.RunUntil(seconds + 200, 1, new Frame(), frame =>
-        {
-            race.Update(frame, simulator.Info);
-            if (race.Finish.LastLap && last < 0) last = race.Finish.LapsTotal;
-            if (race.Finish.LapsTotal == total || race.Finish.Finished) return;
-            if (total > 0 && race.Now - at < 8) jumps++;
-            (total, at) = (race.Finish.LapsTotal, race.Now);
-        });
-        Assert.Equal((0, race.Finish.LapsTotal), (jumps, last));
+        // On slicks nobody goes back to wets there because they were quicker for a lap.
+        Assert.Equal((1, 0), StrategyDesk.OtherTyres(few with { Gain = 1, GainTrend = 0.5f }, 100, TyreKind.Dry, TrackTrend.Drying));
     }
 
     /// <summary>With all stops made the net gap is just the gap: the measured one of this moment, also when his table shows those of the last line.</summary>

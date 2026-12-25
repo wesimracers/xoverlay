@@ -194,7 +194,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         if (!Race.Session.Racing || !Frame.PitsOpen || !(way > 0)) return false;
         var seconds = Race.Curves.Seconds(me, car.LapFraction, car.LapFraction + way).Value;
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
-        var planned = Race.Strategy is { CallsIn: true, Plan.Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
+        var planned = Race.Strategy.Plan is { Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
         if (planned == default && !RunsDry()) return false;
         topic = topic with
         {
@@ -387,7 +387,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         // For some laps after a change nobody believes the game what the car is on; whoever has just taken these tyres knows better.
         var hasThem = tyres.Better == Race.Tyres.Kind(me) || tyres.Better == TyreMark.KindOf(Frame.PlayerCar.Tyre);
         if (hasThem) _gainTold = float.NaN;
-        if (hasThem || tyres.Better == TyreKind.Unknown || Race.Strategy.OtherTyresPass) return false;
+        if (hasThem || tyres.Better == TyreKind.Unknown) return false;
         if (IsTold(NowKind.OtherTyres)) _gainTold = tyres.Gain;
         if (!(tyres.Gain > (Topic.Kind == NowKind.OtherTyres ? 0 : WorthChanging)) || tyres.Gain < _gainTold + PayMore) return false;
         topic = topic with { Kind = NowKind.OtherTyres, Count = tyres.Cars, Value = MathF.Round(tyres.Gain, 1), Before = (float)tyres.Better, Trust = tyres.Trust };
