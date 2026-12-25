@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Talk;
 
@@ -39,7 +40,7 @@ public sealed record WorkResult(WorkOutcome Outcome, string Words);
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
 /// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
+public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null, Manner? manner = null)
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -93,7 +94,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     public void Answer(string words) => Say(new DriverSaid(words));
 
     /// <summary>Something the app has found out about the work.</summary>
-    public void Note(string words) => Say(new OperatorNote(words));
+    public void Note(string words) => Say(new OperatorNote(Nameless(words)));
 
     /// <param name="maySpend">Asked before every answer that costs money.</param>
     /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
@@ -104,7 +105,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             if (!brain.CostsNothing && !maySpend()) return new(WorkOutcome.LimitReached, "");
             if (++_rounds > MostRounds || _letters > MostLetters) return new(WorkOutcome.Declined, "This is too much for one order. Tell me one part of it first.");
             BrainDone? answer = null;
-            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, _tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
+            await foreach (var happened in brain.RunAsync(new BrainRequest(model, manner ?? Manner.Usual, _rules, _tools, _talk, LongestAnswer, _name) { Lasting = int.MaxValue }, stop).ConfigureAwait(false))
                 if (happened is BrainDone done) answer = done;
             switch (answer)
             {
@@ -140,7 +141,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
                 }
                 catch (Exception error) when (error is WorkshopException or IOException or UnauthorizedAccessException)
                 {
-                    (text, isWrong) = (error.Message, true);
+                    (text, isWrong) = (Nameless(error.Message), true);
                 }
                 if (!isWrong && call.Name is "ask" or "done") end = _end;
             }
@@ -201,8 +202,14 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         }
 
         static string Or(string text, string other) => text.Length > 0 ? text : other;
-        static string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : result.Text;
+        string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : Nameless(result.Text);
     }
+
+    /// <summary>In the paths of this PC stands the name of his Windows account, and folders are often called like people. The tools and Windows write such paths into everything.</summary>
+    private string Nameless(string text) => Home().Replace(text.Replace(source.Folder + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase), "~");
+
+    [GeneratedRegex(@"[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Home();
 
     private async Task<BenchResult> BuildAsync(CancellationToken stop)
     {

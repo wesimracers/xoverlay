@@ -19,8 +19,14 @@ public sealed record AiService(string Id, string Name, AiAccess Access, bool Thi
 /// <param name="Part">Null when the driver wants none or something is missing.</param>
 /// <param name="Model">Empty = the usual one of the service.</param>
 /// <param name="Missing">One sentence for the driver. Empty = nothing is missing.</param>
-public sealed record Chosen<T>(T? Part, string Model, string Missing) where T : class;
+public sealed record Chosen<T>(T? Part, string Model, string Missing) where T : class
+{
+    /// <summary>Of an AI that thinks: how it shall work.</summary>
+    public Manner Manner { get; init; } = Manner.Usual;
+}
 
+/// <param name="Quick">Another AI that answers while he drives. Nobody when he has not chosen one.</param>
+/// <param name="Deep">His brain, for everything else, and while he drives too when there is no other.</param>
 /// <param name="Mouth">The same voice as <paramref name="Voice"/>, for calls that are prepared.</param>
 /// <param name="Ears">Listens for a voice that cannot hear itself.</param>
 /// <param name="VoiceName">For <paramref name="Voice"/> and <paramref name="Mouth"/>.</param>
@@ -36,7 +42,7 @@ public sealed record EngineerParts(Chosen<IBrain> Quick, Chosen<IBrain> Deep, Ch
     public string? Listener => Voice.Part is null or CascadeVoice or OtherEars ? Ears.Part?.Provider : Voice.Part.Provider;
 
     /// <summary>The one thing to tell the driver first.</summary>
-    public string Missing => new[] { Quick.Missing, Ears.Missing, Voice.Missing, Deep.Missing }.FirstOrDefault(sentence => sentence.Length > 0) ?? "";
+    public string Missing => new[] { Deep.Missing, Ears.Missing, Voice.Missing, Quick.Missing }.FirstOrDefault(sentence => sentence.Length > 0) ?? "";
 }
 
 /// <summary>Who can do what, and the parts of the engineer for the settings of the driver. Making a part opens no connection.</summary>
@@ -93,8 +99,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     {
         var (mouth, silent) = ChooseMouth(settings);
         var ears = ChooseEars(settings.Ears, mouth?.Provider);
-        var quick = ChooseBrain(settings.QuickBrain, quick: true);
         var deep = ChooseBrain(settings.DeepBrain, quick: false);
+        var quick = settings.QuickBrain.Provider is "" or "none" ? new(null, "", "") : ChooseBrain(settings.QuickBrain, quick: true);
         if (mouth is null) return new(quick, deep, new(null, "", silent), new(null, "", silent), ears, "");
 
         var model = mouth.Provider == settings.Voice.Provider ? settings.Voice.Model : "";
@@ -137,12 +143,16 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         return exact.Count > 0 ? exact : [.. voices.Where(voice => voice.Languages.Any(spoken => spoken.StartsWith(family, StringComparison.Ordinal)))];
     }
 
-    private Chosen<IBrain> ChooseBrain(ProviderChoice choice, bool quick)
+    /// <summary>Who mends the program: the AI he has chosen for that, or his brain.</summary>
+    public Chosen<IBrain> ForTheWorkshop(EngineerSettings settings) => ChooseBrain(settings.WorkshopBrain.Provider.Length > 0 ? settings.WorkshopBrain : settings.DeepBrain, quick: false);
+
+    private Chosen<IBrain> ChooseBrain(BrainChoice choice, bool quick)
     {
         var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
-        if (choice is { Provider.Length: > 0, Model.Length: > 0 }) return new(brain, choice.Model, "");
-        return new(brain, brain.Recommended(quick) is [var best, ..] ? best : "", "");
+        // How it works belongs to the model he has chosen. Whoever leaves everything to us gets the usual one.
+        var model = choice is { Provider.Length: > 0, Model.Length: > 0 } ? choice.Model : brain.Recommended(quick) is [var best, ..] ? best : "";
+        return new(brain, model, "") { Manner = new Manner(choice.Effort, choice.Still, choice.Fast) };
     }
 
     /// <summary>Automatic = the service that also speaks: one key and one bill. Then this PC, because it is free and keeps the voice of the driver to itself.</summary>

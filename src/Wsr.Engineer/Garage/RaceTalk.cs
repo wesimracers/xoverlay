@@ -30,6 +30,9 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     private int _looks;
     /// <summary>The race that is over, as facts. Null until its entry has been read.</summary>
     private FactSheet? _story;
+    /// <summary>His last sessions on this track in this car, the newest first, and what they were read for.</summary>
+    private IReadOnlyList<SessionRecord> _earlier = [];
+    private (string Track, string Car, int Version) _earlierOf;
 
     public bool Hears { get; set; }
 
@@ -108,6 +111,30 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
     }
 
     private FactSheet Empty => new(default, sendNames: false);
+
+    /// <summary>His last sessions here. They are files, so they are read on the worker and are there for the next question.</summary>
+    public void TellEarlier(FactSheet known, RaceState race)
+    {
+        const int most = 5, looked = 60;
+        if (archive is null || race.Info.Track.Key.Length == 0) return;
+        var here = (Track: race.Info.Track.Key, Car: race.Info.PlayerCar.Path, archive.Version);
+        if (here != _earlierOf)
+        {
+            if ((here.Track, here.Car) != (_earlierOf.Track, _earlierOf.Car)) _earlier = [];
+            _earlierOf = here;
+            race.InBackground(() => archive.Newest(looked).Where(session => session.TrackKey == here.Track && session.CarPath == here.Car && session.Laps > 0).Take(most).ToList(), found =>
+            {
+                if (here == _earlierOf) _earlier = found;
+            });
+        }
+        foreach (var (number, session) in _earlier.Index())
+        {
+            known.Block($"earlier_session_{number + 1}").Word("date", session.At.ToString("yyyy-MM-dd")).Word("kind", session.Kind.ToString().ToLowerInvariant()).Add("laps", session.Laps, FactKind.Count);
+            if (session.BestLap > 0) known.Add("best_lap_time", session.BestLap, FactKind.LapTime);
+            if (session.ClassPlace > 0) known.Add("place", session.ClassPlace, FactKind.Place).Add("cars", session.CarsInClass, FactKind.Count);
+            if (session.Incidents >= 0) known.Add("points", session.Incidents, FactKind.Points);
+        }
+    }
 
     /// <summary>The entry of a race and its numbers are files: on the worker. The one that has just ended is the newest.</summary>
     private void ReadStory(RaceState race, bool isAsked)
