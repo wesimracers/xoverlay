@@ -733,13 +733,13 @@ es    any  Ya está así: {pit.row}.
 
 # He has said no.
 [pit.dropped] 1
-en    any  Alright, I leave it as it is.
+en    any  OK, I leave it as it is.
 en    any  Fine, it stays as it is.
 pt-BR any  Tá, deixo como está.
 pt-BR any  Beleza, não mexo em nada.
 pt-PT any  Está bem, deixo como está.
 pt-PT any  Certo, não mexo em nada.
-es    any  Está bien, lo dejo como está.
+es    any  Vale, lo dejo como está.
 es    any  De acuerdo, no toco nada.
 
 # His ten seconds are over.

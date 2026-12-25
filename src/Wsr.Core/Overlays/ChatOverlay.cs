@@ -12,11 +12,8 @@ public sealed class ChatOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "chat", Title = "Chat", Purpose = "What viewers and friends write, and who gets your answer. The page Chat connects it.", Rate = 2, WorksWithoutGame = true, InGarageByDefault = true, FreeSize = (360, 210), Audience = Audience.DriverOnly,
+        Id = "chat", Title = "Chat", Purpose = "What viewers and friends write, and who gets your answer.", Rate = 2, WorksWithoutGame = true, InGarageByDefault = true, FreeSize = (360, 210), Audience = Audience.DriverOnly,
     };
-
-    /// <summary>No chat is switched on and signed in, so nothing can come.</summary>
-    public override bool HasData(OverlayContext context) => !ReferenceEquals(context.Chat, ChatPanel.Empty);
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;
 
@@ -25,7 +22,7 @@ public sealed class ChatOverlay : Overlay
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
         var chat = context.Chat;
         var bottom = Answer(chat, style, list);
-        if (chat.Lines.Count == 0) list.Text(new Box(0, 0, list.Width, bottom), HasData(context) ? "No messages yet" : "No chat yet, see the page Chat", style.Value, style.Theme.Off, TextAlign.Center);
+        if (chat.Lines.Count == 0) list.Text(new Box(0, 0, list.Width, bottom), ReferenceEquals(chat, ChatPanel.Empty) ? "Switch on a chat on the chat page" : "No messages yet", style.Value, style.Theme.Off, TextAlign.Center);
         for (var i = chat.Lines.Count - 1; i >= 0; i--)
             if (!TryMessage(chat.Lines[i], style, list, ref bottom)) return;
     }
