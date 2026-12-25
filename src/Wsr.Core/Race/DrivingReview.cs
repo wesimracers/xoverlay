@@ -145,14 +145,14 @@ internal sealed class DrivingReview
     {
         var corner = _lap.Corners[index];
         var apex = corner.Apex * _lap.Length;
-        var begins = apex - (LapPlace.Ahead(_lap.Cuts[index], corner.Apex) * _lap.Length);
-        var ends = apex + (LapPlace.Ahead(corner.Apex, _lap.Cuts[(index + 1) % _lap.Cuts.Count]) * _lap.Length);
+        var begins = apex - (TrackCorners.Ahead(_lap.Cuts[index], corner.Apex) * _lap.Length);
+        var ends = apex + (TrackCorners.Ahead(corner.Apex, _lap.Cuts[(index + 1) % _lap.Cuts.Count]) * _lap.Length);
         if (_lap.Cuts.Count == 1) ends = begins + _lap.Length;
         var (from, until) = (FirstAt(begins), FirstAt(ends));
         if (from < 1 || until <= from || until >= _metres.Length) return null;
         for (var i = from; i <= until; i++)
             if (_samples[i].Is(TraceMarks.Gap | TraceMarks.Pits)) return null;
-        var (entry, exit) = (apex - (LapPlace.Ahead(corner.Entry, corner.Apex) * _lap.Length), Math.Min(ends, apex + (LapPlace.Ahead(corner.Apex, corner.Exit) * _lap.Length)));
+        var (entry, exit) = (apex - (TrackCorners.Ahead(corner.Entry, corner.Apex) * _lap.Length), Math.Min(ends, apex + (TrackCorners.Ahead(corner.Apex, corner.Exit) * _lap.Length)));
         // The slowest point of this pass: where the corner is, not on the way to it.
         var slowest = Math.Min(FirstAt(entry), until);
         for (var i = slowest; i <= until && _metres[i] <= exit; i++)

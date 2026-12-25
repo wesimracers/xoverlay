@@ -13,11 +13,13 @@ public sealed record LearningState(int Sessions, int Cars, int Tracks, int Pairs
     public bool IsDone => Read == Pairs;
 
     /// <summary>"214 sessions, 9 cars, 31 tracks."</summary>
-    public string Found => Sessions == 0 ? "There is no old telemetry on this PC." : $"{Format.Count(Sessions, "session")}, {Format.Count(Cars, "car")}, {Format.Count(Tracks, "track")}.";
+    public string Found => Sessions == 0 ? "There is no old telemetry on this PC." : $"{Many(Sessions, "session")}, {Many(Cars, "car")}, {Many(Tracks, "track")}.";
 
     /// <summary>For the driver.</summary>
     public string Text => Sessions == 0 ? Found : IsDone ? $"{Found} All of it is read."
         : EnoughForToday ? $"{Found} {100 * Read / Pairs} % is read, that is enough for today." : $"{Found} {100 * Read / Pairs} % is read, the rest follows while no game runs.";
+
+    private static string Many(int count, string what) => $"{count} {what}{(count == 1 ? "" : "s")}";
 }
 
 /// <summary>

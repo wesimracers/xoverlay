@@ -53,7 +53,7 @@ internal sealed class TargetCues
         bool HasSound(TargetCorner corner) => _worth.Contains(corner.Corner.Number);
 
         // Two brakings can belong to one corner.
-        static bool IsIn(TargetCorner corner, TargetPoints at) => LapPlace.Ahead(corner.From, at.His.From) < LapPlace.Ahead(corner.From, corner.Until);
+        static bool IsIn(TargetCorner corner, TargetPoints at) => TrackCorners.Ahead(corner.From, at.His.From) < TrackCorners.Ahead(corner.From, corner.Until);
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ internal sealed class TargetCues
     }
 
     /// <summary>The short way from one place to another, below 0 = back.</summary>
-    private float Metres(float from, float to) => LapPlace.Way(from, to) * _length;
+    private float Metres(float from, float to) => (to - from - MathF.Round(to - from)) * _length;
 
     /// <summary>One corner, step by step. Metres are counted from the target's place backwards.</summary>
     private sealed class Steps
@@ -135,15 +135,15 @@ internal sealed class TargetCues
             // After three clean passes it is known where he brakes and how hard. Before that nobody asks him for anything.
             if (!_steps.TryGetValue(at.Corner, out var steps)) continue;
             var stepByStep = settings.Pace == CuePace.StepByStep;
-            if (at.Usual is { } usual) steps.Compare(race.Frame.Player.Speed, usual.SpeedAt(here), Math.Min(LapPlace.Ahead(here, at.Mine.From), LapPlace.Ahead(here, at.His.From)) * _length);
+            if (at.Usual is { } usual) steps.Compare(race.Frame.Player.Speed, usual.SpeedAt(here), Math.Min(TrackCorners.Ahead(here, at.Mine.From), TrackCorners.Ahead(here, at.His.From)) * _length);
             // Step by step he is asked for a little more than he has shown in this corner, at once for what he can do in others.
             var (safe, more) = Early(at, grip * (stepByStep ? steps.Shown : steps.Able), grip, steps.Faster);
             var brakes = at.His.From - ((stepByStep ? Math.Max(safe - 8, steps.Early + more) : safe) / _length);
-            Try(new Cue((at.Corner, CueKind.Brake), brakes, LapPlace.Ahead(here, brakes)), ref braking);
+            Try(new Cue((at.Corner, CueKind.Brake), brakes, TrackCorners.Ahead(here, brakes)), ref braking);
             if (!settings.ThrottleSound || float.IsNaN(at.HisOpens)) continue;
             // What the car cannot do on the way in, it cannot do on the way out either.
             var opens = at.HisOpens + (Math.Max(safe, stepByStep ? float.MaxNumber(0, Metres(at.HisOpens, at.Opens) - 4) : 0) / _length);
-            Try(new Cue((at.Corner, CueKind.Throttle), opens, LapPlace.Ahead(here, opens)), ref first);
+            Try(new Cue((at.Corner, CueKind.Throttle), opens, TrackCorners.Ahead(here, opens)), ref first);
         }
         if (braking.Way < first.Way || (first.Way < 1 && Between(target, first.Place, braking.Place) < Apart)) first = braking;
         _next = first.Id;
@@ -210,7 +210,7 @@ internal sealed class TargetCues
     /// <summary>Seconds the target needs from one place to the next one.</summary>
     private static float Between(TargetLap target, float from, float to)
     {
-        var seconds = target.SecondsAt(LapPlace.Within(to)) - target.SecondsAt(LapPlace.Within(from));
+        var seconds = target.SecondsAt(to - MathF.Floor(to)) - target.SecondsAt(from - MathF.Floor(from));
         return seconds < 0 ? seconds + target.Time : seconds;
     }
 

@@ -24,11 +24,13 @@ public sealed class RaceFinish : RaceModule
     /// <summary>Share of a lap that a car on dry tyres still gains until the track is dry. One step of wetness takes at least DryingStep seconds, and until then the pace may be wrong by WetDoubt.</summary>
     private const double DampGain = 0.02, DryingStep = 400, WetDoubt = 0.03;
     /// <summary>Chance per lap of damage that takes minutes to repair. With it every number said before is wrong.</summary>
-    internal const float Repairs = 0.006f;
+    private const double Repairs = 0.006;
     /// <summary>After so many laps out of sight a car does not race any more as far as we know. When it comes back everything is known again.</summary>
     private const double LongAway = 1.5;
     /// <summary>So many seconds after the line the game may not have said yet that the race of a car is over.</summary>
     private const double JustOver = 2;
+    /// <summary>A hair before the line a place is 1 as a float. For the pace curves 1 is the same as 0, and a lap that is not counted is not over.</summary>
+    internal const float JustBefore = 0.9999999f;
     private readonly (double Distance, double At)[] _seen = new (double, double)[Frame.MaxCars];
     private readonly Plan[] _plans = new Plan[Frame.MaxCars];
     /// <summary>What is usual in every class so far, collected anew at every look.</summary>
@@ -60,8 +62,6 @@ public sealed class RaceFinish : RaceModule
     public int Leader { get; private set; }
     /// <summary>The player is on the last lap.</summary>
     public bool LastLap { get; private set; }
-    /// <summary>By the likeliest number the flag falls at the end of this lap: nobody comes in any more. The laps to go may be a second old.</summary>
-    internal bool EndsWithThisLap => LapsToGo <= 1.05f - Frame.PlayerCar.LapFraction;
     /// <summary>The player has taken the flag.</summary>
     public bool Finished { get; private set; }
 
@@ -127,11 +127,18 @@ public sealed class RaceFinish : RaceModule
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
-            // Behind some laps a float has no room any more for the hair before the line.
-            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + (double)Race.Curves.ShareOfLap(car, sample.LapFraction), sample.SeenAt);
+            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + ShareOfLap(car, sample.LapFraction), sample.SeenAt);
             else if (sample.LapsCompleted > _seen[car].Distance) _seen[car] = (sample.LapsCompleted, Frame.SessionTime);
             _plans[car] = Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver ? PlanOf(car, driver) : default;
         }
+    }
+
+    private double ShareOfLap(int car, float place)
+    {
+        place = Math.Min(place, JustBefore);
+        var (gone, half, rest) = (Race.Curves.Seconds(car, 0, place).Value, Race.Curves.Seconds(car, 0, 0.5f).Value, Race.Curves.Seconds(car, 0.5f, 0).Value);
+        var share = gone / (half + rest);
+        return share is >= 0 and < 1 ? share : place;
     }
 
     private void Forecast(int me)

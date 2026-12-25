@@ -11,8 +11,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     public StrategyRanges Ranges { get; } = new(race);
     public StrategyLifts Lifts { get; } = new(race);
 
-    /// <summary>Seconds: a full stop of an unknown class, and a stand in which hardly any fuel gets in.</summary>
-    private const float UsualStand = 41, ShortestStand = 10;
+    /// <summary>Seconds: a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
+    private const float UsualStand = 41, LongestStand = 90, ShortestStand = 10;
     /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
     private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
     /// <summary>Whoever comes in before he has used up this share of the player's own tank does not come for fuel.</summary>
@@ -115,7 +115,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         if (stop.DriveThrough) return false;
         var tank = _tanks[car].Holds;
-        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : pits.UsualFor(car).Fill;
+        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : 40;
         var left = tank > 0 ? Math.Max(0, _filled[car] - (stintLaps / tank)) : 0;
         // When nobody saw how long he stood he has filled up, as most do.
         _filled[car] = stop.StandSeconds >= 0 ? Math.Min(1, left + (stop.StandSeconds / filling)) : 1;
@@ -160,7 +160,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
             if (stop.DriveThrough) continue;
             var laps = stop.Lap - from;
             var otherTyres = TyreMark.KindOf(stop.TyreBefore) != TyreMark.KindOf(stop.TyreAfter);
-            if (from >= 0 && stop.StandSeconds > ShortestStand && !pits.StoodTooLong(car, stop) && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
+            if (from >= 0 && stop.StandSeconds is > ShortestStand and < LongestStand && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
             from = stop.Lap;
         }
         return longest;
@@ -443,8 +443,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>Chance that a car that is so many seconds ahead with all stops counted, and so much slower per lap, is in front at the flag.</summary>
     private float InFront(float gap, float slower, float laps, int me)
     {
-        var (spread, counted) = StrategyGap.ToTheFlag(UsualFor(me), Math.Max(laps, 0.5f), PaceOf(me));
-        return StrategyGap.Below(gap - (slower * counted), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
+        laps = Math.Max(laps, 0.5f);
+        var spread = StrategyGap.Spread(UsualFor(me), laps) * 1.2f * PaceOf(me) / 100;
+        return StrategyGap.Below(gap - (slower * laps * 0.9f / (1 + (laps / 60))), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
     }
 
     /// <summary>

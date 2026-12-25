@@ -51,7 +51,8 @@ internal sealed class TrackOutline
         var from = before;
         before = (sample.LapFraction, sample.X, sample.Z, sample.SeenAt);
         if (sample.OnPitRoad || sample.Spot != TrackSpot.OnTrack || float.IsNaN(sample.X)) before.At = double.NaN;
-        var moved = LapPlace.Way(from.Place, before.Place);
+        var moved = before.Place - from.Place;
+        moved -= MathF.Round(moved);
         var (x, y) = (before.X - from.X, before.Y - from.Y);
         if (double.IsNaN(before.At + from.At) || moved is not (> 0 and < 0.05f) || (x * x) + (y * y) > FarthestMove * FarthestMove) return;
         for (var point = (int)MathF.Floor(from.Place * Points) + 1; point <= (from.Place + moved) * Points; point++)
