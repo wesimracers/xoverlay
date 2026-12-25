@@ -73,12 +73,12 @@ internal sealed class SmoothTape(string[] files, double seconds)
     {
         to.Clear();
         (to.Sim, to.Known, to.Tick, to.SessionTime, to.Clock, to.SessionId, to.SessionIndex, to.Phase) = (from.Sim, from.Known, from.Tick, from.SessionTime, from.Clock, from.SessionId, from.SessionIndex, from.Phase);
-        (to.TimeRemaining, to.LapLimit, to.Flags, to.PlayerIndex, to.CarCount, to.Weather) = (from.TimeRemaining, from.LapLimit, from.Flags, from.PlayerIndex, from.CarCount, from.Weather);
+        (to.TimeRemaining, to.LapLimit, to.Flags, to.PlayerIndex, to.CarCount, to.Weather, to.TimeOfDay) = (from.TimeRemaining, from.LapLimit, from.Flags, from.PlayerIndex, from.CarCount, from.Weather, from.TimeOfDay);
         from.Cars.CopyTo(to.Cars, 0);
         var (a, b) = (from.Player, to.Player);
         (b.Driving, b.InGarage, b.InReplay, b.Speed, b.FuelLitres, b.FuelFraction, b.FuelUseKgPerHour) = (a.Driving, a.InGarage, a.InReplay, a.Speed, a.FuelLitres, a.FuelFraction, a.FuelUseKgPerHour);
         (b.Incidents, b.TeamIncidents, b.CurrentLapTime, b.InPitStall, b.PitServiceActive, b.PitRequest) = (a.Incidents, a.TeamIncidents, a.CurrentLapTime, a.InPitStall, a.PitServiceActive, a.PitRequest);
-        (b.RepairSeconds, b.OptionalRepairSeconds, b.PitFuelRequest) = (a.RepairSeconds, a.OptionalRepairSeconds, a.PitFuelRequest);
+        (b.RepairSeconds, b.OptionalRepairSeconds, b.PitFuelRequest, b.Heading) = (a.RepairSeconds, a.OptionalRepairSeconds, a.PitFuelRequest, a.Heading);
         a.CarcassTemp.CopyTo(b.CarcassTemp, 0);
         a.TyreWear.CopyTo(b.TyreWear, 0);
     }
