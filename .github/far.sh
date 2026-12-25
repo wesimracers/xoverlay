@@ -1,3 +1,5 @@
 set -o pipefail
 mkdir -p out
-echo ZG90bmV0IGJ1aWxkIHRlc3RzL1dzci5Db3JlLlRlc3RzIC1jIFJlbGVhc2UgLXYgcSAyPiYxIHwgZ3JlcCAtRSAiZXJyb3J8cnJvclwoc1wpIiB8IHNvcnQgLXUKZm9yIGkgaW4gMSAyIDMgNCA1IDYgNyA4IDkgMTAgMTEgMTI7IGRvICh3aGlsZSA6OyBkbyA6OyBkb25lKSAmIHA9IiRwICQhIjsgZG9uZQpmb3IgaSBpbiAkKHNlcSAxIDE0KTsgZG8gZG90bmV0IHRlc3QgdGVzdHMvV3NyLkNvcmUuVGVzdHMgLWMgUmVsZWFzZSAtLW5vbG9nbyAtLW5vLWJ1aWxkIC0tbG9nZ2VyICJjb25zb2xlO3ZlcmJvc2l0eT1ub3JtYWwiIC0tZmlsdGVyICJGdWxseVF1YWxpZmllZE5hbWV+Q2hhdCIgPiAvdG1wL2MudHh0IDI+JjE7IGVjaG8gIj09ICRpICQoZ3JlcCAtRSAnXiAgICAgKFBhc3NlZHxGYWlsZWQpOicgL3RtcC9jLnR4dCB8IHRyIC1zICcgJyB8IHRyICdcbicgJyAnKSI7IGdyZXAgLWggLUUgLUE0ICJeICBGYWlsZWQgV3NyIiAvdG1wL2MudHh0IHwgY3V0IC1jMS0yMDAgfCBoZWFkIC0zMDsgZG9uZQpraWxsICRwCg== | base64 -d > /tmp/x.sh; bash /tmp/x.sh
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
+for part in App Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | tail -60 || bad=1; done
+[ -z "$bad" ]

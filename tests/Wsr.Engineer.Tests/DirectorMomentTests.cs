@@ -86,7 +86,7 @@ public sealed class DirectorMomentTests
         race.Game = frame => frame.Player.Brake = 1;
         race.Run(0.3);
         Assert.Equal(LineState.Silent, race.Line.State);
-        Assert.Single(race.Line.Heard);
+        var first = Assert.Single(race.Line.Heard);
         Assert.False(race.Line.Last!.Whole);
         race.Run(2);
         race.Game = null;
@@ -167,6 +167,21 @@ public sealed class DirectorMomentTests
         Assert.True(race.Until(() => race.Race.Laps[race.Race.Me].Finished));
         race.Run(30);
         Assert.Equal(["flag.last-lap", "flag.finish"], race.Said);
+    }
+
+    /// <summary>"Your best yet, thirty-five seven", and two laps later again "thirty-five seven": he hears tenths, so a hundredth less is no news.</summary>
+    [Theory]
+    [InlineData(1, "lap.best", 4)]
+    [InlineData(5, "lap.class-best", 2)]
+    public void A_best_lap_is_praised_only_when_he_hears_another_time(int seed, string call, int times)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Seed = seed });
+        race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
+        race.To(2, 0.05f);
+        race.Run(2400);
+        var told = race.Line.Heard.Where(heard => heard.Call.Name == call).Select(heard => MathF.Round(heard.Call.Facts.Facts.First(fact => fact.Path == "me.best_lap_time").Value, 1)).ToList();
+        Assert.Equal(told.Distinct().OrderDescending(), told);
+        Assert.Equal(times, told.Count);
     }
 
     [Fact]
