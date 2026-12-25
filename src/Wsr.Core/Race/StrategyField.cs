@@ -115,7 +115,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         if (stop.DriveThrough) return false;
         var tank = _tanks[car].Holds;
-        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : pits.UsualFor(car).Fill;
+        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : pits.UsualCrew(car).Fill;
         var left = tank > 0 ? Math.Max(0, _filled[car] - (stintLaps / tank)) : 0;
         // When nobody saw how long he stood he has filled up, as most do.
         _filled[car] = stop.StandSeconds >= 0 ? Math.Min(1, left + (stop.StandSeconds / filling)) : 1;
@@ -153,14 +153,14 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// </summary>
     private float LongestStint(int car, float usual, out int stints)
     {
-        var (longest, from) = (0f, race.Pits[car].Complete ? 0 : -1);
+        var (longest, from, repair) = (0f, race.Pits[car].Complete ? 0 : -1, pits.LongestStand(car));
         stints = 0;
         foreach (ref readonly var stop in race.Pits[car].Stops)
         {
             if (stop.DriveThrough) continue;
             var laps = stop.Lap - from;
             var otherTyres = TyreMark.KindOf(stop.TyreBefore) != TyreMark.KindOf(stop.TyreAfter);
-            if (from >= 0 && stop.StandSeconds > ShortestStand && !pits.StoodTooLong(car, stop) && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
+            if (from >= 0 && stop.StandSeconds > ShortestStand && stop.StandSeconds < repair && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
             from = stop.Lap;
         }
         return longest;

@@ -146,6 +146,8 @@ public sealed partial class StrategyDesk : RaceModule
 
     /// <summary>Total time a full stop costs under green, learned for this track.</summary>
     public Reading PitLoss { get; private set; } = Reading.Unknown;
+    /// <summary>What the crew of a car usually needs for a whole tank and for four tyres.</summary>
+    internal (float Fill, float Four) UsualCrew(int car) => _pits.UsualCrew(car);
     /// <summary>Best option first, for every idea (how many stops, wet or dry) only its best one. Empty until the race has enough data.</summary>
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
     /// <summary>
