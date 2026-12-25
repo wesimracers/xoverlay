@@ -55,7 +55,7 @@ public sealed class RelativeOverlay : Overlay
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
         var rows = (int)style.Number("ahead") + (int)style.Number("behind") + 1;
-        return (style.TableWidth, (rows * style.RowHeight) + (style.Switch("headers") ? style.HeaderHeight : 0));
+        return (style.TableWidth, style.HeightOf(rows, style.Switch("headers") ? 1 : 0));
     }
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)

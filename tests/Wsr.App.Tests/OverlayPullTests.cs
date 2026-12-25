@@ -110,7 +110,7 @@ public sealed partial class OverlayPullTests : IDisposable
         Assert.True(widths.Distinct().Count() > 12, string.Join(", ", widths));
         var (width, height) = Placement.Pull(start, Edges.Right | Edges.Bottom, far, down, new Box(0, 0, 4000, 4000), []);
         Assert.Equal((start.X, start.Y, width), (to.X, to.Y, to.Width));
-        Assert.InRange(height - to.Height, -1, 12);
+        Assert.InRange(height - to.Height, -1, 1);
         var (id, place, saved, _) = Assert.Single(_moved);
         Assert.Equal((overlay.Spec.Id, to), (id, place));
         Assert.True(saved.TextSize > 1.2f * overlay.Spec.HundredPercent, $"{saved.TextSize}");
@@ -138,7 +138,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var higher = Place(overlay);
         Assert.Equal((wider.X, wider.Bottom, wider.Width), (higher.X, higher.Bottom, higher.Width));
         var asked = Placement.Pull(wider, Edges.Top, 0, -40, Screen, Others(overlay)).Height;
-        Assert.InRange(higher.Height, asked - 10, asked);
+        Assert.InRange(higher.Height, asked - 1, asked);
         Assert.True(higher.Height > wider.Height + 15);
         Assert.Equal(2, _moved.Count);
         Assert.False(_moved[^1].Size.IsStart(overlay.Spec));
@@ -202,16 +202,13 @@ public sealed partial class OverlayPullTests : IDisposable
 
         var name = Place(SignOf(overlay));
         Assert.True(name.Y < larger.Y - 8, $"{name} above {larger}");
+        // Beside the name nothing is painted: what lies behind gets the click.
+        Assert.False(IsOurs(WindowAt(larger.Right - 5, name.Y + 6)));
         Assert.Equal(All, CursorAt(larger.X + 12, name.Y + 6));
         Pull(larger.X + 12, name.Y + 6, 71, 333);
         var there = Placement.Snap(larger.Offset(71, 333), Screen, Others(overlay));
         Assert.Equal(there, Place(overlay));
         Assert.Equal([(overlay.Spec.Id, larger), (overlay.Spec.Id, there)], _moved.Select(static moved => (moved.Id, moved.Place)));
-        // Beside the name there is nothing of ours: what lies behind gets the click.
-        name = Place(SignOf(overlay));
-        Assert.NotEqual(0, SetCursorPos(there.Right - 5, name.Y + 6));
-        Steps(2);
-        Assert.False(IsOurs(WindowAt(there.Right - 5, name.Y + 6)));
     }
 
     /// <summary>He pulls a little, lets go and takes it again at once, because it was not enough. For Windows that is a double click, and a double click brings the start size back.</summary>
@@ -228,13 +225,19 @@ public sealed partial class OverlayPullTests : IDisposable
         Steps(1);
         Assert.NotEqual(0, SetCursorPos(x + 1, y));
         Steps(1);
+        Console.WriteLine($"DEBUG start {start}, by one {Place(overlay)}, others {string.Join(", ", Others(overlay))}");
         Mouse(Up, 0, 0, 0, 0);
         Mouse(Down, 0, 0, 0, 0);
         Steps(1);
+        Console.WriteLine($"DEBUG taken again {Place(overlay)}, moved {_moved.Count}");
         Assert.NotEqual(0, SetCursorPos(x + 71, y));
-        Steps(2);
+        Steps(1);
+        Console.WriteLine($"DEBUG one step {Place(overlay)}");
+        Steps(1);
+        Console.WriteLine($"DEBUG two steps {Place(overlay)}");
         Mouse(Up, 0, 0, 0, 0);
         Steps(2);
+        Console.WriteLine($"DEBUG up {Place(overlay)}, moved {string.Join(" and ", _moved.Select(one => one.Place))}");
         Assert.InRange(Place(overlay).Width - start.Width, 60, 80);
         Assert.Equal(2, _moved.Count);
     }
@@ -312,24 +315,17 @@ public sealed partial class OverlayPullTests : IDisposable
         Assert.NotEqual(0, SetCursorPos(start.Right + 27, start.Bottom + 27));
         Steps(2);
         Assert.Equal(0, OtherClasses());
-        Console.WriteLine($"DEBUG start {start} now {Place(overlay)} drivers {_race.Info.Drivers.Count(driver => driver is not null)} version {_race.Info.Version}");
         _info = everybody with { Version = 1002 };
-        Steps(1);
-        Console.WriteLine($"DEBUG 1 step {Place(overlay)} drivers {_race.Info.Drivers.Count(driver => driver is not null)} version {_race.Info.Version}, {string.Join(" ", _host.Shown().Where(text => text.Overlay == "standings").Take(80).Select(text => text.Text))}");
-        Steps(1);
-        Console.WriteLine($"DEBUG 2 steps {Place(overlay)}");
-        Steps(30);
-        Console.WriteLine($"DEBUG 32 steps {Place(overlay)}");
         for (var further = 27; further < 60; further += 4)
         {
             // At first the mouse stands still.
             Assert.NotEqual(0, SetCursorPos(start.Right + further, start.Bottom + further));
-            Steps(further == 27 ? 4 : 1);
+            Steps(1);
             Assert.Equal(2, OtherClasses());
             var place = Place(overlay);
             var asked = Placement.Pull(start, Edges.Right | Edges.Bottom, further + 3, further + 3, Screen, []);
             Assert.Equal((start.X, start.Y, asked.Width), (place.X, place.Y, place.Width));
-            Assert.InRange(asked.Height - place.Height, -1, 24);
+            Assert.InRange(asked.Height - place.Height, -1, 1);
             Assert.Equal(0, Shown(overlay).Unpainted);
         }
         Mouse(Up, 0, 0, 0, 0);
