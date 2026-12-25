@@ -208,7 +208,8 @@ internal sealed class TyreNotice() : Notice("tyres")
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
-        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
+        // Only when all four are free, as on the card: "take new tyres" and then an order without them would be two answers.
+        else if (stops is [{ Tyres: TyreMark.Unknown } stop, ..] && race.Strategy.TakesTyres(stop) && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" }) Drop();
     }
 

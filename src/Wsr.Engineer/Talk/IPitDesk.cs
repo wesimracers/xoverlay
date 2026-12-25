@@ -28,9 +28,6 @@ public interface IPitDesk
     /// <summary>What <see cref="State"/> is about.</summary>
     PitProposal? Proposal { get; }
 
-    /// <summary>Our steady clock when the state began.</summary>
-    double Since { get; }
-
     void Propose(PitProposal proposal);
 
     void Confirm();

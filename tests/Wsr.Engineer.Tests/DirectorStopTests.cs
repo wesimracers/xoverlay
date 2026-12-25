@@ -235,7 +235,7 @@ public sealed class DirectorStopTests
         var race = new DirectorRace(inTheBox ? Short : null);
         race.Modules = state =>
         {
-            if (state.Me >= 0 && state.Frame.PlayerCar.Lap >= 5 && state.Pits[state.Me].InLane == inTheBox) Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door(DoorKind.OtherTyres, state.Frame.PlayerCar.Lap + 1, 40, float.NaN, -1) });
+            if (state.Me >= 0 && state.Frame.PlayerCar.Lap >= 5 && state.Pits[state.Me].InLane == inTheBox) Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door(DoorKind.OtherTyres, state.Frame.PlayerCar.Lap + 1, 40, float.NaN) });
         };
         if (inTheBox)
         {

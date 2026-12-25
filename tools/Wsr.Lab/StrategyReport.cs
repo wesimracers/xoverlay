@@ -16,7 +16,7 @@ internal sealed class StrategyReport
 
     private readonly record struct GapSaid(int Chaser, int Target, int Lap, int Laps, CatchForecast Said);
     private readonly record struct StopSaid(int Car, int Lap, float Until, float Soon);
-    private readonly record struct PlaceSaid(double Gone, int Place, int Net, float[] Chances, int End);
+    private readonly record struct PlaceSaid(double Gone, int Place, int Net, int End);
     /// <summary>Of another car of the class: whether it was said to stop again, and how often it had stopped by then.</summary>
     private readonly record struct OwedSaid(double Gone, int Car, bool Again, int Made);
 
@@ -93,7 +93,7 @@ internal sealed class StrategyReport
             if (quarter < Quarters.Length && race.Session.TimeGone / film.RaceSeconds >= Quarters[quarter])
             {
                 var gone = Quarters[quarter++];
-                asked.Add(new PlaceSaid(gone, race.Standings.PlaceOf(me), desk.NetPosition, [.. desk.PlaceChances], 0));
+                asked.Add(new PlaceSaid(gone, race.Standings.PlaceOf(me), desk.NetPosition, 0));
                 lengths.Add((gone, race.Finish.LapsTotal));
                 for (var car = 0; car < frame.CarCount; car++)
                     if (car != me && race.SameClass(car, me) && desk.PlanOf(car) is { Trust: not Trust.Unknown } his && !race.Pits[car].InLane) owed.Add(new OwedSaid(gone, car, his.StopsOwed > 0, race.Pits[car].Stops.Length));
@@ -130,7 +130,7 @@ internal sealed class StrategyReport
         var others = desk.Options.Where(option => option != desk.Plan).Select(option => $"{Words(option)} +{option.Cost:F1} s ({option.Chance:P0})");
         var doors = desk.Doors.Select(door => $"{door.Kind} until L{door.LastLap} {door.Worth:F0} s");
         return $"plan {Words(desk.Plan)} +{desk.Plan?.Cost:F1} s window {desk.Window.First}-{desk.Window.Last} net P{desk.NetPosition} {desk.Goal.Kind} {desk.Goal.Ahead:F0}/{desk.Goal.Behind:F0}, others {string.Join(" ", others)}, "
-            + $"litre {desk.LitreWorth:F2}, doors {string.Join(", ", doors)}, laps {race.Finish.LapsTotal}/{race.Finish.LapsTotalSafe}, loss {desk.PitLoss.Value:F0}, use {race.Fuel.PerLap:F2}";
+            + $"doors {string.Join(", ", doors)}, laps {race.Finish.LapsTotal}/{race.Finish.LapsTotalSafe}, loss {desk.PitLoss.Value:F0}, use {race.Fuel.PerLap:F2}";
     }
 
     // ---- what was said ----
@@ -194,17 +194,11 @@ internal sealed class StrategyReport
                 + $"said and done {group.Count(line => line.Said && line.Was)}, only said {group.Count(line => line.Said && !line.Was)}, only done {group.Count(line => !line.Said && line.Was)}");
         foreach (var group in _lengths.GroupBy(line => line.Gone))
             Console.WriteLine($"laps of the race, asked at {group.Key:P0}: right {Share(group.Count(line => line.Off == 0), group.Count())}, off by one {Share(group.Count(line => Math.Abs(line.Off) == 1), group.Count())} of {group.Count()}");
-        foreach (var group in _places.GroupBy(line => line.Gone)) PrintPlaces(group.Key, [.. group]);
-    }
-
-    private static void PrintPlaces(double gone, List<PlaceSaid> said)
-    {
-        var known = said.Where(line => line.Chances.Length > 0).ToList();
-        var inRange = known.Count(line => line.Chances.Take(line.End - 1).Sum() < 0.9f && line.Chances.Take(line.End).Sum() > 0.1f);
-        var mean = known.Select(line => Math.Abs(line.Chances.Select((chance, place) => chance * (place + 1)).Sum() - line.End)).DefaultIfEmpty(float.NaN).Average();
-        var net = said.Where(line => line.Net > 0).Select(line => (double)Math.Abs(line.Net - line.End)).DefaultIfEmpty(double.NaN).Average();
-        Console.WriteLine($"place at the flag, asked at {gone:P0}: place of now {said.Average(line => Math.Abs(line.Place - line.End)):F2} off, net place {net:F2}, mean of the chances {mean:F2}; "
-            + $"in the 80% range {Share(inRange, known.Count)} of {known.Count}");
+        foreach (var group in _places.GroupBy(line => line.Gone))
+        {
+            var net = group.Where(line => line.Net > 0).Select(line => (double)Math.Abs(line.Net - line.End)).DefaultIfEmpty(double.NaN).Average();
+            Console.WriteLine($"place at the flag, asked at {group.Key:P0}: place of now {group.Average(line => Math.Abs(line.Place - line.End)):F2} off, net place {net:F2}");
+        }
     }
 
     private void PrintGaps(RaceState race, Dictionary<(int, int), double> line, int laps)

@@ -14,7 +14,7 @@ internal static class Slots
 
     /// <summary>Replaces every {path}. What goes wrong is added to <paramref name="problems"/>.</summary>
     /// <param name="brief">Lap times without the minute.</param>
-    public static (string Text, List<Filled> Filled) Fill(string sentence, FactIndex facts, Speaker speaker, Lexicon lexicon, List<Problem> problems, bool brief = false)
+    public static (string Text, List<Filled> Filled) Fill(string sentence, FactIndex facts, Speaker speaker, Lexicon lexicon, List<Problem> problems, bool brief)
     {
         var filled = new List<Filled>();
         var text = new StringBuilder();

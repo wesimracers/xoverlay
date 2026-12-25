@@ -6,6 +6,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
+using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -61,34 +62,6 @@ internal static class TableSheet
         return 0;
     }
 
-    /// <summary>All overlays that are on from the start, and all tables, at their places over a road.</summary>
-    public static int Screen(string output, int width, int height, float pixels, string garage)
-    {
-        var context = Tell(Play(DemoScript.Busy with { Player = 45 }, 1622));
-        context.Garage = garage == "on";
-        var (fonts, screen) = (new FontSet([new BuiltInFonts()], BuiltInFonts.Family), new DisplayList());
-        screen.Begin(width, height, Rgba.Black);
-        Preview.Scenery(screen, new Box(0, 0, width, height));
-        var order = 0;
-        foreach (var overlay in AllOverlays.Create())
-        {
-            var settings = new OverlaySettings();
-            Placement.PlaceNew(overlay.Spec.Id, settings, new Box(0, 0, width, height), order++);
-            if ((!overlay.Spec.OnByDefault && !Tables.Contains(overlay.Spec.Id)) || (context.Garage && !overlay.Spec.InGarageByDefault)) continue;
-            var style = new OverlayStyle(overlay.Spec, settings, new LookSettings(), context.Race.Info, fonts, pixels);
-            var (wide, high) = overlay.Measure(context, style);
-            var list = new DisplayList();
-            list.Begin(wide, high, style.Background);
-            overlay.Compose(context, style, list);
-            var place = Placement.Resolve(settings, new Box(0, 0, width, height), wide, high);
-            screen.Include(list, place.X, place.Y);
-        }
-        using var surface = new Surface(width, height);
-        Painter.PaintAll(surface, screen, fonts);
-        Png.Save(output, surface);
-        return 0;
-    }
-
     /// <summary>The same pictures from a recorded race, at some session times. For our own machines only: such a race is full of other people's names.</summary>
     /// <param name="race">Files of one race, joined with "+".</param>
     public static int Replay(string folder, string race, string moments, float scale)
@@ -103,45 +76,6 @@ internal static class TableSheet
             if (!(frame.SessionTime >= waiting.Peek()) || !state.Session.IsRace) continue;
             Draw(new Scene($"race-{waiting.Dequeue():F0}", () => context), Path.Combine(folder, $"race-{frame.SessionTime:F0}.png"), scale);
             if (waiting.Count == 0) break;
-        }
-        return 0;
-    }
-
-    /// <summary>What the tables cost while a full field races: time for one picture, and how much of the window changes per look.</summary>
-    public static int Costs()
-    {
-        const int looks = 240;
-        foreach (var sim in (Sim[])[Sim.IRacing, Sim.LeMansUltimate])
-        {
-            var race = new RaceState(NoKnowledge.Instance);
-            var simulator = new RaceSimulator(DemoScript.Busy with { Player = 45, Sim = sim });
-            var (frame, context, fonts) = (new Frame(), new OverlayContext(race), new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
-            simulator.RunUntil(600, 0.5, frame, now => race.Update(now, simulator.Info));
-            var tables = AllOverlays.Create().Where(overlay => Tables.Contains(overlay.Spec.Id)).Select(overlay => (Overlay: overlay, Style: new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), race.Info, fonts, 19), Now: new DisplayList(), Before: new DisplayList())).ToArray();
-            var (time, boxes, pixels, paints) = (new double[tables.Length], new int[tables.Length], new double[tables.Length], new int[tables.Length]);
-            var changed = new DirtyRegion();
-            for (var look = 0; look < looks; look++)
-            {
-                simulator.RunUntil(simulator.Time + 0.5, 0.1, frame, now => race.Update(now, simulator.Info));
-                for (var i = 0; i < tables.Length; i++)
-                {
-                    var (overlay, style, now, before) = tables[i];
-                    var (width, height) = overlay.Measure(context, style);
-                    var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                    now.Begin(width, height, style.Background);
-                    overlay.Compose(context, style, now);
-                    if (look >= looks / 2) time[i] += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMicroseconds;
-                    changed.Compare(before, now);
-                    (tables[i].Now, tables[i].Before) = (before, now);
-                    if (look < looks / 2 || changed.IsEmpty) continue;
-                    boxes[i] += changed.Count;
-                    pixels[i] += (double)changed.Area / width / height;
-                    paints[i]++;
-                }
-            }
-            Console.WriteLine($"{sim}: every half second for a minute");
-            for (var i = 0; i < tables.Length; i++)
-                Console.WriteLine($"  {tables[i].Overlay.Spec.Id,-10} {time[i] / looks * 2,6:F1} us a picture, painted in {paints[i] * 200 / looks,3}% of the looks, {boxes[i] * 2.0 / looks,5:F1} boxes and {pixels[i] * 200 / looks,5:F1}% of the window per look");
         }
         return 0;
     }
@@ -208,43 +142,17 @@ internal static class TableSheet
     private static void Draw(Scene scene, string path, float scale)
     {
         var context = scene.Make();
-        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         var pictures = new List<(string Title, DisplayList List)>();
         foreach (var overlay in AllOverlays.Create().Where(overlay => scene.Only.Length > 0 ? scene.Only.Contains(overlay.Spec.Id, StringComparison.Ordinal) : Tables.Contains(overlay.Spec.Id)))
         {
             var settings = new OverlaySettings();
             scene.Change?.Invoke(settings);
-            var style = new OverlayStyle(overlay.Spec, settings, scene.Look ?? new LookSettings(), context.Race.Info, fonts, 15 * scale);
-            var (width, height) = overlay.Measure(context, style);
-            var list = new DisplayList();
-            list.Begin(Math.Max(8, width), Math.Max(4, height), style.Background);
-            overlay.Compose(context, style, list);
-            pictures.Add(($"{overlay.Spec.Title}  {width} x {height}", list));
+            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, settings, scene.Look);
+            var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
+            pictures.Add(($"{overlay.Spec.Title}  {list.Width} x {list.Height}", list));
         }
-        const int gap = 18, titleHeight = 18, limit = 1000;
-        var places = new List<(string Title, DisplayList List, int X, int Y)>();
-        int x = gap, y = gap, right = 0, bottom = 0;
-        foreach (var (title, list) in pictures.OrderByDescending(picture => picture.List.Height))
-        {
-            if (y > gap && y + titleHeight + list.Height > Math.Max(limit, pictures.Max(picture => picture.List.Height))) (x, y) = (right + gap, gap);
-            places.Add((title, list, x, y));
-            right = Math.Max(right, x + Math.Max(list.Width, 200));
-            y += titleHeight + list.Height + gap;
-            bottom = Math.Max(bottom, y);
-        }
-        var sheet = new DisplayList();
-        var (top, ground) = scene.Bright ? (Rgba.Rgb(0xF4F8FC), Rgba.Rgb(0xC9CDD2)) : scene.Dark ? (Rgba.Rgb(0x05070A), Rgba.Rgb(0x0C0D0F)) : (Rgba.Rgb(0x6F8FAF), Rgba.Rgb(0x3E4144));
-        sheet.Begin(right + gap, bottom, ground);
-        for (var i = 0; i < 40; i++) sheet.Fill(new Box(0, sheet.Height * i / 40, sheet.Width, (sheet.Height / 40) + 1), top.Mix(ground, i / 39f));
-        var label = fonts.Get("", 500, 13);
-        foreach (var (title, list, left, above) in places)
-        {
-            sheet.Text(new Box(left, above, 700, titleHeight), title, label, scene.Bright ? Rgba.Black : Rgba.White);
-            sheet.Include(list, left, above + titleHeight);
-        }
-        using var surface = new Surface(sheet.Width, sheet.Height);
-        Painter.PaintAll(surface, sheet, fonts);
-        Png.Save(path, surface);
-        Console.WriteLine($"{scene.Name}: {sheet.Width} x {sheet.Height}, {context.Race.Now:F0} s");
+        var tallest = pictures.OrderByDescending(picture => picture.List.Height).ToList();
+        var size = OverlaySheet.Save(path, tallest, Math.Max(1000, tallest[0].List.Height), scene.Bright ? (0xF4F8FC, 0xC9CDD2) : scene.Dark ? (0x05070A, 0x0C0D0F) : OverlaySheet.Noon);
+        Console.WriteLine($"{scene.Name}: {size.Width} x {size.Height}, {context.Race.Now:F0} s");
     }
 }

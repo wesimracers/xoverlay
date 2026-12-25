@@ -406,10 +406,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var (first, last) = Race.Strategy.Window;
-        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap <= last;
-        // Until it closes it stands in the quiet line. On its last lap there is nothing to choose any more.
+        // On its last lap there is nothing to choose any more: "any lap 27–27" beside "box this lap" would be two answers.
+        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last;
+        // Until it closes it stands in the quiet line.
         _windowTold = isOpen && (_windowTold || IsTold(NowKind.StopWindow));
-        if (!isOpen || _windowTold || Frame.PlayerCar.Lap == last) return false;
+        if (!isOpen || _windowTold) return false;
         topic = topic with { Kind = NowKind.StopWindow, Value = last, Before = first, Trust = Trust.Estimated };
         return true;
     }

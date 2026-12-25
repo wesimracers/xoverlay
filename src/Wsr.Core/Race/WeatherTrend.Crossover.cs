@@ -166,7 +166,7 @@ public sealed partial class WeatherTrend
             }
             if (strangers == 0) known = count;
         }
-        var pace = Middle(paces[..count]);
+        var pace = TrackLap.MiddleOf(paces[..count]);
         return new Group(count == 0 || Race.Session.IsRace ? pace : paces[count / 4], count, known, laps);
     }
 
@@ -177,14 +177,7 @@ public sealed partial class WeatherTrend
         var count = 0;
         foreach (ref readonly var runner in _cars.AsSpan())
             if (runner.Known > 0) own[count++] = runner.Own;
-        return count == 0 ? 0 : Middle(own[..count]);
-    }
-
-    private static float Middle(Span<float> values)
-    {
-        if (values.IsEmpty) return float.NaN;
-        values.Sort();
-        return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
+        return count == 0 ? 0 : TrackLap.MiddleOf(own[..count]);
     }
 
     /// <summary>
@@ -269,7 +262,7 @@ public sealed partial class WeatherTrend
         var count = 0;
         for (var car = 0; car < _pace.Length; car++)
             if (_cars[car].HasOwn && !float.IsNaN(_pace[car]) && Race.Tyres.Kind(car) == TyreKind.Dry) paces[count++] = _pace[car];
-        return count < 3 ? float.NaN : Middle(paces[..count]);
+        return count < 3 ? float.NaN : TrackLap.MiddleOf(paces[..count]);
     }
 
     /// <summary>Only dry tyres feel it: wets are about as slow on a dry corner as on a wet one.</summary>
@@ -289,7 +282,7 @@ public sealed partial class WeatherTrend
                 var share = Race.Field.Time(car, part) / Race.Field.DryTime(car, part).Value;
                 if (share > 0) cars[count++] = share;
             }
-            slower[part] = count < enough ? float.NaN : Middle(cars[..count]);
+            slower[part] = count < enough ? float.NaN : TrackLap.MiddleOf(cars[..count]);
         }
         slower.CopyTo(sorted);
         sorted.Sort();      // unknown ones first

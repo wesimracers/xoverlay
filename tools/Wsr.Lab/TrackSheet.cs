@@ -83,7 +83,7 @@ internal static class TrackSheet
         var driving = race.Driving;
         if (driving.LastLap is not { } lap) return;
         Console.WriteLine($"lap {lap.Lap}: {lap.Time:F2} s, full throttle {lap.FullThrottle:P0}, braking {lap.Braking:P0}, coasting {lap.Coasting:P1}, balance {lap.Balance:F2}, "
-            + $"{lap.Slides} slides, too much wheel {lap.FrontOverSlip:F1} s, kerbs {lap.KerbSeconds:F1} s; {(driving.Calibrated ? "calibrated" : "not calibrated")}");
+            + $"{lap.Slides} slides; {(driving.Calibrated ? "calibrated" : "not calibrated")}");
         foreach (var pass in driving.LastPasses)
         {
             Console.WriteLine($"  {pass.Corner,2}  {pass.Time,6:F2} s  lost {pass.Lost,5:F2}  {pass.EntrySpeed * 3.6f,3:F0} > {pass.ApexSpeed * 3.6f,3:F0} > {pass.ExitSpeed * 3.6f,3:F0} km/h"

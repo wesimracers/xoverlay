@@ -222,11 +222,11 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         Span<float> uses = stackalloc float[Frame.MaxCars];
         var count = Newest(car, uses[..5]);
-        if (count >= 2) return Middle(uses[..count]);
+        if (count >= 2) return PaceBook.MedianOf(uses[..count]);
         count = 0;
         for (var other = 0; other < race.Frame.CarCount; other++)
             if (race.Info.Driver(other)?.ClassId == classId && Newest(other, uses.Slice(count, 1)) == 1) count++;
-        return count == 0 ? float.NaN : Middle(uses[..count]);
+        return count == 0 ? float.NaN : PaceBook.MedianOf(uses[..count]);
 
         int Newest(int one, Span<float> into)
         {
@@ -236,12 +236,6 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
                 if (laps[i].CountsForFuel && laps[i].EnergyUsed is > 0 and < 50 and var used) into[found++] = used;
             return found;
         }
-    }
-
-    private static float Middle(Span<float> values)
-    {
-        values.Sort();
-        return values[values.Length / 2];
     }
 
     private StrategyClass UsualFor(int car)
@@ -275,13 +269,13 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>What he will do next. Cheap: everybody may ask in every frame.</summary>
     public RivalPlan PlanOf(int car)
     {
-        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown(car);
+        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown;
         ref readonly var sample = ref race.Frame.Cars[car];
         var tank = _tanks[car];
         var left = LeftOf(car, tank.Laps);
         var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? left : float.NaN;
         var damaged = (sample.Flags & CarFlags.Repair) != 0 || race.Pace[car].Shift > race.Pace[car].Typical * 0.015f;
-        var plan = RivalPlan.Unknown(car) with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
+        var plan = RivalPlan.Unknown with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
         var need = NeedOf(car);
         if (float.IsNaN(left) || float.IsNaN(need) || !tank.Known) return plan;
         // Nobody stops who gets home without.

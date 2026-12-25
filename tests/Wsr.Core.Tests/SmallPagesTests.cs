@@ -25,7 +25,7 @@ public sealed class SmallPagesTests : IDisposable
         var app = new StandInApp
         {
             Status = new AppStatus { Sim = Sim.IRacing, Game = "iRacing", Connected = true, Car = "Acura ARX-06 GTP", CarPath = "acuraarx06gtp", ShiftRpm = 8200, Parts = [new("Buttons", Health.Good, "14 mappings, profile Racing.", "Buttons")] },
-            Interruptions = [new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3)],
+            Interruptions = [new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", InterruptionResult.MovedAway, 3)],
             Secrets = { ["openai"] = "x" },
         };
         app.Settings.General.FirstRunDone = true;
@@ -393,8 +393,19 @@ public sealed class SmallPagesTests : IDisposable
         var (stage, page) = OpenRules();
         To(stage, "Colour").Key(UiKey.Enter).Key(UiKey.Right).Key(UiKey.Down).Key(UiKey.Enter);
         Assert.Equal("#D08CFF", page.Color);     // right of the present one and one line below
-        stage.Key(UiKey.Enter).Key(UiKey.Escape);
+        stage.Key(UiKey.Enter);
+        foreach (ref readonly var command in stage.List.Commands) Assert.True(command.Box.Right <= stage.Width, $"{command.Kind} {command.Box}");
+        stage.Key(UiKey.Escape);
         Assert.Equal(("#D08CFF", "Colour"), (page.Color, Name(stage)));
+    }
+
+    [Fact]
+    public void A_colour_can_be_typed()
+    {
+        var (stage, page) = OpenRules();
+        var code = stage.ScrollTo("#22C55E", 600, 500).Find("#22C55E")!.Value;
+        stage.Click(code.X + 5, code.Y + 10).Key(UiKey.A, ctrl: true).Type("#00ff00").Key(UiKey.Enter);
+        Assert.Equal("#00FF00", page.Color);
     }
 
     [Fact]

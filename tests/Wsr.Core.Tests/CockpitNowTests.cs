@@ -283,14 +283,14 @@ public sealed class CockpitNowTests
         Assert.InRange(lit * stage.Step, 19, 21);
     }
 
-    /// <summary>In two recorded races it said "any lap, 14 to 14" on the lap on which he had to come in.</summary>
+    /// <summary>"Any lap" means that he may choose. With one lap left the tank says box, and two answers on one screen are none.</summary>
     [Fact]
-    public void A_window_of_one_lap_is_no_choice()
+    public void On_the_last_lap_of_the_window_nobody_says_any_lap()
     {
         var stage = Running();
         var lap = stage.Frame.PlayerCar.Lap;
         Window(stage.Race.Strategy, (lap + 1, lap + 1));
-        stage.Run(60 * 3, () => Assert.Equal(NowKind.None, Now(stage).Kind));
+        stage.Run(60 * 4, () => Assert.NotEqual(NowKind.StopWindow, Now(stage).Kind));
     }
 
     /// <summary>He may have good reasons to stay out until his stop. Whoever hears the same for half an hour does not listen any more.</summary>
