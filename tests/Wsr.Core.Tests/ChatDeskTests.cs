@@ -145,6 +145,23 @@ public sealed class ChatDeskTests : WithFolder
         _settings.Chat.Twitch = false;
         _desk.Apply(_settings);
         await _time.Until(() => line.Disposed && _time.Running == 0 && View.Messages.Count == 0 && _panel.ReplyTo.Length == 0);
+        Assert.Same(ChatPanel.Empty, _panel);
+    }
+
+    /// <summary>Nothing can come any more, so the overlay goes: it asks for exactly this panel. Beside another chat only what was written there goes.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Signing_out_takes_the_messages_from_the_screen_and_without_another_chat_all_of_it(bool hasAnother)
+    {
+        _secrets.Write("discord", "token");
+        _settings.Chat.Discord = hasAnother;
+        _web.On("https://id.twitch.tv/oauth2/revoke", 200, "");
+        var line = await Connect();
+        await Seen(line, "1", "Mark", "hello");
+        _desk.Keep("twitch", "");
+        await _desk.DoneAsync();
+        Assert.Equal((!hasAnother, 0, 0), (ReferenceEquals(ChatPanel.Empty, _panel), _panel.Lines.Count, View.Messages.Count));
     }
 
     [Fact]

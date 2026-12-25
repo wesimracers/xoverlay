@@ -42,6 +42,8 @@ public sealed class MemoryPageTests : WithFolder
         window.Send(default);
         Assert.False(window.Shows("One moment."));
         Assert.True(window.Shows("Eva Silva"));
+        worker.Finish();                            // and what was written about it
+        window.Send(default);
         Assert.Equal(2, window.RefreshEvery);
     }
 
@@ -83,7 +85,7 @@ public sealed class MemoryPageTests : WithFolder
 
         void Settle()
         {
-            for (var i = 0; i < 3; i++)
+            for (var i = 0; i < 4; i++)
             {
                 worker.Finish();
                 window.Send(default);

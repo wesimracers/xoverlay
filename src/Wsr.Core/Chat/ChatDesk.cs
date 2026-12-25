@@ -371,7 +371,7 @@ public sealed partial class ChatDesk : IChatDesk, IAsyncDisposable
                 message.Paid.Length > 0 ? $"{message.Paid} {message.Text}" : message.Text, message.Mine, message.ToMe || message.Kind is ChatKind.Paid or ChatKind.Raid,
                 replies && _target is { } target && target.Platform == message.Platform && target.MessageId == message.Id));
         }
-        _world.ShowPanel(_links.Keys.All(platform => platform == ChatPlatform.Heart) ? ChatPanel.Empty : new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note));
+        _world.ShowPanel(_links.Values.Any(link => link.Source is not null) ? new ChatPanel(lines, _draft, _recording is not null, replies ? _target?.InWords ?? "" : "", _note) : ChatPanel.Empty);
         _view = new ChatView
         {
             Messages = [.. _feed.Messages], Everyone = Everyone(), Target = _target, TargetHeld = TargetHeld, Draft = _draft, DraftNumber = _draftNumber, LongestDraft = LongestDraft, Note = _note,

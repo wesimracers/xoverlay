@@ -137,6 +137,7 @@ internal static class PageSheet
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
+        ("overlays-wind", at => Open(at, "Overlays").ScrollTo("Wind", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Wind")),
         ("overlays-games", at => Open(at, "Overlays", app =>
         {
             app.Settings.Meet(Sim.IRacing);

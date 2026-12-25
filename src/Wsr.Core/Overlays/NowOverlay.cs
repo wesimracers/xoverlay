@@ -34,13 +34,14 @@ public sealed class NowOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "now", Title = "Now", Purpose = "The one thing that matters in this minute.", Rate = 10, OnByDefault = true, SeeThrough = true, HoldsWhenBusy = false, Audience = Audience.DriverOnly,
-        Options = [new NumberOption("width", "Width", "", 100, 70, 200, 5, "%")],
+        // In less width a sentence goes on in the second line.
+        Least = (0.7f, 1),
     };
 
-    private static int TopHeight(OverlayStyle style) => style.Hero.CapHeight + (5 * style.Unit);
+    private static int TopHeight(OverlayStyle style) => style.Raised(style.Hero.CapHeight + (5 * style.Unit));
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        ((int)(style.DigitsToPixels(Digits) * style.Number("width") / 100), TopHeight(style) + (2 * style.RowHeight));
+        (style.Widened(style.DigitsToPixels(Digits)), TopHeight(style) + (2 * style.RowHeight));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
@@ -305,7 +306,8 @@ public sealed class NowOverlay : Overlay
         right -= width + (2 * style.Unit);
         var left = TextLeft(style, line);
         left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
-        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, tint ?? theme.Label);
+        var font = Wide(style.Value, small) <= right - left ? style.Value : style.Label;
+        list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), font), small, font, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
@@ -429,8 +431,8 @@ public sealed class NowOverlay : Overlay
         var theme = style.Theme;
         var (key, text) = (Wide(style.Label, "TAP") + (2 * style.Unit), Wide(style.Label, _tap));
         list.Text(line, _tap, style.Label, theme.Text, TextAlign.Right);
-        var plate = new Box(line.Right - text - style.Unit - key, line.Y + ((line.Height - style.HeaderHeight) / 2), key, style.HeaderHeight);
-        list.Stroke(plate, theme.Label, 1, style.Unit * 0.6f);
+        var plate = OverlayStyle.Middle(line, style.LabelHeight) with { X = line.Right - text - style.Unit - key, Width = key };
+        list.Stroke(plate, theme.Label, style.Hair, style.Unit * 0.6f);
         list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
     }
 
