@@ -40,13 +40,12 @@ internal sealed class Parts : IDisposable
     /// <param name="ownFolder">Logins and what the app remembers about this Windows user: always his alone.</param>
     /// <param name="demo">Play an invented race instead of looking for a game.</param>
     /// <param name="replay">Play this recording instead, in real time.</param>
-    /// <param name="noSound">Speak into nothing, for a trial run on a machine without a sound card.</param>
-    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay, bool noSound)
+    /// <param name="sound">Speakers and microphones.</param>
+    public Parts(AppHost app, string folder, string ownFolder, bool demo, string? replay, ISoundSystem sound)
     {
         // What others need: logins, internet, sound, the background thread.
         var ownSecrets = new SecretStore(ownFolder);
         var secrets = DataHome.Logins(ownSecrets);
-        ISoundSystem sound = noSound ? new NoSound() : new CoreAudio();
         var voice = new LocalVoice(() => new WinRtVoices(), () => new SapiVoices());
         app.Offer<ISecretStore>(secrets);
         app.Offer<IWeb>(_web);
