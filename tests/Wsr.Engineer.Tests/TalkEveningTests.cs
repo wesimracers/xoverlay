@@ -239,7 +239,7 @@ public sealed class TalkEveningTests
         private Call NewCall(int urgency)
         {
             var text = $"This is call {Name(++_calls)} for you.";
-            return new Call("gap.ahead", new FactSheet(new(true, true), true), Room: 5, Until: _stage.Now + Between(3, 60), Line: new Line("gap.ahead", urgency, text, [], 3));
+            return new Call("answer.gap-ahead", new FactSheet(new(true, true), true), Room: 5, Until: _stage.Now + Between(3, 60), Line: new Line("answer.gap-ahead", urgency, text, [], 3));
         }
 
         private bool Direct(Heard heard, RaceState race)

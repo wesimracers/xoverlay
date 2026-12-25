@@ -44,7 +44,7 @@ public sealed partial class StrategyDesk
         // Just after a change of tyres the comparison is still the one of the old kind.
         var kind = Race.Tyres.Kind(me);
         if (kind != _kind) (_kind, _kindSince) = (kind, Race.Now);
-        var (gain, trend) = isRacing && Race.Weather.Crossover.Active && Race.Now - _kindSince > OldComparison ? OtherTyres(Race.Weather.Crossover, pace, kind, Race.Weather.Track) : (float.NaN, 0);
+        var (gain, trend) = isRacing && Race.Weather.Crossover.Active && Race.Now - _kindSince > OldComparison ? OtherTyres(Race.Weather.Crossover, pace) : (float.NaN, 0);
         var input = new StrategyInput
         {
             Lap = lap, Share = isRacing ? ShareOf(me, car.LapFraction) : 0, Exit = ShareOf(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
@@ -67,15 +67,12 @@ public sealed partial class StrategyDesk
     /// <summary>
     /// What the other kind of tyre would bring per lap, and how much more with every lap. A single car that has just tried it proves neither: in a
     /// recorded race it was 2 s slower and got quicker with every corner, because its tyres were still cold. And no track dries faster than that.
-    /// But one that dries makes slicks better with every lap, whatever the numbers of a few cars say: in another race the first of them was 3 s slower
-    /// and spun, and four laps later everybody had changed.
     /// </summary>
-    internal static (float Gain, float Trend) OtherTyres(in Crossover other, float pace, TyreKind mine = TyreKind.Unknown, TrackTrend track = TrackTrend.Unknown)
+    internal static (float Gain, float Trend) OtherTyres(in Crossover other, float pace)
     {
-        const float steepest = 0.01f, whileDrying = 0.006f;
-        var trend = other.Trust == Trust.Measured && !float.IsNaN(other.GainTrend) ? Math.Clamp(other.GainTrend, -steepest * pace, steepest * pace) : 0;
-        if (track == TrackTrend.Drying) trend = mine == TyreKind.Wet ? Math.Max(trend, whileDrying * pace) : Math.Min(trend, 0);
-        return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain, trend);
+        const float steepest = 0.01f;
+        return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain,
+            other.Trust == Trust.Measured && !float.IsNaN(other.GainTrend) ? Math.Clamp(other.GainTrend, -steepest * pace, steepest * pace) : 0);
     }
 
     /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>

@@ -46,12 +46,12 @@ internal sealed class OpenAiReply
                 _text.Append(words);
                 return words;
             case "response.output_item.added":
-                if (entry.Inner("item").Text("phase") == "commentary") _asides.Add(Place(entry));
+                if (entry.At("item").Text("phase") == "commentary") _asides.Add(Place(entry));
                 break;
-            case "response.output_item.done" when entry.Inner("item").ValueKind == JsonValueKind.Object:
-                var item = entry.Inner("item").Clone();
+            case "response.output_item.done" when entry.At("item").ValueKind == JsonValueKind.Object:
+                var item = entry.At("item").Clone();
                 _items.Add(item);
-                if (item.Text("type") == "function_call") _calls.Add(new ToolCall(item.Text("call_id"), item.Text("name"), Json.ObjectOrEmpty(item.Text("arguments"))));
+                if (item.Text("type") == "function_call") _calls.Add(new ToolCall(item.Text("call_id"), item.Text("name"), AiJson.ObjectOrEmpty(item.Text("arguments"))));
                 break;
             case "response.refusal.delta":
                 _refused = true;
@@ -62,11 +62,11 @@ internal sealed class OpenAiReply
                 break;
             case "response.incomplete":
                 Count(entry);
-                End = _refused || entry.Inner("response").Inner("incomplete_details").Text("reason") == "content_filter" ? StopReason.Refused : StopReason.CutOff;
+                End = _refused || entry.At("response").At("incomplete_details").Text("reason") == "content_filter" ? StopReason.Refused : StopReason.CutOff;
                 break;
             case "response.failed":
                 Count(entry);
-                throw OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(entry.Inner("response")), 0, plan));
+                throw OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(entry.At("response")), 0, plan));
             case "error":
                 throw OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(entry), 0, plan));
         }
@@ -84,7 +84,7 @@ internal sealed class OpenAiReply
     private JsonElement Items()
     {
         var bytes = new ArrayBufferWriter<byte>(4096);
-        using (var json = new Utf8JsonWriter(bytes, Json.Plain))
+        using (var json = new Utf8JsonWriter(bytes, AiJson.Plain))
         {
             json.WriteStartArray();
             foreach (var item in _items) item.WriteTo(json);
@@ -98,9 +98,9 @@ internal sealed class OpenAiReply
     /// <summary>Cached and newly cached input is already inside OpenAI's number for the input, and thinking inside the output.</summary>
     private void Count(JsonElement entry)
     {
-        var usage = entry.Inner("response").Inner("usage");
+        var usage = entry.At("response").At("usage");
         if (usage.ValueKind != JsonValueKind.Object) return;
-        var details = usage.Inner("input_tokens_details");
+        var details = usage.At("input_tokens_details");
         long cached = details.Number("cached_tokens"), written = details.Number("cache_write_tokens");
         Used = new AiUsage("", "", Math.Max(0, usage.Number("input_tokens") - cached - written), cached, written, usage.Number("output_tokens"));
     }

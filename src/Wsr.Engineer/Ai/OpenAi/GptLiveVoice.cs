@@ -19,8 +19,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     private readonly OpenAiCalls _calls = new(web, keys, plan: false, clock ?? TimeProvider.System);
 
     public string Provider => OpenAiModels.Key;
-    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true, IdleLimit: null);
-    public IReadOnlyList<VoiceInfo> Voices => OpenAiModels.Voices;
+    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true);
     public IReadOnlyList<string> Models => OpenAiModels.Live;
 
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop)
@@ -42,7 +41,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     internal static ReadOnlyMemory<byte> Start(LiveVoiceRequest request, bool reading, IEnumerable<(bool Driver, string Text)> turns)
     {
         var bytes = new ArrayBufferWriter<byte>(8192);
-        using var json = new Utf8JsonWriter(bytes, Json.Plain);
+        using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
         json.WriteStartObject();
         json.WriteString("type", "session.start");
         json.WriteStartObject("session");

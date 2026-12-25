@@ -20,7 +20,6 @@ public sealed partial class TrackModel
     private readonly Road _dryRoad = new("lap-dry"), _wetRoad = new("lap-wet");
     /// <summary>The first clean laps of this session in any weather: the road is always the same.</summary>
     private readonly List<TrackLap> _laps = [];
-    private readonly List<KeptName> _names = [];
     /// <summary>The last times the player crossed the line: the first sample behind it.</summary>
     private readonly (long Sample, double At)[] _lines = new (long, double)[4];
     /// <summary>The corners in use, and what all laps of this session together say.</summary>
@@ -72,7 +71,6 @@ public sealed partial class TrackModel
         var before = Trace.Count > 0 ? Trace.Last.Place : 0;
         var driving = Race.Driving;
         var marks = (me.OnPitRoad ? TraceMarks.Pits : 0) | (me.Spot == TrackSpot.OffTrack ? TraceMarks.OffTrack : 0) | (driving.OnKerb ? TraceMarks.Kerb : 0)
-            | (player.AbsActive ? TraceMarks.Abs : 0) | (player.TractionControlActive ? TraceMarks.TractionControl : 0)
             | (driving.InTraffic ? TraceMarks.Traffic : 0) | (driving.InTow ? TraceMarks.Tow : 0);
         var isNew = Trace.Add(new TraceSample
         {
@@ -232,43 +230,13 @@ public sealed partial class TrackModel
         var agreed = known.Length > 0 && (count <= 0 || _turns.Max(turn => turn.Number) == count);
         for (var i = 0; i < corners.Length; i++)
         {
-            var corner = corners[i];
-            var own = _names.Find(name => Belongs(name, corner))?.Name;
-            corners[i] = corner with
-            {
-                Official = agreed ? known[i]?.Number ?? 0 : 0, Name = own ?? (known.Length > 0 ? known[i]?.Name : null) ?? "", HasOwnName = own is not null,
-            };
+            corners[i] = corners[i] with { Official = agreed ? known[i]?.Number ?? 0 : 0, Name = (known.Length > 0 ? known[i]?.Name : null) ?? "" };
         }
         return corners;
     }
 
     /// <summary>Where the section of every corner begins.</summary>
     internal float[] Cuts() => TrackCorners.Cut(_bends, [.. Corners], TrackLap.StepsFor(Length));
-
-    // ---- names ----
-
-    /// <summary>Gives a corner the driver's own name for it; an empty one takes it back.</summary>
-    /// <param name="cornerNumber">See <see cref="Corner.Number"/>.</param>
-    public void Rename(int cornerNumber, string name)
-    {
-        if ((uint)(cornerNumber - 1) >= (uint)Corners.Count) return;
-        var corner = Corners[cornerNumber - 1];
-        _names.RemoveAll(kept => Belongs(kept, corner));
-        if (CleanName(name) is { Length: > 0 } clean) _names.Add(new KeptName(corner.Apex, clean));
-        NameAndTime();
-        Store();
-    }
-
-    /// <summary>It goes into files, onto the screen and to the engineer: one short line of plain text.</summary>
-    private static string CleanName(string name)
-    {
-        const int longest = 40;
-        var plain = new string([.. name.Select(letter => char.IsControl(letter) || char.IsSurrogate(letter) ? ' ' : letter)]);
-        var clean = string.Join(' ', plain.Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        return clean.Length > longest ? clean[..longest].TrimEnd() : clean;
-    }
-
-    private static bool Belongs(KeptName kept, Corner corner) => TrackCorners.Ahead(corner.Entry, kept.Place) <= TrackCorners.Ahead(corner.Entry, corner.Exit);
 
     // ---- from session to session ----
 
@@ -279,7 +247,6 @@ public sealed partial class TrackModel
         _effort.Reset();
         _dryRoad.Clear();
         _wetRoad.Clear();
-        _names.Clear();
         _laps.Clear();
         Trace.Reset();
         (_bends, _found, _turns, _fromLastTime, Corners) = ([], [], [], [], []);
@@ -297,7 +264,7 @@ public sealed partial class TrackModel
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         _turns = TrackTurns.Of(Info.Sim, Info.Track);
         // Two metres more or less: another track under the same name.
-        if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Names: not null, Shape: not null, PitLines: not null } known
+        if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Shape: not null, PitLines: not null } known
             && MathF.Abs(known.Length - Length) < 2) Recall(known);
         var steps = TrackLap.StepsFor(Length);
         foreach (var road in (ReadOnlySpan<Road>)[_dryRoad, _wetRoad])
@@ -319,7 +286,6 @@ public sealed partial class TrackModel
             Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
             Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees), ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
         })];
-        _names.AddRange(known.Names);
         _restsOn = known.Laps;
         Ready = _recalled = _bends.Count > 0;
         if (known.Shape.Count == 2 * TrackOutline.Points)
@@ -345,7 +311,7 @@ public sealed partial class TrackModel
         var (bends, corners) = restsOn == 0 ? ([], []) : _laps.Count <= _restsOn ? (_bends, Corners)
             : (_found, TrackCorners.Drive(_found, (RoadNow.Normal ?? _dryRoad.Normal ?? _wetRoad.Normal)!));
         float[] shape = [.. Outline.Select(point => MathF.Round(point.X, 1)), .. Outline.Select(point => MathF.Round(point.Y, 1))];
-        var known = new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], [.. _names], shape, _lane.Lines) { GameBuild = Info.GameBuild };
+        var known = new TrackDocument(Length, restsOn, [.. corners.Select((corner, i) => Kept(corner, bends[i]))], shape, _lane.Lines) { GameBuild = Info.GameBuild };
         Race.Knowledge.Save(KeyOf("track"), known, TrackJson.Default.TrackDocument);
     }
 

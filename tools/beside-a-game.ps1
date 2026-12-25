@@ -14,23 +14,28 @@ function Shot($name) {
 }
 
 $failed = @()
+# Windows counts processor time in large pieces: over a shorter time the number would be luck.
+$seconds = 30
 foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate'), @('rf2', 'rFactor2'))) {
     $name, $program = $kind
     $data = "$Out/$name"
     New-Item -ItemType Directory -Force $data | Out-Null
     $on = @{}
     foreach ($id in 'relative', 'standings', 'rpm', 'fuel', 'tyres', 'weather', 'sectors', 'info', 'delta', 'inputs', 'now', 'strategy', 'map', 'alerts', 'engineer') { $on[$id] = @{ on = $true } }
-    @{ general = @{ firstRunDone = $true; startHidden = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+    # With the diary of what it costs, one line every ten seconds.
+    @{ general = @{ firstRunDone = $true; startHidden = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
     Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$program.exe" -Force
     $running = Start-Process "$Game/$program.exe" -ArgumentList $name, 'at=1200', 'minutes=5', "log=$data/game.txt" -PassThru
     Start-Sleep 5
     $p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background' -PassThru
     Start-Sleep 12
     Shot "$name-early"
-    $p.Refresh(); $before = $p.TotalProcessorTime; Start-Sleep 15; $p.Refresh()
+    $p.Refresh(); $before = $p.TotalProcessorTime; Start-Sleep $seconds; $p.Refresh()
     if ($p.HasExited) { $failed += "${name}: the app has ended with $($p.ExitCode)"; $running.Kill(); continue }
-    $cost = '{0}: processor {1:F2} % of the whole PC, private memory {2:F1} MB, {3} threads, {4} handles' -f $name, (($p.TotalProcessorTime - $before).TotalSeconds / 15 / [Environment]::ProcessorCount * 100), ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount
+    $percent = ($p.TotalProcessorTime - $before).TotalSeconds / $seconds / [Environment]::ProcessorCount * 100
+    $cost = '{0}: processor {1:F2} % of the whole PC, private memory {2:F1} MB, {3} threads, {4} handles' -f $name, $percent, ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount
     $cost | Tee-Object -Append "$Out/cost.txt"
+    if ($percent -gt 1 -or $p.PrivateMemorySize64 -gt 200MB) { $failed += "$cost. That is more than the driver was promised" }
     Shot $name
     $running.Kill()
     Start-Sleep 5

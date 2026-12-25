@@ -17,6 +17,7 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
     /// <summary>Milliseconds. Bluetooth headsets need more than one second to start.</summary>
     internal int SlowestAnswer { get; init; } = 1500;
 
+    /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
     public IReadOnlyList<AudioDevice> Devices => _devices.Get();
 
     public string Problem => _news();
@@ -34,19 +35,19 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         {
             return (system.OpenMicrophone(asked, sampleRate), "");
         }
-        catch (SoundException fault) when (asked.Length > 0 && fault.Code != SoundException.Denied)
+        catch (ExternalException fault) when (asked.Length > 0 && fault.ErrorCode != SoundFault.Denied)
         {
             return (system.OpenMicrophone("", sampleRate), "The chosen microphone does not work or is not connected, so the Windows default is used.");
         }
     }
 
-    private static string Explain(SoundException fault) => fault.Code switch
+    private static string Explain(ExternalException fault) => fault.ErrorCode switch
     {
-        SoundException.NotFound => "No microphone found. Plug one in, or switch it on in the Windows sound settings.",
-        SoundException.Denied => "Windows does not let programs use the microphone. Change it in Windows Settings > Privacy & security > Microphone > Let desktop apps access your microphone.",
-        SoundException.InUse => "Another program keeps the microphone for itself. Close that program or choose another microphone.",
-        SoundException.NoService => "The sound service of Windows is not running. Restart the PC.",
-        _ => $"The microphone does not work. Plug it in again or choose another one. (Windows says {fault.Code:X8})",
+        SoundFault.NotFound => "No microphone found. Plug one in, or switch it on in the Windows sound settings.",
+        SoundFault.Denied => "Windows does not let programs use the microphone. Change it in Windows Settings > Privacy & security > Microphone > Let desktop apps access your microphone.",
+        SoundFault.InUse => "Another program keeps the microphone for itself. Close that program or choose another microphone.",
+        SoundFault.NoService => "The sound service of Windows is not running. Restart the PC.",
+        _ => $"The microphone does not work. Plug it in again or choose another one. (Windows says {fault.ErrorCode:X8})",
     };
 
     private sealed class Recording : IDisposable
@@ -113,13 +114,13 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
                         Thread.Sleep(10);
                     }
                 }
-                catch (SoundException fault)
+                catch (ExternalException fault)
                 {
                     // What a slow driver tells after the end is of no use to anybody.
                     if (IsOver) break;
                     _problem = Explain(fault);
-                    if (logged != fault.Code) Log.Warn($"microphone: {fault.Message}");
-                    logged = fault.Code;
+                    if (logged != fault.ErrorCode) Log.Warn($"microphone: {fault.Message}");
+                    logged = fault.ErrorCode;
                     Thread.Sleep(300);
                 }
                 catch (Exception error)

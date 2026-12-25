@@ -83,23 +83,19 @@ public sealed class PhrasesTests
     [Fact]
     public void Characters_use_other_words_for_the_same_facts()
     {
-        var sheet = SampleFacts.For("gap.behind", 0, Metric)[0];
-        var lines = Enum.GetValues<Character>().Select(character => new Phrases(Language.English, character, new SpeakingTime(Language.English)).Say("gap.behind", sheet, room: 0)!).ToList();
+        var sheet = SampleFacts.For("fuel.short", 0, Metric)[0];
+        var lines = Enum.GetValues<Character>().Select(character => new Phrases(Language.English, character, new SpeakingTime(Language.English)).Say("fuel.short", sheet, room: 0)!).ToList();
         Assert.Equal(3, lines.Select(line => line.Text).Distinct().Count());
-        Assert.All(lines, line => Assert.Equal(["behind.gap_s"], line.Facts.Select(fact => fact.Path)));
+        Assert.All(lines, line => Assert.Equal(["fuel.short_laps"], line.Facts.Select(fact => fact.Path)));
     }
 
     [Theory]
-    [InlineData("gap.ahead")]
-    [InlineData("gap.behind")]
-    [InlineData("traffic.faster")]
-    [InlineData("traffic.slower")]
-    [InlineData("flag.blue")]
-    [InlineData("lap.time")]
+    [InlineData("place.gained")]
+    [InlineData("place.lost")]
+    [InlineData("lap.best")]
     [InlineData("fuel.short")]
     [InlineData("limits.count")]
     [InlineData("praise.clean")]
-    [InlineData("all-good")]
     public void What_comes_often_does_not_always_sound_the_same(string call)
     {
         var sheet = SampleFacts.For(call, 0, Metric)[0];
@@ -116,7 +112,7 @@ public sealed class PhrasesTests
     {
         var phrases = new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English));
         var empty = new FactSheet(Metric, true);
-        Assert.Null(phrases.Say("gap.ahead", empty));
+        Assert.Null(phrases.Say("fuel.short", empty));
         Assert.Equal("I don't have fuel numbers yet.", phrases.Say("answer.fuel", empty)!.Text);
     }
 
