@@ -276,6 +276,9 @@ public sealed class UpdateDoctorTests
     [InlineData(@"Could not copy 'C:\Users\O'Neil\a.txt' to 'D:\Kim\b.txt'.", @"Could not copy '~\b.txt'.")]
     [InlineData("copy C:\\users\\O'Neil\\a to D:\\Kim\\b\nnext line", "copy ~\nnext line")]
     [InlineData("The operation has timed out: 10 s.", "The operation has timed out: 10 s.")]
+    // Files that are not ours can have the name of a person or of a bought setup.
+    [InlineData(@"Could not find file 'C:\Users\Max\Downloads\Ann Smith's guide.pdf'.", @"Could not find file '~\*.pdf'.")]
+    [InlineData(@"The process cannot access the file 'D:\iRacing\setups\car\SHOP Ann Q1.sto' because it is being used by another process.", @"The process cannot access the file '~\*.sto' because it is being used by another process.")]
     public void Names_of_people_in_folders_never_reach_the_log(string text, string expected) => Assert.Equal(expected, Log.Clean(text));
 
     /// <summary>Lists have names as their keys: files he has downloaded, controllers, cars. The message about a damaged one would repeat them.</summary>
