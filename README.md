@@ -20,6 +20,8 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **Nothing interrupts you.** Windows of other programs go away while you race and come back afterwards.
 
+**It changes itself.** Say what is wrong or what you would like. A setting changes at once; for anything else an AI, with your key, changes the program on your PC, builds it and starts it again. One click takes it back.
+
 **Your pulse.** Straight from a heart rate strap or watch, over the Bluetooth of your PC. No other app, no account, no phone.
 
 **For viewers and the family.** Overlays for OBS, a garage cover, a pit wall on your phone, race chat, and a sign for your door that says when you are free.

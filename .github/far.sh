@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo --filter "FullyQualifiedName~OverlayHost|FullyQualifiedName~ViewsHost" --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|Failed|Passed:|Failed:| s\]|error" -A5 | tail -60; test ${PIPESTATUS[0]} -eq 0
+dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=normal" 2>&1 | grep -E "Error Message|  Failed|Passed:|Failed:|error" -A5 | grep -v "^--$" | tail -100; test ${PIPESTATUS[0]} -eq 0

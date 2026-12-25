@@ -251,6 +251,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public void SayHello() => _shift?.SayHello();
 
+    /// <summary>Reads something out that another part of the app has for the driver, in his language. Not while he drives.</summary>
+    public void Read(string text) => _shift?.Read(text);
+
     // ---- questions about a session that is over, window thread ----
 
     public string Missing => _shift is not { MayTalk: true } || _parts is not { } parts ? "Switch your engineer on, and you can ask him about any lap, stop or rival."

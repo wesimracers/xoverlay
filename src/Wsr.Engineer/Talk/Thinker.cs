@@ -46,8 +46,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
 
     public bool CanThink => setup.Parts.Quick.Part is not null || setup.Parts.Deep.Part is not null;
 
-    private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn);
-    private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false);
+    private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn, setup.Knows.HasHands);
+    private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false, setup.Knows.HasHands);
     private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. DeepTools, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
     private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 

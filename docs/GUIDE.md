@@ -238,6 +238,19 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 Several Windows accounts can share their settings and laps: at the first start, or later under *General*, *Other Windows users of this PC*. You choose with whom. What the app has learned about tracks is shared too. A button can start a program, so share only with people you trust. Your keys (AI services, YouTube, Discord) are shared only if you say so, with a code the others type in once. Sign-ins at Twitch, YouTube or ChatGPT stay your own: they renew themselves, and one that is used in two places ends. So each of you signs in once.
 
+## Change the app by talking to it
+
+Needs a key for an AI (page *Engineer*).
+
+**Settings, at once.** Hold the talk button and say it: "Show five cars ahead in Relative." "Hide the wind." "Talk a bit less." "Speak Portuguese from now on." "Undo that." He sets it and says what it is now. What costs money, sends something away or deletes he leaves to you, and names the page.
+
+**What no setting can do.** Say what is wrong or what you would like, to him or on the page *Workshop*: "The gap in Relative should have two decimals." An AI changes the program itself on your PC, builds it, lets it check itself, and starts it when you are out of the car. The page shows what is going on and what it has cost: usually half a dollar to a few dollars, and it asks you after five. If the change needs something the program could not do before, for example the internet, it waits for your click.
+
+- *Undo* takes a change back. If the new program does not start, the old one comes back by itself.
+- The first time Microsoft's free build tools are fetched, about 300 MB.
+- An update brings the app as everybody has it. *Make it again* repeats what you still want.
+- *With another AI on this PC* gives you the order as a text for Claude Code or Codex, if you would rather use your subscription.
+
 ## When something is wrong
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
