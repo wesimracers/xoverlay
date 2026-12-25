@@ -46,6 +46,8 @@ internal sealed class RecordingService : IAppService
         }
     }
 
+    public bool NeedsEveryFrame => _on || _memory.Recorder.Status.File.Length > 0;
+
     public void Apply(AppSettings settings)
     {
         _on = settings.Recording.On;

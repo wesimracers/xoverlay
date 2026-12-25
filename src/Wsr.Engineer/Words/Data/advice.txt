@@ -75,17 +75,17 @@ es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin ri
 
 [goal.save] 3
 ? goal.why=skips_stop
-en    calm  Save fuel. It spares us a stop. | Save fuel now, on every lap. It spares us a stop.
-en    warm  Save fuel, it spares us a stop. | Save fuel now, every lap helps. It spares us a stop.
+en    calm  Save fuel. It spares us a stop. | Save fuel now. Nobody threatens you, and it spares us a stop.
+en    warm  Save fuel, it spares us a stop. | Save fuel now, nobody threatens you. It spares us a stop.
 en    tough Save fuel. We skip a stop with it. | Save fuel, every lap. We skip a stop with it.
-pt-BR calm  Economiza combustível. Isso evita uma parada. | Economiza combustível agora, toda volta. Isso evita uma parada.
-pt-BR warm  Economiza combustível, isso evita uma parada. | Economiza combustível agora, toda volta ajuda. Isso evita uma parada.
+pt-BR calm  Economiza combustível. Isso evita uma parada. | Economiza combustível agora. Ninguém te ameaça, e isso evita uma parada.
+pt-BR warm  Economiza combustível, isso evita uma parada. | Economiza combustível agora, ninguém te ameaça. Isso evita uma parada.
 pt-BR tough Economiza combustível. A gente pula uma parada. | Economiza combustível, toda volta. Com isso a gente pula uma parada.
-pt-PT calm  Poupa combustível. Isso evita uma paragem. | Poupa combustível agora, todas as voltas. Isso evita uma paragem.
-pt-PT warm  Poupa combustível, isso evita uma paragem. | Poupa combustível agora, cada volta ajuda. Isso evita uma paragem.
+pt-PT calm  Poupa combustível. Isso evita uma paragem. | Poupa combustível agora. Ninguém te ameaça, e isso evita uma paragem.
+pt-PT warm  Poupa combustível, isso evita uma paragem. | Poupa combustível agora, ninguém te ameaça. Isso evita uma paragem.
 pt-PT tough Poupa combustível. Saltamos uma paragem. | Poupa combustível, todas as voltas. Com isso saltamos uma paragem.
-es    calm  Ahorra combustible. Nos evita una parada. | Ahorra combustible ahora, en cada vuelta. Nos evita una parada.
-es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora, cada vuelta ayuda. Nos evita una parada.
+es    calm  Ahorra combustible. Nos evita una parada. | Ahorra combustible ahora. Nadie te amenaza, y nos evita una parada.
+es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora, nadie te amenaza. Nos evita una parada.
 es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, en cada vuelta. Con eso nos saltamos una parada.
 ? goal.why=reaches_flag goal.save_total_l
 en    calm  Save {goal.save_total_l} to the flag. | Save {goal.save_total_l} to the flag. Then we need no other stop.
@@ -167,21 +167,7 @@ es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu p
 es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
 es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
-[race.he-stops] 3
-? fight.he_stops=yes fight.he_is=behind
-en    calm  He still has to stop. Let him go. | He still has to stop and you don't. Let him go, there is no need to fight.
-en    warm  He still has to stop. Let him go. | He still has to stop and you don't. Let him go, the place comes back to you.
-en    tough He still has to stop. Don't fight him. | He still has to stop and you don't. Let him go, no fighting.
-pt-BR calm  Ele ainda precisa parar. Deixa ir. | Ele ainda precisa parar e você não. Deixa ele ir, não precisa brigar.
-pt-BR warm  Ele ainda precisa parar. Deixa ir. | Ele ainda precisa parar e você não. Deixa ele ir, a posição volta pra você.
-pt-BR tough Ele ainda precisa parar. Não briga. | Ele ainda precisa parar e você não. Deixa ele ir, sem brigar.
-pt-PT calm  Ele ainda tem de parar. Deixa-o ir. | Ele ainda tem de parar e tu não. Deixa-o ir, não é preciso lutar.
-pt-PT warm  Ele ainda tem de parar. Deixa-o ir. | Ele ainda tem de parar e tu não. Deixa-o ir, a posição volta para ti.
-pt-PT tough Ele ainda tem de parar. Não lutes. | Ele ainda tem de parar e tu não. Deixa-o ir, sem lutar.
-es    calm  Él todavía tiene que parar. Deja que pase. | Él todavía tiene que parar y tú no. Deja que pase, no hace falta pelear.
-es    warm  Él todavía tiene que parar. Deja que pase. | Él todavía tiene que parar y tú no. Deja que pase, el puesto volverá solo.
-es    tough Él todavía tiene que parar. No pelees. | Él todavía tiene que parar y tú no. Deja que pase, sin pelear.
-? fight.he_stops=yes
+[race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
 en    warm  He still has to stop. Just follow him. | He still has to stop and you don't. Follow him, the place comes to you.
 en    tough He still has to stop. Don't waste time. | He still has to stop and you don't. Follow him, no fighting.

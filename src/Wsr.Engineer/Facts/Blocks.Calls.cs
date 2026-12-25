@@ -296,7 +296,6 @@ internal sealed partial class Blocks
         Sheet.Block("fight");
         if (!IsOn || _order.PlaceOf(subject.Car) is not (> 0 and var his) || _order.PlaceOf(race.Me) is not (> 0 and var mine)) return;
         Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).MustStopIn >= 0);
-        Sheet.Word("he_is", Frame.Cars[subject.Car].RaceDistance < Mine.RaceDistance ? "behind" : "ahead");
         if (call == "race.yours")
         {
             Sheet.Add("place", Math.Min(his, mine), FactKind.Place);

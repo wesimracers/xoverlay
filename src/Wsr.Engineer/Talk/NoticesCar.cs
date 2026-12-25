@@ -17,8 +17,6 @@ internal sealed class FlagNotice() : Notice("flags")
     private double _overAt;
 
     public override bool Counts => false;
-    /// <summary>Many leave the car within seconds of the line. The time to the winner they hear in the talk about the race.</summary>
-    public override bool InGarage => Waits is { Call: "flag.finish" };
     public override bool GameSaysIt(Remark remark) => remark.Call is not ("flag.last-lap" or "flag.finish" or "race.bill");
     public override bool AnyWords => false;
 
@@ -83,8 +81,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
     {
         if (!IsRacing(race)) return;
         var status = race.Status[race.Me];
-        // Who stands in the pits already is not called in: he hears of it when he drives off without the repair.
-        var repair = status == CarStatus.MustRepair && !race.Pits[race.Me].InLane;
+        var repair = status == CarStatus.MustRepair;
         if (repair && !_repair) (_givenOn, _reminders) = (LapOf(race), 0);
         if (repair && !_repair) Want(race, "flag.repair", NewsFor);
         _repair = repair;
