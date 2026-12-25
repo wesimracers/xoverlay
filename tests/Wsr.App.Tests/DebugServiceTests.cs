@@ -196,6 +196,7 @@ public sealed class DebugServiceTests : WithFolder
         using var loop = new RaceLoop([new LivingGame()], memory.Recorder.Listen(memory.Knowledge), worker, overlays);
         var book = new DebugBook(Root, worker) { Recording = () => Path.Combine(memory.Recordings, memory.Recorder.Status.File), Link = DebugService.Link };
         using var debug = new DebugService(book, loop, overlays);
+        using var recording = new RecordingService(memory, loop, overlays);
         using var engineer = new EngineerService(new EngineerSurroundings
         {
             Race = loop, Screen = overlays.Context, Pits = new Games.IRacingPitCommands(loop), Worker = worker, Folder = _folder, Change = _ => { }, Send = _ => { }, Book = book,
@@ -235,6 +236,7 @@ public sealed class DebugServiceTests : WithFolder
         for (var i = 0; i < 3; i++) web.On("https://api.grok.com/v1/responses", 400, $$"""{"code":"invalid-argument","error":"Incorrect API key provided: {{secret}}-xai. Bearer {{secret}}-xai"}""");
 
         debug.Apply(settings);
+        recording.Apply(settings);
         chat.Apply(settings);
         loop.Post(() => overlays.Apply(settings));
         loop.Start();
@@ -254,7 +256,7 @@ public sealed class DebugServiceTests : WithFolder
             Wait(() => Times("talk.txt", "  HE ") > before, $"an answer to question {question + 1}");
         }
         Wait(() => web.Calls.Any(call => call.Address.EndsWith("chat/messages", StringComparison.Ordinal)), "his answer is in the chat");
-        Wait(() => Times("overlays.txt", "[relative]") > looks + 1, "the overlays were looked at with the chat among them");
+        Wait(() => Times("overlays.txt", "[relative]") > looks + 1 && Directory.GetFiles(Place, "*.wsr") is [var file] && new FileInfo(file).Length > 1000, "the overlays were looked at with the chat among them, and the race is recorded");
         settings.Limits.Debug = false;
         debug.Apply(settings);
         // One job behind the one that closes the files.
