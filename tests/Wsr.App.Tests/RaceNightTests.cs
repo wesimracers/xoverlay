@@ -157,6 +157,17 @@ public sealed class RaceNightTests
         Assert.Equal(ThreadPriority.AboveNormal, await loop.AskAsync(_ => Thread.CurrentThread.Priority, CancellationToken.None));
     }
 
+    /// <summary>Whoever quits within two seconds after the start quits in the middle of the check before the race.</summary>
+    [Fact]
+    public async Task A_question_that_comes_while_the_app_ends_is_no_error()
+    {
+        var loop = new RaceLoop([], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
+        loop.Start();
+        loop.Dispose();
+        using var patience = new CancellationTokenSource(50);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop.AskAsync(_ => 1, patience.Token));
+    }
+
     private static async Task WhileTheGameTakesEveryCore(Func<Task> test)
     {
         using var over = new CancellationTokenSource();

@@ -33,6 +33,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private const uint WaitForNews = 20, WaitWithGame = 16, WaitInMenu = 100, WaitWhenUnwatched = 200, WaitForAnswer = 20;
     private const double SearchEvery = 2;
     private readonly Thread _thread;
+    /// <summary>Never closed: a check or the background thread may still have something to say while the app ends.</summary>
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly IReadOnlyList<IGameReader> _readers;
@@ -326,7 +327,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _wake.Set();
         if (_thread.IsAlive) _thread.Join(3000);
         foreach (var reader in _readers) reader.Dispose();
-        _wake.Dispose();
     }
 
     /// <summary>The background thread, which says when it is done: whoever waits for an answer need not ask all the time.</summary>
@@ -335,14 +335,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         public void Run(Action job) => worker.Run(() =>
         {
             job();
-            try
-            {
-                wake.Set();
-            }
-            catch (ObjectDisposedException)
-            {
-                // The loop has ended.
-            }
+            wake.Set();
         });
     }
 }
