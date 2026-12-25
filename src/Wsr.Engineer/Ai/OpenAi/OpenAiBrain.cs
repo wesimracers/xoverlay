@@ -109,7 +109,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             await using var entries = EventStream.ReadAsync(answer.Body, stop).GetAsyncEnumerator(stop);
             while (reply.End is null && await NextAsync(entries))
             {
-                if (reply.Read(entries.Current.Data, plan) is { Length: > 0 } words) yield return new BrainText(words);
+                if (reply.Read(entries.Current, plan) is { Length: > 0 } words) yield return new BrainText(words);
                 // A plan refuses a limit for the length, so we stop listening ourselves.
                 if (plan && reply.Length > request.MaxOutputTokens * 6) reply.Cut();
             }
@@ -125,7 +125,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         }
     }
 
-    private async ValueTask<bool> NextAsync(IAsyncEnumerator<StreamedEvent> entries)
+    private async ValueTask<bool> NextAsync(IAsyncEnumerator<string> entries)
     {
         try
         {
