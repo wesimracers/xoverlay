@@ -158,6 +158,8 @@ public sealed class TalkFormsTests
     [InlineData("Does the car behind have more fuel than me?", null)]
     [InlineData("The back of the car slides, is it me?", null)]
     [InlineData("Tell me a joke.", null)]
+    [InlineData("How much have I lost this lap?", null)]
+    [InlineData("Is there anything on the radar this lap?", null)]
     public void Without_a_brain_he_answers_only_what_is_named(string question, string? topic) => Assert.Equal(topic, Hearing.Nearest(question, Language.English));
 
     [Theory]

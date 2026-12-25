@@ -207,6 +207,9 @@ pt-BR | Ele entrou nessa volta?
 pt-BR | Quem entrou agora?
 pt-BR | Quem parou nessa volta?
 pt-BR | Ele para nessa volta?
+pt-BR | Quem entra nessa volta?
+pt-BR | O da frente para nessa volta?
+pt-BR | Quanto combustível precisa para nessa volta?
 pt-BR | Ele para agora?
 pt-BR | O de trás parou agora?
 pt-BR | Quem é o segundo?
@@ -255,6 +258,8 @@ es-ES | ¿El líder para esta vuelta?
 es-ES | ¿El de detrás para en esta vuelta?
 es-ES | ¿El de delante entra ahora?
 es-ES | ¿El líder entra en esta vuelta?
+es-ES | ¿Cuánta gasolina hace falta para esta vuelta?
+es-ES | ¿Qué marcha para esta vuelta?
 es-ES | ¿Cuál es la cuenta?
 es-ES | ¿Cuántos litros pongo?
 es-ES | ¿Cuántos quedan en pista?
