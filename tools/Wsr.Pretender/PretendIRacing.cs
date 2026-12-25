@@ -12,7 +12,7 @@ namespace Wsr.Pretender;
 internal sealed unsafe partial class PretendIRacing : IPretendGame
 {
     private const int TextStart = 112, TextRoom = 524_288, RowEntries = 48, RowEntry = 16;
-    private readonly FakeIRacing _game = new();
+    private readonly FakeIRacing _game;
     private readonly MemoryMappedFile _file;
     private readonly MemoryMappedViewAccessor _view;
     private readonly EventWaitHandle _news = new(false, EventResetMode.ManualReset, IRacingReader.EventName);
@@ -25,7 +25,8 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log)
     {
         _log = log;
-        _game.LapMetres = race.Info.Track.LengthMetres;
+        const int paceCars = 8;
+        _game = new FakeIRacing(Math.Max(64, race.CarCount) + paceCars) { LapMetres = race.Info.Track.LengthMetres };
         _file = MemoryMappedFile.CreateNew(IRacingReader.MemoryName, _game.Block.Length);
         _view = _file.CreateViewAccessor();
         _view.SafeMemoryMappedViewHandle.AcquirePointer(ref _shown);
