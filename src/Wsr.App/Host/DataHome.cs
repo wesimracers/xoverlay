@@ -151,7 +151,8 @@ internal sealed class DataHome : IDataHome
 
     /// <summary>
     /// Ids of the people who may use the folder. Null when this user is not one of them, when it does not exist, and when a
-    /// stranger has made it: everybody can put a folder there, and its owner could let himself in at any time.
+    /// stranger has made it: everybody can put a folder there, and its owner could let himself in at any time. Ours never
+    /// lets in a group: nobody would see on the page that "Everyone" is in the list.
     /// </summary>
     internal static List<string>? People(string folder)
     {
@@ -161,7 +162,7 @@ internal sealed class DataHome : IDataHome
             var rights = directory.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner);
             List<string> people = [.. rights.GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value).Where(id => id is not (Windows or Administrators))];
             var owner = rights.GetOwner(typeof(SecurityIdentifier))?.Value ?? "";
-            return people.Contains(Me) && (people.Contains(owner) || owner is Windows or Administrators) && directory.LinkTarget is null ? people : null;
+            return people.Contains(Me) && people.TrueForAll(id => id == Me || IsPerson(id)) && (people.Contains(owner) || owner is Windows or Administrators) && directory.LinkTarget is null ? people : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
