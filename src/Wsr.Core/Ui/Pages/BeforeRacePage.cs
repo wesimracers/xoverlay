@@ -211,6 +211,7 @@ public sealed class BeforeRacePage : Page
             ui.List.Text(new Box(row.Right - right, text.Y, right, text.Height), times, ui.Body, UiTheme.Text, TextAlign.Right);
             ui.Describe(ui.Id($"trouble {where}"), UiRole.Text, $"{title}: {times}. {together}", row, focusable: false);
         }
+        TargetPage.DrawWayToName(ui, app, now.Track, now.Trouble[0].Spot.Fraction);
     }
 
     /// <summary>What these moments have in common.</summary>
@@ -264,7 +265,7 @@ public sealed class BeforeRacePage : Page
     {
         var stops = plan.Stops.Select(stop => Format.List([.. new[]
         {
-            stop.Fuel > 0 ? $"{units.Refill(stop.Fuel).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{MathF.Ceiling(stop.Energy - 0.01f):F0} % energy" : "",
+            stop.Fuel > 0 ? $"{units.Volume(stop.Fuel):F0} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
             TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
         }.Where(part => part.Length > 0)]));
         var hinge = plan.Hinge switch

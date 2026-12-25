@@ -10,8 +10,6 @@ namespace Wsr.Core.Util;
 public static class Log
 {
     private const int MaxBytes = 1_000_000, Files = 5, RepeatSeconds = 60;
-    /// <summary>Kinds of files that are not ours. The driver or a shop has named them, perhaps after a person.</summary>
-    private static readonly string[] OfOthers = [".pdf", ".sto", ".svm", ".blap", ".olap", ".ibt", ".duckdb", ".zip"];
     private static readonly BlockingCollection<string> Queue = new(1000);
     private static readonly ConcurrentDictionary<string, long> LastTime = new();
     private static string? _folder;
@@ -51,7 +49,7 @@ public static class Log
 
     /// <summary>
     /// Error messages of Windows and .NET like to contain whole paths, and folders are often called like people. Of each only the
-    /// file stays, "~\settings.json", and of one that is not ours only its kind, "~\*.pdf".
+    /// file stays, "~\settings.json".
     /// </summary>
     public static string Clean(string text) => string.Join('\n', text.Split('\n').Select(WithoutFolders));
 
@@ -64,7 +62,6 @@ public static class Log
         var end = from > 0 && line[from - 1] is '\'' or '"' ? line.LastIndexOf(line[from - 1]) : -1;
         var path = end > from ? line[from..end] : "";
         var file = path[(path.LastIndexOf('\\') + 1)..];
-        if (Path.GetExtension(file) is var kind && OfOthers.Contains(kind, StringComparer.OrdinalIgnoreCase)) file = "*" + kind;
         return $"{line[..from]}~{(file.Contains('.') ? $@"\{file}" : "")}{(path.Length > 0 ? line[end..] : "")}";
     }
 

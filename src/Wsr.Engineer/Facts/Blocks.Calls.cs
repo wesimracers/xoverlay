@@ -399,7 +399,7 @@ internal sealed partial class Blocks
         {
             case OwnRuleKind.CalmUntilLap: Sheet.Word("kind", "calm").Add("until_lap", rule.Value, FactKind.LapNumber); break;
             case OwnRuleKind.CarefulFromPoints: Sheet.Word("kind", "careful").Add("from_points", rule.Value, FactKind.Points); break;
-            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", new Place(PlaceKind.Turn, rule.Value, "", float.NaN)); break;
+            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", race.Track.PlaceOf(rule.Value)); break;
             case OwnRuleKind.StopNoLaterThanLap: Sheet.Word("kind", "stop").Add("until_lap", rule.Value, FactKind.LapNumber); break;
         }
     }
@@ -421,18 +421,17 @@ internal sealed partial class Blocks
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }
 
     // ---- before the race, and small things ----
 
-    /// <summary>What the setup on the car is made for, when that is something else. Its name says so, and nobody hears that name; of a bought one not even this leaves the PC.</summary>
+    /// <summary>What the setup on the car is made for, when that is something else. Its name says so, and nobody hears that name.</summary>
     private void WrongSetup()
     {
         Sheet.Block("setup");
-        if (!MayTellSetup) Sheet.KeepHere();
         if (GridCheck.WrongSetup(race) is { Length: > 0 } what) Sheet.Word("for", what);
     }
 
@@ -443,7 +442,7 @@ internal sealed partial class Blocks
         if (!HasMe || !MayTellSetup) return;
         var name = control switch
         {
-            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", InCarControl.HybridMode => "hybrid", _ => null,
+            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", _ => null,
         };
         var usual = name is null ? Reading.Unknown : race.Cockpit.Usual(control, race.Tyres.Kind(race.Me));
         var set = name is null ? float.NaN : Frame.Player.Control(control);

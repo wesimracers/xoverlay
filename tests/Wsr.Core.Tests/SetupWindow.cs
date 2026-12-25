@@ -45,6 +45,18 @@ internal sealed class SetupWindow
     /// <param name="right">So many pixels beside it.</param>
     public SetupWindow Click(string text, int right = 0) => _stage.Find(text) is { } box ? With(_stage.Click(box.X + Math.Min(box.Width / 2, 20) + right, box.Y + (box.Height / 2))).Wait() : throw new InvalidOperationException($"\"{text}\" is not on the page:\n{Text}");
 
+    /// <summary>A sign without a text, by the name that a screen reader says for it.</summary>
+    public SetupWindow Press(string name)
+    {
+        _stage.Ui.Nodes = [];
+        _stage.Send(default);
+        var box = _stage.Ui.Nodes.First(node => node.Name == name).Box;
+        return With(_stage.Click(box.X + (box.Width / 2), box.Y + (box.Height / 2))).Wait();
+    }
+
+    /// <summary>Turns the mouse wheel until this can be read.</summary>
+    public SetupWindow ScrollTo(string text) => With(_stage.ScrollTo(text, _stage.Width / 2, _stage.Height / 2));
+
     public SetupWindow ScrollDown() => Scroll(-480);
 
     public SetupWindow ScrollUp() => Scroll(100000);

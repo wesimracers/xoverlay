@@ -1,8 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
-dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build
-a=$?
-dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build
-b=$?
-exit $((a+b))
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^$" | tail -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^$" | tail -80; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build 2>&1 | grep -vE "^\s+at |^$" | tail -60; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | head; ls -la out/app/wesimracers.exe; out/app/wesimracers.exe --check out/check; echo "check $?"; rm -rf out/app
