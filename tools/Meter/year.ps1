@@ -14,7 +14,9 @@ $text = [IO.File]::ReadAllText("$Pattern/session.json"); $id = '261225-040609'
 $day = (Get-Date).AddHours(-3)
 foreach ($i in 1..1500) {
     $at = $day.AddHours(-5.7 * $i); $new = $at.ToString('yyMMdd-HHmmss')
-    [IO.File]::WriteAllText("$data/history/$new.json", $text.Replace($id, $new).Replace('"iracing-71234567-0"', "`"iracing-$(60000000 + $i)-0`"") -replace '"At": "[^"]+"', "`"At`": `"$($at.ToString('yyyy-MM-ddTHH:mm:ss'))+00:00`"")
+    $one = $text.Replace($id, $new).Replace('"iracing-71234567-0"', "`"iracing-$(60000000 + $i)-0`"")
+    $one = $one -replace '"At": "[^"]+"', ('"At": "' + $at.ToString('yyyy-MM-ddTHH:mm:ss') + '+00:00"')
+    [IO.File]::WriteAllText("$data/history/$new.json", $one)
 }
 Copy-Item "$Pattern/knowledge" "$data/knowledge" -Recurse
 foreach ($i in 1..180) { Copy-Item "$data/knowledge/iracing/iracing-900" "$data/knowledge/iracing/iracing-$(2000 + $i)" -Recurse }
