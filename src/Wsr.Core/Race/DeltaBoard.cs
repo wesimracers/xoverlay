@@ -58,8 +58,11 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     private float _length;
     private int _lapsSeen;
 
+    /// <summary>It is another lap than he has asked for: none counts yet, or he has driven his best one while we were not there.</summary>
+    public bool IsStandIn(DeltaAgainst reference) => IsSpoiled(reference) || (reference == DeltaAgainst.SessionBest && Race.Me >= 0 && Frame.PlayerCar.BestLap < _best.LapTime - 0.05f);
+
     /// <summary>There is no lap that counts yet: until then it is the fastest one that does not.</summary>
-    public bool IsStandIn(DeltaAgainst reference) => !float.IsNaN(_spoiled.LapTime) && (reference == DeltaAgainst.SessionBest ? float.IsNaN(_best.LapTime) : reference == DeltaAgainst.LastLap && float.IsNaN(_last.LapTime));
+    private bool IsSpoiled(DeltaAgainst reference) => !float.IsNaN(_spoiled.LapTime) && (reference == DeltaAgainst.SessionBest ? float.IsNaN(_best.LapTime) : reference == DeltaAgainst.LastLap && float.IsNaN(_last.LapTime));
 
     /// <summary>Seconds, negative = faster than the reference. NaN until a whole reference lap exists.</summary>
     public float Against(DeltaAgainst reference) => IsRunning ? (float)(_seenAt - _began) - SecondsAt(reference, _place) : float.NaN;
@@ -194,7 +197,7 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
             for (var i = 0; i < whole && i < cells.Length; i++) seconds += cells[i];
             return whole >= cells.Length ? seconds : seconds + (cells[whole] * ((place * cells.Length) - whole));
         }
-        var trace = IsStandIn(reference) ? _spoiled : reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
+        var trace = IsSpoiled(reference) ? _spoiled : reference switch { DeltaAgainst.SessionBest => _best, DeltaAgainst.AllTimeBest => _allTime, _ => _last };
         if (float.IsNaN(trace.LapTime)) return float.NaN;
         var cell = Math.Min((int)(place * Cells), Cells - 1);
         return trace.Seconds[cell] + ((trace.Seconds[cell + 1] - trace.Seconds[cell]) * ((place * Cells) - cell));
