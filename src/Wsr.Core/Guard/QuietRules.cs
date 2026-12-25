@@ -43,10 +43,11 @@ public static class QuietRules
         "iRacingUI", "iRacingLauncher64", "iRacingService64", "Launch Le Mans Ultimate", "AssettoCorsa", "acShowroom",
     };
 
-    /// <summary>The desktop, the task bar, Alt+Tab and notifications of Windows.</summary>
+    /// <summary>The desktop, the task bar, Alt+Tab, the edge of the screen for a finger, and notifications of Windows.</summary>
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
         "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "TaskSwitcherWnd", "Windows.UI.Core.CoreWindow",
+        "EdgeUiInputTopWndClass",
     };
 
     public static QuietDecision For(in StrangerWindow window, ShieldSettings settings, bool otherMonitor)
@@ -106,6 +107,7 @@ public static class InterruptionAdvice
         ["NVIDIA Overlay"] = "In the NVIDIA app: Settings, Notifications.",
         ["AppleMobileDeviceHelper"] = "Unplug the phone, or switch off automatic sync in the Apple app.",
         ["GameBar"] = "In Windows: Settings, Gaming, Game Bar.",
+        ["explorer"] = "A folder has opened by itself, often because of a USB stick. In Windows: Settings, Bluetooth & devices, AutoPlay.",
     };
 
     public static string For(string program, InterruptionResult result) =>
