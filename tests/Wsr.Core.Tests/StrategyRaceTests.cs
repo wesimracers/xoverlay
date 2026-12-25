@@ -227,6 +227,17 @@ public sealed class StrategyRaceTests
         Assert.Equal((1.5f, 0), StrategyDesk.OtherTyres(new Crossover { Active = true, Gain = 1.5f, GainTrend = float.NaN, Trust = Trust.Estimated }, 107));
     }
 
+    /// <summary>In another one the first car on slicks was three seconds slower and spun, and for a lap the plan was wets to the flag. Four laps later everybody had changed to slicks.</summary>
+    [Fact]
+    public void A_track_that_dries_makes_slicks_better_with_every_lap_whatever_a_few_cars_show()
+    {
+        var few = new Crossover { Active = true, Better = TyreKind.Wet, Gain = -3, GainTrend = -0.5f, Cars = 3, Laps = 4, Trust = Trust.Measured };
+        Assert.Equal((-3, -0.5f), StrategyDesk.OtherTyres(few, 100, TyreKind.Wet, TrackTrend.Steady));
+        Assert.True(StrategyDesk.OtherTyres(few, 100, TyreKind.Wet, TrackTrend.Drying) is { Gain: -3, Trend: > 0.4f });
+        // On slicks nobody goes back to wets there because they were quicker for a lap.
+        Assert.Equal((1, 0), StrategyDesk.OtherTyres(few with { Gain = 1, GainTrend = 0.5f }, 100, TyreKind.Dry, TrackTrend.Drying));
+    }
+
     /// <summary>With all stops made the net gap is just the gap: the measured one of this moment, also when his table shows those of the last line.</summary>
     [Fact]
     public void The_net_gap_starts_from_the_live_one_whatever_the_table_shows()
@@ -273,6 +284,63 @@ public sealed class StrategyRaceTests
         Assert.True(lost == 0 ? Math.Abs(after.Net - before.Net) <= 1 : after.Net >= before.Net + lost, $"{before} {after}");
     }
 
+    /// <summary>In a recorded race it was P fifteen when he came in, P four when he drove off, and P ten half a minute later.</summary>
+    [Fact]
+    public void While_he_stops_his_place_with_all_stops_counted_stays_the_same()
+    {
+        var (before, inside, after) = (0, new List<int>(), 0);
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { RaceSeconds = 4800, FuelSpread = 0 }));
+        simulator.Order(4, 22, 48, TyreKind.Dry);
+        simulator.RunUntil(2700, 1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            if (race.Pits[race.Me].Visiting) inside.Add(race.Strategy.NetPosition);
+            else if (inside.Count == 0) before = race.Strategy.NetPosition;
+            else if (after == 0 && race.Frame.PlayerCar.LapFraction > 0.4f) after = race.Strategy.NetPosition;
+        });
+        // How long the crew will need he knows only when it lets him go.
+        Assert.True(inside.Count > 30 && Math.Abs(after - before) <= 1 && inside.Count(place => place == before) > 0.7 * inside.Count && inside.TrueForAll(place => Math.Abs(place - before) <= 2), $"{before} | {string.Join(" ", inside)} | {after}");
+    }
+
+    /// <summary>Where the tyres are changed beside the fuel, a full tank and then a cup of it takes longer than twice the half: he plans that, and nobody else is as stupid.</summary>
+    [Fact]
+    public void The_others_share_out_their_fuel_as_he_does()
+    {
+        var wrong = new List<string>();
+        var asked = 0;
+        Play(DemoScript.Dry with { Field = [(DemoScript.Gtp, 10)], FuelSpread = 0, RaceSeconds = 6700, TyresBesideFuel = true, TyreSeconds = 20 }, 1100, null, (race, _) =>
+        {
+            if (race.Frame.PlayerCar.Lap is < 6 or > 10 || race.Strategy.Plan is not { Stops.Count: 2 }) return;
+            for (var car = 0; car < race.Frame.CarCount; car++)
+            {
+                if (car == race.Me) continue;
+                var (net, now) = (race.Strategy.PlanOf(car).NetGap, race.Strategy.Catch(race.Me, car).Gap);
+                asked++;
+                if (MathF.Abs(net - now) > 5) wrong.Add($"car {car}: {net:F1} s with all stops, {now:F1} s now");
+            }
+        });
+        Assert.True(asked > 1000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
+    }
+
+    /// <summary>In two recorded races he had an incident on nearly every lap. Then nobody knew his pace, not how long the race would last, and not that any of the others had to stop.</summary>
+    [Fact]
+    public void The_stops_of_the_others_are_known_also_when_he_has_not_driven_one_clean_lap()
+    {
+        var (asked, wrong) = (0, new List<string>());
+        Play(DemoScript.Dry with { RaceSeconds = 4800, FuelSpread = 0, Incidents = [.. Enumerable.Range(1, 60).Select(i => new DemoIncident(i * 40, 1, IncidentCause.OffTrack))], IncidentPenaltyAt = 500 }, 1500, null, (race, _) =>
+        {
+            if (race.Frame.PlayerCar.Lap < 6) return;
+            Assert.True(float.IsNaN(race.Pace[race.Me].Forecast));
+            for (var car = 0; car < race.Frame.CarCount; car++)
+            {
+                if (car == race.Me || !race.SameClass(car, race.Me) || race.Pits[car].Stops.Length > 0 || race.Pits[car].InLane) continue;
+                asked++;
+                if (!(race.Strategy.PlanOf(car).StopsOwed > 0)) wrong.Add($"car {car} L{race.Frame.Cars[car].Lap}");
+            }
+        });
+        Assert.True(asked > 3000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
+    }
+
     /// <summary>
     /// As in real races with one stop: everybody comes in on another lap, most of them long before the tank is empty, and takes what he needs to the
     /// flag. That a stint was short does not mean that a tank is small, and until the stops nobody has an advantage from them.
@@ -312,7 +380,8 @@ public sealed class StrategyRaceTests
             {
                 if (car == race.Me || !race.SameClass(car, race.Me)) continue;
                 var plan = race.Strategy.PlanOf(car);
-                if (race.Pits[car].InLane) Assert.True(plan is { LapsUntilStop: float.NaN, MustStopIn: float.NaN, StopSoon: 0 or float.NaN });
+                // The second after he has left the lane belongs to it: until then his stop is not in the book.
+                if (race.Pits[car] is { InLane: true } or { Visiting: true }) Assert.True(plan is { LapsUntilStop: float.NaN, MustStopIn: float.NaN, StopSoon: 0 or float.NaN });
                 else if (truth.PitVisits(car).Count == 0 && plan.MustStopIn >= 0) last[car] = race.Frame.Cars[car].RaceDistance + plan.MustStopIn;
                 if (truth.PitVisits(car) is [var stop, ..]) real.TryAdd(car, stop.Lap);
             }
