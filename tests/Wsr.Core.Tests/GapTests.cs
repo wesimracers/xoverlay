@@ -35,14 +35,20 @@ public sealed class GapTests
         }
     }
 
-    /// <summary>The first minutes after the start: two cars inside the same piece of the lap, and nobody knows a pace yet. The one in front was here a moment ago, not a lap ago.</summary>
-    [Fact]
-    public void A_car_right_in_front_is_never_half_a_lap_away()
+    /// <summary>
+    /// The first minutes after the start: two cars inside the same piece of the lap, and nobody knows a pace yet. The one in front was here a moment ago, not a lap ago.
+    /// LMU says at every moment where the driver himself is, and of the others where they were up to a fifth of a second ago: in a recorded race that made 88 s of 0.1.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void A_car_right_in_front_is_never_half_a_lap_away(Sim sim)
     {
-        var (race, simulator, frame) = Start(DemoScript.Busy with { Player = 45 });
+        var (race, simulator, frame) = Start(DemoScript.Busy with { Player = 45, Sim = sim });
         var (seen, wrong) = (0, new List<string>());
-        simulator.RunUntil(300, 0.1, frame, f =>
+        simulator.RunUntil(300, sim == Sim.IRacing ? 0.1 : 0.05, frame, f =>
         {
+            if (sim != Sim.IRacing) IsWhereHeIsNow(ref f.Cars[45]);
             race.Update(f, simulator.Info);
             if (race.Curves.Knows(race.Me) || !race.Session.Racing) return;
             foreach (var row in race.Relative.Ahead) Compare(row, simulator.TrueGap(race.Me, row.Car));
@@ -51,9 +57,16 @@ public sealed class GapTests
         Assert.True(seen > 5000, $"{seen}");
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {seen}: {string.Join(", ", wrong.Take(5))}");
 
+        void IsWhereHeIsNow(ref CarSample me)
+        {
+            var laps = Math.Floor(simulator.Distance(45));
+            (me.LapsCompleted, me.Lap, me.LapFraction, me.SeenAt) = (Math.Max(-1, (int)laps), (int)laps + 1, (float)(simulator.Distance(45) - laps), simulator.Time);
+        }
+
         void Compare(in RelativeRow row, float truth)
         {
-            if (!(MathF.Abs(row.Metres) < 100) || !(truth < 10)) return;
+            // Without a reference lap nobody knows anything in the first moment after the green flag.
+            if (!(MathF.Abs(row.Metres) < 100) || !(truth < 10) || (sim != Sim.IRacing && float.IsNaN(row.Interval))) return;
             seen++;
             if (!(MathF.Abs(MathF.Abs(row.Interval) - truth) < 2)) wrong.Add($"{row.Metres:F0} m {row.Interval:F1} s, really {truth:F1} s");
         }
