@@ -240,7 +240,7 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal("Nothing found.", (await crew.WorkAsync(static () => true, CancellationToken.None)).Words);
         Assert.All(_brain.Asked[1].History.OfType<ToolAnswered>(), static answer => Assert.True(answer.IsError));
         Assert.Equal(2, _brain.Asked[^1].History.OfType<OperatorNote>().Count());
-        Assert.False(_brain.Asked.SelectMany(static asked => asked.History).OfType<ToolAnswered>().Any(static answer => answer.ResultJson.Contains("passwd", StringComparison.Ordinal)));
+        Assert.DoesNotContain(_brain.Asked.SelectMany(static asked => asked.History).OfType<ToolAnswered>(), static answer => !answer.IsError);
     }
 
     private int _calls;
