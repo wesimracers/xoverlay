@@ -39,30 +39,22 @@ public static class EarsParts
 
     /// <summary>
     /// Opens all files and looks at every byte of them. As long as they are open nobody can change them or put others in their place,
-    /// also where other Windows users may write into the folder. Null when one is missing or is not what it should be.
+    /// also where other Windows users may write into the folder.
     /// </summary>
-    public static IReadOnlyList<FileStream>? Hold(string folder, IEnumerable<EarsFile> files)
+    /// <param name="wrong">The first one that is gone or is not what it should be. Empty = all are right.</param>
+    /// <exception cref="IOException">Another program does not let us look into one of them, which says nothing against the file.</exception>
+    public static IReadOnlyList<FileStream> Hold(string folder, IEnumerable<EarsFile> files, out string wrong)
     {
         var held = new List<FileStream>();
-        try
+        foreach (var file in files)
         {
-            foreach (var file in files)
-            {
-                held.Add(new FileStream(Path.Combine(folder, file.Name), FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0));
-                if (!IsRight(held[^1], file)) return LetGo();
-            }
-            return held;
+            var place = Path.Combine(folder, wrong = file.Name);
+            if (!File.Exists(place)) return held;
+            held.Add(new FileStream(place, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 0));
+            if (!IsRight(held[^1], file)) return held;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return LetGo();
-        }
-
-        IReadOnlyList<FileStream>? LetGo()
-        {
-            foreach (var one in held) one.Dispose();
-            return null;
-        }
+        wrong = "";
+        return held;
     }
 
     internal static bool IsRight(FileStream stream, EarsFile file) =>

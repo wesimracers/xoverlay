@@ -132,7 +132,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         private Task _last;
         private volatile AiException _why = Error(Lost, "His ears on this PC have stopped. They start again by themselves.", passes: true);
 
-        public Talk(Func<IEarsHelper> start, Action spoiled, TimeProvider clock)
+        public Talk(Func<IEarsHelper> start, Action<string> spoiled, TimeProvider clock)
         {
             _clock = clock;
             _last = BeginAsync(start, spoiled);
@@ -143,9 +143,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         public string Fault => _isOver && _why.Error is { Retryable: false } error ? error.Message : "";
 
-        public (TimeSpan, float) Cost => _helper?.Cost ?? default;
+        /// <summary>Asked every second, also by the race: one that has ended is not asked, because Windows would answer with an error.</summary>
+        public (TimeSpan, float) Cost => IsOver ? default : _helper?.Cost ?? default;
 
-        private async Task BeginAsync(Func<IEarsHelper> start, Action spoiled)
+        private async Task BeginAsync(Func<IEarsHelper> start, Action<string> spoiled)
         {
             try
             {
@@ -164,12 +165,12 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 {
                     case EarsLine.Ready: return;
                     case EarsLine.Damaged:
-                        _why = Error("ears_off", "One of the files of his ears was damaged. Please get them again on the page Engineer.");
-                        spoiled();
+                        _why = Error("ears_off", "One of the files of his free ears is damaged or gone. The page Engineer gets it again.");
+                        spoiled(Encoding.UTF8.GetString(said.Value.Content));
                         break;
                     case EarsLine.Broken:
                         Log.Warn($"free ears: {Encoding.UTF8.GetString(said.Value.Content)}");
-                        _why = Error("ears_off", "His free ears do not work on this PC. The log says why.");
+                        _why = Error("ears_off", "His free ears did not start. The log says why.");
                         break;
                 }
             }

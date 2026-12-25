@@ -12,6 +12,8 @@ namespace Wsr.Engineer.Ears;
 internal static class NearSounds
 {
     private const int MostChanges = 3, MostPlaces = 9;
+    /// <summary>What we know by heart is shorter. And in a long story the search would keep a core busy for seconds, beside a game.</summary>
+    private const int MostWords = 20;
     /// <summary>In the lists: a number has to follow, and it stays as it is.</summary>
     private const string AnyNumber = "#";
 
@@ -28,8 +30,8 @@ internal static class NearSounds
     /// <param name="names">Of drivers and corners, and his own words for the car. They may sound like anything, and are always what was said.</param>
     public static string Repair(string text, Language language, IReadOnlyList<string> names)
     {
-        if (IsClear(text, language)) return text;
         var words = WordsOf(text);
+        if (words.Count > MostWords || IsClear(text, language)) return text;
         var known = names.SelectMany(WordsOf).Select(word => word.Text).ToHashSet();
         var changes = For(language).Where(pair => !pair.Heard.All(known.Contains)).SelectMany(pair => Places(words, pair.Heard, language).Select(at => new Change(at, at + pair.Heard.Count(word => word != AnyNumber), pair.Said))).Take(MostPlaces).ToArray();
         return Enumerable.Range(1, Math.Min(MostChanges, changes.Length)).SelectMany(count => Choose(changes, count)).Select(some => Apply(text, words, some)).FirstOrDefault(tried => IsClear(tried, language)) ?? text;

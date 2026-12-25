@@ -59,6 +59,18 @@ public sealed class EarsServiceTests : WithFolder
         Assert.Equal((false, 1), (_service.Local.IsAwake, _starts));
     }
 
+    /// <summary>The page says of the engineer that is switched off: no cost.</summary>
+    [Fact]
+    public void With_the_engineer_they_go_at_once()
+    {
+        _session = true;
+        Pass(2);
+        Assert.True(_service.Local.IsAwake);
+        (_settings.Engineer.On, _listensHere) = (false, false);
+        _service.Apply(_settings.Copy());
+        Assert.False(_service.Local.IsAwake);
+    }
+
     [Fact]
     public void Nobody_wakes_them_when_somebody_else_listens_or_no_button_asks_them()
     {

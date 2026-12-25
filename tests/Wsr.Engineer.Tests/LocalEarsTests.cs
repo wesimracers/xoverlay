@@ -91,8 +91,11 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal("Box this lap?", await question);
         Assert.Equal("gap ahead", await AskAsync(_ears));
         Assert.Single(_started);
+        Assert.Equal(900, _ears.Cost.Memory);
         _ears.Sleep();
         Assert.Equal((false, true), (_ears.IsAwake, _started.First().IsGone));
+        // The race asks every second, and what has ended would answer with an error every time.
+        Assert.Equal(default, _ears.Cost);
     }
 
     [Fact]
@@ -176,15 +179,18 @@ public sealed class LocalEarsTests : WithFolder
     }
 
     [Fact]
-    public async Task Damaged_files_are_thrown_away_and_he_knows_what_to_do()
+    public async Task A_damaged_file_is_thrown_away_and_he_knows_what_to_do()
     {
-        _scripts.Enqueue((_, output) => EarsLine.Write(output, EarsLine.Damaged, []));
+        Directory.CreateDirectory(_store.Folder);
+        foreach (var name in (string[])["bad.onnx", "good.onnx"]) await File.WriteAllTextAsync(Path.Combine(_store.Folder, name), "x");
+        _scripts.Enqueue((_, output) => EarsLine.Write(output, EarsLine.Damaged, "bad.onnx"u8));
         var error = await FailsAsync(_ears);
         Assert.Equal(("ears_off", false), (error.Code, error.Retryable));
-        Assert.Contains("get them again", error.Message, StringComparison.Ordinal);
+        Assert.Contains("The page Engineer gets it again", error.Message, StringComparison.Ordinal);
         await _store.Work;
         Assert.Equal(EarsStep.Stopped, _store.State.Step);
         Assert.False(_ears.IsThere);
+        Assert.Equal(["good.onnx"], Directory.GetFiles(_store.Folder).Select(file => Path.GetFileName(file)));
     }
 
     [Fact]
@@ -325,6 +331,16 @@ public sealed class LocalEarsTests : WithFolder
         foreach (var line in Words.Picture.Lines(sentences)) Assert.Equal(line[1], NearSounds.Repair(line[1], Languages.Parse(line[0]), []));
     }
 
+    /// <summary>The search in a minute of talk took a core of the processor for one or two seconds, beside a game.</summary>
+    [Fact]
+    public void In_a_long_story_nobody_looks_for_words_that_only_sound_alike()
+    {
+        const string slip = "What's my best lot?", meant = "What's my best lap?";
+        Assert.Equal(meant, NearSounds.Repair(slip, Language.English, []));
+        var story = string.Join(' ', Enumerable.Repeat(meant, 5).Append(slip));
+        Assert.Equal(story, NearSounds.Repair(story, Language.English, []));
+    }
+
     [Fact]
     public void The_name_of_a_rival_or_a_corner_is_never_taken_for_another_word()
     {
@@ -371,7 +387,7 @@ public sealed class LocalEarsTests : WithFolder
 
         public Stream Input => _in;
         public Stream Output => _out;
-        public (TimeSpan, float) Cost => (TimeSpan.FromSeconds(1), 900);
+        public (TimeSpan, float) Cost => IsGone ? throw new InvalidOperationException("Windows knows no such program.") : (TimeSpan.FromSeconds(1), 900);
         public bool IsGone { get; private set; }
 
         public void Dispose()
