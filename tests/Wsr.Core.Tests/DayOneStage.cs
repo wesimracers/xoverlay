@@ -7,8 +7,21 @@ using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
+
+/// <summary>A small race in which the app ends and is started again, on the same folder.</summary>
+public abstract class ComesBack : WithFolder
+{
+    private protected static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
+
+    private protected static RunningGame Game(Sim sim = Sim.IRacing, DemoScript? script = null) => new((script ?? Small) with { Sim = sim }, sim == Sim.IRacing ? "iracing-71-0" : "");
+
+    private protected AppRun Start(RunningGame game, IWorker? worker = null) => new(_folder, game, worker, new WallClock(game));
+
+    private protected FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
+}
 
 /// <summary>A game that runs on while the app is started, falls over and is started again.</summary>
 internal sealed class RunningGame

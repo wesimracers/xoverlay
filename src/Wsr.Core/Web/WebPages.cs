@@ -231,7 +231,7 @@ public sealed class WebPages
         if (Volatile.Read(ref _open) == 0 && _example is null) return;
         var clock = _clock();
         StepGarage(clock);
-        var step = (long)(clock * WebOutput.StepsPerSecond);
+        var step = (long)(clock * Overlay.StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
         if (clock > _exampleUntil || _driver.Race.Live) _example = null;

@@ -1,24 +1,18 @@
 using Wsr.Core.Demo;
-using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>The app is restarted in front of the memory of the games, with the real readers.</summary>
-public sealed class DayOneReaderTests : IDisposable
+public sealed class DayOneReaderTests : WithFolder
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 4)], Player = 1, FuelAtStart = 0.15f, RaceSeconds = 3600 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     /// <summary>
     /// These games only have a list of cars, in any order. While the app was away two drivers have left, the list has turned
@@ -69,11 +63,7 @@ public sealed class DayOneReaderTests : IDisposable
         {
             for (var step = 0; truth.Time < until; step++)
             {
-                truth.Step(0.1, frame);
-                game.Show(truth, frame);
-                game.Now += 0.1;
-                if (step % 2 == 0) game.WriteTiming();
-                game.WriteInstruments();
+                game.Follow(truth, 0.1, frame, timing: step % 2 == 0);
                 app?.Step();
             }
         }
