@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/j1 tools/tmp
+mkdir -p out/j4 tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,7 +106,7 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/j1.ps1 <<'EOF_FIRST'
+cat > tools/tmp/j4.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -114,71 +114,85 @@ $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resol
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
 function Say($what) { Write-Output "##### $what" }
-function Texts($title) { Write-Output "=== $title"; foreach ($e in (Nodes)) { try { $c = $e.Current; $kind = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; if ($kind -in 'Text', 'Button', 'Group', 'CheckBox', 'RadioButton', 'ComboBox', 'Slider', 'ListItem', 'Edit' -and -not ($kind -eq 'Edit' -and $c.Name -eq 'Find a setting')) { $value = ''; try { $value = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}; try { $value = $e.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState } catch {}; "$kind | $($c.Name) $(if ($value -ne '') { "= $value" }) $(if ($c.HelpText) { "<<$($c.HelpText)>>" })" } } catch { "gone" } } }
-$old = "$env:LOCALAPPDATA/OverlayApp/Settings"; New-Item -ItemType Directory -Force $old | Out-Null
-@'
-{"ui":{"font_family":"Consolas","font_size":12,"row_height":20,"padding_x":3},
- "windows":{"relative":{"x":700,"y":850,"width":420,"height":186,"enabled":true},"standings":{"x":1390,"y":60,"width":500,"height":300,"enabled":true},
-  "longest_sector":{"x":20,"y":660,"width":328,"height":300,"enabled":false},"info":{"x":20,"y":40,"width":365,"height":40,"enabled":true},"weather":{"x":20,"y":120,"width":730,"height":40,"enabled":true},
-  "fuel":{"x":1200,"y":960,"width":365,"height":40,"enabled":true},"rpm":{"x":660,"y":30,"width":600,"height":14,"enabled":true},"input":{"x":620,"y":700,"width":570,"height":100,"enabled":true},
-  "tyres":{"x":60,"y":850,"width":280,"height":160,"enabled":true},"alert":{"x":850,"y":200,"width":220,"height":80,"enabled":true},"hr":{"x":20,"y":500,"enabled":false},"wind":{"x":1700,"y":900,"width":110,"height":110,"enabled":true},
-  "garage":{"enabled":true},"racechat":{"enabled":true}},
- "relative_settings":{"rows_ahead":3,"rows_behind":3},"standings_settings":{"top_per_class":3,"rows_ahead":3,"rows_behind":3},
- "fuel_settings":{"reserve_liters":1.0,"extra_consumption_pct":2,"consumption_percentile":75},"alert_settings":{"gap_max_sec":5,"rate_threshold":0.8},
- "race_protection":{"enabled":true,"alert_monitor":"auto","allowed_apps":[{"label":"Discord","process":"Discord","path":""}]},"heart_settings":{"widget_url":"https://example.com/widget"},
- "garage_settings":{"label":"SETUP TIME","bg_color":"#202040"},"rpm_settings":{"max_rpm_by_car":{"path:ferrari296gt3":7900}}}
-'@ | Set-Content -Encoding ascii "$old/overlay.json"
-'{"ids":[11,12]}' | Set-Content -Encoding ascii "$old/blacklist.json"
-New-Item -ItemType Directory -Force "$env:APPDATA/InputForge" | Out-Null
-@'
-{"Version":1,"ActiveProfile":"Racing","ToggleHotkey":"Ctrl+Alt+F12","Profiles":[{"Name":"Racing","Mappings":[
- {"Input":"Key:F6","Layer":0,"Action":{"Type":"SendKeys","Keys":"F17"},"Block":true,"Enabled":true,"Note":"black box"},
- {"Input":"Joy:My Wheel:Button 4","Layer":0,"Action":{"Type":"Launch","Path":"C:\\Tools\\OverlayApp.exe"},"Enabled":true},
- {"Input":"Joy:My Wheel:Button 5","Layer":0,"Action":{"Type":"ShiftHold","Layer":1},"Enabled":true}]}]}
-'@ | Set-Content -Encoding ascii "$env:APPDATA/InputForge/config.json"
-$user = (Resolve-Path 'out/user').Path; Copy-Item "$user/Documents/*" "$env:USERPROFILE/Documents" -Recurse -Force
-$down = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $down | Out-Null; Copy-Item $App "$down/wesimracers.exe" -Force
-$installed = "$env:LOCALAPPDATA/Programs/wesimracers/wesimracers.exe"
-Say 'download, first start'
-Start-Process "$down/wesimracers.exe"; Wait-Window | Out-Null; Shot 'install'; Texts 'install'
-Click 'Next'; Start-Sleep 4; Wait-Window | Out-Null; Shot 'step-1'; Texts 'step 1'
-for ($step = 2; $step -lt 9; $step++) {
-    $seen = @(Nodes | ForEach-Object { $_.Current.Name })
-    if ($seen -contains 'Bring them along') { Click 'Bring them along'; Start-Sleep 1 }
-    elseif ($seen -contains 'I understand, start') { Click 'I understand, start'; break }
-    elseif ($seen -contains 'Next') { Click 'Next' } else { break }
-    Shot "step-$step"; Texts "step $step"
+$edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+$script:port = 9300; $script:id = 0
+$none = [Threading.CancellationToken]::None
+function Tell($ws, $method, $params) {
+    $script:id++; $mine = $script:id
+    $bytes = [Text.Encoding]::UTF8.GetBytes((@{ id = $mine; method = $method; params = $params } | ConvertTo-Json -Depth 6 -Compress))
+    $ws.SendAsync([ArraySegment[byte]]::new($bytes), 'Text', $true, $none).Wait()
+    while ($true) {
+        $all = [IO.MemoryStream]::new(); $buffer = [byte[]]::new(1MB)
+        do { $got = $ws.ReceiveAsync([ArraySegment[byte]]::new($buffer), $none).Result; $all.Write($buffer, 0, $got.Count) } until ($got.EndOfMessage)
+        $answer = [Text.Encoding]::UTF8.GetString($all.ToArray()) | ConvertFrom-Json
+        if ($answer.id -eq $mine) { return $answer.result }
+    }
 }
-Start-Sleep 2; Shot 'home'; Texts 'home'
-Say 'iRacing for the first time, places of the old app'
-Play 'iracing' @('scene=dry', 'at=1500', 'minutes=4'); Shot 'iracing'; Overlays
-End-Game
-Say 'Le Mans Ultimate: he moves, makes larger, switches off'
-Play 'lmu' @('at=2645', 'speed=0.0005', 'minutes=9'); Shot 'lmu'; Overlays
-Start-Process $installed; Start-Sleep 2; Click 'Overlays'; Start-Sleep 1; Shot 'lmu-page'; Texts 'overlays in LMU'
-$size = @(Nodes | Where-Object { $_.Current.Name -eq 'Size' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Slider' })[0]
-for ($i = 0; $i -lt 40 -and $size.Current.IsOffscreen; $i++) { Wheel 2 1300 700; $size = @(Nodes | Where-Object { $_.Current.Name -eq 'Size' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Slider' })[0] }
-$r = $size.Current.BoundingRectangle; ClickAt ([int]($r.X + 170)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 1; Shot 'lmu-larger'; Texts 'relative is larger'; Overlays
-Click 'Fuel on'; Start-Sleep 1
-Click 'Move overlays on screen'; Start-Sleep 2
-$line = (Overlays | Where-Object { $_ -like 'wesimracers Standings|seen*' }); if ($line -match '\|(-?\d+),(-?\d+) (\d+)x(\d+)') { Drag ([int]$Matches[1] + 200) ([int]$Matches[2] + 200) ([int]$Matches[1] - 100) ([int]$Matches[2] + 400) }
-Shot 'lmu-moved'; Click 'Done moving'; Start-Sleep 1; Overlays
-Say 'a layout for this car: another map'
-Click 'Own layout for a game or car'; Start-Sleep 1; Shot 'layout-new'; Texts 'a new layout'
-End-Game
-Say 'iRacing again: nothing may have moved or grown'
-Play 'iracing' @('scene=dry', 'at=1500', 'minutes=4'); Shot 'iracing-again'; Overlays
-Start-Process $installed; Start-Sleep 2; Click 'Overlays'; Start-Sleep 1; Shot 'iracing-page'; Texts 'overlays in iRacing'
-Click 'Home'; Start-Sleep 1; Texts 'home beside iRacing'
-End-Game; Start-Sleep 2
-foreach ($page in 'Races', 'Buttons', 'Chat', 'Stream and phone', 'Quiet') { Click $page; Start-Sleep 1; Shot $page; Texts $page }
-Get-Process wesimracers | Stop-Process; Start-Sleep 1
-Get-Content "$env:LOCALAPPDATA/wesimracers/logs/*.log"; Get-Content "$env:LOCALAPPDATA/wesimracers/settings.json"
+# A browser that stays open like a phone on a stand; every picture after real time.
+function Open-Page($name, $address, $width, $height, $scale, $mobile) {
+    $script:port++; $p = $script:port
+    $e = Start-Process $edge -ArgumentList '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', "--user-data-dir=$env:TEMP/edge-$name", "--window-size=$width,$height", "--remote-debugging-port=$p", '--remote-allow-origins=*', $address -PassThru
+    for ($i = 0; $i -lt 40; $i++) { Start-Sleep -Milliseconds 500; try { $tab = @(Invoke-RestMethod "http://127.0.0.1:$p/json" | ForEach-Object { $_ } | Where-Object type -eq 'page')[0]; if ($tab) { break } } catch { } }
+    $ws = [Net.WebSockets.ClientWebSocket]::new(); $ws.ConnectAsync([Uri]$tab.webSocketDebuggerUrl, $none).Wait()
+    Tell $ws 'Emulation.setDeviceMetricsOverride' @{ width = $width; height = $height; deviceScaleFactor = $scale; mobile = $mobile } | Out-Null
+    if ($name -like 'obs*') { Tell $ws 'Emulation.setDefaultBackgroundColorOverride' @{ color = @{ r = 70; g = 90; b = 80; a = 1 } } | Out-Null }
+    @{ name = $name; ws = $ws }
+}
+function See($page, $when) {
+    $said = (Tell $page.ws 'Runtime.evaluate' @{ expression = "document.body.className + ' | ' + document.body.innerText.replace(/\n/g, ' / ') + ' | pictures ' + document.querySelectorAll('canvas').length + ' | ' + [...document.querySelectorAll('canvas')].map(c => c.width + 'x' + c.height).join(' ') + ' | ' + location.pathname" }).result.value
+    $png = (Tell $page.ws 'Page.captureScreenshot' @{ format = 'png' }).data
+    [IO.File]::WriteAllBytes("$Out/$($page.name)-$when.png", [Convert]::FromBase64String($png))
+    Write-Output "$($page.name) $when -> $said"
+}
+$data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
+$stream = @{ garageCover = @{ on = $true }; viewers = @{ on = $true; overlays = @{ standings = @{ on = $true }; relative = @{ on = $true } } }; phone = @{ on = $true; overlays = @{ standings = @{ on = $true }; fuel = @{ on = $true }; strategy = @{ on = $true } } }; door = $true }
+@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1 } } | ConvertTo-Json -Depth 8 | Set-Content -Encoding ascii "$data/settings.json"
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Wait-Window | Out-Null; Start-Sleep 2
+function ToFront { Start-Process $App -ArgumentList '--data', "`"$data`""; Start-Sleep 2; [W]::MoveWindow((Window), 700, 60, 1180, 900, $true) | Out-Null; [W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1 }
+ToFront
+Click 'Stream and phone'; Start-Sleep 1
+foreach ($switch in 'Cover the garage', 'Overlays in OBS', 'Pit wall', 'Door sign') {
+    $e = @(Nodes | Where-Object { $_.Current.Name -eq $switch -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.CheckBox' })[0]
+    for ($i = 0; $i -lt 40 -and $e.Current.IsOffscreen; $i++) { Wheel 2 1300 600; $e = @(Nodes | Where-Object { $_.Current.Name -eq $switch -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.CheckBox' })[0] }
+    $r = $e.Current.BoundingRectangle; ClickAt ([int]($r.Right - 25)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 2
+}
+$text = (Nodes | ForEach-Object { $_.Current.Name; $_.Current.HelpText }) -join "`n"
+$wall = [regex]::Match($text, 'http://[\d.]+:\d+/wall/\w+').Value; $door = [regex]::Match($text, 'http://[\d.]+:\d+/door/\w+').Value
+Write-Output "wall $wall door $door"
+$phone = Open-Page 'wall-phone' $wall 390 844 2 $true
+$tablet = Open-Page 'wall-tablet' $wall 1180 820 1 $true
+$sign = Open-Page 'door' $door 390 844 2 $true
+$cover = Open-Page 'garage' 'http://127.0.0.1:8765/garage-cover' 1280 720 1 $false
+$standings = Open-Page 'obs-standings' 'http://127.0.0.1:8765/overlay/standings' 700 500 1 $false
+$relative = Open-Page 'obs-relative' 'http://127.0.0.1:8765/overlay/relative' 700 300 1 $false
+$everything = $phone, $tablet, $sign, $cover, $standings, $relative
+function Look-All($when) { foreach ($page in $everything) { See $page $when } }
+Start-Sleep 5; Say 'no game'; Look-All 'no-game'
+Say 'an invented race for viewers'
+Top; $find = { @(Nodes | Where-Object { $_.Current.Name -eq 'Show an invented race for 10 minutes' })[0] }; $e = & $find
+for ($i = 0; $i -lt 40 -and $e.Current.IsOffscreen; $i++) { Wheel 2 1300 600; $e = & $find }
+$r = $e.Current.BoundingRectangle; ClickAt ([int]($r.X + 60)) ([int]($r.Y + 15)); Start-Sleep 6; Look-All 'invented'; Shot 'invented'
+Say 'a race'
+Play 'iracing' @('scene=busy', 'at=1500', 'minutes=6'); Look-All 'race'
+Start-Sleep 60; Look-All 'race-later'
+Say 'a new code while a phone looks at the old one'
+ToFront; Click 'Stream and phone'; Start-Sleep 1
+Top; $find = { @(Nodes | Where-Object { $_.Current.Name -eq 'Make a new code' })[0] }; $e = & $find
+for ($i = 0; $i -lt 40 -and $e.Current.IsOffscreen; $i++) { Wheel 2 1300 600; $e = & $find }
+$r = $e.Current.BoundingRectangle; ClickAt ([int]($r.X + 40)) ([int]($r.Y + 15)); Start-Sleep 4; See $phone 'old-code'; Shot 'new-code'
+Say 'the game ends'
+End-Game; Start-Sleep 3; Look-All 'after'; Start-Sleep 35; Look-All 'after-a-while'
+Say 'the app ends'
+Stop-Process $p; $p.WaitForExit(); Start-Sleep 6; Look-All 'app-gone'
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Start-Sleep 9; Look-All 'app-again'
+Stop-Process $p; $p.WaitForExit(); Get-Content "$data/logs/*.log"
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
+Remove-Item "$data/recordings" -Recurse -Force -ErrorAction SilentlyContinue
 EOF_FIRST
 true
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/j1.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/j1  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/j4.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/j4  2>&1
 rm -rf out/user out/app
