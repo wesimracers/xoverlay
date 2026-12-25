@@ -184,6 +184,8 @@ internal sealed partial class SetupTalk
     /// <summary>To a question of the plan.</summary>
     private bool Answer(GarageWords words, RaceState race)
     {
+        // "How does the car feel?" "I want to test the setup, I have an hour." That is more than one thing to try.
+        if (_asks == Asks.Feels && (words.Any(Says.Compare | Says.Test) || !float.IsNaN(words.Minutes))) return false;
         // "What bothers you most: the front, the rear?" "The rear." And a question later: "No, the front."
         if (_asks is Asks.Feels or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer && !words.HasComplaint && words.Any(Says.Front) != words.Any(Says.Rear))
             words = words with { Complaint = words.Any(Says.Front) ? Feeling.Understeer : Feeling.Oversteer, Denies = false };
@@ -383,7 +385,6 @@ internal sealed partial class SetupTalk
             // "I have half an hour, and it pushes on exit" asks for a test. Who only says how it feels gets one thing to try.
             var hasTime = !float.IsNaN(words.Minutes);
             _plan = new Plan { IsLed = !hasTime, Complaint = words.Complaint, Where = words.Where, Minutes = hasTime ? (int)Math.Clamp(MathF.Round(words.Minutes), 1, MostMinutes) : 0 };
-            _hasSpoken = true;
             GoOn(race, isNew: true);
         }
         return true;

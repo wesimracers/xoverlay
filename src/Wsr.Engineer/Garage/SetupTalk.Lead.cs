@@ -134,11 +134,7 @@ internal sealed partial class SetupTalk
     /// <summary>"It pushes on the way out", "fine", "not now", or yes and no to what was measured.</summary>
     private bool AnswerFeel(GarageWords words, bool isMore, bool no, RaceState race)
     {
-        if (_plan.Complaint is not null && isMore)
-        {
-            _hasSpoken = true;
-            GoOn(race);
-        }
+        if (_plan.Complaint is not null && isMore) GoOn(race);
         else if (_seen.What != Feeling.Good && words.Any(Says.Yes | Says.Worse) && !no) Take(_seen.What, _seen.Where, race);
         else if (words.Any(Says.Nothing | Says.Unsure | Says.Same | Says.Better | Says.Leave | Says.NotNow) || no) EndLead(isLater: words.Any(Says.Leave | Says.NotNow));
         // "Does it push, or does the rear step out?" "Yes." Or "it's terrible".
@@ -150,7 +146,7 @@ internal sealed partial class SetupTalk
     /// <param name="said">In his words, null when he has only pressed or said yes.</param>
     private void Take(Feeling complaint, FeelingPhase where, RaceState race, GarageWords? said = null)
     {
-        (_plan, _hasSpoken) = (new Plan { IsLed = true, Complaint = complaint, Where = where }, true);
+        _plan = new Plan { IsLed = true, Complaint = complaint, Where = where };
         lab.Feel(NoteOf(complaint, said ?? new GarageWords { Where = where }, race));
         GoOn(race);
     }
