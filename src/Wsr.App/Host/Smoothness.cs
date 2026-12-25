@@ -18,9 +18,7 @@ internal sealed class Smoothness
     private readonly RaceLoop _loop;
     private readonly OverlayHost _overlays;
     private readonly Worker _worker;
-    private readonly Func<TimeSpan> _helper;
-    /// <summary>The games, and our helper, which has the same name as we.</summary>
-    private readonly string[] _notForeign;
+    private readonly string[] _games;
     private HitchWatch? _watch;
     private LoopStatus? _status;
     private string _track = "";
@@ -30,11 +28,10 @@ internal sealed class Smoothness
     /// <summary>The first look at the other programs, only for the background thread.</summary>
     private (Dictionary<string, TimeSpan> Programs, long At, int Memory) _first = ([], 0, 0);
 
-    /// <param name="helper">Processor time of a helper program of ours. What it does counts as done by us.</param>
     /// <param name="games">Their programs, without ".exe".</param>
-    public Smoothness(RaceMemory memory, RaceLoop loop, OverlayHost overlays, Worker worker, Func<TimeSpan> helper, IEnumerable<string> games)
+    public Smoothness(RaceMemory memory, RaceLoop loop, OverlayHost overlays, Worker worker, IEnumerable<string> games)
     {
-        (_memory, _loop, _overlays, _worker, _helper, _notForeign) = (memory, loop, overlays, worker, helper, [.. games, Path.GetFileNameWithoutExtension(Environment.ProcessPath!)]);
+        (_memory, _loop, _overlays, _worker, _games) = (memory, loop, overlays, worker, [.. games]);
         memory.Smoothness = () => _watch?.Report;
         loop.Watch(Follow);
     }
@@ -66,13 +63,12 @@ internal sealed class Smoothness
 
     private void TakeSecond(double now)
     {
-        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Usage.Worked + _helper());
+        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime);
         // After a break without a game the difference would be more than a second's work.
         if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.Microseconds) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
         (_background, _cleanUp, _processor, _second) = (background, cleanUp, processor, now);
 
-        // A helper that has ended takes its time with it.
-        static float Since(TimeSpan now, TimeSpan before) => (float)Math.Max(0, (now - before).TotalMilliseconds);
+        static float Since(TimeSpan now, TimeSpan before) => (float)(now - before).TotalMilliseconds;
     }
 
     /// <summary>How full the memory is now, and the first of two looks at what the other programs use.</summary>
@@ -88,7 +84,7 @@ internal sealed class Smoothness
         _askAgain = double.PositiveInfinity;
         _worker.Run(() =>
         {
-            var program = BusyProgram.Between(_first.Programs, Programs.Times(), Stopwatch.GetElapsedTime(_first.At), _notForeign);
+            var program = BusyProgram.Between(_first.Programs, Programs.Times(), Stopwatch.GetElapsedTime(_first.At), _games);
             var memory = _first.Memory;
             _loop.Post(() => _watch?.Note(memory, program));
         });

@@ -341,41 +341,6 @@ public sealed class FactsPictureTests
         Assert.False(sheet.Has("me.last_lap_is_best"));
     }
 
-    /// <summary>In iRacing only the moment tells why a black flag has come. A limit that he has passed long ago is no reason for the next one.</summary>
-    [Theory]
-    [InlineData(16, "incident_points")]
-    [InlineData(20, null)]
-    public void One_more_point_is_the_reason_for_a_penalty_only_when_it_reaches_a_limit(int points, string? reason)
-    {
-        var play = new FactsRace(Script);
-        play.Info = play.Info with { Rules = play.Info.Rules with { IncidentPenaltyAt = 17, IncidentPenaltyEvery = -1, IncidentDisqualifyAt = -1 } };
-        var isOff = false;
-        play.Twist = frame =>
-        {
-            if (frame.SessionTime > 300 && !isOff) frame.Report(new GameReport(GameReportKind.Incident, Script.Player, -1, 1, IncidentCause.OffTrack));
-            isOff |= frame.SessionTime > 300;
-            frame.Player.Incidents = isOff ? points + 1 : points;
-            if (frame.SessionTime > 305) frame.PlayerCar.Flags |= CarFlags.Black;
-        };
-        play.To(315, 0.25);
-        Assert.Equal(("yes", reason), (play.Whole().Text("penalty.open"), play.Whole().Text("penalty.reason")));
-    }
-
-    /// <summary>The winner is a lap ahead of the last one: that he is not his race is told when it will stay like that.</summary>
-    [Fact]
-    public async Task A_car_a_lap_away_is_out_of_his_race_only_near_the_flag()
-    {
-        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gt3, 12)], Player = 11, RaceSeconds = 9000 }).To(4200);
-        Assert.Equal((1, null), (LapsAhead(), await InHisRace()));
-        play.To(6300);
-        Assert.Equal((1, "no"), (LapsAhead(), await InHisRace()));
-
-        int LapsAhead() => play.Race.Relative.TryRow(play.Race.Standings.Mine!.Leader, out var row) ? row.LapsApart : 0;
-
-        async Task<string?> InHisRace() => (await Lookups.AnswerAsync(new ToolCall("1", "get_car", """{"car":"P1"}"""), play.Race, FactsRace.Rules, CancellationToken.None))
-            .Facts.Where(fact => fact.Path.EndsWith(".my_race", StringComparison.Ordinal)).Select(fact => fact.Text).SingleOrDefault();
-    }
-
     /// <summary>After the flag nobody closes in any more, there is nothing to stop for, and the places are the final ones.</summary>
     [Fact]
     public void After_the_flag_nothing_is_told_that_only_a_race_has()

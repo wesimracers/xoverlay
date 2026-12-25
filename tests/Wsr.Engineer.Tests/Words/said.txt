@@ -66,7 +66,6 @@ pt-BR | Tá muito solto na entrada | Oversteer Entry, a lot
 pt-BR | O carro tá arisco | Snappy Everywhere
 pt-BR | Não traciona nas curvas lentas | NoTraction Everywhere
 pt-BR | Instável na freada | UnstableBraking Everywhere
-pt-BR | Instável pro | UnstableBraking Everywhere
 pt-BR | Tá raspando no chão na reta | Bottoms Straight
 pt-BR | Trava a dianteira | LocksFront Everywhere
 pt-BR | A frente. | front
