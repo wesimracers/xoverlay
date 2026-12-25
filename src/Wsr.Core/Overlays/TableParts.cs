@@ -256,12 +256,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
-            case "best":
-                var best = _race.Laps.BestOf(car);
-                // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
-                if (best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
-                else TableParts.Time(list, style, cell, best, 1, _quiet);
-                break;
+            case "best": TableParts.Time(list, style, cell, _race.Laps.BestOf(car), 1, _quiet); break;
             case "average": Average(cell); break;
             case "last": Last(cell); break;
             case "incidents":
