@@ -738,18 +738,18 @@ public sealed class IncidentsTests
         var drive = new Drive(knowledge: shelf).Start(1);
         drive.Stage.Run(120, () => Assert.Null(drive.Book.Approaching));
         drive.Stage.Weather.Wetness = 3;
-        // Ten seconds before the place, on two laps, then it is known.
+        // In time before the place, on some laps, then it is known.
         var (laps, first) = (new HashSet<int>(), float.NaN);
-        drive.Stage.Run(300, () =>
+        drive.Stage.Run(420, () =>
         {
             if (drive.Book.Approaching is not { } spot) return;
             Assert.Equal(0.6f, spot.Fraction, 0.01f);
             var seconds = (float)((((spot.Fraction - drive.Stage.Cars[0].Distance) % 1) + 1) % 1 * 60);
             if (laps.Add((int)drive.Stage.Cars[0].Distance)) first = seconds;
-            Assert.True(seconds is <= 10.2f or > 59.5f, $"{seconds:F1} s before");
+            Assert.True(seconds <= IncidentBook.InTime + 0.2f || seconds > 59.5f, $"{seconds:F1} s before");
         });
-        Assert.Equal(2, laps.Count);
-        Assert.Equal(10, first, 0.3f);
+        Assert.Equal(5, laps.Count);
+        Assert.Equal(IncidentBook.InTime, first, 0.3f);
         // Dry for a while, then damp again: that is news.
         drive.Stage.Weather.Wetness = 1;
         drive.Stage.Run(400, () => Assert.Null(drive.Book.Approaching));

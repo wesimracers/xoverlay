@@ -24,9 +24,8 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5;
     /// <summary>Other passes through a place without which nothing can be compared, and incidents that must share a condition.</summary>
     private const int EnoughPasses = 20, EnoughShared = 3;
-    /// <summary>Seconds before the place from which on it is announced, and laps on which that happens.</summary>
-    private const float AheadOfTime = 10;
-    private const int WarnedLaps = 2;
+    /// <summary>Laps on which a place is announced: in the first ones he fights and hears nothing of it, and who has come past it so often without trouble needs no warning.</summary>
+    private const int WarnedLaps = 5;
     /// <summary>Seconds. What the driver did so long before still belongs to a moment: the same for incidents and for ordinary passes, or a kerb that he always uses would look guilty.</summary>
     public const double JustBefore = 2;
     /// <summary>Widths of a place as a share of the lap time.</summary>
@@ -151,7 +150,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
             left = [.. left.Where((_, i) => (i - first + left.Length) % left.Length >= count)];
         }
         var found = spots.OrderBy(spot => spot.ByChance).ToArray();
-        _warnings = [.. found.Where(spot => spot.Proven).Select(spot => Array.Find(_warnings, old => LapPlace.Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known ? known with { Spot = spot } : new Warning(spot))];
+        _warnings = [.. found.Where(spot => spot.Proven || spot.Again).Select(spot => Array.Find(_warnings, old => LapPlace.Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known && (known.Spot.Again || !spot.Again) ? known with { Spot = spot } : new Warning(spot))];
         return found;
     }
 
@@ -201,7 +200,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     {
         var start = crowd[0].Fraction;
         var middle = LapPlace.Within(start + crowd.Average(record => LapPlace.Way(start, record.Fraction)));
-        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None);
+        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None) { Today = crowd.Count(record => record.Visit == Visit && !record.CloseCall) };
         // Drives in which something went wrong were not counted.
         var parts = crowd.Select(record => (int)(record.Fraction * Parts)).Distinct().ToArray();
         var others = parts.Sum(part => _passes[part * Kinds]);
@@ -242,7 +241,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
     // ---- announcing ----
 
-    /// <summary>A proven place comes within ten seconds and it is like the other times there. On two laps, then not again before the conditions have changed.</summary>
+    /// <summary>Such a place comes soon and it is like the other times there. On some laps, then not again before the conditions have changed or it has happened there again and again today.</summary>
     public HotSpot? Approaching(int me)
     {
         HotSpot? next = null;
@@ -250,7 +249,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         foreach (var warning in _warnings)
         {
             var seconds = race.Curves.Seconds(me, race.Frame.Cars[me].LapFraction, warning.Spot.Fraction).Value;
-            var near = seconds <= AheadOfTime;
+            var near = seconds <= IncidentBook.InTime;
             if (warning.Near && !near) warning.Laps++;
             warning.Near = near;
             if (IsLikeThen(me, warning.Spot)) warning.LikeThenAt = race.Now;
@@ -275,7 +274,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         bool Has(int conditions) => (conditions & Bit(true, spot.Condition)) != 0;
     }
 
-    /// <summary>A proven place and how often it was announced.</summary>
+    /// <summary>A place and how often it was announced.</summary>
     private sealed record Warning(HotSpot Spot)
     {
         public int Laps;

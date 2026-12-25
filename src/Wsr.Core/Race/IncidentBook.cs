@@ -21,6 +21,11 @@ public sealed class IncidentBook : RaceModule
     private const float Close = 0.8f, FeltWind = 4;
     /// <summary>Points that a single contact costs in iRacing.</summary>
     public const int OneContact = 4;
+    /// <summary>
+    /// Seconds before a place that catches drivers from which on it is worth a word. Somewhere in them there is mostly a quiet moment: before the Porsche curves the last one
+    /// is half a minute away from their end.
+    /// </summary>
+    public const float InTime = 30;
     /// <summary>LMU counts track limits in quarters of a point.</summary>
     private const float Quarter = 0.25f;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>
@@ -72,7 +77,7 @@ public sealed class IncidentBook : RaceModule
     public IReadOnlyList<IncidentRecord> Session { get; private set; } = [];
     /// <summary>Places on this track where things keep happening to this driver, strongest first. Only a <see cref="HotSpot.Proven"/> one is a hot spot.</summary>
     public IReadOnlyList<HotSpot> HotSpots { get; private set; } = [];
-    /// <summary>A proven hot spot is coming up within ten seconds and today's conditions match it. On two laps, then not again before the conditions have changed.</summary>
+    /// <summary>A place where it keeps going wrong comes within <see cref="InTime"/> and today's conditions match it, see <see cref="IncidentPlaces.Approaching"/>.</summary>
     public HotSpot? Approaching { get; private set; }
 
     public override void Reset()

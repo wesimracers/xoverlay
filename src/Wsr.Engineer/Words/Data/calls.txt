@@ -1077,7 +1077,21 @@ es    calm  Pierdes {target_corner.lost_s} con la referencia {target_corner.wher
 es    warm  Hay {target_corner.lost_s} por encontrar {target_corner.where}, contra la referencia.
 es    tough {target_corner.where} pierdes {target_corner.lost_s} con la referencia.
 
-[hotspot] 4 spot.where
+[hotspot] 4
+? spot.where spot.times
+en    calm  Careful {spot.where}. | Careful {spot.where}, {spot.times} times today.
+en    warm  Easy {spot.where} this time. | Easy {spot.where}, it got you {spot.times} times today.
+en    tough Focus {spot.where}. | Focus {spot.where}. {spot.times} times today.
+pt-BR calm  Cuidado {spot.where}. | Cuidado {spot.where}, já foram {spot.times} vezes hoje.
+pt-BR warm  Com calma {spot.where} agora. | Com calma {spot.where}, já foram {spot.times} vezes hoje.
+pt-BR tough Atenção {spot.where}. | Atenção {spot.where}. Já são {spot.times} vezes hoje.
+pt-PT calm  Cuidado {spot.where}. | Cuidado {spot.where}, já foram {spot.times} vezes hoje.
+pt-PT warm  Com calma {spot.where} agora. | Com calma {spot.where}, já foram {spot.times} vezes hoje.
+pt-PT tough Atenção {spot.where}. | Atenção {spot.where}. Já são {spot.times} vezes hoje.
+es    calm  Cuidado {spot.where}. | Cuidado {spot.where}, ya van {spot.times} veces hoy.
+es    warm  Con calma {spot.where} ahora. | Con calma {spot.where}, ya van {spot.times} veces hoy.
+es    tough Atención {spot.where}. | Atención {spot.where}. Ya van {spot.times} veces hoy.
+? spot.where
 en    calm  Careful {spot.where}. | Careful {spot.where}. You've had trouble there before.
 en    warm  Easy {spot.where} this time. | Easy {spot.where} this time, you've had trouble there before.
 en    tough Focus {spot.where}. | Focus {spot.where}. Not again.

@@ -68,7 +68,7 @@ internal sealed partial class Blocks
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
         ["wind"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Wind),
-        ["spot"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Spot),
+        ["spot"] = static (blocks, _, _, in subject) => blocks.Spot(subject),
         ["cheap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Cheap),
         ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
         ["order"] = static (blocks, _, _, in subject) => blocks.Order(subject.Order),
@@ -76,7 +76,7 @@ internal sealed partial class Blocks
         ["setup"] = static (blocks, _, _, in _) => blocks.WrongSetup(),
         ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
         ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
-        ["pit"] = static (blocks, _, _, in _) => blocks.PitOrder(),
+        ["pit"] = static (blocks, _, call, in _) => blocks.PitOrder(call),
         ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
         ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
     }.ToFrozenDictionary();
@@ -367,10 +367,13 @@ internal sealed partial class Blocks
 
     // ---- places ----
 
-    private void Spot()
+    /// <param name="subject">In Number how often it has gone wrong there today, when that is the news.</param>
+    private void Spot(in CallSubject subject)
     {
         Sheet.Block("spot");
-        if (race.Incidents.Approaching is { } spot) At("where", spot.Fraction);
+        if (subject.Place.Kind != PlaceKind.Unknown) At("where", subject.Place);
+        else if (race.Incidents.Approaching is { } spot) At("where", spot.Fraction);
+        if (subject.Event.Number > 0) Sheet.Add("times", subject.Event.Number, FactKind.Count);
     }
 
     /// <summary>Where a faster car goes by without costing anything.</summary>
@@ -460,12 +463,14 @@ internal sealed partial class Blocks
     }
 
     /// <summary>What to set for the next stop: the strategist's stop, without one what it takes to the finish.</summary>
-    private void PitOrder()
+    private void PitOrder(string call)
     {
         Sheet.Block("pit");
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
         ToAdd(stop);
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
+        if (call is "pit.short" or "pit.short-tell") Sheet.Word("enough", "no");
+        if ((Frame.Player.PitRequest & PitService.AutoFuel) != 0) Sheet.Word("auto", "on");
     }
 
     /// <summary>The letter of the plan we follow. Its laps have moved since the race began, its idea has not.</summary>

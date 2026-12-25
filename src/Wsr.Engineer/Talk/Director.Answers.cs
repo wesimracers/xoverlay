@@ -23,6 +23,8 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
+    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle;
+
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
     private bool _quiet;
@@ -59,7 +61,7 @@ public sealed partial class Director
     private enum TapMeaning : byte { Mark, Confirm, Copy, WhatWasThat, WhatDidIMiss, SayAgain }
 
     /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special, it marks the moment.</summary>
-    public string Tap => _call is { } call && !(call.Name == AsksToConfirm && _tap == TapMeaning.Confirm) ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
+    public string Tap => _call is { } call && !(AsksForPress(call.Name) && _tap == TapMeaning.Confirm) ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
         : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", TapMeaning.SayAgain => "say again", _ => "" };
 
     /// <summary>What the last sentence rests on, in up to three short lines, for some seconds after the driver has asked for it. Else empty.</summary>
@@ -162,7 +164,7 @@ public sealed partial class Director
     private bool TakeReply(RaceState race, string reply)
     {
         var heard = _now - _silentSince < HalfAnOrder ? _last?.Call?.Name ?? "" : "";
-        var isAsked = heard == AsksToConfirm && _pits.State == PitDeskState.Waiting;
+        var isAsked = AsksForPress(heard) && _pits.State == PitDeskState.Waiting;
         var isAboutStop = _stops.Waiting || isAsked || heard.Split('.')[0] is "box" or "window" or "plan" || heard == "answer.pit";
         switch (reply)
         {
@@ -418,7 +420,7 @@ public sealed partial class Director
         _stops.Answer();
         var cut = _cut;
         _cut = default;
-        if (_now - cut.At < JustCut && cut is { Remark: { } remark, Notice: { } notice } && !(remark.Call == AsksToConfirm && _tap == TapMeaning.Confirm))
+        if (_now - cut.At < JustCut && cut is { Remark: { } remark, Notice: { } notice } && !(AsksForPress(remark.Call) && _tap == TapMeaning.Confirm))
         {
             if (cut.Heard < NotAgain && CanForget(notice, remark)) SwitchOff(race, notice, remark);
             else if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
