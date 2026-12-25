@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-bash trial/win1.sh
+bash trial/win2.sh
