@@ -286,6 +286,8 @@ public sealed class LocalEarsTests : WithFolder
     [Theory]
     [InlineData("Yes.", 0.92f, "Yes.", 0.92f)]
     [InlineData("Yes.", 0.6f, "Yes.", 0.6f)]
+    // Out of a short "no" it makes that too, and believes it.
+    [InlineData("Yeah.", 0.95f, "Yeah.", 0)]
     [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", 0)]
     public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, float sure)
     {

@@ -129,7 +129,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             if (Noise.IsInvented(text, certainty)) return "";
             var said = repair(text);
             // What only makes sense with other words than those that were heard is a good guess, and no more.
-            Certainty = said == text ? certainty : 0;
+            Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
             return said;
         }
 
