@@ -66,12 +66,12 @@ internal static class SetupStage
         Name = "Demo GT3", Paths = ["demogt3"], Wing = new WingRule(-1.5f, 4.5f, 1.5f, -4.5f, 9), TestOrder = ["rear-wing", "rear-ride-height", "front-bar", "rear-bar", "diff-preload"],
         Settings =
         [
-            new("rear-wing", "Rear wing", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), 1, 1, 12, float.NaN, "", ""),
-            new("front-bar", "Front bar", Direction.HigherIsLess, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 1, 1, 8, float.NaN, "", ""),
-            new("rear-bar", "Rear bar", Direction.HigherIsMore, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 1, 1, 8, float.NaN, "", ""),
-            new("traction-control", "Traction control", Direction.HigherIsMore, default, 1, 1, 12, 0, "", ""),
-            new("rear-ride-height", "Rear ride height", Direction.HigherIsMore, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 0.5f, 60, 90, float.NaN, "", ""),
-            new("diff-preload", "Preload", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.Unknown, Direction.Unknown), 5, 0, 150, float.NaN, "", ""),
+            new("rear-wing", "Rear wing", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), 1, 1, 12, float.NaN, ""),
+            new("front-bar", "Front bar", Direction.HigherIsLess, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 1, 1, 8, float.NaN, ""),
+            new("rear-bar", "Rear bar", Direction.HigherIsMore, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 1, 1, 8, float.NaN, ""),
+            new("traction-control", "Traction control", Direction.HigherIsMore, default, 1, 1, 12, 0, ""),
+            new("rear-ride-height", "Rear ride height", Direction.HigherIsMore, new(Direction.HigherIsMore, Direction.HigherIsMore, Direction.HigherIsMore), 0.5f, 60, 90, float.NaN, ""),
+            new("diff-preload", "Preload", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.Unknown, Direction.Unknown), 5, 0, 150, float.NaN, ""),
         ],
     };
 

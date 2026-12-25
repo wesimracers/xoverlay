@@ -146,9 +146,14 @@ internal sealed partial class Blocks
     {
         if (stop.Lap > Mine.Lap) Sheet.Add("in", stop.Lap - Mine.Lap, FactKind.Laps);
         Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber);
+        ToAdd(stop);
+        Word("tyres", TyresOf(stop));
+    }
+
+    private void ToAdd(in PlannedStop stop)
+    {
         if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
         if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
-        Word("tyres", TyresOf(stop));
     }
 
     /// <param name="when">"now" for a stop at the end of this lap.</param>
