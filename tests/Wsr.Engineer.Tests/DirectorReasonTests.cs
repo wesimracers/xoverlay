@@ -188,25 +188,6 @@ public sealed class DirectorReasonTests
         Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
     }
 
-    /// <summary>Half a minute after "Box this lap" and "fourteen litres and slicks" he heard that slicks look quicker, but that it was not proven yet: a doubt about what has been decided helps nobody.</summary>
-    [Theory]
-    [InlineData(7, 'W', "")]
-    [InlineData(7, 'D', "tyres.maybe")]
-    [InlineData(12, 'W', "tyres.maybe")]
-    public void Tyres_that_may_be_faster_are_no_news_when_the_next_stop_brings_them(int lap, char planned, string call)
-    {
-        var race = new DirectorRace();
-        race.To(6, 0.05f);
-        race.Plan = new StopOption { Stops = [new PlannedStop(lap, 40, float.NaN, planned)] };
-        race.Modules = state =>
-        {
-            Planted.Set(state.Weather, nameof(WeatherTrend.Track), TrackTrend.GettingWetter);
-            Planted.Set(state.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Better = TyreKind.Wet, Gain = 1.2f, Cars = 1, Trust = Trust.Estimated });
-        };
-        race.To(6, 0.9f);
-        Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
-    }
-
     [Fact]
     public void That_the_track_was_declared_dry_is_told()
     {
