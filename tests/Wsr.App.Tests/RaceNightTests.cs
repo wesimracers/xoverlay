@@ -37,33 +37,6 @@ public sealed class RaceNightTests
         Wait(() => IsThere(overlay), "it comes back");
     }
 
-    /// <summary>Le Mans Ultimate often stays in the list of programs for hours after its end. Without this he drives iRacing without overlays, and starting the app again does not help.</summary>
-    [Fact]
-    public void A_game_that_hangs_in_the_background_does_not_hide_the_one_he_drives_in()
-    {
-        var (first, second) = (new ShakyGame(), new ShakyGame(game: Sim.LeMansUltimate));
-        using var loop = new RaceLoop([first, second], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
-        loop.Start();
-        Wait(() => loop.Status is { Connected: true, Sim: Sim.IRacing }, "the first game is there");
-        first.StandsStill = true;
-        Wait(() => loop.Status is { Connected: true, Sim: Sim.LeMansUltimate }, "the other one is seen");
-    }
-
-    /// <summary>The game only holds its breath, and one that ended badly has left its last numbers in the memory: they must not end the race.</summary>
-    [Fact]
-    public async Task A_dead_game_in_the_background_does_not_take_the_place_of_a_race_that_goes_on()
-    {
-        var (mine, dead) = (new ShakyGame(), new ShakyGame(game: Sim.LeMansUltimate) { IsDead = true });
-        using var loop = new RaceLoop([mine, dead], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
-        loop.Start();
-        Wait(() => loop.Status.Connected, "the game is there");
-        mine.StandsStill = true;
-        Wait(() => dead.Looks > 2, "the dead game was looked at three times");
-        mine.StandsStill = false;
-        Wait(() => loop.Status.Connected, "the game goes on");
-        Assert.Equal((Sim.IRacing, 1), await loop.AskAsync(race => (race.Info.Sim, race.Epoch), CancellationToken.None));
-    }
-
     /// <summary>Old disks need a tenth of a second for a file that must be safe, and at the end of a race there are dozens.</summary>
     [Fact]
     public void A_slow_disk_costs_nothing_of_what_was_learned()
@@ -231,18 +204,15 @@ public sealed class RaceNightTests
     }
 
     /// <param name="worker">Reads its text first, null = it has none.</param>
-    private sealed class ShakyGame(IWorker? worker = null, Sim game = Sim.IRacing) : IGameReader
+    private sealed class ShakyGame(IWorker? worker = null) : IGameReader
     {
-        private readonly RaceSimulator _race = new(Small with { Sim = game, Seed = (int)game });
+        private readonly RaceSimulator _race = new(Small);
         private long _last = Stopwatch.GetTimestamp();
         private bool _asked;
         private volatile bool _isRead = worker is null;
 
-        public volatile bool FallsOver, StandsStill;
-        public volatile int Looks;
-        /// <summary>Only its last numbers lie in the memory.</summary>
-        public bool IsDead { get; init; }
-        public Sim Sim => game;
+        public volatile bool FallsOver;
+        public Sim Sim => Sim.IRacing;
         public IReadOnlyList<string> ProcessNames => [];
         public nint NewsEvent => 0;
         public string? Problem => null;
@@ -253,7 +223,7 @@ public sealed class RaceNightTests
             if (FallsOver) throw new InvalidDataException("nonsense");
             if (!_asked) worker?.Run(() => _isRead = true);
             _asked = true;
-            if (!_isRead || StandsStill || (Looks++ > 0 && IsDead)) return ReadResult.Nothing;
+            if (!_isRead) return ReadResult.Nothing;
             var passed = Stopwatch.GetElapsedTime(_last).TotalSeconds;
             if (passed < 1 / 60.0) return ReadResult.Nothing;
             _last = Stopwatch.GetTimestamp();

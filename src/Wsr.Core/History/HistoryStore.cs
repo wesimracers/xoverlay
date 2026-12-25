@@ -78,7 +78,6 @@ public sealed class HistoryStore(string folder, IWorker worker)
     public void Erase(string id) => worker.Run(() =>
     {
         _all = [.. _all.Where(known => known.Id != id)];
-        if (_opened?.Id == id) _opened = null;
         if (_before.Earlier?.Id == id) _before.Earlier = null;
         RecordingFolder.TryDelete(PathOf(id));
     });

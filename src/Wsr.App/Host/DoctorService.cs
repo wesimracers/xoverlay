@@ -36,7 +36,6 @@ internal sealed class DoctorService : IAppService
     private IReadOnlyList<string> _missing = [];
     private IReadOnlyList<PartStatus> _parts = [];
     private double _looked = double.NegativeInfinity, _changed = double.NegativeInfinity;
-    private string _problem = "";
     private bool _looking;
     private volatile bool _isOther;
     private int _epoch;
@@ -94,8 +93,7 @@ internal sealed class DoctorService : IAppService
         var status = _loop.Status;
         // What was found on the grid says nothing about the race, and nothing about the time after it.
         if (RaceIsOn) Keep(null);
-        // Another session, or the game has begun or ceased to answer: what was said about it is over.
-        if (_isOther || status.Problem != _problem) (_isOther, _problem, _looked) = (false, status.Problem, double.NegativeInfinity);
+        if (_isOther) (_isOther, _looked) = (false, double.NegativeInfinity);
         // After a crash of the game the other facts are those of its last moment.
         if (RaceIsOn || status is { Connected: true, Moving: true }) return;
         // In the first second no part has said yet how it is, and during the first questions it is too early to complain.
