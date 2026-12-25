@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Wsr.App.Pulse;
 using Wsr.App.Windows;
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
@@ -46,7 +47,7 @@ internal sealed class ChatService : IAppService
                 app.Settings.Chat.OldWidgetSeen = true;
                 app.Save(sameStep: true);
             }),
-            Ears = new ChatEars(sound, () => _settings.Engineer), Voice = new ChatVoice(sound, () => _settings.Engineer),
+            Ears = new ChatEars(sound, () => _settings.Engineer), Voice = new ChatVoice(sound, () => _settings.Engineer), Straps = new WindowsStraps(),
         });
         app.Offer<IChatDesk>(_desk);
         loop.Watch(_desk.Watch);

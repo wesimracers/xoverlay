@@ -1,6 +1,5 @@
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
-using Wsr.Core.Overlays;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
@@ -201,36 +200,6 @@ public sealed class ChatDiscordTests : IDisposable
         Assert.Equal(bodies[0], bodies[1]);
         Assert.Contains("\"allowed_mentions\":{\"parse\":[]}", bodies[0]);
         Assert.Contains("\"enforce_nonce\":true", bodies[0]);
-    }
-
-    // ---- heart rate ----
-
-    [Fact]
-    public async Task An_old_pulse_is_taken_away_and_the_line_stays()
-    {
-        const string address = "wss://dev.pulsoid.net/api/v2/data/real_time";
-        var line = _web.Live(address);
-        var shown = new List<HeartRate>();
-        var state = "";
-        var run = Pulsoid.RunAsync(_web, "secret", shown.Add, (health, text) => state = $"{health}: {text}", _time, _stop.Token);
-        line.Arrive("""{"type":"heart_rate","timestamp":"2026-10-17T12:00:00.123Z","heartRate":{"bpm":142}}""");
-        await _time.Until(() => shown.Count == 1, step: 0);
-        Assert.Equal((142, _time.Seconds), (shown[0].Beats, shown[0].Clock));
-        Assert.DoesNotContain("secret", line.Address);
-        Assert.Equal("Bearer secret", line.Headers.Single().Value);
-        _time.Advance(29);
-        Assert.Single(shown);
-        _time.Advance(2);
-        Assert.Equal(HeartRate.None, shown[1]);
-        Assert.StartsWith("Waiting: No heart rate arrives", state);
-        Assert.False(line.Disposed);
-        line.Arrive("""{"type":"heart_rate","heartRate":{"bpm":0}}""");
-        line.Arrive("""{"type":"ingestion_pause","ingestionPause":{"ends_at":"2026-12-24T20:05:00Z"}}""");
-        await _time.Until(() => state.Contains("takes no data", StringComparison.Ordinal));
-        line.Arrive("""{"type":"heart_rate","heartRate":{"bpm":150}}""");
-        await _time.Until(() => shown.Count == 3);
-        await End(run);
-        Assert.Equal([142, 0, 150, 0], shown.Select(rate => rate.Beats));
     }
 
     // ---- OBS ----

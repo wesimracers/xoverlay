@@ -229,7 +229,10 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
-**Your pulse** comes from a watch or a chest strap through the app Pulsoid; its free plan is enough. Switch *Heart rate* on, open Pulsoid from there, press "Configure" on any widget, copy its URL and paste it. No sign-in is needed. Whoever used Overlay Manager has this address already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
+**Your pulse** comes straight from your strap or watch, over the Bluetooth of this PC: no account, no phone, nothing to pair. Switch *Heart rate* on, press *Search*, and click *This is mine* beside the name of your strap. From then on it is found by itself at every start.
+
+- **It is not in the list?** A strap talks to one device at a time. Close Pulsoid, or what else holds it on your phone. Watches and bands send their pulse only when that is switched on: with Amazfit it is "Heart rate push" in the app Zepp. Wear it, on the table it may be silent.
+- **The strap must stay with the phone?** *Another way* takes the address of a widget of Pulsoid; its free plan is enough. Whoever used Overlay Manager has one already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
 
 ## Sharing a PC
 

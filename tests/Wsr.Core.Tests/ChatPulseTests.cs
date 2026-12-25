@@ -5,7 +5,7 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>His pulse through the public address of a widget: the way that Overlay Manager went, without a login and without a paid plan.</summary>
+/// <summary>His pulse through the public address of a widget of Pulsoid: the way that Overlay Manager went, for a strap that something else holds.</summary>
 public sealed class ChatPulseTests : IDisposable
 {
     private const string Id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", Ask = "https://pulsoid.net/v1/api/public/rpc", Pulse = "wss://ramiel.pulsoid.net/listen/";
@@ -61,7 +61,7 @@ public sealed class ChatPulseTests : IDisposable
             """{"measured_at":1798215301123,"data":{"heart_rate":78}}""", "79"]) line.Arrive(frame);
         await _time.Until(() => _shown.Count == 3, step: 0);
         Assert.Equal([77, 78, 79], _shown.Select(rate => rate.Beats));
-        Assert.Equal("Good: Your heart rate arrives.", State);
+        Assert.Equal("Good: Connected through Pulsoid.", State);
         await End(run);
         Assert.Equal(HeartRate.None, _shown[^1]);
         // Whoever has the address sees his pulse, so no sentence may name it.
@@ -108,7 +108,7 @@ public sealed class ChatPulseTests : IDisposable
         second.Arrive("""{"data":{"heartRate":141}}""");
         await _time.Until(() => _shown.Count == 2);
         Assert.Equal([140, 141], _shown.Select(rate => rate.Beats));
-        Assert.Equal("Good: Your heart rate arrives.", State);
+        Assert.Equal("Good: Connected through Pulsoid.", State);
         Assert.True(first.Disposed);
         await End(run);
     }
@@ -140,7 +140,7 @@ public sealed class ChatPulseTests : IDisposable
         Assert.Equal((told, silent), (_told.Count, State));
         line.Arrive("""{"data":{"heartRate":81}}""");
         await _time.Until(() => _shown.Count == 3, step: 0);
-        Assert.Equal("Good: Your heart rate arrives.", State);
+        Assert.Equal("Good: Connected through Pulsoid.", State);
         // From now on a break is news again.
         line.Close(1006);
         await _time.Until(() => State.Contains("No connection", StringComparison.Ordinal), step: 0);

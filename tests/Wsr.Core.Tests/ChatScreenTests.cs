@@ -2,6 +2,7 @@ using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -155,41 +156,84 @@ public sealed class ChatScreenTests
     [Fact]
     public void Without_a_registration_the_page_asks_for_an_id_of_his_own()
     {
-        var chat = new StandInChat(new ChatView { TwitchWantsId = true, TwitchClosed = true, TwitchNeedsLogin = true, PulsoidWantsId = true, PulsoidClosed = true });
+        var chat = new StandInChat(new ChatView { TwitchWantsId = true, TwitchClosed = true, TwitchNeedsLogin = true });
         var page = Open(chat);
         page.App.Settings.Chat.Twitch = true;
-        page.App.Settings.Switch(page.App.Overlays.Single(overlay => overlay is HeartOverlay).Spec, true);
         page.Send(default);
         Assert.Contains("1. Register an app of your own at Twitch", page.Texts);
-        // For the pulse a widget is enough. The rest is for whoever has none.
-        Assert.DoesNotContain("1. Register an app of your own at Pulsoid", page.Texts);
-        Click(page, "Show");
-        Assert.Contains("1. Register an app of your own at Pulsoid", page.Texts);
         Assert.DoesNotContain(page.Texts, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
         Click(page, "Paste it here").Type(" abc123xyz\u200B ").Key(UiKey.Enter);
         Assert.Equal("abc123xyz", page.App.Settings.Chat.TwitchClient);
 
-        chat.View = chat.View with { TwitchClosed = false, PulsoidClosed = false };
+        chat.View = chat.View with { TwitchClosed = false };
         page.Send(default);
         Assert.Contains("abc123xyz", page.Texts);
         Assert.Contains("Sign in with Twitch", page.Texts);
-        Assert.Contains("Sign in with Pulsoid", page.Texts);
         Assert.DoesNotContain("1. Register an app of your own at Twitch", page.Texts);
         // A version that is registered needs nothing of that.
-        chat.View = chat.View with { TwitchWantsId = false, PulsoidWantsId = false };
+        chat.View = chat.View with { TwitchWantsId = false };
         page.Send(default);
         Assert.DoesNotContain("Client ID of your own app", page.Texts);
     }
 
-    [Fact]
-    public void The_pulse_needs_one_pasted_address()
+    private static Stage OpenHeart(StandInChat chat)
     {
-        const string address = "https://pulsoid.net/widget/view/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", wrong = "That was no address of a Pulsoid widget. Please copy it once more.";
-        var chat = new StandInChat(new ChatView());
         var page = Open(chat);
         page.App.Settings.Chat.Twitch = false;
         page.App.Settings.Switch(page.App.Overlays.Single(overlay => overlay is HeartOverlay).Spec, true);
+        return page.Send(default);
+    }
+
+    /// <summary>He wants no other app for his pulse: one search, one click, and the number is there.</summary>
+    [Fact]
+    public void His_strap_is_the_first_way_to_the_pulse()
+    {
+        Strap mine = new(0xC10203040506, true, "Helio Strap"), other = new(2, false, "");
+        var chat = new StandInChat(new ChatView());
+        var page = OpenHeart(chat);
+        Click(page, "Search");
+        chat.View = new ChatView { Search = new StrapSearch(true, [new(other, -85), new(mine, -50)], "") };
         page.Send(default);
+        Assert.True(page.Shows("Searching") && page.Shows("A strap without a name") && page.Shows("Strong signal.") && page.Shows("Weak signal: come closer, or give Bluetooth an antenna."));
+        page.Clock += 1;
+        page.Click("This is mine", 1);
+        Assert.Equal(["search", "Helio Strap"], chat.Straps);
+        // Connected: name and live number, and no word about any other way.
+        chat.View = new ChatView { StrapName = "Helio Strap", Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Heart] = new("Heart rate", Health.Good, "Connected to your strap.") } };
+        chat.Beats = 77;
+        page.Send(default);
+        Assert.True(page.Shows("Connected to your strap. 77 beats a minute.") && page.Shows("Helio Strap") && !page.Shows("Another way") && !page.Shows("Pulsoid"));
+        Click(page, "Another one");
+        Assert.Equal("search", chat.Straps[^1]);
+        Assert.DoesNotContain(page.Texts, text => text.Contains("0203", StringComparison.Ordinal));
+        Assert.Empty(page.CutOff());
+    }
+
+    /// <summary>The most likely evening: Pulsoid on the phone still holds the strap. Then he must read what to do, and what his strap needs.</summary>
+    [Fact]
+    public void Whoever_finds_no_strap_reads_who_may_hold_it()
+    {
+        var chat = new StandInChat(new ChatView());
+        var page = OpenHeart(chat);
+        chat.View = new ChatView { Search = new StrapSearch(false, [], "") };
+        var read = string.Join(' ', page.Send(default).Texts);
+        Assert.Contains("No strap found. A strap talks to one device at a time: close Pulsoid, or what else holds it on your phone. An Amazfit shows itself only when \"Heart rate push\" is on in the app Zepp.", read, StringComparison.Ordinal);
+        Click(page, "Search again");
+        chat.View = new ChatView { Search = new StrapSearch(false, [], "Bluetooth is switched off. Switch it on in the settings of Windows.") };
+        page.Send(default);
+        Assert.True(page.Shows("Bluetooth is switched off.") && !page.Shows("No strap found."));
+        Click(page, "Close");
+        Assert.Equal(["search", "stop"], chat.Straps);
+    }
+
+    [Fact]
+    public void A_widget_of_Pulsoid_needs_one_pasted_address()
+    {
+        const string address = "https://pulsoid.net/widget/view/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", wrong = "That was no address of a Pulsoid widget. Please copy it once more.";
+        var chat = new StandInChat(new ChatView());
+        var page = OpenHeart(chat);
+        Assert.False(page.Shows("Paste it here"));
+        Click(page, "Show");
         Click(page, "Paste it here").Type("my heart").Key(UiKey.Enter);
         Assert.Contains(wrong, page.Texts);
         Assert.Empty(chat.Kept);
@@ -197,12 +241,11 @@ public sealed class ChatScreenTests
         Assert.DoesNotContain(page.Texts, text => text.Contains("0a1b", StringComparison.Ordinal));
         page.Key(UiKey.Enter);
         Assert.Equal([("pulsoid-widget", address)], chat.Kept);
-        // With it all other ways are only noise.
         chat.View = new ChatView { Kept = new HashSet<string> { "pulsoid-widget" } };
         page.Send(default);
         Assert.Contains("Address of your Pulsoid widget", page.Texts);
         Assert.Contains("Saved. Paste a new one here.", page.Texts);
-        Assert.DoesNotContain(page.Texts, text => text == wrong || text.StartsWith("1. ", StringComparison.Ordinal) || text.Contains("Without a widget", StringComparison.Ordinal));
+        Assert.DoesNotContain(page.Texts, text => text == wrong || text.StartsWith("1. ", StringComparison.Ordinal));
         Assert.Empty(page.CutOff());
     }
 

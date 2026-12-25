@@ -5,8 +5,8 @@ public enum ChatPlatform : byte
     Twitch,
     YouTube,
     Discord,
-    /// <summary>No chat: the heart rate. It signs in and stays connected in the same way.</summary>
-    Pulsoid,
+    /// <summary>No chat: the heart rate. It stays connected in the same way.</summary>
+    Heart,
 }
 
 public enum ChatKind : byte

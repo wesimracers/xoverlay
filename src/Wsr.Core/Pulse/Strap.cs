@@ -11,7 +11,7 @@ namespace Wsr.Core.Pulse;
 /// <param name="Name">What it calls itself, empty when it does not say.</param>
 public sealed record Strap(ulong Address, bool IsRandom, string Name)
 {
-    public const string Secret = "pulse-strap";
+    public const string Secret = "pulse-strap", Nameless = "A strap without a name";
 
     /// <summary>Of the addresses that are made up some last, and the others are made anew every few minutes. Then only the name tells which one it is.</summary>
     private bool Changes => IsRandom && Address >> 46 != 3;
