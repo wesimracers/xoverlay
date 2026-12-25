@@ -21,10 +21,10 @@ public sealed class EngineerOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "engineer", Title = "Engineer", Purpose = "What did your engineer say, and what does he propose?", Rate = 5, InGarageByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (360, 86), Least = (0.65f, 0.75f), Audience = Audience.DriverOnly,
+        FreeSize = (360, 86), Audience = Audience.DriverOnly,
     };
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Size.Width, style.Size.Height + (IsLarge(context) ? style.Raised(GarageRows * style.RowHeight) : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Size.Width, style.Size.Height + (IsLarge(context) ? GarageRows * style.RowHeight : 0));
 
     /// <summary>While it is arranged on the screen the driver sees how much room it takes at most.</summary>
     private static bool IsLarge(OverlayContext context) => context.Garage || context.Example;

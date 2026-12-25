@@ -18,6 +18,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     /// <summary>With every question the whole conversation goes along. What stands in the book already is not written again.</summary>
     private readonly ConditionalWeakTable<BrainItem, BrainItem> _written = [];
     private string _rules = "";
+    private int _folder;
 
     public string Provider => brain.Provider;
     public bool CostsNothing => brain.CostsNothing;
@@ -25,11 +26,12 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => brain.ListModelsAsync(stop);
     public ValueTask WarmUpAsync(BrainRequest stablePart, CancellationToken stop) => brain.WarmUpAsync(stablePart, stop);
 
-    public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
+    public IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, CancellationToken stop) => book.IsOn ? KeepAsync(request, stop) : brain.RunAsync(request, stop);
+
+    private async IAsyncEnumerable<BrainEvent> KeepAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
-        var (began, answer, end) = (Stopwatch.GetTimestamp(), new StringBuilder(), "given up");
-        var number = book.IsOn ? Interlocked.Increment(ref _count) : 0;
-        if (number > 0) book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, thinks {request.Depth}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
+        var (number, began, answer, end) = (Interlocked.Increment(ref _count), Stopwatch.GetTimestamp(), new StringBuilder(), "given up");
+        book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, thinks {request.Depth}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
         try
         {
             await using var events = brain.RunAsync(request, stop).GetAsyncEnumerator(stop);
@@ -55,13 +57,19 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
         }
         finally
         {
-            if (number > 0) book.Add(Page, $"---- answer {number}, after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s, {end}\n{answer}\n\n");
+            book.Add(Page, $"---- answer {number}, after {Stopwatch.GetElapsedTime(began).TotalSeconds:0.0} s, {end}\n{answer}\n\n");
         }
     }
 
     private string Question(BrainRequest request)
     {
         var text = new StringBuilder();
+        // Whoever looks for a fault has the folder of one session.
+        if (book.FolderNumber is var folder && folder != _folder)
+        {
+            _written.Clear();
+            (_rules, _folder) = ("", folder);
+        }
         if (request.Rules != _rules) Line("RULES", _rules = request.Rules);
         foreach (var item in request.History)
         {

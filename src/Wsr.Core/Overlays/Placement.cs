@@ -113,10 +113,7 @@ public static class Placement
         return (left < wide ? Edges.Left : right < wide ? Edges.Right : Edges.None) | (top < high ? Edges.Top : bottom < high ? Edges.Bottom : Edges.None);
     }
 
-    /// <summary>
-    /// The room that an overlay gets when he pulls it so far. An edge stops at that of the screen, and snaps to that of another overlay. A corner goes along the diagonal, however crooked he pulls, so that the
-    /// overlay keeps its shape.
-    /// </summary>
+    /// <summary>The room that an overlay gets when he pulls it so far. An edge stops at that of the screen, and snaps to that of another overlay.</summary>
     public static (int Width, int Height) Pull(Box overlay, Edges held, int dx, int dy, Box screen, ReadOnlySpan<Box> others)
     {
         int left = overlay.X, top = overlay.Y, right = overlay.Right, bottom = overlay.Bottom;
@@ -131,12 +128,7 @@ public static class Placement
             case Edges.Top: top = Nearest(top, screen.Y + Edge, others, static other => (other.Y, other.Bottom + 4)); break;
             case Edges.Bottom: bottom = Nearest(bottom, screen.Bottom - Edge, others, static other => (other.Bottom, other.Y - 4)); break;
         }
-        var (width, height) = (Math.Max(1, right - left), Math.Max(1, bottom - top));
-        if (held is Edges.Left or Edges.Right or Edges.Top or Edges.Bottom) return (width, height);
-        var times = (((float)width * overlay.Width) + ((float)height * overlay.Height)) / (((float)overlay.Width * overlay.Width) + ((float)overlay.Height * overlay.Height));
-        var (most, highest) = (held.HasFlag(Edges.Left) ? overlay.Right - screen.X : screen.Right - overlay.X, held.HasFlag(Edges.Top) ? overlay.Bottom - screen.Y : screen.Bottom - overlay.Y);
-        times = Math.Min(times, Math.Min((float)most / overlay.Width, (float)highest / overlay.Height));
-        return (Math.Max(1, (int)MathF.Round(overlay.Width * times)), Math.Max(1, (int)MathF.Round(overlay.Height * times)));
+        return (Math.Max(1, right - left), Math.Max(1, bottom - top));
 
         static int Nearest(int line, int ofScreen, ReadOnlySpan<Box> others, Func<Box, (int, int)> lines)
         {
@@ -151,9 +143,9 @@ public static class Placement
         }
     }
 
-    /// <summary>In another size, with the sides that he does not hold where they were. A round one that gets wider although he pulls it down moves away from the edge of the screen.</summary>
-    public static Box Resized(Box overlay, Edges held, int width, int height, Box screen) =>
-        KeepInside(new Box(held.HasFlag(Edges.Left) ? overlay.Right - width : overlay.X, held.HasFlag(Edges.Top) ? overlay.Bottom - height : overlay.Y, width, height), screen);
+    /// <summary>In another size, with the sides that he does not hold where they were.</summary>
+    public static Box Resized(Box overlay, Edges held, int width, int height) =>
+        new(held.HasFlag(Edges.Left) ? overlay.Right - width : overlay.X, held.HasFlag(Edges.Top) ? overlay.Bottom - height : overlay.Y, width, height);
 
     private static Box KeepInside(Box place, Box screen) => place with
     {
