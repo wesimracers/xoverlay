@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-export WSR_WORKSHOP=$GITHUB_SHA; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=detailed" -p:RunAnalyzers=false --filter "FullyQualifiedName~From_the_source_on_GitHub" 2>&1 | grep -vE "^\s+at |warning|->" | tail -50
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -60
