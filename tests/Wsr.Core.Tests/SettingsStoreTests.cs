@@ -1,14 +1,11 @@
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class SettingsStoreTests : IDisposable
+public sealed class SettingsStoreTests : WithFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-settings").FullName;
-
     private string File => Path.Combine(_folder, "settings.json");
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
     public void Broken_settings_are_kept_beside_the_new_ones_and_the_user_is_told()

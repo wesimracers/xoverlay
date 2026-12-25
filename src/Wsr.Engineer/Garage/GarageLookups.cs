@@ -9,7 +9,6 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
-using Measure = Wsr.Core.Setup.Measure;
 
 namespace Wsr.Engineer.Garage;
 

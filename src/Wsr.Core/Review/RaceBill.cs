@@ -1,4 +1,3 @@
-using Wsr.Core.Model;
 using Wsr.Core.Race;
 
 namespace Wsr.Core.Review;

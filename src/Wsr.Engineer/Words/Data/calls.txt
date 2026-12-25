@@ -567,9 +567,12 @@ pt-BR tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa. | Acho que 
 pt-PT calm  Acho que os pneus aguentam {tyres.good_for_laps}. | Acho que os pneus aguentam {tyres.good_for_laps}. O pior é o {tyres.worst}.
 pt-PT warm  Acho que estes pneus duram {tyres.good_for_laps}. | Acho que estes pneus duram {tyres.good_for_laps}. Poupa o {tyres.worst}.
 pt-PT tough Acho que os pneus aguentam {tyres.good_for_laps}. Poupa-os. | Acho que os pneus aguentam {tyres.good_for_laps}. Alivia o {tyres.worst}.
-es    calm  Creo que los neumáticos aguantan {tyres.good_for_laps}. | Creo que los neumáticos aguantan {tyres.good_for_laps}. El peor es el {tyres.worst}.
-es    warm  Creo que estos neumáticos duran {tyres.good_for_laps}. | Creo que estos neumáticos duran {tyres.good_for_laps}. Cuida el {tyres.worst}.
-es    tough Creo que los neumáticos aguantan {tyres.good_for_laps}. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps}. Exige menos al {tyres.worst}.
+es-ES calm  Creo que los neumáticos aguantan {tyres.good_for_laps}. | Creo que los neumáticos aguantan {tyres.good_for_laps}. El peor es el {tyres.worst}.
+es-419 calm  Creo que las llantas aguantan {tyres.good_for_laps}. | Creo que las llantas aguantan {tyres.good_for_laps}. La peor es la {tyres.worst}.
+es-ES warm  Creo que estos neumáticos duran {tyres.good_for_laps}. | Creo que estos neumáticos duran {tyres.good_for_laps}. Cuida el {tyres.worst}.
+es-419 warm  Creo que estas llantas duran {tyres.good_for_laps}. | Creo que estas llantas duran {tyres.good_for_laps}. Cuida la {tyres.worst}.
+es-ES tough Creo que los neumáticos aguantan {tyres.good_for_laps}. Cuídalos. | Creo que los neumáticos aguantan {tyres.good_for_laps}. Exige menos al {tyres.worst}.
+es-419 tough Creo que las llantas aguantan {tyres.good_for_laps}. Cuídalas. | Creo que las llantas aguantan {tyres.good_for_laps}. Exige menos a la {tyres.worst}.
 ? tyres.used_laps
 en    calm  {tyres.used_laps} on these tyres. | {tyres.used_laps} on these tyres now. How do they feel?
 en    warm  {tyres.used_laps} on these tyres. Nice job. | {tyres.used_laps} on these tyres and still going. How do they feel?
@@ -580,9 +583,12 @@ pt-BR tough {tyres.used_laps} com esses pneus. Cuida deles.
 pt-PT calm  {tyres.used_laps} com estes pneus. | {tyres.used_laps} com estes pneus. Como estão?
 pt-PT warm  {tyres.used_laps} com estes pneus. Bom trabalho. | {tyres.used_laps} com estes pneus e ainda a andar bem. Como estão?
 pt-PT tough {tyres.used_laps} com estes pneus. Poupa-os.
-es    calm  {tyres.used_laps} con estos neumáticos. | {tyres.used_laps} con estos neumáticos. ¿Cómo los sientes?
-es    warm  {tyres.used_laps} con estos neumáticos. Buen trabajo. | {tyres.used_laps} con estos neumáticos, buen trabajo. ¿Cómo los sientes?
-es    tough {tyres.used_laps} con estos neumáticos. Cuídalos.
+es-ES calm  {tyres.used_laps} con estos neumáticos. | {tyres.used_laps} con estos neumáticos. ¿Cómo los sientes?
+es-419 calm  {tyres.used_laps} con estas llantas. | {tyres.used_laps} con estas llantas. ¿Cómo las sientes?
+es-ES warm  {tyres.used_laps} con estos neumáticos. Buen trabajo. | {tyres.used_laps} con estos neumáticos, buen trabajo. ¿Cómo los sientes?
+es-419 warm  {tyres.used_laps} con estas llantas. Buen trabajo. | {tyres.used_laps} con estas llantas, buen trabajo. ¿Cómo las sientes?
+es-ES tough {tyres.used_laps} con estos neumáticos. Cuídalos.
+es-419 tough {tyres.used_laps} con estas llantas. Cuídalas.
 
 [tyres.switch] 2
 ? weather.faster_tyre=dry
@@ -608,9 +614,12 @@ pt-BR tough Pneus de chuva já são mais rápidos. Se prepara. | Pneus de chuva 
 pt-PT calm  Os pneus de chuva já são mais rápidos. | Os pneus de chuva já são mais rápidos, {weather.faster_by_s_per_lap}.
 pt-PT warm  É hora dos pneus de chuva, já são mais rápidos. | Os pneus de chuva já são mais rápidos, {weather.faster_by_s_per_lap}. Bom momento para pensar na troca.
 pt-PT tough Os pneus de chuva já são mais rápidos. Prepara-te. | Os pneus de chuva já são mais rápidos, {weather.faster_by_s_per_lap}. Prepara-te para trocar.
-es    calm  Los neumáticos de lluvia ya son más rápidos. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}.
-es    warm  Es hora de los neumáticos de lluvia, ya son más rápidos. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}. Buen momento para pensar en el cambio.
-es    tough Los neumáticos de lluvia ya son más rápidos. Prepárate. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
+es-ES calm  Los neumáticos de lluvia ya son más rápidos. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}.
+es-419 calm  Las llantas de lluvia ya son más rápidas. | Las llantas de lluvia ya son más rápidas, {weather.faster_by_s_per_lap}.
+es-ES warm  Es hora de los neumáticos de lluvia, ya son más rápidos. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}. Buen momento para pensar en el cambio.
+es-419 warm  Es hora de las llantas de lluvia, ya son más rápidas. | Las llantas de lluvia ya son más rápidas, {weather.faster_by_s_per_lap}. Buen momento para pensar en el cambio.
+es-ES tough Los neumáticos de lluvia ya son más rápidos. Prepárate. | Los neumáticos de lluvia ya son más rápidos, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
+es-419 tough Las llantas de lluvia ya son más rápidas. Prepárate. | Las llantas de lluvia ya son más rápidas, {weather.faster_by_s_per_lap}. Prepárate para cambiar.
 
 [track.drying] 3 weather.trend=drying
 en    calm  The track is drying. | The track is drying. It is {weather.track} now.
@@ -694,7 +703,7 @@ en    any  Race control has declared it wet. Wet tyres are allowed.
 pt-BR any  A direção de prova declarou pista molhada. Pneus de chuva liberados.
 pt-PT any  A direção de corrida declarou pista molhada. Pneus de chuva autorizados.
 es-ES any  Dirección de carrera ha declarado pista mojada. Neumáticos de lluvia permitidos.
-es-419 any  Dirección de carrera declaró pista mojada. Neumáticos de lluvia permitidos.
+es-419 any  Dirección de carrera declaró pista mojada. Llantas de lluvia permitidas.
 ? weather.declared=dry
 en    any  Race control has declared the track dry.
 pt-BR any  A direção de prova declarou pista seca.

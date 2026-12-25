@@ -1,14 +1,13 @@
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
-internal enum ServiceHealth : byte { Off, Good, Waiting, Attention, Broken }
-
 /// <param name="Text">One short sentence for the user, in plain words: what is going on and what to do.</param>
-internal sealed record ServiceState(ServiceHealth Health, string Text)
+internal sealed record ServiceState(Health Health, string Text)
 {
-    public static readonly ServiceState Off = new(ServiceHealth.Off, "Off");
+    public static readonly ServiceState Off = new(Health.Off, "Off");
 }
 
 /// <summary>

@@ -339,7 +339,6 @@ internal sealed class StageRace(TalkStage stage) : IRaceAccess
     public RaceState State { get; } = new(NoKnowledge.Instance);
     /// <summary>Seconds until it has a moment. Infinity: it hangs.</summary>
     public double Delay { get; set; } = 0.016;
-    public bool Driving { get; set; } = true;
     public double Clock => stage.Now;
 
     public void Follow(Action<RaceState>? everyFrame)
@@ -374,7 +373,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
 {
     public string Provider => "stage";
     public LiveVoiceTraits Traits => new(24_000, StageSpeaker.Rate, Exact, Bills);
-    public IReadOnlyList<string> Models => [];
 
     public bool Exact { get; set; }
     public bool Bills { get; set; } = true;
