@@ -98,6 +98,11 @@ public sealed class Preview
                 case DrawKind.Shape: to.Shape(box, command.Resource, command.Color, command.Size); break;
                 case DrawKind.Trace: to.Trace(box, from.ValuesOf(command), Math.Max(1, command.Size * scale), command.Color); break;
                 case DrawKind.Line: to.Line(x + (command.X0 * scale), y + (command.Y0 * scale), x + (command.X1 * scale), y + (command.Y1 * scale), Math.Max(0.7f, command.Size * scale), command.Color); break;
+                case DrawKind.Path:
+                    var points = from.PointsOf(command).ToArray();
+                    for (var i = 0; i < points.Length; i++) points[i] = (points[i] + (i % 2 == 0 ? command.X0 : command.Y0)) * scale;
+                    to.Path(points, Math.Max(0.7f, command.Size * scale), command.Color, x, y);
+                    break;
                 case DrawKind.Text:
                     var font = ui.Fonts.ById(command.Resource);
                     var text = from.TextOf(command);

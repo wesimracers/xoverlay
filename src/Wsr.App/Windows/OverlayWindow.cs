@@ -22,6 +22,8 @@ internal sealed unsafe class OverlayWindow : IDisposable
 {
     private const string ClassName = "wesimracers.overlay";
     private const uint LWA_ALPHA = 2, ULW_ALPHA = 2;
+    /// <summary>Every piece that is handed over costs as much as so many pixels: Windows needs 20 microseconds for the call and one for 1400 pixels.</summary>
+    public const int PieceCosts = 28_000;
     private static readonly Dictionary<nint, OverlayWindow> Open = [];
     private readonly bool _clickThrough;
     private Dib _picture;

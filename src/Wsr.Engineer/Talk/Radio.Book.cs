@@ -21,7 +21,7 @@ public sealed partial class Radio
         _kept = "";
         if (press.Kept is not { Count: > 0 } pieces) return;
         var sound = pieces.SelectMany(piece => piece).ToArray();
-        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s{(press.Deaf > 0.05 ? $", without the first {press.Deaf:0.00} s, because the microphone had to wake up" : "")}";
+        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s";
         if (press.IsNote) Book.Say(You, "(a note for himself)", _kept[2..]);
     }
 
