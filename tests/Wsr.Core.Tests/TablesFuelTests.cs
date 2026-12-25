@@ -31,18 +31,7 @@ public sealed class TablesFuelTests
         TablesStage.Put(plan, nameof(ResourcePlan.ToSet), add);
     }
 
-    /// <summary>With the line below the numbers, for whoever has switched it on.</summary>
-    private static TablePicture Draw(OverlayContext context, LookSettings? look = null) => TablesStage.Draw(new FuelOverlay(), context, new OverlaySettings { Options = { ["outlook"] = "on" } }, look: look);
-
-    /// <summary>A driver found "STOP BY L28" annoying: it made the window taller, and he watches the laps in the tank himself. What follows from them the engineer says when he is asked.</summary>
-    [Fact]
-    public void There_is_no_sentence_below_the_numbers_until_somebody_wants_it()
-    {
-        var context = Tank(11.4f, 40);
-        var plain = TablesStage.Draw(new FuelOverlay(), context);
-        Assert.Equal(["LAPS LEFT TO GO ADD LAST AVG", "11.4 40.0 24 L 2.91 2.87"], plain.Lines);
-        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
-    }
+    private static TablePicture Draw(OverlayContext context, LookSettings? look = null) => TablesStage.Draw(new FuelOverlay(), context, look: look);
 
     [Fact]
     public void The_laps_in_the_tank_are_the_largest_number()
@@ -136,7 +125,7 @@ public sealed class TablesFuelTests
         var context = Tank(11.4f, 12.3f, 2.66f);
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotal), 29);
         TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsTotalSafe), 30);
-        var settings = new OverlaySettings { Options = { ["outlook"] = "on" }, Columns = [.. new FuelOverlay().Spec.Columns.Where(column => column.Id is not ("left" or "to-go")).Select(column => new ColumnSettings { Id = column.Id, On = false })] };
+        var settings = new OverlaySettings { Columns = [.. new FuelOverlay().Spec.Columns.Where(column => column.Id is not ("left" or "to-go")).Select(column => new ColumnSettings { Id = column.Id, On = false })] };
         Assert.Equal("SHORT 2.6 L", TablesStage.Draw(new FuelOverlay(), context, settings).Lines[^1]);
     }
 

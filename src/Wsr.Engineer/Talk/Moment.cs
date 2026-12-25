@@ -5,7 +5,7 @@ using Wsr.Core.Settings;
 namespace Wsr.Engineer.Talk;
 
 /// <summary>
-/// Has the driver ears now, and for how long? After a corner plus his delay, never over braking, in a race never with a car beside him. Where nobody
+/// Has the driver ears now, and for how long? After a corner plus his delay, never over braking, never with a car beside him. Where nobody
 /// has learned the track yet only what he does at this moment counts, and only for something short.
 /// </summary>
 internal sealed class Moment
@@ -23,8 +23,8 @@ internal sealed class Moment
     private const float FightFor = 5, Train = 60, Away = 1.5f;
     /// <summary>In the last two laps only what is over soon, and the fight for a place.</summary>
     private const float LastLaps = 2;
-    /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again. In practice a car that stays beside him is company and no fight.</summary>
-    private const double Spotter = 1, StaysBeside = 3;
+    /// <summary>iRacing's own spotter speaks when a car comes beside or is gone again.</summary>
+    private const double Spotter = 0.7;
     private const double AfterTrouble = 10, OnlyTheOrder = 20;
     /// <summary>Seconds. Before the ticks that lead him to a braking point he wants silence, and nothing worth saying is shorter than this.</summary>
     private const float BeforeTicks = 0.8f, Shortest = 2.5f;
@@ -82,7 +82,7 @@ internal sealed class Moment
             : now - _troubleAt < AfterTrouble ? "something had just happened to him"
             // Two by two behind the safety car is no fight.
             : now - _neutralAt > OnlyTheOrder ? ""
-            : _beside is not (SideBySide.Unknown or SideBySide.Clear) && (race.Session.IsRace || now - _besideAt < StaysBeside) ? "a car was beside him"
+            : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
             : now - _besideAt < Spotter ? "the spotter was speaking"
             : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"
             : FirstLap(race) ? "the race had just begun"
@@ -93,7 +93,7 @@ internal sealed class Moment
 
     private void LookAround(RaceState race, double now)
     {
-        Traffic = race.Session.IsRace && (race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Relative.Behind is [{ Interval: > -Near }, ..]);
+        Traffic = race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Relative.Behind is [{ Interval: > -Near }, ..];
         var (ahead, behind) = (CloseRival(race.Relative.Ahead, _ahead), CloseRival(race.Relative.Behind, _behind));
         // Somebody new, or one who was on the other side before.
         if ((ahead >= 0 && ahead != _ahead) || (behind >= 0 && behind != _behind)) _fightSince = now;
@@ -123,7 +123,7 @@ internal sealed class Moment
         if (ticksIn < Math.Max(seconds, Shortest)) return float.NaN;
         if (_where == SpeakPlace.Anywhere) return ticksIn;
         // Flat out through a long bend is no work, but on the wish of the driver only a straight will do.
-        var most = _where == SpeakPlace.Straights ? 0 : 1;
+        var most = _where == SpeakPlace.Straights || urgency > 2 ? 0 : 1;
         if (_track.Load > most) return float.NaN;
         var quiet = _track.NextQuiet(seconds);
         if (float.IsNaN(quiet.StartsIn))
@@ -138,11 +138,7 @@ internal sealed class Moment
     public QuietStretch Next(float seconds)
     {
         if (_where == SpeakPlace.Anywhere) return new QuietStretch(0, float.PositiveInfinity);
-        return Late(_track.NextQuiet(seconds));
+        var quiet = _track.NextQuiet(seconds);
+        return quiet.StartsIn > 0 ? new QuietStretch(quiet.StartsIn + _delay, quiet.Seconds - _delay) : quiet;
     }
-
-    /// <summary>The last chance for something that takes so long before he brakes at this place, and how much room there is from its beginning.</summary>
-    public QuietStretch Last(float place, float seconds) => _track.LastQuiet(place, seconds + _delay) is { StartsIn: > 0 } later ? Late(later) : _track.LastQuiet(place, seconds);
-
-    private QuietStretch Late(QuietStretch quiet) => quiet.StartsIn > 0 ? new QuietStretch(quiet.StartsIn + _delay, quiet.Seconds - _delay) : quiet;
 }

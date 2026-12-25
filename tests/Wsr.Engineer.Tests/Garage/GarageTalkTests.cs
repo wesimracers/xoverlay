@@ -1,6 +1,4 @@
-using Wsr.Core.Buttons;
 using Wsr.Core.Model;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
@@ -48,7 +46,7 @@ public sealed class GarageTalkTests
     private static GarageStage AtFirstChange(Sim sim = Sim.IRacing, int minutes = 45)
     {
         var stage = Garage(sim);
-        Say(stage, $"Let's test the setup, I have {minutes} minutes and it pushes on exit.", "setup.offer");
+        Say(stage, $"I have {minutes} minutes and it pushes on exit.", "setup.offer");
         Say(stage, "Quick.", "test.first-run");
         Run(stage);
         Hear(stage, "test.change");
@@ -157,73 +155,6 @@ public sealed class GarageTalkTests
         stage.Live(90);
         Assert.Contains(answer, stage.Said);
         Assert.DoesNotContain("setup.time", stage.Said.SkipWhile(call => call != answer));
-    }
-
-    // ---- the right moment to ask for his time ----
-
-    private static GarageStage Test(Action<GarageStage> begins) => new(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary(), begins: begins);
-
-    [Fact]
-    public void Whoever_sits_down_in_the_car_at_once_is_asked_there_how_long_he_has()
-    {
-        var stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        Say(stage, "About 45 minutes.", "lead.time");
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-    }
-
-    [Fact]
-    public void Sitting_down_does_not_end_the_question_and_driving_off_leaves_time_for_the_answer()
-    {
-        var stage = Test(stage => stage.Live(5));
-        stage.Sits = true;
-        stage.Live(10);
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
-        Hear(stage, "lead.time");
-        stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        stage.GoOut();
-        stage.Live(60);
-        Assert.False(stage.Desk.TakesButtons);
-        Say(stage, "About 45 minutes.", "lead.time");
-    }
-
-    /// <summary>Without a word: two buttons make the time longer or shorter, one agrees, and the card shows what it is.</summary>
-    [Fact]
-    public void His_time_can_be_set_with_buttons_too()
-    {
-        var stage = Test(stage => stage.Sits = true);
-        stage.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel:1", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.BetterThanBefore).ToString() } });
-        stage.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel:2", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.WorseThanBefore).ToString() } });
-        Hear(stage, "setup.open", within: 15);
-        Assert.Equal("45 minutes", stage.Desk.Card.Proposal);
-        Assert.Contains(stage.Desk.Card.Keys, key => key.Meaning == "Longer");
-        Assert.Contains(stage.Desk.Card.Keys, key => key.Meaning == "Shorter");
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.BetterThanBefore), stage.Race));
-        stage.Live(1);
-        Assert.Equal("60 minutes", stage.Desk.Card.Proposal);
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
-        Hear(stage, "lead.time");
-        Assert.Contains("one hour", Text(stage, "lead.time"), StringComparison.Ordinal);
-    }
-
-    /// <summary>A driver came back from a test session to leave it, and was asked how long he had, one second before the game was closed.</summary>
-    [Fact]
-    public void Whoever_comes_back_from_the_track_is_not_asked_how_long_he_has()
-    {
-        var stage = Test(stage => stage.GoOut());
-        stage.Live(100);
-        stage.ComeIn();
-        stage.Live(120);
-        Assert.DoesNotContain("setup.open", stage.Said);
-        // He can still begin it himself, and the next session is a new one.
-        stage.IsOwn();
-        Say(stage, "I have 45 minutes and it pushes on exit.", "setup.offer");
-        var next = Test(stage => stage.GoOut());
-        next.Live(100);
-        next.NextSession();
-        Hear(next, "setup.open");
     }
 
     // ---- second thoughts and late answers ----
@@ -345,7 +276,7 @@ public sealed class GarageTalkTests
         stage.NextSession();
         stage.IsOwn();
         stage.Live(30);
-        Say(stage, "45 minutes, and it pushes on exit.", "lead.try");
+        Say(stage, "45 minutes, and it pushes on exit.", "setup.offer");
     }
 
     // ---- on the track ----

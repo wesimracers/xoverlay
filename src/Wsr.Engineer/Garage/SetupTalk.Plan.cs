@@ -66,6 +66,7 @@ internal sealed partial class SetupTalk
     /// <summary>Asks for the next thing that is missing. When nothing is, he says what he would do.</summary>
     private void GoOn(RaceState race, bool isNew = false)
     {
+        _hasSpoken = true;
         if (race.Session.IsRace) Say("setup.race");
         else if (!_lab.IsReady) Say(("setup.no-car", _lab.Place.Car.Length == 0 ? Sheet() : race.Info.Sim switch
         {
@@ -78,7 +79,6 @@ internal sealed partial class SetupTalk
             if (!_plan.KnowsWhere && EitherOr.For(bothers, _plan.Where) is { } sides) Ask(race, Asks.Where, "test.when", SplitBy(sides));
             else WorkOnIt(race);
         }
-        else if (_plan is { IsLed: true, Minutes: > 0 }) TakeTime(race);
         else if (_plan.Minutes == 0)
         {
             // What he has just told is heard, before he asks for the time.

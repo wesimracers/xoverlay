@@ -25,7 +25,6 @@ public sealed partial class ChatDesk
     {
         public string Key => key;
         public CancellationTokenSource Stop { get; } = new();
-        /// <summary>Null = nothing can come: nobody is signed in, or it is no chat but the pulse.</summary>
         public IChatSource? Source { get; private set; }
         public IReadOnlyList<ChatRoom> Rooms { get; private set; } = [];
         public PartStatus Status { get; private set; } = new(NameOf(platform), Health.Waiting, "Starting.");
@@ -147,8 +146,7 @@ public sealed partial class ChatDesk
         // It may be another channel now: words for everybody there are not for everybody here.
         if (_target is { MessageId: "" } && _target.Platform == platform) (_target, _picked) = (null, false);
         if (on) begin(_links[platform] = new Link(this, platform, key));
-        // Switched off or signed out: what was written there goes too.
-        if (_links.GetValueOrDefault(platform)?.Source is null) Delete(() => _feed.Clear(platform));
+        else Delete(() => _feed.Clear(platform));
     }
 
     private int Changes(string secret) => _changes.GetValueOrDefault(secret);

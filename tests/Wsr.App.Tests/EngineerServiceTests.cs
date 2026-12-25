@@ -6,7 +6,6 @@ using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
-using Wsr.Core.Doctor;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -524,15 +523,13 @@ internal sealed class EngineerRoom : IDisposable
     public ConcurrentQueue<string> Told { get; } = new();
     public int Shown;
     public bool Drives { get; set; }
-    /// <summary>What the switch "Debug" keeps.</summary>
-    public DebugBook Book { get; init; } = DebugBook.None;
     public string Folder => _folder;
     public RaceMemory Memory => _memory ??= new RaceMemory(_folder, RunAtOnce.Instance);
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
-        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown), Book = Book,
+        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown),
     }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
@@ -558,8 +555,7 @@ internal sealed class EngineerRoom : IDisposable
 
     public void Until(Func<bool> happened, string what, double most = 8)
     {
-        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5))
-            Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The card: {Screen.Card.Text} {Screen.Card.Proposal} [{string.Join(", ", Screen.Card.Keys)}]. He has said: {string.Join(" | ", Voice.Spoken)}");
+        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The engineer has said: {string.Join(" / ", Voice.Spoken)}. The buttons mean: {string.Join(", ", Screen.Card.Keys)}");
     }
 
     public void Dispose()
@@ -587,6 +583,7 @@ internal sealed class EngineerRoom : IDisposable
 /// <summary>Like the loop of the app: questions and frames one after the other on a thread of its own.</summary>
 internal sealed class RaceThread : IRaceAccess, IDisposable
 {
+    private readonly Stopwatch _since = Stopwatch.StartNew();
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly AutoResetEvent _wake = new(false);
     private readonly RaceSimulator? _race;
@@ -614,8 +611,8 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     public int Frames { get; private set; }
     public Action<RaceState>? Follower => _follower;
     public ConcurrentQueue<Exception> Faults { get; } = new();
-    /// <summary>It goes on behind the laps that were driven before: on a PC that has just been switched on Windows' own clock stands at two minutes, and then the session would begin anew.</summary>
-    public double Clock => 1000 + (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
+    /// <summary>Later than all the laps that were driven before a test begins. The clock of a PC that was switched on a minute ago is not, and then time would run backwards.</summary>
+    public double Clock => 1000 + _since.Elapsed.TotalSeconds;
 
     public void Follow(Action<RaceState>? everyFrame)
     {

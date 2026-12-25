@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Wsr.App.Native;
 using Wsr.App.Windows;
-using Wsr.App.Workshop;
 using Wsr.Core.Settings;
 using Wsr.Core.Update;
 using Wsr.Core.Util;
@@ -183,7 +182,6 @@ internal static class Setup
             // They belong to the program and not to his data.
             var ears = Path.Combine(own, EarsService.Folder);
             if (Directory.Exists(ears)) SafeFile.Patiently(() => Directory.Delete(ears, recursive: true));
-            BuildTools.Leave(Path.Combine(own, BuildTools.Place));
             if (deleteData)
             {
                 // The keys that he has typed in must not go on working for the others.

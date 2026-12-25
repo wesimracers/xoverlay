@@ -1,29 +1,7 @@
 # What the engineer says in the garage: planning a setup test, leading through it, what the driver feels, corners, the race that is over, the manual.
 # How to read this file: see calls.txt. Never more certain than the laps, and the feeling is always asked before any time is told.
 
-# ---- He leads (SetupTalk.Lead): how much time is there, how does the car feel, then one thing after the other
-
-# When a test session begins, before the first lap.
-[setup.open] 3
-en    any  Testing today? How long do you have?
-pt-BR any  Hoje é dia de teste? Quanto tempo você tem?
-pt-PT any  Hoje é para testar? Quanto tempo tens?
-es    any  ¿Hoy toca probar? ¿Cuánto tiempo tienes?
-
-# He has said it. How the car feels today nobody knows before the first laps.
-[lead.time] 1 lead.have_min lead.run_laps
-en    any  Copy. {lead.run_laps}, then tell me how it feels. | Copy, {lead.have_min}. Do {lead.run_laps} without a mistake, then tell me how the car feels.
-en    any  Good. Give me {lead.run_laps}, then we talk. | Good, {lead.have_min}. Give me {lead.run_laps} without a mistake, then we talk about the car.
-en    any  Alright. {lead.run_laps}, then tell me what bothers you. | {lead.have_min} it is. Give me {lead.run_laps} without a mistake, then tell me what bothers you.
-pt-BR any  Copiado. {lead.run_laps}, e me diz como tá o carro. | Copiado, {lead.have_min}. Faz {lead.run_laps} sem erro e me diz como tá o carro.
-pt-BR any  Boa. {lead.run_laps}, depois a gente fala. | Boa, {lead.have_min}. Dá {lead.run_laps} sem erro, depois a gente fala do carro.
-pt-BR any  Beleza. {lead.run_laps}, e me conta o que incomoda. | Beleza, {lead.have_min}. Me dá {lead.run_laps} sem erro e me conta o que te incomoda.
-pt-PT any  Entendido. {lead.run_laps}, e diz-me como está o carro. | Entendido, {lead.have_min}. Faz {lead.run_laps} sem erros e diz-me como está o carro.
-pt-PT any  Certo. {lead.run_laps}, depois falamos. | Certo, {lead.have_min}. Dá {lead.run_laps} sem erros, depois falamos do carro.
-pt-PT any  Está bem. {lead.run_laps}, e diz-me o que incomoda. | Está bem, {lead.have_min}. Dá-me {lead.run_laps} sem erros e diz-me o que te incomoda.
-es    any  Recibido. {lead.run_laps}, y dime cómo lo sientes. | Recibido, {lead.have_min}. Da {lead.run_laps} sin errores y dime cómo lo sientes.
-es    any  Bien. {lead.run_laps}, luego hablamos. | Bien, {lead.have_min}. Da {lead.run_laps} sin errores, luego hablamos.
-es    any  De acuerdo. {lead.run_laps}, y dime qué te molesta. | De acuerdo, {lead.have_min}. Dame {lead.run_laps} sin errores y dime qué te molesta.
+# ---- He leads (SetupTalk.Lead): how does the car feel, then one thing after the other
 
 # After three clean laps in practice. What was measured makes a better question, but what he feels comes first.
 [lead.ask] 3
