@@ -24,11 +24,11 @@ public sealed class StandingsOverlay : Overlay
         Columns =
         [
             CarColumns.Position with { Digits = 3.4f }, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating with { OnByDefault = false }, CarColumns.Gained, CarColumns.Best,
-            CarColumns.Average, CarColumns.Last with { Digits = 7.4f }, CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop,
+            CarColumns.Average, CarColumns.Last with { Digits = 6.4f, Before = 7.4f }, CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop,
             new("pit-time", "PIT", "Seconds in the pit lane at the last stop", 4.4f, OnByDefault: false), CarColumns.Energy,
             new("stop", "STOP", "When he must stop (or that he saves, or is damaged)", 4.4f, Align: TextAlign.Center, Audience: Audience.NotRivals),
-            new("gap", "GAP", "Gap to the class leader (for the leader: his lap)", 6.2f),
-            new("interval", "INT", "Gap to the car one place ahead", 5.4f),
+            new("gap", "GAP", "Gap to the class leader (for the leader: his lap)", 6) { Before = 6.2f },
+            new("interval", "INT", "Gap to the car one place ahead", 4.6f) { Before = 5.4f },
         ],
         Options =
         [
@@ -44,13 +44,12 @@ public sealed class StandingsOverlay : Overlay
 
     // ---- size ----
 
-    /// <summary>What stands above the rows: the name of the class, the headings, the three fastest last laps.</summary>
-    private static int Head(OverlayStyle style) => style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0) + (style.Switch("best-laps") ? style.HeaderHeight : 0);
-
     /// <summary>Rows of the player's class.</summary>
     private static int OwnRows(OverlayStyle style) => (int)(style.Number("top") + style.Number("ahead") + style.Number("behind")) + 1;
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, Head(style) + (RowsOf(context.Race, style) * style.RowHeight));
+    /// <summary>Above the rows stand the name of the class, the headings and the three fastest last laps.</summary>
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
+        (style.TableWidth, style.HeightOf(1 + RowsOf(context.Race, style), (style.Switch("headers") ? 1 : 0) + (style.Switch("best-laps") ? 1 : 0)));
 
     /// <summary>Counted from the list of entries: that is complete from the start, the order on track comes later.</summary>
     private static int RowsOf(RaceState race, OverlayStyle style)

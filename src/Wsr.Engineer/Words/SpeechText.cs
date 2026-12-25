@@ -1,5 +1,7 @@
 using System.Text;
+using Wsr.Core.Race;
 using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
 
@@ -49,7 +51,13 @@ public static class SpeechText
             var next = at + 1 < tokens.Count ? tokens[at + 1] : Token.None;
             string? words = null;
             var last = at;
-            if (token.Kind == TokenKind.Clock) words = speaker.LapTime(token.Value);
+            if (token.Kind == TokenKind.Clock) words = text.AsSpan(token.Start, token.End - token.Start).ContainsAny('.', ',') ? speaker.LapTime(token.Value) : speaker.Clock(token.Value);
+            // "0.3 s" is three tenths, and "0.3 s/lap" three tenths a lap.
+            else if (token is { Kind: TokenKind.Decimal, Value: > 0 and < 1 } && lexicon.Numbers.Units.TryGetValue(next.Text, out var unit) && unit is { Kind: FactKind.Seconds, Scale: 1 })
+            {
+                var isRate = at + 3 < tokens.Count && tokens[at + 2].Text == "/";
+                (words, last) = (speaker.Say(new Fact("", isRate ? FactKind.SecondsPerLap : FactKind.Seconds, (float)token.Value, "", Trust.Measured)), isRate ? at + 3 : at + 1);
+            }
             else if (token.Kind == TokenKind.Decimal) words = speaker.Decimal(token.Value, 4);
             else if (token.Kind == TokenKind.Whole)
             {
@@ -63,12 +71,15 @@ public static class SpeechText
                 words = token.Text switch
                 {
                     "p" => speaker.Place((int)next.Value),
-                    "t" => speaker.Named(new Core.Race.Place(Core.Race.PlaceKind.Turn, (int)next.Value, "", 0)),
+                    "t" => speaker.Named(new Place(PlaceKind.Turn, (int)next.Value, "", 0)),
+                    "s" when next.Value <= 9 => speaker.Say(new Fact("", FactKind.Sector, (float)next.Value, "", Trust.Measured)),
                     "#" => at > 0 && lexicon["label.car"].Contains(tokens[at - 1].Text) ? speaker.CarDigits(next.Text) : speaker.CarNumber(next.Text),
                     _ when token.Kind == TokenKind.Word => $"{text[token.Start..token.End].ToUpperInvariant()} {speaker.Number((long)next.Value)}",
                     _ => null,
                 };
                 if (words is not null) last = at + 1;
+                // "T1-T3"
+                if (words is not null && at > 0 && IsNumber(tokens[at - 1]) && text[tokens[at - 1].End..token.Start] is "-" or "\u2013") (words, copied) = ($"{lexicon["to"][0]} {words}", token.Start);
             }
             if (words is null && token.Kind is TokenKind.Word or TokenKind.Mark) (words, last) = Short(tokens, at, text, lexicon, speaker);
             if (words is null) continue;

@@ -35,3 +35,17 @@ internal sealed class StandInDesk : IHelpDesk
     public bool Crashed { get; set; }
     public void ForgetCrash() => Asked.Add("forget");
 }
+
+/// <summary>What "Debug" has saved, as much as a test wants.</summary>
+internal sealed class StandInFiles : IDebugDesk
+{
+    public DebugState State { get; set; } = DebugState.Nothing;
+    public string Folder => @"C:\data\debug";
+    public int Deleted { get; private set; }
+
+    public void Delete()
+    {
+        Deleted++;
+        State = DebugState.Nothing;
+    }
+}

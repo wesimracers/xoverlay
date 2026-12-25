@@ -1,3 +1,4 @@
+using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -24,7 +25,11 @@ public interface IRaceAccess
 
 /// <summary>What to set for the next stop. Null = leave as it is.</summary>
 /// <param name="Services">Everything that shall be on, the rest goes off. The same flags the game reports back in <see cref="PlayerSample.PitRequest"/>.</param>
-public sealed record PitOrder(float? FuelLitres, PitService? Services, int? TyreIndex);
+public sealed record PitOrder(float? FuelLitres, PitService? Services, int? TyreIndex)
+{
+    /// <summary>What it is about. Everything else stays as the driver has it, also what he changes himself before he agrees.</summary>
+    public PitService About { get; init; } = PitDialog.Everything;
+}
 
 public interface IPitCommands
 {

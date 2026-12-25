@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
@@ -197,38 +198,223 @@ public sealed class CockpitSignsTests
 
     // ---- wind ----
 
+    /// <summary>Wind from so many degrees clockwise from straight ahead.</summary>
+    private static CockpitStage Windy(float degrees, float kmh) =>
+        new CockpitStage(seconds: 75) { Game = frame => CockpitStage.Blow(frame, degrees, kmh / 3.6f) }.Run(1);
+
+    private static OverlaySettings Wind(string look = "round", bool number = false) => new() { Options = { ["look"] = look, ["number"] = number ? "on" : "off" } };
+
+    /// <summary>The car, when it is there, and behind it the pointer.</summary>
+    private static DrawCommand[] ShapesOf(DisplayList list) => [.. list.Commands.ToArray().Where(command => command.Kind == DrawKind.Shape)];
+
+    /// <summary>"No need to have word tail or anything, just the pointer is enough."</summary>
     [Theory]
-    [InlineData(10, "HEAD")]
-    [InlineData(80, "RIGHT")]
-    [InlineData(170, "TAIL")]
-    [InlineData(200, "TAIL")]
-    [InlineData(280, "LEFT")]
-    public void The_word_says_where_the_wind_comes_from(float degrees, string word)
+    [InlineData(10)]
+    [InlineData(80)]
+    [InlineData(170)]
+    [InlineData(200)]
+    [InlineData(280)]
+    public void The_pointer_stands_where_the_wind_comes_from_and_no_word_is_written(float degrees)
     {
-        var stage = Windy(degrees, 6);
-        // Until the weather is worked out, only the speed is known.
-        if (float.IsNaN(stage.Race.Weather.SideWind)) word = "WIND";
-        Assert.Equal($"{word} | 22 | km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay())));
-        Assert.Equal($"{(word is "LEFT" or "RIGHT" ? "FROM " : "")}{word} | 22 km/h", CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, new OverlaySettings { Options = { ["look"] = "line" } })));
+        var stage = Windy(degrees, 12);
+        DisplayList whole = stage.Draw(new WindOverlay()), alone = stage.Draw(new WindOverlay(), 15, Wind("line"));
+        Assert.Equal(("", ""), (CockpitStage.TextsOf(whole), CockpitStage.TextsOf(alone)));
+        var (car, pointer) = ShapesOf(whole) is [var first, var second] ? (first, second) : throw new InvalidOperationException("not a car and one pointer");
+        var way = MiddleOf(pointer) - MiddleOf(car);
+        Assert.InRange(Apart(float.RadiansToDegrees(MathF.Atan2(way.X, -way.Y)), degrees), 0, 3);
+        // It blows at the car.
+        Assert.All([pointer, Assert.Single(ShapesOf(alone))], shape => Assert.InRange(Apart(float.RadiansToDegrees(shape.Size), degrees + 180), 0, 1));
+
+        static float Apart(float one, float other) => MathF.Abs(MathF.IEEERemainder(one - other, 360));
     }
 
-    private static CockpitStage Windy(float degrees, float speed) =>
-        new CockpitStage(seconds: 75) { Game = frame => CockpitStage.Blow(frame, degrees, speed) }.Run(1);
+    /// <summary>"Make it yellow when +10 km/h and red when +15 km/h." Ten and fifteen miles would be another wind.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Above_ten_kilometres_an_hour_the_pointer_is_yellow_and_above_fifteen_red_also_for_whoever_reads_miles(bool metric)
+    {
+        var (stage, look) = (Windy(80, 5), new LookSettings { MetricUnits = metric });
+        foreach (var (kmh, color) in ((float, Rgba)[])[(0.5f, Colors.Text), (7, Colors.Text), (9.9f, Colors.Text), (10.1f, Colors.Caution), (14.9f, Colors.Caution), (15.1f, Colors.Critical), (60, Colors.Critical)])
+        {
+            stage.Game = frame => CockpitStage.Blow(frame, 80, kmh / 3.6f);
+            stage.Run(0.2);
+            Assert.All(["round", "line"], name => Assert.Equal((kmh, color), (kmh, ShapesOf(stage.Draw(new WindOverlay(), 15, Wind(name), look))[^1].Color)));
+        }
+    }
+
+    /// <summary>iRacing's wind comes in gusts. In a recorded race of fifty minutes it went over one of the two borders and back 188 times.</summary>
+    [Fact]
+    public void A_wind_at_the_border_does_not_make_the_pointer_flicker()
+    {
+        var (stage, wind) = (Windy(80, 5), new WindOverlay());
+        Assert.Equal([Colors.Text, Colors.Caution, Colors.Caution, Colors.Caution, Colors.Caution, Colors.Text, Colors.Text], ColorsAt(9.8f, 10.2f, 9.7f, 10.4f, 9.1f, 8.9f, 9.9f));
+        Assert.Equal([Colors.Critical, Colors.Critical, Colors.Critical, Colors.Caution, Colors.Caution, Colors.Critical], ColorsAt(15.2f, 14.6f, 14.1f, 13.9f, 14.9f, 15.1f));
+        // A lull is one at once: nobody waits for the way down over both.
+        Assert.Equal([Colors.Text], ColorsAt(4));
+
+        Rgba[] ColorsAt(params float[] speeds) => [.. speeds.Select(kmh =>
+        {
+            stage.Game = frame => CockpitStage.Blow(frame, 80, kmh / 3.6f);
+            return ShapesOf(stage.Run(0.5).Draw(wind))[^1].Color;
+        })];
+    }
 
     [Fact]
-    public void A_wind_that_wavers_changes_nothing_and_a_game_without_wind_has_no_overlay()
+    public void The_speed_is_written_only_for_whoever_wants_it_and_always_fits_to_the_colour()
     {
-        var (stage, wind, picture) = (Windy(80, 6), new WindOverlay(), "");
+        var stage = Windy(80, 22);
+        Assert.All(["round", "line"], look => Assert.Equal(("22 | km/h", "14 | mph"), (Text(look, new()), Text(look, new LookSettings { MetricUnits = false }))));
+        // It rises so slowly that the number would still wait: a yellow pointer beside a 9 would look like a fault.
+        var wind = new WindOverlay();
+        for (var kmh = 8f; kmh < 17; kmh += 0.2f)
+        {
+            stage.Game = frame => CockpitStage.Blow(frame, 80, kmh / 3.6f);
+            var list = stage.Run(0.5).Draw(wind, 15, Wind(number: true));
+            var (number, color) = (int.Parse(CockpitStage.TextsOf(list).Split(' ')[0]), ShapesOf(list)[^1].Color);
+            Assert.InRange(number, color == Colors.Critical ? 15 : color == Colors.Caution ? 10 : 0, (int)MathF.Ceiling(kmh));
+        }
+
+        string Text(string look, LookSettings units) => CockpitStage.TextsOf(stage.Draw(new WindOverlay(), 15, Wind(look, number: true), units));
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_HeadWind")]
+    private static extern void Ahead(WeatherTrend weather, float speed);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_SideWind")]
+    private static extern void Across(WeatherTrend weather, float speed);
+
+    /// <summary>
+    /// "At least 0.2 cm from the car, it is just too close to it." All the way round, for his own monitor, those of others and a dense one, with every text size that the
+    /// settings have. The rear corners of the car stick out: there the pointer came closer than that, and the corners of the double one were cut off when it was turned.
+    /// </summary>
+    /// <param name="silentAt">The monitor does not say how large it is, and Windows shows everything at this scale. 0 = it does.</param>
+    [Theory]
+    [InlineData(83, 65)]
+    [InlineData(109, 90)]
+    [InlineData(140, 65)]
+    [InlineData(163, 40)]
+    [InlineData(140, 65, 1)]
+    [InlineData(163, 65, 1.5f)]
+    public void All_the_way_round_the_pointer_is_whole_and_two_millimetres_from_the_car_and_the_window_is_not_larger_than_that_needs(int dotsPerInch, int eyes, float silentAt = 0)
+    {
+        var (race, look, list) = (new RaceState(NoKnowledge.Instance), new LookSettings { EyeDistance = eyes }, new DisplayList());
+        var (pitch, whole) = (25.4f / dotsPerInch, new Box(0, 0, 2560, 1440));
+        var screen = new Screen(0, "", whole, whole, true, Math.Max(1, silentAt), silentAt > 0 ? float.NaN : pitch);
+        // The slider for all overlays goes from 70 to 200 percent, that of a single one from 60 to 200.
+        var styles = Enumerable.Range(42, 359).Select(percent => CockpitStage.Dress(new WindOverlay(), race.Info, screen.ValuePixels(look), new OverlaySettings { TextSize = percent / 100f }, look)).DistinctBy(style => style.Value.Size);
+        foreach (var style in styles)
+        {
+            var (nearest, free, box) = (float.MaxValue, float.MaxValue, 0);
+            foreach (var kmh in (float[])[5, 12, 20])
+            {
+                for (var degrees = 0; degrees < 360; degrees += 5)
+                {
+                    var (sin, cos) = MathF.SinCos(float.DegreesToRadians(degrees));
+                    race.Frame.Weather.WindSpeed = kmh / 3.6f;
+                    Ahead(race.Weather, kmh / 3.6f * cos);
+                    Across(race.Weather, -kmh / 3.6f * sin);
+                    CockpitStage.Draw(new OverlayContext(race), new WindOverlay(), style, list);
+                    Assert.Equal(list.Width, list.Height);
+                    var shapes = ShapesOf(list);
+                    var (car, pointer) = (CornersOf(shapes[0]), CornersOf(shapes[1]));
+                    nearest = Math.Min(nearest, Math.Min(Between(pointer, car), Between(car, pointer)));
+                    free = Math.Min(free, pointer.Min(corner => Math.Min(Math.Min(corner.X, corner.Y), list.Width - Math.Max(corner.X, corner.Y))));
+                    // A shape is painted in its box, and what sticks out of that when it is turned is gone.
+                    box = shapes[1].Box.Width;
+                    Assert.All(pointer, corner => Assert.InRange(Vector2.Distance(corner, MiddleOf(shapes[1])), 0, box / 2f));
+                }
+            }
+            Assert.True(nearest * pitch >= 2, $"{nearest * pitch:F2} mm with letters of {style.Value.Size} pixels");
+            Assert.InRange(free, 0, (box / 7f) + 2);
+        }
+
+        // From every corner of the one to the nearest edge of the other.
+        static float Between(Vector2[] corners, Vector2[] other)
+        {
+            var nearest = float.MaxValue;
+            foreach (var corner in corners)
+            {
+                var from = other[^1];
+                foreach (var to in other)
+                {
+                    var (edge, way) = (to - from, corner - from);
+                    nearest = Math.Min(nearest, (way - (edge * Math.Clamp(Vector2.Dot(way, edge) / Math.Max(1e-6f, edge.LengthSquared()), 0, 1))).LengthSquared());
+                    from = to;
+                }
+            }
+            return MathF.Sqrt(nearest);
+        }
+    }
+
+    private static Vector2 MiddleOf(in DrawCommand shape) => new(shape.Box.X + (shape.Box.Width / 2f), shape.Box.Y + (shape.Box.Height / 2f));
+
+    /// <summary>Where the corners of a shape are in the picture, turned as it is.</summary>
+    private static Vector2[] CornersOf(DrawCommand shape)
+    {
+        var numbers = Shapes.ById(shape.Resource).Path.Split(' ').Select(part => part.Trim('M', 'L', 'Q', 'Z')).Where(part => part.Length > 0).Select(float.Parse);
+        return [.. numbers.Chunk(2).Select(corner => MiddleOf(shape) + (Vector2.Transform(new Vector2(corner[0] - 12, corner[1] - 12), Matrix3x2.CreateRotation(shape.Size)) * shape.Box.Width / 24))];
+    }
+
+    /// <summary>One man in twelve does not see red as others do. Then the shape has to say it, and the ink must be bright without its red.</summary>
+    [Fact]
+    public void Each_strength_has_a_shape_of_its_own_and_can_be_seen_without_seeing_red()
+    {
+        var look = new LookSettings { Colors = ColorSet.ColorBlind };
+        DrawCommand[] pointers = [.. ((float[])[7, 12, 18]).Select(kmh => ShapesOf(Windy(40, kmh).Draw(new WindOverlay(), 15, null, look))[^1])];
+        Assert.Equal(3, pointers.Select(pointer => pointer.Resource).Distinct().Count());
+        var glass = Rgba.Rgb(0xCFE3F2).Mix(Colors.Glass, Colors.Glass.A / 255f);
+        Assert.All(pointers, pointer => Assert.InRange(WithoutRed(pointer.Color) / WithoutRed(glass), 2, 20));
+
+        // The share of the light that green and blue have in it.
+        static double WithoutRed(Rgba color) => (0.7152 * Linear((color.Value >> 8) & 0xFF)) + (0.0722 * Linear(color.Value & 0xFF)) + 0.05;
+        static double Linear(uint part) => Math.Pow(((part / 255.0) + 0.055) / 1.055, 2.4);
+    }
+
+    [Fact]
+    public void Where_no_air_moves_the_car_stands_alone_and_where_nobody_knows_that_there_is_nothing()
+    {
+        var (stage, wind) = (Windy(80, 0), new WindOverlay());
+        Assert.True(wind.HasData(stage.Context));
+        Assert.Single(ShapesOf(stage.Draw(wind)));
+        // It gets up, and at once there is a pointer. It dies down, and none is left behind.
+        stage.Game = frame => CockpitStage.Blow(frame, 80, 1);
+        Assert.Equal(2, ShapesOf(stage.Run(0.5).Draw(wind)).Length);
+        stage.Game = frame => CockpitStage.Blow(frame, 80, 0);
+        Assert.Single(ShapesOf(stage.Run(0.5).Draw(wind)));
+        foreach (var unknown in (Action<Frame>[])[frame => frame.Weather.WindSpeed = float.NaN, frame => frame.Weather.WindFrom = float.NaN, frame => frame.Player.Heading = float.NaN])
+        {
+            stage.Game = unknown;
+            Assert.False(wind.HasData(stage.Run(0.5).Context));
+            Assert.Single(ShapesOf(stage.Draw(wind, 15, Wind(number: true))));
+        }
+        Assert.False(wind.HasData(new CockpitStage(Sim.LeMansUltimate).Context));
+    }
+
+    /// <summary>He had an arrow, a word and the speed in one line. It is still flat and never larger than it was.</summary>
+    [Fact]
+    public void Whoever_has_chosen_the_line_with_words_keeps_something_flat()
+    {
+        var (stage, words) = (Windy(80, 22), new OverlaySettings { Options = { ["look"] = "line" } });
+        DisplayList alone = stage.Draw(new WindOverlay(), 15, words), numbered = stage.Draw(new WindOverlay(), 15, Wind("line", number: true));
+        Assert.Equal((26, 26), (alone.Width, alone.Height));
+        Assert.True(numbered is { Width: < 180, Height: 26 }, $"{numbered.Width} x {numbered.Height}");
+        Assert.Empty(CockpitStage.CutOff(numbered));
+        Assert.Empty(CockpitStage.Covered(numbered));
+    }
+
+    [Fact]
+    public void A_wind_that_wavers_changes_nothing()
+    {
+        var (stage, wind, picture) = (Windy(80, 22), new WindOverlay(), "");
         for (var i = 0; i < 20; i++)
         {
             var (degrees, speed) = (80 + (i % 2 * 8f), 6 + (i % 3 * 0.25f));
             stage.Game = frame => CockpitStage.Blow(frame, degrees, speed);
-            var now = string.Join(" ", stage.Run(0.5).Draw(wind).Commands.ToArray().Select(command => command.Hash));
+            var now = string.Join(" ", stage.Run(0.5).Draw(wind, 15, Wind(number: true)).Commands.ToArray().Select(command => command.Hash));
             if (i > 0) Assert.Equal(picture, now);
             picture = now;
         }
-        stage.Game = frame => frame.Weather.WindSpeed = float.NaN;
-        Assert.False(wind.HasData(stage.Run(1).Context));
     }
 
     // ---- revolutions ----

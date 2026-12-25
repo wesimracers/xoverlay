@@ -20,8 +20,9 @@ internal sealed partial class FakeIRacing
     public int PitTyre { get; set; }
     /// <summary>The car keeps fuel in steps of so many litres and rounds down.</summary>
     public float FuelStep { get; set; } = 1;
-    /// <summary>The car has one switch for all four tyres.</summary>
+    /// <summary>The car has one switch for all four tyres, or one for each side.</summary>
     public bool ChangesAllTyres { get; set; }
+    public bool ChangesSides { get; set; }
     /// <summary>What the automatic fuel of the game wants, 0 = switched off. It soon overwrites everything else.</summary>
     public float AutoFuel { get; set; }
 
@@ -57,7 +58,7 @@ internal sealed partial class FakeIRacing
                 PitServices |= 0x10;
                 if (amount > 0) PitFuel = MathF.Floor(amount / FuelStep) * FuelStep;
                 break;
-            case >= 3 and <= 6: PitServices |= ChangesAllTyres ? 0xFu : 1u << (int)(command - 3); break;
+            case >= 3 and <= 6: PitServices |= ChangesAllTyres ? 0xFu : ChangesSides ? 5u << (int)((command - 3) & 1) : 1u << (int)(command - 3); break;
             case 7: PitServices &= ~0xFu; break;
             case 8: PitServices |= 0x40; break;
             case 9: PitServices &= ~0x20u; break;
