@@ -52,6 +52,7 @@ internal sealed class SelfCheck
     private void TryAll(string address)
     {
         Note("Start", () => $"ready after {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:F0} ms on Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} processor cores");
+        if (File.Exists(HisSettings)) Must("Settings", Settings);
         Must("Logins", Logins);
         Must("Answers from the web", () => Wait(PiecesAsync()));
         Must("Live connection", () => Wait(LiveAsync()));
@@ -70,6 +71,16 @@ internal sealed class SelfCheck
         MainWindow.Current?.Dispose();
         Note("Memory", Memory);
         Note("Errors", () => _errors.IsEmpty ? "none happened unseen" : throw new InvalidOperationException(string.Join(" | ", _errors)));
+    }
+
+    /// <summary>Whoever starts the check may lay a copy of them beside its answers.</summary>
+    private string HisSettings => Path.Combine(_folder, "settings.json");
+
+    private string Settings()
+    {
+        var lost = SettingsCheck.Lost(File.ReadAllBytes(HisSettings));
+        Expect(lost.Count == 0, $"what he has set would be lost or changed. A setting keeps its name and its kind: {string.Join(", ", lost.Take(12))}");
+        return "are read and written as they are";
     }
 
     // ---- the internet ----

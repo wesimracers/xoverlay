@@ -43,7 +43,8 @@ public sealed class FuelOverlay : Overlay
         ],
         Options =
         [
-            new SwitchOption("outlook", "Outlook", "One sentence below: how much is missing or to spare, and the last lap for a stop.", true),
+            // Whoever drives watches the laps in the tank and makes his own plan. What follows from it the engineer says when he is asked.
+            new SwitchOption("outlook", "Outlook", "One more line below: how much is missing or to spare, and the last lap for a stop.", false),
             new SwitchOption("headers", "Column headers", "", true),
         ],
     };

@@ -122,7 +122,12 @@ public enum PitService : ushort
 public enum PitStallStatus : byte { None, InProgress, Complete, TooFarLeft, TooFarRight, TooFarForward, TooFarBack, BadAngle, CannotRepair }
 
 /// <summary>What became of an order for the next stop.</summary>
-public enum PitOrderResult : byte { Done, NotAccepted, NotSupported, NotNow }
+public enum PitOrderResult : byte
+{
+    Done, NotAccepted, NotSupported, NotNow,
+    /// <summary>The car changes its tyres in pairs or all at once, and not only those that were ordered. They are as they were before.</summary>
+    NotThoseTyres,
+}
 
 /// <summary>
 /// Everything a driver may change from the cockpit. A reader maps the game's own names to these, using the car

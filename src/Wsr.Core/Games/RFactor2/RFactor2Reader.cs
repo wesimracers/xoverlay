@@ -26,6 +26,8 @@ public sealed class RFactor2Reader(IGameMemory instrumentMemory, IGameMemory tim
 
     public override IReadOnlyList<string> ProcessNames { get; } = ["rFactor2"];
 
+    public override IReadOnlyList<(string Name, IGameMemory Memory)> Blocks => field ??= [(InstrumentMemory, instrumentMemory), (TimingMemory, timingMemory), (RulesMemory, rulesMemory)];
+
     public override nint NewsEvent => Driving ? timingMemory.NewsEvent : 0;
 
     private protected override KnownFacts Known => KnownFacts.BodyDamage | KnownFacts.Punctures;

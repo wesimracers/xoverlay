@@ -148,10 +148,12 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
-    public List<ShownText> Shown()
+    /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
+    public List<ShownText> Shown(bool everything = false)
     {
         var hasBought = Context.Race.Target.Lap is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
+            .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
     public void Apply(AppSettings settings)
@@ -214,7 +216,7 @@ internal sealed class OverlayHost : IDisposable
         LayOut();
     }
 
-    /// <summary>In the garage a table shows everybody who is there, and at the start of a session that is nobody.</summary>
+    /// <summary>A car shows its energy for the first time when it is on track, and Fuel gets a second line. Who sits in the car keeps his sizes, so that is looked for in the garage.</summary>
     private bool HasGrown(double clock)
     {
         if (clock < _nextLook) return false;

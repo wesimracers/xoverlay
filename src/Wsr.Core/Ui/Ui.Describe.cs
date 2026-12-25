@@ -21,11 +21,13 @@ public sealed record UiNode(int Id, int Parent, UiRole Role, string Name, Box Bo
     public bool InSight { get; init; }
     /// <summary>For sliders and meters.</summary>
     public (float Now, float Min, float Max, float Step) Number { get; init; }
+    /// <summary>What a list offers, also while it is closed.</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
 }
 
 public enum UiActionKind : byte { None, Press, Focus, Set, Close }
 
-/// <summary>Something a screen reader does for its user. Set carries the number for a slider or the text for a box; Close is for an open list.</summary>
+/// <summary>Something a screen reader does for its user. Set carries the number for a slider, the text for a box or the title for a list; Close is for an open list.</summary>
 public readonly record struct UiAction(int Id, UiActionKind Kind, float Number = 0, string Text = "");
 
 public sealed partial class Ui
