@@ -74,7 +74,9 @@ public sealed class FactSheet(Units units, bool sendNames)
             FactKind.Minutes => value / 60,
             _ => value,
         };
-        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
+        // "Fill in 18 gallons" instead of 18.5 would be half a lap too little.
+        if (kind == FactKind.LapTime || (kind == FactKind.Litres && !units.Metric)) decimals = Math.Max(decimals, 1);
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
 
     /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
@@ -102,10 +104,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     public FactSheet Change(string key, string setting, string way) => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
 
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
-    public FactSheet Name(string key, string text) => sendNames ? Outside(key, WithoutNumber(text), 24) : this;
-
-    /// <summary>iRacing puts a number behind a name that somebody else has, too, as in "Ann Smith2". Read aloud it would be the number of the car.</summary>
-    private static string WithoutNumber(string name) => name.AsSpan().TrimEnd("0123456789") is [.., var last] plain && char.IsLetter(last) ? plain.ToString() : name;
+    public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
 
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));

@@ -1,4 +1,3 @@
-using Wsr.Core.Drawing;
 using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Setup;

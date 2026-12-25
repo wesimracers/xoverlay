@@ -163,16 +163,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         json.WriteEndObject();
         json.WriteStartObject("text");
         json.WriteString("verbosity", depth <= ThinkDepth.Low ? "low" : "medium");
-        if (request.AnswerSchema is { } schema)
-        {
-            json.WriteStartObject("format");
-            json.WriteString("type", "json_schema");
-            json.WriteString("name", "answer");
-            json.WriteBoolean("strict", true);
-            json.WritePropertyName("schema");
-            schema.WriteTo(json);
-            json.WriteEndObject();
-        }
+        if (request.AnswerSchema is { } schema) json.WriteFormat(schema);
         json.WriteEndObject();
         if (!plan)
         {
@@ -194,32 +185,20 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
     /// <summary>With a plan the look-ups must be grouped under one name.</summary>
     private void WriteTools(Utf8JsonWriter json, IReadOnlyList<ToolSpec> tools)
     {
-        json.WriteStartArray("tools");
         if (plan)
         {
+            json.WriteStartArray("tools");
             json.WriteStartObject();
             json.WriteString("type", "namespace");
             json.WriteString("name", "race");
             json.WriteString("description", "Read-only look-ups in the running race.");
-            json.WriteStartArray("tools");
         }
-        foreach (var tool in tools)
-        {
-            json.WriteStartObject();
-            json.WriteString("type", "function");
-            json.WriteString("name", tool.Name);
-            json.WriteString("description", tool.Description);
-            json.WriteBoolean("strict", true);
-            json.WritePropertyName("parameters");
-            tool.Schema.WriteTo(json);
-            json.WriteEndObject();
-        }
+        json.WriteTools(tools, strict: true);
         if (plan)
         {
-            json.WriteEndArray();
             json.WriteEndObject();
+            json.WriteEndArray();
         }
-        json.WriteEndArray();
     }
 
     /// <summary>An answer that goes back exactly as it came.</summary>

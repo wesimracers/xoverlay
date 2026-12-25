@@ -187,7 +187,7 @@ internal sealed class SelfCheck
     {
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var usage = new Host.Usage();
-        usage.Measure();
+        usage.Measure(new LimitSettings(), catchesUp: false, drives: false);
         return $"{usage.MemoryMb:F1} MB in use at the end, {Process.GetCurrentProcess().Threads.Count} threads";
     }
 

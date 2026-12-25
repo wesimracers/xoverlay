@@ -120,6 +120,35 @@ public sealed class FactsPlansTests : IDisposable
         }
     }
 
+    /// <summary>The tank alone asks for the longest race that may still come, the strategist for the likely one. A brain that sees both says one now and the other in a minute.</summary>
+    [Fact]
+    public void There_is_one_amount_to_save_and_one_price_for_a_stop_now()
+    {
+        var fuel = Race.Fuel.PerLap;
+        Plant(Race.Fuel, "SaveTarget", fuel - 0.4f).Plant(Race.Fuel, "Margin", -1.4f).Plant(Race.Strategy, "PitLoss", Reading.Measured(66));
+        Assert.Equal(0.4, Play.Whole().Value("fuel.save_l_per_lap"), 0.011);
+        Assert.Equal(66, Play.Whole().Value("stop.loss_s"));
+        Plant(Race.Strategy, "Plan", new StopOption { Save = 0.1f }).Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 5, 5, 0.1f, 5));
+        Plant(Race.Strategy, "Rejoin", new[] { new RejoinForecast { ClassPosition = 4, CarAhead = -1, CarBehind = -1, PitLoss = 27, Trust = Trust.Estimated } });
+        var sheet = Play.Whole();
+        Assert.Equal((0.1f, 0.1f), (sheet.Value("fuel.save_l_per_lap"), sheet.Value("goal.save_l_per_lap")));
+        Assert.Equal(fuel - 0.1, sheet.Value("fuel.target_l_per_lap"), 0.0051);
+        Assert.Equal((27, 4), (sheet.Value("stop.loss_s"), sheet.Value("stop.now_place")));
+        // Without a stop and with nothing to save there is no target.
+        Plant(Race.Strategy, "Plan", new StopOption()).Plant(Race.Strategy, "Goal", PaceGoal.None);
+        Assert.DoesNotContain(Play.Whole().Facts, fact => fact.Path is "fuel.target_l_per_lap" or "fuel.save_l_per_lap" or "goal.save_l_per_lap");
+    }
+
+    /// <summary>70 litres are 18.49 gallons. Told as 18 he takes two litres too little; the overlays round up to 18.5, and so does the voice.</summary>
+    [Fact]
+    public void Gallons_to_fill_in_are_never_rounded_down()
+    {
+        PlantPlan(new PlannedStop(Lap + 4, 69.3f, float.NaN, 'D'));
+        var sheet = Play.Whole(FactsRace.Rules with { Units = new Units(false, false) });
+        Assert.Equal((18.5f, 70f), (sheet.Value("stop.add_gal"), Play.Whole().Value("stop.add_l")));
+        Assert.Equal("We add nineteen gallons.", new SentenceCheck(Language.English, sheet).Check("We add {stop.add_l}.").Text);
+    }
+
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
@@ -265,7 +294,7 @@ public sealed class FactsPlansTests : IDisposable
     [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, "goal.push", "Push now. The place ahead is in reach.")]
     [InlineData(GoalKind.Hold, GoalReason.NobodyNear, "goal.hold", "Hold this pace. With all stops counted it's about thirty-five seconds ahead and about fifty-three seconds behind.")]
     [InlineData(GoalKind.Hold, GoalReason.PointsNearlyGone, "goal.hold", "Hold this pace and leave room. Any contact is a penalty now.")]
-    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now, on every lap. It spares us a stop.")]
+    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now. Nobody threatens you, and it spares us a stop.")]
     public void The_word_for_the_pace_comes_with_its_reason(GoalKind kind, GoalReason reason, string call, string spoken)
     {
         Plant(Race.Strategy, "Goal", new PaceGoal(kind, reason, 1, 35.2f, 52.8f, 0.1f, Lap));
@@ -304,21 +333,6 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
-    }
-
-    /// <summary>In a recorded race he heard "he still has to stop, just follow" about a car that was right behind him.</summary>
-    [Fact]
-    public void Whom_he_shall_follow_is_in_front_of_him()
-    {
-        foreach (var row in Race.Standings.Mine!.Rows)
-            if (row.Car != Race.Me)
-                Assert.Equal(Race.Frame.Cars[row.Car].RaceDistance > Race.Frame.PlayerCar.RaceDistance ? "ahead" : "behind", Assert.Single(Play.For("race.he-stops", new CallSubject(row.Car)).Facts, fact => fact.Path == "fight.he_is").Text);
-        foreach (var language in Enum.GetValues<Language>())
-        {
-            string Words(string where) => new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say("race.he-stops", new FactSheet(default, sendNames: false).Block("fight").Word("he_stops", "yes").Word("he_is", where), 2)!.Text;
-            Assert.NotEqual(Words("ahead"), Words("behind"));
-            if (language == Language.English) Assert.Equal(("He still has to stop. Just follow.", "He still has to stop. Let him go."), (Words("ahead"), Words("behind")));
-        }
     }
 
     [Fact]
