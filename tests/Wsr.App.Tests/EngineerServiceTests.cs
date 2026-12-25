@@ -555,7 +555,7 @@ internal sealed class EngineerRoom : IDisposable
 
     public void Until(Func<bool> happened, string what, double most = 8)
     {
-        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}");
+        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The engineer has said: {string.Join(" / ", Voice.Spoken)}. The buttons mean: {string.Join(", ", Screen.Card.Keys)}");
     }
 
     public void Dispose()
@@ -583,6 +583,7 @@ internal sealed class EngineerRoom : IDisposable
 /// <summary>Like the loop of the app: questions and frames one after the other on a thread of its own.</summary>
 internal sealed class RaceThread : IRaceAccess, IDisposable
 {
+    private readonly Stopwatch _since = Stopwatch.StartNew();
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly AutoResetEvent _wake = new(false);
     private readonly RaceSimulator? _race;
@@ -610,7 +611,8 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     public int Frames { get; private set; }
     public Action<RaceState>? Follower => _follower;
     public ConcurrentQueue<Exception> Faults { get; } = new();
-    public double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    /// <summary>Later than all the laps that were driven before a test begins. The clock of a PC that was switched on a minute ago is not, and then time would run backwards.</summary>
+    public double Clock => 1000 + _since.Elapsed.TotalSeconds;
 
     public void Follow(Action<RaceState>? everyFrame)
     {

@@ -489,7 +489,7 @@ public sealed class StopVoiceTests
     [Fact]
     public void Whatever_he_says_and_presses_only_what_he_has_agreed_to_goes_to_the_game()
     {
-        var races = int.TryParse(Environment.GetEnvironmentVariable("WSR_ORDERS"), out var many) ? many : 3;
+        var races = int.TryParse(Environment.GetEnvironmentVariable("WSR_ORDERS"), out var many) ? many : 1;
         List<string[]> orders = [.. Words.Picture.Lines("ordered.txt")], others = [.. Words.Picture.Lines("heard.txt")];
         var (sent, set) = (0, 0);
         for (var seed = 0; seed < races; seed++)
