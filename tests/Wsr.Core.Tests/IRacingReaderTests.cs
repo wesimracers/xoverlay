@@ -392,7 +392,7 @@ public sealed class IRacingReaderTests
     public void Names_of_controls_follow_the_car_library()
     {
         var car = new CarFacts { Paths = ["demogtp"], Class = "GTP", Wheelbase = 3.15f, ControlNames = new Dictionary<string, InCarControl> { ["dcABS"] = InCarControl.BrakeBiasMigration } };
-        var evening = new IRacingEvening(cars: new StageCars(car)) { Also = game => game.Set("dcABS", 3) };
+        var evening = new IRacingEvening(cars: new SomeCars(car)) { Also = game => game.Set("dcABS", 3) };
         evening.Wait(10);
         var player = evening.Frame.Player;
         Assert.Equal((3f, 52.5f), (player.Control(InCarControl.BrakeBiasMigration), player.Control(InCarControl.BrakeBias)));

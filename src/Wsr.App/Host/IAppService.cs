@@ -1,13 +1,14 @@
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
+internal enum ServiceHealth : byte { Off, Good, Waiting, Attention, Broken }
+
 /// <param name="Text">One short sentence for the user, in plain words: what is going on and what to do.</param>
-internal sealed record ServiceState(Health Health, string Text)
+internal sealed record ServiceState(ServiceHealth Health, string Text)
 {
-    public static readonly ServiceState Off = new(Health.Off, "Off");
+    public static readonly ServiceState Off = new(ServiceHealth.Off, "Off");
 }
 
 /// <summary>
@@ -30,6 +31,9 @@ internal interface IAppService : IDisposable
     void Check()
     {
     }
+
+    /// <summary>It works with every picture of the game now. When no part does, the race thread looks only now and then.</summary>
+    bool NeedsEveryFrame => false;
 
     /// <summary>A command from a button, the tray or a page. Any thread. True when this service took care of it.</summary>
     bool Handle(AppCommand command);

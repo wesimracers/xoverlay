@@ -2,7 +2,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -41,6 +40,7 @@ public sealed class TimingPaceTests
         Assert.Equal(60, Pace(stage).Now, 0.01);
         Assert.Equal(60, stage.Race.Pace.ClassNow(1), 0.01);
         Assert.InRange(Pace(stage).Noise, 0.18, 0.36);
+        Assert.True(float.IsNaN(Pace(stage).Slope));
     }
 
     [Fact]
@@ -100,6 +100,16 @@ public sealed class TimingPaceTests
     }
 
     [Fact]
+    public void A_car_that_gets_slower_through_the_stint_shows_a_slope()
+    {
+        var (steady, fading) = (Alone(), Alone());
+        Drive(steady, 60, 60, 60.1, 59.9, 60, 60.1, 60, 59.9, 60.1, 60, 60, 59.9, 60.1, 60);
+        Drive(fading, [.. Enumerable.Range(0, 14).Select(lap => 60 + (lap * 0.05))]);
+        Assert.Equal(0, Pace(steady).Slope, 0.01);
+        Assert.InRange(Pace(fading).Slope, 0.025, 0.051);
+    }
+
+    [Fact]
     public void A_lasting_loss_of_pace_is_told_once_and_a_single_bad_lap_never()
     {
         var stage = Alone();
@@ -141,7 +151,7 @@ public sealed class TimingPaceTests
         wet.Weather.Wetness = 5;
         wet.RunTo(7);
         wet.Race.End();
-        Assert.DoesNotContain(kept.Texts.Keys, key => key.Topic == "pace");
+        Assert.DoesNotContain(kept.Documents.Keys, key => key.Topic == "pace");
         // Qualifying helps out as long as nothing better is known: with an empty tank a lap is quicker than in any race.
         Qualify();
         Assert.Equal(55 * 1.025, Named().Race.Pace.Learned(1), 0.01);

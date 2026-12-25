@@ -9,6 +9,16 @@ using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
+/// <summary>What was learned, kept as text like on the disk. A new race with the same shelf is the next evening.</summary>
+internal sealed class TrackShelf : IKnowledge
+{
+    private readonly Dictionary<KnowledgeKey, string> _kept = [];
+
+    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept.TryGetValue(key, out var json) ? JsonSerializer.Deserialize(json, type) : null;
+
+    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = JsonSerializer.Serialize(document, type);
+}
+
 /// <summary>An invented race and the race state that watches it. The race state goes on when a module fails, so a fault would pass unseen: here every one counts.</summary>
 internal sealed class TrackEvening
 {

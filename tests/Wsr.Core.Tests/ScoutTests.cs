@@ -4,7 +4,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -146,7 +145,7 @@ public sealed class ScoutTests
     [Fact]
     public void In_the_rain_the_reference_is_the_normal_lap_of_the_class_from_last_time_and_else_what_the_game_says()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new Shelf();
         Play(Few, 700, knowledge: shelf).Keep();
         var wet = Few with { Weather = [new(0, 5, 0.4f)] };
         float Lap(RaceState race, int car) => Enumerable.Range(0, Parts).Sum(part => race.Field.DryTime(car, part) is { Trust: Trust.Estimated } time ? time.Value : float.NaN);
@@ -409,7 +408,7 @@ public sealed class ScoutTests
         Assert.Single(traps, trap => Apart(trap.Fraction, 0.342f) < 0.01f);
         Assert.Single(traps, trap => Apart(trap.Fraction, 0.998f) < 0.01f);
         Assert.True(traps[0].Moments >= traps[1].Moments && traps[1].Moments >= 4);
-        Assert.All(traps, trap => Assert.True(trap.Cars is >= 3 and <= 12));
+        Assert.All(traps, trap => Assert.True(trap.Cars is >= 3 and <= 12 && !trap.Wet));
     }
 
     [Fact]
@@ -437,7 +436,7 @@ public sealed class ScoutTests
     [Fact]
     public void One_driver_alone_makes_no_trap_however_often_he_comes_back()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new Shelf();
         for (var evening = 0; evening < 4; evening++)
         {
             var race = Play(Few with { Field = [(DemoScript.Gt3, 1)], Player = 0, Plants = [Off(0.4f, 1)], Seed = evening }, 420, knowledge: shelf);
@@ -456,7 +455,7 @@ public sealed class ScoutTests
     [Fact]
     public void Traps_are_learned_over_sessions_for_each_class_and_for_wet_or_dry()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new Shelf();
         var dry = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)] };
         var once = Play(dry, 500, knowledge: shelf);
         once.Keep();
@@ -480,7 +479,7 @@ public sealed class ScoutTests
     [Fact]
     public void An_app_that_starts_again_in_the_middle_of_a_race_learns_nothing_twice()
     {
-        var (calm, restless) = (new KeptKnowledge(), new KeptKnowledge());
+        var (calm, restless) = (new Shelf(), new Shelf());
         var script = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)], Sim = Sim.LeMansUltimate };
         foreach (var shelf in new[] { calm, restless }) Play(script with { Seed = 78 }, 400, knowledge: shelf).Keep();
         foreach (var until in new[] { 300, 400 }) Play(script, until, knowledge: restless).Keep();
@@ -493,7 +492,7 @@ public sealed class ScoutTests
     [Fact]
     public void Places_from_before_the_new_rule_for_off_tracks_are_forgotten()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new Shelf();
         var script = Race with { Player = 25, Plants = [Off(0.7f, 0.3f)] };
         var before = Play(script, 500, knowledge: shelf, build: "2026.12.08.01");
         before.Keep();
@@ -606,5 +605,15 @@ public sealed class ScoutTests
             });
         });
         Assert.True(race.Prices.Known > passes);
+    }
+
+    /// <summary>Knowledge in memory, through the same texts as on the disk.</summary>
+    internal sealed class Shelf : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, string> _documents = [];
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.TryGetValue(key, out var text) ? JsonSerializer.Deserialize(text, type) : null;
+
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = JsonSerializer.Serialize(document, type);
     }
 }

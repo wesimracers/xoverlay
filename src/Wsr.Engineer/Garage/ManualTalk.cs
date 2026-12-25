@@ -52,7 +52,7 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
         }
         race.InBackground(() =>
         {
-            var text = manual(new CarOfManual(player.Path, player.Name));
+            var text = manual(new CarOfManual(sim, player.Path, player.Name));
             return (HasOne: text.Length > 0, Passage: Passages(text, said, language) is [{ IsNamed: true } best, ..] ? best.Section : null);
         }, answer =>
         {

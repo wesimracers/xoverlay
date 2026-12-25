@@ -6,9 +6,12 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The two things this app may ever tell a game: what to do at the next stop, and its own telemetry file on or off.</summary>
-public sealed class IRacingCommandTests : WithFolder
+public sealed class IRacingCommandTests : IDisposable
 {
     private const PitService AllFour = PitService.AllTyres;
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-own").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>Driving in the middle of a race.</summary>
     private static IRacingEvening Racing()
@@ -20,7 +23,7 @@ public sealed class IRacingCommandTests : WithFolder
         return evening;
     }
 
-    private static Task<PitOrderResult> Order(IRacingEvening evening, float? litres, PitService? services = null, int? tyre = null, Action? beforeEachLook = null) => new PitDialog(litres, services, tyre, () =>
+    private static Task<PitSet> Order(IRacingEvening evening, float? litres, PitService? services = null, int? tyre = null, Action? beforeEachLook = null) => new PitDialog(litres, services, tyre, () =>
     {
         beforeEachLook?.Invoke();
         return Task.FromResult(PitState.Of(evening.Race));
@@ -34,7 +37,7 @@ public sealed class IRacingCommandTests : WithFolder
     public async Task An_order_is_done_when_the_game_shows_it()
     {
         var evening = Racing();
-        Assert.Equal(PitOrderResult.Done, await Order(evening, 44.2f, AllFour | PitService.Fuel | PitService.FastRepair, 1));
+        Assert.Equal(PitSet.Done, await Order(evening, 44.2f, AllFour | PitService.Fuel | PitService.FastRepair, 1));
         Assert.Equal((0x5Fu, 45f, 1), (evening.Game.PitServices, evening.Game.PitFuel, evening.Game.PitTyre));
         Assert.Equal((45f, AllFour | PitService.Fuel | PitService.FastRepair), (evening.Frame.Player.PitFuelRequest, evening.Frame.Player.PitRequest));
         // The numbers of the official interface: compound, four wheels, fast repair, 45 litres.
@@ -48,13 +51,13 @@ public sealed class IRacingCommandTests : WithFolder
         var evening = Racing();
         (evening.Game.PitServices, evening.Game.PitFuel) = (0x3F, 45.4f);
         evening.Wait(3);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, 45, AllFour | PitService.Fuel | PitService.Windscreen));
+        Assert.Equal(PitSet.Done, await Order(evening, 45, AllFour | PitService.Fuel | PitService.Windscreen));
         Assert.Empty(evening.Game.Received);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null, PitService.LeftFront | PitService.LeftRear | PitService.Fuel));
+        Assert.Equal(PitSet.Done, await Order(evening, null, PitService.LeftFront | PitService.LeftRear | PitService.Fuel));
         // Single wheels cannot be switched off: all go off, two come back.
         Assert.Equal([0x00070009u, 0x00030009, 0x00050009, 0x00090009], evening.Game.Received.Select(message => message.Command));
         Assert.Equal((0x15u, 45.4f), (evening.Game.PitServices, evening.Game.PitFuel));
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null));
+        Assert.Equal(PitSet.Done, await Order(evening, null));
         Assert.Equal(4, evening.Game.Received.Count);
     }
 
@@ -68,7 +71,7 @@ public sealed class IRacingCommandTests : WithFolder
     {
         var evening = Racing();
         evening.Game.FuelStep = step;
-        Assert.Equal(PitOrderResult.Done, await Order(evening, order));
+        Assert.Equal(PitSet.Done, await Order(evening, order));
         Assert.Equal(result, evening.Game.PitFuel, 0.01f);
         Assert.Equal(0x10u, evening.Game.PitServices);
     }
@@ -79,11 +82,11 @@ public sealed class IRacingCommandTests : WithFolder
         var evening = Racing();
         evening.Game.PitServices = 0x1F;
         evening.Wait(3);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, 0));
+        Assert.Equal(PitSet.Done, await Order(evening, 0));
         // An amount of 0 would have meant "as much as before".
         Assert.Equal(new GameMessage(0x000B0009, 0), Assert.Single(evening.Game.Received));
         Assert.Equal(0x0Fu, evening.Game.PitServices);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null, AllFour | PitService.Fuel));
+        Assert.Equal(PitSet.Done, await Order(evening, null, AllFour | PitService.Fuel));
         Assert.Equal((0x1Fu, 30f), (evening.Game.PitServices, evening.Game.PitFuel));
     }
 
@@ -93,13 +96,13 @@ public sealed class IRacingCommandTests : WithFolder
         var evening = Racing();
         // Out of the car, while the crew works, and in the box of a race before or after the work.
         evening.Wait(3, truth => truth.Player.Driving = false);
-        Assert.Equal(PitOrderResult.NotNow, await Order(evening, 40, AllFour));
+        Assert.Equal(PitSet.NotNow, await Order(evening, 40, AllFour));
         evening.Wait(3, truth => truth.Player.PitServiceActive = true);
-        Assert.Equal(PitOrderResult.NotNow, await Order(evening, 40, AllFour));
+        Assert.Equal(PitSet.NotNow, await Order(evening, 40, AllFour));
         evening.Wait(3, truth => truth.Player.InPitStall = true);
-        Assert.Equal(PitOrderResult.NotNow, await Order(evening, 40, AllFour));
+        Assert.Equal(PitSet.NotNow, await Order(evening, 40, AllFour));
         evening.Race.GoSilent();
-        Assert.Equal(PitOrderResult.NotNow, await Order(evening, 40, AllFour));
+        Assert.Equal(PitSet.NotNow, await Order(evening, 40, AllFour));
         Assert.Empty(evening.Game.Received);
     }
 
@@ -108,7 +111,7 @@ public sealed class IRacingCommandTests : WithFolder
     {
         var evening = Racing();
         var looks = 0;
-        Assert.Equal(PitOrderResult.NotNow, await Order(evening, 40, AllFour, beforeEachLook: () =>
+        Assert.Equal(PitSet.NotNow, await Order(evening, 40, AllFour, beforeEachLook: () =>
         {
             if (looks++ == 5) evening.Wait(2, truth => truth.Player.PitServiceActive = true);
         }));
@@ -120,7 +123,7 @@ public sealed class IRacingCommandTests : WithFolder
     {
         var evening = Racing();
         evening.Game.IsDeaf = true;
-        Assert.Equal(PitOrderResult.NotAccepted, await Order(evening, 40, AllFour));
+        Assert.Equal(PitSet.NotAccepted, await Order(evening, 40, AllFour));
         Assert.Equal(2, evening.Game.Received.Count);
         Assert.InRange(evening.Truth.SessionTime, 107, 109);
     }
@@ -130,9 +133,9 @@ public sealed class IRacingCommandTests : WithFolder
     {
         var evening = Racing();
         evening.Game.ChangesAllTyres = true;
-        Assert.Equal(PitOrderResult.NotAccepted, await Order(evening, null, PitService.LeftFront));
+        Assert.Equal(PitSet.NotAccepted, await Order(evening, null, PitService.LeftFront));
         Assert.InRange(evening.Game.Received.Count, 2, 20);
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null, AllFour));
+        Assert.Equal(PitSet.Done, await Order(evening, null, AllFour));
     }
 
     [Fact]
@@ -142,9 +145,9 @@ public sealed class IRacingCommandTests : WithFolder
         evening.Game.AutoFuel = 61;
         evening.Wait(60);
         Assert.True(evening.Frame.Player.PitRequest.HasFlag(PitService.AutoFuel));
-        Assert.Equal(PitOrderResult.NotAccepted, await Order(evening, 40));
-        Assert.Equal(PitOrderResult.Done, await Order(evening, 60.5f));
-        Assert.Equal(PitOrderResult.Done, await Order(evening, null, AllFour | PitService.Fuel));
+        Assert.Equal(PitSet.NotAccepted, await Order(evening, 40));
+        Assert.Equal(PitSet.Done, await Order(evening, 60.5f));
+        Assert.Equal(PitSet.Done, await Order(evening, null, AllFour | PitService.Fuel));
     }
 
     // ---- the telemetry file ----

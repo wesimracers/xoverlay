@@ -7,7 +7,6 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
-using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -153,7 +152,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void What_he_does_not_want_on_two_evenings_stays_off()
     {
-        var (shelf, off) = (new KeptKnowledge(), new List<string>());
+        var (shelf, off) = (new TestShelf(), new List<string>());
         for (var evening = 1; evening <= 2; evening++)
         {
             var race = new DirectorRace(knowledge: shelf);
@@ -207,7 +206,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
     {
-        var nothing = new DirectorRace(knowledge: new KeptKnowledge(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
+        var nothing = new DirectorRace(knowledge: new TestShelf(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
         nothing.Run(20);
         foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
         {

@@ -8,7 +8,6 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Games;
@@ -24,7 +23,7 @@ internal sealed class LmuGame : IAppService
     private readonly CarNames _names;
     private readonly Lazy<string> _installed = new(FindUserData);
 
-    public LmuGame(IKnowledge knowledge, IWorker worker, IWeb web, ICarLibrary cars)
+    public LmuGame(IKnowledge knowledge, IWorker worker, IWeb web, ICarLibrary? cars = null)
     {
         _names = new CarNames(knowledge);
         _page = new LmuPage(web, Now);
@@ -51,8 +50,8 @@ internal sealed class LmuGame : IAppService
     public string Page => "Race";
 
     /// <summary>Most have never switched it on: then it is not worth a place on Home.</summary>
-    public ServiceState State => !_page.On ? ServiceState.Off with { Text = "" } : _page.State is { Length: > 0 } text ? new ServiceState(_page.Works ? Health.Good : Health.Attention, text)
-        : new ServiceState(Health.Waiting, "It is read when you are in the garage.");
+    public ServiceState State => !_page.On ? ServiceState.Off with { Text = "" } : _page.State is { Length: > 0 } text ? new ServiceState(_page.Works ? ServiceHealth.Good : ServiceHealth.Attention, text)
+        : new ServiceState(ServiceHealth.Waiting, "It is read when you are in the garage.");
 
     public void Apply(AppSettings settings) => _page.On = settings.Race.LmuLocalPage;
 

@@ -4,11 +4,6 @@
 # ---- How hard to drive
 
 [goal.push] 3
-? goal.why=after_stops
-en    any  Push. After the stops it will be close. | Push now. After the stops it will be close, every second counts.
-pt-BR any  Acelera. Depois das paradas vai ser apertado. | Acelera agora. Depois das paradas vai ser apertado, cada segundo conta.
-pt-PT any  Ataca. Depois das paragens vai ser renhido. | Ataca agora. Depois das paragens vai ser renhido, cada segundo conta.
-es    any  Aprieta. Tras las paradas va a estar reñido. | Aprieta ahora. Tras las paradas va a estar reñido, cada segundo cuenta.
 ? goal.why=car_behind
 en    calm  Push. The car behind is a threat. | Push now. The car behind can still take your place.
 en    warm  Time to push, he can still pass you. | Time to push. The car behind can still take your place, keep him there.
@@ -320,6 +315,18 @@ pt-BR any  Pneus de chuva só compensam até a {door.last_lap}. Decide agora.
 pt-PT any  Os pneus de chuva só compensam até à {door.last_lap}. Decide agora.
 es    any  Los de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
 
+[door.undercut] 3 door.last_lap
+en    any  The undercut works until {door.last_lap}, I think.
+pt-BR any  Acho que o undercut funciona até a {door.last_lap}.
+pt-PT any  Acho que o undercut funciona até à {door.last_lap}.
+es    any  Creo que el undercut funciona hasta la {door.last_lap}.
+
+[door.cover] 3 door.last_lap
+en    any  To keep him behind we stop by {door.last_lap}, I think.
+pt-BR any  Pra segurar ele atrás, acho que temos que parar até a {door.last_lap}.
+pt-PT any  Para o manter atrás, acho que temos de parar até à {door.last_lap}.
+es    any  Para mantenerlo detrás, creo que hay que parar en la {door.last_lap} o antes.
+
 [points.budget] 3 limits.left_points limits.gone_on_lap
 en    any  {limits.left_points} left, gone by {limits.gone_on_lap} at this rate.
 pt    any  [Resta/Restam] {limits.left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
@@ -456,6 +463,12 @@ es    any  La mezcla está en {cockpit.set}. Lo normal es {cockpit.usual}. | La 
 
 # ---- Before the race and in practice
 
+[check.microphone] 1
+en    any  I can't hear anything. Windows may be blocking your microphone.
+pt-BR any  Não ouço nada. O Windows pode estar bloqueando o seu microfone.
+pt-PT any  Não ouço nada. O Windows pode estar a bloquear o teu microfone.
+es    any  No oigo nada. Puede que Windows esté bloqueando tu micrófono.
+
 [check.fuel] 2 stint.needs_l fuel.left_l
 en    any  Add fuel. Only {fuel.left_l} in the tank. | Only {fuel.left_l} in the tank. The first stint needs {stint.needs_l}.
 pt-BR any  Abastece. Só {fuel.left_l} no tanque. | Só {fuel.left_l} no tanque. O primeiro stint pede {stint.needs_l}.
@@ -474,6 +487,13 @@ en    any  In this series fuel and tyres go together at the stop.
 pt-BR any  Nesta série combustível e pneus são ao mesmo tempo.
 pt-PT any  Nesta série combustível e pneus são ao mesmo tempo.
 es    any  En esta serie el combustible y los neumáticos van a la vez.
+
+[check.setup] 3
+en    any  Your setup is older than the last change to this car.
+pt-BR any  O seu acerto é mais antigo que a última mudança neste carro.
+pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro.
+es-ES any  Tu reglaje es anterior al último cambio de este coche.
+es-419 any  Tu puesta a punto es anterior al último cambio de este auto.
 
 [need.first] 4
 ? need.first=pit_lane

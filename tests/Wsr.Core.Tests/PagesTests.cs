@@ -479,9 +479,21 @@ public sealed class PagesTests
         stage.Click("Lights");
         Assert.False(options.ContainsKey("lights"));
         stage.Click("Lights");
+        var color = stage.Find("#FF0000")!.Value;
+        stage.Click(color.X + 5, color.Y + 10).Key(UiKey.A, ctrl: true).Type("#00ff00").Key(UiKey.Enter);
+        Assert.Equal("#00FF00", options["color"]);
         var style = new OverlayStyle(app.Overlays[0].Spec, app.Settings.Overlays["kinds"], new LookSettings(), RaceInfo.Empty, stage.Fonts, 15);
         Assert.Equal((false, "slow"), (style.Switch("lights"), style.Choice("speed")));
         Assert.Equal(["closing"], style.Order("order"));
+    }
+
+    [Fact]
+    public void The_list_of_colours_stays_inside_the_smallest_window()
+    {
+        var stage = Open("Overlays", App(app => app.Overlays = [new AllKinds()]), 860, 560).ScrollTo("#FF0000", 600, 500);
+        var code = stage.Find("#FF0000")!.Value;
+        stage.Click(code.X - 40, code.Y + 10);
+        foreach (ref readonly var command in stage.List.Commands) Assert.True(command.Box.Right <= stage.Width, $"{command.Kind} {command.Box}");
     }
 
     private sealed class AllKinds : Overlay
@@ -492,7 +504,7 @@ public sealed class PagesTests
             Options =
             [
                 new SwitchOption("lights", "Lights", "", true), new NumberOption("rows", "Rows", "", 2, 1, 9, 1), new ChoiceOption("speed", "Speed", "", "fast", [("fast", "Fast"), ("slow", "Slow")]),
-                new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
+                new ColorOption("color", "Colour", "", 0xFF0000), new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
             ],
         };
 
@@ -530,12 +542,34 @@ public sealed class PagesTests
         }
     }
 
+    /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
+    private sealed class WideFonts : IFontSource
+    {
+        private readonly BuiltInFonts _ours = new();
+
+        public IFontFace? Find(string family, int weight) => family == "Wide" ? new Face(_ours.Find(BuiltInFonts.Family, weight)!) : null;
+
+        private sealed class Face(IFontFace ours) : IFontFace
+        {
+            public string Family => "Wide";
+            public int Weight => ours.Weight;
+            public float UnitsPerEm => ours.UnitsPerEm;
+            public float Ascent => ours.Ascent;
+            public float Descent => ours.Descent;
+            public float CapHeight => ours.CapHeight;
+            public float XHeight => ours.XHeight;
+            public int GlyphIndex(int codepoint) => ours.GlyphIndex(codepoint);
+            public float Advance(int glyph) => ours.Advance(glyph) * ("+~-BMWPOSLACR".Any(letter => ours.GlyphIndex(letter) == glyph) ? 1.6f : 1);
+            public void Outline(int glyph, IOutlineSink sink) => ours.Outline(glyph, sink);
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("Wide")]
     public void Nothing_in_the_Relative_is_cut_off_whatever_the_font(string font)
     {
-        var fonts = new FontSet([new BuiltInFonts(), new WideFonts("+~-BMWPOSLACR", 1.6f)], BuiltInFonts.Family);
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
         var race = SampleRace.Make(Preview.Scene.Script, Preview.Scene.Seconds);
         var relative = AllOverlays.Create()[0];
         var style = new OverlayStyle(relative.Spec, new OverlaySettings(), new LookSettings { Font = font }, race.Race.Info, fonts, 16);

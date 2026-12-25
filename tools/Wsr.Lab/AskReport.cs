@@ -9,7 +9,6 @@ using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
-using Wsr.Engineer.Tests.FactTests;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Lab;
@@ -94,6 +93,18 @@ internal static class AskReport
             Say(line.Text, line.Facts);
             return true;
         }
+    }
+
+    /// <summary>The race stands still while he thinks.</summary>
+    private sealed class Still(RaceState race) : IRaceAccess
+    {
+        public double Clock => race.Now;
+
+        public void Follow(Action<RaceState>? everyFrame)
+        {
+        }
+
+        public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop) => Task.FromResult(question(race));
     }
 
     /// <summary>Tells what a brain is asked, what it looks up, and which of its sentences was refused.</summary>

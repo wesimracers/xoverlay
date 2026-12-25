@@ -12,7 +12,6 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
-using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
@@ -46,7 +45,7 @@ public sealed class EngineerServiceTests
     {
         using var room = new EngineerRoom();
         room.Apply(settings => settings.Engineer.WarningAccepted = 0);
-        Assert.Equal(Health.Attention, room.Service.State.Health);
+        Assert.Equal(ServiceHealth.Attention, room.Service.State.Health);
         Assert.True(room.Press());
         room.Until(() => room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the card says what to do");
         Assert.Equal((0, 0, 0), (room.Race.Follows, room.Sound.Opened, room.Voice.Spoken.Count));
@@ -59,7 +58,7 @@ public sealed class EngineerServiceTests
         room.Press();
         room.Until(() => room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint again");
         room.Apply(settings => settings.Engineer.WarningAccepted = EngineerPage.WarningVersion);
-        Assert.Equal((1, Health.Good), (room.Race.Follows, room.Service.State.Health));
+        Assert.Equal((1, ServiceHealth.Good), (room.Race.Follows, room.Service.State.Health));
         room.Until(() => !room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the hint has done its work");
     }
 
@@ -138,7 +137,7 @@ public sealed class EngineerServiceTests
     private static EngineerRoom Hearing(bool isLive, string said)
     {
         var room = new EngineerRoom(isLive);
-        room.Secrets.Write("xai", Key);
+        room.Secrets["xai"] = Key;
         room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
         var ears = room.Web.Live("wss://api.grok.com/v1/stt");
         ears.Arrive("""{"type":"transcript.created"}""");
@@ -204,7 +203,7 @@ public sealed class EngineerServiceTests
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
             Assert.Contains("To hear you he needs a key", room.Service.State.Text, StringComparison.Ordinal);
 
-            room.Secrets.Write("openai", Key);
+            room.Secrets["openai"] = Key;
             room.Service.Check();
             Assert.Equal(("Windows voice", "ChatGPT", "ChatGPT", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick, room.Service.Crew.Missing));
             Assert.Contains("thinks with ChatGPT", room.Service.State.Text, StringComparison.Ordinal);
@@ -217,7 +216,7 @@ public sealed class EngineerServiceTests
             room.Service.TryKey("openai");
             room.Until(() => room.Service.KeyNote("openai") == "The key works.", "the good answer");
 
-            room.Secrets.Write("openai", null);
+            room.Secrets.Remove("openai");
             room.Service.Check();
             Assert.Equal("", room.Service.Crew.Quick);
             Assert.DoesNotContain(log, line => line.Contains(Key, StringComparison.Ordinal));
@@ -234,7 +233,7 @@ public sealed class EngineerServiceTests
     {
         using var room = new EngineerRoom();
         room.Apply(settings => settings.Engineer.Voice.Provider = "xai");
-        Assert.Equal(Health.Attention, room.Service.State.Health);
+        Assert.Equal(ServiceHealth.Attention, room.Service.State.Health);
         Assert.Contains("Until then Windows speaks", room.Service.State.Text, StringComparison.Ordinal);
         room.Service.SayHello();
         room.Until(() => room.Voice.Spoken.Count == 1, "Windows speaks");
@@ -329,7 +328,7 @@ public sealed class EngineerServiceTests
         Assert.StartsWith("With a key", desk.Missing, StringComparison.Ordinal);
         desk.Ask(session, "How quick was I?");
         Assert.Empty(desk.About(session.Id));
-        room.Secrets.Write("xai", Key);
+        room.Secrets["xai"] = Key;
         room.Service.Check();
         Assert.Equal("", desk.Missing);
         desk.Ask(session, "How quick was I?");
@@ -363,11 +362,12 @@ internal sealed class EngineerRoom : IDisposable
         Race = new RaceThread(isLive, inGarage ? _lab.Follow : null);
         Screen = new OverlayContext(Race.State);
         Settings.Engineer.WarningAccepted = EngineerPage.WarningVersion;
-        Logins = new EngineerLogins(Secrets, new ChatGptSignIn(Web, Secrets, Opened.Enqueue));
+        var keys = new Keys(Secrets);
+        Logins = new EngineerLogins(keys, new ChatGptSignIn(Web, keys, Opened.Enqueue));
     }
 
     public AppSettings Settings { get; } = new();
-    public MemorySecrets Secrets { get; } = new();
+    public Dictionary<string, string> Secrets { get; } = [];
     public FakeWeb Web { get; } = new();
     public RaceThread Race { get; }
     public OverlayContext Screen { get; }
@@ -417,6 +417,18 @@ internal sealed class EngineerRoom : IDisposable
         catch (IOException)
         {
             // The last costs are still being written.
+        }
+    }
+
+    private sealed class Keys(Dictionary<string, string> secrets) : ISecretStore
+    {
+        public bool Has(string name) => secrets.ContainsKey(name);
+        public string? Read(string name) => secrets.GetValueOrDefault(name);
+
+        public void Write(string name, string? value)
+        {
+            if (value is null) secrets.Remove(name);
+            else secrets[name] = value;
         }
     }
 
@@ -528,13 +540,14 @@ internal sealed class QuickVoice : ILocalVoice
     public string Provider => "windows";
     public int SampleRate => Mixer.Rate;
     public bool Exact => true;
+    public TimeSpan LeadTime => TimeSpan.Zero;
 
     public IReadOnlyList<VoiceInfo> Voices
     {
         get
         {
             Interlocked.Increment(ref _asked);
-            return [new("one", "One", ["en-US", "pt-BR"])];
+            return [new("one", "One", ["en-US", "pt-BR"], true)];
         }
     }
 

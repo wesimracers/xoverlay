@@ -7,7 +7,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Tests;
 
@@ -15,8 +14,12 @@ namespace Wsr.App.Tests;
 
 /// <summary>Old telemetry is read on real Windows: beside games, and not out of a cloud.</summary>
 [Collection(WholeRaces.Name)]
-public sealed class DayOneLearningTests : WithFolder
+public sealed class DayOneLearningTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-learning").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     private static AppSettings Settings(bool? reads) => new() { Recording = { OldTelemetry = reads } };
 
     private LearningService Service(SlowWorker worker, IReadOnlyList<string> games, out KnowledgeStore knowledge)
@@ -49,7 +52,7 @@ public sealed class DayOneLearningTests : WithFolder
         {
             service.Apply(Settings(no));
             for (var i = 0; i < 5; i++) service.Check();
-            Assert.Equal((Health.Off, ""), (service.State.Health, service.State.Text));
+            Assert.Equal((ServiceHealth.Off, ""), (service.State.Health, service.State.Text));
         }
         service.Apply(Settings(true));
         Wait(service, () => service.State.Text == "2 sessions, 1 car, 1 track. All of it is read.", "all is read");
@@ -81,7 +84,7 @@ public sealed class DayOneLearningTests : WithFolder
                 service.Check();
                 Thread.Sleep(50);
             }
-            Assert.Equal((Health.Waiting, "It is read while no game runs."), (service.State.Health, service.State.Text));
+            Assert.Equal((ServiceHealth.Waiting, "It is read while no game runs."), (service.State.Health, service.State.Text));
         }
         finally
         {
