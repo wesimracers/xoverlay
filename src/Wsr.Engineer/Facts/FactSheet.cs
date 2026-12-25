@@ -311,7 +311,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     }
 
     /// <summary>Rounds first and splits then, or 59.96 becomes "0:60.0".</summary>
-    private static string LapTime(float seconds)
+    internal static string LapTime(float seconds)
     {
         var tenths = (int)MathF.Round(seconds * 10);
         return $"{tenths / 600}:{tenths / 10 % 60:00}.{tenths % 10}";
