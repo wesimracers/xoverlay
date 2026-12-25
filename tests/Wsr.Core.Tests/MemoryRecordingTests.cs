@@ -630,6 +630,25 @@ public sealed class MemoryRecordingTests : WithFolder
         Assert.InRange(Play(replay).Now, 69.9, 70.1);
     }
 
+    /// <summary>Windows needs the disk for an update, or the folder in the network is gone for a while: a race of 24 hours must not pay for a few minutes.</summary>
+    [Fact]
+    public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
+    {
+        var disk = RefusingDisk();
+        var live = new Live(disk, Small);
+        live.Run(150, 0.1);
+        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
+        File.Delete(disk);
+        live.Run(220, 0.1);
+        Assert.Equal("", live.Recorder.Status.Problem);
+        live.End();
+        using var replay = new ReplayReader(Assert.Single(Directory.GetFiles(disk)));
+        var first = 0.0;
+        var race = Play(replay, race => first = first == 0 ? race.Now : first);
+        Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
+        Assert.InRange(race.Now, 219.8, 220.2);
+    }
+
     [Fact]
     public void The_oldest_recordings_go_first_and_marked_ones_last()
     {
