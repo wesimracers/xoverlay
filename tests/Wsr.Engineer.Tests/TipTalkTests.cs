@@ -109,6 +109,33 @@ public sealed class TipTalkTests
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
     }
 
+    /// <summary>What it has cost him is told once. That is no habit, and nothing to remind him of.</summary>
+    [Fact]
+    public void Whoever_runs_wide_hears_where_and_what_it_was_worth()
+    {
+        var evening = Practice();
+        evening.Game = frame => { if (frame.PlayerCar.LapFraction * TargetStage.Length is > 3560 and < 3620) frame.Cars[0].Spot = TrackSpot.OffTrack; };
+        evening.Drive(With("slow inside", 6), 1, Spread);
+        evening.Game = _ => { };
+        evening.Drive(Limit, 2, Spread);
+        var tip = Assert.Single(evening.Coached);
+        Assert.Equal((7, "lap.tip"), (tip.Turn, tip.Call.Name));
+        Assert.Matches("(?i)wide", tip.Text);
+        Assert.Equal(TargetStage.Lap(With("slow inside", 6)).Time - LapTime, tip.Of("tip.lost_s"), 0.12f);
+    }
+
+    /// <summary>He was to brake a little later, and it was far too late.</summary>
+    [Fact]
+    public void Whoever_overdoes_it_hears_that_it_was_too_much()
+    {
+        var evening = Practice().Drive(With("brakes early", 3), 3, Spread);
+        Assert.Empty(evening.Said("tip.deep"));
+        var driver = (TargetTurn[])Limit.Clone();
+        driver[3] = driver[3] with { Brakes = driver[3].Brakes + 18 };
+        evening.Drive(driver, 1, Spread);
+        Assert.True(evening.Said("tip.deep").Any() && !evening.Said("tip.better").Any(), Story(evening));
+    }
+
     /// <summary>On cold tyres and under a yellow flag nobody is told to brake later.</summary>
     [Fact]
     public void Under_a_yellow_flag_he_reminds_of_nothing()
@@ -133,6 +160,21 @@ public sealed class TipTalkTests
         Assert.Empty(evening.Coached);
         Assert.All(evening.Line.Heard, heard => Assert.True(heard.Call.Name == "lap.time" && heard.Call.Facts.Facts.Any(fact => fact.Path is "lap.best" or "lap.first"), heard.Text));
         Assert.InRange(evening.Line.Heard.Count, 2, 6);
+    }
+
+    /// <summary>"Not this again" after the time of a lap is about times. Where he loses them he still hears.</summary>
+    [Fact]
+    public void Whoever_wants_no_lap_times_still_hears_where_he_loses()
+    {
+        var evening = Practice();
+        evening.Settings.Engineer.SilentKinds.Add("praise");
+        while (evening.Line.Heard is not [.., { Call.Name: "lap.time" }]) evening.Drive(Limit, 1, Spread);
+        Assert.True(evening.Director.Handle(Hearing.Understand("Not this again", Language.English), evening.Race));
+        var before = evening.Said("lap.time").Count();
+        evening.Drive(With("slow inside", 6), 4, Spread);
+        Assert.Equal(before, evening.Said("lap.time").Count());
+        Assert.True(evening.Said("lap.tip").Count() >= 2, Story(evening));
+        Assert.All(evening.Said("lap.tip"), heard => Assert.DoesNotContain(heard.Call.Facts.Facts, fact => fact.Path == "lap.time"));
     }
 
     /// <summary>A place every third lap, right before it once more, and praise when it has worked: "same again" is for practice.</summary>

@@ -106,20 +106,21 @@ public sealed class OverlayHostTests
         Go(3);
         var window = User32.FindWindow("wesimracers.overlay", "wesimracers Standings");
         Assert.NotEqual(0, window);
-        var places = new List<Box>();
-        host.Moved += (_, place, _) => places.Add(place);
-        Drag(0);
+        var before = Drag(0);
         info = simulator.Info with { Version = 2 };
-        Drag(12);
-        Assert.Equal((places[0].X, places[0].Y), (places[1].X, places[1].Y));
-        Assert.True(places[1].Height > places[0].Height, $"{places[0].Height} and then {places[1].Height}");
+        var after = Drag(12);
+        Assert.Equal((before.Left, before.Top), (after.Left, after.Top));
+        Assert.True(after.Height > before.Height, $"{before.Height} and then {after.Height}");
 
-        void Drag(double seconds)
+        Rect32 Drag(double seconds)
         {
-            User32.SendMessage(window, User32.WM_LBUTTONDOWN, 1, 0);
+            // Not at an edge: there he would pull it larger.
+            User32.SendMessage(window, User32.WM_LBUTTONDOWN, 1, (60 << 16) | 60);
             User32.SendMessage(window, User32.WM_MOUSEMOVE, 1, 0);
             Go(seconds);
             User32.SendMessage(window, User32.WM_LBUTTONUP, 0, 0);
+            User32.GetWindowRect(window, out var place);
+            return place;
         }
 
         void Go(double seconds)
