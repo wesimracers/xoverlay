@@ -293,7 +293,7 @@ internal sealed partial class SetupTalk
     }
 
     /// <summary>He has gone out without it. The first time he may have forgotten it; whoever does it again does not want it.</summary>
-    private void IsLeftAlone()
+    private void HasGoneWithout()
     {
         if (_leftAlone++ == 0)
         {

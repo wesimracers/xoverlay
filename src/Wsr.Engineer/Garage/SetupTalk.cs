@@ -351,7 +351,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         }
         else if (test.IsByFeel)
         {
-            if (isOut && test.IsUnchanged && Once(Told.Wrong)) IsLeftAlone();
+            if (isOut && test.IsUnchanged && Once(Told.Wrong)) HasGoneWithout();
         }
         else if (((isOut && test.IsUnchanged) || test.IsOtherSetup) && Once(Told.Wrong)) SayNow("test.wrong", Sheet().Word("other", !test.IsUnchanged ? "another" : test.IsWayBack ? "new" : "old"), 2);
         // Of a new change it is what he really drives that is tested. An old setup has to be the very same.
