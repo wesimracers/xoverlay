@@ -22,7 +22,8 @@ public sealed partial class SetupPage : Page
     public override string Title => "Setup";
     public override int Icon => Shapes.Wrench;
     public override double RefreshEvery => 0.5;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Laps and ride heights", "telemetry files ibt splitter bottoming review")];
+    public override IReadOnlyList<(string What, string Words)> Topics =>
+        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -53,7 +54,7 @@ public sealed partial class SetupPage : Page
         {
             case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
-            case Tab.Results: DrawResults(ui, lab, view); break;
+            case Tab.Results: DrawResults(ui, app, lab, view); break;
             case Tab.Laps: _laps.Draw(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:

@@ -30,7 +30,7 @@ internal static class ReviewStage
         Trouble =
         [
             ("turn 5", new HotSpot(0.41f, 9, 9, 5, 0.001f, Condition.ColdTyres) { With = 7, Usual = 0.2f, Strong = true }), ("after turn 10", new HotSpot(0.8f, 4, 6, 3, 0.02f, Condition.CloseTraffic) { With = 3, Usual = 0.3f }),
-            ("at 57 % of the lap", new HotSpot(0.57f, 3, 3, 2, 0.04f, Condition.None)),
+            ("right-hander at 2330 m", new HotSpot(0.57f, 3, 3, 2, 0.04f, Condition.None)),
         ],
     };
 

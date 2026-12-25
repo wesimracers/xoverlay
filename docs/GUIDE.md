@@ -98,6 +98,8 @@ Drive against a better lap: one of a coaching service, or your own best one. The
 
 The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
 
+**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
+
 **To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
@@ -148,6 +150,8 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
 
+**He learns your words.** Say "The car feels sleepy", and in the garage he asks once what you mean by it. From then on he knows it, in a race too, and an AI reads it as you mean it. "No, I mean the rear slides" puts him right. Your words stand on the page *Setup*, *Results*, where you can also add and remove them.
+
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 
 **Ride heights:** *Setup*, *Laps* shows every lap of your newest drives out of the telemetry files of your games, how low the car was at each wheel, and how far that is from what is best for this car. iRacing shows it nowhere else.
@@ -194,7 +198,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
 
-Questions of Windows about security, passwords and administrator rights are never touched. The list tells you which program asked, so that you can prevent it next time.
+Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
 
 ## Stream, phone and door
 

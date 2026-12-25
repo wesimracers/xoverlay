@@ -21,8 +21,10 @@ internal sealed partial class SetupTalk
 
     private bool TakeTrial(GarageWords words, RaceState race)
     {
+        // "Let me try third in Karussell."
+        if (words is { Gear: 0, OtherGear: > 0 } && words.Any(Says.Try | Says.Test) && CornerIn(words, race) > 0) words = words with { Gear = words.OtherGear };
         // "Second or third gear in turn five?" says it all. Metres alone can be anything.
-        var isTrial = (words.Gear > 0 && words.Turn > 0) || (words.Any(Says.Try | Says.Later | Says.Earlier | Says.Braking) && (words.Gear > 0 || words.Metres > 0));
+        var isTrial = (words.Gear > 0 && (words.Turn > 0 || CornerIn(words, race) > 0)) || (words.Any(Says.Try | Says.Later | Says.Earlier | Says.Braking) && (words.Gear > 0 || words.Metres > 0));
         if (!isTrial) return false;
         if (race.Session.IsRace)
         {
