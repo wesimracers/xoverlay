@@ -10,8 +10,8 @@ namespace Wsr.Core.Race;
 /// </summary>
 public sealed class RaceFinish : RaceModule
 {
-    /// <summary>Below this chance the second number is shown too; from this one on it is the last lap; a number with less than NoChance is left out.</summary>
-    private const double Sure = 0.85, SureOfLastLap = 0.95, NoChance = 0.03;
+    /// <summary>Below this chance the second number is shown too, at once below Open; from SureOfLastLap on it is the last lap; a number with less than NoChance is left out.</summary>
+    private const double Sure = 0.85, Open = 0.7, SureOfLastLap = 0.95, NoChance = 0.03;
     /// <summary>Another number takes over after it has been the most likely one for so many seconds, or at once when it is so many times as likely: a total that jumps to and fro helps nobody.</summary>
     private const double Patience = 120, Clearly = 3;
     /// <summary>So many different races of the leader are played, and at most so many numbers above and below the mean are looked at.</summary>
@@ -35,14 +35,16 @@ public sealed class RaceFinish : RaceModule
     private readonly Dictionary<int, Usual> _classes = [];
     /// <summary>What came out of every race that was played: laps of the winner, how far the player was at that moment, and how wrong that may be.</summary>
     private readonly (double Winner, double Mine, double Spread)[] _runs = new (double, double, double)[Runs];
-    /// <summary>When to look again, the session time at which the clock runs out, and when the number on show was the most likely one for the last time.</summary>
-    private double _next, _zero, _fitted;
+    /// <summary>When to look again, the session time at which the clock runs out, and when each of the two numbers on show was the right one for the last time.</summary>
+    private double _next, _zero, _fitted, _otherFitted;
+    /// <summary>No second number is likely enough to be shown.</summary>
+    private Steady<bool> _alone;
 
     public RaceFinish(RaceState race) : base(race) => Reset();
 
     /// <summary>Laps the player will most likely have done at the finish, -1 when unknown. Another number has to be more likely for two minutes before it is shown.</summary>
     public int LapsTotal { get; private set; }
-    /// <summary>The next most likely number, equal to <see cref="LapsTotal"/> when only an accident could change it.</summary>
+    /// <summary>The next most likely number, with the same patience, equal to <see cref="LapsTotal"/> when only an accident could change it.</summary>
     public int LapsTotalOther { get; private set; }
     /// <summary>
     /// The largest number that is still reached with a chance of more than 3%. Fuel and energy are planned for this one: the
@@ -69,7 +71,7 @@ public sealed class RaceFinish : RaceModule
     {
         Array.Fill(_seen, (double.NaN, double.NaN));
         Array.Clear(_plans);
-        (_next, _zero, _fitted) = (0, double.NaN, 0);
+        (_next, _zero, _fitted, _otherFitted, _alone) = (0, double.NaN, 0, 0, default);
         (Leader, Finished) = (-1, false);
         Know(-1);
     }
@@ -260,20 +262,24 @@ public sealed class RaceFinish : RaceModule
         var likely = Math.Max(least, (int)mean);
         var laps = likely;
         while (laps > least && laps > likely - Widest && AtMost(laps - 1) > NoChance) laps--;
-        (int Laps, double Chance) best = (0, 0), second = (0, 0), shown = (LapsTotal, 0);
+        (int Laps, double Chance) best = (0, 0), second = (0, 0), shown = (LapsTotal, 0), other = (LapsTotalOther, 0);
         for (var below = laps > least ? AtMost(laps - 1) : 0; below < 1 - NoChance && laps < likely + Widest; laps++)
         {
             var next = (Laps: laps, Chance: AtMost(laps) - below);
             below += next.Chance;
             if (laps == LapsTotal) shown = next;
+            if (laps == LapsTotalOther) other = next;
             if (next.Chance > best.Chance) (best, second) = (next, best);
             else if (next.Chance > second.Chance) second = next;
             LapsTotalSafe = laps;
         }
         if (best.Laps == shown.Laps || best.Chance > shown.Chance * Clearly || Race.Now - _fitted > Patience) _fitted = Race.Now;
         else (best, second) = (shown, best);
-        (LapsTotal, Certainty) = (best.Laps, (float)best.Chance);
-        LapsTotalOther = best.Chance >= Sure ? best.Laps : second.Laps;
+        // One lap more is often about as likely as one lap less: without patience the two would take turns every few seconds, or come and go.
+        if (other.Laps == second.Laps || other.Laps == best.Laps || second.Chance > other.Chance * Clearly || Race.Now - _otherFitted > Patience) _otherFitted = Race.Now;
+        else second = other;
+        _alone.Take(best.Chance >= Sure, Race.Now, best.Chance is >= SureOfLastLap or < Open ? 0 : Patience, out _);
+        (LapsTotal, LapsTotalOther, Certainty) = (best.Laps, _alone.Value || second.Laps == 0 ? best.Laps : second.Laps, (float)best.Chance);
     }
 
     /// <summary>Who will be the first to have done all laps of the race. A car that is laps down cannot be it, whatever its numbers say.</summary>
