@@ -32,7 +32,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit.
+The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 
@@ -229,7 +229,7 @@ Twitch, YouTube and Discord in one overlay. A message can be read aloud on a str
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
-**Your pulse** comes from a watch or a chest strap through the app Pulsoid; its free plan is enough. Switch *Heart rate* on, open Pulsoid from there, press *Configure* on any widget, copy its URL and paste it. No sign-in is needed. Whoever used Overlay Manager has this address already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
+**Your pulse** comes from a watch or a chest strap through the app Pulsoid; its free plan is enough. Switch *Heart rate* on, open Pulsoid from there, press "Configure" on any widget, copy its URL and paste it. No sign-in is needed. Whoever used Overlay Manager has this address already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
 
 ## Sharing a PC
 

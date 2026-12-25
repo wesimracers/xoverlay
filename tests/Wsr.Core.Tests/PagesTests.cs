@@ -177,6 +177,7 @@ public sealed class PagesTests
         stage.Key(UiKey.Right, alt: true);
         Assert.True(Place("CAR") > Place("iR"), "after a key");
         stage.Key(UiKey.Left, alt: true);
+        // The same keys lead to the page before, but not while they move something here.
         Assert.Equal((car, rating), (Place("CAR"), Place("iR")));
         var header = stage.Find("CAR")!.Value;
         stage.Move(header.X + 5, header.Y + 5).Press().Move(stage.Find("LAST")!.Value.X - 5, header.Y + 5).Release();

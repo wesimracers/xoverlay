@@ -311,6 +311,7 @@ public sealed class OverlaysPage : Page
         if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key)
         {
             Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
+            ui.KeyTaken = true;
             // The picture above shows them as they were.
             ui.Changed();
         }
