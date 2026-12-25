@@ -37,8 +37,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
-    /// <summary>It was a game that ran and told us nothing.</summary>
-    private bool _wasSilent;
     /// <summary>The page that the last notification was about.</summary>
     private string _toldOf = "";
 
@@ -177,18 +175,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void Arrange(bool on, string what)
     {
         _arranging = on;
-        Status = Status with { Arranging = on, ArrangedFor = "" };
+        _parts.Loop.Post(() => _parts.Overlays.Edit(on, what));
+        Status = Status with { Arranging = on };
         MainWindow.Current?.Refresh();
-        _parts.Loop.Post(() =>
-        {
-            _parts.Overlays.Edit(on, what);
-            // Only now it is known whose places they are.
-            Post(() =>
-            {
-                Status = Status with { ArrangedFor = _arranging ? PlacesInWords() : "" };
-                MainWindow.Current?.Refresh();
-            });
-        });
     }
 
     private string PlacesInWords()
@@ -268,9 +257,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
         _parts.Loop.IsWatched = isWatched;
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
-        if (problem.Length > 0) (_pastProblem, _wasSilent) = ($"{problem} ({DateTime.Now:HH:mm})", loop is { Connected: false, Problem.Length: > 0 });
-        // Why a game did not answer is of no use any more as soon as it does.
-        else if (_wasSilent && loop.Connected) (_pastProblem, _wasSilent) = ("", false);
+        if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim.Name(),
@@ -293,7 +280,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void OpenMenu()
     {
-        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Pause \"Quiet while racing\"", "", "Quit"]))
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Quiet while racing off", "", "Quit"]))
         {
             case 1: OpenSettings(); break;
             case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
@@ -335,7 +322,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case OpenMessage:
                 OpenSettings();
                 return true;
-            case QuitMessage:
+            // Close comes from other programs, for example one that starts and ends others with the game. Left to Windows it would take only this
+            // window away: the app would run on, and nobody could open, end or start it any more.
+            case QuitMessage or User32.WM_CLOSE:
                 User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
