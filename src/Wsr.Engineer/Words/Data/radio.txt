@@ -442,6 +442,19 @@ pt-BR any  Não tenho nenhuma parada planejada.
 pt-PT any  Não tenho nenhuma paragem planeada.
 es    any  No tengo ninguna parada prevista.
 
+# He is on his way in, and with what the game will fill he does not see the flag.
+[pit.short] 0 pit.enough=no pit.add_l
+en    any  Too little fuel. Press confirm. | Too little fuel. Make it {pit.add_l}, press confirm.
+pt-BR any  Falta combustível. Aperta confirmar. | Falta combustível. Põe {pit.add_l}, aperta confirmar.
+pt-PT any  Falta combustível. Carrega em confirmar. | Falta combustível. Põe {pit.add_l}, carrega em confirmar.
+es    any  Falta combustible. Pulsa confirmar. | Falta combustible. Pon {pit.add_l}, pulsa confirmar.
+
+# The same for who has no button for it.
+[pit.short-tell] 0 pit.enough=no pit.add_l
+en    any  Too little fuel. Make it {pit.add_l}.
+pt    any  Falta combustível. Põe {pit.add_l}.
+es    any  Falta combustible. Pon {pit.add_l}.
+
 [pit.set] 2
 ? pit.add_l
 en    any  Pit stop is set, {pit.add_l}.
@@ -455,6 +468,12 @@ pt-PT any  Paragem preparada.
 es    any  Parada preparada.
 
 [pit.failed] 2
+? pit.auto=on
+en    any  Auto fuel keeps its own amount. Switch it off. | Auto fuel keeps its own amount. Raise its margin, or switch it off.
+pt-BR any  O auto fuel mantém o valor dele. Desliga. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga.
+pt-PT any  O auto fuel mantém o valor dele. Desliga-o. | O auto fuel mantém o valor dele. Sobe a margem, ou desliga-o.
+es    any  El auto fuel mantiene su cantidad. Apágalo. | El auto fuel mantiene su cantidad. Sube el margen, o apágalo.
+?
 en    any  The game didn't take it. Set it yourself, please.
 pt-BR any  O jogo não aceitou. Ajusta você, por favor.
 pt-PT any  O jogo não aceitou. Ajusta tu, por favor.

@@ -796,26 +796,85 @@ public sealed class DirectorStopTests
         Assert.Equal(times, race.Times("pit.ask"));
     }
 
-    /// <summary>In a recorded race he had what he needed to the flag, turned it down by three litres in the pit lane, and had to come in again six laps later.</summary>
+    /// <summary>
+    /// In a recorded race he had what he needed to the flag, turned it down by three litres in the pit lane, and had to come in again six laps later. It was the automatic
+    /// fuel of the game that he turned down.
+    /// </summary>
     [Theory]
-    [InlineData(30, true, 1)]
+    [InlineData(30, true, false, 1)]
+    [InlineData(30, true, true, 1)]
     // It is enough, or a stop is planned after this one.
-    [InlineData(39, true, 0)]
-    [InlineData(30, false, 0)]
-    public void Who_turns_the_fuel_down_on_his_way_to_the_box_is_asked_once_when_he_would_not_see_the_flag(float litres, bool isLast, int times)
+    [InlineData(39, true, true, 0)]
+    [InlineData(30, false, false, 0)]
+    public void Who_turns_the_fuel_down_on_his_way_to_the_box_is_asked_once_when_he_would_not_see_the_flag(float litres, bool isLast, bool automatic, int times)
     {
         var race = new DirectorRace(Short);
-        var lane = false;
-        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, PitService.AllTyres | PitService.Fuel, lane ? litres : 40);
+        var (lane, order) = (false, PitService.AllTyres | PitService.Fuel | (automatic ? PitService.AutoFuel : 0));
+        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, order, lane ? litres : 40);
         race.Stops(isLast ? [5] : [5, 20]);
-        Assert.True(race.Until(() => InLane(race), 900));
-        Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
-        lane = true;
         // With 40 litres he gets home, with a litre to spare.
-        race.Modules = state => Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Level + (state.Pits.Mine.Step == StopStep.In ? 39 : 0)) / state.Fuel.PerLap);
+        race.Modules = state => Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Level + (state.Me >= 0 && state.Pits[state.Me].InLane && state.Pits.Mine.Step != StopStep.In ? 0 : 39)) / state.Fuel.PerLap);
+        Assert.True(race.Until(() => InLane(race), 900));
+        Assert.Equal((PitDeskState.Nothing, 0, 0), (race.Desk.State, race.Times("pit.ask"), race.Times("pit.short")));
+        var turnedDown = race.Race.Now;
+        lane = true;
         race.Run(20);
-        Assert.True(times == race.Times("pit.ask"), race.Story());
-        if (times > 0) Assert.Equal(40, race.Desk.Proposal!.Order.FuelLitres);
+        Assert.True(times == race.Times("pit.short"), race.Story());
+        if (times == 0) return;
+        Assert.Equal(40, race.Desk.Proposal!.Order.FuelLitres);
+        // The box is seconds away.
+        var asked = race.Line.Heard.Single(heard => heard.Call.Name == "pit.short");
+        Assert.Equal("Too little fuel. Press confirm.", asked.Text);
+        Assert.InRange(asked.Until - turnedDown, 0, 4);
+    }
+
+    /// <summary>In two of three recorded races it was too little long before he turned in, and in the lane there were four seconds left to do something about it.</summary>
+    [Theory]
+    [InlineData(36, true, "pit.short")]
+    [InlineData(36, false, "pit.short-tell")]
+    [InlineData(40, true, "")]
+    public void With_too_little_for_the_flag_he_hears_it_while_he_is_still_on_the_track(float litres, bool hasButton, string call)
+    {
+        var race = new DirectorRace(Short);
+        race.Desk.Supported = hasButton;
+        const PitService automatic = PitService.AllTyres | PitService.Fuel | PitService.AutoFuel;
+        // The game counts anew all the time, and now and then it is a litre more.
+        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, automatic, race.Race.Now % 20 < 2 ? litres + 1 : litres);
+        race.Stops(5);
+        race.Modules = state => Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Level + 39) / state.Fuel.PerLap);
+        race.Until(() => race.Times("pit.short") + race.Times("pit.short-tell") > 0 || InLane(race), 900);
+        Assert.True((call.Length == 0) == InLane(race), race.Story());
+        if (call.Length == 0) return;
+        Assert.StartsWith("Too little fuel.", race.Line.Heard[^1].Text);
+        Assert.InRange(race.Race.Curves.Seconds(race.Race.Me, race.Race.Frame.PlayerCar.LapFraction, race.Race.Track.PitEntry).Value, 8, 75);
+        // He has not pressed: once more in the lane, and then nobody asks him again.
+        Assert.True(race.Until(() => InLane(race), 900));
+        Assert.Equal(1, race.Times(call));
+        race.Run(30);
+        Assert.Equal(2, race.Times(call));
+    }
+
+    /// <summary>iRacing has shown our amount for a moment, "pit stop is set", and then its automatic fuel puts its own back.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void When_the_automatic_fuel_takes_the_order_back_he_hears_it(bool takesBack, int times)
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.02f);
+        var litres = 52f;
+        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, PitService.AllTyres | PitService.Fuel | PitService.AutoFuel, litres);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1, 120));
+        litres = 40;
+        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Confirm), race.Race));
+        race.Run(10);
+        // It is not taken back when the plan wants a little more in the meantime.
+        if (takesBack) litres = 52;
+        else race.Plan = new StopOption { Stops = [new PlannedStop(6, 46, float.NaN, 'D')] };
+        race.Run(50);
+        Assert.True((1, times) == (race.Times("pit.set"), race.Times("pit.failed")), race.Story());
+        if (takesBack) Assert.StartsWith("Auto fuel keeps its own amount.", race.Line.Heard.Single(heard => heard.Call.Name == "pit.failed").Text);
     }
 
     /// <summary>In another one a full tank was not quite enough, and he had to save three litres. With what he had ordered it would have been twice as much.</summary>
@@ -832,9 +891,9 @@ public sealed class DirectorStopTests
             if (state.Me >= 0 && state.Pits[state.Me].InLane) Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Capacity + 3) / state.Fuel.PerLap);
         };
         Assert.True(race.Until(() => InLane(race), 900));
-        var before = race.Times("pit.ask");
+        var before = race.Times("pit.short");
         race.Run(20);
-        Assert.True(before + times == race.Times("pit.ask"), race.Story());
+        Assert.True(before + times == race.Times("pit.short"), race.Story());
     }
 
     /// <summary>Whoever has pressed for wets must not miss that he shall have slicks. For some litres more or less he is not asked twice.</summary>

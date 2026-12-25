@@ -27,6 +27,9 @@ internal sealed class DirectorRace
         return shelf;
     });
 
+    /// <summary>The track is known, as in every race here. A test can add what else is.</summary>
+    public static KeptKnowledge Known => new(Learned.Value);
+
     private readonly RaceSimulator _simulator;
     private readonly Frame _frame = new();
 

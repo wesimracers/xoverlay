@@ -92,13 +92,17 @@ internal sealed class GripNotice() : Notice("slippery-places")
     }
 }
 
-/// <summary>Places that catch many drivers today, and those where this driver has had trouble before: said once, shortly before he gets there.</summary>
+/// <summary>Places that catch many drivers today, and those where this driver has had trouble before or has it again and again today: said once, before he gets there.</summary>
 internal sealed class TrapNotice() : Notice("traps")
 {
-    private const float Farthest = 22, Nearest = 9, SamePlace = 0.02f;
+    /// <summary>Seconds. Nearer than that he brakes for it, and a sentence would come too late.</summary>
+    private const float Nearest = 9;
+    private const float SamePlace = 0.02f;
+    /// <summary>Metres behind a corner in which whoever leaves the track has made the mistake in the corner.</summary>
+    private const float RunsWide = 200;
     /// <summary>Of each of the two kinds in one session.</summary>
     private const int Most = 3;
-    private readonly float[] _told = new float[Most * 2];
+    private readonly (Place Where, bool Again)[] _told = new (Place, bool)[Most * 2];
     private int _count;
 
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
@@ -109,28 +113,36 @@ internal sealed class TrapNotice() : Notice("traps")
     {
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
-        if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;
-        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && race.Track.PlaceAt(spot.Fraction).HasName()) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), urgency: 3, tries: true);
-        else if (early)
-            foreach (ref readonly var trap in race.Field.Traps)
-            {
-                if (!IsNew(trap.Fraction) || !race.Track.PlaceAt(trap.Fraction).HasName() || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
-                Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), urgency: 3, tries: true);
-                return;
-            }
+        if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is { Call: "hotspot" } or { Fate: Fate.Speaks }) return;
+        // His own weak place comes before those of others, and he hears of it in a fight too: there he makes the mistake.
+        if (race.Incidents.Approaching is { } spot && Announce(race, "hotspot", spot.Fraction, urgency: 2, spot.Again ? spot.Today : 0) || Waits is not null || !early) return;
+        foreach (ref readonly var trap in race.Field.Traps)
+            if (Announce(race, "trap", trap.Fraction, urgency: 3)) return;
     }
 
-    private bool IsNew(float place)
+    /// <summary>The sentence is over before he is there.</summary>
+    /// <param name="today">So many times it has gone wrong for him there today, 0 when that is not the reason.</param>
+    private bool Announce(RaceState race, string call, float at, int urgency, int today = 0)
     {
-        foreach (var told in _told.AsSpan(0, _count))
-            if (LapPlace.Apart(told, place) < SamePlace) return false;
+        // "On the straight after turn five, take care" would leave him wondering what of.
+        var place = race.Track.CornerBefore(at) is { } corner && LapPlace.Ahead(corner.Exit, at) * race.Track.Length < RunsWide ? race.Track.PlaceAt(corner.Apex) with { Fraction = at } : race.Track.PlaceAt(at);
+        if (!place.HasName() || !IsNew(place, today > 0) || SecondsTo(race, at) is not (> Nearest and < IncidentBook.InTime and var seconds)) return false;
+        Want(race, call, seconds - (Nearest / 2), new(-1, place, new RaceEvent { Number = today }), urgency: urgency, tries: true);
+        return true;
+    }
+
+    /// <summary>Two places with the same words are one for him. That it goes wrong again and again today is news also about a place he has heard of.</summary>
+    private bool IsNew(Place place, bool again)
+    {
+        foreach (var (told, toldAgain) in _told.AsSpan(0, _count))
+            if ((toldAgain || !again) && (LapPlace.Apart(told.Fraction, place.Fraction) < SamePlace || told with { Fraction = 0 } == place with { Fraction = 0 })) return false;
         return true;
     }
 
     /// <summary>Without a quiet place this time he says it a lap later.</summary>
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Fate == Fate.Said && _count < _told.Length) _told[_count++] = remark.Subject.Place.Fraction;
+        if (remark.Fate == Fate.Said && _count < _told.Length) _told[_count++] = (remark.Subject.Place, remark.Subject.Event.Number > 0);
     }
 }
 
