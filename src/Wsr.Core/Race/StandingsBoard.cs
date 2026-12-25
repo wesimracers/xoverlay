@@ -267,8 +267,8 @@ public sealed class StandingsBoard : RaceModule
         {
             if (Info.QualifyingClassPosition.TryGetValue(row.Car, out var grid) && grid > 0) (car.Start, car.StartKnown) = (grid, true);
             else if (!Race.Session.SawStart || sample.LapsCompleted > 0) car.StartKnown = car.Start > 0;
-            // iRacing places the cars up to a minute after the green flag, still in the order of the grid. Until then it is the order on the road.
-            else if (car.Start == 0 || sample.ClassPosition > 0) (car.Start, car.StartKnown) = (row.ClassPosition, sample.ClassPosition > 0);
+            // iRacing places the cars up to a minute after the green flag, still in the order of the grid: that counts, not who is in front by then. Until it comes it is the order on the road.
+            else if (car.Start == 0 || sample.ClassPosition > 0) (car.Start, car.StartKnown) = (sample.ClassPosition > 0 ? sample.ClassPosition : row.ClassPosition, sample.ClassPosition > 0);
         }
         if (car.Start > 0) row.PlacesGained = car.Start - row.ClassPosition;
         if (sample.ClassPosition > 0 && car.Place.Take(row.ClassPosition, Race.Now, SteadyPlace, out var before))

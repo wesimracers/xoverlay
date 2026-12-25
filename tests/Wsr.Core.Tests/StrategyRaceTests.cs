@@ -341,6 +341,24 @@ public sealed class StrategyRaceTests
         Assert.True(asked > 3000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
     }
 
+    /// <summary>In ten of ten recorded races the forecast of his place ran down to the first one on his last lap: with every rival who had taken the flag he "won" a place.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Who_has_taken_the_flag_keeps_his_place_in_the_forecast(Sim sim)
+    {
+        var (race, simulator, looks) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { Sim = sim, Field = [(DemoScript.Gtp, 10)], Player = 7, RaceSeconds = 900 }), 0);
+        simulator.RunUntil(1100, 0.5, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            var finished = race.Standings.Mine is { } table ? table.Rows.ToArray().Count(row => race.Laps[row.Car].Finished) : 0;
+            if (finished < 3 || race.Me < 0 || race.Laps[race.Me].Finished) return;
+            looks++;
+            Assert.InRange(race.Strategy.NetPosition, race.Standings.PlaceOf(race.Me) - 1, race.Standings.PlaceOf(race.Me) + 1);
+        });
+        Assert.True(looks > 5, $"{looks} looks");
+    }
+
     /// <summary>
     /// As in real races with one stop: everybody comes in on another lap, most of them long before the tank is empty, and takes what he needs to the
     /// flag. That a stint was short does not mean that a tank is small, and until the stops nobody has an advantage from them.

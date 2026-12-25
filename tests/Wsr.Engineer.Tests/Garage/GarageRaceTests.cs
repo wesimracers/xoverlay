@@ -285,7 +285,7 @@ public sealed class GarageRaceTests : WithFolder
     public async Task When_the_service_hangs_the_page_is_written_all_the_same(string half)
     {
         Race();
-        var clock = new ManualClock();
+        var clock = new FakeTime();
         var writer = new SummaryWriter(_memory, RunAtOnce.Instance, clock: clock);
         var text = writer.TextAsync(_memory.Newest(1)[0], _memory.NumbersOf(_memory.Newest(1)[0])!, _settings, new Chosen<IBrain>(new Silent(half), "deep", ""), CancellationToken.None);
         await Task.Delay(100);
