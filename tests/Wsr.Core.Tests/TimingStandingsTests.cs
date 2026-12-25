@@ -209,16 +209,18 @@ public sealed class TimingStandingsTests
     }
 
     /// <summary>The green flag falls when the first rows are over the line, and iRacing counts their lap a second later. Who starts from the pits behind the line has none until he drives.</summary>
-    [Fact]
-    public void Who_is_over_the_line_before_his_lap_is_counted_is_not_a_lap_behind()
+    [Theory]
+    [InlineData(0.004)]
+    [InlineData(0.04)]      // his box is farther on than the whole grid: that does not make him the leader
+    public void Who_is_over_the_line_before_his_lap_is_counted_is_not_a_lap_behind(double box)
     {
         var stage = WithReferenceLaps(LapsStage.Started(4));
         stage.RunTo(0.015);
         (stage.Cars[0].Laps, stage.Cars[1].Laps) = (-1, -1);
-        (stage.Cars[3].Distance, stage.Cars[3].Laps, stage.Cars[3].Stands, stage.Cars[3].OnPitRoad, stage.Cars[3].Spot) = (0.004, -1, true, true, TrackSpot.PitStall);
+        (stage.Cars[3].Distance, stage.Cars[3].Laps, stage.Cars[3].Stands, stage.Cars[3].OnPitRoad, stage.Cars[3].Spot) = (box, -1, true, true, TrackSpot.PitStall);
         stage.Run(1);
         Assert.Equal([0, 1, 2, 3], Order(stage.Race.Standings.Mine!));
-        Assert.All(stage.Race.Standings.Mine!.Rows.ToArray()[1..], row => Assert.True(row.GapToLeader < 3, $"{row.GapToLeader:F1} s"));
+        Assert.All(stage.Race.Standings.Mine!.Rows.ToArray()[1..], row => Assert.True(row.GapToLeader < 3 || (row.Car == 3 && box > 0.02 && float.IsNaN(row.GapToLeader)), $"{row.GapToLeader:F1} s"));
     }
 
     [Fact]
@@ -336,6 +338,35 @@ public sealed class TimingStandingsTests
         Assert.Equal(measured + (live ? 0.4 : 0), Row(stage, 1).GapToLeader, 0.1);
 
         float Truth() => (float)((stage.Cars[0].Distance - stage.Cars[1].Distance) * 60);
+    }
+
+    /// <summary>
+    /// Places are those on the road, the game's times those of the line. In every fourth look at recorded races a car was closer to the leader than the one
+    /// in front of it: P2 at 2.8 seconds and P3 at 0.7.
+    /// </summary>
+    [Fact]
+    public void Nobody_is_closer_to_the_leader_than_the_car_in_front_of_him()
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(4));
+        var scoring = new Scoring(stage);
+        foreach (var car in stage.Cars[1..]) car.Slower = 1.05;     // three seconds a lap
+        while (stage.Cars[3].Distance < 3.2) stage.Run(0.1, scoring.Step);
+        var worst = 0f;
+        while (stage.Cars[3].Distance < 6.5)
+        {
+            // Between two lines the last one goes past both.
+            stage.Cars[3].Slower = stage.Cars[3].Distance > stage.Cars[1].Distance + 0.01 ? 1.05 : 1;
+            stage.Run(0.1, () =>
+            {
+                scoring.Step();
+                var rows = stage.Race.Standings.Mine!.Rows;
+                for (var i = 2; i < rows.Length; i++) worst = Math.Max(worst, rows[i - 1].GapToLeader - rows[i].GapToLeader);
+                Assert.Equal(rows[1].GapToLeader, rows[1].Interval);
+            });
+        }
+        Assert.Equal([0, 3, 1, 2], Order(stage.Race.Standings.Mine!));
+        // As close as two cars may be that have not changed places yet.
+        Assert.True(worst < 0.1, $"{worst:F1} s closer");
     }
 
     /// <summary>The game tells only at the next line what a spin has cost. In a recorded race somebody stood in the table for 47 seconds with his old gap of 9.6, and was 38 behind.</summary>
@@ -479,6 +510,31 @@ public sealed class TimingStandingsTests
             last = now;
         });
         Assert.Equal((0, 3), (changes, last));
+    }
+
+    /// <summary>Nobody has driven a lap yet, and these games do not say how long one takes. At Le Mans the table had no gaps for four minutes, although every car is seen all the way.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void There_are_gaps_in_the_first_lap_of_every_game(Sim sim)
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(new DemoScript { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 5)], Player = 6, Sim = sim });
+        var (errors, unknown) = (new List<float>(), 0);
+        simulator.RunUntil(130, 0.1, new Frame(), now =>
+        {
+            race.Update(now, simulator.Info);
+            if (simulator.Time < 70) return;
+            foreach (var table in race.Standings.Classes)
+                foreach (ref readonly var row in table.Rows[1..])
+                {
+                    if (float.IsNaN(row.GapToLeader) || float.IsNaN(row.Interval)) unknown++;
+                    else errors.Add(MathF.Abs(row.GapToLeader - simulator.TrueGap(row.Car, table.Leader)));
+                }
+        });
+        errors.Sort();
+        Assert.InRange(unknown, 0, errors.Count / 50);
+        Assert.True(errors[errors.Count * 9 / 10] < 0.2, $"9 of 10 within {errors[errors.Count * 9 / 10]:F2} s");
     }
 
     /// <summary>Cars are measured five times per second, frames come sixty times.</summary>

@@ -139,7 +139,7 @@ public sealed partial class WeatherTrend : RaceModule
             return;
         }
         Rubber = "";
-        for (var session = Math.Min(Frame.SessionIndex, Info.Sessions.Count - 1); session >= 0; session--)
+        for (var session = Frame.SessionIndex; session >= 0; session--)
         {
             if (!Info.RubberText.TryGetValue(session, out var text) || text.Length == 0) continue;
             var carried = text.EndsWith("carry over", StringComparison.OrdinalIgnoreCase);
