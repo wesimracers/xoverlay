@@ -263,21 +263,21 @@ public sealed class NowOverlay : Overlay
     {
         list.Fill(line, fill);
         if (fill == Rgba.Black) list.Stroke(line, Rgba.White, Math.Max(1, style.Unit / 2));
-        list.Shape(SignPlace(line), sign, tint ?? ink);
+        list.Shape(SignPlace(style, line), sign, tint ?? ink);
         var right = line.Right - (2 * style.Unit);
         var width = number.IsEmpty ? 0 : Wide(style.Hero, number) + (3 * style.Unit);
         Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink);
         list.Text(Box.FromEdges(right - width, line.Y, right, line.Bottom), number, style.Hero, ink, TextAlign.Right);
     }
 
-    private static Box SignPlace(Box line) => new Box(line.X, line.Y, line.Height, line.Height).Inset((int)(line.Height * 0.2f));
+    private static Box SignPlace(OverlayStyle style, Box line) => new Box(line.X, line.Y, line.Height, line.Height).Inset((int)(line.Height * 0.2f));
 
     private static int TextLeft(OverlayStyle style, Box line) => line.X + line.Height + (2 * style.Unit);
 
     private static void Sign(OverlayStyle style, DisplayList list, Box line, Rgba fill, Rgba ink, int shape)
     {
         list.Fill(new Box(line.X, line.Y, line.Height, line.Height), fill);
-        list.Shape(SignPlace(line), shape, ink);
+        list.Shape(SignPlace(style, line), shape, ink);
     }
 
     /// <summary>The large word with a small one behind it, the number at the right edge and the place it is about before that. In front of a number that is not sure stands a quiet "~".</summary>
