@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -30; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~GuardStart" --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:|Total time|Test Run" | cut -c1-600 | head -20; done; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit" | cut -c1-600 | head -60; true

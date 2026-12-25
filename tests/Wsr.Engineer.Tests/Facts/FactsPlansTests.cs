@@ -1,3 +1,4 @@
+using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -39,6 +40,31 @@ public sealed class FactsPlansTests : IDisposable
         foreach (var language in Enum.GetValues<Language>())
             Assert.Equal(new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call, sheet) is null, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet) is null);
         return new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet, room)?.Text;
+    }
+
+    /// <summary>Who changes to slicks has to know where they will not hold yet.</summary>
+    [Fact]
+    public void When_slicks_are_faster_he_names_the_corner_that_is_still_damp()
+    {
+        Plant(Race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        var (corner, damp, wetness) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!, Race.Frame.Weather.Wetness);
+        _undo.Add(() => (Race.Frame.Weather.Wetness, _) = (wetness, Damp(0)));
+        Race.Frame.Weather.Wetness = 2;
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
+        Damp(1UL << (int)(corner.Apex * FieldScout.Parts));
+        Assert.Matches("^Slicks are faster now, by about one point two a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
+        // When half of the lap is wet, no corner is worth naming.
+        Damp(0xFFFFF);
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
+
+        int Damp(ulong parts)
+        {
+            damp.SetValue(Race.Weather, parts);
+            return 0;
+        }
+
+        // He is on slicks himself in this race, so for him the advice would be none: the facts are those of the question about the weather.
+        static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
     [Fact]
@@ -239,7 +265,7 @@ public sealed class FactsPlansTests : IDisposable
     [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, "goal.push", "Push now. The place ahead is in reach.")]
     [InlineData(GoalKind.Hold, GoalReason.NobodyNear, "goal.hold", "Hold this pace. With all stops counted it's about thirty-five seconds ahead and about fifty-three seconds behind.")]
     [InlineData(GoalKind.Hold, GoalReason.PointsNearlyGone, "goal.hold", "Hold this pace and leave room. Any contact is a penalty now.")]
-    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now, on every lap. It spares us a stop.")]
+    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now. Nobody threatens you, and it spares us a stop.")]
     public void The_word_for_the_pace_comes_with_its_reason(GoalKind kind, GoalReason reason, string call, string spoken)
     {
         Plant(Race.Strategy, "Goal", new PaceGoal(kind, reason, 1, 35.2f, 52.8f, 0.1f, Lap));
@@ -278,21 +304,6 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
-    }
-
-    /// <summary>In a recorded race he heard "he still has to stop, just follow" about a car that was right behind him.</summary>
-    [Fact]
-    public void Whom_he_shall_follow_is_in_front_of_him()
-    {
-        foreach (var row in Race.Standings.Mine!.Rows)
-            if (row.Car != Race.Me)
-                Assert.Equal(Race.Frame.Cars[row.Car].RaceDistance > Race.Frame.PlayerCar.RaceDistance ? "ahead" : "behind", Assert.Single(Play.For("race.he-stops", new CallSubject(row.Car)).Facts, fact => fact.Path == "fight.he_is").Text);
-        foreach (var language in Enum.GetValues<Language>())
-        {
-            string Words(string where) => new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say("race.he-stops", new FactSheet(default, sendNames: false).Block("fight").Word("he_stops", "yes").Word("he_is", where), 2)!.Text;
-            Assert.NotEqual(Words("ahead"), Words("behind"));
-            if (language == Language.English) Assert.Equal(("He still has to stop. Just follow.", "He still has to stop. Let him go."), (Words("ahead"), Words("behind")));
-        }
     }
 
     [Fact]

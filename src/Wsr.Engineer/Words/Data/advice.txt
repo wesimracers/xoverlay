@@ -75,17 +75,17 @@ es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin ri
 
 [goal.save] 3
 ? goal.why=skips_stop
-en    calm  Save fuel. It spares us a stop. | Save fuel now, on every lap. It spares us a stop.
-en    warm  Save fuel, it spares us a stop. | Save fuel now, every lap helps. It spares us a stop.
+en    calm  Save fuel. It spares us a stop. | Save fuel now. Nobody threatens you, and it spares us a stop.
+en    warm  Save fuel, it spares us a stop. | Save fuel now, nobody threatens you. It spares us a stop.
 en    tough Save fuel. We skip a stop with it. | Save fuel, every lap. We skip a stop with it.
-pt-BR calm  Economiza combustível. Isso evita uma parada. | Economiza combustível agora, toda volta. Isso evita uma parada.
-pt-BR warm  Economiza combustível, isso evita uma parada. | Economiza combustível agora, toda volta ajuda. Isso evita uma parada.
+pt-BR calm  Economiza combustível. Isso evita uma parada. | Economiza combustível agora. Ninguém te ameaça, e isso evita uma parada.
+pt-BR warm  Economiza combustível, isso evita uma parada. | Economiza combustível agora, ninguém te ameaça. Isso evita uma parada.
 pt-BR tough Economiza combustível. A gente pula uma parada. | Economiza combustível, toda volta. Com isso a gente pula uma parada.
-pt-PT calm  Poupa combustível. Isso evita uma paragem. | Poupa combustível agora, todas as voltas. Isso evita uma paragem.
-pt-PT warm  Poupa combustível, isso evita uma paragem. | Poupa combustível agora, cada volta ajuda. Isso evita uma paragem.
+pt-PT calm  Poupa combustível. Isso evita uma paragem. | Poupa combustível agora. Ninguém te ameaça, e isso evita uma paragem.
+pt-PT warm  Poupa combustível, isso evita uma paragem. | Poupa combustível agora, ninguém te ameaça. Isso evita uma paragem.
 pt-PT tough Poupa combustível. Saltamos uma paragem. | Poupa combustível, todas as voltas. Com isso saltamos uma paragem.
-es    calm  Ahorra combustible. Nos evita una parada. | Ahorra combustible ahora, en cada vuelta. Nos evita una parada.
-es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora, cada vuelta ayuda. Nos evita una parada.
+es    calm  Ahorra combustible. Nos evita una parada. | Ahorra combustible ahora. Nadie te amenaza, y nos evita una parada.
+es    warm  Ahorra combustible, nos evita una parada. | Ahorra combustible ahora, nadie te amenaza. Nos evita una parada.
 es    tough Ahorra combustible. Nos saltamos una parada. | Ahorra combustible, en cada vuelta. Con eso nos saltamos una parada.
 ? goal.why=reaches_flag goal.save_total_l
 en    calm  Save {goal.save_total_l} to the flag. | Save {goal.save_total_l} to the flag. Then we need no other stop.
@@ -167,21 +167,7 @@ es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu p
 es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
 es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
-[race.he-stops] 3
-? fight.he_stops=yes fight.he_is=behind
-en    calm  He still has to stop. Let him go. | He still has to stop and you don't. Let him go, there is no need to fight.
-en    warm  He still has to stop. Let him go. | He still has to stop and you don't. Let him go, the place comes back to you.
-en    tough He still has to stop. Don't fight him. | He still has to stop and you don't. Let him go, no fighting.
-pt-BR calm  Ele ainda precisa parar. Deixa ir. | Ele ainda precisa parar e você não. Deixa ele ir, não precisa brigar.
-pt-BR warm  Ele ainda precisa parar. Deixa ir. | Ele ainda precisa parar e você não. Deixa ele ir, a posição volta pra você.
-pt-BR tough Ele ainda precisa parar. Não briga. | Ele ainda precisa parar e você não. Deixa ele ir, sem brigar.
-pt-PT calm  Ele ainda tem de parar. Deixa-o ir. | Ele ainda tem de parar e tu não. Deixa-o ir, não é preciso lutar.
-pt-PT warm  Ele ainda tem de parar. Deixa-o ir. | Ele ainda tem de parar e tu não. Deixa-o ir, a posição volta para ti.
-pt-PT tough Ele ainda tem de parar. Não lutes. | Ele ainda tem de parar e tu não. Deixa-o ir, sem lutar.
-es    calm  Él todavía tiene que parar. Deja que pase. | Él todavía tiene que parar y tú no. Deja que pase, no hace falta pelear.
-es    warm  Él todavía tiene que parar. Deja que pase. | Él todavía tiene que parar y tú no. Deja que pase, el puesto volverá solo.
-es    tough Él todavía tiene que parar. No pelees. | Él todavía tiene que parar y tú no. Deja que pase, sin pelear.
-? fight.he_stops=yes
+[race.he-stops] 3 fight.he_stops=yes
 en    calm  He still has to stop. Just follow. | He still has to stop and you don't. Follow him, there is no need to fight.
 en    warm  He still has to stop. Just follow him. | He still has to stop and you don't. Follow him, the place comes to you.
 en    tough He still has to stop. Don't waste time. | He still has to stop and you don't. Follow him, no fighting.
@@ -387,6 +373,12 @@ pt-BR any  Sol baixo {sun.where}. Pode atrapalhar a visão.
 pt-PT any  Sol baixo {sun.where}. Pode encandear-te.
 es    any  Sol bajo {sun.where}. Puede deslumbrarte.
 
+[wind.tail] 4 wind.where
+en    any  Strong tailwind {wind.where}. | Strong tailwind {wind.where}. Brake a little earlier.
+pt-BR any  Vento forte a favor {wind.where}. | Vento forte a favor {wind.where}. Freia um pouco antes.
+pt-PT any  Vento forte a favor {wind.where}. | Vento forte a favor {wind.where}. Trava um pouco antes.
+es    any  Viento fuerte de cola {wind.where}. | Viento fuerte de cola {wind.where}. Frena un poco antes.
+
 [rain.read-forecast] 4
 en    any  I can't see the forecast. Read it to me. | I can't see the forecast. Read it to me and I'll plan with it.
 pt-BR any  Eu não vejo a previsão. Lê pra mim. | Eu não vejo a previsão. Lê pra mim que eu conto com ela no plano.
@@ -492,6 +484,32 @@ pt-PT any  Nesta série combustível e pneus são ao mesmo tempo.
 es-ES any  En esta serie el combustible y los neumáticos van a la vez.
 es-419 any  En esta serie el combustible y las llantas van a la vez.
 
+[check.setup] 2
+? setup.for=qualifying
+en    any  That's your qualifying setup. | That's your qualifying setup. Load another one while you can.
+pt-BR any  Esse é o acerto de classificação. | Esse é o acerto de classificação. Carrega outro enquanto dá.
+pt-PT any  Essa é a afinação de qualificação. | Essa é a afinação de qualificação. Carrega outra enquanto podes.
+es-ES any  Ese es el reglaje de clasificación. | Ese es el reglaje de clasificación. Carga otro mientras puedas.
+es-419 any  Esa es la puesta a punto de clasificación. | Esa es la puesta a punto de clasificación. Carga otra mientras puedas.
+? setup.for=wet weather.track=dry
+en    any  The track is dry. This setup isn't made for that. | The track is dry. This setup isn't made for that, load another one while you can.
+pt-BR any  A pista está seca. Esse acerto não é pra isso. | A pista está seca. Esse acerto não é pra isso, carrega outro enquanto dá.
+pt-PT any  A pista está seca. Esta afinação não é para isso. | A pista está seca. Esta afinação não é para isso, carrega outra enquanto podes.
+es-ES any  La pista está seca. Este reglaje no es para eso. | La pista está seca. Este reglaje no es para eso, carga otro mientras puedas.
+es-419 any  La pista está seca. Esta puesta a punto no es para eso. | La pista está seca. Esta puesta a punto no es para eso, carga otra mientras puedas.
+? setup.for=dry weather.track
+en    any  The track is wet. This setup isn't made for that. | The track is wet. This setup isn't made for that, load another one while you can.
+pt-BR any  A pista está molhada. Esse acerto não é pra isso. | A pista está molhada. Esse acerto não é pra isso, carrega outro enquanto dá.
+pt-PT any  A pista está molhada. Esta afinação não é para isso. | A pista está molhada. Esta afinação não é para isso, carrega outra enquanto podes.
+es-ES any  La pista está mojada. Este reglaje no es para eso. | La pista está mojada. Este reglaje no es para eso, carga otro mientras puedas.
+es-419 any  La pista está mojada. Esta puesta a punto no es para eso. | La pista está mojada. Esta puesta a punto no es para eso, carga otra mientras puedas.
+? setup.for=older
+en    any  Your setup is older than the last change to this car. | Your setup is older than the last change to this car. Load another one while you can.
+pt-BR any  O seu acerto é mais antigo que a última mudança neste carro. | O seu acerto é mais antigo que a última mudança neste carro. Carrega outro enquanto dá.
+pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro. | A tua afinação é mais antiga do que a última mudança neste carro. Carrega outra enquanto podes.
+es-ES any  Tu reglaje es anterior al último cambio de este coche. | Tu reglaje es anterior al último cambio de este coche. Carga otro mientras puedas.
+es-419 any  Tu puesta a punto es anterior al último cambio de este auto. | Tu puesta a punto es anterior al último cambio de este auto. Carga otra mientras puedas.
+
 [need.first] 4
 ? need.first=pit_lane
 en    any  One drive through the pit lane would help me most.
@@ -555,6 +573,12 @@ es    any  {wheel.over_deg} de volante de más {wheel.where}.
 en    any  Much better. That's the right amount of steering.
 pt    any  Muito melhor. Volante na medida certa.
 es    any  Mucho mejor. El volante, en su justa medida.
+
+[mark.ask] 4 marked.where marked.on_lap
+en    any  You marked something {marked.where}. What was it? | You marked something {marked.where} on {marked.on_lap}. What was it?
+pt-BR any  Você marcou algo {marked.where}. O que foi? | Você marcou algo {marked.where}, na {marked.on_lap}. O que foi?
+pt-PT any  Marcaste algo {marked.where}. O que foi? | Marcaste algo {marked.where}, na {marked.on_lap}. O que foi?
+es    any  Marcaste algo {marked.where}. ¿Qué pasó? | Marcaste algo {marked.where}, en la {marked.on_lap}. ¿Qué pasó?
 
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.

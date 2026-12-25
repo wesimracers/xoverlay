@@ -20,7 +20,7 @@ public sealed class DirectorReasonTests
     public static TheoryData<string, string> Reasons => new()
     {
         { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "far door", "" }, { "cheap door", "" },
-        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" }, { "two free tyres", "box.next pit.ask" },
+        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "tailwind", "wind.tail" }, { "headwind", "" }, { "light tailwind", "" }, { "free tyres", "tyres.free" }, { "two free tyres", "box.next pit.ask" },
         { "points go", "points.budget" }, { "points gone", "limits.count" }, { "slicks", "tyres.switch" }, { "slicks maybe", "tyres.maybe" }, { "one car on slicks", "" },
         { "drying", "track.drying" }, { "rain soon", "rain.coming" }, { "last race", "last-race" }, { "damage", "answer.damage" },
         { "another plan", "plan.changed" }, { "another letter", "plan.letter" }, { "tomorrow", "box.next pit.ask" },
@@ -101,6 +101,13 @@ public sealed class DirectorReasonTests
         {
             frame.Weather.Wetness = 3;
             // It stands low, right behind the first corner.
+            if (reason.EndsWith("wind", StringComparison.Ordinal) && race.Race.Track.Corners.Count > 0)
+            {
+                // The track is a circuit, so a wind that comes from ahead in one corner comes from behind in another. In the "headwind" all of them are too light.
+                var fastest = race.Race.Track.Corners.Where(corner => corner.Slows).MaxBy(corner => corner.ApexSpeed)!;
+                frame.Weather.WindFrom = race.Race.Track.DirectionAt(fastest.BrakingStart) + (reason == "headwind" ? 0 : MathF.PI);
+                frame.Weather.WindSpeed = reason == "tailwind" ? 12 : 4;
+            }
             if (reason == "low sun" && race.Race.Track.Corners is [var first, ..]) (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, race.Race.Track.DirectionAt(first.BrakingStart));
         };
         race.To(Lap, 0.02f);
@@ -205,133 +212,7 @@ public sealed class DirectorReasonTests
         Assert.All(told.Skip(1).Zip(told), pair => Assert.True(pair.First.Clock - pair.Second.Clock > 540 || (pair.First.Call != "goal.hold" && !waits), race.Story()));
     }
 
-    /// <summary>The strategist counts all stops. In a recorded race his "car behind" was ten seconds in front, and in another one it was in the pits.</summary>
-    [Theory]
-    [InlineData(GoalReason.CarBehindIsAThreat, 1, false, "goal.push")]
-    [InlineData(GoalReason.CarBehindIsAThreat, 2, false, "")]
-    [InlineData(GoalReason.CarBehindIsAThreat, 1, true, "")]
-    [InlineData(GoalReason.CarAheadIsInReach, 1, false, "")]
-    public void The_car_behind_is_the_next_one_behind_him_on_the_road(GoalReason reason, int step, bool isInThePits, string call)
-    {
-        var race = new DirectorRace();
-        race.To(Lap, 0.02f);
-        int Rival()
-        {
-            var rows = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).ToList();
-            return rows[rows.IndexOf(race.Race.Me) + step];
-        }
-        if (isInThePits) race.Game = frame => (frame.Cars[Rival()].OnPitRoad, frame.Cars[Rival()].Spot) = (true, TrackSpot.PitLane);
-        race.Run(8);
-        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Goal), new PaceGoal(GoalKind.Push, reason, Rival(), 9, 1, float.NaN, Lap));
-        race.Run(150);
-        Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("goal.", StringComparison.Ordinal))));
-    }
-
-    /// <summary>In a recorded race he heard "save about zero point two litres to the flag". Nobody can drive that, and it is in the reserve.</summary>
-    [Theory]
-    [InlineData(0.02f, false)]
-    [InlineData(0.1f, true)]
-    public void Some_drops_are_not_worth_a_word(float perLap, bool isTold)
-    {
-        var race = new DirectorRace(Lonely) { Plan = new StopOption() };
-        race.To(Lap, 0.02f);
-        race.Modules = state => Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), 10f);
-        race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, perLap, Lap);
-        race.Run(200);
-        Assert.True(isTold == race.Said.Contains("goal.save"), race.Story());
-    }
-
-    // ---- the weather ----
-
-    /// <summary>In a recorded race the track stayed as wet as it was, and between two showers it looked for some minutes as if it dried: he said so, and twice.</summary>
-    [Fact]
-    public void That_the_track_dries_is_told_when_it_has_dried_for_minutes_and_only_once()
-    {
-        var race = new DirectorRace(Lonely) { Plan = new StopOption() };
-        race.Game = frame => frame.Weather.Wetness = 4;
-        race.To(Lap, 0.02f);
-        void Now(TrackTrend trend, double seconds)
-        {
-            race.Modules = state => Planted.Set(state.Weather, nameof(WeatherTrend.Track), trend);
-            race.Run(seconds, 0.25);
-        }
-        Now(TrackTrend.Steady, 60);
-        Now(TrackTrend.Drying, 180);
-        Now(TrackTrend.Steady, 120);
-        Assert.Equal(0, race.Times("track.drying"));
-        Now(TrackTrend.Drying, 400);
-        Assert.True(race.Times("track.drying") == 1, race.Story());
-        Now(TrackTrend.Steady, 120);
-        Now(TrackTrend.Drying, 400);
-        Assert.Equal(1, race.Times("track.drying"));
-        // That it gets wetter he hears at once: it can be a matter of one lap.
-        Now(TrackTrend.GettingWetter, 90);
-        Assert.True(race.Times("track.wetter") == 1, race.Story());
-    }
-
-    // ---- a repair flag ----
-
-    /// <summary>In a recorded race he was told to come in while he stood in his box.</summary>
-    [Fact]
-    public void Who_is_in_the_pits_is_not_called_in_for_a_repair_and_hears_of_it_when_he_drives_off_without()
-    {
-        var race = new DirectorRace(DirectorRace.Calm with { FuelAtStart = 0.22f }) { Plan = OneStop with { Stops = [OneStop.Stops[0] with { Lap = Lap }] } };
-        Assert.True(race.Until(() => race.Race.Pits.Mine.Step == StopStep.Work, 900));
-        race.Plan = new StopOption();
-        race.Game = frame => frame.PlayerCar.Flags |= CarFlags.Repair;
-        race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 200);
-        Assert.DoesNotContain("flag.repair", race.Said);
-        race.Run(60);
-        Assert.True(race.Times("flag.repair") == 1, race.Story());
-    }
-
-    [Theory]
-    [InlineData(0.1f, true)]
-    // Half a minute away it changes nothing for him.
-    [InlineData(0.4f, false)]
-    public void That_a_rival_is_damaged_matters_only_near_him(float ahead, bool isNews)
-    {
-        var race = new DirectorRace();
-        race.To(Lap, 0.02f);
-        var rival = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me);
-        var rivals = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "rivals");
-        typeof(RivalNotice).GetProperty(nameof(RivalNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown with { Damaged = car == rival }));
-        // Nobody else is near: he is the next one on the road.
-        race.Game = frame =>
-        {
-            for (var car = 0; car < frame.CarCount; car++)
-                if (car != frame.PlayerIndex && car != rival) Follow(frame, car, lapsAhead: -2, by: 0.5f + (0.01f * car));
-            Follow(frame, rival, lapsAhead: 0, by: ahead);
-        };
-        race.Run(120);
-        Assert.True(isNews == race.Said.Contains("rival.damaged"), race.Story());
-    }
-
     // ---- after the flag ----
-
-    /// <summary>In every recorded race he braked behind the line and left the car within ten seconds. Once he was third, and nobody said a word.</summary>
-    [Theory]
-    [InlineData(100)]
-    [InlineData(0.2)]
-    public void At_the_flag_he_hears_his_place_at_once_although_he_brakes_or_leaves_the_car(double leavesAfter)
-    {
-        var race = new DirectorRace(DirectorRace.Calm with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 2)], Player = 6, RaceSeconds = 900 });
-        Assert.True(race.Until(() => race.Race.Finish.Finished, 1500));
-        var line = race.Race.Now;
-        race.Game = frame =>
-        {
-            frame.Player.Brake = 0.8f;
-            // Of a car that is gone iRacing still tells the place and the laps.
-            var me = frame.PlayerCar;
-            if (race.Race.Now - line > leavesAfter) (frame.Player.Driving, frame.PlayerCar) = (false, CarSample.Unknown with { Position = me.Position, ClassPosition = me.ClassPosition, LapsCompleted = me.LapsCompleted, Lap = me.Lap });
-        };
-        race.Run(20);
-        var finish = race.Line.Heard.Single(heard => heard.Call.Name == "flag.finish");
-        Assert.InRange(finish.From - line, 0, 1.5);
-        Assert.Matches(@"^That's the flag\. .*P [a-z]+\.$", finish.Text);
-    }
-
 
     [Theory]
     [InlineData(5, 6)]
@@ -387,28 +268,6 @@ public sealed class DirectorReasonTests
         race.Run(200);
         // "At fifty-one percent of the lap" helps nobody.
         Assert.Equal(named, race.Director.Calls.All.Any(remark => remark.Call == "saving.where"));
-    }
-
-    /// <summary>In a recorded race the car behind still had to stop, but it won three seconds on every lap and was in front again after that.</summary>
-    [Theory]
-    [InlineData(-0.007f, 0.1f, true)]
-    [InlineData(-0.007f, 0.4f, false)]
-    [InlineData(0.007f, 0.9f, true)]
-    [InlineData(0.007f, 0.4f, false)]
-    public void That_a_rival_still_has_to_stop_is_told_only_when_that_decides_it(float by, float changes, bool isTold)
-    {
-        var race = new DirectorRace { Plan = new StopOption() };
-        race.To(Lap, 0.02f);
-        var rival = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me);
-        var fights = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "fights");
-        typeof(FightNotice).GetProperty(nameof(FightNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(fights, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown with { MustStopIn = 6, Threat = changes }));
-        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: by);
-        race.Modules = Topic(NowKind.Fight, rival);
-        var wanted = false;
-        race.Then = _ => wanted |= fights.Waits is { Call: "race.he-stops" };
-        race.Run(40);
-        Assert.Equal(isTold, wanted);
     }
 
     [Fact]

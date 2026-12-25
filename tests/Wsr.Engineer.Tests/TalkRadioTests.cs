@@ -52,6 +52,18 @@ public sealed class TalkRadioTests
     }
 
     [Fact]
+    public void While_the_driver_speaks_to_his_chat_it_is_as_if_he_spoke_to_the_engineer()
+    {
+        var (stage, dictates) = (new TalkStage(), false);
+        stage.Radio.IsTaken = () => dictates;
+        Assert.Equal(LineState.Silent, stage.Radio.State);
+        dictates = true;
+        Assert.Equal(LineState.Listening, stage.Radio.State);
+        // His own microphone stays closed.
+        Assert.Equal(0, stage.Microphone.Open);
+    }
+
+    [Fact]
     public void Pressing_again_while_he_thinks_answers_only_the_second_question()
     {
         var stage = new TalkStage();
