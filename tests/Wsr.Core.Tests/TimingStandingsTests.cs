@@ -340,6 +340,35 @@ public sealed class TimingStandingsTests
         float Truth() => (float)((stage.Cars[0].Distance - stage.Cars[1].Distance) * 60);
     }
 
+    /// <summary>
+    /// Places are those on the road, the game's times those of the line. In every fourth look at recorded races a car was closer to the leader than the one
+    /// in front of it: P2 at 2.8 seconds and P3 at 0.7.
+    /// </summary>
+    [Fact]
+    public void Nobody_is_closer_to_the_leader_than_the_car_in_front_of_him()
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(4));
+        var scoring = new Scoring(stage);
+        foreach (var car in stage.Cars[1..]) car.Slower = 1.05;     // three seconds a lap
+        while (stage.Cars[3].Distance < 3.2) stage.Run(0.1, scoring.Step);
+        var worst = 0f;
+        while (stage.Cars[3].Distance < 6.5)
+        {
+            // Between two lines the last one goes past both.
+            stage.Cars[3].Slower = stage.Cars[3].Distance > stage.Cars[1].Distance + 0.01 ? 1.05 : 1;
+            stage.Run(0.1, () =>
+            {
+                scoring.Step();
+                var rows = stage.Race.Standings.Mine!.Rows;
+                for (var i = 2; i < rows.Length; i++) worst = Math.Max(worst, rows[i - 1].GapToLeader - rows[i].GapToLeader);
+                Assert.Equal(rows[1].GapToLeader, rows[1].Interval);
+            });
+        }
+        Assert.Equal([0, 3, 1, 2], Order(stage.Race.Standings.Mine!));
+        // As close as two cars may be that have not changed places yet.
+        Assert.True(worst < 0.1, $"{worst:F1} s closer");
+    }
+
     /// <summary>The game tells only at the next line what a spin has cost. In a recorded race somebody stood in the table for 47 seconds with his old gap of 9.6, and was 38 behind.</summary>
     [Fact]
     public void Who_has_spun_is_as_far_behind_as_he_is_on_the_road()
