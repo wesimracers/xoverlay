@@ -113,6 +113,8 @@ public sealed class RaceNightGameTests : IDisposable
                     break;
                 case 4:
                     Say("the app falls over");
+                    // Of the first minute nothing is taken up, and so the sips of the formation lap are missing.
+                    wasOut |= race.Time < 60;
                     app.Crash();
                     Go(random.Next(1, 90), Mood.Gone);
                     app = Open();
