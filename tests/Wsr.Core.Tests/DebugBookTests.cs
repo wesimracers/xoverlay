@@ -554,7 +554,8 @@ public sealed class DebugBookTests : WithFolder
         book.Say("HE", "Last lap.");
         var folder = OnlyFolder;
         Assert.InRange(Size(), 1, 1 << 20);
-        Assert.InRange(book.State.Bytes, 1, 1 << 20);
+        // Of two hours half an hour is left: "an hour takes half a megabyte" would be a wrong number.
+        Assert.Equal((true, 0), (book.State.Bytes is > 0 and <= 1 << 20, book.State.PerHour));
         var looks = Looks(folder);
         Assert.InRange(looks.Length, 2, 4);
         // The first half hour has gone, and what is left can be read, up to now.
