@@ -757,7 +757,7 @@ public sealed class PagesTests
     public void With_a_key_the_driver_is_told_about_names_at_once()
     {
         var app = New(app => app.Secrets["xai"] = "x");
-        new Stage(app, Pages()).Click("Next").Click("Tell it the names of drivers");
+        new Stage(app, Pages()).Click("Next").Click("Tell him the names of drivers");
         Assert.False(app.Settings.Engineer.SendNames);
     }
 
@@ -832,7 +832,7 @@ public sealed class PagesTests
             foreach (var (name, text) in files) File.WriteAllText(Path.Combine(folder, name), text);
             var app = New(app => app.Folders = [Path.Combine(folder, "nowhere"), folder]);
             var stage = new Stage(app, Pages()).Click("Bring them along");
-            Assert.True(stage.Shows("Your old setup is here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
+            Assert.True(stage.Shows("Your old settings are here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
             Assert.Equal((2f, false, "Racing"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
             Assert.Equal(files, Directory.GetFiles(folder).ToDictionary(path => Path.GetFileName(path), File.ReadAllText));
             stage.Click("Undo");
@@ -857,7 +857,7 @@ public sealed class PagesTests
             var stage = new Stage(New(), Pages()) { Folder = folder }.Click("I used Overlay Manager or InputForge");
             Assert.True(stage.Shows("There is no overlay.json and no config.json in this folder."));
             File.WriteAllText(Path.Combine(folder, "overlay.json"), "{}");
-            Assert.True(stage.Click("I used Overlay Manager or InputForge").Shows("Bring your old setup along"));
+            Assert.True(stage.Click("I used Overlay Manager or InputForge").Shows("Bring your old settings along"));
             Assert.True(stage.Click("Bring them along").Shows("Nothing could be brought along"));
             // The found one was an old one. His real settings lie beside the program.
             stage.Folder = Directory.CreateDirectory(Path.Combine(folder, "program")).FullName;
