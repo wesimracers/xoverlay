@@ -8,7 +8,7 @@ namespace Wsr.Core.Review;
 /// </summary>
 public sealed class SectionNotes
 {
-    private const int FewestLaps = 4;
+    private const int Sections = 20, FewestLaps = 4;
     /// <summary>Seconds. By then most cars have three new laps.</summary>
     private const double Every = 240;
     private static readonly (float[] Lost, int Looks, int Laps) Nobody = ([], 0, 0);
@@ -47,5 +47,13 @@ public sealed class SectionNotes
     /// The same from the last laps of both only. Like <see cref="DrivingAnalysis.LossBySection"/>, but for a car that may not be the
     /// driver's any more: the last look at a race comes when the frame belongs to the next session already.
     /// </summary>
-    internal static float[] Between(RaceState race, int me, int other) => PaceCurves.LostBySection(race.Curves.CellTimes(me), race.Curves.CellTimes(other));
+    internal static float[] Between(RaceState race, int me, int other)
+    {
+        var mine = race.Curves.CellTimes(me);
+        var theirs = race.Curves.CellTimes(other);
+        if (mine.IsEmpty || theirs.IsEmpty) return [];
+        var lost = new float[Sections];
+        for (var cell = 0; cell < mine.Length; cell++) lost[cell * Sections / mine.Length] += mine[cell] - theirs[cell];
+        return lost;
+    }
 }

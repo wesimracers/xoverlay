@@ -153,7 +153,8 @@ public sealed class CarStatusBoard : RaceModule
         if (pits.InLane || pits.Visiting) state.Stopped = false;
         else if (state.Stopped)
         {
-            if (LapPlace.Apart(sample.LapFraction, state.StopPlace) * Race.Track.AboutLength < Underway) return;
+            var moved = MathF.Abs(sample.LapFraction - state.StopPlace);
+            if (Math.Min(moved, 1 - moved) * (Race.Track.Length > 0 ? Race.Track.Length : 5000) < Underway) return;
             state.Stopped = false;
             Race.Events.Add(RaceEventKind.BackUnderway, car);
         }
