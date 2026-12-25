@@ -11,7 +11,7 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
 
-/// <summary>What is off costs nothing, and the driver can see what the rest costs.</summary>
+/// <summary>What nobody needs costs nothing, and what is heavy does not come all at once.</summary>
 [Collection(Alone.Name)]
 public sealed class LightnessTests
 {
