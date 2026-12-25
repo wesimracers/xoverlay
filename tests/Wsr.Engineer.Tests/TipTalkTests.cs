@@ -109,6 +109,21 @@ public sealed class TipTalkTests
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
     }
 
+    /// <summary>What it has cost him is told once. That is no habit, and nothing to remind him of.</summary>
+    [Fact]
+    public void Whoever_runs_wide_hears_where_and_what_it_was_worth()
+    {
+        var evening = Practice();
+        evening.Game = frame => { if (frame.PlayerCar.LapFraction * TargetStage.Length is > 3560 and < 3620) frame.Cars[0].Spot = TrackSpot.OffTrack; };
+        evening.Drive(With("slow inside", 6), 1, Spread);
+        evening.Game = _ => { };
+        evening.Drive(Limit, 2, Spread);
+        var tip = Assert.Single(evening.Coached);
+        Assert.Equal((7, "lap.tip"), (tip.Turn, tip.Call.Name));
+        Assert.Matches("(?i)wide", tip.Text);
+        Assert.Equal(TargetStage.Lap(With("slow inside", 6)).Time - LapTime, tip.Of("tip.lost_s"), 0.12f);
+    }
+
     /// <summary>He was to brake a little later, and it was far too late.</summary>
     [Fact]
     public void Whoever_overdoes_it_hears_that_it_was_too_much()
