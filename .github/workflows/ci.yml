@@ -84,8 +84,15 @@ jobs:
         run: |
           $scanner = "$env:ProgramFiles/Windows Defender/MpCmdRun.exe"
           # With any other slashes in the path it answers "was skipped", and nobody has looked at the program.
-          $said = & $scanner -Scan -ScanType 3 -File "$pwd\out\app\wesimracers.exe" -DisableRemediation | Out-String
-          Write-Output $said
+          # On some of these machines its service still sleeps: then it answers 0x800106ba, and nobody has looked at the program either.
+          foreach ($try in 1..8) {
+            $said = & $scanner -Scan -ScanType 3 -File "$pwd\out\app\wesimracers.exe" -DisableRemediation | Out-String
+            Write-Output $said
+            if ($said -notmatch '0x800106ba') { break }
+            Start-Service WinDefend -ErrorAction SilentlyContinue
+            Start-Sleep 15
+          }
+          if ($said -match '0x800106ba') { throw 'The virus scanner did not run. Start this run again.' }
           if ($said -notmatch 'found no threats') { throw 'The virus scanner did not call the program clean. Do not release it.' }
           exit 0
       - name: Voices and sound of Windows
