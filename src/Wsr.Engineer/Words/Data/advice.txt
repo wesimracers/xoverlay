@@ -4,6 +4,11 @@
 # ---- How hard to drive
 
 [goal.push] 3
+? goal.why=after_stops
+en    any  Push. After the stops it will be close. | Push now. After the stops it will be close, every second counts.
+pt-BR any  Acelera. Depois das paradas vai ser apertado. | Acelera agora. Depois das paradas vai ser apertado, cada segundo conta.
+pt-PT any  Ataca. Depois das paragens vai ser renhido. | Ataca agora. Depois das paragens vai ser renhido, cada segundo conta.
+es    any  Aprieta. Tras las paradas va a estar reñido. | Aprieta ahora. Tras las paradas va a estar reñido, cada segundo cuenta.
 ? goal.why=car_behind
 en    calm  Push. The car behind is a threat. | Push now. The car behind can still take your place.
 en    warm  Time to push, he can still pass you. | Time to push. The car behind can still take your place, keep him there.
@@ -562,7 +567,7 @@ es    any  Mucho mejor. El volante, en su justa medida.
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.
 pt-BR any  Alguma coisa pra próxima vez? Segura o botão e deixa um recado pra você.
-pt-PT any  Alguma coisa para a próxima vez? Carrega no botão e deixa um recado para ti.
+pt-PT any  Alguma coisa para a próxima vez? Mantém o botão carregado e deixa um recado para ti.
 es    any  ¿Algo para la próxima vez? Mantén el botón y déjate un mensaje.
 
 [note.play] 3

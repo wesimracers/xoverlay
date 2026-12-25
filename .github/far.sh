@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish tools/Perf -c Release -r linux-x64 -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -o perf-aot -v q --nologo 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -5; for p in 15 19 30 38; do for o in map inputs standings relative sectors; do ./perf-aot/Wsr.Lab mapbench only=$o pixels=$p every=$( [ $o = inputs ] && echo 0.0667 || echo 0.5 ); done; done; for c in 64 128; do PROBE_CPU=1 ./perf-aot/Wsr.Lab perf cars=$c from=900 minutes=5 slow=1 sim=RFactor2 | grep -E "^====|^steps|^module|^overlay|^part|^record|^direc|^memory|Mcyc|worker" | head -90; done
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30
