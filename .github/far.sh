@@ -1,7 +1,13 @@
 set -o pipefail
 mkdir -p out
-export REPORT=$PWD/out/slow.txt
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300
-for seed in 1 2 3; do SEED=$seed timeout 900 dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporarySlow2" > out/t$seed.txt 2>&1 & done; wait
-for f in out/t*.txt; do tail -n 3 $f; done | cut -c1-300
-cut -c1-420 out/slow.txt
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u
+for p in Wsr.Pretender Wsr.Strangers Wsr.BadEvening; do dotnet build tools/$p -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; done
+printf 'create vdisk file="D:\\small.vhdx" maximum=4096 type=expandable\nattach vdisk\ncreate partition primary\nformat fs=ntfs quick label=small\nassign letter=R\n' > vd.txt
+ls "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/" 2>/dev/null | head -5
+diskpart //s vd.txt | tail -3
+IFS=- read sim seed <<< "$CASE"
+bin=bin/Release/net10.0-windows/win-x64
+tools/Wsr.BadEvening/$bin/Wsr.BadEvening.exe app=out/app/wesimracers.exe game=tools/Wsr.Pretender/$bin stranger=tools/Wsr.Strangers/$bin/Wsr.Strangers.exe data=R:/data out=out/evening sim=$sim seed=$seed minutes=110 ; code=$?
+mkdir -p out/data; cp -r R:/data/logs R:/data/settings.json R:/data/crash.json out/data/ 2>/dev/null; find R:/data -type f | head -100 > out/data/files.txt
+rm -rf out/app
+exit $code
