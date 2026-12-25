@@ -43,7 +43,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         Shell32.OleInitialize(0);
-        var result = args switch
+        return args switch
         {
             [Hello] => HelloAnswer,
             ["--bench", var folder] => Bench.Run(folder),
@@ -55,10 +55,6 @@ internal static class Program
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
-        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and after
-        // an update or a restart the next copy waits for this one.
-        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), (uint)result);
-        return result;
     }
 
     private static int Start(string[] args)
@@ -74,7 +70,6 @@ internal static class Program
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
         if (GoesBack()) return 0;
         if (IsTest) IRacingFolder.Place = Path.Combine(OwnFolder, "Documents", "iRacing");
-        Probe.File = Path.Combine(OwnFolder, "probe.txt");
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
         {
