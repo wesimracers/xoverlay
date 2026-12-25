@@ -24,15 +24,16 @@ public sealed record RaceText(string Summary, IReadOnlyList<string> NextTime, st
 /// program can read it and the engineer knows it before the next race here. The numbers come from us, the words from whoever writes them. It holds no names of people, and of a setup only
 /// what the driver calls it.
 /// </summary>
-internal static class RaceSummary
+public static class RaceSummary
 {
     public const string Folder = "races_summary";
     /// <summary>Laps from which on a race is worth a file.</summary>
     public const int LeastLaps = 3;
-    private const string Summary = "summary", NextTime = "next_time", Setup = "setup", Weather = "weather", Notes = "notes";
+    /// <summary>Keys of the file. Under the two of setup and weather the words lie as <see cref="Notes"/>.</summary>
+    public const string Summary = "summary", NextTime = "next_time", Setup = "setup", Weather = "weather", Notes = "notes", Incidents = "incidents_by_turn";
 
     /// <summary>iRacing gives every race a number. Without one (races against the computer, Le Mans Ultimate) it is our own, the time at which it began.</summary>
-    public static string FileOf(SessionRecord record, RaceInfo info)
+    internal static string FileOf(SessionRecord record, RaceInfo info)
     {
         var parts = record.EventKey.Split('-');
         var id = parts.Length > 1 && parts[1].Length > 0 && parts[1].All(char.IsAsciiDigit) ? parts[1] : record.Id;
@@ -41,7 +42,7 @@ internal static class RaceSummary
     }
 
     /// <param name="before">The file as it is, with the words that somebody has written. Null = there is none yet.</param>
-    public static byte[] ToJson(SessionNumbers numbers, IReadOnlyList<RaceBill> bills, byte[]? before)
+    internal static byte[] ToJson(SessionNumbers numbers, IReadOnlyList<RaceBill> bills, byte[]? before)
     {
         var (session, info) = (numbers.Session, numbers.Info);
         var words = TextIn(before);
@@ -122,7 +123,7 @@ internal static class RaceSummary
     private static void WriteTurns(Utf8JsonWriter json, SessionNumbers numbers)
     {
         var trouble = numbers.Incidents.Select(placed => placed.What).Where(incident => !incident.CloseCall).GroupBy(incident => TurnOf(numbers.Zones, incident.Fraction)).OrderBy(group => group.Key.Order).ToList();
-        json.WriteStartObject("incidents_by_turn");
+        json.WriteStartObject(Incidents);
         foreach (var group in trouble)
         {
             json.WriteStartObject(group.Key.Name);
@@ -142,8 +143,14 @@ internal static class RaceSummary
         json.WriteEndObject();
     }
 
-    private static (int Order, string Name) TurnOf(IReadOnlyList<TurnZone> zones, float place) =>
-        TurnZones.TurnAt(zones, place) is > 0 and var turn ? (turn * 2, $"T{turn}") : TurnZones.TurnBefore(zones, place) is > 0 and var before ? ((before * 2) + 1, $"after T{before}") : (0, "somewhere");
+    /// <summary>On a track whose turns nobody knows yet it is a share of the lap, in steps of a twentieth: what happens again at one place shall stand together.</summary>
+    internal static (int Order, string Name) TurnOf(IReadOnlyList<TurnZone> zones, float place)
+    {
+        if (TurnZones.TurnAt(zones, place) is > 0 and var turn) return (turn * 2, $"T{turn}");
+        if (TurnZones.TurnBefore(zones, place) is > 0 and var before) return ((before * 2) + 1, $"after T{before}");
+        var share = (int)MathF.Round(LapPlace.Within(place) * 20) % 20 * 5;
+        return float.IsNaN(place) ? (1000, "somewhere") : (share, $"at {share} % of the lap");
+    }
 
     private static string InWords(IncidentCause cause) => cause switch
     {
@@ -151,7 +158,7 @@ internal static class RaceSummary
     };
 
     /// <summary>The words in a file, null when nobody has written any or nobody can read it.</summary>
-    public static RaceText? TextIn(byte[]? file)
+    internal static RaceText? TextIn(byte[]? file)
     {
         try
         {
@@ -165,21 +172,31 @@ internal static class RaceSummary
     }
 
     /// <summary>The same file with these words in it. Null when nobody can read it.</summary>
-    public static byte[]? With(byte[] file, RaceText text)
+    internal static byte[]? With(byte[] file, RaceText text)
     {
         try
         {
             if (JsonNode.Parse(file) is not JsonObject all) return null;
             all[Summary] = Short(text.Summary);
-            all[NextTime] = new JsonArray([.. text.NextTime.Select(line => (JsonNode)line)]);
-            if (all[Setup] is JsonObject setup) setup[Notes] = text.Setup;
-            if (all[Weather] is JsonObject weather) weather[Notes] = text.Weather;
+            all[NextTime] = new JsonArray([.. text.NextTime.Select(Short).Where(line => line.Length > 0).Select(line => (JsonNode)line)]);
+            if (all[Setup] is JsonObject setup) setup[Notes] = Short(text.Setup);
+            if (all[Weather] is JsonObject weather) weather[Notes] = Short(text.Weather);
             return ReadableJson.From(System.Text.Encoding.UTF8.GetBytes(all.ToJsonString()));
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    /// <summary>For the page about the race: what it was, an empty line, and then a heading and its words in turn.</summary>
+    internal static string Page(SessionRecord session, RaceText text)
+    {
+        var page = new System.Text.StringBuilder($"{session.Track}, {session.Car}\n\nWhat it came down to\n{text.Summary}\n");
+        if (text.NextTime.Count > 0) page.Append("For next time\n").AppendJoin(' ', text.NextTime.Select(line => line[^1] is '.' or '!' or '?' ? line : line + ".")).Append('\n');
+        if (text.Setup.Length > 0) page.Append("Setup\n").Append(text.Setup).Append('\n');
+        if (text.Weather.Length > 0) page.Append("Weather\n").Append(text.Weather).Append('\n');
+        return page.ToString();
     }
 
     /// <summary>Not more words than he wants to read, and no half sentence at the end.</summary>

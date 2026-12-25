@@ -13,9 +13,6 @@ public interface IAppHands
     /// <summary>The settings that these words are about, the best first. When there are none: the places where settings are.</summary>
     Task<(IReadOnlyList<PageSetting> Found, string Places)> FindAsync(string words, CancellationToken stop);
 
-    /// <summary>Everything that can be set, one line for each, for somebody who cannot ask.</summary>
-    Task<string> ListAsync(CancellationToken stop);
-
     Task<PageChange> SetAsync(string id, string value, CancellationToken stop);
 
     /// <summary>Gives the workshop his wish.</summary>
@@ -132,9 +129,6 @@ public static class AppTools
         var id = Given(call, "setting");
         return $"{id[(id.IndexOf(" / ", StringComparison.Ordinal) is > 0 and var page ? page + 3 : 0)..]}: {now}, it was {was}";
     }
-
-    /// <summary>All of them without their help, which would be five times as long.</summary>
-    public static string List(IEnumerable<PageSetting> settings) => string.Join('\n', settings.Select(static setting => Line(setting with { Help = "" })));
 
     private static string Line(PageSetting setting) => $"{setting.Id}{(setting.Value.Length > 0 ? $" = {setting.Value}" : "")} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();
 

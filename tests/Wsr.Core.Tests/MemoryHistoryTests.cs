@@ -703,6 +703,10 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal(("Long fast corners, and the car was calm.", "Brake later into T5.", "One step less wing.", "It got cooler."), (written.RootElement.GetProperty("summary").GetString(),
             written.RootElement.GetProperty("next_time")[0].GetString(), written.RootElement.GetProperty("setup").GetProperty("notes").GetString(), written.RootElement.GetProperty("weather").GetProperty("notes").GetString()));
         Assert.Equal(json.RootElement.EnumerateObject().Select(key => key.Name), written.RootElement.EnumerateObject().Select(key => key.Name));
+        // For the next race here, not for the one that is still on.
+        Assert.Empty(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
+        evening.Next(Small with { Seed = 99 });
+        evening.Run(10);
         Assert.Single(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
         Assert.Empty(archive.EarlierRaces(entry.Sim, "another", entry.CarPath, 3));
         evening.Memory.Erase(entry);
@@ -743,6 +747,24 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal((198, true), (kept.Split(' ').Length, kept.EndsWith("number 33.", StringComparison.Ordinal)));
         Assert.Equal("One. Two.", RaceSummary.Short(" One.\n Two. "));
     }
+
+    [Theory]
+    [InlineData(0.42f, "T1")]
+    [InlineData(0.6f, "after T1")]
+    [InlineData(0.9f, "T2")]
+    public void What_went_wrong_has_the_name_of_a_turn(float place, string name)
+    {
+        TurnZone[] zones = [new(1, 0.4f, 0.5f), new(2, 0.85f, 0.95f)];
+        Assert.Equal(name, RaceSummary.TurnOf(zones, place).Name);
+    }
+
+    /// <summary>On a new track nobody knows the turns before two clean laps.</summary>
+    [Theory]
+    [InlineData(0.152f, "at 15 % of the lap")]
+    [InlineData(0.13f, "at 15 % of the lap")]
+    [InlineData(0.99f, "at 0 % of the lap")]
+    [InlineData(float.NaN, "somewhere")]
+    public void Without_turns_it_is_a_share_of_the_lap(float place, string name) => Assert.Equal(name, RaceSummary.TurnOf([], place).Name);
 
     /// <summary>A file that somebody has changed by hand must not stop anything.</summary>
     [Theory]
