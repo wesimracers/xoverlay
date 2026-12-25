@@ -87,7 +87,8 @@ internal sealed class StopNotice() : Notice("stops")
         if (!(seconds < CalledFrom) || (_laps >= MostLaps && !empty)) return;
         if (_told != lap)
         {
-            if (seconds < TooLate) return;
+            // Other words for what he is saying just now would be the same thing twice.
+            if (seconds < TooLate || (!empty && Waits is { Fate: Fate.Speaks, Call: "box.now" or "box.clean-air" })) return;
             Want(race, empty ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
         }
         else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.clean-air" ? "box.now" : _toldAs, seconds);

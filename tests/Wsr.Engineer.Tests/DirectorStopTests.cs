@@ -30,6 +30,26 @@ public sealed class DirectorStopTests
         Assert.Equal(2, race.Times("box.now"));
     }
 
+    /// <summary>The strategist looks again while he is saying "Box this lap. Box.", and now the lane leads into clean air: that is no reason to call him in twice within two seconds.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void While_he_says_it_the_call_to_the_box_gets_no_other_words(bool isCleanFirst)
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        var isClean = isCleanFirst;
+        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Rejoin), (RejoinForecast[])[RejoinForecast.Unknown with { ClassPosition = 4, TrafficCost = isClean ? 0 : 3, Trust = Trust.Estimated }]);
+        var (first, second) = isCleanFirst ? ("box.clean-air", "box.now") : ("box.now", "box.clean-air");
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1), race.Story());
+        race.Run(1);
+        race.Then = _ => isClean = race.Line.State == LineState.Speaking ? !isCleanFirst : isClean;
+        Assert.True(race.Until(() => race.Times(first) == 1), race.Story());
+        race.Run(8);
+        Assert.False(race.Director.Calls.All.Any(remark => remark.Call == second), race.Story());
+    }
+
     /// <summary>In nearly every recorded stop the second call came while he braked for the pit entry. With an empty tank he still hears it, but before he brakes or when he is off the brake again.</summary>
     [Theory]
     [InlineData(false, 1, 1)]
