@@ -150,7 +150,7 @@ internal sealed class FakeLine : ILiveSocket
         var since = Environment.TickCount64;
         for (var tries = 0; !happened(); tries++)
         {
-            Assert.True(Environment.TickCount64 - since < 20_000, "This did not happen in time.");
+            Assert.True(Environment.TickCount64 - since < 5000, "This did not happen in time.");
             if (tries < 200) await Task.Yield();
             else await Task.Delay(1);
         }

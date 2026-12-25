@@ -70,10 +70,6 @@ public static class Hearing
         Both = 0x2000_0000_0000,
         /// <summary>"Do I make it to the end?" That may be the fuel or the energy.</summary>
         Home = 0x4000_0000_0000,
-        /// <summary>"Where did I start?", "what lap are we on?", "who's leading?"</summary>
-        Start = 0x8000_0000_0000, LapNow = 0x1_0000_0000_0000, WhoLeads = 0x2_0000_0000_0000, FastRepair = 0x4_0000_0000_0000,
-        /// <summary>"This lap": with nothing else it is about the stop, and beside other words it is a lap like any.</summary>
-        ThisLap = 0x8_0000_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -83,7 +79,7 @@ public static class Hearing
         (Word.Both, "gaps"), (Word.Gap | Word.Both, "gaps"), (Word.Ahead | Word.Behind, "gaps"), (Word.Gap | Word.Ahead | Word.Behind, "gaps"),
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"), (Word.Home, "to-the-end"), (Word.Home | Word.Laps, "to-the-end"), (Word.Home | Word.Fuel, "fuel"), (Word.Home | Word.Energy, "energy"),
-        (Word.Tyres, "tyres"), (Word.Tyres | Word.Laps, "tyres"), (Word.Position, "position"), (Word.Start, "start"), (Word.Start | Word.Position, "start"), (Word.LapNow, "lap-now"), (Word.WhoLeads, "who-leads"), (Word.FastRepair, "fast-repair"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
+        (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
         (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
         (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
         (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),
@@ -117,7 +113,7 @@ public static class Hearing
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
-        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes | Word.NoMore | Word.Later | Word.No | Word.Confirm | Word.ThisLap, driving = Word.Losing | Word.Target;
+        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes | Word.NoMore | Word.Later | Word.No | Word.Confirm, driving = Word.Losing | Word.Target;
         var lexicon = Lexicon.For(language);
         List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
         var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
@@ -147,8 +143,6 @@ public static class Hearing
         var asks = said.AsSpan().TrimEnd() is [.., '?'] || items.SkipWhile(item => lexicon["hear.noted"].Contains(item.Word)).Take(1).Any(item => lexicon["hear.asks"].Contains(item.Word));
         // "Gap?" To whom he has not said.
         if (items is [{ Word: "gap" }]) core = Word.Both;
-        // "So, this lap?"
-        if ((core & Word.ThisLap) != 0) core = (core & ~Word.ThisLap) | ((core & ~(Word.ThisLap | Word.Noted)) == Word.None ? Word.Now : Word.Laps);
         // "Is that okay?" waits for an answer, "okay" does not.
         if (core == Word.Noted && asks) return Heard.Unsure;
         // "Remind me in one more lap" is no answer to the call to the box.
@@ -225,13 +219,6 @@ public static class Hearing
             var last = items.FindLastIndex(item => item.Number is not null);
             var ends = last > 0 && lexicon["hear.for"].Contains(items[last - 1].Word);
             return new Order(OrderWhen.EveryLaps, laps.Count == 0 || (ends && laps.Count == 1) ? 1 : laps[0], topic, SideOf(topic), ends ? (int)laps[^1] : 0);
-        }
-        // "When five laps are left", "with five laps to go": not five laps from now.
-        if ((about & ~Word.Laps) == Word.None && (words & Word.He) == 0 && numbers is [var left] && items.Exists(item => lexicon["hear.to-go"].Contains(item.Word)))
-        {
-            if (left.Can(FactKind.Minutes)) return new Order(OrderWhen.MinutesLeft, ValueOf(left, FactKind.Minutes), "laps");
-            if (left.Can(FactKind.Laps)) return new Order(OrderWhen.LapsLeft, ValueOf(left, FactKind.Laps), "laps");
-            if (left.Bare && (core & Word.When) != 0) return new Order(OrderWhen.LapsLeft, (float)left.Meanings[0].Value, "laps");
         }
         if ((core & Word.When) != 0)
         {

@@ -90,7 +90,7 @@ internal sealed partial class Blocks
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
         // "He is in the pits" holds for the whole visit.
-        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" or "answer.gaps" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
+        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
             Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
@@ -408,8 +408,6 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
-            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
-            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;

@@ -349,9 +349,7 @@ public sealed partial class StrategyDesk : RaceModule
         if (me < 0) return;
         // Under a yellow and while the track changes nobody can know how hard to drive: the word goes at once, not with the next lap. A tank that is short is short in the rain, too.
         var nobodyKnows = Race.Session.Neutralised || (Goal.Kind != GoalKind.Save && Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter);
-        // And what he had to save he has saved when his crew fills the tank.
-        var isServed = Goal.Kind == GoalKind.Save && Race.Pits.Mine.Step >= StopStep.Work;
-        if (Goal.Kind != GoalKind.None && (nobodyKnows || isServed)) (Goal, _wish) = (PaceGoal.None, default);
+        if (Goal.Kind != GoalKind.None && nobodyKnows) (Goal, _wish) = (PaceGoal.None, default);
         CountStops(Race.Pits[me]);
         Think(me);
     }
