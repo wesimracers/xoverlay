@@ -110,7 +110,7 @@ public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? 
             _search = null;
             if (search.GetAwaiter().GetResult() is { } found) Take(found);
         }
-        var isInHand = _replay is { } replay && _moment.Time >= _begins;
+        var isInHand = _replay is not null && _moment.Time >= _begins;
         if (_search is not null || (isInHand && _moment.Time < _replay!.EndSessionTime + Hole) || !IsTime(ref _looked, LookEvery) || (isInHand && _replay!.LookForMore())) return;
         // What the recorder still holds may be about this moment. It is in the file at the next look.
         recorder.HandOver();

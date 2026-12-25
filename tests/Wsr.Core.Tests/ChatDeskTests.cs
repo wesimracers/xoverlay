@@ -609,7 +609,7 @@ public sealed class ChatDeskTests : WithFolder
         await Drive(seconds: 8, listen: 2.9);
         Assert.Empty(_voice.Said);
         await Drive(seconds: 0.2, listen: 3.1);
-        await _time.Until(() => View.Reading, step: 0);
+        await _time.Until(() => View.Reading && !_voice.Said.IsEmpty, step: 0);
         await Drive(seconds: 0.2, listen: 0);
         await _time.Until(() => !View.Reading, step: 0);
         Assert.Equal(["Mark: how are the tyres?"], _voice.Said);
@@ -765,8 +765,7 @@ public sealed class ChatDeskTests : WithFolder
         Assert.DoesNotContain("write", FakeWeb.BodyOf(_web.Calls.First()));
         _web.On("https://id.twitch.tv/oauth2/token", 200, """{"access_token":"a5","refresh_token":"r5","scope":["user:read:chat"]}""");
         Prepare();
-        await _time.Until(() => View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
-        Assert.Null(View.SignIn);
+        await _time.Until(() => View is { SignIn: null } && View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
         // Answers are switched on later: now, and not before, the page asks for the further right.
         Assert.False(View.TwitchNeedsLogin);
         _settings.Chat.Replies = true;
@@ -895,7 +894,7 @@ public sealed class ChatDeskTests : WithFolder
         _settings.Chat.YouTubeChannel = " https://youtu.be/abcdefghijk ";
         for (var i = 0; i < 50; i++)
         {
-            _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, 200, "[]");
+            _web.On(videos, 200, """{"items":[{"id":"abcdefghijk","snippet":{"title":"Spa 6 h"},"liveStreamingDetails":{"activeLiveChatId":"chat1"}}]}""").On(stream, _ => new WebAnswer(200, [], new SlowBody()));
             _settings.Chat.YouTube = true;
             _desk.Apply(_settings);
             await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.YouTube)?.Health == Health.Good, step: 0.2);
