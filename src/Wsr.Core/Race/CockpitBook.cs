@@ -16,8 +16,8 @@ internal sealed partial class CockpitJson : JsonSerializerContext;
 public sealed class CockpitBook : RaceModule
 {
     private const int Enough = 8, Kept = 40;
-    /// <summary>What costs time for a whole stint when it is forgotten, the dearest first.</summary>
-    private static readonly InCarControl[] Watched = [InCarControl.TractionControl, InCarControl.Abs, InCarControl.FuelMixture, InCarControl.EngineMap, InCarControl.BrakeBias];
+    /// <summary>What costs time for a whole stint when it is forgotten, the dearest first. In iRacing hardly any car lets the driver choose the hybrid mode; in all others it never changes.</summary>
+    private static readonly InCarControl[] Watched = [InCarControl.HybridMode, InCarControl.TractionControl, InCarControl.Abs, InCarControl.FuelMixture, InCarControl.EngineMap, InCarControl.BrakeBias];
     private readonly List<float>[] _dry = [.. Watched.Select(_ => new List<float>(Kept))], _wet = [.. Watched.Select(_ => new List<float>(Kept))];
     /// <summary>For each of them: the lap and the session time in which the driver last turned it, and the value he was already asked about.</summary>
     private readonly int[] _turnedIn = new int[Watched.Length];

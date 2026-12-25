@@ -483,13 +483,21 @@ public sealed class NowOverlay : Overlay
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
         // As on the Info overlay: only the smaller one of two would be a race that is a lap shorter.
         if (next.Kind == NextKind.LastLap && next.FirstLap < next.LastLap) return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} last lap");
+        Span<char> sun = stackalloc char[16];
         var what = next.Kind switch
         {
-            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun",
+            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => LowSun(sun, race, next),
             _ => "a rival stops",
         };
         // The likeliest of some laps, as on the strip.
         return Format.Line(buffer, $"L{(next.Kind == NextKind.LeaderLapsMe ? (next.FirstLap + next.LastLap) / 2 : next.FirstLap)} {what}");
+    }
+
+    /// <summary>"low sun T5", on the strip of the strategy overlay too.</summary>
+    internal static ReadOnlySpan<char> LowSun(Span<char> buffer, RaceState race, in NextMark mark)
+    {
+        Span<char> turn = stackalloc char[8];
+        return ShortPlace(turn, race.Track.PlaceAt(mark.At)) is { IsEmpty: false } where ? Format.Line(buffer, $"low sun {where}") : "low sun";
     }
 
     // ---- what it remembers ----

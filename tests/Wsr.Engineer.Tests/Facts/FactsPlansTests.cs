@@ -239,21 +239,15 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(("stay_out", null, 1f), (sheet.Text("stop.call"), sheet.Text("stop.why"), sheet.Value("stop.in_laps")));
     }
 
-    /// <summary>The strip of the next laps shows a low sun where it stands in a braking zone. The sentence has to name such a place, not a bend that he takes flat out.</summary>
+    /// <summary>The strategist finds the braking zone into which a low sun will shine. Voice and strip name the same corner, also laps before the sun is low.</summary>
     [Fact]
-    public void The_low_sun_is_told_at_a_corner_he_brakes_for()
+    public void The_low_sun_is_told_at_the_corner_that_stands_on_the_strip()
     {
-        var before = Race.Frame.Weather;
-        _undo.Add(() => Race.Frame.Weather = before);
-        var told = 0;
-        foreach (var corner in Race.Track.Corners)
-        {
-            Race.Frame.Weather = before with { SunHeight = 0.1f, SunFrom = Race.Track.DirectionAt(corner.BrakingStart) };
-            if (Play.For("sun.low").Find("sun.where") is not { } where) continue;
-            told++;
-            Assert.True(Race.Track.CornerAt(where.Where.Fraction)?.Slows, where.Text);
-        }
-        Assert.True(told > 0);
+        var corner = Race.Track.Corners.Last(corner => corner.Slows);
+        Plant(Race.Strategy, "Next", new NextMark[] { new(NextKind.StopWindow, Lap, Lap + 2, -1), new(NextKind.LowSun, Lap + 2, Lap + 9, -1, corner.Apex) });
+        Assert.True(Play.For("sun.low").Find("sun.where") is { Where: var where } && where == Race.Track.PlaceAt(corner.Apex));
+        Plant(Race.Strategy, "Next", Array.Empty<NextMark>());
+        Assert.False(Play.For("sun.low").Has("sun.where"));
     }
 
     /// <summary>"Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
