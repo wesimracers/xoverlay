@@ -232,7 +232,7 @@ public sealed partial class RaceSimulator
 
     private float StandTime(Car car, DemoWeather weather)
     {
-        if (!float.IsNaN(Planted(PlantKind.SlowApproach, car))) _happened.Add(new Happening(PlantKind.SlowApproach, car.Index, _time));
+        if (!float.IsNaN(Planted(PlantKind.SlowApproach, car))) _happened.Add(new Happening(PlantKind.SlowApproach, car.Index, _time, BoxFrom));
         if (car.Serving) return car.Penalty;
         var fuel = Math.Max(2, FuelWanted(car) / FuelPerSecond);
         var tyres = NewTyres(car, weather) ? _script.TyreSeconds : 0;
@@ -260,16 +260,16 @@ public sealed partial class RaceSimulator
         var wantWet = IsOrdered(car) ? car.OrderedTyres == TyreKind.Wet : WantsWet(car, weather);
         car.Visit = car.Visit with { Fuel = FuelWanted(car), NewTyres = NewTyres(car, weather) };
         car.Fuel += car.Visit.Fuel;
-        if (car.Wet != wantWet && !float.IsNaN(Planted(PlantKind.ChangesTyres, car))) _happened.Add(new Happening(PlantKind.ChangesTyres, car.Index, _time));
+        if (car.Wet != wantWet && !float.IsNaN(Planted(PlantKind.ChangesTyres, car))) _happened.Add(new Happening(PlantKind.ChangesTyres, car.Index, _time, BoxFrom));
         if (car.Visit.NewTyres) (car.TyreLaps, car.Wet) = (0, wantWet);
         car.Stops++;
         car.WantsStop = false;
-        if (car.Damaged) _happened.Add(new Happening(PlantKind.RepairFlag, car.Index, _time));
+        if (car.Damaged) _happened.Add(new Happening(PlantKind.RepairFlag, car.Index, _time, BoxFrom));
         (car.Damaged, car.Repair) = (false, 0);
         if (Planted(PlantKind.LateLaunch, car) is not > 0) return;
         car.Waiting = Planted(PlantKind.LateLaunch, car);
         car.Visit = car.Visit with { Stood = car.Visit.Stood + car.Waiting };
-        _happened.Add(new Happening(PlantKind.LateLaunch, car.Index, _time));
+        _happened.Add(new Happening(PlantKind.LateLaunch, car.Index, _time, BoxFrom));
     }
 
     private void LeaveLane(Car car)
@@ -278,7 +278,7 @@ public sealed partial class RaceSimulator
         car.Visits.Add(car.Visit with { Out = _time });
         if (!car.Serving) return;
         car.Serving = car.WantsStop = car.Punished = false;
-        _happened.Add(new Happening(PlantKind.Penalty, car.Index, _time));
+        _happened.Add(new Happening(PlantKind.Penalty, car.Index, _time, PitExit));
         Tell(GameReportKind.PenaltyServed, car);
     }
 

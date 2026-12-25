@@ -96,6 +96,10 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
         Compare();
     }
 
+    /// <summary>What the target does so many seconds ahead of the place where the driver is now, or did so many seconds before it. By the target's own clock.</summary>
+    public (byte Throttle, byte Brake, sbyte Gear) At(float seconds) =>
+        Lap is { } lap && !float.IsNaN(Race.Track.Here) ? lap.PedalsAt(lap.PlaceAt(lap.SecondsAt(Race.Track.Here) + seconds)) : default;
+
     /// <summary>What the target did at the place where the driver was at this sample of <see cref="PedalTrace.At"/>: so both lie on top of each other when they do the same at the same place.</summary>
     public (byte Throttle, byte Brake) Then(int back)
     {

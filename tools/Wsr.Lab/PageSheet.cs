@@ -199,7 +199,7 @@ internal static class PageSheet
         ("quiet-more", at => Open(at, "Quiet").Click("Other games")),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
-            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", InterruptionResult.SecurityQuestion, 1),
+            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app =>
         {

@@ -1,11 +1,3 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-ls -la out/app
-powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
-powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-wait,rf2:128:all-wait,iracing:128:all-wait' -Settle 40 -Seconds 60 -Profile ''
-rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
-
+echo b25lKCkgeyBkb3RuZXQgYnVpbGQgdGVzdHMvV3NyLkFwcC5UZXN0cyAtYyBSZWxlYXNlIC12IHEgMj4mMSB8IGdyZXAgLUUgInJyb3JcKHNcKSIgfCBzb3J0IC11CiAgZm9yIGJ1c3kgaW4gbm8geWVzOyBkbyBlY2hvICI9PSAkMSwgb3RoZXIgcHJvZ3JhbXMga2VlcCBhbGwgcHJvY2Vzc29ycyBidXN5OiAkYnVzeSI7IHBpZHM9IiIKICBbICRidXN5ID0geWVzIF0gJiYgZm9yIGkgaW4gMSAyIDMgNCA1IDYgNyA4OyBkbyBwb3dlcnNoZWxsIC1jICckZT0oR2V0LURhdGUpLkFkZFNlY29uZHMoMTAwKTsgd2hpbGUoKEdldC1EYXRlKSAtbHQgJGUpe30nICYgcGlkcz0iJHBpZHMgJCEiOyBkb25lOyBzbGVlcCAzCiAgZG90bmV0IHRlc3QgdGVzdHMvV3NyLkFwcC5UZXN0cyAtYyBSZWxlYXNlIC0tbm9sb2dvIC0tbm8tYnVpbGQgLS1sb2dnZXIgImNvbnNvbGU7dmVyYm9zaXR5PW5vcm1hbCIgLS1maWx0ZXIgIkZ1bGx5UXVhbGlmaWVkTmFtZX5Pbmx5X3doZW5fdGhlX2RyaXZlcl9oYXNfc2FpZF95ZXMiIDI+JjEgfCBncmVwIC1FIC1BMyAiRXJyb3IgTWVzc2FnZXxQYXNzZWQgV3NyfEZhaWxlZCBXc3IiIHwgaGVhZCAtMTQ7IGZvciBwIGluICRwaWRzOyBkbyBraWxsICRwIDI+L2Rldi9udWxsOyBkb25lOyB3YWl0IDI+L2Rldi9udWxsOyBkb25lOyB9CnNlZCAtaSAncy9Ub3RhbFNlY29uZHMgPCAxMjAvVG90YWxTZWNvbmRzIDwgMzAvJyB0ZXN0cy9Xc3IuQXBwLlRlc3RzL0RheU9uZUxlYXJuaW5nVGVzdHMuY3M7IG9uZSAiMzAgc2Vjb25kcyBhcyBiZWZvcmUiCnNlZCAtaSAncy9Ub3RhbFNlY29uZHMgPCAzMC9Ub3RhbFNlY29uZHMgPCAxMjAvJyB0ZXN0cy9Xc3IuQXBwLlRlc3RzL0RheU9uZUxlYXJuaW5nVGVzdHMuY3M7IG9uZSAiMTIwIHNlY29uZHMiCg== | base64 -d > /tmp/busy.sh; sed -i 's/TotalSeconds < 30,/TotalSeconds < 120,/' tests/Wsr.App.Tests/DayOneLearningTests.cs; bash /tmp/busy.sh

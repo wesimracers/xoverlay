@@ -553,7 +553,7 @@ public sealed class TalkRadioTests
         var questions = 0;
         for (var minute = 1; minute <= hours * 60; minute++)
         {
-            if (minute % 4 == 0) stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
+            if (minute % 4 == 0) stage.Radio.Say(new Call("gap.ahead", stage.Facts));
             if (minute % 10 == 5)
             {
                 stage.Ask(Hard).UntilSilent();

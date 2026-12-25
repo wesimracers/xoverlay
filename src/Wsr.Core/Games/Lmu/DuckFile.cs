@@ -55,6 +55,7 @@ internal sealed class DuckFile
     /// <summary>With the checksum.</summary>
     public int BlockBytes { get; private set; }
 
+    public bool Has(string table) => _tables.ContainsKey(table);
 
     /// <summary>Null when there is no such column of numbers.</summary>
     public DuckColumn? Column(string table, string column = "value")

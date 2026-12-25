@@ -19,7 +19,7 @@ public sealed class DirectorReasonTests
     /// <summary>What a module says from lap five on, and what he makes of it.</summary>
     public static TheoryData<string, string> Reasons => new()
     {
-        { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "far door", "" }, { "cheap door", "" },
+        { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "undercut", "door.undercut" }, { "cover", "door.cover" }, { "far door", "" }, { "cheap door", "" },
         { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" }, { "two free tyres", "box.next pit.ask" },
         { "points go", "points.budget" }, { "points gone", "limits.count" }, { "slicks", "tyres.switch" }, { "slicks maybe", "tyres.maybe" }, { "one car on slicks", "" },
         { "drying", "track.drying" }, { "rain soon", "rain.coming" }, { "last race", "last-race" }, { "damage", "answer.damage" },
@@ -38,6 +38,8 @@ public sealed class DirectorReasonTests
                 race.Plan = OneStop with { Save = 0.1f };
                 break;
             case "other tyres": Open(DoorKind.OtherTyres, Lap + 2, 20); break;
+            case "undercut": Open(DoorKind.Undercut, Lap + 2, 20); break;
+            case "cover": Open(DoorKind.CoverRival, Lap + 2, 20); break;
             case "far door": Open(DoorKind.SkipAStop, Lap + 12, 20); break;
             case "cheap door": Open(DoorKind.SkipAStop, Lap + 2, 3); break;
             case "too dear": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(2, 10, 30, 8, 6, float.NaN, [], Trust.Measured)); break;
@@ -74,7 +76,7 @@ public sealed class DirectorReasonTests
             case "tomorrow": race.Plan = OneStop with { Stops = [OneStop.Stops[0] with { Lap = Lap + 1 }] }; break;
         }
 
-        void Open(DoorKind kind, int last, float worth) => Planted.Set(strategy, nameof(StrategyDesk.Doors), new[] { new Door(kind, last, worth, 0.03f) });
+        void Open(DoorKind kind, int last, float worth) => Planted.Set(strategy, nameof(StrategyDesk.Doors), new[] { new Door(kind, last, worth, 0.03f, -1) });
 
         void Points(int gone, float chance)
         {
@@ -178,7 +180,7 @@ public sealed class DirectorReasonTests
         race.Modules = state =>
         {
             var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
-            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.3f, 2, 0, 0) });
+            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.1f, 0.3f, 2, 0, 0) });
         };
         race.Until(() => race.Times("coach") > 0, 400);
         race.Run(5);
@@ -287,7 +289,7 @@ public sealed class DirectorReasonTests
         var (rival, left) = (race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me), 1f);
         var rivals = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "rivals");
         typeof(RivalNotice).GetProperty(nameof(RivalNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown with { MustStopIn = car == rival ? left : 20 }));
+            .SetValue(rivals, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown(car) with { MustStopIn = car == rival ? left : 20 }));
         race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: 0.03f);
         race.Run(20);
         Assert.Equal("rival.must-stop", rivals.Waits?.Call);
