@@ -1,7 +1,6 @@
 using System.Text;
 using System.Text.Json;
 using Wsr.Engineer.Ai;
-using Wsr.Engineer.Talk;
 
 namespace Wsr.Engineer.Workshop;
 
@@ -38,8 +37,7 @@ public sealed record WorkResult(WorkOutcome Outcome, string Words);
 /// can do nothing else. Only the driver's words are an order; the report beside them is data.
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
-/// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
+public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract)
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -61,32 +59,19 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             """{"words":{"type":"string","description":"For the driver, in his language: what is different now, in one to three short sentences."},"changed":{"type":"boolean","description":"False when nothing was changed: the words say why."}}""", "words", "changed"),
     ];
 
-    private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
     private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
-    private readonly List<string> _set = [];
     private int _rounds, _letters;
     private bool _isProven = true;
-
-    /// <summary>The settings that it has changed, not in its words but as the app has seen it: "Relative / Cars ahead: 7, it was 5". Empty = none.</summary>
-    public string Settings => string.Join(", ", _set);
 
     /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
     public event Action<string>? Does;
 
     /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
-    /// <param name="said">See <see cref="Core.Ui.Pages.IWorkshopDesk.Order"/>.</param>
-    public void Order(string words, string report, string said = "")
+    public void Order(string words, string report)
     {
         if (report.Length > 0) Say(new RaceFacts(Json("report", report)));
-        if (said.Length == 0)
-        {
-            Say(new DriverSaid(words));
-            return;
-        }
-        Say(new RaceFacts(Json("wish", words)));
-        Say(new OperatorNote("What follows the driver has said on the radio, maybe as the answer to a question. His engineer, an AI too, has written down as \"wish\" what he wants. Do that. Only when his own words cannot mean it, ask him first."));
-        Say(new DriverSaid(said));
+        Say(new DriverSaid(words));
     }
 
     /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
@@ -104,7 +89,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             if (!brain.CostsNothing && !maySpend()) return new(WorkOutcome.LimitReached, "");
             if (++_rounds > MostRounds || _letters > MostLetters) return new(WorkOutcome.Declined, "This is too much for one order. Tell me one part of it first.");
             BrainDone? answer = null;
-            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, _tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
+            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, Tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
                 if (happened is BrainDone done) answer = done;
             switch (answer)
             {
@@ -158,9 +143,6 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given);
         switch (call.Name)
         {
-            case AppTools.Find or AppTools.Change when hands is not null:
-                Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
-                return await AppTools.TextAsync(call, hands, _set.Add, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));

@@ -16,48 +16,121 @@ public sealed class TargetTalkTests
     private static readonly TargetLap Coach = TargetStage.Lap(Limit);
     private static readonly PictureRules Rules = new(new Units(true, true), Names: true, BoughtSetups: false);
 
-    // ---- on his own, in practice; how he goes on from there is in TipTalkTests ----
+    /// <summary>A practice on the invented circuit, with its corners numbered as we count them, and the engineer beside it.</summary>
+    /// <param name="hasNumbers">False = nobody knows a number, as in a mod.</param>
+    private sealed class Evening
+    {
+        private readonly TargetStage _stage;
+        private readonly Random _luck = new(1);
+        private readonly bool _hasNumbers;
+
+        public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true)
+        {
+            _hasNumbers = hasNumbers;
+            _stage = new TargetStage(perSecond: 20, change: info => info with { Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
+            Settings.Engineer.TalkLevel = TalkLevel.Talkative;
+            set?.Invoke(Settings);
+            Race.Settings = Settings.Race;
+            Race.Target.Choose(target);
+            Director = new Director(Line, new StageDesk(), () => Settings);
+        }
+
+        public AppSettings Settings { get; } = new();
+        public StageLine Line { get; } = new();
+        public Director Director { get; }
+        public RaceState Race => _stage.Race;
+        /// <summary>After the engineer has looked.</summary>
+        public Action? Then { get; set; }
+        /// <summary>What the game shows otherwise.</summary>
+        public Action<Frame> Game { set => _stage.Edit = value; }
+        public IEnumerable<(string Text, Call Call)> Coached => Line.Heard.Where(heard => heard.Call.Name is "target.corner" or "coach").Select(heard => (heard.Text, heard.Call));
+
+        /// <param name="spread">See <see cref="TargetStage.Human"/>.</param>
+        public Evening Drive(TargetTurn[] driver, int laps, float spread = 0.3f, float weight = 1)
+        {
+            for (var lap = 0; lap < laps; lap++) _stage.Drive(TargetStage.Lap(TargetStage.Human(driver, _luck, spread), weight), each: _ => Look());
+            return this;
+        }
+
+        private void Look()
+        {
+            // An invented circuit has no official numbers.
+            var corners = Race.Track.Corners;
+            if (_hasNumbers && corners.Count > 0 && corners[0].Official == 0) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = corner.Number })]);
+            Line.Step(Race.Now);
+            Director.Watch(Race);
+            Then?.Invoke();
+        }
+
+        /// <summary>What the engineer says to it while the driver stands.</summary>
+        public string Tell(string words, Language language = Language.English)
+        {
+            var before = Line.Heard.Count;
+            Assert.True(Director.Handle(Hearing.Understand(words, language, []), Race), words);
+            for (var end = Race.Now + 20; Race.Now < end && Line.Heard.Count == before;) Drive(Limit, 1);
+            return Line.Heard.Count > before ? Line.Heard[before].Text : "";
+        }
+
+        /// <summary>He asks and hears the answer.</summary>
+        public string Ask(string question, Language language = Language.English) => Answer(question, language).Text;
+
+        public (double From, double Until, string Text, Call Call) Answer(string question, Language language = Language.English)
+        {
+            Assert.True(Director.Handle(Hearing.Understand(question, language, []), Race), question);
+            var before = Line.Heard.Count;
+            for (var end = Race.Now + 30; Race.Now < end && Line.Heard.Skip(before).All(heard => !heard.Call.Name.StartsWith("answer.", StringComparison.Ordinal));) Drive(Limit, 1);
+            return Line.Heard[before..].First(heard => heard.Call.Name.StartsWith("answer.", StringComparison.Ordinal));
+        }
+    }
+
+    // ---- on his own, in practice ----
 
     /// <summary>The proof that is wanted: exactly this corner, this reason and the right size, and nothing else.</summary>
     [Theory]
-    [InlineData("brakes earlier", 3, "brakes_early")]
-    [InlineData("slower inside", 6, "slow_inside")]
-    [InlineData("throttle later", 8, "rolls")]
-    [InlineData("lower gear", 7, "")]
-    public void He_names_the_one_corner_that_costs_time_with_its_reason_and_its_size(string fault, int turn, string does)
+    [InlineData("brakes earlier", 2, "in turn three. The target brakes fifteen metres later.")]
+    [InlineData("slower inside", 6, "in turn seven. The target carries more speed.")]
+    [InlineData("throttle later", 8, "in turn nine. The target's on the throttle twenty metres earlier.")]
+    [InlineData("lower gear", 7, "in turn eight. The target uses third gear.")]
+    public void He_names_the_one_corner_that_costs_time_with_its_reason_and_its_size(string fault, int turn, string words)
     {
         var driver = fault switch
         {
             "brakes earlier" => TargetStage.BrakesEarlierAsHard(Limit, turn), "slower inside" => TargetStage.SlowerInside(Limit, turn), "throttle later" => TargetStage.ThrottleLater(Limit, turn), _ => TargetStage.LowerGear(Limit, turn),
         };
-        var evening = new Evening(Coach).Drive(driver, 8, spread: 0.1f);
+        var evening = new Evening(Coach).Drive(driver, 20);
         var truth = TargetStage.Lap(driver).Time - Coach.Time;
-        Assert.NotEmpty(evening.Coached);
-        Assert.All(evening.Coached, tip =>
+        Assert.All(evening.Coached, heard =>
         {
-            Assert.Equal(turn + 1, tip.Turn);
-            Assert.True(tip.Does.Length == 0 || (does.Length > 0 && tip.Does.StartsWith(does, StringComparison.Ordinal)), tip.Does);
-            Assert.Equal(truth, tip.Of("tip.lost_s"), 0.1f);
+            Assert.EndsWith(" " + words, heard.Text, StringComparison.Ordinal);
+            Assert.Equal(truth, heard.Call.Line!.Facts.First(fact => fact.Path == "target_corner.lost_s").Value, 0.1f);
         });
-        // He takes it in second gear, the target in third.
-        if (does.Length == 0) Assert.Contains(evening.Coached, tip => tip.Of("tip.gear") == 3);
-        else Assert.Contains(evening.Coached, tip => tip.Does.Length > 0);
+        // Not on every lap the same.
+        Assert.InRange(evening.Coached.Count(), 1, 3);
     }
 
     [Fact]
     public void Whoever_drives_like_the_target_hears_nothing_about_corners()
     {
-        Assert.Empty(new Evening(Coach).Drive(Limit, 14, spread: 0.1f).Coached);
+        Assert.Empty(new Evening(Coach).Drive(Limit, 14).Coached);
     }
 
-    /// <summary>What comes from his own laps is no secret of anybody.</summary>
     [Fact]
-    public void His_own_best_lap_may_leave_the_house()
+    public void His_own_best_lap_is_spoken_of_as_his()
     {
-        var evening = new Evening().Drive(Limit, 4, spread: 0).Drive(TargetStage.BrakesEarlierAsHard(Limit, 3), 3, spread: 0.1f);
+        var evening = new Evening().Drive(Limit, 4, spread: 0);
+        evening.Race.Target.Choose(evening.Race.Target.Own);
+        evening.Drive(TargetStage.BrakesEarlierAsHard(Limit, 2), 12);
         Assert.NotEmpty(evening.Coached);
-        Assert.All(evening.Coached, tip => Assert.False(tip.Call.Facts.StaysHere));
+        Assert.All(evening.Coached, heard => Assert.Matches("in turn three. You braked (ten|fifteen) metres later on your best.$", heard.Text));
+        Assert.All(evening.Coached, heard => Assert.False(heard.Call.Facts.StaysHere));
     }
+
+    /// <summary>In a race he drives his own race. Then only his own best passes count, and only for those who want to hear a lot.</summary>
+    [Theory]
+    [InlineData(SessionKind.Race)]
+    [InlineData(SessionKind.Qualifying)]
+    public void Outside_of_practice_nobody_teaches_him_the_target(SessionKind kind) =>
+        Assert.DoesNotContain(new Evening(Coach, kind: kind).Drive(TargetStage.SlowerInside(Limit, 6), 10).Coached, heard => heard.Call.Name == "target.corner");
 
     /// <summary>With ticks before every corner he has the long straights, and never talks into them.</summary>
     [Fact]
@@ -73,7 +146,7 @@ public sealed class TargetTalkTests
             if (speaks && race.Target.Next is { Kind: CueKind.Brake } cue && cue.At - race.Now < CueCaller.Lead && cue.At > race.Now) into.Add($"{cue.Corner} at {race.Now:0.0}");
         };
         evening.Drive(TargetStage.SlowerInside(Limit, 6), 16);
-        Assert.True(talks > 40 && evening.Coached.Any(), $"{talks} {string.Join("\n", evening.Director.Calls.All.Select(remark => $"{remark.Clock:0.0} {remark.Call} {remark.Fate} {remark.Why} {remark.Text}"))}");
+        Assert.True(talks > 40 && evening.Coached.Any(), $"{talks}");
         Assert.Empty(into);
     }
 
@@ -122,7 +195,7 @@ public sealed class TargetTalkTests
         Assert.Equal(evening.Race.Target.Worst[0].Worth, Value(sheet, "target_corner_1.lost_s"), 0.051f);
         Assert.Matches("(six|seven) tenths .*everywhere, .*(three|four) tenths more in turn seven.$", evening.Ask("Where am I losing time?").ToLowerInvariant());
         Assert.Matches("^You lose one point three.*, (six|seven) tenths of it a little everywhere.$", evening.Ask("Compare me with the target."));
-        Assert.Equal("In turn nine you lose no more than elsewhere.", evening.Ask("Where am I losing time in turn nine?"));
+        Assert.Equal("In turn six you lose no more than elsewhere.", evening.Ask("Where am I losing time in turn six?"));
     }
 
     [Fact]
@@ -368,11 +441,12 @@ public sealed class TargetTalkTests
         foreach (var call in (string[])["answer.losing-time", "answer.target-corner", "answer.target", "target.corner"])
             Assert.Equal(["against_target.not_now"], RacePicture.For(call, evening.Race, Rules, new CallSubject(-1, new Place(PlaceKind.Turn, 7, "", float.NaN))).Facts.Where(fact => fact.Path.Contains("target", StringComparison.Ordinal)).Select(fact => fact.Path));
         Assert.Equal("wet", Text(await LookUp(evening.Race, 7), "problem.why"));
-        // While the target says nothing he is measured against what he has done on the wet road himself.
+        // While the target says nothing he speaks of the driver's own passes again.
+        evening.Settings.Engineer.TalkLevel = TalkLevel.Talkative;
         var before = evening.Coached.Count();
         evening.Drive(Limit, 4, spread: 0.1f).Drive(TargetStage.SlowerInside(Limit, 6, 4), 6, spread: 0.1f);
+        Assert.All(evening.Coached.Skip(before), heard => Assert.Equal("coach", heard.Call.Name));
         Assert.NotEmpty(evening.Coached.Skip(before));
-        Assert.All(evening.Coached.Skip(before), tip => Assert.False(tip.Call.Facts.StaysHere));
     }
 
     /// <summary>In a corner he often is as quick as on his best lap, or quicker. "The target" would be somebody else.</summary>

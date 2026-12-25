@@ -12,9 +12,6 @@ public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<F
     /// <summary>What has to be so for these words and is not said in them: "fight.he_is=behind".</summary>
     internal IReadOnlyList<string> When { get; init; } = [];
 
-    /// <summary>Only the part that counts was said: with more room there would be more.</summary>
-    internal bool IsCut { get; init; }
-
     /// <summary>These words would still be chosen. Whether the numbers in them have changed is another question.</summary>
     internal bool Fits(FactSheet now) => When.All(condition => Phrases.Holds(condition, now));
 }
@@ -36,8 +33,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     /// <summary>The wordings that are right while the conditions hold: "path=text", "path" = is known, "!path" = is not.</summary>
     internal sealed record Case(string[] Conditions, List<Wording> Wordings);
 
-    /// <param name="Parts">Other calls that are said one after the other in place of words of its own. The last one is what counts.</param>
-    internal sealed record Call(string Name, int Urgency, List<Case> Cases, List<string> Parts);
+    internal sealed record Call(string Name, int Urgency, List<Case> Cases);
 
     public static IReadOnlyCollection<string> Calls => All.Value.Keys;
 
@@ -51,52 +47,29 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     /// The call for this moment, or null when the sheet lacks the facts for it. Wordings take turns, so what comes often does not
     /// always sound the same.
     /// </summary>
-    /// <param name="room">Seconds there are to speak: the long form when it fits, else the short one. 0 = the short one, however long that is.</param>
+    /// <param name="room">Seconds there are to speak: the long form when it fits, else the short one.</param>
     public Line? Say(string call, FactSheet sheet, float room = float.PositiveInfinity)
     {
         var found = All.Value[call];
-        if (found.Parts is not [var first, var last]) return Done(call, Find(found, sheet, room));
-        // What stands before it gets the room that is left. Without room for both only what counts is said, in its short form.
-        var (opening, main) = (Find(All.Value[first], sheet, 0), Find(All.Value[last], sheet, 0));
-        if (main is null) return Done(first, Find(All.Value[first], sheet, room)) is { } alone ? alone with { Call = call, Urgency = found.Urgency } : null;
-        if (opening is not null && opening.Seconds + main.Seconds <= room)
-        {
-            main = Find(All.Value[last], sheet, room - opening.Seconds)!;
-            opening = Done(first, Find(All.Value[first], sheet, room - main.Seconds))!;
-            main = Done(last, main)!;
-            return new Line(call, found.Urgency, $"{opening.Text} {main.Text}", [.. opening.Facts.Union(main.Facts)], opening.Seconds + main.Seconds) { When = [.. opening.When, .. main.When] };
-        }
-        return Done(last, main)! with { Call = call, Urgency = found.Urgency, IsCut = opening is not null };
-    }
-
-    /// <summary>The next time it is the turn of other words.</summary>
-    private Line? Done(string call, Line? line)
-    {
-        if (line is not null) _said[call] = _said.GetValueOrDefault(call) + 1;
-        return line;
-    }
-
-    private Line? Find(Call found, FactSheet sheet, float room)
-    {
         var check = new SentenceCheck(language, sheet);
         foreach (var part in found.Cases)
         {
             if (!part.Conditions.All(condition => Holds(condition, sheet))) continue;
             var wordings = part.Wordings.Where(IsMine).ToList();
-            var turn = _said.GetValueOrDefault(found.Name);
-            Line? shortest = null;
+            var turn = _said.GetValueOrDefault(call);
             for (var i = 0; i < wordings.Count; i++)
             {
                 var wording = wordings[(turn + i) % wordings.Count];
                 if (Finish(wording.Long, false) is { } full && full.Seconds <= room) return full;
-                if (Finish(wording.Short, true) is not { } brief) continue;
-                // Where its short form is too long as well, another one may fit.
-                if (brief.Seconds <= room || room <= 0) return brief;
-                if (!(brief.Seconds >= shortest?.Seconds)) shortest = brief;
+                if (Finish(wording.Short, true) is { } brief) return brief;
             }
-            if (shortest is not null) return shortest;
 
-            Line? Finish(string text, bool brief) => check.Say(Agree(text, sheet), brief) is var (words, facts) ? new Line(found.Name, found.Urgency, words, facts, time.Seconds(words)) { When = part.Conditions } : null;
+            Line? Finish(string text, bool brief)
+            {
+                if (check.Say(Agree(text, sheet), brief) is not var (words, facts)) return null;
+                _said[call] = turn + 1;
+                return new Line(call, found.Urgency, words, facts, time.Seconds(words)) { When = part.Conditions };
+            }
         }
         return null;
     }
@@ -151,13 +124,12 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
             var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (line[0] == '[')
             {
-                call = new Call(words[0][1..^1], int.Parse(words[1]), [], []);
+                call = new Call(words[0][1..^1], int.Parse(words[1]), []);
                 calls.Add(call.Name, call);
                 if (words.Length > 2) call.Cases.Add(new Case(words[2..], []));
             }
             else if (line[0] == '?') call!.Cases.Add(new Case(words[1..], []));
             else if (line[0] == '=') call!.Cases.AddRange(calls[words[1]].Cases);
-            else if (line[0] == '+') call!.Parts.AddRange(words[1..]);
             else
             {
                 if (call!.Cases.Count == 0) call.Cases.Add(new Case([], []));

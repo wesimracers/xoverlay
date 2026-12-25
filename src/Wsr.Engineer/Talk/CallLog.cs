@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -58,10 +57,6 @@ public sealed class Remark
     /// <summary>It was cut off once and is said again in its short form, or its reason is gone: when it is cut off now, that was it.</summary>
     internal bool Again { get; set; }
     internal Forecast? Forecast { get; init; }
-    /// <summary>Seconds on the clock of the race: until then nobody looks for shorter words again.</summary>
-    internal double NotShorterBefore { get; set; }
-    /// <summary>Lap fraction where he begins to brake: it is said shortly before he is there, and is over by then. NaN = anywhere.</summary>
-    internal float Before { get; init; } = float.NaN;
 }
 
 /// <summary>How often the forecasts of one call were right.</summary>
@@ -94,16 +89,6 @@ public sealed class CallLog
 
     /// <summary>Of this session, oldest first. On the race thread.</summary>
     public IReadOnlyList<Remark> All => _all;
-
-    /// <summary>What the switch "Debug" keeps.</summary>
-    public DebugBook Book { get; set; } = DebugBook.None;
-
-    /// <summary>It was not said, or not to its end: into the debug book. What was said is written there by the one who says it.</summary>
-    internal void Keep(Remark remark, double now)
-    {
-        if (Book.IsOn && remark.Fate is Fate.HeldBack or Fate.CutOff)
-            Book.Say(remark.Fate == Fate.HeldBack ? "HELD BACK" : "CUT OFF", remark.Text.Length > 0 ? remark.Text : "(it never came to a sentence)", $"{remark.Why}, after {now - remark.Clock:0} s; {remark.Call}");
-    }
 
     internal void Begin(RaceState race)
     {
@@ -177,7 +162,6 @@ public sealed class CallLog
             _open.RemoveAt(i);
             if (verdict is not { } known) continue;
             (remark.Right, remark.Off, remark.Miss) = (known.Right, known.Off, known.Miss);
-            if (Book.IsOn && remark.Fate == Fate.Said) Book.Say(known.Right ? "CAME TRUE" : "WAS WRONG", remark.Text, $"{(known.Off.Length > 0 ? $"{known.Off}, " : "")}said on lap {remark.Lap}; {remark.Call}");
             Count(remark.Call, known.Right);
         }
         if (_changed) Store(race);
