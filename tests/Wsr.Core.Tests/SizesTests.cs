@@ -75,6 +75,34 @@ public sealed class SizesTests : WithFolder
         Assert.Equal((99, 95, 73), (relative.PercentOf(Specs[0]), now.Overlays["standings"].PercentOf(Specs[1]), now.Overlays["fuel"].PercentOf(Specs[2])));
     }
 
+    /// <summary>
+    /// The numbers are what the version before drew with these settings on a screen like his. Its columns were wider, with an empty place at the right. He has lined his overlays up edge to edge, so each one
+    /// keeps its box, and its columns share the room.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.IRacing, "", 326, 366, 264, 314, 256)]
+    [InlineData(Sim.LeMansUltimate, "", 274, 400, 307, 314, 256)]
+    [InlineData(Sim.IRacing, "name best average gap level condition", 566, 562, 314, 314, 344)]
+    [InlineData(Sim.LeMansUltimate, "name best average gap level condition", 514, 596, 357, 314, 344)]
+    public void A_table_from_an_earlier_version_keeps_its_box_to_the_pixel(Sim game, string columns, int relative, int standings, int fuel, int info, int weather)
+    {
+        var more = string.Join(", ", columns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(id => $$"""{ "id": "{{id}}" }"""));
+        string[] tables = ["relative", "standings", "fuel", "info", "weather"];
+        System.IO.File.WriteAllText(File, $$"""{ "format": 1, "look": { "textSize": 0.8 }, "overlays": { {{string.Join(", ", tables.Select(id => $$$""""{{{id}}}": { "on": true, "columns": [ {{{more}}} ], "textSize": 1.25 }"""))}} } }""");
+        var settings = new SettingsStore(_folder).Current;
+        var context = SampleRace.Make(DemoScript.Busy with { Sim = game, Player = 45 });
+        Assert.Equal([relative, standings, fuel, info, weather], tables.Select(id => WidthOf(id, settings.Overlays[id])));
+        // From here on it is his own size: twice as large is twice as wide.
+        var twice = new Sizing(Take("info").Overlay, context, settings.Overlays["info"], Look, CockpitStage.Fonts, 14.11f).Drawn(2);
+        Assert.InRange(WidthOf("info", twice), (2 * info) - 8, (2 * info) + 8);
+
+        int WidthOf(string id, OverlaySettings one)
+        {
+            var overlay = Take(id).Overlay;
+            return overlay.Measure(context, new OverlayStyle(overlay.Spec, one, Look, context.Race.Info, CockpitStage.Fonts, 14.11f)).Width;
+        }
+    }
+
     /// <summary>He goes back, or another Windows user of the same folder has not updated yet.</summary>
     [Fact]
     public void An_earlier_version_that_reads_the_file_afterwards_shows_the_same_and_nothing_grows_with_every_start()

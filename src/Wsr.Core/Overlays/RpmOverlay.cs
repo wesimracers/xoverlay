@@ -23,7 +23,7 @@ public sealed class RpmOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (420, 12),
+        FreeSize = (420, 12), Least = (0.5f, 0.7f),
     };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => style.Size;

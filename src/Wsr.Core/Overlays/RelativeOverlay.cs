@@ -15,8 +15,8 @@ public sealed class RelativeOverlay : Overlay
             CarColumns.Position, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating, CarColumns.Gained, CarColumns.Best, CarColumns.Average, CarColumns.Last,
             CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop, CarColumns.Energy with { OnByDefault = false },
             new("report", "RPT", "Report a row that looks wrong", 2.6f, OnByDefault: false, Align: TextAlign.Center, Audience: Audience.DriverOnly),
-            new("gap", "GAP", "Gap in the race including laps", 5.4f, OnByDefault: false),
-            new("interval", "INT", "Seconds on the road", 5.6f),
+            new("gap", "GAP", "Gap in the race including laps", 5.4f, OnByDefault: false) { Before = 5.2f },
+            new("interval", "INT", "Seconds on the road", 5.6f) { Before = 6.6f },
         ],
         Options =
         [
