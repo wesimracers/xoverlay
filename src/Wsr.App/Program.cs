@@ -44,9 +44,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        Shell32.OleInitialize(0);
+        // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
+        if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
         var result = args switch
         {
+            [EarsHelper.Command] => EarsHelper.Run(),
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
