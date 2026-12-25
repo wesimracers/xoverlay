@@ -84,6 +84,15 @@ public sealed class UpdatePageTests
     }
 
     [Fact]
+    public void Nobody_says_that_all_is_well_before_somebody_has_looked()
+    {
+        Assert.True(Open().Stage.Shows("All is well"));
+        var (stage, _) = Open(desk => desk.CheckUp = null);
+        Assert.True(stage.Shows("are looked at while you do not drive.") && !stage.Shows("All is well"), stage.Read());
+        Assert.True(stage.Open("Home").Shows("Ready when you are"));
+    }
+
+    [Fact]
     public void The_report_can_only_be_copied_where_it_can_be_read()
     {
         var (stage, desk) = Open(desk => desk.Report = "wesimracers 1.3.4, installed\nWindows 10.0.26100");
