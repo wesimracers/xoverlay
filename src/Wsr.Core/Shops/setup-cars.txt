@@ -2,7 +2,7 @@
 # "old" = a newer one has taken its place: words that fit both mean the newer one, unless the driver has setups of the old one.
 acuraarx06gtp | Acura ARX-06 GTP | arx06
 acuransxevo22gt3 | Acura NSX GT3 EVO 22 | nsxe22
-amvalkyriegtp | Aston Martin Valkyrie LMH | gtp
+amvalkyriegtp | Aston Martin Valkyrie AMR-LMH | gtp
 amvantageevogt3 | Aston Martin Vantage GT3 EVO | amr
 amvantagegt4 | Aston Martin Vantage GT4 | amr
 astonmartin dbr9 | Aston Martin DBR9 GT1 | old
@@ -12,7 +12,7 @@ audir8lmsevo2gt3 | Audi R8 LMS EVO II GT3
 audir18 | Audi R18 | old
 audirs3lms | Audi RS3 LMS TCR | old
 audirs3lmsgen2 | Audi RS3 LMS Gen2 TCR
-bmwlmdh | BMW M Hybrid V8 | gtp lmdh hybrid
+bmwlmdh | BMW M Hybrid V8 (Evo) | gtp lmdh hybrid
 bmwm2csr | BMW M2 CS Racing (F87) - 2020
 bmwm2g87 | BMW M2 Racing (G87)
 bmwm4evogt4 | BMW M4 G82 GT4 Evo | m4gt4
@@ -163,6 +163,7 @@ stockcars2 camry2015 | NASCAR Xfinity Toyota Camry - 2015 | old
 stockcars2 chevy | ARCA Menards Chevrolet Impala | old
 stockcars2 chevy cot | NASCAR Nationwide Chevrolet Impala - 2012 | old
 stockcars2 chevy gen4cup | Gen 4 Cup
+stockcars2 chevy national | Gen 4 Grand National
 stockcars2 mustang2019 | NASCAR O'Reilly Ford Mustang
 stockcars2 nwcamaro2014 | NASCAR Xfinity Chevrolet Camaro - 2014 | old
 stockcars2 nwford2013 | NASCAR Xfinity Ford Mustang - 2016 | old
