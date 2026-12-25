@@ -70,7 +70,11 @@ public abstract class Speaker
     private protected abstract string Number(long value, Form form);
 
     /// <summary>Digits after the comma: "seven one" or "setenta e um".</summary>
-    private protected abstract string Fraction(string digits);
+    private protected virtual string Fraction(string digits)
+    {
+        var rest = digits.TrimStart('0');
+        return string.Concat(Enumerable.Repeat(Zero + " ", digits.Length - rest.Length)) + Number(long.Parse(rest));
+    }
 
     public abstract string Gear(int gear);
     /// <summary>"Car sixty-three".</summary>

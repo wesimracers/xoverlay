@@ -11,7 +11,7 @@ public sealed class LapsTests
     /// <summary>Many laps and stops in little time.</summary>
     private static readonly DemoScript Short = new()
     {
-        Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+        Track = SmallTracks.SmallPark(2200),
         Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Formation = 10, RaceSeconds = 330, FuelAtStart = 0.18f, Player = 1, Seed = 31,
     };
 

@@ -511,7 +511,7 @@ public sealed class ResourcesFuelTests
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(new DemoScript
         {
-            Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+            Track = SmallTracks.SmallPark(2200),
             Field = [(DemoScript.Gtp, 2)], Formation = 10, RaceSeconds = 500, FuelAtStart = 0.25f, Player = 1, Seed = 31,
         });
         var (worst, checks, stops) = (0f, 0, 0);
@@ -539,7 +539,7 @@ public sealed class ResourcesFuelTests
         var race = new RaceState(NoKnowledge.Instance);
         var simulator = new RaceSimulator(new DemoScript
         {
-            Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+            Track = SmallTracks.SmallPark(2200),
             Field = [(DemoScript.Gtp, 4)], Formation = 10, RaceSeconds = 900, FuelAtStart = 0.5f, Player = me, Seed = seed,
         });
         var claims = new List<(float Used, float Level, float ToAdd)>();

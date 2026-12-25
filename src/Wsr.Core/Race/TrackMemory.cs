@@ -19,5 +19,4 @@ internal sealed record TrackPaceDocument(float[] Seconds, byte[] Work) : Knowled
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
 [JsonSerializable(typeof(TrackDocument))]
 [JsonSerializable(typeof(TrackPaceDocument))]
-[JsonSerializable(typeof(CornerNamesDocument))]
 internal sealed partial class TrackJson : JsonSerializerContext;

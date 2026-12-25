@@ -157,11 +157,19 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't listen yet. Choose a service in the settings.
-pt-BR any  Ainda não consigo ouvir. Escolhe um serviço nas configurações.
-pt-PT any  Ainda não consigo ouvir. Escolhe um serviço nas definições.
-es-ES any  Aún no puedo escucharte. Elige un servicio en los ajustes.
-es-419 any  Aún no puedo escucharte. Elige un servicio en la configuración.
+en    any  I can't hear you yet. The page Engineer in the settings shows what to do.
+pt-BR any  Ainda não consigo te ouvir. A página do engenheiro nas configurações mostra o que fazer.
+pt-PT any  Ainda não te consigo ouvir. A página do engenheiro nas definições mostra o que fazer.
+es-ES any  Aún no puedo oírte. La página del ingeniero en los ajustes te dice qué hacer.
+es-419 any  Aún no puedo escucharte. La página del ingeniero en la configuración te dice qué hacer.
+
+# The recogniser on this PC has fallen over. It starts again by itself.
+[radio.ears-lost] 1
+en    any  I lost you there. Ask me again in a moment.
+pt-BR any  Perdi o que você disse. Me pergunta de novo daqui a pouco.
+pt-PT any  Perdi o que disseste. Pergunta-me outra vez daqui a pouco.
+es-ES any  He perdido lo que has dicho. Pregúntame otra vez en un momento.
+es-419 any  Perdí lo que dijiste. Pregúntame otra vez en un momento.
 
 # ---- What the driver asked to be told
 
@@ -275,36 +283,6 @@ en    any  There's nothing I should stop.
 pt-BR any  Não tem nenhum aviso ligado.
 pt-PT any  Não há nenhum aviso ligado.
 es    any  No hay ningún aviso activo.
-
-# ---- He has given a corner a name of his own. A number is one where the circuit has none.
-[corner.named] 1
-? word.said corner.turn
-en    any  Copy. {corner.turn} is {word.said} now.
-pt-BR any  Copiado. A {corner.turn} agora é {word.said}.
-pt-PT any  Entendido. A {corner.turn} agora é {word.said}.
-es    any  Recibido. La {corner.turn} ahora es {word.said}.
-? word.said
-en    any  Copy. That corner is {word.said} now.
-pt-BR any  Copiado. Essa curva agora é {word.said}.
-pt-PT any  Entendido. Essa curva agora é {word.said}.
-es    any  Recibido. Esa curva ahora es {word.said}.
-? corner.turn
-en    any  Copy. That's {corner.turn}.
-pt-BR any  Copiado. É a {corner.turn}.
-pt-PT any  Entendido. É a {corner.turn}.
-es    any  Recibido. Es la {corner.turn}.
-
-[corner.which] 1
-? corner.known=no
-en    any  I don't know this track yet. Tell me again after a few laps.
-pt-BR any  Ainda não conheço essa pista. Me fala de novo depois de algumas voltas.
-pt-PT any  Ainda não conheço esta pista. Diz-me outra vez depois de algumas voltas.
-es    any  Todavía no conozco esta pista. Dímelo otra vez después de unas vueltas.
-?
-en    any  Which corner? Say it right after that corner, or with its number.
-pt-BR any  Qual curva? Fala logo depois dela, ou com o número.
-pt-PT any  Que curva? Diz logo depois dela, ou com o número.
-es    any  ¿Qué curva? Dilo justo después de ella, o con su número.
 
 # ---- The forecast he has read aloud: what was noted, so that he can say no
 

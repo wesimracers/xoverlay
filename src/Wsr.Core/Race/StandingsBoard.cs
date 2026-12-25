@@ -68,6 +68,8 @@ public sealed class StandingsBoard : RaceModule
     private readonly (float Behind, double At)[] _atLine = new (float, double)[Frame.MaxCars * KeptLaps];
     private RaceInfo? _info;
     private double _next;
+    /// <summary>The game has said who is where.</summary>
+    private bool _gavePlaces;
 
     public StandingsBoard(RaceState race) : base(race) => Reset();
 
@@ -96,7 +98,7 @@ public sealed class StandingsBoard : RaceModule
     public override void Reset()
     {
         _classes.Clear();
-        (Mine, _info, _next) = (null, null, 0);
+        (Mine, _info, _next, _gavePlaces) = (null, null, 0, false);
         for (var car = 0; car < _cars.Length; car++) Forget(car);
     }
 
@@ -110,6 +112,10 @@ public sealed class StandingsBoard : RaceModule
     {
         if (Race.Now < _next) return;
         _next = Race.Now + Every;
+        // Some seconds after the driver has left his car behind the line iRacing has no places any more, while others still drive home. Then the last table is the result.
+        var gives = GivesPlaces();
+        if (_gavePlaces && !gives && Race.Session is { IsRace: true, Phase: >= SessionPhase.Checkered }) return;
+        _gavePlaces |= gives;
         var news = !ReferenceEquals(_info, Info);
         if (news) FindClasses();
         Mine = Info.Driver(Race.Me) is { } me ? TableOf(me.ClassId) : null;
@@ -127,6 +133,13 @@ public sealed class StandingsBoard : RaceModule
             Fill(table);
             if (news || table.Rated != table.Count) (table.StrengthOfField, table.Rated) = (StrengthOf(table), table.Count);
         }
+    }
+
+    private bool GivesPlaces()
+    {
+        foreach (ref readonly var car in Frame.Cars.AsSpan())
+            if (car.ClassPosition > 0 || car.Position > 0) return true;
+        return false;
     }
 
     // ---- classes ----

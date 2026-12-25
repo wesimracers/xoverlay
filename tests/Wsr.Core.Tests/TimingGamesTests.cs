@@ -19,7 +19,7 @@ public sealed class TimingGamesTests
         public Evening(Sim sim, int player)
         {
             _game = new FakeGame(sim);
-            var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+            var track = SmallTracks.SmallPark(2600);
             Simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 3)], Sim = sim, RaceSeconds = 200, Player = player });
         }
 
@@ -115,8 +115,7 @@ public sealed class TimingGamesTests
     [InlineData(Sim.LeMansUltimate)]
     public void The_boards_leave_no_garbage_while_the_cars_go_round(Sim sim)
     {
-        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
-        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 7)], Sim = sim, Player = 6, Formation = 10 });
+        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 7)], Sim = sim, Player = 6, Formation = 10 });
         var (race, frame) = (new RaceState(NoKnowledge.Instance), new Frame());
         RaceModule[] boards = [new PaceBook(race), new RaceFinish(race), new StandingsBoard(race), new SectorBoard(race), new DeltaBoard(race)];
         Drive(150, 0.25);

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Wsr.App.Host;
 using Wsr.App.Native;
+using Wsr.App.Sound;
 using Wsr.App.Tools;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Settings;
@@ -44,9 +45,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        Shell32.OleInitialize(0);
+        // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
+        if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
         var result = args switch
         {
+            [EarsHelper.Command] => EarsHelper.Run(),
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
@@ -54,17 +57,10 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
-            _ => Leave(Start(args)),
+            _ => Start(args),
         };
-        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and after
-        // an update or a restart the next copy waits for this one.
-        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), (uint)result);
-        return result;
-    }
-
-    /// <summary>All is saved. At an ordinary end Windows' voices would wait five seconds for a thread of theirs that is gone already, and so long would Windows wait that shuts down, or the new version after an update.</summary>
-    private static int Leave(int result)
-    {
+        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and so long
+        // would Windows wait that shuts down, or the next copy after an update or a restart.
         Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), result);
         return result;
     }
@@ -94,7 +90,8 @@ internal static class Program
         Crash.Begin();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         int result;
-        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
+            sound: args.Contains("--no-sound") ? new NoSound(args.SkipWhile(arg => arg != "--spoken").ElementAtOrDefault(1)) : new CoreAudio()))
         {
             result = app.Run(openWindow: app.FirstStart || !args.Contains(Background));
             Crash.End();

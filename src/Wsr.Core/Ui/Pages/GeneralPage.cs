@@ -51,6 +51,7 @@ public sealed class GeneralPage : Page
 
     public override string Title => "General";
     public override int Icon => Shapes.Gear;
+    public override bool StartsGroup => true;
     public override double RefreshEvery => 1;
 
     public override void Draw(Ui ui, IAppModel app)

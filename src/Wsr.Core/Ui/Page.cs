@@ -68,6 +68,8 @@ public sealed record AppStatus
     public bool Hidden { get; init; }
     public float CpuPercent { get; init; }
     public float MemoryMb { get; init; }
+    /// <summary>The part of the memory that the free ears have, 0 while they sleep.</summary>
+    public float EarsMb { get; init; }
     public IReadOnlyList<PartStatus> Parts { get; init; } = [];
 }
 
@@ -77,6 +79,9 @@ public abstract class Page
     public abstract string Title { get; }
     /// <summary>Picture in the menu, -1 = not in the menu.</summary>
     public abstract int Icon { get; }
+
+    /// <summary>A little room above it in the menu: something else begins here.</summary>
+    public virtual bool StartsGroup => false;
 
     public abstract void Draw(Ui ui, IAppModel app);
 

@@ -58,17 +58,17 @@ public sealed class GarageRaceTests : WithFolder
         _director.Watch(_race);
     });
 
-    /// <summary>To the flag, and out of the car.</summary>
+    /// <summary>To the flag, and out of the car, as quickly as in the recorded races.</summary>
     private void Race()
     {
-        for (var i = 0; i < 400 && !(_race.Me >= 0 && _race.Laps[_race.Me].Finished); i++) Run(10);
+        for (var i = 0; i < 4000 && !(_race.Me >= 0 && _race.Laps[_race.Me].Finished); i++) Run(1);
         Assert.True(_race.Laps[_race.Me].Finished);
-        Run(20);
+        Run(8);
         _isOut = true;
         _line.Heard.Clear();
     }
 
-    private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English, []), _race);
+    private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English) with { Car = GarageWords.Read(words, Language.English) }, _race);
 
     private string Heard => string.Join('\n', _line.Heard.Select(heard => heard.Text));
     private IEnumerable<string> Calls => _line.Heard.Select(heard => heard.Call.Name);
@@ -97,34 +97,6 @@ public sealed class GarageRaceTests : WithFolder
         Run(60);
         Assert.Equal(["debrief.ask", "feel.noted", "debrief.result", "race.bill", "debrief.next"], Calls);
         Assert.Equal("Noted. Oversteer on the way in.", _line.Heard[1].Text);
-    }
-
-    /// <summary>He has answered, so he hears the numbers first. The question comes last, or he forgets it over them.</summary>
-    [Fact]
-    public void A_word_that_nobody_knows_is_asked_about_behind_the_numbers()
-    {
-        Race();
-        Run(40);
-        Assert.True(Tell("The car was sleepy all race."));
-        Run(60);
-        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next", "word.ask"], Calls);
-        Assert.True(Tell("No grip at all, front and rear."));
-        Run(20);
-        Assert.Equal("Got it. Sleepy means no grip, front and rear.", _line.Heard[^1].Text);
-    }
-
-    /// <summary>He was asked how the race was, and not how the car is.</summary>
-    [Theory]
-    [InlineData("Brutal.")]
-    [InlineData("It was gruesome.")]
-    [InlineData("It was a slugfest.")]
-    public void What_the_race_was_like_is_no_word_for_the_car(string said)
-    {
-        Race();
-        Run(40);
-        Assert.True(Tell(said));
-        Run(60);
-        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next"], Calls);
     }
 
     [Theory]

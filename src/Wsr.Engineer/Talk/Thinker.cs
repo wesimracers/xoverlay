@@ -2,7 +2,6 @@ using System.Text;
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -205,13 +204,12 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 inquiry.Forecast(race, before);
                 return "";
             case Forms.SetupName:
-                var heard = GarageWords.Read(inquiry.Question, _language, setup.Knows.Words());
-                if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, heard, GarageWords.StrangeIn(inquiry.Question, _language), out why) is not { } words) return why;
+                if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, out why) is not { } words) return why;
                 return direct(new Heard(HeardKind.Unsure) { Car = words }, race) ? "" : "The app cannot do anything with that now. Answer him yourself, with get_setup.";
             // A lap that this brain may not see: he hears it from the app itself, in the voice of Windows.
             case Lookups.CompareTarget:
-                var corner = Lookups.CornerIn(call, race);
-                return direct(new Heard(HeardKind.Question, corner.Kind != PlaceKind.Unknown ? "target-corner" : "losing-time") { Corner = corner.Turn, At = corner.Fraction, IsLast = true }, race) ? "" : "This cannot be compared now.";
+                var corner = Lookups.CornerIn(call);
+                return direct(new Heard(HeardKind.Question, corner > 0 ? "target-corner" : "losing-time") { Corner = corner, IsLast = true }, race) ? "" : "This cannot be compared now.";
             default: return "Nobody else is there. Answer with what the data shows.";
         }
     }

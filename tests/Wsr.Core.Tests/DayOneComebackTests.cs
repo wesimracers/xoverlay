@@ -32,23 +32,6 @@ public sealed class DayOneComebackTests : ComesBack
         Directory.Delete(_folder + "-whole", recursive: true);
     }
 
-    /// <summary>The recording begins with what was known then. What he has called a corner since has to be there all the same.</summary>
-    [Fact]
-    public void A_corner_that_he_has_named_in_this_session_keeps_its_name()
-    {
-        var game = Game(Sim.IRacing);
-        var first = Start(game);
-        game.Run(900, 0.25, first);
-        var place = first.Race.Track.Corners[2].Apex;
-        first.Race.Track.Call(place, "Karussell");
-        game.Run(1000, 0.25, first);
-        first.Crash();
-        using var second = Start(game);
-        game.Run(1100, 0.25, second);
-        Assert.StartsWith("This session goes on: ", second.Comeback!.Note, StringComparison.Ordinal);
-        Assert.Equal("Karussell", second.Race.Track.PlaceAt(place).Name);
-    }
-
     /// <summary>The PC was off for a while. Every lap and stop that was seen is there, what happened meanwhile is unknown, and nothing is made up.</summary>
     [Theory]
     [InlineData(Sim.IRacing, 400, 60)]

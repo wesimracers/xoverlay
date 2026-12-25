@@ -27,6 +27,7 @@ public sealed class BeforeRacePage : Page
 
     public override string Title => "Before the race";
     public override int Icon => Shapes.Check;
+    public override bool StartsGroup => true;
     public override double RefreshEvery => _waiting ? 0.05 : 1;
 
     public override void Draw(Ui ui, IAppModel app)
@@ -210,7 +211,6 @@ public sealed class BeforeRacePage : Page
             ui.List.Text(new Box(row.Right - right, text.Y, right, text.Height), times, ui.Body, UiTheme.Text, TextAlign.Right);
             ui.Describe(ui.Id($"trouble {where}"), UiRole.Text, $"{title}: {times}. {together}", row, focusable: false);
         }
-        TargetPage.DrawWayToName(ui, app, now.Track, now.Trouble[0].Spot.Fraction);
     }
 
     /// <summary>What these moments have in common.</summary>

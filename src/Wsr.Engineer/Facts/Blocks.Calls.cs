@@ -91,7 +91,8 @@ internal sealed partial class Blocks
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
         // "He is in the pits" holds for the whole visit.
-        if (call == "rival.pits" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box")) Sheet.Drop(block + ".pits").Word("pits", "lane");
+        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
+            Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
     private void PenaltyFor(string call, in CallSubject subject)
@@ -299,6 +300,7 @@ internal sealed partial class Blocks
         Sheet.Block("fight");
         if (!IsOn || _order.PlaceOf(subject.Car) is not (> 0 and var his) || _order.PlaceOf(race.Me) is not (> 0 and var mine)) return;
         Yes("he_stops", race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[subject.Car].Complete && race.Strategy.PlanOf(subject.Car).MustStopIn >= 0);
+        Sheet.Word("he_is", Frame.Cars[subject.Car].RaceDistance < Mine.RaceDistance ? "behind" : "ahead");
         if (call == "race.yours")
         {
             Sheet.Add("place", Math.Min(his, mine), FactKind.Place);
@@ -397,7 +399,7 @@ internal sealed partial class Blocks
         {
             case OwnRuleKind.CalmUntilLap: Sheet.Word("kind", "calm").Add("until_lap", rule.Value, FactKind.LapNumber); break;
             case OwnRuleKind.CarefulFromPoints: Sheet.Word("kind", "careful").Add("from_points", rule.Value, FactKind.Points); break;
-            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", race.Track.PlaceOf(rule.Value)); break;
+            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", new Place(PlaceKind.Turn, rule.Value, "", float.NaN)); break;
             case OwnRuleKind.StopNoLaterThanLap: Sheet.Word("kind", "stop").Add("until_lap", rule.Value, FactKind.LapNumber); break;
         }
     }
@@ -419,7 +421,7 @@ internal sealed partial class Blocks
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }
