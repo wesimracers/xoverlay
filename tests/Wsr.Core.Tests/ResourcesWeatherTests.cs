@@ -13,7 +13,7 @@ public sealed class ResourcesWeatherTests
     /// <summary>Laps of about 35 seconds. Wet at first; dry tyres are faster from 420 s on, the rest of the field only comes in at 900 s.</summary>
     private static readonly DemoScript Drying = new()
     {
-        Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
+        Track = SmallTracks.SmallPark(2200),
         Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 5)], Formation = 10, RaceSeconds = 1000, Player = Me, Seed = 31,
         Weather = [new(0, 5, 0.3f), new(200, 4, 0.1f), new(420, 3, 0), new(900, 2, 0)],
     };
