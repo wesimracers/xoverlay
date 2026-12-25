@@ -29,7 +29,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Processor | about 0.1 to 0.5 % of the whole PC |
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
-| Program | one file, 18 MB |
+| Program | one file, 28 MB |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 cars. *Home* shows what it costs on yours.
 
