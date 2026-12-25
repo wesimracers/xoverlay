@@ -1,15 +1,9 @@
 using System.Text.Json;
-using Wsr.Core.Settings;
 
 namespace Wsr.Engineer.Ai;
 
-/// <summary>How a model is asked to work. What it does not know is left out, see <see cref="ModelTraits.Fitting"/>.</summary>
-/// <param name="Still">Without thinking first.</param>
-/// <param name="Fast">On faster machines, for more money.</param>
-public readonly record struct Manner(Effort Effort, bool Still = false, bool Fast = false)
-{
-    public static readonly Manner Usual = new(Effort.Medium);
-}
+/// <summary>How long a model may think before it answers. Off or Low while driving.</summary>
+public enum ThinkDepth : byte { Off, Low, Medium, High }
 
 public enum AiErrorKind : byte
 {
@@ -34,11 +28,7 @@ public sealed record ToolCall(string Id, string Name, string ArgumentsJson);
 /// <param name="Provider">As in the settings: "openai" costs money per token, "openai-plan" does not.</param>
 /// <param name="Guessed">Not counted by the service, for example because the answer was cut off: the cost is then an estimate too.</param>
 public sealed record AiUsage(string Provider, string Model, long FreshTokens = 0, long CachedTokens = 0, long CacheWriteTokens = 0, long OutputTokens = 0,
-    long AudioInTokens = 0, long CachedAudioTokens = 0, long AudioOutTokens = 0, double Seconds = 0, long Characters = 0, decimal? CostUsd = null, bool Guessed = false)
-{
-    /// <summary>It ran on the faster machines.</summary>
-    public bool Fast { get; init; }
-}
+    long AudioInTokens = 0, long CachedAudioTokens = 0, long AudioOutTokens = 0, double Seconds = 0, long Characters = 0, decimal? CostUsd = null, bool Guessed = false);
 
 /// <summary>
 /// Every service reports here what it used: answers, warm-ups, hearing, speaking, and also what was cut off half-way

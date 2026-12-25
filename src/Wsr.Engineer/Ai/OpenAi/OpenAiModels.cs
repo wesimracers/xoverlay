@@ -11,7 +11,10 @@ internal static class OpenAiModels
 
     /// <summary>1.2 first. 1.1 stays: 1.2 sometimes talks on for ten seconds when it is interrupted.</summary>
     public static readonly string[] Live = ["gpt-live-1.2", "gpt-live-1.1"];
-    public static readonly string[] Quick = ["gpt-6-luna", "gpt-6.2-sol"], Deep = ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra", "gpt-6-luna"];
+    public static readonly string[] Quick = ["gpt-6-luna", "gpt-6.2-sol"], Deep = ["gpt-6.2-sol", "gpt-6.3-astra", "gpt-6.1-terra"];
+
+    /// <summary>Their thinking cannot be switched off.</summary>
+    public static readonly string[] Thinkers = ["gpt-6.2-sol", "gpt-6.3-astra"];
 
     public static readonly VoiceInfo[] Voices =
     [

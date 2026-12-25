@@ -59,7 +59,7 @@ public sealed class LookPage : Page
         foreach (var id in (ReadOnlySpan<string>)["relative", "fuel", "weather", "delta", "info", "sectors", "tyres", "rpm"])
         {
             if (app.Overlays.FirstOrDefault(known => known.Spec.Id == id) is not { } overlay) continue;
-            var picture = Preview.Compose(ui, race, overlay, new OverlaySettings { Columns = id == "relative" ? Colourful : [], TextSize = app.Settings.Overlay(overlay.Spec).TextSize }, look, pixels);
+            var picture = Preview.Compose(ui, race, overlay, id == "relative" ? Colourful : new OverlaySettings(), look, pixels);
             if (picture.Empty) continue;
             var (width, height) = (picture.List.Width, picture.List.Height);
             if (y > stage.Y + gap && y + height > stage.Bottom - gap) (x, y, widest) = (x + widest + gap, stage.Y + gap, 0);
@@ -74,7 +74,10 @@ public sealed class LookPage : Page
     }
 
     /// <summary>The Relative with the columns that show gains, losses and class plates.</summary>
-    private static readonly List<ColumnSettings> Colourful = [new() { Id = "pos" }, new() { Id = "number" }, new() { Id = "gained" }, new() { Id = "average" }, new() { Id = "last" }, new() { Id = "car", On = false }, new() { Id = "rating", On = false }];
+    private static readonly OverlaySettings Colourful = new()
+    {
+        Columns = [new() { Id = "pos" }, new() { Id = "number" }, new() { Id = "gained" }, new() { Id = "average" }, new() { Id = "last" }, new() { Id = "car", On = false }, new() { Id = "rating", On = false }],
+    };
 
     private void DrawSettings(Ui ui, IAppModel app, LookSettings look)
     {
@@ -82,7 +85,12 @@ public sealed class LookPage : Page
         using (ui.Card("Size"))
         {
             changed |= ui.Slider("Distance to the screen", ref look.EyeDistance, 40, 250, "cm", DistanceHelp);
-            changed |= DrawSizeOfAll(ui, app);
+            var percent = (int)MathF.Round(look.TextSize * 100);
+            if (ui.Slider("Text size", ref percent, 70, 200, "%", SizeInWords(app, look)))
+            {
+                look.TextSize = percent / 100f;
+                changed = true;
+            }
             changed |= ui.Choice("Font", ref look.Font, _fonts ??= FontNames(app));
         }
         using (ui.Card("Colours"))
@@ -98,7 +106,7 @@ public sealed class LookPage : Page
         }
         using (ui.Card("Calm"))
         {
-            changed |= ui.Toggle("Keep still while I am busy", ref look.CalmWhenBusy, "Tables wait with new numbers while you brake or turn hard. Alerts, flags, RPM and the map never wait.");
+            changed |= ui.Toggle("Keep still while I am busy", ref look.CalmWhenBusy, "Tables wait with new numbers while you brake or turn hard. Alerts, flags and RPM never wait.");
             changed |= ui.Toggle("Alerts may blink", ref look.Blinking, "Twice a second, for one second. Otherwise they are steady from the start.");
             changed |= ui.Toggle("Hide everything in the pit box", ref look.HideInPitBox);
         }
@@ -130,36 +138,13 @@ public sealed class LookPage : Page
         return changed;
     }
 
-    /// <summary>
-    /// There is no size of all overlays beside that of each one: the number is what those that are on have in the middle, and moving it changes every single one. So it is always true, and nothing is
-    /// hidden behind the 100 % of an overlay.
-    /// </summary>
-    private static bool DrawSizeOfAll(Ui ui, IAppModel app)
-    {
-        var settings = app.Settings;
-        var sizes = app.Overlays.Select(overlay => (overlay.Spec, Now: settings.Overlay(overlay.Spec, null, app.Status.Sim))).ToList();
-        var seen = sizes.Exists(static overlay => overlay.Now.On) ? sizes.FindAll(static overlay => overlay.Now.On) : sizes;
-        if (seen.Count == 0) return false;
-        var middle = MathF.Exp(seen.Average(static overlay => MathF.Log(Math.Clamp(overlay.Now.TextSize, 0.05f, 50) / overlay.Spec.HundredPercent)));
-        var percent = (int)MathF.Round(middle * 100);
-        if (ui.Slider("Size of all overlays", ref percent, 50, 200, "%", $"Makes every one larger or smaller. Each has its own size on the page Overlays.{SizeInWords(app, settings.Look)}"))
-        {
-            settings.MakeLarger(percent / 100f / middle);
-            return true;
-        }
-        if (sizes.TrueForAll(static overlay => overlay.Now.IsStart(overlay.Spec)) || !ui.Link("Every overlay at 100 %")) return false;
-        settings.StartAgain(app.Overlays.Select(static overlay => overlay.Spec));
-        ui.Toast("Every overlay has its start size", "Undo", app.Undo);
-        return true;
-    }
-
     /// <summary>What the size means on this monitor, in millimetres, so that the driver can check it with a ruler.</summary>
     private static string SizeInWords(IAppModel app, LookSettings look)
     {
         var screen = app.Service<IDesktop>().Screens[0];
+        var pixels = OverlayStyle.SizeOf(screen.ValuePixels(look), look);
         var pitch = look.ScreenInches > 0 || float.IsNaN(screen.Pitch) ? float.NaN : screen.Pitch;
-        var digits = OverlayStyle.SizeOf(screen.ValuePixels(look), OverlaySpec.Ordinary) * 0.7f * pitch;
-        return float.IsNaN(pitch) ? "" : $" With 100 % digits are {digits:F1} mm tall on your {MathF.Sqrt(((float)screen.Area.Width * screen.Area.Width) + ((float)screen.Area.Height * screen.Area.Height)) * pitch / 25.4f:F0} inch monitor.";
+        return float.IsNaN(pitch) ? "" : $"Digits are now {pixels * 0.7f * pitch:F1} mm tall on your {MathF.Sqrt(((float)screen.Area.Width * screen.Area.Width) + ((float)screen.Area.Height * screen.Area.Height)) * pitch / 25.4f:F0} inch monitor.";
     }
 
     private static List<(string, string)> FontNames(IAppModel app)

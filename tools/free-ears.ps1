@@ -27,7 +27,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $App = Resolve-Path $App; $Game = Resolve-Path $Game; $Spoken = Resolve-Path $Spoken; $Out = Resolve-Path $Out
 # The library that reads the files cannot open every name: this one is as bad as they come.
 $data = "$Out/Meus dados $([char]0xE9)$([char]0x4E2D)$([char]0x0416)"
-$ears = "$data/better-ears"
+$ears = "$data/ears"
 $failed = @()
 $its = [Windows.Automation.AutomationElement]
 
@@ -55,8 +55,7 @@ trap { End-App; Get-Process iRacingSim64DX11 -ErrorAction SilentlyContinue | Sto
 function End-App { if ($script:running -and -not $script:running.HasExited) { Stop-Process $script:running -Force; $script:running.WaitForExit() } }
 function Window { $its::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition($its::ClassNameProperty, 'wesimracers.window'))) }
 function Things { @((Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) }
-# A button is named like its text, and a heading above it may contain the same words.
-function Find($name) { Things | Where-Object { $_.Current.Name -like "*$name*" -or $_.Current.HelpText -like "*$name*" } | Sort-Object { $_.Current.Name -cne $name } | Select-Object -First 1 }
+function Find($name) { Things | Where-Object { $_.Current.Name -like "*$name*" -or $_.Current.HelpText -like "*$name*" } | Select-Object -First 1 }
 function Wait-For($name, $seconds) {
     for ($end = (Get-Date).AddSeconds($seconds); (Get-Date) -lt $end; Start-Sleep -Milliseconds 250) { if ($found = Find $name) { return $found } }
     Problem "nothing says ""$name"" after $seconds s"
@@ -97,18 +96,18 @@ Shot 'page-new'
 $began = Get-Date
 $shown = @()
 while ((Here) -lt 150MB -and ((Get-Date) - $began).TotalSeconds -lt 300) {
-    try { $shown += [int](Things | Where-Object { $_.Current.Name -eq 'His free ears' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { }
+    try { $shown += [int](Things | Where-Object { $_.Current.Name -eq 'On its way' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { }
 }
 End-App
 $cut = Here
 Say "the page has shown $(($shown | Select-Object -Unique) -join ', ') %"
 Say ('the app was killed after {0:F1} s with {1:F0} MB: {2}' -f ((Get-Date) - $began).TotalSeconds, ($cut / 1MB), ((Get-ChildItem $ears | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ', '))
-if (Test-Path "$ears/encoder-model.int8.onnx") { Problem 'a file that is not finished has its last name' }
+if (Test-Path "$ears/encoder.int8.onnx") { Problem 'a file that is not finished has its last name' }
 Start-App "$Spoken/en"
 $again = $script:running.StartTime
 Open-Page
 Shot 'page-coming'
-Wait-For 'ears are on this PC' 900 | Out-Null
+Wait-For 'They are on this PC' 900 | Out-Null
 Say ('the app was started again, and at the latest {0:F0} s later everything was there' -f ((Get-Date) - $again).TotalSeconds)
 $goesOn = (Log) -match 'goes on after'
 if ($goesOn) { $goesOn | ForEach-Object { Say "    $_" } } else { Problem 'the download has begun again' }
@@ -119,7 +118,7 @@ $file = Get-ChildItem "$Spoken/en" | Sort-Object Name | Select-Object -First 1
 Point (Wait-For 'Hold and speak' 5)
 $pressed = Get-Date
 Hold-Mouse ((Length-Of $file.FullName) + 0.2)
-$heard = Wait-For 'You: "' 90
+$heard = Wait-For 'He has heard' 90
 Say ('the try-out, helper started for it: {0:F1} s from the press to the text, {1:F1} s of them spoken. {2}' -f ((Get-Date) - $pressed).TotalSeconds, (Length-Of $file.FullName), ($heard.Current.Name + ' ' + $heard.Current.HelpText))
 Shot 'page-tried'
 $helper = Helper
@@ -214,13 +213,13 @@ Start-App "$Out/same" -hidden
 while (-not (Helper)) { Start-Sleep -Milliseconds 200 }
 Start-Sleep 12
 (Get-Process -Id (Helper).ProcessId).Modules | Where-Object { $_.ModuleName -match 'onnx|dxgi|dbghelp|version' } | ForEach-Object { Say "  beside foreign files: loaded $($_.FileName -replace '.*ears', '...ears')"; if ($_.FileName -match 'ears.(dxgi|dbghelp)') { Problem 'a foreign library was loaded' } }
-try { [IO.File]::Open("$ears/encoder-model.int8.onnx", 'Open', 'Write', 'ReadWrite').Close(); Problem 'a file in use can be changed' } catch { Say 'a file in use cannot be changed' }
+try { [IO.File]::Open("$ears/encoder.int8.onnx", 'Open', 'Write', 'ReadWrite').Close(); Problem 'a file in use can be changed' } catch { Say 'a file in use cannot be changed' }
 End-App; Start-Sleep 1
-$stream = [IO.File]::Open("$ears/encoder-model.int8.onnx", 'Open', 'ReadWrite'); $stream.Position = 300000000; $byte = $stream.ReadByte(); $stream.Position = 300000000; $stream.WriteByte($byte -bxor 1); $stream.Close()
+$stream = [IO.File]::Open("$ears/encoder.int8.onnx", 'Open', 'ReadWrite'); $stream.Position = 300000000; $byte = $stream.ReadByte(); $stream.Position = 300000000; $stream.WriteByte($byte -bxor 1); $stream.Close()
 Start-App "$Out/same" -hidden
 Start-Sleep 25
 Say "one byte was changed: files left $(@(Get-ChildItem $ears -ErrorAction SilentlyContinue).Count)"
-if ((Test-Path "$ears/encoder-model.int8.onnx") -or -not (Test-Path "$ears/decoder-model.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
-if (-not (Log | Select-Object -Last 12 | Select-String 'encoder-model.int8.onnx is damaged')) { Problem 'the log does not name the changed file' }
+if ((Test-Path "$ears/encoder.int8.onnx") -or -not (Test-Path "$ears/decoder.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
+if (-not (Log | Select-Object -Last 12 | Select-String 'encoder.int8.onnx is damaged')) { Problem 'the log does not name the changed file' }
 End-App; Stop-Process $race
 if ($failed) { $failed | ForEach-Object { Write-Output "PROBLEM $_" }; exit 1 }
