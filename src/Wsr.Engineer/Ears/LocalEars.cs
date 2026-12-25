@@ -50,6 +50,9 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     /// <summary>When somebody has wanted to be heard the last time, a timestamp of the clock.</summary>
     public long Asked => Volatile.Read(ref _asked);
 
+    /// <summary>Why the last start was in vain, one sentence for the driver. Empty = it was not.</summary>
+    public string Fault => _talk?.Fault ?? "";
+
     public (TimeSpan Processor, float Memory) Cost => _talk?.Cost ?? default;
 
     /// <summary>Starts the helper, which takes some seconds. Nobody waits for it here.</summary>
@@ -81,12 +84,12 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     private Task<ISpeechToTextSession> Open(Func<string, string> repair)
     {
         Volatile.Write(ref _asked, clock.GetTimestamp());
-        if (!IsThere) throw Fault("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
-        if (obstacle() is { Length: > 0 } why) throw Fault("ears_off", why);
+        if (!IsThere) throw Error("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
+        if (obstacle() is { Length: > 0 } why) throw Error("ears_off", why);
         return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), repair));
     }
 
-    private static AiException Fault(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
+    private static AiException Error(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
 
     private sealed class AsHeard(LocalEars ears) : ISpeechToText
     {
@@ -127,7 +130,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         private volatile IEarsHelper? _helper;
         private volatile bool _isOver;
         private Task _last;
-        private AiException _why = Fault(Lost, "His ears on this PC have stopped. They start again by themselves.", passes: true);
+        private volatile AiException _why = Error(Lost, "His ears on this PC have stopped. They start again by themselves.", passes: true);
 
         public Talk(Func<IEarsHelper> start, Action spoiled, TimeProvider clock)
         {
@@ -137,6 +140,8 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         /// <summary>Any thread.</summary>
         public bool IsOver => _isOver;
+
+        public string Fault => _isOver && _why.Error is { Retryable: false } error ? error.Message : "";
 
         public (TimeSpan, float) Cost => _helper?.Cost ?? default;
 
@@ -159,19 +164,19 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 {
                     case EarsLine.Ready: return;
                     case EarsLine.Damaged:
-                        _why = Fault("ears_off", "One of the files of his ears was damaged. Please get them again on the page Engineer.");
+                        _why = Error("ears_off", "One of the files of his ears was damaged. Please get them again on the page Engineer.");
                         spoiled();
                         break;
                     case EarsLine.Broken:
                         Log.Warn($"free ears: {Encoding.UTF8.GetString(said.Value.Content)}");
-                        _why = Fault("ears_off", "His free ears do not work on this PC. The log says why.");
+                        _why = Error("ears_off", "His free ears do not work on this PC. The log says why.");
                         break;
                 }
             }
             catch (Win32Exception error)
             {
                 Log.Error("starting the free ears", error);
-                _why = Fault("ears_off", "Windows does not let his free ears start. A virus scanner may be the reason.");
+                _why = Error("ears_off", "Windows does not let his free ears start. A virus scanner may be the reason.");
             }
             catch (Exception error) when (error is TimeoutException or IOException or ObjectDisposedException or InvalidOperationException)
             {

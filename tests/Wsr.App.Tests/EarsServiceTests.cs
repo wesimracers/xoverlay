@@ -30,13 +30,14 @@ public sealed class EarsServiceTests : WithFolder
             }, _clock);
     }
 
-    /// <summary>The app looks once per second.</summary>
+    /// <summary>The app looks once per second. An hour passes in no time here, so a helper that was just started gets as long as it needs.</summary>
     private void Pass(double seconds)
     {
         _service.Apply(_settings.Copy());
         for (var i = 0; i < seconds; i++)
         {
             _service.Check();
+            Assert.True(SpinWait.SpinUntil(() => _clock.Running == 0, 10_000));
             _clock.Advance(1);
         }
     }
@@ -85,15 +86,13 @@ public sealed class EarsServiceTests : WithFolder
     }
 
     [Fact]
-    public void A_helper_that_does_not_come_up_is_not_tried_all_the_time()
+    public void A_helper_that_does_not_come_up_is_tried_less_and_less_and_he_sees_why()
     {
         (_session, _start) = (true, () => throw new Win32Exception(5));
-        for (var i = 0; i < 180; i++)
-        {
-            Pass(1);
-            SpinWait.SpinUntil(() => !_service.Local.IsAwake, 2000);
-        }
-        Assert.InRange(_starts, 3, 4);
+        Pass(1800);
+        // At once, and then after two, four and eight minutes more.
+        Assert.Equal(4, _starts);
+        Assert.Equal((Health.Attention, "Windows does not let his free ears start. A virus scanner may be the reason."), (_service.State.Health, _service.State.Text));
     }
 
     /// <summary>The real program with the real line between both, as far as it goes without 700 MB of files.</summary>

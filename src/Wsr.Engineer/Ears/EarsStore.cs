@@ -176,7 +176,8 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         // Not every server goes on in the middle. Then it begins again.
         var goesOn = answer.Status == 206 && answer.Header("Content-Range").StartsWith($"bytes {from}-", StringComparison.OrdinalIgnoreCase);
         if (!goesOn && answer.Status != 200) throw new WebFault(WebFaultKind.Other, $"The server does not give out the files (answer {answer.Status}). Please try again another day.");
-        if (!goesOn) file.SetLength(0);
+        if (goesOn) Log.Info($"free ears: {download.File.Name} goes on after {from >> 20} MB");
+        else file.SetLength(0);
         file.Seek(0, SeekOrigin.End);
         var (buffer, told) = (new byte[64 << 10], -1L);
         while (file.Length < download.File.Size)

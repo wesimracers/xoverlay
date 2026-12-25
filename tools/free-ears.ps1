@@ -93,19 +93,22 @@ Shot 'page-new'
 (Wait-For 'Get his free ears' 5).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 $began = Get-Date
 $shown = @()
-while ((Here) -lt 150MB -and ((Get-Date) - $began).TotalSeconds -lt 300) { if ($part = Find ' of 680 MB') { $shown += $part.Current.Name + $part.Current.HelpText } }
+while ((Here) -lt 150MB -and ((Get-Date) - $began).TotalSeconds -lt 300) {
+    try { $shown += [int](Things | Where-Object { $_.Current.Name -eq 'On its way' } | Select-Object -First 1).GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { }
+}
 End-App
 $cut = Here
-Say "the page has shown: $(($shown | Select-Object -Unique) -join ', ')"
+Say "the page has shown $(($shown | Select-Object -Unique) -join ', ') %"
 Say ('the app was killed after {0:F1} s with {1:F0} MB: {2}' -f ((Get-Date) - $began).TotalSeconds, ($cut / 1MB), ((Get-ChildItem $ears | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ', '))
 if (Test-Path "$ears/encoder.int8.onnx") { Problem 'a file that is not finished has its last name' }
 Start-App "$Spoken/en"
-$least = Here; $again = $script:running.StartTime
+$again = $script:running.StartTime
 Open-Page
 Shot 'page-coming'
 Wait-For 'They are on this PC' 900 | Out-Null
-Say ('it went on by itself from {0:F0} MB and was ready {1:F0} s later' -f ($least / 1MB), ((Get-Date) - $again).TotalSeconds)
-if ($least -lt $cut) { Problem 'it began again' }
+Say ('the app was started again, and at the latest {0:F0} s later everything was there' -f ((Get-Date) - $again).TotalSeconds)
+$goesOn = (Log) -match 'goes on after'
+if ($goesOn) { $goesOn | ForEach-Object { Say "    $_" } } else { Problem 'the download has begun again' }
 Get-ChildItem $ears | ForEach-Object { Say "  $($_.Name) $($_.Length)" }
 
 # ---- the try on the page ----
@@ -184,8 +187,8 @@ Shot 'killed-while-thinking'
 Log | Where-Object { $_ -match 'free ears|engineer:' } | Select-Object -Last 8 | ForEach-Object { Say "    $_" }
 $busy = 1..[Environment]::ProcessorCount | ForEach-Object { Start-Process powershell -ArgumentList '-NoProfile', '-Command', 'while ($true) {}' -WindowStyle Hidden -PassThru }
 Start-Sleep 5
-1..2 | ForEach-Object { $before = Understood; Hold-Key ((Length-Of $first) + 0.15); Wait-Understood $before 'beside programs that take every core, a question'; Start-Sleep 5 }
-Log | Where-Object { $_ -match 'free ears' } | Select-Object -Last 2 | ForEach-Object { Say "    $_" }
+1..2 | ForEach-Object { $before = Understood; Hold-Key ((Length-Of $first) + 0.15); Wait-Understood $before 'beside programs that take every core and slow this script down too, a question'; Start-Sleep 5 }
+Log | Where-Object { $_ -match 'free ears: .* took' } | Select-Object -Last 2 | ForEach-Object { Say "    $_" }
 $busy | Stop-Process -Force
 $last = Helper
 if (-not $last) { Problem 'no helper after the second kill' }

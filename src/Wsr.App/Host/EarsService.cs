@@ -47,6 +47,8 @@ internal sealed class EarsService : IAppService, IEarsDesk
     private TaskCompletionSource? _letGo;
     /// <summary>Timestamps, 0 = never.</summary>
     private long _neededAt, _startedAt;
+    /// <summary>Starts in a row that nobody has asked for and that were in vain. Each one reads all the files, so the pauses get longer.</summary>
+    private int _vain;
     private string _trouble = "";
 
     /// <param name="folder">Of this Windows user alone. Shared data is copied from one folder to the other, and nobody shall wait for these files at the start.</param>
@@ -84,13 +86,16 @@ internal sealed class EarsService : IAppService, IEarsDesk
         // Without a button to talk with nobody would ever ask them.
         var isNeeded = _store.IsReady && _with.HasSession() && _with.InUse() && _settings.Buttons.Has(CommandKind.Talk);
         if (isNeeded) _neededAt = _clock.GetTimestamp();
-        _trouble = isNeeded ? Obstacle() : "";
+        var obstacle = isNeeded ? Obstacle() : "";
+        _trouble = isNeeded && obstacle.Length == 0 ? Local.Fault : obstacle;
         if (Local.IsAwake)
         {
+            if (Since(_startedAt) > StartsAgain) _vain = 0;
             if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb || Since(Math.Max(_neededAt, Local.Asked)) > StaysAwake) Local.Sleep();
         }
-        else if (isNeeded && _trouble.Length == 0 && Since(_startedAt) > StartsAgain)
+        else if (isNeeded && obstacle.Length == 0 && Since(_startedAt) > StartsAgain * (1 << Math.Min(_vain, 5)))
         {
+            _vain++;
             _startedAt = _clock.GetTimestamp();
             Local.Wake();
         }
