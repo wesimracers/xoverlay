@@ -1,13 +1,10 @@
-using System.IO.Compression;
-using System.Reflection;
-using System.Text.Json;
-using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -41,7 +38,7 @@ public sealed class DirectorLogTests
     [Fact]
     public void What_he_was_told_in_silence_is_judged_as_well_and_known_the_next_evening()
     {
-        var shelf = new TestShelf();
+        var shelf = new KeptKnowledge();
         var first = new DirectorRace(knowledge: shelf);
         first.To(5, 0.05f);
         for (var i = 0; i < 10; i++) first.Director.Calls.Count("goal.hold", right: false);
@@ -59,30 +56,10 @@ public sealed class DirectorLogTests
         Assert.Empty(second.Said);
     }
 
-    /// <summary>A later version shall be able to say who was right on an evening of today, the engineer or the driver.</summary>
-    [Fact]
-    public void An_advice_of_the_strategist_is_kept_with_what_it_was_made_from()
-    {
-        var race = new DirectorRace();
-        race.To(5, 0.05f);
-        race.Race.Strategy.GetType().GetField("_input", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(race.Race.Strategy, new StrategyInput { Lap = 5 });
-        race.Goal = Push;
-        race.Race.Orders.Add(new Order(OrderWhen.InMinutes, 1, "fuel"));
-        Assert.True(race.Until(() => race.Times("goal.push") == 1 && race.Times("answer.fuel") == 1), race.Story());
-        // Only what is said is worth it, and only what comes from him.
-        var kept = Assert.Single(race.Director.Calls.ForReview(), call => call.Reasons is not null);
-        Assert.Contains("ehind", kept.Words, StringComparison.Ordinal);
-        using var gzip = new GZipStream(new MemoryStream(kept.Reasons!), CompressionMode.Decompress);
-        Assert.Equal(5, JsonSerializer.Deserialize(gzip, StrategyJson.Default.StrategyInput)!.Lap);
-        // And it comes back out of the file of the evening.
-        var record = new SessionRecord { Id = "261225-203015", Calls = race.Director.Calls.ForReview() };
-        Assert.Equal(kept.Reasons, JsonSerializer.Deserialize(JsonSerializer.Serialize(record, HistoryJson.Default.SessionRecord), HistoryJson.Default.SessionRecord)!.Calls.Single(call => call.Reasons is not null).Reasons);
-    }
-
     [Fact]
     public void After_an_update_of_the_game_the_old_count_is_worth_half()
     {
-        var shelf = new TestShelf();
+        var shelf = new KeptKnowledge();
         var first = new DirectorRace(knowledge: shelf);
         first.Info = first.Info with { GameBuild = "one" };
         first.Run(20);

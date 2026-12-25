@@ -12,18 +12,9 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
-
-/// <summary>What was learned, kept in memory: the same one again is the next evening.</summary>
-internal sealed class GarageShelf : IKnowledge
-{
-    private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _documents = [];
-
-    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.GetValueOrDefault(key) as T;
-
-    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = document;
-}
 
 /// <summary>What is true about a car, and nobody in the app knows it: seconds against its best, degrees of understeer per g more than usual, and how much the rear slides. All from the values of the garage.</summary>
 internal readonly record struct CarTruth(float Seconds, float Understeer = 0, float Slides = 0, FeelingPhase Where = FeelingPhase.Everywhere);
@@ -48,14 +39,14 @@ internal sealed class GarageStage
     private readonly bool _isFixed;
 
     /// <param name="setup">The values of the garage, as the game writes them.</param>
-    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, GarageShelf? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false, Func<CarOfManual, string>? manual = null)
+    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, KeptKnowledge? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false, Func<CarOfManual, string>? manual = null)
     {
         (Values, _isFixed) = (setup, isFixed);
         Settings.Engineer.On = true;
         foreach (var command in new[] { CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore, CommandKind.Confirm })
             Settings.Buttons.Always.Add(new Mapping { Input = $"Joy:wheel:{command}", Action = new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(command).ToString() } });
         set?.Invoke(Settings);
-        Shelf = shelf ?? new GarageShelf();
+        Shelf = shelf ?? new KeptKnowledge();
         Lab = new SetupLab(Shelf, cars ?? NoCars.Instance, RunAtOnce.Instance, _clock);
         Lab.Apply(Settings.SetupLab);
         Race = new RaceState(Shelf);
@@ -70,7 +61,7 @@ internal sealed class GarageStage
     }
 
     public AppSettings Settings { get; } = new();
-    public GarageShelf Shelf { get; }
+    public KeptKnowledge Shelf { get; }
     public SetupLab Lab { get; }
     public RaceState Race { get; }
     public GarageDesk Desk { get; }
@@ -94,9 +85,6 @@ internal sealed class GarageStage
 
     /// <summary>Lap times as he drove them.</summary>
     public List<float> Laps { get; } = [];
-
-    /// <summary>Turns what the game shows of the dials in the cockpit. Without it the game tells nothing about them.</summary>
-    public Action<PlayerSample>? Dials { get; set; }
 
     /// <summary>Has the last word on what the modules of the race have found.</summary>
     public Action<RaceState>? Modules { get; set; }
@@ -128,7 +116,6 @@ internal sealed class GarageStage
         var truth = Drives ? Truth(Values) : default;
         if (Drives) Roll(step, truth);
         Show(truth);
-        Dials?.Invoke(_frame.Player);
         Race.Update(_frame, _info);
         Modules?.Invoke(Race);
         Lab.Follow(Race);

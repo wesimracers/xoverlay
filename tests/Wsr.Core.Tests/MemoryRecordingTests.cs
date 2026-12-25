@@ -7,18 +7,13 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryRecordingTests : IDisposable
+public sealed class MemoryRecordingTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 3 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void Every_field_of_a_frame_comes_back()
@@ -728,8 +723,8 @@ public sealed class MemoryRecordingTests : IDisposable
     {
         var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
         text.Append($" {race.Moment.Topic} {race.Moment.Since:R} {race.Pits.Mine} {race.Pits.Lost} {race.Cockpit.Forgotten}");
-        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
-        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
         for (var car = 0; car < race.Frame.CarCount; car++) text.Append($" {race.Field.Time(car, 20):R}/{race.Field.DryTime(car, 20).Value:R}/{race.Prices.OnThisLap(car):R}");

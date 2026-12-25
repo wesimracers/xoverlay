@@ -3,6 +3,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -13,9 +14,9 @@ public sealed class StrategyRaceTests
     private static DemoScript Real(DemoScript script) => script with { TyreSeconds = 20, SeriesTag = "", Plants = [.. script.Plants, new Plant(PlantKind.LateLaunch, 0, float.MaxValue, Strength: 1.3f)] };
 
     /// <summary>What a driver knows who has raced here before with this car.</summary>
-    private static Notebook Known(DemoScript script)
+    private static KeptKnowledge Known(DemoScript script)
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         notes.Save(new KnowledgeKey("pit-loss", script.Sim, "demo-park"), new LaneNote(19.5f, 0, 0.3f, 40), StrategyJson.Default.LaneNote);
         foreach (var type in script.Field)
             notes.Save(new KnowledgeKey("pit-crew", script.Sim, "", type.Class.CarPath), new CrewNote([new CrewRule(script.SeriesTag, false, 2.18f, script.TyreSeconds, false, 1.3f)]), StrategyJson.Default.CrewNote);
@@ -50,7 +51,7 @@ public sealed class StrategyRaceTests
             if (desk.Plan is not null && double.IsNaN(spoke)) spoke = race.Frame.PlayerCar.RaceDistance;
             if (desk.Plan is not null) return;
             Assert.True(desk is { Options.Count: 0, Window: (-1, -1), Doors.Count: 0, Next.Count: 0, Saving: null, FreeTyres: 0 });
-            Assert.True(float.IsNaN(desk.LitreWorth) && desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
+            Assert.True(desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
         });
         Assert.InRange(spoke, 1, 4);
     }
@@ -58,7 +59,7 @@ public sealed class StrategyRaceTests
     [Fact]
     public void The_first_plan_is_there_within_a_lap_when_the_fuel_is_known_from_before()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         Play(DemoScript.Dry, 1000, notes, static (_, _) => { }).Race.Keep();
         var spoke = double.NaN;
         Play(DemoScript.Dry with { Seed = 3 }, 200, notes, (race, _) =>
@@ -124,7 +125,7 @@ public sealed class StrategyRaceTests
     {
         var race = Play(DemoScript.Dry, 1200, null, static (_, _) => { }, static frame => frame.PlayerCar.Lap = (int)frame.SessionTime == 800 ? 255 : frame.PlayerCar.Lap).Race;
         // Hours of silence would follow if he waited for lap 255.
-        var last = StrategyAdviceTests.Unpack(race.Strategy.Reasons);
+        var last = System.Text.Json.JsonSerializer.Deserialize(race.Strategy.Reasons, StrategyJson.Default.StrategyInput)!;
         Assert.InRange(last.Lap, race.Frame.PlayerCar.Lap - 1, race.Frame.PlayerCar.Lap);
     }
 

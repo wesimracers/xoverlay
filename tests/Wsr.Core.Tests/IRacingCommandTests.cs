@@ -6,12 +6,9 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The two things this app may ever tell a game: what to do at the next stop, and its own telemetry file on or off.</summary>
-public sealed class IRacingCommandTests : IDisposable
+public sealed class IRacingCommandTests : WithFolder
 {
     private const PitService AllFour = PitService.AllTyres;
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-own").FullName;
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     /// <summary>Driving in the middle of a race.</summary>
     private static IRacingEvening Racing()

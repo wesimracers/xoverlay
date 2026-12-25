@@ -20,17 +20,15 @@ internal sealed class GeminiMouth(IWeb web, ICredentials credentials, ISpending 
 
     public IReadOnlyList<VoiceInfo> Voices { get; } =
     [
-        new("Charon", "Charon, informative", Languages, Feminine: false),
-        new("Puck", "Puck, upbeat", Languages, Feminine: false),
-        new("Orus", "Orus, firm", Languages, Feminine: false),
-        new("Kore", "Kore, firm", Languages, Feminine: true),
-        new("Sulafat", "Sulafat, warm", Languages, Feminine: true),
-        new("Achird", "Achird, friendly", Languages, Feminine: false),
+        new("Charon", "Charon, informative", Languages),
+        new("Puck", "Puck, upbeat", Languages),
+        new("Orus", "Orus, firm", Languages),
+        new("Kore", "Kore, firm", Languages),
+        new("Sulafat", "Sulafat, warm", Languages),
+        new("Achird", "Achird, friendly", Languages),
     ];
 
     public bool Exact => true;
-
-    public TimeSpan LeadTime => TimeSpan.FromSeconds(5);
 
     /// <summary>Asks for something small: the sentence then uses the same connection.</summary>
     public void GetReady(string voice, string language)

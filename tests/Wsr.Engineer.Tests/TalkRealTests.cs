@@ -16,6 +16,7 @@ using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -112,7 +113,7 @@ internal sealed class RealCar : IAsyncDisposable
 
     public PretendGrok Grok { get; } = new();
     public FakeSound Sound { get; } = new();
-    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"], true));
+    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"]));
     public StandingRace Race { get; } = new();
     public CostBook Costs { get; }
     public Radio Radio { get; }
@@ -226,7 +227,7 @@ internal sealed class PretendGrok : IWeb
         Interlocked.Increment(ref _answers);
         var read = PriceOf(call.Body);
         var text = Trouble > 0 && Chance.Next(4) == 0 ? $"You have {Wrong}, two of six cylinders." : "You are {me.place}.";
-        var body = new StreamedBody(stop);
+        var body = new SlowBody(stop);
         _ = WriteAsync();
         return new WebAnswer(200, [], body);
 
@@ -234,7 +235,7 @@ internal sealed class PretendGrok : IWeb
         {
             foreach (var word in text.Split(' '))
             {
-                body.Write($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
+                body.Events($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
                 await Task.Delay(10, CancellationToken.None);
             }
             if (day.Silent || day.Breaks) Charge(read);
@@ -243,7 +244,7 @@ internal sealed class PretendGrok : IWeb
             {
                 const long ticks = 12_345_678;
                 Charge(ticks / 10_000_000_000m);
-                body.Write($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
+                body.Events($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
             }
             body.End();
         }
@@ -263,41 +264,6 @@ internal sealed class PretendGrok : IWeb
             _known[name] = question.Length;
             return (known / 4 * PerTokenKnown) + ((question.Length - known) / 4 * PerToken);
         }
-    }
-
-    /// <summary>A body that arrives entry by entry.</summary>
-    private sealed class StreamedBody(CancellationToken stop) : Stream
-    {
-        private readonly Channel<byte[]> _pieces = Channel.CreateUnbounded<byte[]>();
-        private ReadOnlyMemory<byte> _rest;
-
-        public void Write(string entry) => _pieces.Writer.TryWrite(Encoding.UTF8.GetBytes($"data: {entry}\n\n"));
-        public void End() => _pieces.Writer.TryComplete();
-
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop);
-            if (_rest.IsEmpty)
-            {
-                if (!await _pieces.Reader.WaitToReadAsync(both.Token) || !_pieces.Reader.TryRead(out var piece)) return 0;
-                _rest = piece;
-            }
-            var count = Math.Min(buffer.Length, _rest.Length);
-            _rest[..count].CopyTo(buffer);
-            _rest = _rest[count..];
-            return count;
-        }
-
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => false;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-        public override void Flush() => throw new NotSupportedException();
-        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     // ---- ears and mouth ----

@@ -21,9 +21,8 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
 
     public string Provider => mouth.Provider;
 
-    public LiveVoiceTraits Traits { get; } = new(ears?.SampleRate ?? 16_000, mouth.SampleRate, mouth.Exact, BillsWhileOpen: false, IdleLimit: null);
+    public LiveVoiceTraits Traits { get; } = new(ears?.SampleRate ?? 16_000, mouth.SampleRate, mouth.Exact, BillsWhileOpen: false);
 
-    public IReadOnlyList<VoiceInfo> Voices => mouth.Voices;
 
     public IReadOnlyList<string> Models => [];
 

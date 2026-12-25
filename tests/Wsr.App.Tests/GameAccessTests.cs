@@ -45,10 +45,7 @@ public sealed unsafe class GameAccessTests
         _message = User32.RegisterWindowMessage(GameMessage.Name);
         var game = new Thread(() =>
         {
-            fixed (char* name = "wsr.test.game")
-            {
-                User32.RegisterClassEx(new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Receive, Instance = Kernel32.GetModuleHandle(0), ClassName = name });
-            }
+            User32.RegisterWindow("wsr.test.game", &Receive);
             var window = User32.CreateWindowEx(0, "wsr.test.game", "", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
             for (var until = Environment.TickCount64 + 5000; Arrived.Count < 2 && Environment.TickCount64 < until; Thread.Sleep(5))
                 while (User32.PeekMessage(out var message, window, 0, 0, User32.PM_REMOVE)) User32.DispatchMessage(message);

@@ -81,7 +81,7 @@ internal sealed class RunBook
         return corners.Select((corner, i) => (corner.Number, Known: new KnownCorner(names[i] + Part(i), corner.Apex))).ToDictionary(corner => corner.Number, corner => corner.Known);
 
         // Our own count is not the official one: without a number or a name only the place on the lap is certain.
-        static string NameOf(Corner corner) => corner is { Official: > 0, HasOwnName: false } ? $"Turn {corner.Official}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
+        static string NameOf(Corner corner) => corner.Official > 0 ? $"Turn {corner.Official}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
 
         // The two halves of one turn have the same number.
         string Part(int i) => names.Count(name => name == names[i]) == 1 ? "" : $", part {names.Take(i + 1).Count(name => name == names[i])}";

@@ -7,8 +7,21 @@ using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
+
+/// <summary>A small race in which the app ends and is started again, on the same folder.</summary>
+public abstract class ComesBack : WithFolder
+{
+    private protected static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
+
+    private protected static RunningGame Game(Sim sim = Sim.IRacing, DemoScript? script = null) => new((script ?? Small) with { Sim = sim }, sim == Sim.IRacing ? "iracing-71-0" : "");
+
+    private protected AppRun Start(RunningGame game, IWorker? worker = null) => new(_folder, game, worker, new WallClock(game));
+
+    private protected FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
+}
 
 /// <summary>A game that runs on while the app is started, falls over and is started again.</summary>
 internal sealed class RunningGame
@@ -228,8 +241,8 @@ internal static class Told
     public static string By(RaceState race)
     {
         var text = new StringBuilder($"{race.Frame.SessionTime:R} {race.Now:R} live {race.Live} me {race.Me} {race.Session.Name} {race.Session.Phase} {race.Session.TimeLeft:R} {race.Session.TimeGone:R} {race.Session.SawStart} {race.Session.WonAt:R}\n");
-        foreach (var row in race.Relative.Ahead) text.Append($"ahead {row.Car} {row.Interval:R} {row.Closing:R} {row.LapsApart}\n");
-        foreach (var row in race.Relative.Behind) text.Append($"behind {row.Car} {row.Interval:R} {row.Closing:R} {row.LapsApart}\n");
+        foreach (var row in race.Relative.Ahead) text.Append($"ahead {row.Car} {row.Interval:R} {row.LapsApart}\n");
+        foreach (var row in race.Relative.Behind) text.Append($"behind {row.Car} {row.Interval:R} {row.LapsApart}\n");
         foreach (var table in race.Standings.Classes)
             foreach (var row in table.Rows) text.Append($"{table.Name} {row.ClassPosition} {row.Car} {row.GapToLeader:R} {row.Interval:R} {row.LapsDown} {row.PlacesGained}\n");
         for (var car = 0; car < race.Frame.CarCount; car++)
@@ -241,7 +254,7 @@ internal static class Told
             text.Append($"{plan.Kind} {plan.Level:R} {plan.PerLap:R} {plan.LastLap:R} {plan.LapsLeft:R} {plan.Margin:R} {plan.ToAdd:R} {plan.SaveTarget:R} {plan.LapsKnown} {plan.Used:R}\n");
         var (finish, traffic, driving, player) = (race.Finish, race.Traffic, race.Driving, race.Frame.Player);
         text.Append($"finish {finish.LapsTotal} {finish.LapsToGo:R} {finish.SecondsToGo:R} {finish.Certainty:R} {finish.LastLap}\n");
-        text.Append($"traffic {traffic.ClosingFast} {traffic.ClosingGap:R} {traffic.LetPass} {traffic.RejoinGap:R} {traffic.TimeLost:R}\n");
+        text.Append($"traffic {traffic.ClosingFast} {traffic.ClosingGap:R} {traffic.TimeLost:R}\n");
         text.Append($"delta {race.Delta.Against(DeltaAgainst.SessionBest):R} {race.Delta.Against(DeltaAgainst.LastLap):R} {race.Delta.Against(DeltaAgainst.ClassBest):R}\n");
         text.Append($"driving {driving.LastLap?.Time:R} {driving.LastLap?.FullThrottle:R} {driving.Slides.Count} {driving.Health.SinceLap} {driving.RearSlip:R}\n");
         text.Append($"player {player.Throttle:R} {player.Brake:R} {player.Steering:R} {player.Gear} {player.FuelLitres:R} {player.Speed:R}\n");

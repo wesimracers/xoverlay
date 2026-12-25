@@ -7,6 +7,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -161,18 +162,10 @@ public sealed class UpdateDoctorTests
         Assert.Equal((true, false), (found.Serious, Checks.PitRules(now, before, stops: false)!.Serious));
     }
 
-    private sealed class Remembers : IKnowledge
-    {
-        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _kept = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => (T?)_kept.GetValueOrDefault(key);
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = document;
-    }
-
     [Fact]
     public void The_rules_of_the_last_race_in_this_car_are_compared_on_the_grid_and_only_there()
     {
-        var knowledge = new Remembers();
+        var knowledge = new KeptKnowledge();
 
         List<string> Race(string car, string tag, SessionKind kind = SessionKind.Race)
         {
@@ -193,16 +186,6 @@ public sealed class UpdateDoctorTests
         Assert.Empty(Race("gtp", ""));
         Assert.StartsWith("Here the tank is filled first", Assert.Single(Race("gt3", "")));
         Assert.StartsWith("Here the tyres are changed while the tank fills", Assert.Single(Race("gt3", "IMSA")));
-    }
-
-    /// <summary>He has a cover and streams, and OBS was there before the app: the source is empty and his setup is public.</summary>
-    [Fact]
-    public void A_garage_cover_that_OBS_has_never_opened_is_told_before_the_race()
-    {
-        Assert.Equal((true, "Stream and phone"), (Checks.GarageCover(wanted: true, obsRuns: true, now: null)!.Serious, Checks.GarageCover(true, true, null)!.Help));
-        Assert.Null(Checks.GarageCover(wanted: false, obsRuns: true, now: null));
-        Assert.Null(Checks.GarageCover(wanted: true, obsRuns: false, now: null));
-        foreach (var isShown in (bool[])[true, false]) Assert.Null(Checks.GarageCover(wanted: true, obsRuns: true, isShown));
     }
 
     [Fact]

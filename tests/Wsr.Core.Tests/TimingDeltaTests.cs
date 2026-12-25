@@ -3,6 +3,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -48,25 +49,23 @@ public sealed class TimingDeltaTests
             var place = frame.Cars[0].LapFraction;
             if (place is > 0.06f and < 0.9f && !float.IsNaN(delta) && !float.IsNaN(last)) largest = Math.Max(largest, MathF.Abs(delta - last));
             // The lap time comes 1.6 seconds after the line.
-            if (place > 0.05f) (last, predicted) = (delta, race.Delta.PredictedLap);
+            if (place > 0.05f) (last, predicted) = (delta, race.Delta.Predicted(DeltaAgainst.SessionBest));
         });
         Assert.True(checkedLaps >= 3);
         Assert.True(largest < 0.03, $"it never jumps while driving: {largest:F3} s");
     }
 
     [Fact]
-    public void The_trend_says_how_fast_the_time_is_lost()
+    public void What_is_lost_shows_against_every_lap_he_is_compared_with()
     {
         var stage = LapsStage.Started(2);
         stage.RunTo(3.2);
         Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.LastLap), 0.02);
-        Assert.Equal(0, stage.Race.Delta.Trend(DeltaAgainst.LastLap), 0.02);
         // Ten percent slower: a tenth is lost in every second of the reference.
         stage.Cars[0].Slower = 1.1;
         stage.RunTo(3.5);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
-        Assert.Equal(0.091, stage.Race.Delta.Trend(DeltaAgainst.SessionBest), 0.005);
-        Assert.Equal(61.8, stage.Race.Delta.PredictedLap, 0.05);
+        Assert.Equal(61.8, stage.Race.Delta.Predicted(DeltaAgainst.SessionBest), 0.05);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.ClassBest), 0.1);
         Assert.Equal(1.8, stage.Race.Delta.Against(DeltaAgainst.AllTimeBest), 0.05);
     }
@@ -90,7 +89,7 @@ public sealed class TimingDeltaTests
         stage.RunTo(7.3);
         Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.LastLap), 0.02);
 
-        void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.PredictedLap));
+        void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
     }
 
     [Fact]
@@ -159,8 +158,10 @@ public sealed class TimingDeltaTests
         if (forgotten) late.Info = late.Info with { Version = 3, PlayerCar = PlayerCarInfo.Unknown };
         late.Run(5);
         late.Race.End();
-        Assert.Equal(26, kept.Documents.Values.OfType<BestLapDocument>().Single().Seconds[^1], 0.01);
-        Assert.Equal([11, 10], kept.Documents.Values.OfType<RaceLineDocument>().Single().Races.Select(race => race.Seconds.Length));
+        Assert.Equal(26, Kept("best-lap", DeltaJson.Default.BestLapDocument).Seconds[^1], 0.01);
+        Assert.Equal([11, 10], Kept("race-line", DeltaJson.Default.RaceLineDocument).Races.Select(race => race.Seconds.Length));
+
+        T Kept<T>(string topic, JsonTypeInfo<T> type) where T : KnowledgeDocument => kept.Load(Assert.Single(kept.Texts.Keys, key => key.Topic == topic), type)!;
     }
 
     [Fact]
@@ -209,16 +210,4 @@ public sealed class TimingDeltaTests
         }
         stage.Race.End();
     }
-}
-
-/// <summary>Keeps documents in memory, as the real store does between two sessions.</summary>
-internal sealed class KeptKnowledge : IKnowledge
-{
-    public Dictionary<KnowledgeKey, KnowledgeDocument> Documents { get; } = [];
-
-    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Documents.GetValueOrDefault(key) as T;
-
-    /// <summary>Through text and back, so that only what survives a file is kept.</summary>
-    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument =>
-        Documents[key] = System.Text.Json.JsonSerializer.Deserialize(System.Text.Json.JsonSerializer.Serialize(document, type), type)!;
 }

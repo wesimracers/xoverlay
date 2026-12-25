@@ -540,14 +540,13 @@ internal sealed class QuickVoice : ILocalVoice
     public string Provider => "windows";
     public int SampleRate => Mixer.Rate;
     public bool Exact => true;
-    public TimeSpan LeadTime => TimeSpan.Zero;
 
     public IReadOnlyList<VoiceInfo> Voices
     {
         get
         {
             Interlocked.Increment(ref _asked);
-            return [new("one", "One", ["en-US", "pt-BR"], true)];
+            return [new("one", "One", ["en-US", "pt-BR"])];
         }
     }
 

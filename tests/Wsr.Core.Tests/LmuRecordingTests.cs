@@ -8,6 +8,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -20,7 +21,7 @@ public sealed class LmuRecordingTests : IDisposable
     private const double Radius = 2000 / Math.Tau;
     private static readonly byte[] Drive = Unpack();
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("wsr-lmu");
-    private readonly Memory _knowledge = new();
+    private readonly KeptKnowledge _knowledge = new();
 
     public LmuRecordingTests() => _folder.CreateSubdirectory("Telemetry");
 
@@ -314,15 +315,5 @@ public sealed class LmuRecordingTests : IDisposable
         Assert.Equal(userData, LmuFolder.Find(_folder.FullName));
         Assert.Equal("", LmuFolder.Find(""));
         Assert.Equal("", LmuFolder.Find(Path.Combine(_folder.FullName, "no Steam")));
-    }
-
-    /// <summary>A knowledge store that lives as long as the test.</summary>
-    private sealed class Memory : IKnowledge
-    {
-        private readonly Dictionary<KnowledgeKey, object> _documents = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.GetValueOrDefault(key) as T;
-
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = document;
     }
 }

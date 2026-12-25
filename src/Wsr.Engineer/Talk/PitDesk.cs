@@ -28,7 +28,6 @@ public sealed class PitDesk(IPitCommands commands, Func<double> clock, Func<bool
     public bool Supported => commands.Supported && canAgree?.Invoke() != false;
     public PitDeskState State => Volatile.Read(ref _now).State;
     public PitProposal? Proposal => Volatile.Read(ref _now).Proposal;
-    public double Since => Volatile.Read(ref _now).Since;
 
     public void Propose(PitProposal proposal)
     {

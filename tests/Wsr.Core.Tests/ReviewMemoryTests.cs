@@ -7,22 +7,17 @@ using Wsr.Core.Review;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>What became of a race: it is there when the driver has just finished, and it is there next week.</summary>
-public sealed class ReviewMemoryTests : IDisposable
+public sealed class ReviewMemoryTests : WithFolder
 {
     /// <summary>Two fast cars and five of the driver's class, eight laps; the last one is two seconds a lap slower than the others.</summary>
     private static readonly DemoScript Sprint = DemoScript.Dry with { Field = [(DemoScript.Gtp, 2), (DemoScript.Gt3, 5)], Player = 4, RaceSeconds = 800, Formation = 20, Plants = [new Plant(PlantKind.SlowPlace, 0, 9999, Car: 6, Length: 1, Strength: 0.02f)] };
     /// <summary>Until everybody is home.</summary>
     private const double Whole = 1050;
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void As_soon_as_the_driver_is_home_his_race_is_there_although_the_game_still_runs()

@@ -157,7 +157,6 @@ internal static class PageSheet
         ("setup-test", at => Open(at, "Setup").ScrollTo("Start", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Start")),
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
-        ("setup-laps", at => Open(at, "Setup").Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("target", at => Open(at, "Target lap")),
         ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
@@ -200,7 +199,7 @@ internal static class PageSheet
         ("quiet-more", at => Open(at, "Quiet").Click("Other games")),
         ("quiet", at => Open(at, "Quiet", app => app.Interruptions =
         [
-            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", "", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", "", InterruptionResult.SecurityQuestion, 1),
+            new(DateTimeOffset.Now, "Discord", @"C:\Programs\Discord.exe", InterruptionResult.MovedAway, 3), new(DateTimeOffset.Now, "Windows", "", InterruptionResult.SecurityQuestion, 1),
         ])),
         ("general", at => Open(at, "General", app =>
         {

@@ -49,13 +49,13 @@ internal static class Judge
         var rows = InOneWeather(RowsOf(sides, about, phase, usual), sides);
         var (first, second) = (rows.Count(row => !sides[row.Side].Other), rows.Count(row => sides[row.Side].Other));
         var behindOthers = sides.Sum(side => side.Run.Laps.Count(lap => lap.CountsForPace && (lap.Marks & LapMarks.Traffic) != 0));
-        if (first < 2 || second < 2) return Evidence.Nothing(about) with { Laps = first + second, Doubt = behindOthers > first + second ? Doubt.Traffic : Doubt.TooFewLaps };
+        if (first < 2 || second < 2) return Evidence.Nothing with { Laps = first + second, Doubt = behindOthers > first + second ? Doubt.Traffic : Doubt.TooFewLaps };
 
         var blocks = rows.GroupBy(row => (sides[row.Side].Run.Session, sides[row.Side].Rest, row.Lap.Tyre)).Where(HasBoth).Select(block => (Block: block.ToList(), Doubt: WhyUnfair(block, sides))).ToList();
         if (blocks.Count == 0)
         {
             var otherTyres = rows.GroupBy(row => (sides[row.Side].Run.Session, sides[row.Side].Rest)).Any(HasBoth);
-            return Evidence.Nothing(about) with { Laps = first + second, Verdict = otherTyres ? Verdict.NotComparable : Verdict.TooEarly, Doubt = otherTyres ? Doubt.OtherTyres : Doubt.TooFewSwitches };
+            return Evidence.Nothing with { Laps = first + second, Verdict = otherTyres ? Verdict.NotComparable : Verdict.TooEarly, Doubt = otherTyres ? Doubt.OtherTyres : Doubt.TooFewSwitches };
         }
         var unfair = blocks.Any(block => block.Doubt == Doubt.None) ? Doubt.None : blocks[0].Doubt;
         rows = [.. blocks.Where(block => unfair != Doubt.None || block.Doubt == Doubt.None).SelectMany((block, i) => block.Block.Select(row => row with { Block = i }))];
@@ -70,7 +70,7 @@ internal static class Judge
         var correction = learned.Zip(model.Effects(found.Noise, scale.RunNoise)).Sum(pair => pair.First * pair.Second);
         var doubt = unfair != Doubt.None ? unfair : DoubtOf(verdict, found, swaps, evenings, correction, behindOthers > rows.Count, rows.Count(row => SeasonOf(sides[row.Side].Run.GameBuild) < season) * 2 > rows.Count, scale);
         var unit = about == Measure.LapTime ? usual / 100 : 1;
-        return new Evidence(about, about == Measure.LapTime ? Corners(rows, sides, scale, usual, season) : [], (float)(found.Mean * unit), (float)(found.Low * unit), (float)(found.High * unit), (float)found.ChancePositive,
+        return new Evidence(about == Measure.LapTime ? Corners(rows, sides, scale, usual, season) : [], (float)(found.Mean * unit), (float)(found.Low * unit), (float)(found.High * unit),
             verdict, rows.Count, swaps, evenings, missing, doubt);
 
         bool HasBoth(IEnumerable<Row> block) => block.Any(row => sides[row.Side].Other) && block.Any(row => !sides[row.Side].Other);

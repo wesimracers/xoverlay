@@ -3,19 +3,13 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
 /// <summary>The driver's own voice from one evening to the next, and what else is said before and after the driving.</summary>
-public sealed class DirectorNoteTests : IDisposable
+public sealed class DirectorNoteTests : WithFolder
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsr-notes-" + Guid.NewGuid().ToString("N"));
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
-    }
-
     private VoiceNotes Notes => new(_folder, RunAtOnce.Instance);
 
     private static byte[] Voice(int seconds, byte mark = 1)
@@ -74,28 +68,9 @@ public sealed class DirectorNoteTests : IDisposable
         for (byte day = 1; day <= 4; day++) notes.Keep(info, Voice(30, day), 16000, new DateTime(2026, 12, day, 21, 0, 0));
         Assert.Equal(3, Directory.EnumerateFiles(_folder, "*.wav", SearchOption.AllDirectories).Count());
         var newest = notes.Newest(info)!;
-        Assert.Equal((new DateTime(2026, 12, 4, 21, 0, 0), 20 * 16000 * 2, (byte)4), (newest.At, newest.Pcm.Length, newest.Pcm.Span[1000]));
+        Assert.Equal((20 * 16000 * 2, (byte)4), (newest.Pcm.Length, newest.Pcm.Span[1000]));
         Assert.Null(notes.Newest(info with { Track = info.Track with { Key = "elsewhere" } }));
         Assert.Null(notes.Newest(info with { PlayerCar = info.PlayerCar with { Path = "another car" } }));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_moment_that_he_has_marked_is_asked_about_when_he_stands_if_somebody_understands_the_answer(bool canThink)
-    {
-        var race = new DirectorRace();
-        race.Director.CanThink = canThink;
-        race.To(3, 0.4f);
-        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Mark), race.Race));
-        race.Run(60);
-        Assert.Equal(0, race.Times("mark.ask"));
-        race.Game = frame => frame.Player.Driving = false;
-        Assert.Equal(canThink, race.Until(() => race.Times("mark.ask") == 1, 60));
-        if (!canThink) return;
-        Assert.Matches(@"^You marked something .+ on lap three\. What was it\?$", race.Line.Heard.Last(heard => heard.Call.Name == "mark.ask").Text);
-        race.Run(150);
-        Assert.Equal(1, race.Times("mark.ask"));
     }
 
     [Fact]
@@ -157,7 +132,7 @@ public sealed class DirectorNoteTests : IDisposable
     [Fact]
     public void In_practice_he_says_once_in_the_garage_what_would_help_him_most()
     {
-        var race = new DirectorRace(knowledge: new TestShelf()) { Game = frame => frame.Player.Driving = false };
+        var race = new DirectorRace(knowledge: new KeptKnowledge()) { Game = frame => frame.Player.Driving = false };
         race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
         race.Run(60);
         Assert.Equal(["need.first"], race.Said);
