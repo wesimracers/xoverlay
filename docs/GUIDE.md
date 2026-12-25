@@ -195,7 +195,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 Windows of other programs that jump in front of the game are moved to another monitor or hidden, and come back when you stop. The page lists what wanted to interrupt you and what usually causes it. Programs you need can be allowed.
 
-Questions of Windows about security, passwords and administrator rights are never touched. The list tells you which program asked, so that you can prevent it next time.
+Questions of Windows about security, passwords and administrator rights are never touched. When one about administrator rights has come during a race, the list says so and what usually causes it.
 
 ## Stream, phone and door
 
