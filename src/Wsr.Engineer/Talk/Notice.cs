@@ -28,8 +28,6 @@ internal abstract class Notice(string kind)
     public virtual bool GameSaysIt(Remark remark) => false;
     /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
     public virtual bool IsAboutTraffic => false;
-    /// <summary>He has just said or pressed something, and this is the answer to it: he does not wait for it until the next straight.</summary>
-    public virtual bool IsAnswer(Remark remark) => false;
     /// <summary>The AI may find its own words for it.</summary>
     public virtual bool AnyWords => true;
     /// <summary>A new kind of forecast that must earn its first word.</summary>
@@ -124,17 +122,14 @@ internal abstract class Notice(string kind)
         if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
-        else if (_isNoted) Log.Keep(gone, Clock);
     }
 
     /// <summary>The director has done with it.</summary>
     public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
-        var isFirst = !_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0));
+        if (!_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0))) Log.Add(this, remark);
         _silentWhy = why;
-        if (isFirst) Log.Add(this, remark);
-        if (_isNoted || isFirst || fate == Fate.CutOff) Log.Keep(remark, race.Now);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         try
         {
@@ -162,7 +157,11 @@ internal abstract class Notice(string kind)
     internal const float HalfLap = 50;
 
     /// <summary>Nothing was said for a whole lap, for two short ones, or for some minutes on a long one: a driver who hears nothing for longer feels alone.</summary>
-    protected bool IsTooQuiet(RaceState race) => Silence > Math.Min(LapTime(race), Director.LongestLap) * (LapTime(race) < HalfLap ? 2 : 1);
+    /// <param name="laps">Or for so much of it.</param>
+    protected bool IsTooQuiet(RaceState race, float laps = 1) => Silence > laps * LongAsOne(race) * (LapTime(race) < HalfLap ? 2 : 1);
+
+    /// <summary>Seconds of a lap, or of the part of a very long one after which it is time for a word again.</summary>
+    protected static float LongAsOne(RaceState race) => Math.Min(LapTime(race), Director.LongestLap);
 
     /// <summary>He races, and it is a short one.</summary>
     protected static bool IsSprint(RaceState race) => IsRacing(race) && race.Session.TimeGone + race.Finish.SecondsToGo < Sprint;

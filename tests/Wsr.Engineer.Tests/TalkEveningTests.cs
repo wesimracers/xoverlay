@@ -55,11 +55,11 @@ public sealed class TalkEveningTests
             _trouble = _random.Next(3) switch { 0 => 0, 1 => 0.1, _ => 0.4 };
             _stage = new TalkStage(prepare: Choose);
             _stage.Speaker.OnPlay = Look;
-            Note($"voice {_stage.Settings.Voice.Provider}, quick {_stage.HasBrain}, deep {_stage.HasOther}, ears {_stage.HasVoice}, trouble {_trouble}");
+            Note($"voice {_stage.Settings.Voice.Provider}, quick {_stage.HasQuick}, deep {_stage.HasDeep}, ears {_stage.HasVoice}, trouble {_trouble}");
             _stage.Direct = Direct;
             _stage.LookUps.Clear();
             _stage.LookUps.Add(OtherAi.GetCar);
-            foreach (var brain in new[] { _stage.Brain, _stage.Other })
+            foreach (var brain in new[] { _stage.Quick, _stage.Deep })
             {
                 brain.Answers = Answer;
                 brain.OnRun = () =>
@@ -83,8 +83,8 @@ public sealed class TalkEveningTests
             _stage.Voice.Opens = Between(0, _random.NextDouble() < _trouble ? 8 : 0.8);
             _stage.Voice.Stalls = Between(0, 2);
             _stage.Mouth.FirstSound = Between(0.1, _random.NextDouble() < _trouble ? 8 : 2);
-            _stage.Brain.FirstWord = Between(0.2, _random.NextDouble() < _trouble ? 9 : 2);
-            _stage.Other.FirstWord = Between(1, _random.NextDouble() < _trouble ? 60 : 8);
+            _stage.Quick.FirstWord = Between(0.2, _random.NextDouble() < _trouble ? 9 : 2);
+            _stage.Deep.FirstWord = Between(1, _random.NextDouble() < _trouble ? 60 : 8);
             var trouble = _random.NextDouble() < _trouble ? choice[_random.Next(choice.Length)] : Trouble.None;
             if (trouble != Trouble.None) Note($"trouble: {trouble}");
             return trouble;
@@ -97,8 +97,8 @@ public sealed class TalkEveningTests
             stage.Writes = provider == "none";
             stage.Voice.Exact = stage.Mouth.Exact = provider != "openai";
             stage.Voice.Bills = provider == "openai";
-            stage.HasBrain = _random.Next(8) != 0;
-            stage.HasOther = _random.Next(3) != 0;
+            stage.HasQuick = _random.Next(8) != 0;
+            stage.HasDeep = _random.Next(3) != 0;
             stage.HasVoice = _random.Next(10) != 0;
         }
 
@@ -141,7 +141,7 @@ public sealed class TalkEveningTests
             _stage.Run(20);
             if (_stage.Voice.Open > 0) Fail("a line is still open after the end");
             if (_stage.Microphone.Open > 0) Fail("the microphone is still open");
-            if (_stage.Brain.Started != _stage.Brain.Paid || _stage.Other.Started != _stage.Other.Paid) Fail("a brain still works for nobody, and nobody counts it");
+            if (_stage.Quick.Started != _stage.Quick.Paid || _stage.Deep.Started != _stage.Deep.Paid) Fail("a brain still works for nobody, and nobody counts it");
             return _fault is null ? null : $"{_fault}\n  {string.Join("\n  ", _diary)}";
         }
 
@@ -178,7 +178,7 @@ public sealed class TalkEveningTests
                     break;
                 case 18 when _random.Next(3) == 0:
                     Choose(_stage);
-                    Note($"other settings: {_stage.Settings.Voice.Provider}, quick {_stage.HasBrain}, deep {_stage.HasOther}, ears {_stage.HasVoice}");
+                    Note($"other settings: {_stage.Settings.Voice.Provider}, quick {_stage.HasQuick}, deep {_stage.HasDeep}, ears {_stage.HasVoice}");
                     _stage.Radio.Use(_stage.Setup);
                     _stage.Settle();
                     // His question ends with it, also while he is still asking.
@@ -253,16 +253,18 @@ public sealed class TalkEveningTests
         private string[] Answer(BrainRequest request)
         {
             if (request.History is not [.., var last]) return [];
+            if (request.Rules == Rules.Summary) return ["He talks a lot."];
             // His own words for a call.
-            if (request.History[0] is RaceFacts { Json: var first } && first.StartsWith("{\"say_this", StringComparison.Ordinal)) return [_random.Next(2) == 0 ? "Something else for you." : $"This has two laps of {Wrong}."];
+            if (last is OperatorNote { Text: Rules.InHisOwnWords }) return [_random.Next(2) == 0 ? "Something else for you." : $"This has two laps of {Wrong}."];
             var question = request.History.OfType<DriverSaid>().Last().Text;
             var about = question[9..question.IndexOf(',', StringComparison.Ordinal)];
-            if (last is RaceFacts { Json: var json } && json.StartsWith("{\"not_spoken", StringComparison.Ordinal) && _random.Next(3) != 0) return [$"Now {about} is right, fuel for {{fuel.left_laps}}."];
+            if (last is OperatorNote { Text: Rules.Repair } && _random.Next(3) != 0) return [$"Now {about} is right, fuel for {{fuel.left_laps}}."];
             return _random.Next(12) switch
             {
-                0 => [$"Ruiz is closing in on you, {about} {Wrong}. And Moreau is pulling away from you, {Wrong}."],
-                1 => [$"First of all {about} is fine. Ruiz is closing in on you, {Wrong}. And Moreau is pulling away from you, {Wrong}."],
+                0 => [$"The gap to {about} is two seconds of {Wrong}. And more of {Wrong}."],
+                1 => [$"First of all {about} is fine. The gap is two seconds of {Wrong}. And more of {Wrong}."],
                 2 when request.MayLookUp => ["tool:get_car {\"car\":\"63\"}"],
+                3 when request.MayLookUp => ["tool:think_longer {\"about\":\"it\"}"],
                 4 when request.MayLookUp => ["tool:remind_me {\"when\":\"in_laps\",\"number\":3,\"car\":\"not_said\",\"tell\":\"fuel\",\"for_laps\":0,\"words\":\"\"}"],
                 5 when request.MayLookUp => [$"Well, {about} it is.", "tool:note_forecast {\"periods\":[{\"from_min\":20,\"to_min\":0,\"chance_pct\":60,\"rain\":\"light\"}]}"],
                 6 when request.MayLookUp => ["tool:remind_me {\"when\":\"never\"}", "tool:get_car {}"],

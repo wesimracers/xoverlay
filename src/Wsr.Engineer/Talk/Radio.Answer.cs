@@ -1,5 +1,4 @@
 using Wsr.Core.Race;
-using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -13,10 +12,9 @@ public sealed partial class Radio
 {
     // In seconds.
     /// <summary>The driver waits: so long after his question he hears that somebody is at work.</summary>
-    private const double OneMoment = 2.5, AnotherMoment = 15;
-    /// <summary>From the question to the end of the answer: only for a service that hangs. An AI that shall think hard gets so many times more.</summary>
-    private const double LongestAnswer = 30, LongestAnswerStanding = 90;
-    private const int ThinksHard = 4;
+    private const double OneMoment = 3;
+    /// <summary>From the question to the end of the answer.</summary>
+    private const double QuickAnswer = 12, LongAnswer = 45, LongAnswerStanding = 90;
     private const double RaceAnswers = 2;
 
     /// <summary>How long the director may wait for a quiet moment before he answers.</summary>
@@ -38,12 +36,10 @@ public sealed partial class Radio
         Settle();
         try
         {
-            ChangeOver(question.Text);
-            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words()) with { IsSure = question.IsSure };
-            KeepQuestion(question.Text, heard);
+            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words());
             if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
-            else await NearestAsync(question, _setup.Parts.Deep.Missing);
+            else await NearestAsync(question, _setup.Parts.Quick.Missing);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
@@ -58,77 +54,47 @@ public sealed partial class Radio
                 _question = null;
                 Settle();
             }
-            TakeNext();
         }
-    }
-
-    /// <summary>
-    /// He answers in the language he is spoken to in, as people do, when he has a voice for it. What he speaks by himself follows as soon as the settings know.
-    /// </summary>
-    private void ChangeOver(string said)
-    {
-        if (!_setup.Settings.FollowsLanguage) return;
-        var voices = _setup.Parts.Mouth.Part?.Voices ?? [];
-        // The voices of a service speak everything, and those of Windows only their own language: they also say whether he means the Portuguese of Brazil.
-        if (SpokenLanguage.Of(said, _language).FirstOrDefault(spoken => voices.Count == 0 || voices.Any(voice => AiServices.Speaks(voice, spoken.Code())), _language) is var next && next == _language) return;
-        var settings = _setup.Settings.In(next.Code());
-        (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(_setup with { Settings = settings, Parts = _setup.Parts with { VoiceName = voices.Count == 0 ? _setup.Parts.VoiceName : AiServices.VoiceNameFor(voices, settings) } });
-        (_moment, _hasChangedOver) = (null, true);
     }
 
     private async Task ThinkAsync(Question question)
     {
-        var (brain, meter) = (_inCar && _setup.Parts.Quick.Part is not null || _setup.Parts.Deep.Part is null ? _setup.Parts.Quick : _setup.Parts.Deep, _setup.Meter);
-        using var patience = new Patience((_inCar ? LongestAnswer : LongestAnswerStanding) * (brain.Manner.Effort > Effort.Medium ? ThinksHard : 1), _clock, question.Stop.Token);
+        using var patience = new Patience(QuickAnswer, _clock, question.Stop.Token);
         var speech = question.Speech = new Speech(_speaker, _time, question.Since) { Line = Usable(question.Line), Question = question.Id };
-        var (spent, first) = (meter.Spent, double.NaN);
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, ReadBack, patience.Token) { AsHeard = question.AsHeard, Other = question.Other, Certainty = question.Certainty, Changes = Changes, Refused = KeepRefused });
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token));
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
-            throw AiFaults.New(AiErrorKind.Timeout, brain.Part!.Provider, "too_slow");
+            throw AiFaults.New(AiErrorKind.Timeout, (_setup.Parts.Quick.Part ?? _setup.Parts.Deep.Part)!.Provider, "too_slow");
         }
-        if (!double.IsNaN(first)) meter.Add(first, meter.Spent - spent);
         speech.IsKnown = true;
         await CompleteAsync(speech);
-        if (outcome is Outcome.Nothing or Outcome.Refused && speech.Sentences.Count == 0)
-        {
-            if (question.Changed.Length > 0) await FixedAsync("radio.copy", question.Changed);
-            else if (outcome == Outcome.Refused) await FixedAsync("radio.unknown");
-            // There was an answer, only a wrong one. "I don't know" would not be true.
-            else if (Hearing.Nearest(question.Text, _language) is not { } topic || !await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) await FixedAsync("radio.mixed-up");
-        }
+        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync("radio.unknown");
 
         void Tell(Checked sentence)
         {
             if (speech.IsOver) return;
-            if (double.IsNaN(first)) first = Now - question.Since;
             question.IsAnswered = true;
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
-            Show(speech.Text, Engineer, question.Changed);
+            Show(speech.Text, Engineer);
             _talk = _talk with { Answer = _card.Text };
             Give(speech, sentence.Text);
         }
-
-        void Changes(string changed) => (question.IsChange, question.Changed) = (true, changed.Length == 0 ? question.Changed : question.Changed.Length == 0 ? changed : $"{question.Changed}. {changed}");
     }
 
-    /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said, and later again in other words.</summary>
+    /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said.</summary>
     private async Task CalmAsync(double since)
     {
-        for (var wait = OneMoment; ; wait = AnotherMoment)
-        {
-            await Wait(wait);
-            while (_onAir is { } other) await other.Over;
-            if (_question is not { IsAnswered: false } question || question.Since != since || !_setup.Speaks) return;
-            var (line, clip) = _moment ?? MakeMoment();
-            _moment = null;
-            await FixedAsync(line, ready: clip);
-        }
+        await Wait(OneMoment);
+        while (_onAir is { } other) await other.Over;
+        if (_question is not { IsAnswered: false } question || question.Since != since || !_setup.Speaks) return;
+        var (line, clip) = _moment ?? MakeMoment();
+        _moment = null;
+        await FixedAsync(line, ready: clip);
     }
 
     private (Line Line, Task<Clip?>? Clip) MakeMoment()
@@ -158,11 +124,6 @@ public sealed partial class Radio
             return;
         }
         question.Speech?.End();
-        if (question.Changed.Length > 0)
-        {
-            await FixedAsync("radio.copy", question.Changed);
-            return;
-        }
         if (why is { Kind: AiErrorKind.Refused })
         {
             _story.TakeBack();
@@ -179,7 +140,7 @@ public sealed partial class Radio
         if (_question != question) return;
         if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) return;
         // Often it was only misheard, and then he says it once more.
-        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.mixed-up" : await IsRacingAsync() ? "radio.not-understood" : "radio.only-usual", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
+        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.unknown" : await IsRacingAsync() ? "radio.not-understood" : "radio.only-usual", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
     }
 
     /// <summary>A game runs. Without one somebody tries whether he is heard, and "I didn't get that" would be the wrong answer to "one, two, three".</summary>
