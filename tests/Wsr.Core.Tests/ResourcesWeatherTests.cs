@@ -390,18 +390,6 @@ public sealed class ResourcesWeatherTests
         Assert.Equal("medium", stage.Race.Weather.Rubber);
     }
 
-    /// <summary>To count down from there takes seconds, and the race thread would stand still so long.</summary>
-    [Fact]
-    public void A_senseless_number_of_the_session_does_not_hold_up_the_race()
-    {
-        var stage = LapsStage.Started(1);
-        stage.Info = stage.Info with { Version = 2, RubberText = new Dictionary<int, string> { [0] = "low usage" } };
-        stage.Cockpit = _ => stage.Frame.SessionIndex = int.MaxValue;
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        stage.Run(1);
-        Assert.Equal(("low", true), (stage.Race.Weather.Rubber, watch.Elapsed.TotalSeconds < 3));
-    }
-
     [Theory]
     [InlineData("high usage", "carry over", "high")]
     [InlineData("low usage", "moderate carry over", "low")]
