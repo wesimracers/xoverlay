@@ -277,7 +277,7 @@ public sealed class IRacingSessionTests
         var file = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(file, $"[Misc]\r\nautoResetPitBox=1\r\n{line}\r\nirsdkEnableDisk=1\r\n");
+            File.WriteAllText(file, $"[Misc]\r\nautoResetPitBox=1\r\n{line}\r\nirsdkEnableDisk=1\r\nirsdkLogSetup=0\r\n");
             // iRacing writes the file when it starts, which is when we look.
             using (new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
             {
@@ -286,6 +286,7 @@ public sealed class IRacingSessionTests
                 Assert.Equal(isOff, reader.Problem is not null);
                 if (isOff) Assert.Contains("change irsdkEnableMem to 1", reader.Problem);
                 Assert.Null(AppIni.WhyNoFiles(file));
+                Assert.Contains("change irsdkLogSetup to 1", AppIni.WhyNoSetup(file));
             }
             Assert.StartsWith("[Misc]", File.ReadAllText(file));
         }

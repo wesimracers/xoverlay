@@ -1,3 +1,4 @@
+using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -39,6 +40,31 @@ public sealed class FactsPlansTests : IDisposable
         foreach (var language in Enum.GetValues<Language>())
             Assert.Equal(new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call, sheet) is null, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet) is null);
         return new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet, room)?.Text;
+    }
+
+    /// <summary>Who changes to slicks has to know where they will not hold yet.</summary>
+    [Fact]
+    public void When_slicks_are_faster_he_names_the_corner_that_is_still_damp()
+    {
+        Plant(Race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        var (corner, damp, wetness) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!, Race.Frame.Weather.Wetness);
+        _undo.Add(() => (Race.Frame.Weather.Wetness, _) = (wetness, Damp(0)));
+        Race.Frame.Weather.Wetness = 2;
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
+        Damp(1UL << (int)(corner.Apex * FieldScout.Parts));
+        Assert.Matches("^Slicks are faster now, by about one point two a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
+        // When half of the lap is wet, no corner is worth naming.
+        Damp(0xFFFFF);
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
+
+        int Damp(ulong parts)
+        {
+            damp.SetValue(Race.Weather, parts);
+            return 0;
+        }
+
+        // He is on slicks himself in this race, so for him the advice would be none: the facts are those of the question about the weather.
+        static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
     [Fact]
@@ -254,6 +280,25 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(spoken, Say(call));
         foreach (var other in new[] { "goal.push", "goal.hold", "goal.save" }.Where(other => other != call))
             Assert.True(Say(other) is null || other == "goal.hold", other);
+    }
+
+    /// <summary>The goal counts all stops. "The car ahead is in reach" would send him after the wrong car when that rival drives far behind him.</summary>
+    [Fact]
+    public void A_rival_on_the_other_side_of_him_on_the_road_is_not_the_car_ahead()
+    {
+        var mine = Race.Standings.PlaceOf(Race.Me);
+        int At(int place) => Enumerable.Range(0, Race.Frame.CarCount).First(car => Race.SameClass(car, Race.Me) && Race.Standings.PlaceOf(car) == place);
+        void Push(GoalReason reason, int car) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Push, reason, car, 3, 2, float.NaN, Lap));
+        PlantPlan(new PlannedStop(Lap + 4, 40, float.NaN, 'D'));
+        Push(GoalReason.CarAheadIsInReach, At(mine - 1));
+        Assert.Equal("Push now. The place ahead is in reach.", Say("goal.push"));
+        Push(GoalReason.CarBehindIsAThreat, At(mine + 1));
+        Assert.Equal("Push now. The car behind can still take your place.", Say("goal.push"));
+        foreach (var (reason, car) in new[] { (GoalReason.CarAheadIsInReach, At(mine + 1)), (GoalReason.CarBehindIsAThreat, At(mine - 1)) })
+        {
+            Push(reason, car);
+            Assert.Equal("Push now. After the stops it will be close, every second counts.", Say("goal.push"));
+        }
     }
 
     /// <summary>"Half a litre to the flag" he can drive. With virtual energy, or when it is next to nothing, the word alone has to do.</summary>

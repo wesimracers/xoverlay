@@ -1,6 +1,7 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
@@ -170,6 +171,27 @@ internal sealed class SunNotice() : Notice("low-sun")
     protected override void Over(RaceState race, Remark remark) => _told = true;
 }
 
+/// <summary>The wind is strong and blows from behind into a braking zone: once, and again when it has turned.</summary>
+internal sealed class WindNotice() : Notice("wind")
+{
+    /// <summary>Radians, about 60 degrees.</summary>
+    private const float Turned = 1;
+    private float _toldFrom = float.NaN;
+
+    public override TalkLevel From(int urgency) => TalkLevel.Normal;
+
+    public override void Reset() => _toldFrom = float.NaN;
+
+    public override void Look(RaceState race)
+    {
+        var isKnown = MathF.Abs(MathF.IEEERemainder(race.Frame.Weather.WindFrom - _toldFrom, MathF.Tau)) < Turned;
+        if (race.Weather.WindMatters && !isKnown && Blocks.Tailwind(race) is not null) Want(race, "wind.tail", AsLongAsTrue);
+        else Drop();
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _toldFrom = race.Frame.Weather.WindFrom;
+}
+
 /// <summary>Wet or dry tyres, as all cars of the race show it; tyres that cost no time; tyres that come to their end.</summary>
 internal sealed class TyreNotice() : Notice("tyres")
 {
@@ -208,7 +230,8 @@ internal sealed class TyreNotice() : Notice("tyres")
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
-        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
+        // Only when all four are free, as on the card: "take new tyres" and then an order without them would be two answers.
+        else if (stops is [{ Tyres: TyreMark.Unknown } stop, ..] && race.Strategy.TakesTyres(stop) && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" }) Drop();
     }
 
