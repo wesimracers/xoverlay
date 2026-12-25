@@ -23,28 +23,33 @@ internal sealed partial class StrategyBrain
     /// <summary>
     /// Plays a stop on each of the next laps: my way through the lane, everybody else going on at his own pace and making his own stop.
     /// </summary>
+    /// <param name="world">The likeliest one of the plan: whoever saves gets along with a stop less, and fills more at this one.</param>
     /// <param name="count">Stops still to make, that one included: who comes in once more later fills less now and is out sooner.</param>
-    private RejoinForecast[] ExitsWith(int count)
+    /// <param name="tyres">What is done with them in the plan, null = what is best on that lap.</param>
+    private RejoinForecast[] ExitsWith(in World world, int count, int? tyres)
     {
-        if (_exits.TryGetValue(count, out var known)) return known;
-        var (_, problem, laps, _) = _worlds[0];
-        if (_in.Cars.Length == 0 || laps < 1) return _exits[count] = [];
+        var (planner, problem, laps, _) = world;
+        if (_exits.TryGetValue((planner, count, tyres), out var known)) return known;
+        if (_in.Cars.Length == 0 || laps < 1) return _exits[(planner, count, tyres)] = [];
         var exits = new RejoinForecast[Math.Min(LapsAhead, Math.Min(problem.Range + 1, laps))];
         for (var first = 0; first < exits.Length; first++)
         {
-            var found = _worlds[0].Planner.Best(count, first, laps, _buffer);
-            if (found < 0) found = _worlds[0].Planner.Best(count + 1, first, laps, _buffer);
-            // Nothing to fill any more: whoever comes in all the same gets a drop.
-            var stop = found > 0 ? _buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
-            // The same work as in the plan.
-            if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(TyreMark.KindOf(planned.Tyres)) };
+            var found = planner.Best(count, first, laps, _buffer);
+            if (found < 0) found = planner.Best(count + 1, first, laps, _buffer);
+            // Nothing to fill any more: whoever comes in all the same gets a drop, and new tyres only where they are worth their time.
+            var drop = new Stop(first, Math.Min(problem.Full, laps - first), -1);
+            var stop = found > 0 && (tyres is not null || problem.Range < laps || problem.CostOf(_buffer.AsSpan(0, found), laps) < problem.CostOf([drop], laps)) ? _buffer[0] : drop;
+            if (found > 0 && tyres is { } same) stop = stop with { Tyres = same };
             exits[first] = ExitAfter(first, problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0));
         }
-        return _exits[count] = exits;
+        return _exits[(planner, count, tyres)] = exits;
     }
 
+    /// <summary>What the plan we stand by does with the tyres at its first stop, null when it has none.</summary>
+    private int? TyresPlanned => _in.Standing is [var planned, ..] ? TyresOf(TyreMark.KindOf(planned.Tyres)) : null;
+
     /// <summary>Seconds lost to traffic after the first of so many stops. What is said for later laps is less and less true.</summary>
-    private float TrafficAfter(int count, int first) => first >= 0 && ExitsWith(count) is var exits && first < exits.Length && exits[first].TrafficCost is > 0 and var cost ? cost * MathF.Pow(TrafficHolds, first) : 0;
+    private float TrafficAfter(in World world, int count, int first) => first >= 0 && ExitsWith(world, count, TyresPlanned) is var exits && first < exits.Length && exits[first].TrafficCost is > 0 and var cost ? cost * MathF.Pow(TrafficHolds, first) : 0;
 
     private RejoinForecast ExitAfter(int laps, float loss)
     {
@@ -157,7 +162,7 @@ internal sealed partial class StrategyBrain
         // What stands stays until its reason is clearly gone.
         const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
         const float muchLikelier = 2, wider = 1.2f, tooFast = 0.015f;
-        const int longest = 15, shortest = 2, few = 4, known = 5;
+        const int longest = 15, shortest = 2, known = 5;
         var before = _in.Goal;
         // How hard to fight nobody can say before the others have shown what they can do. What is missing in the tank he hears as soon as his own use is known.
         var isSaving = idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving) && _in.Lap > known && !_in.Yellow;
@@ -180,7 +185,7 @@ internal sealed partial class StrategyBrain
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
             if (car.Car == before.Car && isAhead == (before.Reason == GoalReason.CarAheadIsInReach)) still = pass;
         }
-        var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= few ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
+        var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= IncidentBook.OneContact ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
         // A plan that counts on saving fails when he pushes: then a stop costs more than any car could take from him.
         if (isSaving) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
         else if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };

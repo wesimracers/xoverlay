@@ -35,10 +35,7 @@ public static class BillWords
     public static string Reason(RaceBill bill)
     {
         const float much = 0.25f, least = 1;
-        var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
-        var missed = Math.Max(unseen.MyCount, unseen.TheirCount);
-        // With the stops of one car among the laps nobody saw, every other line can mislead.
-        if (missed > bill.Laps * much) return $"The app saw only {bill.Laps - missed} of {bill.Laps} laps, too few to say what decided it.";
+        if (bill.MissesTooMuch()) return $"The app saw only {bill.Laps - bill.Unseen()} of {bill.Laps} laps, too few to say what decided it.";
         var exact = bill.Lines.Where(line => !line.IsEstimate).ToList();
         var (lost, won) = (exact.MaxBy(line => line.Seconds), exact.MinBy(line => line.Seconds));
         var behind = bill.Gap > 0 || (bill.Gap == 0 && lost.Seconds >= -won.Seconds);
@@ -53,11 +50,10 @@ public static class BillWords
     public static string Reach(RaceBill bill, int myLaps)
     {
         var sentences = new List<string>(2);
-        var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
         if (bill.TheirLaps > bill.Laps && myLaps > bill.Laps) sentences.Add($"After lap {bill.Laps} the app has not seen both of you at the line.");
         else if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Format.Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
         else if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Format.Count(myLaps - bill.Laps, "more lap")}.");
-        if (unseen.MyCount + unseen.TheirCount > 0) sentences.Add("The app has not seen every lap. What was lost or won there has a line of its own.");
+        if (bill.Unseen() > 0) sentences.Add("The app has not seen every lap. What was lost or won there has a line of its own.");
         return string.Join(' ', sentences);
     }
 

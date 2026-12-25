@@ -54,7 +54,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -98,6 +98,8 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
 
 The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
+
+**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
 
 **To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
 
@@ -148,6 +150,8 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 **A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times. After three clear comparisons in a car, on any tracks, *Results* also says which kind of setup was the better one for a race: the one with more or the one with less understeer.
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
+
+**He learns your words.** Say "The car feels sleepy", and in the garage he asks once what you mean by it. From then on he knows it, in a race too, and an AI reads it as you mean it. "No, I mean the rear slides" puts him right. Your words stand on the page *Setup*, *Results*, where you can also add and remove them.
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 

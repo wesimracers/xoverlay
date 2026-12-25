@@ -75,11 +75,6 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f;
     /// <summary>Seconds a lap. From here other tyres are news, and again when they pay so much more: he may have good reasons to stay out until his stop.</summary>
     private const float WorthChanging = 0.3f, PayMore = 1;
-    /// <summary>
-    /// Laps to go. With more of them nobody can say of a car one lap away that it is not his race: in a recorded race five of six such cars were on
-    /// the other side of him at the flag, one of them told as "P six, a lap down. Not your race".
-    /// </summary>
-    private const int ALapDecides = 30;
     /// <summary>Until when each car was told as a duel.</summary>
     private readonly double[] _toldUntil = new double[Frame.MaxCars];
     private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen;
@@ -297,15 +292,15 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         topic = NowTopic.None;
         if (_duel < 0 || Race.Now - _duelSince < DuelFrom || !Race.Relative.TryRow(_duel, out var row)) return false;
         var place = Race.Standings.PlaceOf(_duel);
-        var threat = Race.Strategy.PlanOf(_duel).Threat;
+        var plan = Race.Strategy.PlanOf(_duel);
         topic = topic with { Kind = NowKind.Fight, Car = _duel, Seconds = row.Interval, Value = place > 0 ? place : float.NaN, Before = row.LapsApart, Trust = row.Trust };
         // Without the strategist only the next car for position is sure to be his race, and of nobody can be said that he is not.
-        if (threat >= 0.1f || (float.IsNaN(threat) && row.LapsApart == 0 && place > 0 && Math.Abs(place - Race.Standings.PlaceOf(Race.Me)) == 1))
+        if (plan.IsMyRace || (float.IsNaN(plan.Threat) && row.LapsApart == 0 && place > 0 && Math.Abs(place - Race.Standings.PlaceOf(Race.Me)) == 1))
         {
             topic = topic with { Place = Quicker(_duel) };
             if (IsNews(_duel, ShowFight)) return true;
         }
-        if (threat < 0.05f && Math.Abs(row.LapsApart) * ALapDecides > Race.Finish.LapsToGo)
+        if (Race.Strategy.IsNotMyRace(_duel))
         {
             topic = topic with { Kind = NowKind.NotYourRace };
             if (IsNews(_duel, ShowNotYours)) return true;

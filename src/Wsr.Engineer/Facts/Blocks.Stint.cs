@@ -177,7 +177,9 @@ internal sealed partial class Blocks
     private void Doubt(StopOption? plan)
     {
         if (plan is null || race.Strategy.Options.FirstOrDefault(option => !ReferenceEquals(option, plan)) is not { } other) return;
-        Put("next_best_costs", other.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        // Against this plan: one that he stands by because the other is not surely better may be the dearer one.
+        if (other.Cost - plan.Cost >= 0.5f) Put("next_best_costs", other.Cost - plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        else Sheet.Word("next_best_costs", "no more than this plan");
         Put("sure", 1 - other.Chance, FactKind.Share, 0, Trust.Estimated);
         Hinge(other.Hinge, "changes_if");
     }
@@ -223,11 +225,8 @@ internal sealed partial class Blocks
     {
         Sheet.Block("saving");
         if (race.Strategy.Saving is not { } bill) return;
-        const int fewestLaps = 5;
-        const float worthSaying = 5;
-        // What is lost already is lost: only the laps to come decide.
-        if (bill.NormalLaps == 0 && bill.SavingLaps >= fewestLaps) Sheet.Word("is", "unknown");
-        else if (bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + worthSaying) Sheet.Word("is", "too_dear");
+        if (bill.NeedsNormalLaps) Sheet.Word("is", "unknown");
+        else if (bill.IsTooDear(race.Finish.LapsToGo)) Sheet.Word("is", "too_dear");
         Put("costs", bill.PerLap, FactKind.SecondsPerLap, 1, bill.Trust);
         Put("costs_so_far", bill.SoFar, FactKind.Seconds, 0, bill.Trust);
         Put("one_more_stop_costs", bill.ExtraStop, FactKind.Seconds, 0, Trust.Estimated);

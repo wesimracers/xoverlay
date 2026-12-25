@@ -7,7 +7,7 @@ namespace Wsr.Engineer.Facts;
 internal sealed partial class Blocks
 {
     /// <summary>From this chance on the number of laps is said without "about".</summary>
-    private const float SureOfLaps = 0.9f, DoubtfulLaps = 0.85f;
+    private const float SureOfLaps = 0.9f;
 
     /// <param name="flag">The flag it is about, null = the most urgent one that is shown.</param>
     public void Session(string? flag = null)
@@ -33,7 +33,7 @@ internal sealed partial class Blocks
         var trust = finish.Certainty >= SureOfLaps ? Trust.Measured : Trust.Estimated;
         if (!finish.Finished) Put("to_go", finish.LapsToGo, FactKind.Laps, 1, trust);
         Sheet.Add("total", finish.LapsTotal, FactKind.Laps, 0, trust);
-        if (finish.LapsTotalOther != finish.LapsTotal && finish.Certainty < DoubtfulLaps)
+        if (finish.LapsTotalOther != finish.LapsTotal)
         {
             Sheet.Add("total_may_be", finish.LapsTotalOther, FactKind.Laps, 0, Trust.Estimated);
             Sheet.Add("total_sure", finish.Certainty, FactKind.Share, 0, Trust.Estimated);
@@ -186,15 +186,8 @@ internal sealed partial class Blocks
         return note.At - race.Session.GreenAt is >= 0 and < atTheStart ? ("jump_start", false) : (null, false);
     }
 
-    /// <summary>With these points the driver reached the next multiple that costs a penalty.</summary>
-    private bool CrossedALimit(in RaceEvent points)
-    {
-        var rules = race.Info.Rules;
-        var (now, before) = (race.Incidents.Points, race.Incidents.Points - points.Value);
-        for (var limit = rules.IncidentPenaltyAt; limit > 0 && limit <= now; limit += Math.Max(1, rules.IncidentPenaltyEvery))
-            if (before < limit) return true;
-        return false;
-    }
+    /// <summary>With these points the driver has reached what costs a penalty.</summary>
+    private bool CrossedALimit(in RaceEvent points) => IncidentBook.NextLimit(race.Incidents.Points - (int)points.Value, race.Info.Rules) is > 0 and var limit && race.Incidents.Points >= limit;
 
     // ---- the car ----
 

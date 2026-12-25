@@ -14,8 +14,6 @@ public sealed class RaceState
 {
     /// <summary>After a reset the numbers of the game jump around for a moment. Nothing is learned or shown during this time.</summary>
     public const double SettleSeconds = 6;
-    /// <summary>What a game hands out of a replay is calm at once.</summary>
-    internal double Settles { get; init; } = SettleSeconds;
 
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];

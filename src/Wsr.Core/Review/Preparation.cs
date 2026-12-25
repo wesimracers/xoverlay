@@ -27,11 +27,11 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
         var info = race.Info;
         if (race.Me < 0 || info.Driver(race.Me) is not { } driver) return Empty;
         var stage = !race.Session.IsRace ? RaceStage.Practice : race.Laps[race.Me].Finished || race.Session.Phase == SessionPhase.CoolDown ? RaceStage.Over : race.Session.Racing ? RaceStage.Racing : RaceStage.BeforeStart;
-        var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, info.Rules.IncidentPenaltyAt);
+        var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, IncidentBook.NextLimit(0, info.Rules));
         return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit)
         {
             Laps = LapsOf(info, Readiness.LapOf(race, driver)),
-            Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race.Track.PlaceAt(spot.Fraction)) ?? $"at {spot.Fraction * 100:F0} % of the lap", spot))],
+            Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race, spot.Fraction), spot))],
         };
     }
 

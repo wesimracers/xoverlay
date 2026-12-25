@@ -11,7 +11,6 @@ namespace Wsr.Pretender;
 /// window that fills the screen like a game. For trying the finished app without a game, and for the tests on real Windows.
 /// Copied under the name of the game ("iRacingSim64DX11.exe") it is found by everything that looks for its program too.
 /// <para>Usage: iracing|lmu|rf2 [scene=busy|dry|drying|rain] [cars=128] [seed=23] [race=3600] [event=71234567] [at=900] [minutes=10] [speed=1] [window=yes|no] [log=file]</para>
-/// <para>iracing replay=yes: a replay that somebody has saved, at any speed</para>
 /// <para>iracing coach=(a folder for documents) [leaves=(second)]: one car alone against the lap of a coach, see <see cref="PretendCoach"/></para>
 /// </summary>
 internal static partial class Program
@@ -42,7 +41,7 @@ internal static partial class Program
         var coach = documents.Length > 0 ? new PretendCoach(documents, double.Parse(Option("leaves", "1e9"), CultureInfo.InvariantCulture), log) : null;
         var (race, frame) = (new RaceSimulator(script), new Frame());
         race.RunUntil(double.Parse(Option("at", "900"), CultureInfo.InvariantCulture), 0.25, frame, _ => { });
-        using IPretendGame game = sim == Sim.IRacing ? new PretendIRacing(race, frame, log, int.Parse(Option("event", "71234567"), CultureInfo.InvariantCulture), isFile: Option("replay", "no") == "yes") : new PretendEngine(sim, race, frame);
+        using IPretendGame game = sim == Sim.IRacing ? new PretendIRacing(race, frame, log, int.Parse(Option("event", "71234567"), CultureInfo.InvariantCulture)) : new PretendEngine(sim, race, frame);
         using var window = Option("window", "yes") == "yes" ? new GameWindow(args[0] switch { "lmu" => "Le Mans Ultimate", "rf2" => "rFactor 2", _ => "iRacing.com Simulator" }, game) : null;
         log.WriteLine($"ready with {race.CarCount} cars at {race.Time:F0} s");
 

@@ -172,7 +172,7 @@ public sealed class TalkRadioTests
         };
         stage.Ask("What's the gap ahead?").UntilSilent();
 
-        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead")], stage.Handled);
+        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead") { Said = "What's the gap ahead?" }], stage.Handled);
         Assert.StartsWith("Gap ahead three point eight.", stage.Speaker.Said.Single(), StringComparison.Ordinal);
         Assert.Equal(0, stage.Quick.Started);
         // Later the brain knows that this was asked and answered.

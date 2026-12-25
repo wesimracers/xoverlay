@@ -226,8 +226,6 @@ internal static class CarColumns
 /// <summary>One car in a table: draws the cells of <see cref="CarColumns"/>.</summary>
 internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, DisplayList list, int car, DriverEntry driver)
 {
-    /// <summary>From here on the order between the two can still change, so he is worth a fight.</summary>
-    private const float MyRace = 0.1f;
     private readonly RaceState _race = context.Race;
     /// <summary>On the lighter ground of the player's row everything is one step brighter.</summary>
     private readonly Rgba _quiet = car == context.Race.Me ? style.Theme.Key : style.Theme.Text, _label = car == context.Race.Me ? style.Theme.LabelOnMine : style.Theme.Label;
@@ -258,7 +256,12 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
-            case "best": TableParts.Time(list, style, cell, _race.Laps.BestOf(car), 1, _quiet); break;
+            case "best":
+                var best = _race.Laps.BestOf(car);
+                // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
+                if (best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
+                else TableParts.Time(list, style, cell, best, 1, _quiet);
+                break;
             case "average": Average(cell); break;
             case "last": Last(cell); break;
             case "incidents":
@@ -284,8 +287,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     {
         if (car == _race.Me) return true;
         if (!_race.SameClass(car, _race.Me)) return false;
-        var threat = context.HidesPlans ? float.NaN : _race.Strategy.PlanOf(car).Threat;
-        return float.IsNaN(threat) ? SameLap : threat >= MyRace;
+        var plan = context.HidesPlans ? RivalPlan.Unknown : _race.Strategy.PlanOf(car);
+        return float.IsNaN(plan.Threat) ? SameLap : plan.IsMyRace;
     }
 
     private void Last(Box cell)
