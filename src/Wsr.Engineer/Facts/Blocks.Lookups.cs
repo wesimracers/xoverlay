@@ -14,8 +14,10 @@ internal sealed partial class Blocks
     /// <summary>For a question that has no answer: why, and what would be possible.</summary>
     public void Problem(string why, string say, string possible = "")
     {
+        const int most = 300;
         Sheet.Block("problem").Word("why", why).Word("say", say);
-        Word("possible", possible);
+        // Names of classes are in it, and those come from outside.
+        if (possible.Length > 0) Sheet.Read("possible", possible, most);
     }
 
     // ---- which car ----

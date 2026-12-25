@@ -20,7 +20,7 @@ public sealed class DirectorReasonTests
     public static TheoryData<string, string> Reasons => new()
     {
         { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "undercut", "door.undercut" }, { "cover", "door.cover" }, { "far door", "" }, { "cheap door", "" },
-        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" },
+        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" }, { "two free tyres", "box.next pit.ask" },
         { "points go", "points.budget" }, { "points gone", "limits.count" }, { "slicks", "tyres.switch" }, { "slicks maybe", "tyres.maybe" }, { "one car on slicks", "" },
         { "drying", "track.drying" }, { "rain soon", "rain.coming" }, { "last race", "last-race" }, { "damage", "answer.damage" },
         { "another plan", "plan.changed" }, { "another letter", "plan.letter" }, { "tomorrow", "box.next pit.ask" },
@@ -49,9 +49,9 @@ public sealed class DirectorReasonTests
                 race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, Lap);
                 break;
             case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1) }); break;
-            case "free tyres":
+            case "free tyres" or "two free tyres":
                 race.Plan = new StopOption { Stops = [new PlannedStop(Lap + 2, 40, float.NaN, TyreMark.Unknown)] };
-                Planted.Set(strategy, nameof(StrategyDesk.FreeTyres), 4);
+                Planted.Set(strategy, nameof(StrategyDesk.FreeTyres), reason[0] == 't' ? 2 : 4);
                 break;
             case "points go": Points(8, 0.7f); break;
             case "points gone": Points(22, 0.95f); break;
