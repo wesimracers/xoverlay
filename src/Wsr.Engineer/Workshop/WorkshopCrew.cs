@@ -120,7 +120,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
                 {
                     text = await RunAsync(call, stop).ConfigureAwait(false);
                 }
-                catch (Exception error) when (error is WorkshopFault or IOException or UnauthorizedAccessException)
+                catch (Exception error) when (error is WorkshopException or IOException or UnauthorizedAccessException)
                 {
                     (text, isWrong) = (error.Message, true);
                 }
@@ -137,7 +137,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
 
     private async Task<string> RunAsync(ToolCall call, CancellationToken stop)
     {
-        AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given);
+        _ = AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given);
         switch (call.Name)
         {
             case "files":
@@ -161,22 +161,22 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
                 Tell($"Tests {given.Text("names")}");
                 return Told(await bench.TestAsync(given.Text("project"), given.Text("names"), stop).ConfigureAwait(false));
             case "ask":
-                if (given.Text("question").Trim() is not { Length: > 0 } question) throw new WorkshopFault("There is no question in it.");
+                if (given.Text("question").Trim() is not { Length: > 0 } question) throw new WorkshopException("There is no question in it.");
                 _end = new(WorkOutcome.Asks, question);
                 return "The driver has read it. His answer follows.";
             case "done":
                 var words = given.Text("words").Trim();
-                if (words.Length == 0) throw new WorkshopFault("Say in words what is different now.");
+                if (words.Length == 0) throw new WorkshopException("Say in words what is different now.");
                 if (source.Changed.Count == 0)
                 {
                     _end = new(WorkOutcome.Declined, words);
                     return "The driver has read it.";
                 }
                 // What it says about its own work counts only when it can be built.
-                if (!_isProven && await BuildAsync(stop).ConfigureAwait(false) is { Works: false } broken) throw new WorkshopFault($"It cannot be built like this. Repair that first.\n{broken.Text}");
+                if (!_isProven && await BuildAsync(stop).ConfigureAwait(false) is { Works: false } broken) throw new WorkshopException($"It cannot be built like this. Repair that first.\n{broken.Text}");
                 _end = new(WorkOutcome.Done, words);
                 return "The program is built and started now. What the driver says next is about it.";
-            default: throw new WorkshopFault($"There is no tool {call.Name}.");
+            default: throw new WorkshopException($"There is no tool {call.Name}.");
         }
 
         static string Or(string text, string other) => text.Length > 0 ? text : other;

@@ -3,7 +3,7 @@ using System.Text;
 namespace Wsr.Engineer.Workshop;
 
 /// <summary>What an AI asked for cannot be done. It reads the message and tries something else.</summary>
-public sealed class WorkshopFault(string message) : Exception(message);
+public sealed class WorkshopException(string message) : Exception(message);
 
 /// <param name="Added">Lines that are new, <paramref name="Removed"/> those that are gone.</param>
 public readonly record struct ChangedFile(string File, int Added, int Removed);
@@ -56,7 +56,7 @@ public sealed class SourceFolder(string folder)
     public string Find(string text, string files = "")
     {
         var (wanted, parts) = (PartsOf(text), PartsOf(files));
-        if (wanted.Length == 0) throw new WorkshopFault("Say what to look for.");
+        if (wanted.Length == 0) throw new WorkshopException("Say what to look for.");
         var (hits, all) = (new StringBuilder(), 0);
         foreach (var file in All())
         {
@@ -76,7 +76,7 @@ public sealed class SourceFolder(string folder)
     /// <param name="from">The first line, from 1.</param>
     public string Read(string file, int from = 1, int lines = MostLines)
     {
-        var all = (TextOf(Name(file)) ?? throw new WorkshopFault($"There is no file {file}.")).Split('\n');
+        var all = (TextOf(Name(file)) ?? throw new WorkshopException($"There is no file {file}.")).Split('\n');
         from = Math.Clamp(from, 1, all.Length);
         var to = Math.Min(all.Length, from - 1 + Math.Clamp(lines, 1, MostLines));
         var text = new StringBuilder();
@@ -89,17 +89,17 @@ public sealed class SourceFolder(string folder)
     {
         file = Name(file);
         if (!Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)))
-            throw new WorkshopFault($"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}.");
+            throw new WorkshopException($"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}.");
         var text = TextOf(file);
-        if (text is null && old.Length > 0) throw new WorkshopFault($"There is no file {file}.");
-        if (text is not null && old.Length == 0) throw new WorkshopFault($"{file} exists already. Say which text in it is to be replaced.");
+        if (text is null && old.Length > 0) throw new WorkshopException($"There is no file {file}.");
+        if (text is not null && old.Length == 0) throw new WorkshopException($"{file} exists already. Say which text in it is to be replaced.");
         if (text?.Contains("\r\n", StringComparison.Ordinal) == true) (old, fresh) = (Windows(old), Windows(fresh));
         var next = fresh;
         if (text is not null)
         {
             var at = text.IndexOf(old, StringComparison.Ordinal);
-            if (at < 0) throw new WorkshopFault("The old text does not stand in the file like that. Read the place again and copy it exactly, without the line numbers.");
-            if (text.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new WorkshopFault("The old text stands there more than once. Take some lines around it too.");
+            if (at < 0) throw new WorkshopException("The old text does not stand in the file like that. Read the place again and copy it exactly, without the line numbers.");
+            if (text.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new WorkshopException("The old text stands there more than once. Take some lines around it too.");
             next = string.Concat(text.AsSpan(0, at), fresh, text.AsSpan(at + old.Length));
         }
         _before.TryAdd(file, text);
@@ -199,7 +199,7 @@ public sealed class SourceFolder(string folder)
         file = file.Trim().Replace('\\', '/');
         while (file.StartsWith("./", StringComparison.Ordinal)) file = file[2..];
         if (file.Length == 0 || file.StartsWith('/') || file.Contains(':') || file.Split('/').Any(static part => part is ".." or "." or "") || !Readable.Contains(Path.GetExtension(file)))
-            throw new WorkshopFault($"\"{Short(file)}\" is no file of the source. Say it like src/Wsr.Core/Overlays/RelativeOverlay.cs.");
+            throw new WorkshopException($"\"{Short(file)}\" is no file of the source. Say it like src/Wsr.Core/Overlays/RelativeOverlay.cs.");
         return Path.GetRelativePath(_root, Path.GetFullPath(PlaceOf(file))).Replace('\\', '/');
     }
 

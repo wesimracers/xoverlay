@@ -60,18 +60,18 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("")]
     public void No_path_leads_out_of_the_source(string file)
     {
-        Assert.Throws<WorkshopFault>(() => _source.Read(file));
-        Assert.Throws<WorkshopFault>(() => _source.Change(file, "", "x"));
+        Assert.Throws<WorkshopException>(() => _source.Read(file));
+        Assert.Throws<WorkshopException>(() => _source.Change(file, "", "x"));
     }
 
     [Fact]
     public void A_change_must_be_clear_and_what_builds_the_program_stays_as_it_is()
     {
-        Assert.Contains("more than once", Assert.Throws<WorkshopFault>(() => _source.Change(Relative, " = 2;", " = 3;")).Message, StringComparison.Ordinal);
-        Assert.Contains("does not stand", Assert.Throws<WorkshopFault>(() => _source.Change(Relative, "Rows = 4", "Rows = 3")).Message, StringComparison.Ordinal);
-        Assert.Contains("exists already", Assert.Throws<WorkshopFault>(() => _source.Change(Relative, "", "all new")).Message, StringComparison.Ordinal);
+        Assert.Contains("more than once", Assert.Throws<WorkshopException>(() => _source.Change(Relative, " = 2;", " = 3;")).Message, StringComparison.Ordinal);
+        Assert.Contains("does not stand", Assert.Throws<WorkshopException>(() => _source.Change(Relative, "Rows = 4", "Rows = 3")).Message, StringComparison.Ordinal);
+        Assert.Contains("exists already", Assert.Throws<WorkshopException>(() => _source.Change(Relative, "", "all new")).Message, StringComparison.Ordinal);
         foreach (var file in new[] { "src/Wsr.Core/Wsr.Core.csproj", "tools/new.cs", "Directory.Build.props", "new.cs" })
-            Assert.Contains("can only be read", Assert.Throws<WorkshopFault>(() => _source.Change(file, "", "x")).Message, StringComparison.Ordinal);
+            Assert.Contains("can only be read", Assert.Throws<WorkshopException>(() => _source.Change(file, "", "x")).Message, StringComparison.Ordinal);
         Assert.Empty(_source.Changed);
         // The line ends of a file stay what they are.
         _source.Change("docs/GUIDE.md", "rows.\nTwo.", "rows.\nThree.");
