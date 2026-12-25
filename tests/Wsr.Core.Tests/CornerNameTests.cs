@@ -29,7 +29,7 @@ public sealed class CornerNameTests : IDisposable
         return stage;
     }
 
-    /// <summary>What the places of the seventh corner and of the straight behind it are called. Nobody has numbered this ring, so its corners are counted from the line.</summary>
+    /// <summary>What the places of the seventh corner and of the straight behind it are called.</summary>
     private static (string? Corner, string? Behind) Seventh(TargetStage stage) => (WordsAt(stage, 3560), WordsAt(stage, 3750));
 
     private static string? WordsAt(TargetStage stage, float metres) => SessionNumbers.WordsFor(stage.Race.Track.PlaceAt(metres / TargetStage.Length));
@@ -40,15 +40,14 @@ public sealed class CornerNameTests : IDisposable
     public void A_corner_is_called_by_his_name_until_he_takes_it_back()
     {
         var stage = Evening(_store);
-        // On a track that is on no list the corners are counted.
-        Assert.Equal(("turn 7", "after turn 7"), Seventh(stage));
-        Assert.Equal((PlaceKind.Turn, 7, "Karussell"), Call(stage, 3560, " Karussell ") is var place ? (place.Kind, place.Turn, place.Name) : default);
+        Assert.Equal((null, null), Seventh(stage));
+        Assert.Equal((PlaceKind.Turn, 0, "Karussell"), Call(stage, 3560, " Karussell ") is var place ? (place.Kind, place.Turn, place.Name) : default);
         Assert.Equal(("Karussell", "after Karussell"), Seventh(stage));
-        Assert.Equal("turn 3", WordsAt(stage, 1400));
+        Assert.Null(WordsAt(stage, 1400));
         Call(stage, 3560, "Carousel");
         Assert.Equal("Carousel", Seventh(stage).Corner);
         Call(stage, 3560, "");
-        Assert.Equal(("turn 7", "after turn 7"), Seventh(stage));
+        Assert.Equal((null, null), Seventh(stage));
     }
 
     /// <summary>He names the corner that he has just driven, and he is on the straight behind it by then.</summary>
@@ -80,8 +79,8 @@ public sealed class CornerNameTests : IDisposable
         var stage = Evening(_store, laps: 4);
         Call(stage, 3560, "Karussell");
         stage.Race.End();
-        Assert.Equal("turn 7", Seventh(Evening(_store, change: info => info with { Track = info.Track with { Key = "iracing-901", Layout = "Short" } })).Corner);
-        Assert.Equal("turn 7", Seventh(Evening(_store, change: info => info with { Sim = Sim.RFactor2 })).Corner);
+        Assert.Null(Seventh(Evening(_store, change: info => info with { Track = info.Track with { Key = "iracing-901", Layout = "Short" } })).Corner);
+        Assert.Null(Seventh(Evening(_store, change: info => info with { Sim = Sim.RFactor2 })).Corner);
         Assert.Equal("Karussell", Seventh(Evening(_store, laps: 0)).Corner);
     }
 
@@ -94,7 +93,7 @@ public sealed class CornerNameTests : IDisposable
         Call(stage, 3560, "karussell");
         Assert.Equal(("Karussell", "karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
         stage.Race.Track.Call(3560 / TargetStage.Length, "Karussell", moves: true);
-        Assert.Equal(("turn 3", "Karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
+        Assert.Equal((null, "Karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
     }
 
     /// <summary>In a mod nobody knows the numbers but the driver, who has the map of the circuit beside him.</summary>
@@ -110,25 +109,6 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal(("turn 5", "after turn 5"), Seventh(stage));
         Assert.Equal((5, PlaceKind.Turn), stage.Race.Track.PlaceOf(5) is var place ? (place.Turn, place.Kind) : default);
         Assert.InRange(stage.Race.Track.PlaceOf(5).Fraction * TargetStage.Length, 3500, 3600);
-        // The others follow him: no number twice, and none out of its order. Before turn five there are four, and the two mildest bends have none.
-        var numbers = stage.Race.Track.Corners.Select(corner => corner.Official).ToList();
-        Assert.Equal(2, numbers.Count(turn => turn == 0));
-        Assert.Equal(Enumerable.Range(1, numbers.Count - 2), numbers.Where(turn => turn > 0));
-        // Taken back, all of them are counted again.
-        Call(stage, 3560, "");
-        Assert.Equal(Enumerable.Range(1, numbers.Count), stage.Race.Track.Corners.Select(corner => corner.Official));
-    }
-
-    /// <summary>He has said two of them, and the second time he was wrong. Nothing falls over, and no number stands twice.</summary>
-    [Fact]
-    public void Numbers_of_his_that_do_not_fit_together_leave_the_others_without_one()
-    {
-        var stage = Evening(_store);
-        Call(stage, 1400, "9");
-        Call(stage, 3560, "4");
-        var numbers = stage.Race.Track.Corners.Select(corner => corner.Official).Where(turn => turn > 0).ToList();
-        Assert.Equal(numbers.Count, numbers.Distinct().Count());
-        Assert.Equal(("turn 9", "turn 4"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
     }
 
     [Fact]
@@ -187,8 +167,8 @@ public sealed class CornerNameTests : IDisposable
         Call(stage, 3560, "Karussell");
         _store.Erase();
         Call(stage, 1400, "Hairpin");
-        Assert.Equal(("turn 7", "Hairpin"), (WordsAt(stage, 3560), WordsAt(stage, 1400)));
-        Assert.Equal(("turn 7", "Hairpin"), Evening(_store) is var next ? (WordsAt(next, 3560), WordsAt(next, 1400)) : default);
+        Assert.Equal((null, "Hairpin"), (WordsAt(stage, 3560), WordsAt(stage, 1400)));
+        Assert.Equal((null, "Hairpin"), Evening(_store) is var next ? (WordsAt(next, 3560), WordsAt(next, 1400)) : default);
     }
 
     [Fact]
@@ -199,19 +179,19 @@ public sealed class CornerNameTests : IDisposable
         Call(stage, 3560, "Karussell");
         Call(stage, 1400, "Hairpin");
         Assert.Equal(("Karussell", "Hairpin"), (WordsAt(stage, 3560), WordsAt(stage, 1400)));
-        Assert.Equal("turn 7", Seventh(Evening(_store)).Corner);
+        Assert.Null(Seventh(Evening(_store)).Corner);
     }
 
     // ---- on the pages ----
 
-    /// <summary>He wants numbers, like T1 and T2, also on a track that is on no list.</summary>
     [Fact]
-    public void A_corner_has_its_number_as_soon_as_it_is_known()
+    public void A_corner_without_a_name_says_which_way_it_goes()
     {
         Assert.Equal(["At 620 m", "At 1060 m"], TargetPages.Watch(laps: 0).Now.Rows.Take(2).Select(row => row.Name));
+        // As soon as the corners are known. What is certain and no more: a number of our own could be wrong.
         var rows = TargetPages.Watch(laps: 2).Now.Rows;
-        Assert.Equal(["Turn 1", "Turn 2"], rows.Take(2).Select(row => row.Name));
-        Assert.Equal("turn 1", rows[0].Words);
+        Assert.Equal(["Right-hander at 620 m", "Left-hander at 1060 m"], rows.Take(2).Select(row => row.Name));
+        Assert.Equal("right-hander at 620 m", rows[0].Words);
     }
 
     private Stage Open(TargetWatch watch, string page = "Target lap", int height = 2400, Action<StandInApp>? prepare = null)
@@ -282,7 +262,7 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal("Karussell", watch.Now.Rows[0].Name);
         _store.Erase();
         watch.Forget();
-        Assert.Equal("Turn 1", watch.Now.Rows[0].Name);
+        Assert.Equal("Right-hander at 620 m", watch.Now.Rows[0].Name);
     }
 
     /// <summary>After the race he gives the worst place a name, and that page calls it so at once.</summary>

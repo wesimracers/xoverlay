@@ -6,9 +6,9 @@ namespace Wsr.Engineer.Ears;
 /// Noise is no sentence. Out of an engine, a click or nothing at all the recogniser makes a word now and then: "Yeah.", "Okay.", "Thank you."
 /// Any of them could answer a question of the engineer or tell him that a call was heard. So a press without a voice in it is not even
 /// listened to, and what may be invented is believed only when it was heard clearly. Then he asks again, which costs the driver less.
-/// <para>Measured with 2,408 presses in which only real recorded noises are to be heard, from a dog to an engine: 435 became words and 17 of those are
-/// left, one "no", four times "I don't know", and nothing else that means anything to us. Of 1,033 spoken sentences that are understood 3 have to
-/// be said again, and of 824 people who say a single "yes" or "no" 27.</para>
+/// <para>Measured with 2,408 presses in which only real recorded noises are to be heard, from a dog to an engine: 293 became words and 96 of those are left, most of them "Okay",
+/// "Thank you" and "Ah", and five a yes or a no. Of 664 spoken sentences 3 have to be said again, and of 824 people who say a single "yes" or "no" 15. The former ears had 17
+/// left, and 27 people had to say it again.</para>
 /// </summary>
 public static class Noise
 {
@@ -16,7 +16,11 @@ public static class Noise
     private static readonly HashSet<string> Invented = [.. "yeah yep yup sure alright all right uh um mm mmm mhm hm hmm mm-hmm mm-mm uh-huh huh oh ah ahhh ha sh okay ok thank you well wait wow whoa yahoo hello what it is it's but i'm a h o t th w u m p".Split(' '),
         .. "gracias muchas obrigado obrigada valeu thanks né oi ay ai hola tipo e aí woo hey so bye tchau voilà ow brilliant beautiful cool bro yo wee puff eh opa hã".Split(' ')];
 
-    private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f;
+    /// <summary>A dog and a cough become one now and then. To take that for his answer does more harm than to ask once more. The former ears are right with less certainty: they would
+    /// have lost every second answer.</summary>
+    private static readonly HashSet<string> Answers = [.. "yes no nope sim não sí".Split(' ')];
+
+    private const float ClearEnough = 0.5f, ClearAnswer = 0.8f, BeyondDoubt = 0.85f;
     /// <summary>English, Portuguese and Spanish need no letter behind this one.</summary>
     private const char LastOfOurs = '\u0250';
     /// <summary>For something that cannot be taken back.</summary>
@@ -77,14 +81,20 @@ public static class Noise
         return likely.Length == 0 ? 0 : MathF.Exp(sum / likely.Length);
     }
 
-    /// <summary>Clear enough for something that cannot be taken back. Ears that do not say how sure they are count as sure.</summary>
-    public static bool IsSure(float certainty) => !(certainty < SureEnough);
+    /// <summary>
+    /// Clear enough for something that cannot be taken back. What only makes sense with other words than those that were heard is a good guess, and no more. Ears that do not
+    /// say how sure they are count as sure.
+    /// </summary>
+    /// <param name="asHeard">Empty = the text is as it was heard.</param>
+    public static bool IsSure(string text, string asHeard, float certainty) => float.IsNaN(certainty) || (certainty >= SureEnough && asHeard.Length == 0 && !MayBeAnything(text));
 
     /// <summary>It is better to ask again than to believe this. A sigh and an engine become a Japanese "yes" too, and that nobody here has said.</summary>
-    public static bool IsInvented(string text, float certainty) =>
-        certainty < (MayBeAnything(text) ? BeyondDoubt : ClearEnough) || (text.Any(char.IsLetter) && !text.Any(letter => char.IsLetter(letter) && letter < LastOfOurs));
+    public static bool IsInvented(string text, float certainty, bool isFormer = false) =>
+        certainty < (MayBeAnything(text) ? BeyondDoubt : !isFormer && WordsOf(text).All(Answers.Contains) ? ClearAnswer : ClearEnough) || (text.Any(char.IsLetter) && !text.Any(letter => char.IsLetter(letter) && letter < LastOfOurs));
 
     /// <summary>Such a word is written for noises and for other short words too, and then as if it were certain: of 66 times "no" from a synthetic voice four became "Yeah.".</summary>
-    public static bool MayBeAnything(string text) =>
-        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word => Invented.Contains(word.Trim('.', ',', '!', '?', '\u2026', '\u00BF', '\u00A1').ToLowerInvariant()));
+    public static bool MayBeAnything(string text) => WordsOf(text).All(Invented.Contains);
+
+    private static IEnumerable<string> WordsOf(string text) =>
+        text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(word => word.Trim('.', ',', '!', '?', '\u2026', '\u00BF', '\u00A1').ToLowerInvariant());
 }

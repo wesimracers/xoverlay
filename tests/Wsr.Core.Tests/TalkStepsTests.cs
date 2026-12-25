@@ -28,7 +28,7 @@ public sealed class TalkStepsTests
         return new Stage(_app, [new EngineerPage(), new ButtonsPage()]).Open("Engineer");
     }
 
-    private static readonly EarsState There = new(EarsStep.Ready), Coming = new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 680_658_249);
+    private static readonly EarsState There = new(EarsStep.Ready), Coming = new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 498_226_007);
 
     // ---- the whole way ----
 
@@ -71,7 +71,7 @@ public sealed class TalkStepsTests
     public void One_click_gets_them_and_what_they_cost_stands_before_it()
     {
         var stage = Page();
-        Assert.True(stage.Shows("680 MB") && stage.Shows("your voice stays here"));
+        Assert.True(stage.Shows("500 MB") && stage.Shows("your voice stays here"));
         Assert.Empty(_ears.Asked);
         stage.Click(Get);
         Assert.Equal(["get"], _ears.Asked);
@@ -104,7 +104,7 @@ public sealed class TalkStepsTests
     public void On_their_way_they_tell_how_much_is_here_and_can_be_cancelled()
     {
         var stage = Page(Coming);
-        Assert.True(stage.Shows("251 of 680 MB") && stage.Shows("It goes on by itself in 20 seconds."));
+        Assert.True(stage.Shows("184 of 498 MB") && stage.Shows("It goes on by itself in 20 seconds."));
         Assert.False(stage.Shows(Get));
         stage.Click("Cancel");
         Assert.Equal(["remove"], _ears.Asked);
@@ -114,7 +114,7 @@ public sealed class TalkStepsTests
     public void While_they_are_on_their_way_he_can_choose_his_button_already()
     {
         var stage = Page(Coming, button: "");
-        Assert.True(stage.Shows("Choose the button you hold to talk") && stage.Shows("251 of 680 MB"));
+        Assert.True(stage.Shows("Choose the button you hold to talk") && stage.Shows("184 of 498 MB"));
         stage.Click(Choose);
         _wheel.Answer(Wheel);
         Assert.True(stage.Send(default).Shows("His ears are on their way"), stage.Read());
@@ -157,7 +157,7 @@ public sealed class TalkStepsTests
     public void Whoever_gives_up_after_a_part_of_it_gets_his_room_back(long lacks)
     {
         _ears.Lacks = lacks;
-        Page(new(EarsStep.Stopped, "The drive is full.", 0.3f, 680_658_249)).Click("Remove what has arrived");
+        Page(new(EarsStep.Stopped, "The drive is full.", 0.3f, 498_226_007)).Click("Remove what has arrived");
         Assert.Equal(["remove"], _ears.Asked);
     }
 
@@ -203,6 +203,41 @@ public sealed class TalkStepsTests
         _ears.State = Coming;
         stage.Send(default).Click("Cancel");
         Assert.Equal(["get", "remove"], _ears.Asked);
+    }
+
+    /// <summary>He got them weeks ago. Nothing is missing, and nothing is fetched before he wants it.</summary>
+    [Fact]
+    public void Whoever_has_his_former_ears_is_heard_and_learns_that_there_are_better_ones()
+    {
+        _ears.HasFormer = true;
+        var stage = Page();
+        Assert.True(stage.Shows("Hold Button 8") && stage.Shows("There are better ears now") && !stage.Shows("Step 1"), stage.Read());
+        stage.Click("Get his better ears");
+        Assert.Equal(["get"], _ears.Asked);
+        _ears.State = Coming;
+        Assert.True(stage.Send(default).Shows("184 of 498 MB") && stage.Shows("Hold Button 8"), stage.Read());
+        _ears.State = There;
+        Assert.True(stage.Send(default).Shows("His former ears are still here") && !stage.Shows("There are better ears now"), stage.Read());
+    }
+
+    [Theory]
+    [InlineData(0, "remove", "pc")]
+    [InlineData(1, "remove the former ones", "pc")]
+    public void With_both_he_goes_back_to_the_former_ones_or_takes_them_away(int which, string asked, string listens)
+    {
+        (_ears.HasFormer, _app.Settings.Engineer.Ears.Provider) = (true, "pc");
+        Page(There).Click("Remove", which);
+        Assert.Equal([asked], _ears.Asked);
+        Assert.Equal(listens, _app.Settings.Engineer.Ears.Provider);
+    }
+
+    [Fact]
+    public void Without_the_better_ones_the_former_ones_can_go_too()
+    {
+        (_ears.HasFormer, _app.Settings.Engineer.Ears.Provider) = (true, "pc");
+        Page().Click("Remove");
+        Assert.Equal(["remove the former ones"], _ears.Asked);
+        Assert.Equal("", _app.Settings.Engineer.Ears.Provider);
     }
 
     // ---- his button ----
