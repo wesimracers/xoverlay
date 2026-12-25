@@ -48,6 +48,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     public ResourceKind Kind { get; } = kind;
     /// <summary>The car has this resource and we know its level.</summary>
     public bool Available { get; private set; }
+    /// <summary>A replay that has not shown it once: no replay from a file holds the tank, and waiting does not help.</summary>
+    public bool IsMissing => Race.IsPast && !_met;
     public float Level { get; private set; } = float.NaN;
     public float Capacity { get; private set; } = float.NaN;
     /// <summary>Use on the last lap that counts for fuel.</summary>

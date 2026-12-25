@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Setup;
@@ -202,6 +203,18 @@ public sealed class ReplayPictureTests : WithFolder
         // And from then on also after a jump.
         film.JumpTo(400).Play(3);
         Assert.Equal(Live(403).Session.TimeLeft, film.Race.Session.TimeLeft, 0.5);
+    }
+
+    /// <summary>No file holds the tank. The strategy said "It needs a few clean laps" up to the flag, and the fuel had nothing but dashes.</summary>
+    [Fact]
+    public void What_lives_from_the_tank_stays_away_and_the_rest_is_there()
+    {
+        var context = new OverlayContext(new Film(_folder).JumpTo(500).Play(240).Race);
+        var there = AllOverlays.Create().Where(overlay => overlay.HasData(context)).Select(overlay => overlay.Spec.Id).ToHashSet();
+        Assert.Empty(there.Intersect(["fuel", "strategy"]));
+        Assert.Superset(new HashSet<string> { "standings", "relative", "map", "info", "sectors", "delta", "weather", "inputs", "rpm" }, there);
+        var live = new OverlayContext(Live(100));
+        Assert.All(AllOverlays.Create().Where(overlay => overlay.Spec.Id is "fuel" or "strategy"), overlay => Assert.True(overlay.HasData(live)));
     }
 
     [Fact]

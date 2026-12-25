@@ -48,6 +48,8 @@ public sealed class FuelOverlay : Overlay
         ],
     };
 
+    public override bool HasData(OverlayContext context) => !context.Race.Fuel.IsMissing;
+
     private static int NumberHeight(OverlayStyle style) => (style.Hero.CapHeight + (3 * style.Unit)) / 2 * 2;
 
     /// <summary>Two lines wherever a car can have virtual energy. It shows its first value only when it is on track, and then the window must not grow.</summary>
