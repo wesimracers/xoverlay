@@ -122,23 +122,12 @@ public static class Checks
     public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather)
     {
         const string whileYouCan = "Load another one while you can still get into the garage.";
-        return MadeFor(setup, weather) switch
-        {
-            "qualifying" => new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}"),
-            "wet" => new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}"),
-            "dry" => new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}"),
-            _ => null,
-        };
-    }
-
-    /// <summary>What it is made for when that is certainly not this race: "qualifying", "wet", "dry". Else empty.</summary>
-    public static string MadeFor(SetupName setup, in WeatherSample weather)
-    {
         const int dry = 1, lightlyWet = 4;
-        return setup.Kind == SetupKind.Qualifying ? "qualifying"
-            : setup.Wet == setup.Dry ? ""
-            : setup.Wet ? (weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? "wet" : "")
-            : weather.Wetness >= lightlyWet ? "dry" : "";
+        return setup.Kind == SetupKind.Qualifying ? new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}")
+            : setup.Wet && setup.Dry ? null
+            : setup.Wet && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}")
+            : setup.Dry && weather.Wetness >= lightlyWet ? new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}")
+            : null;
     }
 
     private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";

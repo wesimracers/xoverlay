@@ -113,7 +113,6 @@ public sealed class FactsCallsTests
         if (whole.Has("limits.gone_on_lap")) yield return ("points.budget", none);
         if (!float.IsNaN(race.Prices.Cheapest(race.Info.Driver(race.Me)!.ClassId, race.Standings.Classes[0].ClassId))) yield return ("traffic.cheapest", none);
         if (whole.Has("weather.air_c") && RacePicture.For("sun.low", race, FactsRace.Rules).Facts.Count > 0) yield return ("sun.low", none);
-        if (RacePicture.For("wind.tail", race, FactsRace.Rules).Facts.Count > 0) yield return ("wind.tail", none);
     }
 
     private static bool IsNeighbour(RaceState race, int car)
@@ -208,7 +207,7 @@ public sealed class FactsCallsTests
     [Fact]
     public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
     {
-        string[] elsewhere = ["marked", "test", "feel", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
+        string[] elsewhere = ["test", "feel", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
         Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
     }
 
@@ -254,7 +253,6 @@ public sealed class FactsCallsTests
             var now = frame.SessionTime;
             frame.Flags |= (now % 200 < 10 ? TrackFlags.Yellow : 0) | (now % 300 is > 20 and < 30 ? TrackFlags.Blue : 0) | (now is > 1100 and < 1180 ? TrackFlags.Caution : 0) | (now is > 1160 and < 1180 ? TrackFlags.OneToGreen : 0) | (now is > 2300 and < 2310 ? TrackFlags.Red : 0);
             (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, (float)(now % 700 / 700 * Math.Tau));
-            (frame.Weather.WindSpeed, frame.Weather.WindFrom) = (now < 1500 ? 4 : 11, 2.5f);
             if (frame.Player.InPitStall) (frame.Player.StallStatus, frame.Player.OptionalRepairSeconds) = ((PitStallStatus)(3 + ((int)now % 6)), 12);
             // A car of another class stands on the track for a while.
             ref var car = ref frame.Cars[20];

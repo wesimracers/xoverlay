@@ -80,7 +80,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -95,7 +95,7 @@ public sealed partial class Director
     public event Action<string>? SwitchedOff;
 
     /// <summary>Somebody can hear and understand free speech: then he may ask the driver to read something aloud.</summary>
-    public bool CanThink { get => _weather.CanListen; set => _weather.CanListen = _garage.CanListen = value; }
+    public bool CanThink { get => _weather.CanListen; set => _weather.CanListen = value; }
 
     /// <summary>
     /// No service gets to know what he says: no brain that reads the story of the evening, and no voice but that of Windows. Only then
@@ -409,13 +409,10 @@ public sealed partial class Director
     {
         if (_call is not null) WasCut(race, "", "something more urgent");
         (_call, _for, _remark, _saidAt, _stopped) = (call, notice, remark, _now, null);
-        if (remark is not null) (remark.Fate, remark.Reasons) = (Fate.Speaks, IsAdvice(remark.Call) ? race.Strategy.Reasons : null);
+        if (remark is not null) remark.Fate = Fate.Speaks;
         (_point, _pointBy) = (call.Car, _now + PointWithin);
         _line.Say(call);
     }
-
-    /// <summary>It comes from the strategist.</summary>
-    private static bool IsAdvice(string call) => call.Split('.') is ["box" or "plan" or "goal" or "door" or "saving" or "tyres", ..];
 
     /// <summary>What has become of the last call.</summary>
     private void Listen(RaceState race)
