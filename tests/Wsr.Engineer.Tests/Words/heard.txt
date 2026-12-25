@@ -1049,3 +1049,8 @@ es-ES | dime cuando falten 5 vueltas para el final | Order LapsLeft 5 Unsaid
 es-ES | avísame cuando quede una vuelta | Order LapsLeft 1 Unsaid
 es-ES | avísame cuando me queden 5 vueltas de gasolina | Order FuelUnder 5 Unsaid
 es-419 | avísame cuando falten 20 minutos | Order MinutesLeft 20 Unsaid
+
+# What the free ears have really written once, and what our own reading fell over.
+pt-BR | Me avisa quando tiver gasolina para 50 mil motos. | Unsure
+en | Tell me when the gap is fifty thousand laps. | Unsure
+en | the gap is 5 -3 | Unsure
