@@ -76,6 +76,13 @@ internal static class PageSheet
         Errors = [new Fault("IOException 0x80070020", ["Wsr.Core.Util.SafeFile.Write", "Wsr.Core.Settings.SettingsStore.Flush"], DateTimeOffset.Now, "1.3.4")],
     }.Write();
 
+    private static Stage Debugging((int, int, float) at, string page) => Open(at, page, app =>
+    {
+        app.Settings.Limits.Debug = true;
+        app.Extras.Insert(0, new StandInFiles { State = new DebugState(1234L << 20, 118.0 * (1 << 20)) });
+        app.Status = app.Status with { Debug = "Debug is on: 1.2 GB" };
+    });
+
     private static readonly (string Name, Func<(int Width, int Height, float Scale), Stage> Prepare)[] Scenes =
     [
         ("home", at => Open(at, "Home")),
@@ -247,6 +254,10 @@ internal static class PageSheet
             (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
             app.Settings.Recording.OldTelemetry = true;
         })),
+        ("general-debug", at => Debugging(at, "General")),
+        ("general-debug-ask", at => Debugging(at, "General").Click("Keep everything for finding a fault")),
+        ("general-debug-search", at => Debugging(at, "Home").Click("Find a setting").Type("microphone")),
+        ("home-debug", at => Debugging(at, "Home")),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),

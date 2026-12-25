@@ -48,6 +48,8 @@ public abstract partial class EngineReader(Func<double> now, ICarLibrary? librar
 
     public abstract IReadOnlyList<string> ProcessNames { get; }
 
+    public abstract IReadOnlyList<(string Name, IGameMemory Memory)> Blocks { get; }
+
     public virtual nint NewsEvent => 0;
 
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;

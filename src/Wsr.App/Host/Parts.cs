@@ -1,5 +1,6 @@
 using Wsr.App.Games;
 using Wsr.App.Guard;
+using Wsr.App.Native;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
@@ -58,13 +59,17 @@ internal sealed class Parts : IDisposable
         var isReal = !demo && played is null;
         var memoryFolder = isReal ? folder : Path.Combine(folder, "demo");
         var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
+        Debug = new DebugBook(Path.Combine(ownFolder, "debug"), Worker)
+        {
+            Recording = () => memory.Recorder.Status.File is { Length: > 0 } file ? Path.Combine(memory.Recordings, file) : "", Link = static (from, to) => Kernel32.CreateHardLink(to, from, 0) != 0,
+        };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         // What hears on this PC. What it asks others it asks only when all of them are there.
         EngineerService? engineer = null;
         UpdateService? updates = null;
         Ears = new EarsService(new EarsSurroundings
         {
-            GameRuns = () => updates!.GameRuns, HasSession = () => Loop!.Status.Connected, InUse = () => engineer!.ListensHere,
+            GameRuns = () => updates!.GameRuns, HasSession = () => Loop!.Status.Connected, InUse = () => engineer!.ListensHere, Book = Debug,
         }, _web, ownFolder);
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
@@ -100,7 +105,7 @@ internal sealed class Parts : IDisposable
         engineer = new EngineerService(new EngineerSurroundings
         {
             Hands = hands,
-            Dictates = () => chat?.Dictates == true, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
+            Dictates = () => chat?.Dictates == true, Book = Debug, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
@@ -151,7 +156,7 @@ internal sealed class Parts : IDisposable
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, () => Loop.Status.Driving, (title, words, page) =>
+        Services = [new DebugService(Debug, Loop, Overlays), recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, () => Loop.Status.Driving, (title, words, page) =>
         {
             if (MainWindow.IsInFront) return;
             app.Tell(title, words, page);
@@ -170,6 +175,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IPitCommands>(pit);
         app.Offer<ITelemetryFiles>(new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, Worker)), (".duckdb", lmu.Recordings)));
         app.Offer<IPastRaces>(memory);
+        app.Offer<IDebugDesk>(Debug);
         app.Offer<IDesktop>(new Desktop());
         app.Offer<IButtonDesk>(buttons);
         app.Offer<IStreamPages>(pages);
@@ -207,6 +213,7 @@ internal sealed class Parts : IDisposable
     public OverlayHost Overlays { get; }
     public ManualShelf Manuals { get; }
     public EarsService Ears { get; }
+    public DebugBook Debug { get; }
     /// <summary>In the order of the menu.</summary>
     public IReadOnlyList<Page> Pages { get; }
     public IReadOnlyList<IAppService> Services { get; }
