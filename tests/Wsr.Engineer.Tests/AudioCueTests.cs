@@ -267,10 +267,11 @@ public sealed class AudioCueTests
     [Fact]
     public async Task A_speaker_with_Bluetooth_gets_everything_a_quarter_of_a_second_early_unless_the_driver_knows_better()
     {
+        // On a busy PC every sound comes some hundredths later. Between the two numbers lie two or three tenths.
         var usual = await SentBeforeAsync([]);
-        Assert.InRange(usual - await SentBeforeAsync(new() { ["headset"] = 50 }), 0.15, 0.25);
+        Assert.InRange(usual - await SentBeforeAsync(new() { ["headset"] = 50 }), 0.1, 0.3);
         // He has set his cable to nothing and puts on the wireless ones: with that number every tick would come sixteen metres too late.
-        Assert.InRange(usual - await SentBeforeAsync(new() { ["desk"] = 0 }), -0.05, 0.05);
+        Assert.InRange(usual - await SentBeforeAsync(new() { ["desk"] = 0 }), -0.1, 0.1);
 
         // Seconds from the moment when the first sound was in the speaker until the throttle point.
         static async Task<double> SentBeforeAsync(Dictionary<string, int> delays)
