@@ -267,6 +267,20 @@ public sealed class EngineerServiceTests
         room.Until(() => room.Voice.Spoken.Count == 1, "Windows speaks");
     }
 
+    /// <summary>While its microphone is open Windows plays everything in the quality of a telephone, and he would look for the fault in the game.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_Bluetooth_headset_is_named_also_when_Windows_has_chosen_it(bool isBluetooth)
+    {
+        using var room = new EngineerRoom { Sound = { IsBluetooth = isBluetooth } };
+        room.Apply();
+        room.Until(() => room.Service.Microphones.Count > 0, "the microphones");
+        Assert.Equal(isBluetooth, room.Service.MicrophoneNote.Contains("Bluetooth", StringComparison.Ordinal));
+        room.Apply(settings => settings.Engineer.Microphone = "a headset that is not plugged in");
+        Assert.Equal(isBluetooth, room.Service.MicrophoneNote.Length > 0);
+    }
+
     [Fact]
     public void Signing_in_opens_the_browser_and_can_be_begun_again()
     {
@@ -593,7 +607,9 @@ internal sealed class CountedSound : ISoundSystem
     public void Listen() => _isLoud = false;
 
     public IReadOnlyList<AudioDevice> Speakers() => _nowhere.Speakers();
-    IReadOnlyList<AudioDevice> ISoundSystem.Microphones() => _nowhere.Microphones();
+    /// <summary>The microphone of Windows is a headset without a cable.</summary>
+    public bool IsBluetooth { get; set; }
+    IReadOnlyList<AudioDevice> ISoundSystem.Microphones() => [.. _nowhere.Microphones().Select(device => device with { Bluetooth = IsBluetooth })];
     public string DefaultSpeaker() => _nowhere.DefaultSpeaker();
 
     public IOpenSpeaker OpenSpeaker(string deviceId)

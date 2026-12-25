@@ -38,6 +38,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
+    /// <summary>The page that the last notification was about.</summary>
+    private string _toldOf = "";
 
     public AppHost(Folders folders, bool demo, string? replay, ISoundSystem sound)
     {
@@ -93,9 +95,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     }
 
     /// <summary>For a driver who has no window of ours before him: a notification of Windows, and a click on it opens the settings. Never while a game has a session.</summary>
-    public void Tell(string title, string text)
+    /// <param name="page">What it is about. Empty when the window shall open as he has left it.</param>
+    public void Tell(string title, string text, string page = "")
     {
-        if (!_parts.Loop.Status.Connected && !MainWindow.IsInFront) _tray.Notify(title, text);
+        if (_parts.Loop.Status.Connected || MainWindow.IsInFront) return;
+        _toldOf = page;
+        _tray.Notify(title, text);
     }
 
     public int Run(bool openWindow)
@@ -143,17 +148,11 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.ForgetSteps();
     }
 
-    /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
-    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName, Sim game)
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layout, Sim game)
     {
         _store.ReloadIfNewer();
         if (Overlays.FirstOrDefault(overlay => overlay.Spec.Id == id)?.Spec is not { } spec) return;
-        if (Settings.Layouts.Find(layout => layout.Name == layoutName) is { } own)
-        {
-            if (!own.Overlays.TryGetValue(id, out var settings)) own.Overlays[id] = settings = Settings.Overlay(spec, null, game).Copy();
-            Placement.Store(settings, place, screen.Area, screen.Id);
-        }
-        else Settings.Change(spec, game, settings => Placement.Store(settings, place, screen.Area, screen.Id));
+        Settings.Change(spec, game, settings => Placement.Store(settings, place, screen.Area, screen.Id), Settings.Layouts.Find(known => known.Name == layout));
         Save();
     }
 
@@ -175,16 +174,19 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
     }
 
-    private void Arrange(bool on, string layout)
+    private void Arrange(bool on, string what)
     {
         _arranging = on;
-        _parts.Loop.Post(() => _parts.Overlays.Edit(on, layout));
+        _parts.Loop.Post(() => _parts.Overlays.Edit(on, what));
         Status = Status with { Arranging = on };
         MainWindow.Current?.Refresh();
     }
 
-    private string PlacesInWords() => _parts.Overlays.Layout is { } layout ? $"the layout {layout.Name}" : Settings.SamePlaces || Settings.Places.Count == 0 ? ""
-        : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+    private string PlacesInWords()
+    {
+        var game = Settings.SamePlaces || Settings.FirstGame == Sim.None ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+        return _parts.Overlays.Layout is not { } layout ? game : game.Length == 0 ? $"the layout {layout.Name}" : $"the layout {layout.Name} in {game}";
+    }
 
     private void Hide(bool hidden)
     {
@@ -239,9 +241,18 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var (trouble, isWatched) = ("", _demo || isOpen);
         foreach (var service in _parts.Services)
         {
-            service.Check();
-            isWatched |= service.NeedsEveryFrame;
-            var state = service.State;
+            ServiceState state;
+            try
+            {
+                service.Check();
+                isWatched |= service.NeedsEveryFrame;
+                state = service.State;
+            }
+            catch (Exception error)
+            {
+                Log.Error($"looking after {service.Name}", error);
+                state = new ServiceState(Health.Broken, $"{service.Name} has a fault. The log says why.");
+            }
             if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == Health.Broken) trouble = state.Text;
@@ -320,9 +331,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is Tray.NotificationClicked:
-                // Notifications tell about setups only.
-                Service<ShopDesk>().OpensPage = true;
-                _shell.Open("Setup");
+                if (_toldOf.Length > 0) _shell.Open(_toldOf);
+                // There the downloads have a tab of their own.
+                if (_toldOf == "Setup") Service<ShopDesk>().OpensPage = true;
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is User32.WM_RBUTTONUP:

@@ -66,13 +66,15 @@ public sealed partial class StrategyDesk
     /// What the other kind of tyre would bring per lap, and how much more with every lap. A single car that has just tried it proves neither: in a
     /// recorded race it was 2 s slower and got quicker with every corner, because its tyres were still cold. And no track dries faster than that.
     /// But one that dries makes slicks better with every lap, whatever the numbers of a few cars say: in another race the first of them was 3 s slower
-    /// and spun, and four laps later everybody had changed.
+    /// and spun, and four laps later everybody had changed. So nobody goes back to wets for what they bring now, and none to slicks while it gets wetter.
     /// </summary>
     internal static (float Gain, float Trend) OtherTyres(in Crossover other, float pace, TyreKind mine = TyreKind.Unknown, TrackTrend track = TrackTrend.Unknown)
     {
-        const float steepest = 0.01f, whileDrying = 0.006f;
+        const float steepest = 0.01f, whileItChanges = 0.006f;
         var trend = other.Trust == Trust.Measured && !float.IsNaN(other.GainTrend) ? Math.Clamp(other.GainTrend, -steepest * pace, steepest * pace) : 0;
-        if (track == TrackTrend.Drying) trend = mine == TyreKind.Wet ? Math.Max(trend, whileDrying * pace) : Math.Min(trend, 0);
+        var most = whileItChanges * pace;
+        if (track == TrackTrend.Drying && mine == TyreKind.Wet) trend = Math.Max(trend, most);
+        if ((track, mine) is (TrackTrend.Drying, TyreKind.Dry) or (TrackTrend.GettingWetter, TyreKind.Wet)) trend = Math.Min(trend, -most);
         return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain, trend);
     }
 
@@ -280,22 +282,22 @@ public sealed partial class StrategyDesk
         var (then, now) = (_sun.Peek(), _sun.Last());
         var passed = now.At - then.At;
         var (rises, turns) = passed < SunWay ? (0, 0) : ((now.Height - then.Height) / passed, MathF.IEEERemainder(now.From - then.From, MathF.Tau) / passed);
-        var (first, until) = (-1, -1);
+        var (first, until, where) = (-1, -1, float.NaN);
         for (var on = lap; on <= last; on++)
         {
             var seconds = Race.Now - now.At + ((on - lap) * Race.Pace[Race.Me].Typical);
-            if (Blinded(Race.Track, now.Height + (rises * seconds), (float)(now.From + (turns * seconds))) is null) continue;
-            (first, until) = (first < 0 ? on : first, on);
+            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || Blinded((float)(now.From + (turns * seconds))) is not { } corner) continue;
+            if (first < 0) (first, where) = (on, corner.Apex);
+            until = on;
         }
-        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1));
+        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1, where));
     }
 
-    /// <summary>The first corner for which he brakes towards a sun that stands so low and there. Null when it blinds nobody.</summary>
-    public static Corner? Blinded(TrackModel track, double height, float from)
+    /// <summary>The first corner of the lap before which he brakes with the sun in his eyes.</summary>
+    private Corner? Blinded(float from)
     {
-        if (height is not (> 0 and < LowSun)) return null;
-        foreach (var corner in track.Corners)
-            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
+        foreach (var corner in Race.Track.Corners)
+            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
         return null;
     }
 }

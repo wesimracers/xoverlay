@@ -236,7 +236,7 @@ public sealed class ChatPage : Page
             Open(ui, "3. Create an API key", "Create credentials, API key. Limit it to the YouTube Data API v3.", "https://console.cloud.google.com/apis/credentials");
         }
         if (!signedIn) Secret(ui, desk, view, YouTubeChat.KeySecret, hasKey ? "API key" : "4. Paste the key here", "Enough for reading.");
-        if (hasKey || signedIn) ui.Meter("Free share of today", view.YouTubeUsed / (float)YouTubeBudget.PerDay, $"{100f * view.YouTubeUsed / YouTubeBudget.PerDay:F0} %", UiTheme.Accent);
+        if (hasKey || signedIn) ui.Meter("Used of today's free share", view.YouTubeUsed / (float)YouTubeBudget.PerDay, $"{100f * view.YouTubeUsed / YouTubeBudget.PerDay:F0} %", UiTheme.Accent);
         if (!chat.Replies || !(hasKey || signedIn)) return;
         if (!signedIn)
         {

@@ -194,8 +194,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         }
     }
 
-    public IReadOnlyList<(string Id, string Title)> Microphones =>
-        [.. _microphone.Devices.Select(device => (device.Id, device.Bluetooth ? $"{device.Name} (Bluetooth: the game sounds like a telephone while you talk)" : device.Name))];
+    public IReadOnlyList<(string Id, string Title)> Microphones => [.. _microphone.Devices.Select(device => (device.Id, device.Bluetooth ? $"{device.Name} (Bluetooth)" : device.Name))];
+
+    public string MicrophoneNote => AudioDevice.InUse(_microphone.Devices, _settings.Engineer.Microphone) is { Bluetooth: true } ? "A Bluetooth headset: while you talk, the whole game sounds like a telephone. Better use another microphone." : "";
 
     public IReadOnlyList<(string Id, string Title)> Speakers => [.. _speaker.Devices.Select(device => (device.Id, device.Name))];
 

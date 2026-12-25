@@ -83,7 +83,7 @@ internal sealed class Parts : IDisposable
         var places = new UserFolders(Program.IsTest ? ownFolder : "");
         SetupLab? lab = null;
         var shops = SetupService.Shops(places, ownFolder, () => lmu.UserData, Worker, secrets, () => lab?.Tracks ?? []);
-        shops.Told += (title, text) => app.Post(() => app.Tell(title, text));
+        shops.Told += (title, text) => app.Post(() => app.Tell(title, text, "Setup"));
         if (isReal) Loop.Watch(shops.Follow);
         lab = new SetupLab(memory.Knowledge, cars, Worker) { ShopOf = shops.ShopOf };
         Loop.Watch(lab.Follow);

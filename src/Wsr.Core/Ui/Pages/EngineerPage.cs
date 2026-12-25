@@ -19,6 +19,9 @@ public interface IEngineerDesk
 
     IReadOnlyList<(string Id, string Title)> Microphones { get; }
 
+    /// <summary>What speaks against the one in use, also when it is the choice of Windows. Empty = nothing.</summary>
+    string MicrophoneNote { get; }
+
     IReadOnlyList<(string Id, string Title)> Speakers { get; }
 
     /// <summary>US dollars.</summary>
@@ -159,7 +162,7 @@ public sealed class EngineerPage : Page
         const string button = "Sign in with ChatGPT";
         var width = ui.ButtonWidth(button, -1);
         var beside = ui.Width - width - ui.Px(14);
-        var about = plan.Note.Length > 0 ? plan.Note : "Instead of a key: uses the ChatGPT plan you already pay, for thinking only.";
+        var about = plan.Note.Length > 0 ? plan.Note : "Instead of a key: uses the ChatGPT plan you already pay, for thinking only. The plans of Claude, Gemini and Grok are not open for apps like this one.";
         var lines = ui.CountLines(about, ui.Small, beside);
         var line = ui.Take(Math.Max(ui.Px(36), lines * ui.Px(18)));
         if (ui.ButtonAt(line with { Width = width, Height = ui.Px(34) }, button)) plan.Begin();
@@ -250,7 +253,7 @@ public sealed class EngineerPage : Page
         changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
-        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones]);
+        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones], desk.MicrophoneNote);
         changed |= ui.Choice("Headphones or speakers", ref engineer.Speaker, [("", "As in Windows"), .. desk.Speakers]);
         changed |= ui.Toggle("Radio sound", ref engineer.RadioSound, "Like the radio in a real car.");
         changed |= ui.Toggle("Leave flags to Le Mans Ultimate", ref engineer.LeaveFlagsToGame, "Its race director reads out flags and penalties already.");
