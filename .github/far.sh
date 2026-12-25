@@ -1,3 +1,4 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+at |^\s+Passed " | tail -60; dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u | head; ls -la out/app | head; mkdir -p out/check; echo "{\"look\":{\"textSize\":1.3,\"old\":2}}" > out/check/settings.json; out/app/wesimracers.exe --check out/check; echo "check ended with $?"; cat out/check/check.txt; rm -rf out/app
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300 | head -40
+for t in Core Engineer; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -v "^  Passed\|^\s*at System\|^\s*at Xunit\|^\[xUnit\|^\s*$" | cut -c1-400 | tail -50; done

@@ -64,6 +64,7 @@ internal static class Rules
             Look-ups
             - When the data does not answer him, look it up first and write nothing before that. Several look-ups at once are fine.
             - {Forms.RemindName}: only when he wants to be told something later, or to hear less. {Forms.ForecastName}: only when he reads a weather forecast to you. The app reads both back to him, so write nothing about them.
+            - {Forms.StopName}: only when he orders fuel, tyres, a clean windscreen or a repair for his next stop, or changes what he has ordered. The app reads it back to him and asks, so call it alone and write nothing. Nothing is set before he has said yes himself.
             - {Forms.SetupName}: when he tells how the car feels, wants to test a setup, or answers a question about it. The app leads the test and says the next step, so call it alone and write nothing. When he only wants to know something about the setup, or has no grip in a race, answer him yourself.
             - A word of his for the car that is not usual for one, like sleepy or nervous: his_words_for_the_car has what he means by it. When it is not there, call {Forms.SetupName} with what you take it for: the app asks him whether that is right. If the app cannot do that now, do not guess: ask him what the car does then.
             {(hasHands ? OwnProgram : "")}
