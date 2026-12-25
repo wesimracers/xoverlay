@@ -5,7 +5,7 @@ namespace Wsr.Core.Race;
 /// <summary>
 /// When the race ends for the player. A timed race ends when the overall leader crosses the line for the first time after
 /// the clock reached zero; everybody else finishes at their next crossing. A lap limit counts too, whichever comes first.
-/// Stops the leader still needs count too: <see cref="StrategyDesk.PlanOf"/> and <see cref="StrategyDesk.PitLoss"/>, one frame old.
+/// Stops the leader still needs count too: <see cref="StrategyDesk.OwedFor"/> and <see cref="StrategyDesk.PitLoss"/>, one frame old.
 /// iRacing shows the chequered flag up to 7 s before the leader crosses the line: a car that crosses in that time has not finished.
 /// </summary>
 public sealed class RaceFinish : RaceModule
@@ -24,11 +24,13 @@ public sealed class RaceFinish : RaceModule
     /// <summary>Share of a lap that a car on dry tyres still gains until the track is dry. One step of wetness takes at least DryingStep seconds, and until then the pace may be wrong by WetDoubt.</summary>
     private const double DampGain = 0.02, DryingStep = 400, WetDoubt = 0.03;
     /// <summary>Chance per lap of damage that takes minutes to repair. With it every number said before is wrong.</summary>
-    internal const float Repairs = 0.006f;
+    private const double Repairs = 0.006;
     /// <summary>After so many laps out of sight a car does not race any more as far as we know. When it comes back everything is known again.</summary>
     private const double LongAway = 1.5;
     /// <summary>So many seconds after the line the game may not have said yet that the race of a car is over.</summary>
     private const double JustOver = 2;
+    /// <summary>A hair before the line a place is 1 as a float. For the pace curves 1 is the same as 0, and a lap that is not counted is not over.</summary>
+    internal const float JustBefore = 0.9999999f;
     private readonly (double Distance, double At)[] _seen = new (double, double)[Frame.MaxCars];
     private readonly Plan[] _plans = new Plan[Frame.MaxCars];
     /// <summary>What is usual in every class so far, collected anew at every look.</summary>
@@ -60,8 +62,6 @@ public sealed class RaceFinish : RaceModule
     public int Leader { get; private set; }
     /// <summary>The player is on the last lap.</summary>
     public bool LastLap { get; private set; }
-    /// <summary>By the likeliest number the flag falls at the end of this lap: nobody comes in any more. The laps to go may be a second old.</summary>
-    internal bool EndsWithThisLap => LapsToGo <= 1.05f - Frame.PlayerCar.LapFraction;
     /// <summary>The player has taken the flag.</summary>
     public bool Finished { get; private set; }
 
@@ -127,11 +127,18 @@ public sealed class RaceFinish : RaceModule
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
-            // Behind some laps a float has no room any more for the hair before the line.
-            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + (double)Race.Curves.ShareOfLap(car, sample.LapFraction), sample.SeenAt);
+            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + ShareOfLap(car, sample.LapFraction), sample.SeenAt);
             else if (sample.LapsCompleted > _seen[car].Distance) _seen[car] = (sample.LapsCompleted, Frame.SessionTime);
             _plans[car] = Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver ? PlanOf(car, driver) : default;
         }
+    }
+
+    private double ShareOfLap(int car, float place)
+    {
+        place = Math.Min(place, JustBefore);
+        var (gone, half, rest) = (Race.Curves.Seconds(car, 0, place).Value, Race.Curves.Seconds(car, 0, 0.5f).Value, Race.Curves.Seconds(car, 0.5f, 0).Value);
+        var share = gone / (half + rest);
+        return share is >= 0 and < 1 ? share : place;
     }
 
     private void Forecast(int me)
@@ -143,8 +150,7 @@ public sealed class RaceFinish : RaceModule
             if (mine.IsRacing) AfterTheWinner(mine);
             return;
         }
-        var left = SecondsLeft();
-        var limit = Frame.LapLimit > 0 ? Frame.LapLimit : int.MaxValue;
+        var (left, limit) = (SecondsLeft(), LapLimit);
         if (double.IsNaN(left) && limit < int.MaxValue) left = double.PositiveInfinity;
         Leader = double.IsNaN(left) ? -1 : LeaderAt(left, limit);
         if (Leader < 0)
@@ -198,6 +204,8 @@ public sealed class RaceFinish : RaceModule
         var stops = LapsToGo > 1 || mine.InLane > 0 ? Lost(mine, driving - (mine.Pace / 2), 0, out _) : 0;
         SecondsToGo = (float)Math.Max(0, driving + stops);
     }
+
+    private int LapLimit => Frame.LapLimit > 0 ? Frame.LapLimit : int.MaxValue;
 
     /// <summary>
     /// The formation lap comes before the clock starts. After the green flag games have moments without a clock, and after
@@ -359,13 +367,21 @@ public sealed class RaceFinish : RaceModule
         var (pits, stint, loss) = (Race.Pits[car], usual.Stint, usual.Loss);
         var fresh = pits.StintLaps < 0 ? stint / 2 : stint - ((pits.StintLaps + distance - Math.Floor(distance)) * pace);
         if (car == Race.Me) TakeOwnTank(pace, ref stint, ref fresh);
-        var rival = Race.Strategy.PlanOf(car);
+        var owed = car == Race.Me ? float.NaN : Race.Strategy.OwedFor(car, (float)LapsAsLeader(distance, pace));
         // iRacing can show wet tyres for hours that a car does not have. Then the tyre book knows better.
         var onWets = Race.Pace[car].Tyre == TyreKind.Wet && !(Race.Tyres.Kind(car) == TyreKind.Dry && TyreMark.KindOf(Frame.Cars[car].Tyre) == TyreKind.Wet);
         return new Plan(distance, pace, doubt, Race.Pace[car].Noise is > 0 and var noise ? noise : pace * 0.006, stint, Math.Max(0, fresh), loss,
-            pits is { Visiting: true, LaneSeconds: > 0 } ? Math.Min(pits.LaneSeconds, loss) : 0, car == Race.Me || rival.Trust == Trust.Unknown ? float.NaN : rival.StopsOwed,
+            pits is { Visiting: true, LaneSeconds: > 0 } ? Math.Min(pits.LaneSeconds, loss) : 0, owed,
             onWets ? PaceBook.DryGain : Frame.Weather.Wetness >= 3 ? DampGain : 0);
     }
+
+    /// <summary>
+    /// Laps a car still drives when it is the one that ends the race. What it needs for them says nothing about our own forecast, and that is the
+    /// point: asked for the race that is forecast, a leader who is short of fuel needs a stop in the longer race and leads it no more, and needs
+    /// none in the shorter one. In a recorded race the number of laps jumped to and fro every second, and the last lap was told one lap too early.
+    /// </summary>
+    private double LapsAsLeader(double distance, double pace) =>
+        (SecondsLeft() is var left && double.IsFinite(left) ? Math.Min(LapLimit, Math.Floor(distance + (left / pace)) + 1) : LapLimit) - distance;
 
     /// <summary>
     /// Order of trust: the car's own laps, even a single one, its class today, its class here in an earlier session, the game's
