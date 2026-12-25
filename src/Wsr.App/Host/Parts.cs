@@ -177,6 +177,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IEngineerDesk>(engineer);
         app.Offer<IRaceQuestions>(engineer);
         app.Offer<IEarsDesk>(Ears);
+        app.Offer<IVoiceDesk>(new VoiceDesk(() => voice.Voices, voice.LookAgain, new WindowsVoicePackages(), () => updates.GameRuns, app.Post, static () => MainWindow.Current?.Refresh(), TimeProvider.System));
         app.Offer<IPlanSignIn>(logins);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);

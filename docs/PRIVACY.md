@@ -22,6 +22,7 @@
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
 | The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
+| Voices of Windows for his other languages, 160 MB | Windows fetches them from Microsoft | Only after you have clicked *Install* |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | Your wish for the *Workshop*, the source of this app (which is public anyway), and what the overlays show at that moment | The AI service you chose | Only when you order a change. Names of people are left out, and *Send what the overlays show now* switches that part off |
 | Microsoft's build tools, 300 MB, and the source of your version | Fetched from Microsoft and GitHub, which see your internet address | Once, before the first change that needs a new program |

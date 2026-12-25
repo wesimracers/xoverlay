@@ -42,7 +42,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
     private string _choices = "";
-    private bool _knowsWindowsVoices;
+    private int _windowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
@@ -158,12 +158,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private void Arrange(AppSettings settings)
     {
         var engineer = settings.Engineer;
-        _knowsWindowsVoices = _knowsWindowsVoices || _windows.Voices.Count > 0;
+        // Between two looks there are none. One more is a language that he can speak now.
+        _windowsVoices = Math.Max(_windowsVoices, _windows.Voices.Count);
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
             engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
-            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
         if (_shift is null || choices != _choices)
         {
             _choices = choices;

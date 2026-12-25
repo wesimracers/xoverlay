@@ -222,6 +222,7 @@ public sealed class EngineerPage : Page
         using var card = ui.Card("How he talks");
         var changed = DrawVoice(ui, app, engineer);
         changed |= ui.Choice("Language", ref engineer.Language, Languages);
+        if (engineer.Voice.Provider == "windows") VoicesCard.Draw(ui, app);
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
         changed |= ui.Segments("How much", ref engineer.TalkLevel, [(TalkLevel.Quiet, "Quiet"), (TalkLevel.Normal, "Normal"), (TalkLevel.Talkative, "Talkative")],
