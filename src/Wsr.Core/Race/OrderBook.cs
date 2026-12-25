@@ -305,10 +305,8 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     private float BrakingFor(Order order)
     {
         if (order.When != OrderWhen.AtTurn) return float.NaN;
-        if (order.Value < 1) return Race.Track.CornerBefore(order.Value)?.BrakingStart ?? float.NaN;
-        foreach (var corner in Race.Track.Corners)
-            if (Race.Track.PlaceAt(corner.Apex).Turn == (int)order.Value) return corner.BrakingStart;
-        return float.NaN;
+        var corner = order.Value < 1 ? Race.Track.CornerBefore(order.Value) : Race.Track.CornerWith((int)order.Value);
+        return corner?.BrakingStart ?? float.NaN;
     }
 
     /// <summary>The first second of a long straight, with nobody close. In a tow or with somebody in the mirror both hands belong to the wheel.</summary>

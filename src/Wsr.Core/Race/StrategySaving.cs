@@ -113,7 +113,7 @@ internal sealed class StrategySaving(RaceState race)
         if (share >= LessFuel) Price = Math.Clamp(perLap / (StrategyBrain.SavingCost * share * share * race.Pace[race.Me].Typical / 95), LeastPrice, HighestPrice) is > 0 and var price ? price : 1;
         var trust = !known ? Trust.Unknown : Math.Min(saving.Count, usual.Count) >= Enough ? Trust.Measured : Trust.Estimated;
         var saved = laps.Count(Saves);
-        return new SavingBill(perLap, perLap * saved, answer.ExtraStop, saved, usual.Count, lift, where, trust);
+        return new SavingBill(perLap, perLap * saved, answer.ExtraStop, saved, lift, where, trust);
     }
 
     /// <summary>The longest straights first, the same metres before each corner behind them.</summary>

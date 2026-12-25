@@ -90,7 +90,7 @@ internal sealed partial class Blocks
         if (block is "ahead" or "behind" or "leader" && subject.Car >= 0 && HasMe && subject.Car != race.Me && !IsAt(block, subject.Car)) return;
         if (Writers.TryGetValue(block, out var write)) write(this, block, call, subject);
         // "He is in the pits" holds for the whole visit.
-        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
+        if (call is "rival.pits" or "answer.gap-ahead" or "answer.gap-behind" or "answer.gap-leader" or "answer.gaps" && Sheet.Facts.Any(fact => fact.Path == block + ".pits" && fact.Text == "box"))
             Sheet.Drop(block + ".pits").Word("pits", "lane");
     }
 
@@ -242,7 +242,7 @@ internal sealed partial class Blocks
             // "P six in class, P six overall" says the same thing twice.
             var place = _order.PlaceOf(race.Me);
             if (race.Strategy.NetPosition == place) Sheet.Drop("me.net_place");
-            if (_order.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
+            if (race.Standings.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");

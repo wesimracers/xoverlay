@@ -161,7 +161,7 @@ internal sealed partial class Blocks
     {
         if (race.Session.Kind == SessionKind.Testing || _order.PlaceOf(car) is not (> 0 and var place)) return 0;
         Sheet.Add("place", place, FactKind.Place);
-        if (race.Standings.Classes.Length > 1 && _order.PlaceInAll(car) is > 0 and var inAll) Sheet.Add("place_all", inAll, FactKind.Place);
+        if (race.Standings.Classes.Length > 1 && race.Standings.PlaceInAll(car) is > 0 and var inAll) Sheet.Add("place_all", inAll, FactKind.Place);
         return place;
     }
 
