@@ -115,13 +115,15 @@ public sealed class CornerNameTests : IDisposable
     public void Where_the_circuit_has_numbers_a_name_comes_before_them_and_no_other_number_does()
     {
         var evening = new TrackEvening(TrackEvening.Alone(Demo.DemoScript.Gt3), _store);
-        evening.Info = evening.Info with { Track = evening.Info.Track with { Key = "iracing-435", TurnCount = 0 } };
         evening.RunLaps(3.2);
         var track = evening.Race.Track;
-        if (track.Corners.FirstOrDefault(corner => corner.Official > 0) is not { } corner) return;
+        var corner = track.Corners.First(corner => corner.Official > 0);
         var before = track.PlaceAt(corner.Apex);
         Assert.Equal(before, track.Call(corner.Apex, "12"));
         Assert.Equal((corner.Official, "Karussell"), track.Call(corner.Apex, "Karussell") is var named ? (named.Turn, named.Name) : default);
+        Assert.Equal("Karussell", SessionNumbers.WordsFor(track.PlaceOf(corner.Official)));
+        // Taken back, it is the number again.
+        Assert.Equal(before, track.Call(corner.Apex, ""));
     }
 
     [Theory]
