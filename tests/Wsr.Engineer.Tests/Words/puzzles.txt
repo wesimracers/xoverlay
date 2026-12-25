@@ -25,6 +25,8 @@ en | The car is a pig. | pig
 en | It handles like a sofa. | sofa
 en | The car sleeps on exit. | sleeps
 en | It snakes under braking. | snakes
+en | She's sleepy. | it sleepy
+en | She feels sleepy. | sleepy
 en | It just feels, I don't know, sleepy. | sleepy
 en | It's kind of, you know, sleepy. | it sleepy
 en | The car feels... sleepy. | sleepy
