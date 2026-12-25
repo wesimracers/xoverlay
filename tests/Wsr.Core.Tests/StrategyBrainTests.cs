@@ -249,6 +249,18 @@ public sealed class StrategyBrainTests
         Assert.Equal(30, often.Plan.Stops[0].Lap);
     }
 
+    /// <summary>Behind the safety car the field closes up: "Box this lap. Clean air." was reckoned as if everybody went on racing, and he came out in a queue. The place is all that can be said.</summary>
+    [Fact]
+    public void Under_yellow_nobody_promises_clean_air_after_the_stop()
+    {
+        var input = At(20, 45, 11) with { ExitAfterLine = true, Cars = [Rival(1, 90, 100) with { Laps = 18, Share = 0.7f, NextStop = 30 }, Rival(2, 0, 100) with { Laps = 18, Share = 0, NextStop = 30 }] };
+        var (green, yellow) = (_brain.Solve(input).Rejoin[0], _brain.Solve(input with { Yellow = true, Yellows = 1 }).Rejoin[0]);
+        Assert.True(green is { ClassPosition: 2, TrafficCost: < 0.5f, GapAhead: > 20, CarAhead: 1 }, $"{green}");
+        Assert.True(yellow is { ClassPosition: 2, TrafficCost: float.NaN, GapAhead: float.NaN, GapBehind: float.NaN, CarAhead: -1, CarBehind: -1, Trust: Trust.Estimated }, $"{yellow}");
+        // As cheap as the strategist himself reckons with.
+        Assert.InRange(yellow.PitLoss / green.PitLoss, 0.4f, 0.5f);
+    }
+
     /// <summary>
     /// "Box next lap" was the word on every lap of a yellow: a lap later there might have come another yellow, and that made each stop two seconds dearer than the one a lap after it.
     /// Who believed it came in when the race was green again. Only behind a closed lane is the next lap the first one.

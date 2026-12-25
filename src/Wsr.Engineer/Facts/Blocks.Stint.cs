@@ -132,7 +132,7 @@ internal sealed partial class Blocks
         }
         if (plan?.Stops.Count > 0 && desk.FreeTyres == 4) Sheet.Word("new_tyres_cost_no_time", "yes");
         // With the work that would be done now. A drop to the flag takes half as long as the full stop that everybody has in mind.
-        Put("loss", desk.IfStopNow is { ClassPosition: > 0, PitLoss: > 0 } now ? new Reading(now.PitLoss, desk.PitLoss.Trust) : desk.PitLoss, FactKind.Seconds);
+        Put("loss", desk.IfStopNow is { ClassPosition: > 0, PitLoss: > 0 } now ? new Reading(now.PitLoss, race.Session.Neutralised ? Trust.Estimated : desk.PitLoss.Trust) : desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
     }
