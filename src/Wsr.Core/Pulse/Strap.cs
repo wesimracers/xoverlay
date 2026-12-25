@@ -14,7 +14,7 @@ public sealed record Strap(ulong Address, bool IsRandom, string Name)
     public const string Secret = "pulse-strap", Nameless = "A strap without a name";
 
     /// <summary>Of the addresses that are made up some last, and the others are made anew every few minutes. Then only the name tells which one it is.</summary>
-    private bool Changes => IsRandom && Address >> 46 != 3;
+    internal bool Changes => IsRandom && Address >> 46 != 3;
 
     public bool IsTheSameAs(Strap other) => Address == other.Address || (Changes && Name.Length > 0 && Name == other.Name);
 

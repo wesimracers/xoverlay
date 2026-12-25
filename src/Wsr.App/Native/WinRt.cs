@@ -176,6 +176,7 @@ internal sealed unsafe class WinRtHandler : IDisposable
     private readonly Action<nint, nint> _happened;
     private Body* _body;
     private volatile bool _closed;
+    private bool _failed;
 
     private struct Body
     {
@@ -247,7 +248,8 @@ internal sealed unsafe class WinRtHandler : IDisposable
         }
         catch (Exception error)
         {
-            Core.Util.Log.Error("an event of Windows", error);
+            // Such events may come a hundred times a second. The first one is enough for the diary.
+            if (!Interlocked.Exchange(ref self->Owner.Target._failed, true)) Core.Util.Log.Error("an event of Windows", error);
         }
         return 0;
     }

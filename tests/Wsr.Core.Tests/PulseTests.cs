@@ -182,6 +182,8 @@ public sealed class PulseTests : IDisposable
         var run = Hold(hidden);
         await _time.Until(() => _radio.IsConnected, step: 0);
         Assert.Equal((later, later.Address), (Assert.Single(_moved), Assert.Single(_radio.Tried)));
+        // Many tell their name only when somebody asks.
+        Assert.Equal(["state", "thorough search", "listen"], _radio.Asked);
         await End(run);
         Assert.False(Mine.IsTheSameAs(later) || Mine.IsTheSameAs(Mine with { Address = Mine.Address + 1 }) || Other.IsTheSameAs(Other with { Address = 1 }));
         Assert.False(hidden.IsTheSameAs(later with { Name = "" }) || (hidden with { Name = "" }).IsTheSameAs(later with { Name = "" }));

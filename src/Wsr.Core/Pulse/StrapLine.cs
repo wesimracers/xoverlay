@@ -78,7 +78,7 @@ internal static class StrapLine
         Strap? found = null;
         try
         {
-            await radio.SearchAsync(thorough: false, (other, _) =>
+            await radio.SearchAsync(thorough: strap.Changes, (other, _) =>
             {
                 if (!strap.IsTheSameAs(other) || Interlocked.CompareExchange(ref found, other, null) is not null) return;
                 enough.CancelAfter(TimeSpan.Zero);

@@ -16,14 +16,19 @@ internal sealed class WindowsStraps : IStrapRadio
         ReceivedFace2 = new("12D9C87B-0399-5F0E-A348-53B02B6B162E"), DeviceStatics2 = new("5F12C06B-3BAC-43E8-AD16-563271BD41C2"), DeviceFace3 = new("AEE9E493-44AC-40DC-AF33-B2C13C01CA46"),
         ServiceFace3 = new("B293A950-0C53-437C-A9B3-5C3210C6E569"), CharacteristicFace = new("59CB50C1-5934-4F68-A198-EB864FA44E6B"), ChangedFace = new("D21BDB54-06E3-4ED8-A263-ACFAC8BA7313"),
         BufferBytes = new("905A0FEF-BC53-11DF-8C49-001E4FC686DA");
+    /// <summary>Since the Windows 10 of May 2020.</summary>
+    private static readonly bool TellsKindOfAddress = Environment.OSVersion.Version.Build >= 19041;
     /// <summary>Bluetooth's own numbers in the form that Windows wants: the service "heart rate" and its "heart rate measurement".</summary>
     private static readonly Guid HeartRate = new("0000180D-0000-1000-8000-00805F9B34FB"), Measurement = new("00002A37-0000-1000-8000-00805F9B34FB");
     internal static readonly Guid ReceivedHandler = WinRt.HandlerFor(Watcher, WatcherFace, Received, ReceivedFace), ChangedHandler = WinRt.HandlerFor(Characteristic, CharacteristicFace, Changed, ChangedFace);
-    private const int LookEvery = 200, LostAfter = 3000, Uncached = 1, CleanUpWithin = 3000;
+    private const int LookEvery = 1000, LostAfter = 3000, Uncached = 1, CleanUpWithin = 3000;
+
+    /// <summary>Devices of all kinds that the last search has heard. With none at all something else is wrong than the strap.</summary>
+    public int Devices { get; private set; }
 
     public Task<BluetoothState> StateAsync(CancellationToken stop) => OnItsOwn("asking for Bluetooth", () => State(stop), stop);
 
-    public Task SearchAsync(bool thorough, Action<Strap, int> seen, CancellationToken stop) => OnItsOwn("searching", () => Search(thorough, seen, stop), stop);
+    public Task SearchAsync(bool thorough, Action<Strap, int> seen, CancellationToken stop) => OnItsOwn("searching", () => Search(thorough, seen, count => Devices = count, stop), stop);
 
     public Task ListenAsync(Strap strap, Action connected, Action<byte[]> heard, CancellationToken stop) => OnItsOwn("connecting", () => Listen(strap, connected, heard, stop), stop);
 
@@ -62,7 +67,7 @@ internal sealed class WindowsStraps : IStrapRadio
 
     private static BluetoothState State(CancellationToken stop)
     {
-        const int off = 2, disabled = 3;
+        const int off = 2, disabled = 3, noSuchClass = unchecked((int)0x80040154), notMade = unchecked((int)0x80004001);
         nint statics = 0, adapter = 0, radio = 0;
         try
         {
@@ -71,6 +76,11 @@ internal sealed class WindowsStraps : IStrapRadio
             if (adapter == 0 || WinRt.Get<byte>(adapter, 9) == 0) return BluetoothState.Missing;
             radio = Ask(adapter, 13, 5000, stop);
             return radio != 0 && WinRt.Get<int>(radio, 9) is off or disabled ? BluetoothState.Off : BluetoothState.On;
+        }
+        catch (ExternalException error) when (error.ErrorCode is noSuchClass or notMade)
+        {
+            // A Windows without the part for Bluetooth.
+            return BluetoothState.Missing;
         }
         finally
         {
@@ -88,6 +98,14 @@ internal sealed class WindowsStraps : IStrapRadio
         private const int Most = 1000;
         private readonly Dictionary<ulong, (string Name, bool HasPulse)> _known = [];
 
+        public int Count
+        {
+            get
+            {
+                lock (_known) return _known.Count;
+            }
+        }
+
         /// <summary>The name, or null when nothing says that this one has a pulse.</summary>
         public string? Hear(ulong address, string name, bool hasPulse)
         {
@@ -101,7 +119,7 @@ internal sealed class WindowsStraps : IStrapRadio
         }
     }
 
-    private static unsafe bool Search(bool thorough, Action<Strap, int> seen, CancellationToken stop)
+    private static unsafe bool Search(bool thorough, Action<Strap, int> seen, Action<int> counted, CancellationToken stop)
     {
         const int aborted = 4, stopped = 3;
         nint watcher = 0;
@@ -123,6 +141,7 @@ internal sealed class WindowsStraps : IStrapRadio
             if (token != 0) _ = ((delegate* unmanaged<nint, long, int>)Com.Method(watcher, 20))(watcher, token);
             if (watcher != 0) _ = ((delegate* unmanaged<nint, int>)Com.Method(watcher, 18))(watcher);
             Com.Release(ref watcher);
+            counted(around.Count);
         }
     }
 
@@ -143,8 +162,8 @@ internal sealed class WindowsStraps : IStrapRadio
             }
             var address = WinRt.Get<ulong>(message, 7);
             if (around.Hear(address, WinRt.TextOf(what, 8).Trim(), hasPulse) is not { } name) return;
-            more = Com.Query(message, ReceivedFace2);
-            seen(new Strap(address, WinRt.Get<int>(more, 6) == 1, name), WinRt.Get<short>(message, 6));
+            if (TellsKindOfAddress) more = Com.Query(message, ReceivedFace2);
+            seen(new Strap(address, more != 0 && WinRt.Get<int>(more, 6) == 1, name), WinRt.Get<short>(message, 6));
         }
         finally
         {
