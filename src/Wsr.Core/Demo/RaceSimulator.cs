@@ -93,6 +93,17 @@ public sealed partial class RaceSimulator
         return seconds;
     }
 
+    /// <summary>What iRacing's own list of the cars around him shows: the reference lap of the car that looks, from its place to the other's. Below 0 = behind.</summary>
+    public float ShownGap(int car, int other)
+    {
+        float Place(int who) => (float)(_cars[who].Distance - Math.Floor(_cars[who].Distance));
+        var type = _cars[car].Class;
+        var way = _cars[other].Distance - _cars[car].Distance;
+        way -= Math.Round(way);
+        var seconds = ReferenceTime(type, Place(other)) - ReferenceTime(type, Place(car));
+        return way > 0 == seconds > 0 ? seconds : seconds + (way > 0 ? _track.LapTimeOf(type) : -_track.LapTimeOf(type));
+    }
+
     /// <summary>
     /// From now on a test decides when this car stops: at the end of this lap, for so many litres and with these tyres, Unknown = the old
     /// ones. Without a stop to make it drives on until the tank is nearly empty and then fills up like everybody else.

@@ -48,9 +48,8 @@ $old = $before | Select-Object -First 1 -ExpandProperty Path
 if (Test-Path "$data\settings.json") { Copy-Item "$data\settings.json" "$Root\backup\settings-$(Get-Date -Format yyMMdd-HHmmss).json" }
 if ($before) {
     # It is asked to close, never killed: it writes down what it has learned.
-    taskkill /IM wesimracers.exe | Out-Null
-    $before | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
-    if (Get-Process wesimracers -ErrorAction SilentlyContinue) { throw 'The running app did not close within 30 s. It was left alone.' }
+    if ((Start-Process "$out\wesimracers.exe" -ArgumentList '--close' -Wait -PassThru).ExitCode -ne 0) { throw 'The running app did not close. It was left alone.' }
+    $before | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
 }
 Start-Process "$out\wesimracers.exe" -ArgumentList '--background' -WorkingDirectory $out
 Start-Sleep 6

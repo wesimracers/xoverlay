@@ -19,6 +19,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     private readonly Runner?[] _runners = new Runner?[Frame.MaxCars];
     private readonly Dictionary<int, CurveSet> _classes = [];
     private readonly Dictionary<string, Reference> _references = [];
+    private readonly Dictionary<int, Reference> _classReferences = [];
 
     /// <summary>Seconds this car needs from one place to another, driving forwards (a lap fraction may wrap over the line).</summary>
     public Reading Seconds(int car, float from, float to) => Along(car, from, LapPlace.Ahead(from, to));
@@ -49,6 +50,29 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
         return reference.TryShare(from, LapPlace.Ahead(from, to), out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+    }
+
+    /// <summary>
+    /// Seconds on the road between a car and another one, whichever is in front, as the game's own list of the cars around him counts them. iRacing
+    /// takes the reference lap of HIS car's model for every car: beside its box in a race of four classes 93 cars were 0.02 s off, nine of ten within
+    /// 0.06 s, with any other curve up to five seconds. The other games have no such lap, there it is his own pace as soon as it is known.
+    /// </summary>
+    public Reading AsInTheGame(int car, float here, int other, float there)
+    {
+        if (Info.Driver(car) is not { } driver) return Reading.Unknown;
+        var isAhead = LapPlace.Way(here, there) > 0;
+        var (from, to) = isAhead ? (here, there) : (there, here);
+        var lap = driver.ReferenceLap;
+        if (!(lap > 0)) return Knows(car) ? Seconds(car, from, to) : Reading.Unknown;
+        var way = LapPlace.Ahead(from, to);
+        if (_references.TryGetValue(driver.CarPath, out var model) && model.TryShare(from, way, out var share)) return Reading.Measured(share * lap);
+        // Nobody else drives his model and he has not been round yet: the others of his class brake and turn at the same places.
+        if (_classReferences.TryGetValue(driver.ClassId, out var others) && others.TryShare(from, way, out share)) return Reading.Measured(share * lap);
+        // In the first lap nobody has been everywhere. But the game gives each car its time on the reference lap of its own model, and as a share of the lap that is nearly the same place on his.
+        if (Frame.Cars[car].SimTimeAtPosition is > 0 and var mine && Frame.Cars[other].SimTimeAtPosition is > 0 and var his && Info.Driver(other) is { ReferenceLap: > 0 } theirs)
+            return Reading.Estimated(Math.Max(0, LapPlace.Way(mine / lap, his / theirs.ReferenceLap) * (isAhead ? 1 : -1)) * lap);
+        // A replay file holds none of that: the shape of his own laps.
+        return Reading.Estimated((Knows(car) ? Seconds(car, from, to).Value / Lap(car) : way) * lap);
     }
 
     /// <summary>Somebody of its class has driven a whole clean lap before our eyes.</summary>
@@ -110,6 +134,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         foreach (var runner in _runners) runner?.Reset();
         _classes.Clear();
         _references.Clear();
+        _classReferences.Clear();
     }
 
     public override void Forget(int car) => _runners[car]?.Reset();
@@ -165,7 +190,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         if (!(sample.SimTimeAtPosition > 0) || !(driver.ReferenceLap > 0)) return;
         if (!_references.TryGetValue(driver.CarPath, out var reference)) _references[driver.CarPath] = reference = new Reference();
-        reference.Note(sample.LapFraction, sample.SimTimeAtPosition / driver.ReferenceLap);
+        if (!_classReferences.TryGetValue(driver.ClassId, out var shared)) _classReferences[driver.ClassId] = shared = new Reference();
+        var share = sample.SimTimeAtPosition / driver.ReferenceLap;
+        reference.Note(sample.LapFraction, share);
+        shared.Note(sample.LapFraction, share);
     }
 
     /// <summary>Follows one car and notes the moment it passes each cell border.</summary>

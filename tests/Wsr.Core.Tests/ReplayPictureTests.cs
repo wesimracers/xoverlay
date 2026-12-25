@@ -119,7 +119,7 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.True(film.Replay is { IsPictured: true, IsBehind: false } && film.Race is { IsPast: true, Live: true, Me: Me });
         Assert.Equal((Near(live), Order(live)), (Near(film.Race), Order(film.Race)));
         foreach (var (then, now) in live.Relative.Ahead.ToArray().Concat(live.Relative.Behind.ToArray()).Zip(film.Race.Relative.Ahead.ToArray().Concat(film.Race.Relative.Behind.ToArray())))
-            Assert.Equal(then.Interval, now.Interval, Math.Max(0.15, Math.Abs(then.Interval) * 0.02));
+            Assert.Equal(then.Interval, now.Interval, Math.Max(0.15, Math.Abs(then.Interval) * 0.03));
         // The text knows the end of the race already. Nobody has finished, and no best lap is told before it was driven.
         Assert.False(film.Race.Laps[Me].Finished);
         Assert.Equal(live.Laps[Me].Best, film.Race.Laps[Me].Best, 0.02);

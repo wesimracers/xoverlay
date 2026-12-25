@@ -53,6 +53,8 @@ internal static class Program
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
+            // For a script that puts another version in the place of the one that runs. Windows' own "taskkill" reaches only programs with an open window.
+            ["--close"] => CloseTheOther() ? 0 : 1,
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),

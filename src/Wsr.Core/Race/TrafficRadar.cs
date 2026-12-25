@@ -146,7 +146,7 @@ public sealed class TrafficRadar : RaceModule
         for (var i = 0; i < rows.Length; i++)
         {
             ref readonly var row = ref rows[i];
-            if (!(MathF.Abs(row.Interval) <= within) || row.Role != role || _trouble[row.Car] != HazardKind.None || !IsTraffic(row.Car)) continue;
+            if (!(row.Arrives <= within) || row.Role != role || _trouble[row.Car] != HazardKind.None || !IsTraffic(row.Car)) continue;
             // Whoever has spun behind the player does not arrive.
             if (role == RelativeRole.FasterClass && Slower(row.Car, Window) > SlowForLong) continue;
             met[cars++] = Meet(row, me, out var seconds, out var place) ? (seconds, place, i) : (float.PositiveInfinity, float.NaN, i);
@@ -172,11 +172,11 @@ public sealed class TrafficRadar : RaceModule
         if (row.Interval > 0) return Meetings.Meet(me, row.Car, MeetWithin, out seconds, out place);
         // After a spin, or with a broken car, the others are there much sooner.
         var slower = Slower(me, 2 * Window);
-        (seconds, place) = (-row.Interval, Frame.Cars[me].LapFraction);
+        (seconds, place) = (row.Arrives, Frame.Cars[me].LapFraction);
         return slower > Standing || Meetings.Meet(row.Car, me, MeetWithin, out seconds, out place, slower > SlowForLong ? slower : 1);
     }
 
-    private static TrafficItem Alone(in RelativeRow row) => new() { Car = row.Car, GroupSize = 1, Seconds = MathF.Abs(row.Interval), MeetsIn = float.NaN, MeetsAt = float.NaN };
+    private static TrafficItem Alone(in RelativeRow row) => new() { Car = row.Car, GroupSize = 1, Seconds = row.Arrives, MeetsIn = float.NaN, MeetsAt = float.NaN };
 
     private void Join(ref TrafficItem group, int car)
     {
@@ -197,13 +197,13 @@ public sealed class TrafficRadar : RaceModule
         var last = float.NaN;
         foreach (ref readonly var row in Race.Relative.Ahead)
         {
-            if (!(row.Interval <= LookAhead) || !IsTraffic(row.Car)) continue;
+            if (!(row.Arrives <= LookAhead) || !IsTraffic(row.Car)) continue;
             var slower = Slower(row.Car, Window);
             var kind = Judge(row.Car, slower, everybody, before[row.Car]);
             _trouble[row.Car] = kind;
             if (kind == HazardKind.None) continue;
-            var isNext = row.Interval - last <= OneGroup;
-            last = row.Interval;
+            var isNext = row.Arrives - last <= OneGroup;
+            last = row.Arrives;
             if (isNext)
             {
                 ref var group = ref _hazards[_hazardCount - 1];
@@ -214,11 +214,11 @@ public sealed class TrafficRadar : RaceModule
             ref var item = ref _hazards[_hazardCount++];
             item = Alone(row) with { Hazard = kind };
             // In recorded races four of five slow cars were passed where this says. Who comes out of the pits soon drives faster.
-            if (slower > Standing) Forecast(ref item, row.Interval, Frame.Cars[row.Car].LapFraction, sure: true);
+            if (slower > Standing) Forecast(ref item, row.Arrives, Frame.Cars[row.Car].LapFraction, sure: true);
             else if (Meetings.Meet(me, row.Car, MeetWithin, out var seconds, out var place, slower)) Forecast(ref item, seconds, place, kind != HazardKind.PitExit && seconds <= TrafficMeetings.NameFrom);
         }
         foreach (ref readonly var row in Race.Relative.Ahead)
-            if (row.Interval <= LookAhead && Race.Pits[row.Car].InLane) MeetAtPitExit(me, row.Car);
+            if (row.Arrives <= LookAhead && Race.Pits[row.Car].InLane) MeetAtPitExit(me, row.Car);
         _hazards.AsSpan(0, _hazardCount).Sort(static (a, b) => a.Seconds.CompareTo(b.Seconds));
     }
 
@@ -265,11 +265,11 @@ public sealed class TrafficRadar : RaceModule
         {
             foreach (ref readonly var row in Race.Relative.Ahead)
             {
-                if (!(row.Interval <= settings.ClosingGap) || !IsTraffic(row.Car) || !Shrinks(me, row.Car, settings.ClosingTime, settings.ClosingRate)) continue;
+                if (!(row.Arrives <= settings.ClosingGap) || !IsTraffic(row.Car) || !Shrinks(me, row.Car, settings.ClosingTime, settings.ClosingRate)) continue;
                 found = true;
                 // Several cars in one accident, or two side by side, are one alarm.
-                if (!ClosingFast) Race.Events.Add(RaceEventKind.ClosingFast, me, row.Car, row.Interval);
-                (ClosingFast, ClosingGap, _closingUntil) = (true, row.Interval, Race.Now + 1);
+                if (!ClosingFast) Race.Events.Add(RaceEventKind.ClosingFast, me, row.Car, row.Arrives);
+                (ClosingFast, ClosingGap, _closingUntil) = (true, row.Arrives, Race.Now + 1);
                 break;
             }
         }

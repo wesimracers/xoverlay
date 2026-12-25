@@ -24,10 +24,39 @@ public sealed class GapTests
         }
     }
 
+    /// <summary>
+    /// His word: iRacing's own Relative is the right one. It counts every car with the reference lap of the car he drives, so a prototype that is here in
+    /// four seconds stands there with five. A car of a slower class ahead and of a faster one behind, both with the line between them and without.
+    /// </summary>
+    [Fact]
+    public void Seconds_are_those_of_the_games_own_relative()
+    {
+        var (race, simulator, frame) = Start(DemoScript.Busy);
+        simulator.RunUntil(700, 0.25, frame, f => race.Update(f, simulator.Info));
+        var (seen, over, different, errors) = (0, 0, 0, new List<float>());
+        simulator.RunUntil(1000, 0.5, frame, f =>
+        {
+            race.Update(f, simulator.Info);
+            foreach (var row in race.Relative.Ahead.ToArray().Concat(race.Relative.Behind.ToArray()))
+            {
+                var shown = simulator.ShownGap(race.Me, row.Car);
+                if (MathF.Abs(shown) > 40) continue;
+                seen++;
+                if (row.Interval > 0 ? f.Cars[row.Car].LapFraction < f.PlayerCar.LapFraction : f.Cars[row.Car].LapFraction > f.PlayerCar.LapFraction) over++;
+                errors.Add(MathF.Abs(row.Interval - shown));
+                Assert.Equal(Trust.Measured, row.Trust);
+                if (MathF.Abs(MathF.Abs(row.Interval) - row.Arrives) > 1) different++;
+            }
+        });
+        Assert.True(seen > 5000 && over > 500 && different > 500, $"{seen} cars, {over} over the line, {different} that arrive at another time");
+        errors.Sort();
+        Assert.True(errors[seen / 2] < 0.02f && errors[^1] < 0.2f, $"typical {errors[seen / 2]:F3} s, worst {errors[^1]:F3} s");
+    }
+
     [Fact]
     public void Before_anybody_has_a_clean_lap_gaps_are_estimates_but_already_usable()
     {
-        var (errors, _) = Measure(DemoScript.Busy, from: 170, until: 230, 0.1, onlyEstimates: true);
+        var (errors, _) = Measure(DemoScript.Busy, from: 170, until: 230, 0.1);
         foreach (var (kind, values) in errors)
         {
             values.Sort();
@@ -53,6 +82,8 @@ public sealed class GapTests
             if (race.Curves.Knows(race.Me) || !race.Session.Racing) return;
             foreach (var row in race.Relative.Ahead) Compare(row, simulator.TrueGap(race.Me, row.Car));
             foreach (var row in race.Relative.Behind) Compare(row, simulator.TrueGap(row.Car, race.Me));
+            foreach (var row in race.Relative.Ahead.ToArray().Concat(race.Relative.Behind.ToArray()))
+                if (MathF.Abs(row.Metres) < 100 && sim == Sim.IRacing && !(MathF.Abs(row.Interval - simulator.ShownGap(race.Me, row.Car)) < (row.Trust == Trust.Measured ? 0.15f : 0.5f))) wrong.Add($"{row.Metres:F0} m shown as {row.Interval:F1} s, by the game as {simulator.ShownGap(race.Me, row.Car):F1} s");
         });
         Assert.True(seen > 5000, $"{seen}");
         Assert.True(wrong.Count == 0, $"{wrong.Count} of {seen}: {string.Join(", ", wrong.Take(5))}");
@@ -66,9 +97,9 @@ public sealed class GapTests
         void Compare(in RelativeRow row, float truth)
         {
             // Without a reference lap nobody knows anything in the first moment after the green flag.
-            if (!(MathF.Abs(row.Metres) < 100) || !(truth < 10) || (sim != Sim.IRacing && float.IsNaN(row.Interval))) return;
+            if (!(MathF.Abs(row.Metres) < 100) || !(truth < 10) || (sim != Sim.IRacing && float.IsNaN(row.Arrives))) return;
             seen++;
-            if (!(MathF.Abs(MathF.Abs(row.Interval) - truth) < 2)) wrong.Add($"{row.Metres:F0} m {row.Interval:F1} s, really {truth:F1} s");
+            if (!(MathF.Abs(row.Arrives - truth) < 2)) wrong.Add($"{row.Metres:F0} m {row.Arrives:F1} s, really {truth:F1} s");
         }
     }
 
@@ -117,7 +148,7 @@ public sealed class GapTests
 
     private static (RaceState Race, RaceSimulator Simulator, Frame Frame) Start(DemoScript script) => (new RaceState(NoKnowledge.Instance), new RaceSimulator(script), new Frame());
 
-    private static (Dictionary<string, List<float>> Errors, int Unknown) Measure(DemoScript script, double from, double until, double step, bool onlyEstimates = false)
+    private static (Dictionary<string, List<float>> Errors, int Unknown) Measure(DemoScript script, double from, double until, double step)
     {
         var (race, simulator, frame) = Start(script);
         simulator.RunUntil(from, Math.Min(step, 0.25), frame, f => race.Update(f, simulator.Info));
@@ -131,16 +162,14 @@ public sealed class GapTests
             next += 2;
             foreach (var row in race.Relative.Ahead)
             {
-                if (f.Cars[row.Car].OnPitRoad || f.PlayerCar.OnPitRoad || row.Interval > 20) continue;
-                if (row.Trust == Trust.Unknown) unknown++;
-                if (onlyEstimates && row.Trust != Trust.Estimated) continue;
-                errors[race.SameClass(race.Me, row.Car) ? "same class" : "other class"].Add(MathF.Abs(row.Interval - simulator.TrueGap(race.Me, row.Car)));
+                if (f.Cars[row.Car].OnPitRoad || f.PlayerCar.OnPitRoad || row.Arrives > 20) continue;
+                if (float.IsNaN(row.Arrives)) unknown++;
+                errors[race.SameClass(race.Me, row.Car) ? "same class" : "other class"].Add(MathF.Abs(row.Arrives - simulator.TrueGap(race.Me, row.Car)));
             }
             foreach (var row in race.Relative.Behind)
             {
-                if (f.Cars[row.Car].OnPitRoad || f.PlayerCar.OnPitRoad || row.Interval < -20) continue;
-                if (onlyEstimates && row.Trust != Trust.Estimated) continue;
-                errors[race.SameClass(race.Me, row.Car) ? "same class" : "other class"].Add(MathF.Abs(-row.Interval - simulator.TrueGap(row.Car, race.Me)));
+                if (f.Cars[row.Car].OnPitRoad || f.PlayerCar.OnPitRoad || row.Arrives > 20) continue;
+                errors[race.SameClass(race.Me, row.Car) ? "same class" : "other class"].Add(MathF.Abs(row.Arrives - simulator.TrueGap(row.Car, race.Me)));
             }
         });
         return (errors, unknown);
