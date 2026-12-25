@@ -40,10 +40,10 @@ public sealed class DirectorReasonTests
             case "other tyres": Open(DoorKind.OtherTyres, Lap + 2, 20); break;
             case "far door": Open(DoorKind.SkipAStop, Lap + 12, 20); break;
             case "cheap door": Open(DoorKind.SkipAStop, Lap + 2, 3); break;
-            case "too dear": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(2, 10, 30, 8, 6, float.NaN, [], Trust.Measured)); break;
-            case "not known": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 30, 6, 1, float.NaN, [], Trust.Unknown)); break;
+            case "too dear": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(2, 10, 30, 8, float.NaN, [], Trust.Measured)); break;
+            case "not known": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 30, 6, float.NaN, [], Trust.Unknown)); break;
             case "where":
-                Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(0.1f, 1, 30, 8, 6, 50, [1, 7], Trust.Measured));
+                Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(0.1f, 1, 30, 8, 50, [1, 7], Trust.Measured));
                 race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, Lap);
                 break;
             case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1, state.Track.Corners[0].Apex) }); break;
