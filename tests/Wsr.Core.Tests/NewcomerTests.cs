@@ -151,6 +151,17 @@ public sealed partial class NewcomerTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_has_given_the_first_job_is_not_asked_for_it_again()
+    {
+        var stage = Open("Buttons", app => (app.Settings.Buttons.Profiles[0].Mappings, app.Settings.Buttons.Always) = ([], []));
+        Assert.True(stage.Shows("Nothing here yet. Choose what you want first, then press the button for it."));
+        stage.App.Settings.Buttons.Always.Add(new Mapping { Input = "Key:F13", Action = new ButtonAction { Kind = ActionKind.App, Command = "talk" } });
+        stage.Send(default);
+        Assert.True(stage.Shows("Choose what you want next, then press the button for it.") && stage.Shows("Press a key in the game"));
+        Assert.False(stage.Shows("Nothing here yet. Choose what you want first, then press the button for it."));
+    }
+
+    [Fact]
     public void A_job_counts_as_soon_as_a_button_does_it()
     {
         var settings = new ButtonSettings();
