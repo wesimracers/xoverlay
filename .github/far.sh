@@ -1,28 +1,21 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300
-mkdir -p out
-cat > plant.ps1 <<'PS'
-param([string]$place)
-New-Item -ItemType Directory -Force C:\planted | Out-Null
-Set-Content C:\planted\overlay.json '{"windows":{}}'
-if (-not (Get-SmbShare -Name planted -ErrorAction SilentlyContinue)) { New-SmbShare -Name planted -Path C:\planted -ReadAccess Everyone | Out-Null }
-$folder = Join-Path $env:APPDATA 'InputForge'
-New-Item -ItemType Directory -Force $folder | Out-Null
-$path = ($place + '\OverlayApp.exe').Replace('\', '\\')
-Set-Content (Join-Path $folder 'config.json') ('{"Profiles":[{"Name":"P","Mappings":[{"Input":"Key:F5","Action":{"Type":"Launch","Path":"' + $path + '"}}]}]}')
-PS
-cat > seen.ps1 <<'PS'
-$me = [Environment]::UserName
-Get-SmbSession | ForEach-Object { "a server saw a login: account is mine = $($_.ClientUserName -like "*$me"), open files $($_.NumOpens)" }
-if (-not (Get-SmbSession)) { "no server saw a login" }
-PS
-export REPORT="$PWD/out/share.txt"
-echo "--- before"; powershell -NoProfile -ExecutionPolicy Bypass -File seen.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File plant.ps1 -place '\\127.0.0.1\planted'
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryShare" 2>&1 | tail -2 | cut -c1-200
-cat out/share.txt
-echo "--- after the first start"; powershell -NoProfile -ExecutionPolicy Bypass -File seen.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File plant.ps1 -place '\\192.0.2.77\racing'
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryShare" 2>&1 | tail -2 | cut -c1-200
-echo "--- a server that does not answer"; cat out/share.txt
+dotnet build tools/Wsr.Lab -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u
+L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"; ls tools/Wsr.Lab/bin/Release/net10.0/*.dll | head
+( $L pages out/p860 size=860x560 scale=1 > out/cut860.txt 2>&1 ) &
+( $L pages out/p1180 size=1180x820 scale=1 > out/cut1180.txt 2>&1 ) &
+( $L pages out/p1920 size=1920x1080 scale=1 > out/cut1920.txt 2>&1 ) &
+wait
+( $L pages out/p860x15 size=1290x840 scale=1.5 > out/cut860x15.txt 2>&1 ) &
+( $L pages out/p1180x15 size=1770x1230 scale=1.5 > out/cut1180x15.txt 2>&1 ) &
+( $L pages out/p1920x15 size=1920x1080 scale=1.5 > out/cut1920x15.txt 2>&1 ) &
+wait
+mkdir -p out/ov
+for s in busy dry drying lmu; do $L overlays out/ov/$s.png scene=$s > out/ov/$s.txt 2>&1; done
+$L overlays out/ov/busy15.png scene=busy scale=1.5
+$L screen out/ov/screen.png; $L screen out/ov/screen1440.png width=2560 height=1440 pixels=24
+$L views out/ov/views; $L views out/ov/viewsblind colours=blind; $L views out/ov/viewsbright ground=bright
+$L cockpit out/ov/cockpit.png; $L cockpit out/ov/cockpit-blind.png colors=blind; $L cockpit out/ov/cockpit-bright.png ground=bright
+$L tables out/ov/tables; $L target out/ov/target.png; $L target out/ov/target-blind.png colours=blind; $L chat out/ov/chat.png
+$L track out/ov/track.png busy; $L icon out/ov/app.ico
+cat out/cut*.txt; du -sh out; find out -name "*.png" | wc -l
