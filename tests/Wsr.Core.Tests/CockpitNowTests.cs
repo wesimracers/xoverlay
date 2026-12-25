@@ -317,6 +317,22 @@ public sealed class CockpitNowTests
         }
     }
 
+    /// <summary>The first one on slicks was slower for some laps in a recorded race, and three laps later all the others had them: wets that are faster on a drying track are so only for the moment.</summary>
+    [Theory]
+    [InlineData(TrackTrend.Drying, 'D', false)]
+    [InlineData(TrackTrend.Drying, 'W', true)]
+    [InlineData(TrackTrend.Steady, 'D', true)]
+    public void Tyres_that_are_better_only_for_the_moment_are_not_told(TrackTrend track, char planned, bool isTold)
+    {
+        var (stage, lit) = (Running(), 0);
+        NextLook(stage.Race.Weather) = double.MaxValue;
+        Track(stage.Race.Weather, track);
+        Tyres(stage.Race.Weather, new Crossover { Better = TyreKind.Wet, Gain = 1.2f, Cars = 5, Trust = Trust.Measured });
+        Plan(stage.Race.Strategy, new StopOption { Stops = [new PlannedStop(40, 40, float.NaN, planned)] });
+        stage.Run(120, () => lit += Now(stage).Kind == NowKind.OtherTyres ? 1 : 0);
+        Assert.Equal(isTold, lit > 0);
+    }
+
     /// <summary>The stop window opens, and three seconds later a faster car comes.</summary>
     [Fact]
     public void What_a_faster_car_has_covered_is_told_when_it_has_passed()
@@ -335,6 +351,9 @@ public sealed class CockpitNowTests
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Crossover")]
     private static extern void Tyres(WeatherTrend weather, Crossover crossover);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Track")]
+    private static extern void Track(WeatherTrend weather, TrackTrend track);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_Window")]
     private static extern void Window(StrategyDesk desk, (int, int) window);

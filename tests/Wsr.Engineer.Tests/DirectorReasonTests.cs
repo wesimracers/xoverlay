@@ -136,6 +136,25 @@ public sealed class DirectorReasonTests
         Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
     }
 
+    /// <summary>The first one on slicks was slower for some laps in a recorded race. "Wets are faster now" would have sent him back, and three laps later all the others had slicks.</summary>
+    [Theory]
+    [InlineData(TrackTrend.Drying, 'D', "")]
+    [InlineData(TrackTrend.Drying, 'W', "tyres.switch")]     // the plan takes them: there is a long way to go
+    [InlineData(TrackTrend.GettingWetter, 'D', "tyres.switch")]
+    [InlineData(TrackTrend.Steady, 'D', "tyres.switch")]
+    public void Tyres_that_are_faster_only_for_the_moment_are_no_reason_to_change(TrackTrend track, char planned, string call)
+    {
+        var race = new DirectorRace { Plan = new StopOption { Stops = [new PlannedStop(20, 40, float.NaN, planned)] } };
+        race.To(5, 0.05f);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Weather, nameof(WeatherTrend.Track), track);
+            Planted.Set(state.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Better = TyreKind.Wet, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        };
+        race.Run(200);
+        Assert.Equal(call, string.Join(" ", race.Said.Where(said => said.StartsWith("tyres.", StringComparison.Ordinal))));
+    }
+
     [Fact]
     public void That_the_track_was_declared_dry_is_told()
     {

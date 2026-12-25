@@ -219,7 +219,7 @@ internal sealed class TyreNotice() : Notice("tyres")
         }
         var (other, mine) = (race.Weather.Crossover, race.Tyres.Kind(race.Me));
         var (stops, lap) = (race.Strategy.Plan?.Stops, LapOf(race));
-        var isReal = other.Active && other.Better != TyreKind.Unknown && mine != TyreKind.Unknown && other.Better != mine;
+        var isReal = other.Active && other.Better != TyreKind.Unknown && mine != TyreKind.Unknown && other.Better != mine && !race.Strategy.OtherTyresPass;
         // Until the next stop, or to the end when none is planned: then changing them costs a whole one.
         var (laps, cost) = stops is [var next, ..] ? (next.Lap - lap + 1, 0) : (race.Finish.LapsToGo, race.Strategy.PitLoss.IsKnown ? race.Strategy.PitLoss.Value : UsualStop);
         if (isReal && other.Trust == Trust.Measured && other.Gain * laps > cost + WorthTelling)
