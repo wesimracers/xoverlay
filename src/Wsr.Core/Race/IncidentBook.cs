@@ -19,6 +19,8 @@ public sealed class IncidentBook : RaceModule
     private const float BigSlide = 8, LongSlide = 0.3f;
     /// <summary>Seconds and metres per second from which on another car is close and a wind is felt.</summary>
     private const float Close = 0.8f, FeltWind = 4;
+    /// <summary>Points that a single contact costs in iRacing.</summary>
+    public const int OneContact = 4;
     /// <summary>LMU counts track limits in quarters of a point.</summary>
     private const float Quarter = 0.25f;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>
@@ -134,7 +136,8 @@ public sealed class IncidentBook : RaceModule
         Reckon(me, limit < 0 ? -1 : limit - now, quarters ? UsualCuts : UsualPoints, quarters ? CutsPerHour : IncidentsPerHour);
     }
 
-    private static int NextLimit(int points, EventRules rules)
+    /// <summary>Points at which the next penalty comes, or the end of the race when that is sooner; below 1 when there is no limit.</summary>
+    public static int NextLimit(int points, EventRules rules)
     {
         var next = points < rules.IncidentPenaltyAt ? rules.IncidentPenaltyAt : rules is { IncidentPenaltyAt: > 0, IncidentPenaltyEvery: > 0 } ? points + rules.IncidentPenaltyEvery - ((points - rules.IncidentPenaltyAt) % rules.IncidentPenaltyEvery) : -1;
         return next < 0 || (rules.IncidentDisqualifyAt > 0 && rules.IncidentDisqualifyAt < next) ? rules.IncidentDisqualifyAt : next;
