@@ -444,6 +444,7 @@ public sealed class FactsPictureTests
     {
         var play = new FactsRace(DemoScript.Busy with { Player = 4, RaceSeconds = 3600 });
         var (told, wrong) = (0, new List<string>());
+        Span<LapGap> line = stackalloc LapGap[1];
         for (var at = 600; at < 3400; at += 7)
         {
             play.To(at);
@@ -454,7 +455,6 @@ public sealed class FactsPictureTests
                 if (trend is not ("closing" or "growing") || sheet.Find(block + ".gap_s") is not { } gap) continue;
                 var other = new RaceOrder(race).Next(race.Me, step);
                 var (front, back) = step < 0 ? (other, race.Me) : (race.Me, other);
-                Span<LapGap> line = stackalloc LapGap[1];
                 if (GapHistory.Read(race, front, back, line) == 0) continue;
                 told++;
                 if ((gap.Value - line[0].Seconds) * (trend == "growing" ? 1 : -1) < -0.26) wrong.Add($"{at} s: {block} {gap.Value:F1} s, {line[0].Seconds:F1} s at the line, {trend}");
