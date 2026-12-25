@@ -735,7 +735,7 @@ public sealed class DayOneComebackTests : ComesBack
         if (sawAllFuel) Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
         // Who has not seen a whole lap yet can only guess how long the way to the leader or to the flag is. But he does not say that somebody is right behind him who is not.
-        if (again.Finish.Certainty > 0.5f) Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));
+        Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));
         foreach (var table in whole.Standings.Classes)
             foreach (var row in table.Rows)
                 if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car}", row.GapToLeader, known.GapToLeader, 2 + (row.GapToLeader * 0.45f));
