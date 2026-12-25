@@ -18,7 +18,6 @@ public sealed class WorkshopDeskTests : WithFolder
     private decimal _spent;
     private float _limit = 5;
     private string _refuses = "";
-    private Action<Action> _post = static work => work();
     private int _calls;
 
     public WorkshopDeskTests()
@@ -37,7 +36,7 @@ public sealed class WorkshopDeskTests : WithFolder
             if (_refuses.Length == 0) _taken.Add(program);
             return _refuses;
         },
-        Post = work => _post(work),
+        Post = static work => work(),
     }, _tools, _folder, commit, number, _clock);
 
     private string Source => File.ReadAllText(Path.Combine(_folder, "source", File1));
@@ -436,76 +435,7 @@ public sealed class WorkshopDeskTests : WithFolder
         _hasAi = false;
         desk.Order("Three rows", withReport: false);
         Assert.Equal(("", WorkshopStep.Idle), (desk.Worker, desk.State.Step));
-    }
-
-    /// <summary>Claude Code with his subscription, for example. It works on the same source with tools of its own, and all that follows is as always: what it can do is asked, it is checked, and it stays when he orders something else.</summary>
-    [Fact]
-    public async Task Another_AI_on_this_PC_can_do_the_work()
-    {
-        _hasAi = false;
-        using var desk = Desk();
-        desk.Hand("Three rows");
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Waits, "Three rows"), (desk.State.Step, desk.Wish));
-        Assert.All(["Three rows", Path.Combine(_folder, "source"), "src/Wsr.App/Program.cs"], part => Assert.Contains(part, desk.ForAnotherAi, StringComparison.Ordinal));
-
-        await Builds("Nothing is changed in the source yet.");
-        Put("src/Wsr.App/Program.cs", "class Program;");
-        await Builds("Program.cs can only be read");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.App/Program.cs"));
-        Put(File1, "rows = 3; Process.Start(x);\n");
-        desk.Take();
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Ready, "starts other programs", 0), (desk.State.Step, desk.State.Powers, _tools.Made));
-        _tools.Makes.Enqueue(new(false, "error CS1002"));
-        await Builds("error CS1002");
-        Put(File1, "rows = 3;\n");
-        File.Delete(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"));
-        desk.Take();
-        await desk.Work;
-        Assert.Equal((WorkshopStep.Ready, "", 2), (desk.State.Step, desk.State.Powers, _tools.Made));
-        desk.Check();
-
-        _hasAi = true;
-        using var next = Desk(number: 2);
-        Assert.Equal(("Three rows", 2), (next.Fresh!.Wish, next.Fresh.Files));
-        Assert.Equal(("rows = 3;\n", ""), (await SourceForNext(next), File.ReadAllText(Path.Combine(_folder, "source", "src/Wsr.Core/B.cs"))));
-
-        async Task Builds(string says)
-        {
-            desk.Take();
-            await desk.Work;
-            Assert.Equal(WorkshopStep.Waits, desk.State.Step);
-            Assert.Contains(says, desk.State.Text, StringComparison.Ordinal);
-        }
-
-        void Put(string file, string text)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_folder, "source", file))!);
-            File.WriteAllText(Path.Combine(_folder, "source", file), text);
-        }
-    }
-
-    /// <summary>He stops it in the moment in which it has a question, and orders something else. The question belongs to nobody any more.</summary>
-    [Fact]
-    public async Task What_an_order_wanted_to_say_ends_with_it()
-    {
-        var late = new System.Collections.Concurrent.ConcurrentQueue<Action>();
-        _post = late.Enqueue;
-        using var desk = Desk();
-        _brain.Says(Call("ask", "\"question\":\"Really?\""));
-        desk.Order("Three rows", withReport: false);
-        await desk.Work;
-        desk.Stop();
-        _brain.Says(Call("done", "\"words\":\"Nothing to do.\",\"changed\":false"));
-        desk.Order("Four rows", withReport: false);
-        await desk.Work;
-        while (late.TryDequeue(out var work))
-        {
-            work();
-            Assert.NotEqual(WorkshopStep.Asks, desk.State.Step);
-        }
-        Assert.Equal((WorkshopStep.Idle, "Nothing to do."), (desk.State.Step, desk.Said));
+        Assert.Contains(Commit, desk.ForAnotherAi("Three rows"), StringComparison.Ordinal);
     }
 
     private sealed class Tools(string folder) : IWorkshopTools

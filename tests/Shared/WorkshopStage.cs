@@ -24,6 +24,5 @@ internal sealed class StandInWorkshop : IWorkshopDesk
     public void Take() => Asked.Add("take");
     public void Undo() => Asked.Add("undo");
     public void Seen() => Asked.Add("seen");
-    public void Hand(string wish) => Asked.Add($"hand: {wish}");
-    public string ForAnotherAi => $"Another AI, please: {Wish}";
+    public string ForAnotherAi(string wish) => $"Another AI, please: {wish}";
 }
