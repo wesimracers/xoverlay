@@ -11,9 +11,9 @@ public sealed class NetTests
     public async Task A_streamed_answer_is_read_entry_by_entry()
     {
         const string text = "event: one\ndata: {\"a\":1}\n\n: a comment\n\ndata: first\ndata:second\n\ndata: [DONE]\n";
-        var found = new List<StreamedEvent>();
+        var found = new List<string>();
         await foreach (var entry in EventStream.ReadAsync(new MemoryStream(Encoding.UTF8.GetBytes(text)), default)) found.Add(entry);
-        Assert.Equal([new("one", "{\"a\":1}"), new("", "first\nsecond"), new("", "[DONE]")], found);
+        Assert.Equal(["{\"a\":1}", "first\nsecond", "[DONE]"], found);
     }
 
     [Fact]
