@@ -20,7 +20,7 @@ namespace Wsr.App.Host;
 internal sealed class OverlayHost : IDisposable
 {
     private const int ErrorsBeforeOff = 20;
-    private const double OutOfTheCar = 2, LookEvery = 2;
+    private const double OutOfTheCar = 2, LookEvery = 2, LongestWait = 0.5;
     /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
     /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
@@ -148,10 +148,12 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
-    public List<ShownText> Shown()
+    /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
+    public List<ShownText> Shown(bool everything = false)
     {
         var hasBought = Context.Race.Target.Lap is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
+            .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
     public void Apply(AppSettings settings)
@@ -214,7 +216,7 @@ internal sealed class OverlayHost : IDisposable
         LayOut();
     }
 
-    /// <summary>In the garage a table shows everybody who is there, and at the start of a session that is nobody.</summary>
+    /// <summary>A car shows its energy for the first time when it is on track, and Fuel gets a second line. Who sits in the car keeps his sizes, so that is looked for in the garage.</summary>
     private bool HasGrown(double clock)
     {
         if (clock < _nextLook) return false;
@@ -237,6 +239,8 @@ internal sealed class OverlayHost : IDisposable
             LayOut();
         }
         FollowSession(clock);
+        // Between two readings of the game whatever glides goes on by our clock. The clock of a replay stands still with its picture.
+        _shown.Late = _shown.Race.IsPast ? 0 : Math.Clamp(clock - _shown.Race.Now, 0, LongestWait);
         var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
@@ -303,7 +307,7 @@ internal sealed class OverlayHost : IDisposable
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
-                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
                 window.Present(_dirty.Boxes);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
@@ -398,6 +402,8 @@ internal sealed class OverlayHost : IDisposable
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
+        /// <summary>What stands still in it.</summary>
+        public Backdrop Backdrop { get; } = new();
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {
@@ -466,6 +472,7 @@ internal sealed class OverlayHost : IDisposable
         public void Dispose()
         {
             CloseSign();
+            Backdrop.Dispose();
             Window?.Dispose();
             Window = null;
         }
