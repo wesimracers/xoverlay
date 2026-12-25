@@ -70,8 +70,10 @@ function Log { @(Get-ChildItem "$data/logs" -Filter *.log -ErrorAction SilentlyC
 # A list of files shows old sizes as long as somebody writes.
 function Here { $sum = 0; if (Test-Path $ears) { foreach ($file in [IO.Directory]::GetFiles($ears)) { try { $open = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite, Delete'); $sum += $open.Length; $open.Close() } catch { } } }; $sum }
 function Understood { @((Log) -match 'free ears: .* took').Count }
+# By the clock of the log: this script may get its own turn much later.
+function Delay($lines, $up) { if (($lines -match 'free ears: .* took')[-1] -match '(\d\d:\d\d:\d\d\.\d+) info') { ([datetime]::ParseExact($Matches[1], 'HH:mm:ss.fff', $null) - $up).TotalSeconds } }
 function Wait-Understood($before, $what) {
-    for ($up = Get-Date; ((Get-Date) - $up).TotalSeconds -lt 60; Start-Sleep -Milliseconds 100) { if ((Understood) -gt $before) { Say ('{0} was understood {1:F1} s after the button' -f $what, ((Get-Date) - $up).TotalSeconds); return } }
+    for ($up = Get-Date; ((Get-Date) - $up).TotalSeconds -lt 60; Start-Sleep -Milliseconds 100) { if ((Understood) -gt $before) { Say ('{0} was understood {1:F1} s after the button' -f $what, (Delay @(Log) $up)); return } }
     Problem "$what was never understood"
 }
 function Costs($seconds, $what) {
@@ -148,8 +150,7 @@ foreach ($language in (Get-ChildItem $Spoken -Directory | Sort-Object { $_.Name 
         Start-Sleep 7
         Shot "$language-$number"
         $news = @(Log | Select-Object -Skip ($old - 1) | Where-Object { $_ -match 'free ears|engineer:' })
-        $delay = if ($news -join "`n" -match '(\d\d:\d\d:\d\d\.\d+) info\s+free ears:') { ' {0:F2} s after the button' -f ([datetime]::ParseExact($Matches[1], 'HH:mm:ss.fff', $null) - $up).TotalSeconds } else { '' }
-        Say "$language $($file.Name)$delay"
+        Say ('{0} {1} {2:F2} s after the button' -f $language, $file.Name, (Delay @($news) $up))
         $news | ForEach-Object { Say "    $_" }
     }
     if ($language -eq 'en') {
@@ -167,7 +168,10 @@ foreach ($language in (Get-ChildItem $Spoken -Directory | Sort-Object { $_.Name 
 End-App
 New-Item -ItemType Directory -Force "$Out/same" | Out-Null
 $first = (Get-ChildItem "$Spoken/en" | Sort-Object Name | Select-Object -First 1).FullName
-1..4 | ForEach-Object { Copy-Item $first "$Out/same/$_.wav" }
+1..6 | ForEach-Object { Copy-Item $first "$Out/same/$_.wav" }
+# The second one is long, so that there is time to end the helper while it thinks.
+$long = (Get-ChildItem "$Spoken/en" -Filter *.wav | Sort-Object Length | Select-Object -Last 1).FullName
+Copy-Item $long "$Out/same/2.wav"
 Settings 'en'
 $race = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'scene=busy', 'at=1500', 'minutes=20' -PassThru
 Start-Sleep 4
@@ -179,16 +183,20 @@ $before = Understood
 Hold-Key ((Length-Of $first) + 0.15)
 Wait-Understood $before 'the question after that'
 Start-Sleep 6
-Hold-Key ((Length-Of $first) + 0.05); Start-Sleep -Milliseconds 320
+Hold-Key ((Length-Of $long) + 0.05); Start-Sleep -Milliseconds 450
 if ($thinks = Helper) { Stop-Process -Id $thinks.ProcessId -Force; Say 'the helper was killed while it was thinking' }
 Wait-Understood ($before + 1) 'the same question, given to a new helper'
 Start-Sleep 6
 Shot 'killed-while-thinking'
 Log | Where-Object { $_ -match 'free ears|engineer:' } | Select-Object -Last 8 | ForEach-Object { Say "    $_" }
-$busy = 1..[Environment]::ProcessorCount | ForEach-Object { Start-Process powershell -ArgumentList '-NoProfile', '-Command', 'while ($true) {}' -WindowStyle Hidden -PassThru }
-Start-Sleep 5
-1..2 | ForEach-Object { $before = Understood; Hold-Key ((Length-Of $first) + 0.15); Wait-Understood $before 'beside programs that take every core and slow this script down too, a question'; Start-Sleep 5 }
-Log | Where-Object { $_ -match 'free ears: .* took' } | Select-Object -Last 2 | ForEach-Object { Say "    $_" }
+# As many threads as there are cores, and none of them ever gives way.
+$greedy = 'public static class Greedy { public static void Run(int cores) { for (int i = 0; i < cores; i++) new System.Threading.Thread(() => { while (true) { } }).Start(); } }'
+$busy = Start-Process powershell -ArgumentList '-NoProfile', '-Command', "`"Add-Type '$greedy'; [Greedy]::Run($([Environment]::ProcessorCount)); Start-Sleep 900`"" -WindowStyle Hidden -PassThru
+Start-Sleep 8
+$had = (Get-Process -Id $busy.Id).TotalProcessorTime.TotalSeconds; Start-Sleep 5
+Say ('the greedy program has {0:F0} % of the whole PC' -f (((Get-Process -Id $busy.Id).TotalProcessorTime.TotalSeconds - $had) / 5 / [Environment]::ProcessorCount * 100))
+1..4 | ForEach-Object { $before = Understood; Hold-Key ((Length-Of $first) + 0.15); Wait-Understood $before 'beside a program that takes every core, a question'; Start-Sleep 5 }
+Log | Where-Object { $_ -match 'free ears: .* took' } | Select-Object -Last 4 | ForEach-Object { Say "    $_" }
 $busy | Stop-Process -Force
 $last = Helper
 if (-not $last) { Problem 'no helper after the second kill' }
