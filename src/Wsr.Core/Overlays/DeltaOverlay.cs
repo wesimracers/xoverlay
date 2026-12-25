@@ -12,7 +12,7 @@ public sealed class DeltaOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24), Least = (0.5f, 0.85f),
+        Id = "delta", Title = "Delta", Purpose = "Are you faster or slower than your best lap?", Rate = 5, FreeSize = (230, 24),
         Options =
         [
             new ChoiceOption("against", "Compare with", "With ~ no lap counts yet, so it is the fastest one that does not.", "session",
@@ -57,10 +57,8 @@ public sealed class DeltaOverlay : Overlay
     private static void Bar(OverlayStyle style, DisplayList list, Box bar, float delta, bool isAbout)
     {
         var theme = style.Theme;
-        // The number is as large as its bar allows, and leaves half of the width to the two sides.
-        var widest = isAbout ? "~+00.00" : "+00.00";
-        var font = style.Sized(Math.Min(bar.Height * 0.76f, bar.Width / 2f * style.Key.Size / style.Key.Measure(widest)), 600);
-        var middle = (int)MathF.Ceiling(font.Measure(widest)) + (2 * style.Unit);
+        var font = style.Hero.CapHeight + (2 * style.Unit) <= bar.Height ? style.Hero : style.Key.CapHeight + style.Unit <= bar.Height ? style.Key : style.ValueBold;
+        var middle = (int)MathF.Ceiling(font.Measure(isAbout ? "~+00.00" : "+00.00")) + (2 * style.Unit);
         middle = Math.Min(middle + ((bar.Width - middle) % 2), bar.Width);
         var side = (bar.Width - middle) / 2;
         var room = bar.Inset(0, style.Unit);

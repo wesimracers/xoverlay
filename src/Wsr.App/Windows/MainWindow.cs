@@ -49,7 +49,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         (_shell, _app, _folder, _places) = (shell, app, folder, folder is null ? new WindowPlaces() : WindowPlaces.Load(folder));
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
+        const uint doubleClicks = 8;
+        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
         var screens = Screens.All();
         var (place, isMaximised) = _places.Find(screens, Screens.Primary(screens));
         _open = this;
