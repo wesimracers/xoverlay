@@ -277,7 +277,7 @@ public sealed class StrategyOverlay : Overlay
             Mark(list, style, lanes, taken, lap, lap, words, theme.Text, 1, Bell);
         }
         for (var i = 0; i < now.Next.Count; i++)
-            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, NowOverlay.LowSun(text, race, mark), theme.Text, 0);
+            if (now.Next[i] is { Kind: NextKind.LowSun } mark) Mark(list, style, lanes, taken, mark.FirstLap - now.Lap, mark.LastLap - now.Lap, "low sun", theme.Text, 0);
     }
 
     /// <summary>The numbers of the laps: the running one and every planned stop on a plate, those of the window bright, and the flag behind the last one.</summary>
@@ -448,6 +448,8 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.LastLap => "last lap",
                 OrderWhen.AtTurn => Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
+                OrderWhen.LapsLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} laps to go"),
+                OrderWhen.MinutesLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} min to go"),
                 _ => "reminder",
             }, ref used);
         }

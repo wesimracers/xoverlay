@@ -13,14 +13,14 @@ public sealed class CockpitSwitchTests
     {
         public readonly LapsStage Stage;
         public readonly List<InCarControl> Asked = [];
-        public float Traction = 4, Balance = 53, Hybrid = float.NaN;
+        public float Traction = 4, Balance = 53;
 
         public Evening(IKnowledge? knowledge = null, char tyre = 'D', string car = "car")
         {
             Stage = new LapsStage(1, at: -0.3, knowledge: knowledge);
             Stage.Info = Stage.Info with { PlayerCar = new PlayerCarInfo { Path = car } };
             Stage.Cars[0].Tyre = tyre;
-            Stage.Cockpit = player => (player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.BrakeBias], player.Controls[(int)InCarControl.HybridMode], player.Speed) = (Traction, Balance, Hybrid, Stage.Cars[0].Stands ? 0 : 60);
+            Stage.Cockpit = player => (player.Controls[(int)InCarControl.TractionControl], player.Controls[(int)InCarControl.BrakeBias], player.Speed) = (Traction, Balance, Stage.Cars[0].Stands ? 0 : 60);
             Run(12);
             Stage.Phase = SessionPhase.Racing;
         }
@@ -75,18 +75,6 @@ public sealed class CockpitSwitchTests
         evening.Stop();
         evening.Laps(3);
         Assert.Single(evening.Asked);
-    }
-
-    /// <summary>The mode that charges the battery behind the safety car costs a second a lap when it stays on.</summary>
-    [Fact]
-    public void A_hybrid_mode_that_stays_on_after_a_stop_is_asked_about()
-    {
-        var evening = new Evening { Hybrid = 2 };
-        evening.Laps(11);
-        evening.Hybrid = 3;
-        evening.Stop();
-        evening.Laps(2);
-        Assert.Equal([InCarControl.HybridMode], evening.Asked);
     }
 
     [Fact]
