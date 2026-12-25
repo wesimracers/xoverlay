@@ -96,7 +96,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     public string Reports => Path.Combine(_folder, "reports");
     public bool HasReports => _hasReports;
 
-    /// <summary>A corner that he has named since is called by its name here too.</summary>
+    /// <summary>A corner that he has named since is called by its name here too, on the pages and by the engineer.</summary>
     private SessionRecord WithNames(SessionRecord race) => CornerNames.Load(Knowledge, race.Sim, race.TrackKey) is not { Count: > 0 } names ? race : race with
     {
         Marks = [.. race.Marks.Select(mark => mark with { Place = CornerNames.Today(mark.Place, names) })],
@@ -341,7 +341,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     int IRaceArchive.Version => History.Version;
 
-    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session))];
+    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session)).Select(WithNames)];
 
     public bool IsSettled(SessionRecord session) => !IsRunning(session) || (_hasResult && _race!.Now - _homeSince > FlagFor);
 

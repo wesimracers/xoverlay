@@ -213,6 +213,25 @@ public sealed class OwnWordsTalkTests
         Assert.DoesNotContain("springs", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
+    /// <summary>He hears what is to be changed, and only now notices what the engineer takes his word for. The test is not his any more.</summary>
+    [Theory]
+    [InlineData("en", "Sleepy means it has no grip.", "Got it. Sleepy means no grip, front and rear. This test is still against slow reactions. To end it, say stop the test.", "Stop the test.")]
+    [InlineData("pt-BR", "Sleepy quer dizer sem aderência.", "Entendi. Sleepy quer dizer falta de aderência na frente e atrás. Esse teste ainda é contra reações lentas. Se não é mais isso, fala cancela o teste.", "Cancela o teste.")]
+    [InlineData("pt-PT", "Sleepy quer dizer sem aderência.", "Percebido. Sleepy quer dizer falta de aderência na frente e atrás. Este teste ainda é contra reações lentas. Se já não é isso, diz cancela o teste.", "Cancela o teste.")]
+    [InlineData("es-ES", "Sleepy significa sin agarre.", "Entendido. Sleepy quiere decir falta de agarre en las cuatro. Esta prueba sigue siendo contra reacciones lentas. Si ya no es eso, di cancela la prueba.", "Cancela la prueba.")]
+    [InlineData("es-419", "Sleepy significa sin agarre.", "Entendido. Sleepy quiere decir falta de agarre en las cuatro. Esta prueba sigue siendo contra reacciones lentas. Si ya no es eso, di cancela la prueba.", "Cancela la prueba.")]
+    public void A_new_meaning_in_a_running_test_is_not_passed_over(string language, string said, string back, string stop)
+    {
+        var stage = Garage(language);
+        stage.Lab.LearnWord("sleepy", Feeling.SlowToReact, FeelingPhase.Everywhere);
+        stage.Lab.Start(stage.Lab.Propose(setups: false, 45, thorough: false, Feeling.SlowToReact)!);
+        stage.Live(10);
+        Assert.Equal(back, Tell(stage, said));
+        Assert.Equal(TestPhase.Drive, stage.Lab.ForAi().Test!.Phase);
+        Tell(stage, stop);
+        Assert.Equal(TestPhase.Done, stage.Lab.ForAi().Test?.Phase ?? TestPhase.Done);
+    }
+
     /// <summary>He has explained the word, and answers the next question.</summary>
     [Theory]
     [InlineData("I mean, I have ten minutes.", "Before or after you touch the throttle?")]

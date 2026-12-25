@@ -141,7 +141,8 @@ internal sealed partial class SetupTalk
         if (isOnlyWord && isCorrected) said = _explained.Said;
         if (_asks == Asks.Word) CloseWord();
         _ignored = 0;
-        word = lab.Words.LastOrDefault(own => GarageWords.IsSame(own.Word, word))?.Word ?? word;
+        var before = lab.Words.LastOrDefault(own => GarageWords.IsSame(own.Word, word));
+        word = before?.Word ?? word;
         lab.LearnWord(word, means, where);
         _next.Clear();
         if (said is not null)
@@ -159,6 +160,8 @@ internal sealed partial class SetupTalk
         }
         _explained = (word, said, race.Now);
         SayFirst("word.learned", Meaning(word, means, where));
+        // What is on trial was chosen for what the word meant so far.
+        if (_test is { Phase: not TestPhase.Done } test && before is { } old && old.Means != means && old.Means == test.Complaint) _next.Enqueue(("word.test", Sheet().Feel(old.Means, FeelingPhase.Everywhere), 1, InPeace));
         return true;
     }
 

@@ -279,4 +279,17 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal(9, CornerNames.Today(new Place(PlaceKind.Turn, 9, "", 1400 / TargetStage.Length), names).Turn);
         Assert.Equal(new Place(PlaceKind.Share, 0, "", 0.2f), CornerNames.Today(new Place(PlaceKind.Share, 0, "", 0.2f), names));
     }
+
+    /// <summary>He names it on the page, and then asks the engineer how the race was.</summary>
+    [Fact]
+    public void The_page_and_the_engineer_call_the_corner_of_an_old_race_alike()
+    {
+        using var memory = new RaceMemory(_folder, RunAtOnce.Instance);
+        var race = ReviewStage.Race();
+        memory.History.Add(race);
+        CornerNames.Save(memory.Knowledge, race.Sim, race.TrackKey, 4000, [new CornerName("Karussell", 0.775f, 0.75f, 0.8f, 0.85f)]);
+        IPastRaces page = memory;
+        page.Open(race.Id);         // it is read, and there the next time
+        foreach (var kept in (SessionRecord[])[page.Open(race.Id)!, memory.Newest(1).Single()]) Assert.Equal("Karussell", kept.Bills[0].Places[0].Name);
+    }
 }

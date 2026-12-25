@@ -706,6 +706,13 @@ pt-BR any  Entendi. {word.said} quer dizer {feel.what}.
 pt-PT any  Percebido. {word.said} quer dizer {feel.what}.
 es    any  Entendido. {word.said} quiere decir {feel.what}.
 
+# A test is running, and its changes are against what the word meant before. The words that end it are those of garage.stop.
+[word.test] 1 feel.what
+en    any  This test is still against {feel.what}. To end it, say stop the test.
+pt-BR any  Esse teste ainda é contra {feel.what}. Se não é mais isso, fala cancela o teste.
+pt-PT any  Este teste ainda é contra {feel.what}. Se já não é isso, diz cancela o teste.
+es    any  Esta prueba sigue siendo contra {feel.what}. Si ya no es eso, di cancela la prueba.
+
 # The first time that he says it again: a wrong meaning is noticed here.
 [word.used] 1
 ? word.said feel.what feel.phase
