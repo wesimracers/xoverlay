@@ -728,8 +728,8 @@ public sealed class MemoryRecordingTests : IDisposable
     {
         var text = new StringBuilder($"{race.Now:R} {race.Frame.SessionTime:R} {race.Frame.TimeRemaining:R} {race.Frame.Player.CurrentLapTime:R} {race.Epoch}");
         text.Append($" {race.Moment.Topic} {race.Moment.Since:R} {race.Pits.Mine} {race.Pits.Lost} {race.Cockpit.Forgotten}");
-        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
-        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Ahead) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
+        foreach (var row in race.Relative.Behind) text.Append($" {row.Car}:{row.Interval:R}/{row.Closing:R}/{row.LapsApart}");
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Passed(car, 0.5f, out var at)) text.Append($" {car}@{at:R}");
         for (var car = 0; car < race.Frame.CarCount; car++) text.Append($" {race.Field.Time(car, 20):R}/{race.Field.DryTime(car, 20).Value:R}/{race.Prices.OnThisLap(car):R}");

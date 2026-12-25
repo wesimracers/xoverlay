@@ -40,6 +40,20 @@ internal sealed partial class Blocks
         }
         Word("faster_tyre", TyreWord(crossover.Better));
         Put("faster_by", MathF.Abs(crossover.Gain), FactKind.SecondsPerLap, 1, Trust.Estimated);
+        if (crossover.Better == TyreKind.Dry && Frame.Weather.Wetness > 1) StillDamp();
+    }
+
+    /// <summary>The longest stretch where slicks still lose, as long as it is only a small part of the lap.</summary>
+    private void StillDamp()
+    {
+        var (all, longest, from) = (0, 0, 0);
+        for (int part = 0, run = 0; part < FieldScout.Parts; part++)
+        {
+            run = race.Weather.IsDamp(part) ? run + 1 : 0;
+            if (run > 0) all++;
+            if (run > longest) (longest, from) = (run, part - run + 1);
+        }
+        if (all is > 0 and <= FieldScout.Parts / 4 && race.Track.PlaceAt((from + (longest / 2f)) / FieldScout.Parts) is { Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } place) Sheet.Where("damp_where", place);
     }
 
     /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list. And how far the forecast looks when it does not say.</summary>
@@ -138,14 +152,36 @@ internal sealed partial class Blocks
         }
     }
 
+    public void Wind()
+    {
+        Sheet.Block("wind");
+        if (Tailwind(race) is { } corner) At("where", corner.Apex);
+    }
+
+    /// <summary>The fastest braking zone into which a strong wind blows from behind: there the wings lose most, and the car arrives faster over the ground. Null when there is none that has a name.</summary>
+    internal static Corner? Tailwind(RaceState race)
+    {
+        const float felt = 5, bit = 0.004f;     // m/s, and a share of the lap
+        if (!race.Weather.WindMatters || race.Me < 0) return null;
+        var (worst, shortest, wind) = ((Corner?)null, float.PositiveInfinity, race.Frame.Weather);
+        foreach (var corner in race.Track.Corners)
+        {
+            var behind = -wind.WindSpeed * MathF.Cos(wind.WindFrom - race.Track.DirectionAt(corner.BrakingStart));
+            var seconds = race.Curves.Seconds(race.Me, corner.BrakingStart - bit, corner.BrakingStart).Value;
+            // "At thirty percent of the lap" helps nobody at the wheel.
+            if (corner.Slows && behind >= felt && seconds < shortest && race.Track.PlaceAt(corner.Apex).Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn) (worst, shortest) = (corner, seconds);
+        }
+        return worst;
+    }
+
     // ---- driving ----
 
     /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
     /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
-    public void Corner(int corner = 0)
+    public void Corner(int corner = 0, string block = "corner")
     {
         const float worthIt = 0.1f;
-        Sheet.Block("corner");
+        Sheet.Block(block);
         CornerSummary? found = null;
         foreach (var known in race.Driving.Corners)
             if (corner > 0 ? known.Corner == corner : known.TypicalLoss >= worthIt && !(known.TypicalLoss <= found?.TypicalLoss)) found = known;

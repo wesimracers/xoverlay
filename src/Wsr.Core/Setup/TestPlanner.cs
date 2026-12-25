@@ -19,7 +19,7 @@ internal sealed record Route(Contender First, IReadOnlyList<Contender> Turns, in
         get
         {
             var runs = Runs;
-            return new TestPlan([.. runs.Select((who, i) => new TestStep(i + 1, who.Name, ToDo(who, i == 0 ? null : runs[i - 1], First), who.Feel))], SmallestGain);
+            return new TestPlan([.. runs.Select((who, i) => new TestStep(i + 1, who.Name, Laps, ToDo(who, i == 0 ? null : runs[i - 1], First), who.Feel))], SmallestGain, Minutes);
         }
     }
 

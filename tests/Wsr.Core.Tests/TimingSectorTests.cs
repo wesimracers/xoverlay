@@ -38,7 +38,7 @@ public sealed class TimingSectorTests
             Assert.InRange(measured.Sectors.Ideal(car), 20, measured.Laps[car].Best + 0.02);
             for (var sector = 0; sector < 3; sector++) Assert.True(measured.Sectors.ClassBest(-1, sector) <= measured.Sectors.Best(car, sector));
         }
-        Assert.Equal((3, 3), (measured.Sectors.Count, told.Sectors.Count));
+        Assert.Equal((3, 3, told.Sectors.Current), (measured.Sectors.Count, told.Sectors.Count, measured.Sectors.Current));
 
         static (RaceState Race, Dictionary<(int Car, int Number), float[]> Laps) Play(Sim sim)
         {
@@ -73,6 +73,7 @@ public sealed class TimingSectorTests
         stage.RunTo(2.7);
         Assert.Equal([15, 21], Lap(stage.Race.Sectors.Running, 0, 2), new Near(0.05));
         Assert.True(float.IsNaN(stage.Race.Sectors.Running(0, 2)));
+        Assert.Equal(2, stage.Race.Sectors.Current);
     }
 
     /// <summary>The car blinks at the line: the game counts the lap, but nobody has seen where the last sector ended.</summary>

@@ -254,10 +254,14 @@ internal sealed partial class Blocks
     public void DoorOf(in Door door, string block = "door")
     {
         Sheet.Block(block);
-        Sheet.Word("to", door.Kind switch { DoorKind.SkipAStop => "skip_a_stop", DoorKind.OtherTyres => "change_tyres", _ => "go_longer" });
+        Sheet.Word("to", door.Kind switch
+        {
+            DoorKind.SkipAStop => "skip_a_stop", DoorKind.OtherTyres => "change_tyres", DoorKind.Undercut => "undercut", DoorKind.CoverRival => "stay_ahead_of_him", _ => "go_longer",
+        });
         if (door.Kind == DoorKind.OtherTyres && HasMe) Word("tyre", race.Tyres.Kind(race.Me) switch { TyreKind.Wet => "dry", TyreKind.Dry => "wet", _ => null });
         if (door.LastLap > 0) Sheet.Add("last_lap", door.LastLap, FactKind.LapNumber, 0, Trust.Estimated);
         Put("save", door.Need, FactKind.Share, 0, Trust.Estimated);
         Put("worth", door.Worth, FactKind.Seconds, 0, Trust.Estimated);
+        if (door.Car >= 0 && race.Info.Driver(door.Car) is { CarNumber.Length: > 0 } driver) Sheet.Outside("car", driver.CarNumber.TrimStart('#'), 6);
     }
 }

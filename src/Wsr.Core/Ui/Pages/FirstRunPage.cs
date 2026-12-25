@@ -235,22 +235,19 @@ public sealed class FirstRunPage : Page
     {
         var names = Format.List([.. _others.Select(user => user.Name)]);
         ui.PageTitle("Do you share your settings?", _joins ? $"You can use those of {names}, with everything the app has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
-        _share = !TakesFirst(ui, !_share, ("Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car), ("Shared", "The same overlays, buttons and laps for all of you. Sign-ins stay your own.", Shapes.Trophy));
-    }
-
-    /// <summary>Two answers side by side. True = the first one is chosen.</summary>
-    private static bool TakesFirst(Ui ui, bool first, (string Title, string Text, int Icon) one, (string Title, string Text, int Icon) other)
-    {
         var row = ui.Take(ui.Px(168));
         var width = (row.Width - ui.Px(16)) / 2;
-        if (ui.AnswerAt(row with { Width = width }, one.Title, one.Text, one.Icon, first)) return true;
-        return !ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), other.Title, other.Text, other.Icon, !first) && first;
+        if (ui.AnswerAt(row with { Width = width }, "Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car, !_share)) _share = false;
+        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "Shared", "The same overlays, buttons and laps for all of you. Sign-ins stay your own.", Shapes.Trophy, _share)) _share = true;
     }
 
     private void DrawTelemetry(Ui ui, (int Files, string Games) old)
     {
         ui.PageTitle("Read your old telemetry?", $"{old.Files} {(old.Files == 1 ? "file" : "files")} of {old.Games}. Everything stays on this PC.");
-        _reads = TakesFirst(ui, _reads, ("Yes, read it", "Then the app knows your fuel use, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check), ("No", "The app begins with nothing and learns while you drive.", Shapes.Flag));
+        var row = ui.Take(ui.Px(168));
+        var width = (row.Width - ui.Px(16)) / 2;
+        if (ui.AnswerAt(row with { Width = width }, "Yes, read it", "Then the app knows your fuel use, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check, _reads)) _reads = true;
+        if (ui.AnswerAt(new Box(row.Right - width, row.Y, width, row.Height), "No", "The app begins with nothing and learns while you drive.", Shapes.Flag, !_reads)) _reads = false;
     }
 
     private void DrawImport(Ui ui)

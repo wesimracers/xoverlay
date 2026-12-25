@@ -61,9 +61,8 @@ public static class ManualText
     /// <summary>The sections that are about this, the best first. Empty when none is.</summary>
     /// <param name="about">In English, as the manuals are: "third spring".</param>
     /// <returns>With each: whether its heading names all of it. Otherwise it is only near.</returns>
-    public static List<(ManualSection Section, bool IsNamed)> Find(string text, string about)
+    public static List<(ManualSection Section, bool IsNamed)> Find(string text, string about, int most = 2)
     {
-        const int most = 2;
         var asked = WordsIn(about, Empty).Where(word => word.Length > 1).ToHashSet();
         // "The front bar" is the anti-roll bar, and the manuals call it ARB or FARB.
         if (asked.Contains("bar") && !asked.Overlaps(["torsion", "track"]) && asked.Remove("bar")) asked.Add("arb");

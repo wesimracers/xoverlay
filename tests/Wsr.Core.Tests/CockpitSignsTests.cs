@@ -139,7 +139,7 @@ public sealed class CockpitSignsTests
             Assert.Equal(delta, float.Parse(text.Replace('\u2212', '-'), CultureInfo.InvariantCulture), 0.026);
             Assert.All(bar, part => Assert.True(delta < 0 ? part.Color == Colors.Gain && part.Box.Right < list.Width / 2 : part.Color == Colors.Loss && part.Box.X > list.Width / 2));
         }
-        Assert.True(seen > 0 || float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
+        Assert.True(seen > 0 || float.IsNaN(stage.Race.Delta.PredictedLap));
     }
 
     /// <summary>The lap time under the bar belongs to the lap the driver compares with, not always to his best one.</summary>

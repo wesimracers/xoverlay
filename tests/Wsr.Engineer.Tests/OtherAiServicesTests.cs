@@ -7,7 +7,7 @@ namespace Wsr.Engineer.Tests;
 public sealed class OtherAiServicesTests
 {
     private readonly EngineerSettings _settings = new();
-    private VoiceInfo[] _windowsVoices = [new("Zira", "Zira", ["en-US"]), new("Hazel", "Hazel", ["en-GB"]), new("Maria", "Maria", ["pt-BR"]), new("Sabina", "Sabina", ["es-MX"])];
+    private VoiceInfo[] _windowsVoices = [new("Zira", "Zira", ["en-US"], true), new("Hazel", "Hazel", ["en-GB"], true), new("Maria", "Maria", ["pt-BR"], true), new("Sabina", "Sabina", ["es-MX"], true)];
 
     [Theory]
     [InlineData("", "en", "none", "none", "windows")]
@@ -134,7 +134,7 @@ public sealed class OtherAiServicesTests
         foreach (var service in AiServices.All)
         {
             Assert.Equal((service.Id, service.Thinks), (service.Id, services.Brain(service.Id) is not null));
-            Assert.Equal((service.Id, service.Speaks), (service.Id, services.Mouth(service.Id) is not null));
+            Assert.Equal((service.Id, service.SpeaksClips), (service.Id, services.Mouth(service.Id) is not null));
             _settings.Ears.Provider = service.Id;
             Assert.Equal((service.Id, service.Hears), (service.Id, services.Make(_settings).Ears.Part?.Provider == service.Id));
             Assert.True(services.IsReady(service.Id));
@@ -145,7 +145,7 @@ public sealed class OtherAiServicesTests
     private EngineerParts Make(string keys) => Services(keys).Make(_settings);
 
     private AiServices Services(string keys) => new(new FakeWeb(), new OtherAiKeys([.. AiServices.All.Select(service => service.Id).Except(keys.Split(' '))]), new OtherAiTill(),
-        new OtherParts(id => new Brain(id), () => new EarsOfOpenAi(), () => new Mouth("openai", [new("ash", "Ash", [])]), () => new LiveVoice(), () => new Mouth("windows", _windowsVoices)));
+        new OtherParts(id => new Brain(id), () => new EarsOfOpenAi(), () => new Mouth("openai", [new("ash", "Ash", [], false)]), () => new LiveVoice(), () => new Mouth("windows", _windowsVoices)));
 
     private sealed class Brain(string provider) : IBrain
     {
@@ -169,13 +169,15 @@ public sealed class OtherAiServicesTests
         public int SampleRate => 24_000;
         public IReadOnlyList<VoiceInfo> Voices => voices;
         public bool Exact => provider == "windows";
+        public TimeSpan LeadTime => default;
         public IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, CancellationToken stop) => throw new NotSupportedException();
     }
 
     private sealed class LiveVoice : ILiveVoice
     {
         public string Provider => "openai";
-        public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, false, true);
+        public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, false, true, null);
+        public IReadOnlyList<VoiceInfo> Voices => [];
         public IReadOnlyList<string> Models => ["live-model"];
         public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop) => throw new NotSupportedException();
     }
