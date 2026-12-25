@@ -87,7 +87,7 @@ public sealed partial record GarageWords
     internal int Turn { get; init; }
     /// <summary>Words that mean nothing to us.</summary>
     internal int Unknown { get; init; }
-    /// <summary>It is worded as a question: "how are the fronts?", and not only "the front?".</summary>
+    /// <summary>He wants to know something: "how are the fronts?". Not "the front?", and not "que es el morro".</summary>
     internal bool Asks { get; init; }
 
     internal bool Any(Says says) => (Has & says) != 0;
@@ -171,8 +171,7 @@ public sealed partial record GarageWords
             // "Fine on entry, but it pushes on exit": what stands beside the complaint counts.
             if (phase != FeelingPhase.Everywhere && (isFirst || (where == FeelingPhase.Everywhere && (here & Says.Nothing) == 0))) where = phase;
         }
-        words = words with { Asks = (has & Says.Question) != 0 };
-        if (said.AsSpan().TrimEnd() is [.., '?']) has |= Says.Question;
+        if (said.AsSpan().TrimEnd() is [.., '?']) (has, words) = (has | Says.Question, words with { Asks = (has & Says.Question) != 0 || unknown > 0 });
         // "The front and the rear slide." And what his own word stands for has a place of its own, unless he names another one.
         if (AnyOf("garage.both", new Sentence(ours, lexicon, whole: true), lexicon)) has |= Says.Both;
         if (isOpen) complaint = At(complaint, sides);

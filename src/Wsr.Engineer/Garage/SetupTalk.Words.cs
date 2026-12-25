@@ -89,7 +89,7 @@ internal sealed partial class SetupTalk
     private bool? AnswerWord(WordQuestion open, GarageWords words, RaceState race)
     {
         // "Are the rear tyres worn?"
-        if (!words.HasComplaint && (words.Asks || (words.Any(Says.Question) && words.Unknown > 0))) return false;
+        if (!words.HasComplaint && words.Asks) return false;
         if (words.Meant is not Feeling.Good and var means) return words.FromBrain ? AskWord(race, open with { Guess = means, Where = words.Where }) : Learn(open.Word, means, words.Where, open.Said, race);
         // "Yes, but on entry."
         if (open.Guess != Feeling.Good && words.Any(Says.Yes) && !words.Any(Says.No)) return Learn(open.Word, open.Guess, words.Where == FeelingPhase.Everywhere ? open.Where : words.Where, open.Said, race);

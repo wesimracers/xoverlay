@@ -238,6 +238,9 @@ public sealed class OwnWordsTests
     [InlineData("en", "How are the fronts?", Feeling.Good)]
     [InlineData("en", "What about the rear?", Feeling.Good)]
     [InlineData("en", "The rear, I think?", Feeling.Oversteer)]
+    [InlineData("pt-BR", "Que é a frente.", Feeling.Understeer)]
+    [InlineData("es-ES", "Que es la trasera.", Feeling.Oversteer)]
+    [InlineData("es-419", "Que la cola baila.", Feeling.Oversteer)]
     public void What_he_explains_it_with_is_understood_as_people_say_it(string language, string said, Feeling means) => Assert.Equal(means, GarageWords.Read(said, Languages.Parse(language))?.Meant ?? Feeling.Good);
 
     /// <summary>"The understeer is gone" is good news, "the grip is gone" is not.</summary>
@@ -319,6 +322,8 @@ public sealed class OwnWordsTests
     [InlineData("pt-PT", "Boba quer dizer que foge de frente na entrada.", "boba", Feeling.Understeer, FeelingPhase.Entry, true)]
     [InlineData("es-ES", "Con nerviosa quiero decir que se va de atrás.", "nerviosa", Feeling.Oversteer, FeelingPhase.Everywhere, true)]
     [InlineData("es-419", "Bobo significa sin agarre.", "bobo", Feeling.NoGrip, FeelingPhase.Everywhere, true)]
+    [InlineData("es-ES", "Tonto quiere decir que es el morro.", "tonto", Feeling.Understeer, FeelingPhase.Everywhere, true)]
+    [InlineData("pt-BR", "Pra mim boba quer dizer que é a traseira.", "boba", Feeling.Oversteer, FeelingPhase.Everywhere, true)]
     public void He_can_explain_a_word_himself(string language, string said, string word, Feeling means, FeelingPhase where, bool isOnlyThat)
     {
         var words = GarageWords.Read(said, Languages.Parse(language));

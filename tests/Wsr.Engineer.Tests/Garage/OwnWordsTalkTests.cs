@@ -70,6 +70,7 @@ public sealed class OwnWordsTalkTests
     [InlineData("pt-BR", "The car felt sleepy.", "Não tinha mais grip nenhum.", "Entendi. Sleepy quer dizer falta de aderência na frente e atrás.")]
     [InlineData("pt-PT", "O carro estava a dormir.", "Já não agarrava nada.", "Percebido. A dormir quer dizer falta de aderência na frente e atrás.")]
     [InlineData("es-ES", "He notado el coche dormido.", "Ya no tenía agarre.", "Entendido. Dormido quiere decir falta de agarre en las cuatro.")]
+    [InlineData("es-ES", "El coche va dormido.", "Que las cuatro ruedas no agarran.", "Entendido. Dormido quiere decir falta de agarre en las cuatro.")]
     [InlineData("es-419", "El auto anda dormido.", "No agarra más.", "Entendido. Dormido quiere decir falta de agarre en las cuatro.")]
     public void No_grip_any_more_is_a_meaning_and_not_a_no(string language, string said, string answer, string learned)
     {
