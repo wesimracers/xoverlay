@@ -285,6 +285,28 @@ public sealed class TimingFinishTests
         }
     }
 
+    /// <summary>
+    /// A part of a lap of fuel is missing for eleven laps. With a stop he would drive ten, and for ten he needs none: so he does not stop, and drives eleven. In invented
+    /// races of twenty minutes the shorter number was shown, "save" went away with it, and half of the cars ran dry on the last lap.
+    /// </summary>
+    [Theory]
+    [InlineData(10.2)]
+    [InlineData(10.7)]
+    public void A_stop_that_he_needs_only_for_the_lap_it_would_cost_is_not_counted(double lasts)
+    {
+        var stage = Timed(610);
+        // The race ends when he has been on his eleventh lap for half a minute.
+        stage.Cars[1].LapTime = 57;
+        stage.Info = stage.Info with { Version = 4, PlayerCar = stage.Info.PlayerCar with { Path = "car", TankLitres = 60 } };
+        stage.Cockpit += player => player.FuelLitres = (float)(lasts - stage.Cars[0].Distance) * 3;
+        stage.RunTo(6.2);
+        for (var look = 0; look < 20; look++)
+        {
+            stage.Run(10.3);
+            Assert.Equal(11, stage.Race.Finish.LapsTotal);
+        }
+    }
+
     /// <summary>The app knows nothing of his tank, only that he has been out for longer than the others of his class usually are.</summary>
     [Fact]
     public void On_the_last_lap_nobody_is_expected_in_the_pits()

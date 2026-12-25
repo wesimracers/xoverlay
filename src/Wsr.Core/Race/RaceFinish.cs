@@ -305,9 +305,9 @@ public sealed class RaceFinish : RaceModule
     /// <summary>
     /// What decides how far a car gets. Pace in seconds per lap, NaN when unknown and 0 for a car that does not race (any more).
     /// Stint and Fresh in seconds: a full tank, and what is left of this one. Owed: full tanks still needed when the strategist knows it.
-    /// Gain: how much of a lap it would be faster on a dry track.
+    /// Gain: how much of a lap it would be faster on a dry track. KnowsTank: stint and fresh are those of the player's own tank.
     /// </summary>
-    private readonly record struct Plan(double Distance, double Pace, double Doubt, double Noise, double Stint, double Fresh, double Loss, double InLane, float Owed, double Gain)
+    private readonly record struct Plan(double Distance, double Pace, double Doubt, double Noise, double Stint, double Fresh, double Loss, double InLane, float Owed, double Gain, bool KnowsTank)
     {
         public bool IsRacing => Pace != 0;
 
@@ -341,13 +341,26 @@ public sealed class RaceFinish : RaceModule
     /// </summary>
     private static double Lost(in Plan plan, double seconds, double luck, out double spread)
     {
-        // Full tanks still needed: 1.3 = one full stop and a short one.
-        var stops = Math.Max(plan.InLane > 0 ? AnyStop : 0, !float.IsNaN(plan.Owed) ? plan.Owed : (seconds + (plan.Pace / 2) - plan.Fresh) / plan.Stint);
-        var stopping = Math.Max(0, (plan.Loss * ((ShortStop * Math.Ceiling(stops)) + ((1 - ShortStop) * stops))) - plan.InLane);
+        var stops = Math.Max(plan.InLane > 0 ? AnyStop : 0, !float.IsNaN(plan.Owed) ? plan.Owed : TanksFor(plan, seconds));
+        var stopping = Stopping(plan, stops);
         var laps = Math.Max((seconds - stopping) / plan.Pace, 0.05);
         var driving = 1.4 * plan.Noise * Math.Pow(laps, 0.68);
         spread = Math.Sqrt((driving * driving) + (plan.Doubt * laps * plan.Doubt * laps) + (StopNoise * StopNoise * Math.Ceiling(stops)));
         return stopping + (luck * spread);
+    }
+
+    private static double Stopping(in Plan plan, double stops) => Math.Max(0, (plan.Loss * ((ShortStop * Math.Ceiling(stops)) + ((1 - ShortStop) * stops))) - plan.InLane);
+
+    /// <summary>
+    /// Full tanks still needed: 1.3 = one full stop and a short one. A stop that the player needs only for the lap it would cost him is none: he drives on,
+    /// and has that lap to drive. With the shorter number nobody would tell him that his tank does not last.
+    /// </summary>
+    private static double TanksFor(in Plan plan, double seconds)
+    {
+        var tanks = (seconds + (plan.Pace / 2) - plan.Fresh) / plan.Stint;
+        if (!plan.KnowsTank || !(tanks > 0)) return tanks;
+        var (full, laps) = (Math.Ceiling(tanks) - 1, Math.Floor(plan.Distance + ((seconds - Stopping(plan, tanks)) / plan.Pace)) + 1 - plan.Distance);
+        return laps * plan.Pace <= plan.Fresh + (full * plan.Stint) ? full : tanks;
     }
 
     /// <summary>
@@ -365,13 +378,13 @@ public sealed class RaceFinish : RaceModule
 
         var (pits, stint, loss) = (Race.Pits[car], usual.Stint, usual.Loss);
         var fresh = pits.StintLaps < 0 ? stint / 2 : stint - ((pits.StintLaps + distance - Math.Floor(distance)) * pace);
-        if (car == Race.Me) TakeOwnTank(pace, ref stint, ref fresh);
+        var knowsTank = car == Race.Me && TakeOwnTank(pace, ref stint, ref fresh);
         var owed = car == Race.Me ? float.NaN : Race.Strategy.OwedFor(car, (float)LapsAsLeader(distance, pace));
         // iRacing can show wet tyres for hours that a car does not have. Then the tyre book knows better.
         var onWets = Race.Pace[car].Tyre == TyreKind.Wet && !(Race.Tyres.Kind(car) == TyreKind.Dry && TyreMark.KindOf(Frame.Cars[car].Tyre) == TyreKind.Wet);
         return new Plan(distance, pace, doubt, Race.Pace[car].Noise is > 0 and var noise ? noise : pace * 0.006, stint, Math.Max(0, fresh), loss,
             pits is { Visiting: true, LaneSeconds: > 0 } ? Math.Min(pits.LaneSeconds, loss) : 0, owed,
-            onWets ? PaceBook.DryGain : Frame.Weather.IsWet ? DampGain : 0);
+            onWets ? PaceBook.DryGain : Frame.Weather.IsWet ? DampGain : 0, knowsTank);
     }
 
     /// <summary>
@@ -409,13 +422,15 @@ public sealed class RaceFinish : RaceModule
         return known;
     }
 
-    /// <summary>The player's fuel and energy are known: whichever runs out first.</summary>
-    private void TakeOwnTank(double pace, ref double stint, ref double fresh)
+    /// <summary>The player's fuel and energy, whichever runs out first. False when they are not known.</summary>
+    private bool TakeOwnTank(double pace, ref double stint, ref double fresh)
     {
         var (full, now) = (double.PositiveInfinity, double.PositiveInfinity);
         foreach (var plan in (ReadOnlySpan<ResourcePlan>)[Race.Fuel, Race.Energy])
             if (plan is { Available: true, PerLap: > 0, Capacity: > 0 }) (full, now) = (Math.Min(full, plan.Capacity / plan.PerLap), Math.Min(now, plan.Level / plan.PerLap));
-        if (full < double.PositiveInfinity) (stint, fresh) = (full * pace, now * pace);
+        if (double.IsInfinity(full)) return false;
+        (stint, fresh) = (full * pace, now * pace);
+        return true;
     }
 
     /// <param name="Pace">Seconds per lap of a normal car of the class, NaN when unknown.</param>
