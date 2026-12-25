@@ -165,16 +165,6 @@ public static class TableParts
         Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), known ? Trust.Measured : Trust.Unknown, color, font);
     }
 
-    /// <summary>LMU sends the energy of a car five times a second. What is older than some seconds is grey.</summary>
-    public static bool IsFresh(RaceState race, int car)
-    {
-        const double fresh = 5;
-        return race.Frame.SessionTime - race.Frame.Cars[car].SeenAt < fresh;
-    }
-
-    /// <summary>In the place of his own times while a setup is on trial: he sees them as soon as he has said how it feels.</summary>
-    public static void Later(DisplayList list, OverlayStyle style, Box cell) => list.Text(cell, "LATER", style.Label, style.Theme.LabelOnMine, TextAlign.Right);
-
     /// <summary>A lap that does not count: still there, but crossed out.</summary>
     public static void Struck(DisplayList list, OverlayStyle style, Box cell, float seconds, int decimals)
     {
@@ -228,8 +218,7 @@ internal static class CarColumns
         Tyre = new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
         Status = new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),
         Penalty = new("penalty", "PEN", "Disqualified, penalty, damage or cut", 4.4f, OnByDefault: false, Align: TextAlign.Center),
-        SinceStop = new("since-stop", "LPIT", "Laps since the last stop or the start", 3.4f, OnByDefault: false),
-        Energy = new("energy", "NRG", "Virtual energy left, of every car", 3.8f, Only: Sim.LeMansUltimate, Audience: Audience.NotRivals);
+        SinceStop = new("since-stop", "LPIT", "Laps since the last stop or the start", 3.4f, OnByDefault: false);
 
     public static readonly NumberOption AverageLaps = new("average-laps", "Laps in AVG", "", 5, 1, 30, 1);
 }
@@ -267,7 +256,6 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "flag": TableParts.Value(list, style, cell, driver.Country, Trust.Measured, _quiet, align: TextAlign.Center); break;
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
-            case "best" or "last" when _race.FeelsFirst && car == _race.Me: TableParts.Later(list, style, cell); break;
             case "best":
                 var best = _race.Laps.BestOf(car);
                 // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
@@ -289,11 +277,6 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
                 var laps = _race.Pits[car].StintLaps;
                 list.Text(cell, laps >= 0 ? Format.Whole(buffer, laps) : Format.Missing, style.Value, laps >= 0 ? _quiet : theme.Off, TextAlign.Right);
                 break;
-            // Classes without virtual energy have nothing there.
-            case "energy" when _race.Frame.Cars[car].EnergyFraction is >= 0 and var energy:
-                TableParts.Value(list, style, cell, Format.Line(buffer, $"{(int)MathF.Round(energy * 100)}%"), TableParts.IsFresh(_race, car) ? Trust.Measured : Trust.Old, _quiet);
-                break;
-            case "energy": break;
             default: return false;
         }
         return true;
@@ -317,7 +300,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
 
     private void Average(Box cell)
     {
-        if (car == _race.Me || _race.FeelsFirst) return;
+        if (car == _race.Me) return;
         Span<char> buffer = stackalloc char[12];
         var laps = (int)style.Number("average-laps");
         var difference = (_race.Me < 0 ? float.NaN : _race.Laps[_race.Me].AverageOf(laps)) - _race.Laps[car].AverageOf(laps);

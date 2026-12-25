@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -160,6 +161,14 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("We add nineteen gallons.", new SentenceCheck(Language.English, sheet).Check("We add {stop.add_l}.").Text);
     }
 
+    /// <summary>36 litres are 9.51 gallons: he heard 9.5 and read 9.6.</summary>
+    [Fact]
+    public void What_he_fills_in_is_the_same_number_for_the_ear_as_on_the_overlays()
+    {
+        foreach (var units in new[] { new Units(false, false), new Units(true, true) })
+            for (var litres = 1f; litres < 110; litres++) Assert.Equal(units.Refill(litres), new FactSheet(units, sendNames: true).Block("fuel").Add("add", litres, FactKind.Litres).Facts[0].Value);
+    }
+
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
@@ -221,6 +230,26 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(("box", "fuel", lap), (sheet.Text("stop.call"), sheet.Text("stop.why"), (int)sheet.Value("stop.on_lap")));
         Assert.False(sheet.Has("stop.in_laps") || sheet.Has("stop.from_lap"));
     }
+
+    /// <summary>The engineer waits twenty seconds before he calls somebody in whom the plan did not want until now. Asked meanwhile he does not say it either.</summary>
+    [Fact]
+    public void A_stop_that_the_plan_has_only_just_thought_of_is_no_order_yet()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 3600 }).WithoutStrategist();
+        play.To(900).To(905, 0.1);
+        var (desk, lap) = (play.Race.Strategy, play.Race.Frame.PlayerCar.Lap);
+        FactsRace.Plant(desk, "Plan", new StopOption { Stops = [new PlannedStop(lap, 60, float.NaN, 'D')] });
+        Sudden(desk) = play.Race.Now - 5;
+        Assert.Equal((false, lap), (play.Whole().Has("stop.call"), (int)play.Whole().Value("stop.on_lap")));
+        Assert.DoesNotContain("ox this lap", Answer(), StringComparison.Ordinal);
+        Sudden(desk) = play.Race.Now - 21;
+        Assert.Equal(("box", "Box this lap."), (play.Whole().Text("stop.call"), Answer()));
+
+        string Answer() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.pit", play.For("answer.pit"))!.Text;
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_sudden")]
+    private static extern ref double Sudden(StrategyDesk desk);
 
     /// <summary>Behind the way into the pits "box this lap" comes too late. The panel and the calls know that, so his answer has to know it too.</summary>
     [Fact]

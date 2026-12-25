@@ -16,8 +16,6 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public SessionPhase Phase { get; private set; }
     public string Name { get; private set; } = "";
     public bool IsRace => Kind == SessionKind.Race;
-    /// <summary>What is driven now decides about places.</summary>
-    public bool IsForPlaces => Kind is SessionKind.Race or SessionKind.Qualifying;
     /// <summary>The green flag has been given and the clock counts.</summary>
     public bool Racing => Phase is SessionPhase.Racing or SessionPhase.Checkered;
     /// <summary>True for a few seconds after a reset, while the game's numbers are not reliable.</summary>

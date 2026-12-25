@@ -75,8 +75,6 @@ public sealed class RaceState
     public IKnowledge Knowledge { get; }
     /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
     public RaceSettings Settings { get; set; } = new();
-    /// <summary>Another setup is on trial and he has not said yet how it feels: so long no screen shows him his own lap times. The setup lab says so.</summary>
-    public bool FeelsFirst { get; set; }
     public Frame Frame { get; private set; } = new();
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>
@@ -321,10 +319,10 @@ public sealed class RaceState
         return true;
     }
 
-    /// <summary>Same car class, both known.</summary>
     /// <summary>In a race before the green flag, and after his own flag or when it is over: the player only rolls.</summary>
     internal bool OnlyRolls => Session.IsRace && (Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Laps[Me].Finished);
 
+    /// <summary>Same car class, both known.</summary>
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
 
     /// <summary>

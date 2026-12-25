@@ -18,12 +18,6 @@ public enum TestPhase : byte
     Done,
 }
 
-public static class TestPhases
-{
-    /// <summary>A run is driven, or he has not said yet how it felt: nobody tells him a time before.</summary>
-    public static bool KeepsTimesBack(this TestPhase phase) => phase is not (TestPhase.Choose or TestPhase.Done);
-}
-
 /// <summary>A question that splits the two most likely causes of a complaint.</summary>
 public sealed record EitherOr(string Question, string First, FeelingPhase FirstPhase, string Second, FeelingPhase SecondPhase)
 {
@@ -55,8 +49,6 @@ internal sealed record TestView(Contender First, IReadOnlyList<Contender> Runs, 
     string Question, IReadOnlyList<(CommandKind Command, string Text)> Answers, string Next, CommandKind Suggested, Evidence? Found, string LapNote, bool StopChanging, double EndsAt, IReadOnlyList<(Contender Who, Evidence Found)> Results)
 {
     public Contender Now => Runs[At];
-    /// <summary>In the first run there is nothing to compare yet, so nothing to keep back.</summary>
-    public bool FeelsFirst => At > 0 && Phase.KeepsTimesBack();
     /// <summary>The last lap did not count because another setup was on the car than the one that was asked for.</summary>
     public bool IsOtherSetup { get; init; }
     /// <summary>What is on the car is what he has driven in the run before.</summary>

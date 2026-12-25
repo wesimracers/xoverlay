@@ -164,16 +164,14 @@ public sealed class FactsLookupTests
 
     /// <summary>In a replay the game sends no pedals and no steering. What the lap times of all cars show he hears all the same.</summary>
     [Fact]
-    public void Without_measurements_of_his_driving_he_hears_where_the_leaders_are_quicker()
+    public void Without_measurements_of_his_driving_he_hears_where_his_class_is_quicker()
     {
         const string everywhere = """{"corner":0}""", inTurn3 = """{"corner":3}""";
         var play = new FactsRace(Script with { Player = 7 }) { Twist = frame => frame.Player.Clear() }.To(200);
         Assert.Equal("no_data_yet", Ask("get_driving", inTurn3, play).Text("problem.why"));
         play.To(1200);
         var most = Ask("get_driving", everywhere, play);
-        // He is slower in every corner alike, so no place is named.
-        Assert.Equal("everywhere", most.Text("leaders.most"));
-        Assert.InRange(most.Value("leaders.lost_s_per_lap"), 0.1f, 3);
+        Assert.InRange(most.Value("slower_than_class_1.lost_s_per_lap"), 0.1f, 3);
         Assert.False(most.Has("corner_1.where"));
         Assert.Equal("not_measured", Ask("get_driving", inTurn3, play).Text("problem.why"));
     }

@@ -246,50 +246,6 @@ public sealed class DirectorReasonTests
         Assert.Equal(1, race.Times("cockpit.forgotten"));
     }
 
-    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet.</summary>
-    [Theory]
-    [InlineData(TalkLevel.Normal, 1)]
-    [InlineData(TalkLevel.Quiet, 0)]
-    public void In_a_race_he_says_where_the_leaders_are_quicker(TalkLevel level, int times)
-    {
-        const float slow = 0.6f, length = 0.05f;
-        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => settings.Engineer.TalkLevel = level);
-        race.Run(1500);
-        Assert.True(race.Times("coach.leaders") == times, race.Story());
-        if (times == 0) return;
-        var said = race.Line.Heard.First(heard => heard.Call.Name == "coach.leaders");
-        Assert.StartsWith("You lose ", said.Text, StringComparison.Ordinal);
-        Assert.Equal(slow + (length / 2), said.Call.Facts.Facts.First(fact => fact.Path == "leaders_1.where").Where.Fraction, 0.001f);
-    }
-
-    /// <summary>In the three hours of a real race others were on slicks two laps before the driver, and nobody told him.</summary>
-    [Fact]
-    public void He_says_who_of_his_class_has_tried_the_other_tyres()
-    {
-        // A wet track, and he is on wets. The others of his class are the cars 5 and 7 to 10.
-        var race = new DirectorRace(DirectorRace.Calm with { Sim = Sim.LeMansUltimate, Weather = [new(0, 4, 0)], RaceSeconds = 4200 });
-        var onSlicks = new List<int>();
-        race.Game = frame => { foreach (var car in onSlicks) frame.Cars[car].Tyre = 'M'; };
-        race.Run(600);
-        Assert.DoesNotContain("rival.tyres", race.Said);
-        onSlicks.Add(7);
-        race.Run(130);
-        // Another class has other tyres and another crossover.
-        onSlicks.Add(3);
-        // One more is no news: he knows that somebody tries it.
-        onSlicks.Add(9);
-        race.Run(130);
-        Assert.Equal(["Car " + race.Info.Drivers[7]!.CarNumber], race.Line.Heard.Where(heard => heard.Call.Name == "rival.tyres").Select(heard => $"Car {heard.Call.Facts.Facts.First(fact => fact.Path == "switched_1.car").Text}"));
-        onSlicks.Add(10);
-        race.Run(130);
-        Assert.Equal("Three cars are on slicks now.", race.Line.Heard.Last(heard => heard.Call.Name == "rival.tyres").Text);
-        race.Run(300);
-        // He is on slicks himself, and whoever comes after him is no news, although one is still on wets.
-        onSlicks.AddRange([race.Race.Me, 5]);
-        race.Run(400);
-        Assert.Equal(2, race.Times("rival.tyres"));
-    }
-
     [Fact]
     public void A_word_about_a_corner_points_at_no_car()
     {
@@ -453,7 +409,6 @@ public sealed class DirectorReasonTests
         Assert.InRange(finish.From - line, 0, 1.5);
         Assert.Matches(@"^That's the flag\. .*P [a-z]+\.$", finish.Text);
     }
-
 
     [Theory]
     [InlineData(5, 6)]

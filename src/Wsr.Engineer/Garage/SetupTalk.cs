@@ -88,7 +88,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     public bool Expects => _asks != Asks.Nothing || _test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load };
 
     /// <summary>A run of a test is driven, or he has not said yet how it felt: nobody tells him a time before.</summary>
-    public bool KeepsTimesBack => _test?.Phase.KeepsTimesBack() == true;
+    public bool KeepsTimesBack => _test is { Phase: TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere };
 
     /// <summary>A new setup is on trial and he has not said yet how it feels. Then he gets no times either when he asks for them.</summary>
     public bool FeelsFirst => KeepsTimesBack && _test is { Run: > 1 };
@@ -222,8 +222,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private void HasChanged(RaceState race, TestForAi? now)
     {
         var before = _test;
-        // Practice is over, but not the test: in qualifying and in the race it waits, and nobody keeps times back or asks how a setup feels.
-        if (race.Session.IsForPlaces) now = null;
         _test = now;
         if (now is null)
         {

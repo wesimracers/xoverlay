@@ -178,7 +178,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         topic = NowTopic.None;
         var stop = Race.Pits.Mine;
         // In practice nobody hurries him out of his box.
-        if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && !Race.Session.IsForPlaces)) return false;
+        if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && Race.Session.Kind is not (SessionKind.Race or SessionKind.Qualifying))) return false;
         var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Ceiling(stop.WorkLeft) };
         topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = stop.Step == StopStep.In && Race.Pits.KnowsTheWay ? Trust.Measured : Trust.Estimated };
         return true;
@@ -400,8 +400,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var (first, last) = Race.Strategy.Window;
-        // On its last lap there is nothing to choose any more: "any lap 27–27" beside "box this lap" would be two answers.
-        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last;
+        // On its last lap there is nothing to choose any more, nor when he is called in: "any lap 24–27" beside "box this lap" would be two answers.
+        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last && !Race.Strategy.CallsIn;
         // Until it closes it stands in the quiet line.
         _windowTold = isOpen && (_windowTold || IsTold(NowKind.StopWindow));
         if (!isOpen || _windowTold) return false;

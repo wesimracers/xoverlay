@@ -108,7 +108,7 @@ public sealed class FuelOverlay : Overlay
 
     /// <summary>What the strategist wants to have filled in at the next stop, NaN when he has said nothing. In the pits it is what is still missing that counts.</summary>
     private static float Planned(RaceState race, ResourcePlan plan) =>
-        race.Me < 0 || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var stop, ..] } ? float.NaN : (plan.Kind == ResourceKind.Fuel ? stop.Fuel : stop.Energy) is > 0 and var amount ? amount : float.NaN;
+        race.Me < 0 || race.Pits[race.Me].IsIn || race.Strategy.Plan is not { Stops: [var stop, ..] } ? float.NaN : (plan.Kind == ResourceKind.Fuel ? stop.Fuel : stop.Energy) is > 0 and var amount ? amount : float.NaN;
 
     /// <param name="isPair">Both are known, so it is worth saying which one ends first.</param>
     private static void Numbers(OverlayStyle style, DisplayList list, int y, RaceState race, ResourcePlan plan, bool isFirst, bool isPair)
@@ -256,7 +256,7 @@ public sealed class FuelOverlay : Overlay
         // On the last lap nobody comes in any more.
         if (race.Finish.EndsWithThisLap) return Sentence.Short;
         // While the crew fills up the last lap moves on by itself.
-        return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].InLane ? Sentence.Nothing : Sentence.StopThisLap;
+        return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].IsIn ? Sentence.Nothing : Sentence.StopThisLap;
     }
 
     /// <summary>All that has to be saved up to the flag: the amount that the engineer says.</summary>

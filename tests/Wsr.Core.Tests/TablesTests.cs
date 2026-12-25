@@ -5,7 +5,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
@@ -192,47 +191,14 @@ public sealed class TablesTests
     }
 
     [Theory]
-    [InlineData(Sim.IRacing, "resource energy")]
+    [InlineData(Sim.IRacing, "resource")]
     [InlineData(Sim.LeMansUltimate, "rating flag")]
-    [InlineData(Sim.RFactor2, "rating flag resource incidents energy")]
+    [InlineData(Sim.RFactor2, "rating flag resource incidents")]
     public void What_a_game_does_not_tell_takes_no_room(Sim sim, string missing)
     {
         foreach (var overlay in TablesStage.Tables)
             foreach (var column in TablesStage.Draw(overlay, TablesStage.Shared(sim), AllColumns(overlay)).Style.Columns)
                 Assert.DoesNotContain(column.Spec.Id, missing.Split(' '));
-    }
-
-    /// <summary>"Feel first, then times": until he has said how a setup feels, no overlay shows how quick he was, whatever it is set to.</summary>
-    [Fact]
-    public void While_a_setup_is_on_trial_no_overlay_says_how_quick_he_was()
-    {
-        var context = TablesStage.Play(TablesStage.Script, 420);
-        var (race, me) = (context.Race, context.Race.Me);
-        // Rounded to a tenth somebody else may have the same.
-        var his = TimesOf(me).Except(Enumerable.Range(0, race.Info.Drivers.Count).Where(car => car != me).SelectMany(TimesOf)).ToHashSet();
-        Assert.InRange(HisTimes().Count, 5, 40);
-        race.FeelsFirst = true;
-        Assert.Empty(HisTimes());
-        Assert.Equal(["FIRST SAY HOW IT FEELS"], TablesStage.Draw(new DeltaOverlay(), context, AllColumns(new DeltaOverlay())).Lines);
-        Assert.Equal(["LATER"], TablesStage.Draw(new DeltaOverlay(), context, new OverlaySettings { Width = 90 }).Lines);
-
-        IEnumerable<string> TimesOf(int car)
-        {
-            float[] times = [race.Laps[car].Last, race.Laps.BestOf(car), .. race.Sectors.Shown.ToArray().Select(sector => race.Sectors.Last(car, sector))];
-            return times.Where(time => time > 0).SelectMany(time => Enumerable.Range(1, 3).Select(decimals => Format.LapTime(new char[16], time, decimals).ToString()));
-        }
-
-        List<string> HisTimes()
-        {
-            var found = new List<string>();
-            foreach (var overlay in AllOverlays.Create())
-            {
-                var picture = TablesStage.Draw(overlay, context, AllColumns(overlay));
-                found.AddRange(picture.Texts.Where(text => his.Contains(text.Text)).Select(text => $"{overlay.Spec.Id}: {text.Text}"));
-                foreach (var text in picture.Texts) Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 1.01f, $"{overlay.Spec.Id}: \"{text.Text}\" is cut off.");
-            }
-            return found;
-        }
     }
 
     [Fact]

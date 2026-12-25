@@ -46,7 +46,7 @@ public sealed class SectorsOverlay : Overlay
         wet = wet[..Rank(race, driver.ClassId, wet: true, wet, out var placeOnWet)];
         var others = placeOnWet > 0 ? wet : dry;
         Row(context, style, list, y, race.Me, Math.Max(place, placeOnWet), isPlayer: true);
-        if (!race.FeelsFirst) Differences(style, list, y + style.RowHeight, race, others is [var first, ..] && first != race.Me ? first : others is [_, var second, ..] ? second : race.Me);
+        Differences(style, list, y + style.RowHeight, race, others is [var first, ..] && first != race.Me ? first : others is [_, var second, ..] ? second : race.Me);
         y += 2 * style.RowHeight;
         if (dry.Length + wet.Length == 0) list.Text(Box.FromEdges(0, y, list.Width, list.Height), "After the first complete lap", style.Label, style.Theme.Off, TextAlign.Center);
         if (dry.Length > 0 && wet.Length > 0)
@@ -138,7 +138,6 @@ public sealed class SectorsOverlay : Overlay
                 case "pos":
                     if (place > 0) list.Text(cell, Format.Whole(buffer, place), mine ? style.ValueBold : style.Value, mine ? theme.Key : theme.Label, TextAlign.Right);
                     break;
-                case "s1" or "s2" or "s3" or "lap" when mine && race.FeelsFirst: TableParts.Later(list, style, cell); break;
                 case "s1" or "s2" or "s3": Sector(style, list, cell, race, car, driver.ClassId, SlotOf(column.Spec.Id), isPlayer); break;
                 case "lap" when lap.Time > 0 && (lap.Marks & LapMarks.Invalid) != 0: TableParts.Struck(list, style, cell, lap.Time, 3); break;
                 case "lap":
