@@ -69,10 +69,14 @@ public sealed class DebugTalkTests : WithFolder
         var stage = Stage();
         stage.Brain.Answers = _ => ["You are nineteen seconds behind him."];
         stage.Ask(Hard).UntilSilent();
+        // A wrong number is put right.
+        Assert.Matches("^PUT RIGHT  You are nineteen seconds behind him\\.  \\[answer of the AI, spoken as \".*\": .*nineteen.*\\]$", Assert.Single(Talk, line => line.StartsWith("PUT RIGHT", StringComparison.Ordinal)));
+        // Everything else he gets one chance to say better.
+        stage.Brain.Answers = _ => ["You are leading the race."];
+        stage.Ask(Hard).UntilSilent();
         var held = Talk.Where(line => line.StartsWith("HELD BACK", StringComparison.Ordinal)).ToArray();
-        // He gets one chance to say it right.
-        Assert.Equal(2, held.Length);
-        Assert.All(held, line => Assert.Matches("^HELD BACK  You are nineteen seconds behind him\\.  \\[answer of the AI, not let through: .*nineteen.*\\]$", line));
+        Assert.True(held.Length == 2, string.Join('\n', Talk));
+        Assert.All(held, line => Assert.Matches("^HELD BACK  You are leading the race\\.  \\[answer of the AI, not let through: .*\\]$", line));
         Assert.StartsWith("HE ", Talk[^1], StringComparison.Ordinal);
     }
 

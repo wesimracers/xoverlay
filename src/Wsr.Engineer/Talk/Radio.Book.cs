@@ -36,10 +36,12 @@ public sealed partial class Radio
         Book.Say(You, text, meaning + ears + _kept);
     }
 
-    /// <summary>The AI wanted to say it, and our facts do not show it. It gets one chance to say it right.</summary>
-    private void KeepRefused(string sentence, string why)
+    /// <summary>The AI wanted to say it, and our facts show that it is wrong. A wrong number is put right; everything else it gets one chance to say better.</summary>
+    private void KeepRefused(string sentence, Checked result)
     {
-        if (Book.IsOn) Book.Say("HELD BACK", sentence, $"answer of the AI, not let through: {why}");
+        if (!Book.IsOn) return;
+        if (result.Text.Length > 0) Book.Say("PUT RIGHT", sentence, $"answer of the AI, spoken as \"{result.Text}\": {result.Complaint}");
+        else Book.Say("HELD BACK", sentence, $"answer of the AI, not let through: {result.Complaint}");
     }
 
     /// <summary>He wanted to say it, and it never came to that.</summary>
