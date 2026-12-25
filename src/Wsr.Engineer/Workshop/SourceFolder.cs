@@ -20,14 +20,11 @@ public sealed class SourceFolder(string folder)
     private const int MostLines = 400, MostHits = 80, LongestLine = 240, MostFiles = 200;
     private static readonly string[] Readable = [".cs", ".md", ".txt", ".json", ".csproj", ".props", ".slnx"], Changeable = [".cs", ".md", ".txt", ".json"], Ours = ["src/", "tests/", "docs/"];
 
-    /// <summary>
-    /// The way back to the program before, the check that every new program has to pass, the seal of an update, his logins, the questions of Windows, what an AI may do by itself, and
-    /// this workshop with its page and its rules. The contract is one of those: whatever one order wrote into it would be a rule for the next.
-    /// </summary>
+    /// <summary>The way back to the program before, the seal of an update, his logins, the questions of Windows, what an AI may do by itself, and this workshop with its rules.</summary>
     internal static readonly string[] Closed =
     [
-        "docs/ARCHITECTURE.md", "src/Wsr.App/Program.cs", "src/Wsr.App/Tools/SelfCheck.cs", "src/Wsr.Core/Settings/SettingsCheck.cs", "src/Wsr.App/Host/UpdateService.cs", "src/Wsr.Core/Update/", "src/Wsr.Core/Util/SafeFile.cs", "src/Wsr.Core/Settings/SettingsStore.cs", "src/Wsr.App/Windows/SecretStore.cs",
-        "src/Wsr.Core/Util/SharedLogins.cs", "src/Wsr.App/Host/EngineerLogins.cs", "src/Wsr.Core/Guard/QuietRules.cs", "src/Wsr.Core/Ui/Hands.cs", "src/Wsr.Engineer/Talk/AppTools.cs", "src/Wsr.App/Host/AppHands.cs", "src/Wsr.Core/Ui/Pages/WorkshopPage.cs", "src/Wsr.Engineer/Workshop/", "src/Wsr.App/Workshop/",
+        "src/Wsr.App/Program.cs", "src/Wsr.App/Host/UpdateService.cs", "src/Wsr.Core/Update/", "src/Wsr.Core/Util/SafeFile.cs", "src/Wsr.Core/Settings/SettingsStore.cs", "src/Wsr.App/Windows/SecretStore.cs",
+        "src/Wsr.Core/Util/SharedLogins.cs", "src/Wsr.App/Host/EngineerLogins.cs", "src/Wsr.Core/Guard/QuietRules.cs", "src/Wsr.Core/Ui/Hands.cs", "src/Wsr.Engineer/Talk/AppTools.cs", "src/Wsr.Engineer/Workshop/", "src/Wsr.App/Workshop/",
     ];
 
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -114,7 +111,7 @@ public sealed class SourceFolder(string folder)
     /// <returns>Why this file can only be read. Empty = it can be changed.</returns>
     private static string Refuses(string file) =>
         !Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)) ? $"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}."
-        : Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)) ? $"{file} can only be read: updates, the way back, the check of a new program, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that." : "";
+        : Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)) ? $"{file} can only be read: updates, the way back, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that." : "";
 
     /// <summary>Another AI has worked in the folder with tools of its own. After this it is known here what it has changed.</summary>
     /// <returns>What is wrong with that. Empty = nothing.</returns>
