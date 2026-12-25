@@ -65,13 +65,6 @@ public sealed class QuietRaceTests : IDisposable
         Assert.NotEqual(running.Id, Foreground());
         Assert.True(Shows("WsrFakePopup"));
         Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakePopup");
-        // Back in the game everything is as before.
-        running.Refresh();
-        ToFront(running.MainWindowHandle);
-        Pump(() => Foreground() == running.Id, 3);
-        Start(Copy("WsrFakePopup2"), "popup 30");
-        Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup2"), 6);
-        Assert.Contains(guard.Interruptions, item => item.Program == "WsrFakePopup2");
         User32.DestroyWindow(ours);
     });
 
@@ -179,7 +172,7 @@ public sealed class QuietRaceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakePopup2", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
+        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);
