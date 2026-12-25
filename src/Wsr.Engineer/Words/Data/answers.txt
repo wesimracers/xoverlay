@@ -546,6 +546,11 @@ pt-BR any  O carro precisa de conserto. O jogo pede uma parada.
 pt-PT any  O carro precisa de reparação. O jogo pede uma paragem.
 es-ES any  El coche necesita reparación. El juego pide una parada.
 es-419 any  El auto necesita reparación. El juego pide una parada.
+? health.loss_kmh health.loss_s_per_lap health.repair_worth_s
+en    any  You lose {health.loss_kmh} on the straights, {health.loss_s_per_lap}. A repair pays if it costs less than {health.repair_worth_s}.
+pt-BR any  Você perde {health.loss_kmh} nas retas, {health.loss_s_per_lap}. O reparo compensa se custar menos de {health.repair_worth_s}.
+pt-PT any  Perdes {health.loss_kmh} nas retas, {health.loss_s_per_lap}. A reparação compensa se custar menos de {health.repair_worth_s}.
+es    any  Pierdes {health.loss_kmh} en las rectas, {health.loss_s_per_lap}. La reparación compensa si cuesta menos de {health.repair_worth_s}.
 ? health.loss_kmh health.loss_s_per_lap
 en    any  You lose {health.loss_kmh} on the straights, {health.loss_s_per_lap}.
 pt-BR any  Você perde {health.loss_kmh} nas retas, {health.loss_s_per_lap}.
