@@ -82,6 +82,12 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>Gives a file a second name: from, to. It takes no room, and the file stays as long as one of its names is there. False when the drive cannot do that.</summary>
     public Func<string, string, bool> Link { get; init; } = static (_, _) => false;
 
+    /// <summary>Which program has written it, down to the source: he may have several, and changed ones of his own.</summary>
+    public string Version { get; init; } = typeof(DebugBook).Assembly.GetName().Version?.ToString(3) ?? "";
+
+    /// <summary>How the engineer is set, one line for the head of every folder. Any thread.</summary>
+    public Func<string> Engineer { get; init; } = static () => "";
+
     /// <summary>Bytes that are free for a folder.</summary>
     internal Func<string, long> Free { get; init; } = SafeFile.FreeSpace;
 
@@ -310,9 +316,10 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     {
         if (!_writes) return;
         var text = ReportText.Of(texts, static cell => cell);
-        if (text.Length > 0 && text != _shown)
+        if (text != _shown)
         {
-            Write(Shown, $"{at:HH:mm:ss}\n{text}\n");
+            // "They were gone all of a sudden" is a fault too.
+            Write(Shown, $"{at:HH:mm:ss}\n{(text.Length > 0 ? text : "(no overlay was to be seen)\n")}\n");
             _shown = text;
         }
         Try(TakeRecording);
@@ -476,11 +483,12 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         }
     }
 
-    private static string About(DateTimeOffset at, string session) =>
+    private string About(DateTimeOffset at, string session) =>
         $"""
-        wesimracers {typeof(DebugBook).Assembly.GetName().Version?.ToString(3)} has written this from {at.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
+        wesimracers {Version} has written this from {at.ToString("d MMMM yyyy, HH:mm:ss", CultureInfo.InvariantCulture)} on, because "Debug" was switched on (page General).
         {(session.Length > 0 ? session : "No session of a game was running.")}
         Windows {Environment.OSVersion.Version}, {Environment.ProcessorCount} processor cores
+        {Engineer()}
 
         All of it was made on this PC, and nothing was sent anywhere. It holds the voice of the driver and the names of everybody who was there, but no keys and no chat.
         Give it only to somebody you trust.
