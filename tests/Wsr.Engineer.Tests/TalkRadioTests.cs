@@ -141,7 +141,7 @@ public sealed class TalkRadioTests
         stage.Up();
         stage.UntilSilent();
 
-        Assert.Equal(["I can't listen yet. Choose a service in the settings."], stage.Speaker.Said);
+        Assert.Equal(["I can't hear you yet. The settings show what to do."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
         Assert.Equal(0, stage.Microphone.Opened);
     }
@@ -258,6 +258,16 @@ public sealed class TalkRadioTests
         stage.Ask("And now?").UntilSilent();
         Assert.DoesNotContain(stage.Quick.Requests[2].History, item => item is BrainTurn { Text: var text } && text.Contains("two seconds", StringComparison.Ordinal));
         Assert.Equal("You are {me.place} at the moment. The car behind is {behind.gap_s} away.", stage.Quick.Requests[2].History.OfType<EngineerSaid>().Single().Text);
+    }
+
+    /// <summary>Who has no AI was often only misheard. Then he sees that, and does not think that he needs a key.</summary>
+    [Fact]
+    public void Without_a_brain_the_card_shows_what_was_heard_when_nothing_of_it_was_understood()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep) = (false, false));
+        stage.Ask("The flat gun is a hint.").UntilSilent();
+        Assert.Equal(["I don't know that."], stage.Speaker.Said);
+        Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
     }
 
     [Fact]
@@ -451,7 +461,9 @@ public sealed class TalkRadioTests
 
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
-    [InlineData("no_key", "I can't listen yet. Choose a service in the settings.")]
+    [InlineData("no_key", "I can't hear you yet. The settings show what to do.")]
+    [InlineData("ears_off", "I can't hear you yet. The settings show what to do.")]
+    [InlineData("ears_lost", "I lost you there. Ask me again in a moment.")]
     public void What_keeps_him_from_listening_is_told_as_soon_as_the_driver_has_finished(string code, string said)
     {
         var stage = new TalkStage();
@@ -467,6 +479,17 @@ public sealed class TalkRadioTests
         stage.Voice.Deaf = null;
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
+    }
+
+    /// <summary>The helper of the free ears may just be starting. A service that says nothing for so long is gone.</summary>
+    [Theory]
+    [InlineData("stage", "The AI isn't answering. I keep going with the basics.")]
+    [InlineData("pc", Fuel)]
+    public void For_the_free_ears_he_waits_longer(string ears, string said)
+    {
+        var stage = new TalkStage(prepare: stage => (stage.Voice.Provider, stage.Voice.Understands) = (ears, 40));
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["Checking.", said], stage.Speaker.Said);
     }
 
     [Fact]
