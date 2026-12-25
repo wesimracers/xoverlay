@@ -135,7 +135,7 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
         var problems = new List<string>();
         if (_loop is { Failed: true }) problems.Add("The buttons stopped after repeated errors. Switch them off and on again.");
         if (_said.Length > 0) problems.Add(_said);
-        if (state.Barrier != KeyBarrier.None && _settings.On) problems.Add(ButtonWords.KeysDoNotArrive(ButtonWords.GameName(state.Now.Situation.Game, state.Program), state.Barrier == KeyBarrier.Protected));
+        if (state.Barrier != KeyBarrier.None && _settings.On) problems.Add(ButtonWords.KeysDoNotArrive(state.Now.Situation.Game.Name() is { Length: > 0 } game ? game : state.Program, state.Barrier == KeyBarrier.Protected));
         if (state.HooksRefused) problems.Add("Windows does not let this app listen to keyboard and mouse. Buttons of controllers still work. Restart the PC; if it stays like this, another program forbids it.");
         foreach (var name in state.Refused) problems.Add($"Windows does not let this app listen to {name}. Another program may keep it for itself: close that program, then plug {name} in again.");
         foreach (var key in _hotKeys.Taken) problems.Add($"Another program already uses {ButtonWords.NameOf(key)}. Choose other keys for it here, or close that program.");
@@ -156,7 +156,7 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
         var lines = (profile?.Mappings ?? []).Concat(_settings.Always.Where(line => !line.Input.StartsWith("Key:", StringComparison.OrdinalIgnoreCase))).Count(line => line.On);
         if (now.Missing.Count > 0) return new ServiceState(Health.Waiting, $"{_settings.Devices.Find(device => device.Id == now.Missing[0])?.Name ?? "A controller"} is not connected.");
         if (lines == 0) return new ServiceState(Health.Off, "Nothing set up yet");
-        var ready = lines == 1 ? "1 button ready" : $"{lines} buttons ready";
+        var ready = $"{Format.Count(lines, "button")} ready";
         return new ServiceState(Health.Good, _settings.Profiles.Count > 1 && profile is not null ? $"{profile.Name}: {ready}" : ready);
     }
 

@@ -44,7 +44,7 @@ public sealed class BeforeRacePage : Page
         ui.PageTitle(Title);
         // Nothing for a moment is better than something wrong.
         if (_waiting) return;
-        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp, now);
+        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, now);
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
         if (now.Stage is not (RaceStage.NoCar or RaceStage.Over)) DrawPlans(ui, app, now);
@@ -316,7 +316,7 @@ public sealed class BeforeRacePage : Page
     private static void DrawTellMe(Ui ui, IAppModel app)
     {
         var wishes = app.Settings.Race.TellMe;
-        using var card = ui.Card("Tell me in every race", app.Settings.Engineer.On ? "Your PC watches for it, also without an AI. \"No, leave it\" after one of them stops it for this race."
+        using var card = ui.Card("Tell me in every race", app.Settings.Engineer.On ? "Your PC watches for it, also without an AI. Press \"No, leave it\" after one of them, and it stops for this race."
             : "The engineer would tell you this, but he is switched off.");
         foreach (var kind in Enum.GetValues<TellMeKind>())
         {

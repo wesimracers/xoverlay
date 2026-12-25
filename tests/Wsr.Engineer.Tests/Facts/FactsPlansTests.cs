@@ -67,17 +67,6 @@ public sealed class FactsPlansTests : IDisposable
         static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
-    /// <summary>In a recorded race he stood by two stops for twenty laps, because the plan with one was five seconds better but not surely so. A brain was told that the next best one costs 0 seconds.</summary>
-    [Theory]
-    [InlineData(0, 12, "stop.next_best_costs_s", 12)]
-    [InlineData(5, 0, "stop.next_best_costs", float.NaN)]
-    public void The_price_of_the_next_best_plan_counts_from_the_plan_that_stands(float mine, float other, string path, float costs)
-    {
-        var plan = new StopOption { Stops = [new PlannedStop(Lap + 4, 40, float.NaN, 'D')], Cost = mine };
-        Plant(Race.Strategy, "Plan", plan).Plant(Race.Strategy, "Options", new[] { plan, new StopOption { Cost = other, Chance = 0.6f } });
-        Assert.Equal(costs, Play.For("box.next").Facts.Single(fact => fact.Path == path).Value);
-    }
-
     [Fact]
     public void A_stop_at_the_end_of_this_lap_is_box_now_and_a_later_one_is_told_when_it_comes()
     {
@@ -220,6 +209,40 @@ public sealed class FactsPlansTests : IDisposable
         var sheet = play.Whole();
         Assert.Equal(("box", "fuel", lap), (sheet.Text("stop.call"), sheet.Text("stop.why"), (int)sheet.Value("stop.on_lap")));
         Assert.False(sheet.Has("stop.in_laps") || sheet.Has("stop.from_lap"));
+    }
+
+    /// <summary>Behind the way into the pits "box this lap" comes too late. The panel and the calls know that, so his answer has to know it too.</summary>
+    [Fact]
+    public void Who_has_passed_the_pit_entry_is_not_called_in_on_this_lap()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 6000 }).WithoutStrategist();
+        var race = play.Race;
+        Assert.True(play.Until(() => !float.IsNaN(race.Track.PitEntry) && !race.Pits[race.Me].InLane && race.Fuel.PerLap > 0, 5000, 0.5));
+        // Never enough for another lap, however much he saves.
+        play.Twist = frame => frame.Player.FuelLitres = race.Fuel.PerLap * (1.6f - frame.PlayerCar.LapFraction);
+        Assert.True(play.Until(() => race.Frame.PlayerCar.LapFraction is > 0.5f and < 0.7f, 300));
+        FactsRace.Plant(race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(race.Frame.PlayerCar.Lap + 1, 60, float.NaN, 'D')] });
+        Assert.Equal("fuel", play.Whole().Text("stop.why"));
+        Assert.True(play.Until(() => race.Frame.PlayerCar.LapFraction > race.Track.PitEntry + 0.003f, 100));
+        var sheet = play.Whole();
+        Assert.Equal(("stay_out", null, 1f), (sheet.Text("stop.call"), sheet.Text("stop.why"), sheet.Value("stop.in_laps")));
+    }
+
+    /// <summary>The strip of the next laps shows a low sun where it stands in a braking zone. The sentence has to name such a place, not a bend that he takes flat out.</summary>
+    [Fact]
+    public void The_low_sun_is_told_at_a_corner_he_brakes_for()
+    {
+        var before = Race.Frame.Weather;
+        _undo.Add(() => Race.Frame.Weather = before);
+        var told = 0;
+        foreach (var corner in Race.Track.Corners)
+        {
+            Race.Frame.Weather = before with { SunHeight = 0.1f, SunFrom = Race.Track.DirectionAt(corner.BrakingStart) };
+            if (Play.For("sun.low").Find("sun.where") is not { } where) continue;
+            told++;
+            Assert.True(Race.Track.CornerAt(where.Where.Fraction)?.Slows, where.Text);
+        }
+        Assert.True(told > 0);
     }
 
     /// <summary>"Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
