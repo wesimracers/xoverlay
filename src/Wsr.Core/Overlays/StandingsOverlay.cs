@@ -136,6 +136,8 @@ public sealed class StandingsOverlay : Overlay
         var (each, others) = ((int)style.Number("others"), 0);
         foreach (var table in classes)
             if (table != own) others += Math.Min(table.Count, each);
+        // The window keeps its size while he drives, however many join meanwhile. What room there is belongs to his class first.
+        others = Math.Clamp(room - Math.Min(own.Count, OwnRows(style)), 0, others);
         Rows(context, style, list, y, own, Math.Min(OwnRows(style), room - others), isFolded: false);
         if (others == 0) return;
         y = list.Height - (others * style.RowHeight);
@@ -143,8 +145,10 @@ public sealed class StandingsOverlay : Overlay
         foreach (var table in classes)
         {
             if (table == own) continue;
-            Rows(context, style, list, y, table, each, isFolded: true);
-            y += Math.Min(table.Count, each) * style.RowHeight;
+            var rows = Math.Min(Math.Min(table.Count, each), others);
+            Rows(context, style, list, y, table, rows, isFolded: true);
+            y += rows * style.RowHeight;
+            others -= rows;
         }
     }
 
@@ -259,8 +263,10 @@ public sealed class StandingsOverlay : Overlay
         var (me, fastest) = (-1, TableParts.FastestLast(race, table));
         for (var i = 0; i < table.Count; i++)
             if (table.Rows[i].Car == race.Me) me = i;
-        var top = me < 0 ? rows : Math.Min(rows, (int)style.Number("top"));
-        var from = me < 0 ? top : Math.Clamp(me - (int)style.Number("ahead"), top, table.Count - (rows - top));
+        // With less room than he has chosen those behind him go first, then the top, then those ahead, and never he himself.
+        var ahead = Math.Min((int)style.Number("ahead"), rows - 1);
+        var top = me < 0 ? rows : Math.Min(rows - 1 - ahead, (int)style.Number("top"));
+        var from = me < 0 ? top : Math.Clamp(me - ahead, top, table.Count - (rows - top));
         for (var i = 0; i < rows; i++)
             Row(context, style, list, y + (i * style.RowHeight), table, i < top ? i : from + i - top, me, fastest, isFolded);
         if (top > 0 && from > top && rows > top) TableParts.LeftOut(list, style, y + (top * style.RowHeight));

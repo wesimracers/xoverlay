@@ -135,7 +135,7 @@ public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? 
     {
         var now = _time.GetTimestamp();
         if (!IsPictured) (IsPictured, _wasThere, _newest, _taken) = (true, false, picture.SessionTime, (picture.SessionIndex, picture.SessionTime, 0, now, -1));
-        var race = _pictured ??= new RaceState(new BorrowedKnowledge(known ?? NoKnowledge.Instance)) { IsPast = true, Settles = 0.5 };
+        var race = _pictured ??= new RaceState(new BorrowedKnowledge(known ?? NoKnowledge.Instance)) { IsPast = true, IsFilm = true };
         if (picture.SessionTime < _newest) _wentBack = now;
         _newest = picture.SessionTime;
         var (step, passed) = (picture.SessionTime - _taken.Time, Since(_taken.At));
