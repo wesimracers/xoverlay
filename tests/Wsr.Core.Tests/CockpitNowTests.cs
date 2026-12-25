@@ -181,7 +181,8 @@ public sealed class CockpitNowTests
         var last = fuel / 3;
         Assert.NotEmpty(calls);
         Assert.Equal(40, calls[0].Seconds, 1.0);
-        Assert.InRange(calls[0].Lap % 1, 0.3, 0.36);
+        // Nobody has shown where the way into the pits is: it is looked for a tenth of the lap before the line, on the panel as in the engineer's calls.
+        Assert.InRange(calls[0].Lap % 1, 0.2, 0.26);
         Assert.True(last > -0.1 && last < 1.2, $"{last} laps left at the end");
         Assert.True(calls.Select(call => Math.Floor(call.Lap)).Distinct().Count() <= 2);
     }
