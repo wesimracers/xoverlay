@@ -546,7 +546,7 @@ garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my
 # "With sleepy I mean ...", and "no, I mean ...".
 garage.mean = i mean | i meant | i mean that | it means | this means | that means | means | i wanted to say | that is wrong | ^ wrong $ | ^ no wrong $ | not what i | you got that wrong | misunderstood
 car.define = with | by | i say | saying | the word
-car.part = car | it | front | rear | back | nose | tail | end | ends | axle | steering | wheel | wheels | brakes | brake | pedal | suspension | balance | chassis | everything | setup | thing | part
+car.part = car | it | its | front | rear | back | nose | tail | end | ends | axle | steering | wheel | wheels | brakes | brake | pedal | suspension | balance | chassis | everything | setup | thing | part
 # With "is" alone these can be the race too: "it was brutal".
 car.it = it | everything | setup | thing
 # Said of the tyres it may be one of his words, but more often they are only worn: no question about that.

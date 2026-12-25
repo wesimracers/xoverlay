@@ -51,6 +51,7 @@ public sealed class OwnWordsTests
     /// <summary>However he puts it, once explained the word is understood.</summary>
     [Theory]
     [InlineData("en", "It got sleepy after five laps.")]
+    [InlineData("en", "its sleepy")]
     [InlineData("en", "It's sleepier now.")]
     [InlineData("en", "I've got a sleepy rear again.")]
     [InlineData("en", "Our car is sleepy today.")]
