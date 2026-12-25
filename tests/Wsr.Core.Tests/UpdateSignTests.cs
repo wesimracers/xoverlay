@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Wsr.Core.Update;
 using Wsr.Sign;
 using Wsr.Tests;

@@ -1,6 +1,4 @@
 using System.IO.Compression;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;

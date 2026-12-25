@@ -7,7 +7,6 @@ using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
-using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
@@ -48,9 +47,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
-        var costs = _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, costs, new OtherParts(id => new OpenAiBrain(web, logins, costs, plan: id != "openai"), () => new OpenAiEars(web, logins, costs),
-            () => new OpenAiMouth(web, logins, costs), () => new GptLiveVoice(web, logins, costs), () => windows));
+        _costs = new CostBook(folder, () => _settings.Engineer);
+        _services = new AiServices(web, logins, _costs, windows);
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }

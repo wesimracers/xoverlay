@@ -1,8 +1,6 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Model;
-using Wsr.Core.Recording;
-using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;

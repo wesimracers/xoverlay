@@ -1,7 +1,5 @@
-using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Settings;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
 

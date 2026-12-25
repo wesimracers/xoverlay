@@ -98,8 +98,6 @@ public sealed class TalkRealTests
 /// <summary>A car with everything of the engineer in it that is real, and a race that stands still in its tenth minute.</summary>
 internal sealed class RealCar : IAsyncDisposable
 {
-    /// <summary>Nobody has a key for OpenAI here.</summary>
-    private static readonly OtherParts Others = new(_ => null!, () => null!, () => null!, () => null!, () => null!);
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-real-").FullName;
     private readonly LocalVoice _voice;
 
@@ -121,7 +119,7 @@ internal sealed class RealCar : IAsyncDisposable
     public RadioSetup Setup(string voice, Character character)
     {
         var settings = new EngineerSettings { Voice = new() { Provider = voice }, Character = character };
-        var parts = new AiServices(Grok, new OtherAiKeys("openai", "openai-plan", "anthropic", "google"), Costs, Others with { WindowsMouth = () => _voice }).Make(settings);
+        var parts = new AiServices(Grok, new OtherAiKeys("openai", "openai-plan", "anthropic", "google"), Costs, _voice).Make(settings);
         return new RadioSetup(parts, _voice, settings, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false));
     }
 

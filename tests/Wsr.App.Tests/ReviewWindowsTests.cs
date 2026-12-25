@@ -4,7 +4,6 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Drawing;
 using Wsr.Core.Review;
-using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;

@@ -1,6 +1,4 @@
 using Wsr.Core.Games.IRacing;
-using Wsr.Core.Knowledge;
-using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Tests;

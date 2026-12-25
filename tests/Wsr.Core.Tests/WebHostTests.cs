@@ -5,7 +5,6 @@ using System.Text;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Util;
 using Wsr.Core.Web;
 using Wsr.Tests;
 

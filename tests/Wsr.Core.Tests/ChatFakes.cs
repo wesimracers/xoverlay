@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Text;
-using System.Threading.Channels;
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;

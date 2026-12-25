@@ -8,7 +8,6 @@ using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 

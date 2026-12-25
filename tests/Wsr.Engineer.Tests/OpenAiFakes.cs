@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Wsr.Core.Net;
-using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Tests;
