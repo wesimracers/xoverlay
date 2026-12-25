@@ -202,9 +202,11 @@ public sealed class RaceFinish : RaceModule
     private void CountDown(in Plan mine)
     {
         LapsToGo = (float)(LapsTotal - mine.Distance);
-        // The way to the line is known to the metre. The half lap that a tank must last beyond a clock would be one stop too many here, for whoever has filled just enough.
+        // The way to the line is known to the metre. The half lap that a tank must last beyond a clock would be one stop too many here, for whoever
+        // has filled just enough. And on the last lap nobody comes in any more, however long he has been out.
         var driving = LapsToGo * mine.Pace;
-        SecondsToGo = (float)Math.Max(0, driving + Lost(mine, driving - (mine.Pace / 2), 0, out _));
+        var stops = LapsToGo > 1 || mine.InLane > 0 ? Lost(mine, driving - (mine.Pace / 2), 0, out _) : 0;
+        SecondsToGo = (float)Math.Max(0, driving + stops);
     }
 
     /// <summary>

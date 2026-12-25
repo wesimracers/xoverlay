@@ -286,6 +286,24 @@ public sealed class TimingFinishTests
         }
     }
 
+    /// <summary>The app knows nothing of his tank, only that he has been out for longer than the others of his class usually are.</summary>
+    [Fact]
+    public void On_the_last_lap_nobody_is_expected_in_the_pits()
+    {
+        var stage = Timed(636);
+        for (var car = 0; car < 3; car++)
+        {
+            stage.RunTo(2 + car, car);
+            stage.Stop(car, 20);
+        }
+        while (!stage.Race.Finish.LastLap) stage.Run(1);
+        for (var look = 0; look < 4; look++)
+        {
+            stage.Run(10.3);
+            Assert.Equal((stage.Race.Finish.LapsTotal - stage.Cars[0].Distance) * 60, stage.Race.Finish.SecondsToGo, 3.0);
+        }
+    }
+
     /// <summary>A place a hair before the line is 1 as a float, and must not be taken for the beginning of the lap.</summary>
     [Fact]
     public void A_car_right_before_the_line_has_not_lost_a_lap()
