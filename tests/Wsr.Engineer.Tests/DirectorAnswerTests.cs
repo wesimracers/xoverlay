@@ -566,6 +566,37 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
+    public void The_gap_every_lap_is_asked_back_too_and_both_are_two_orders_with_one_answer()
+    {
+        var race = OnTrack();
+        Assert.True(race.Director.Handle(Hearing.Understand("Tell me the gap every lap", Language.English), race.Race));
+        race.Run(5);
+        Assert.Equal("order.which-side", race.Said.Last());
+        Assert.True(race.Director.Handle(Hearing.Understand("Both", Language.English), race.Race));
+        Assert.Equal(["gap-behind", "gap-ahead"], race.Race.Orders.Open.Select(order => order.Topic));
+        race.Run(8);
+        Assert.Equal(1, race.Times("order.set"));
+        // Without such a question before it is one of its own.
+        Assert.True(race.Director.Handle(Hearing.Understand("What's the gap?", Language.English), race.Race));
+        race.Run(8);
+        Assert.Equal("answer.gaps", race.Said.Last());
+    }
+
+    /// <summary>In the middle of a corner he says "not now". That is no wish for silence until the flag.</summary>
+    [Fact]
+    public void Not_now_is_quiet_for_three_minutes_and_not_for_the_rest_of_the_race()
+    {
+        var race = OnTrack();
+        Assert.True(race.Director.Handle(Hearing.Understand("Not now", Language.English), race.Race));
+        race.Run(5);
+        Assert.Equal(["radio.copy"], race.Said);
+        race.Goal = Push;
+        race.Run(170);
+        Assert.Equal(0, race.Times("goal.push"));
+        Assert.True(race.Until(() => race.Times("goal.push") == 1, 120), race.Story());
+    }
+
+    [Fact]
     public void The_seventh_order_is_refused_with_words()
     {
         var race = OnTrack();
