@@ -1,6 +1,5 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Chat;
-using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;
@@ -246,14 +245,17 @@ internal sealed class StandInWheel : IButtonDesk
     }
 }
 
+/// <summary>Shows a prepared chat, and writes down what the page wants from the desk.</summary>
 internal sealed class StandInChat(ChatView view) : IChatDesk
 {
-    public ChatView View => view;
-    public void Address(ChatTarget? target) { }
+    public ChatView View { get; set; } = view;
+    public ChatTarget? Target { get; private set; }
+    public List<(string Secret, string Value)> Kept { get; } = [];
+    public void Address(ChatTarget? target) => Target = target;
     public void Write(string draft) { }
     public void SignIn(ChatPlatform platform, string clientFile = "") { }
     public void StopSignIn() { }
-    public void Keep(string secret, string value) { }
+    public void Keep(string secret, string value) => Kept.Add((secret, value));
     public void TestObs() { }
 }
 

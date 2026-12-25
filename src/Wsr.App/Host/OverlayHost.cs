@@ -21,7 +21,7 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 /// </summary>
 internal sealed class OverlayHost : IDisposable
 {
-    private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
+    private const int ErrorsBeforeOff = 20;
     private const double BudgetSeconds = 0.0015, OutOfTheCar = 2, LookEvery = 2;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
@@ -187,7 +187,7 @@ internal sealed class OverlayHost : IDisposable
 
     public void Step(double clock)
     {
-        var step = (long)(clock * StepsPerSecond);
+        var step = (long)(clock * Overlay.StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
         FollowSession(clock);
@@ -208,10 +208,10 @@ internal sealed class OverlayHost : IDisposable
                 continue;
             }
             var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;
-            var every = Math.Max(1, StepsPerSecond / Math.Max(1, rate)) * Slower;
+            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, rate)) * Slower;
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
-            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
+            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
             Paint(item, context, step);
             if (Stopwatch.GetElapsedTime(started).TotalSeconds < BudgetSeconds) continue;
             _first = (_first + i + 1) % _items.Count;

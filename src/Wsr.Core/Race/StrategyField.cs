@@ -11,8 +11,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     public StrategyRanges Ranges { get; } = new(race);
     public StrategyLifts Lifts { get; } = new(race);
 
-    /// <summary>Seconds: a stint and a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
-    private const float UsualStint = 3000, UsualStand = 41, LongestStand = 90, ShortestStand = 10;
+    /// <summary>Seconds: a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
+    private const float UsualStand = 41, LongestStand = 90, ShortestStand = 10;
     /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
     private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
     /// <summary>A stint that ended with other tyres was one for fuel, too, when it was as long as this share of what is to be expected.</summary>
@@ -173,7 +173,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         if (_classes.TryGetValue(driver.ClassId, out var known)) return known;
         var mine = driver.ClassId == race.Info.Driver(race.Me)?.ClassId ? _ownTank : float.NaN;
-        var guess = mine > 0 ? Math.Max(1, mine - LastLaps) : UsualStint / race.Pace.ClassGuess(driver.ClassId);
+        var guess = mine > 0 ? Math.Max(1, mine - LastLaps) : RaceFinish.UsualStint / race.Pace.ClassGuess(driver.ClassId);
         Span<float> stints = stackalloc float[Frame.MaxCars];
         var (count, emptied) = (0, 0);
         for (var car = 0; car < race.Frame.CarCount; car++)
@@ -222,11 +222,11 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         Span<float> uses = stackalloc float[Frame.MaxCars];
         var count = Newest(car, uses[..5]);
-        if (count >= 2) return Middle(uses[..count]);
+        if (count >= 2) return PaceBook.MedianOf(uses[..count]);
         count = 0;
         for (var other = 0; other < race.Frame.CarCount; other++)
             if (race.Info.Driver(other)?.ClassId == classId && Newest(other, uses.Slice(count, 1)) == 1) count++;
-        return count == 0 ? float.NaN : Middle(uses[..count]);
+        return count == 0 ? float.NaN : PaceBook.MedianOf(uses[..count]);
 
         int Newest(int one, Span<float> into)
         {
@@ -236,12 +236,6 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
                 if (laps[i].CountsForFuel && laps[i].EnergyUsed is > 0 and < 50 and var used) into[found++] = used;
             return found;
         }
-    }
-
-    private static float Middle(Span<float> values)
-    {
-        values.Sort();
-        return values[values.Length / 2];
     }
 
     private StrategyClass UsualFor(int car)
@@ -275,13 +269,13 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>What he will do next. Cheap: everybody may ask in every frame.</summary>
     public RivalPlan PlanOf(int car)
     {
-        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown(car);
+        if ((uint)car >= (uint)race.Frame.CarCount || !IsRacing(car)) return RivalPlan.Unknown;
         ref readonly var sample = ref race.Frame.Cars[car];
         var tank = _tanks[car];
         var left = LeftOf(car, tank.Laps);
         var energy = tank.Use > 0 && sample.EnergyFraction >= 0 ? left : float.NaN;
         var damaged = (sample.Flags & CarFlags.Repair) != 0 || race.Pace[car].Shift > race.Pace[car].Typical * 0.015f;
-        var plan = RivalPlan.Unknown(car) with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
+        var plan = RivalPlan.Unknown with { EnergyLaps = energy, Damaged = damaged, SavingFuel = Lifts.Saves(car), NetGap = NetGap(car), Threat = Threat(car) };
         var need = NeedOf(car);
         if (float.IsNaN(left) || float.IsNaN(need) || !tank.Known) return plan;
         // Nobody stops who gets home without.

@@ -395,7 +395,7 @@ public sealed class OtherAiCascadeTests
     public async Task Google_hears_and_XAi_speaks_with_their_real_messages()
     {
         var web = new FakeWeb();
-        var till = new OtherAiTill();
+        var till = new FakeSpending();
         var hearing = web.Live("wss://generativelanguage.googleapis.com/");
         var speaking = web.Live("wss://api.grok.com/v1/tts");
         hearing.Arrive("""{"setupComplete":{}}""");
@@ -414,7 +414,7 @@ public sealed class OtherAiCascadeTests
 
         Assert.Equal(["heard Paro agora?", "question Paro agora?", "said Fica mais duas voltas. ", "sound \u0001\u0002", "silent"], [.. talk.Take(2), .. await talk.NextAsync(3)]);
         Assert.Contains("language=pt-PT", speaking.Address, StringComparison.Ordinal);
-        await OtherAi.Until(() => till.Usages.Count == 2, "both are paid");
+        await OtherAi.Until(() => till.All.Count == 2, "both are paid");
         Assert.Equal((16_000, 24_000, true, false), (voice.Traits.SampleRateIn, voice.Traits.SampleRateOut, voice.Traits.SpeaksExactly, voice.Traits.BillsWhileOpen));
     }
 
@@ -567,9 +567,8 @@ public sealed class OtherAiCascadeTests
 
         public string Provider => "xai";
         public int SampleRate => 24_000;
-        public IReadOnlyList<VoiceInfo> Voices { get; } = [new("Kore", "Kore", [], true)];
+        public IReadOnlyList<VoiceInfo> Voices { get; } = [new("Kore", "Kore", [])];
         public bool Exact => true;
-        public TimeSpan LeadTime => default;
 
         public ConcurrentQueue<string> Begun { get; } = new();
         public int Running => Volatile.Read(ref _running);

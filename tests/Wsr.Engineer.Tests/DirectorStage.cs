@@ -3,7 +3,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Talk;
-using Wsr.Engineer.Words;
 using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
@@ -54,7 +53,7 @@ internal sealed class StageLine : IVoiceLine
     {
         var call = _call!;
         _call = null;
-        Last = new Spoken(text, call, whole, _now) { Seconds = (float)Math.Max(0, _now - _from), Facts = call.Line!.Facts };
+        Last = new Spoken(text, call, whole) { Seconds = (float)Math.Max(0, _now - _from), Facts = call.Line!.Facts };
         if (text.Length > 0) Heard.Add((_from, _now, text, call));
     }
 }
@@ -65,7 +64,6 @@ internal sealed class StageDesk : IPitDesk
     public bool Supported { get; set; } = true;
     public PitDeskState State { get; set; }
     public PitProposal? Proposal { get; private set; }
-    public double Since { get; set; }
     public int Proposed { get; private set; }
 
     public void Propose(PitProposal proposal)

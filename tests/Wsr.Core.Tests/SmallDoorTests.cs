@@ -4,7 +4,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Web;
@@ -167,7 +166,7 @@ public sealed class SmallDoorTests
         foreach (var path in (string[])["/wall/k7qm2", "/door/w3rt9", "/door/w3rt9/now"]) Assert.Equal(200, stage.Ask(path, Home).Status);
         foreach (var path in (string[])["/door/k7qm2", "/door/k7qm2/now", "/wall/w3rt9", "/door/", "/door//now", "/door/w3rt9/live", "/door/w3rt9/now/more", "/wall/k7qm2/now"]) Assert.Equal(404, stage.Ask(path, Home).Status);
         foreach (var host in (string[])["", "evil.example:8765", "127.0.0.1:8765"]) Assert.Equal(404, stage.Ask("/door/w3rt9/now", host).Status);
-        Assert.Equal(404, stage.Pages.AnswerHere(new LocalRequest("GET", "/door/w3rt9", new Dictionary<string, string>(), new Dictionary<string, string> { ["Host"] = "127.0.0.1:8765" }, System.Net.IPAddress.Loopback)).Status);
+        Assert.Equal(404, stage.Pages.AnswerHere(new LocalRequest("GET", "/door/w3rt9", new Dictionary<string, string>(), new Dictionary<string, string> { ["Host"] = "127.0.0.1:8765" })).Status);
     }
 
     [Fact]

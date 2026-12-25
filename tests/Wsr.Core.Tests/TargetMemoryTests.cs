@@ -13,7 +13,7 @@ public sealed class TargetMemoryTests
     public void Driving_against_a_target_costs_no_memory_between_two_laps()
     {
         var stage = new TargetStage(perSecond: 20);
-        var (race, shelf) = (stage.Race, new TargetShelf(new TrackShelf(), NoCars.Instance, RunAtOnce.Instance, Path.GetTempPath()));
+        var (race, shelf) = (stage.Race, new TargetShelf(new KeptKnowledge(), NoCars.Instance, RunAtOnce.Instance, Path.GetTempPath()));
         race.Settings = new RaceSettings { Target = new TargetSettings { Sound = true, ThrottleSound = true, OnlyTheWorst = false } };
         var coach = TargetStage.Lap(TargetStage.AtTheLimit());
         for (var lap = 0; lap < 5; lap++) stage.Drive(coach, each: _ => shelf.Follow(race));
@@ -22,7 +22,7 @@ public sealed class TargetMemoryTests
         {
             race.Target.Update();
             shelf.Follow(race);
-            _ = (race.Target.At(1), race.Target.Then(5));
+            _ = race.Target.Then(5);
         }));
     }
 }

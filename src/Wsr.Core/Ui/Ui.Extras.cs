@@ -175,6 +175,14 @@ public sealed partial class Ui
     public static IReadOnlyList<(T, string)> OrNow<T>((T Value, string)[] usual, T now, string format) where T : IFormattable =>
         usual.Any(choice => choice.Value.Equals(now)) ? usual : [(now, now.ToString(format, null)), .. usual];
 
+    /// <summary>A large round sign at the upper left of this box: what a page has to say at a glance.</summary>
+    public void Sign(Box at, int icon, Rgba color)
+    {
+        var circle = new Box(at.X, at.Y + Px(2), Px(56), Px(56));
+        List.Fill(circle, color.WithAlpha(0.14f), circle.Width / 2f);
+        List.Shape(circle.Inset(Px(14)), icon, color);
+    }
+
     private static readonly int[] Palette =
     [
         0xF2F4F7, 0xB8C0CC, 0x8C96A5, 0x5C6572, 0x2B323C, 0x101317, 0xFFD60A, 0xFFC53D, 0xFF9F45, 0xFF7A00, 0xFF6A55, 0xD81E3C,
@@ -182,9 +190,9 @@ public sealed partial class Ui
     ];
 
     /// <summary>A colour as "#RRGGBB": pick one of the good ones, or type it.</summary>
-    public bool Color(string title, ref string value, string help = "")
+    public bool Color(string title, ref string value)
     {
-        if (!Row(title, help, RowControl, out var place)) return false;
+        if (!Row(title, "", RowControl, out var place)) return false;
         var line = new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32));
         var swatch = line with { Width = Px(48) };
         var id = Id(title);
@@ -226,11 +234,7 @@ public sealed partial class Ui
             }
         }
         var cell = Px(36);
-        int width = (across * cell) + Px(8), height = (Palette.Length / across * cell) + Px(8);
-        var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : owner.Y - height - Px(4);
-        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
-        List.Fill(_popupBox, UiTheme.Hover, Px(6));
-        List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
+        Spread(owner, (across * cell) + Px(8), (Palette.Length / across * cell) + Px(8));
         for (var i = 0; i < Palette.Length; i++)
         {
             var box = new Box(_popupBox.X + Px(4) + (i % across * cell), _popupBox.Y + Px(4) + (i / across * cell), cell, cell).Inset(Px(4));

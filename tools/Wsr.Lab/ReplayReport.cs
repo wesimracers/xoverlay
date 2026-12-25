@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Wsr.Core.Demo;
-using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;

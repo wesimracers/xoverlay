@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Wsr.Core.Net;
-using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Tests;
@@ -104,61 +103,6 @@ internal sealed class FakeSpending : ISpending
     public bool MaySpend { get; set; } = true;
     public double Seconds => All.Sum(used => used.Seconds);
     public void Add(AiUsage usage) => All.Enqueue(usage);
-}
-
-internal sealed class FakeSecrets : ISecretStore
-{
-    public ConcurrentDictionary<string, string> All { get; } = new();
-    public bool DiskFull { get; set; }
-    public bool Has(string name) => All.ContainsKey(name);
-    public string? Read(string name) => All.GetValueOrDefault(name);
-
-    public void Write(string name, string? value)
-    {
-        if (DiskFull) throw new IOException("There is not enough space on the disk.");
-        if (value is null) All.TryRemove(name, out _);
-        else All[name] = value;
-    }
-}
-
-/// <summary>A web answer that arrives when the test says so.</summary>
-internal sealed class SlowBody : Stream
-{
-    private readonly Channel<byte[]> _pieces = Channel.CreateUnbounded<byte[]>();
-    private ReadOnlyMemory<byte> _rest;
-
-    public SlowBody Add(params string[] entries)
-    {
-        foreach (var entry in entries) _pieces.Writer.TryWrite(Encoding.UTF8.GetBytes($"data: {entry}\n\n"));
-        return this;
-    }
-
-    public void Break(IOException? why = null) => _pieces.Writer.TryComplete(why ?? new WebFault(WebFaultKind.Closed, "The answer broke off."));
-
-    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-    {
-        if (_rest.IsEmpty)
-        {
-            if (!await _pieces.Reader.WaitToReadAsync(cancellationToken)) return 0;
-            _pieces.Reader.TryRead(out var piece);
-            _rest = piece;
-        }
-        var count = Math.Min(buffer.Length, _rest.Length);
-        _rest[..count].CopyTo(buffer);
-        _rest = _rest[count..];
-        return count;
-    }
-
-    public override bool CanRead => true;
-    public override bool CanSeek => false;
-    public override bool CanWrite => false;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-    public override void Flush() { }
-    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }
 
 /// <summary>GPT-Live as the research describes it. Every connection waits until the test lets it in.</summary>

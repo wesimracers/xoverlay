@@ -19,10 +19,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     private readonly OpenAiCalls _calls = new(web, keys, plan: false, clock ?? TimeProvider.System);
 
     public string Provider => OpenAiModels.Key;
-    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true, IdleLimit: null);
-    public IReadOnlyList<VoiceInfo> Voices => OpenAiModels.Voices;
-    public IReadOnlyList<string> Models => OpenAiModels.Live;
-
+    public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true);
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
@@ -31,7 +28,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     }
 
     /// <param name="reading">Makes clips instead of talking with somebody.</param>
-    internal LiveTalk Open(LiveVoiceRequest request, bool reading) => new(this, request with { Model = request.Model.Length > 0 ? request.Model : Models[0] }, reading, _clock);
+    internal LiveTalk Open(LiveVoiceRequest request, bool reading) => new(this, request with { Model = request.Model.Length > 0 ? request.Model : OpenAiModels.Live[0] }, reading, _clock);
 
     internal async Task<LiveLine> BuildLineAsync(LiveVoiceRequest request, ReadOnlyMemory<byte> start, CancellationToken stop) => spending.MaySpend
         ? await LiveLine.OpenAsync(web, OpenAiCalls.With(await _calls.KeyAsync(stop)), start, request.Model, spending, _clock, stop)
@@ -42,7 +39,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     internal static ReadOnlyMemory<byte> Start(LiveVoiceRequest request, bool reading, IEnumerable<(bool Driver, string Text)> turns)
     {
         var bytes = new ArrayBufferWriter<byte>(8192);
-        using var json = new Utf8JsonWriter(bytes, Json.Plain);
+        using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
         json.WriteStartObject();
         json.WriteString("type", "session.start");
         json.WriteStartObject("session");

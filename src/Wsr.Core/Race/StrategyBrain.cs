@@ -99,7 +99,7 @@ internal sealed partial class StrategyBrain
 
         var costs = ideas.ConvertAll(Sample);
         var cheapest = ideas.Min(idea => idea.Cost);
-        var places = Places(ideas, costs, out var chances);
+        var places = Places(ideas, costs);
         var options = new List<StopOption>();
         for (var i = 0; i < ideas.Count; i++)
             options.Add(OptionOf(ideas[i]) with { Cost = ideas[i].Cost - cheapest, Position = places[i], Chance = i == 0 ? float.NaN : Better(costs[i], costs[0]), Hinge = i == 0 ? default : HingeOf(ideas[i], plan) });
@@ -111,8 +111,8 @@ internal sealed partial class StrategyBrain
         return new StrategyAnswer
         {
             Options = options, Plan = chosen, Window = WindowOf(plan, normal), Rejoin = ExitsWith(Math.Max(1, plan.Likely.Length)), FreeTyres = FreeTyresAt(chosen),
-            LitreWorth = LitreWorthOf(plan, share), ExtraStop = more is null ? _worlds[0].Problem.StopCost(1, false) : more.Bare - best.Bare,
-            StopSeconds = SecondsOf(plan), Doors = DoorsOf(plan, best, saving, share), Goal = goal, Wish = wish, PlaceChances = chances, Letters = LettersOf(normal, plan, chosen, options),
+            ExtraStop = more is null ? _worlds[0].Problem.StopCost(1, false) : more.Bare - best.Bare,
+            StopSeconds = SecondsOf(plan), Doors = DoorsOf(plan, best, saving, share), Goal = goal, Wish = wish, Letters = LettersOf(normal, plan, chosen, options),
         };
     }
 
@@ -142,7 +142,7 @@ internal sealed partial class StrategyBrain
         if (own is null || !(own.Cost < 1e6f)) return null;
         var plan = StandBy(best, normal, saving);
         var (mine, ours) = (Sample(own), Sample(plan));
-        return OptionOf(own, question) with { Cost = Math.Max(0, own.Cost - Math.Min(best.Cost, own.Cost)), Position = Places([plan, own], [ours, mine], out _)[1], Chance = Better(mine, ours), Hinge = HingeOf(own, plan) };
+        return OptionOf(own, question) with { Cost = Math.Max(0, own.Cost - Math.Min(best.Cost, own.Cost)), Position = Places([plan, own], [ours, mine])[1], Chance = Better(mine, ours), Hinge = HingeOf(own, plan) };
     }
 
     // ---- the problem ----

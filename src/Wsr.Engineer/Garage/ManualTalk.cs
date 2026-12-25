@@ -43,7 +43,7 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
     /// <summary>Without a brain. The manual is a file: on the worker.</summary>
     public void Answer(string said, RaceState race)
     {
-        var (language, player, sim) = (Languages.Parse(settings().Engineer.Language), race.Info.PlayerCar, race.Info.Sim);
+        var (language, player) = (Languages.Parse(settings().Engineer.Language), race.Info.PlayerCar);
         if (language != Language.English && !NamedIn(said, language).Any())
         {
             // The manual may well say something about it, but we do not know what he means.
@@ -52,7 +52,7 @@ internal sealed class ManualTalk(Func<CarOfManual, string> manual, Func<AppSetti
         }
         race.InBackground(() =>
         {
-            var text = manual(new CarOfManual(sim, player.Path, player.Name));
+            var text = manual(new CarOfManual(player.Path, player.Name));
             return (HasOne: text.Length > 0, Passage: Passages(text, said, language) is [{ IsNamed: true } best, ..] ? best.Section : null);
         }, answer =>
         {

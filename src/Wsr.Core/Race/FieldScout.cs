@@ -13,7 +13,7 @@ public readonly record struct SlipperyStretch(float From, float To, float Slower
 /// <summary>A place where many different drivers lose the car. It speaks about the place, never about who it was.</summary>
 /// <param name="Moments">Times a car left the track within 1% of the lap to either side.</param>
 /// <param name="Cars">Different cars among them. In another session everybody counts as somebody else, only the driver himself does not.</param>
-public readonly record struct TrapPlace(float Fraction, int Moments, int Cars, bool Wet);
+public readonly record struct TrapPlace(float Fraction, int Moments, int Cars);
 
 /// <summary>One car has just driven through one part of the lap.</summary>
 /// <param name="From">Session time at the beginning of the part, and <paramref name="Until"/> at its end.</param>
@@ -258,7 +258,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
             _level[part] = cars >= FewestCars || IsNoticed(part) ? level : float.NaN;
             if (!float.IsNaN(_level[part])) known[count++] = level;
         }
-        _middle = count >= Parts / 2 ? Middle(known[..count]) : float.NaN;
+        _middle = count >= Parts / 2 ? TrackLap.MiddleOf(known[..count]) : float.NaN;
         _lately = LevelLately();
         for (var part = 0; part < Parts; part++)
             if (IsNoticed(part) && (IsNormalAgain(part) || IsForgotten(part))) (_slipperySince[part], _countFrom[part]) = (double.NaN, EchoOf(part, 2).At);
@@ -312,7 +312,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
             seen |= UInt128.One << EchoOf(part, back).Car;
         }
         cars = Count(seen);
-        return Middle(slower[..count]);
+        return TrackLap.MiddleOf(slower[..count]);
     }
 
     /// <summary>The middle of everything seen on the whole lap in the last seconds, NaN when that is not much.</summary>
@@ -322,15 +322,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         var count = 0;
         foreach (ref readonly var pass in _newest.AsSpan())
             if (pass.At > Frame.SessionTime - Lately) slower[count++] = pass.Slower;
-        return count < 10 ? float.NaN : Middle(slower[..count]);
-    }
-
-    /// <summary>The median, NaN of nothing. The values are sorted afterwards.</summary>
-    private static float Middle(Span<float> values)
-    {
-        if (values.IsEmpty) return float.NaN;
-        values.Sort();
-        return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
+        return count < 10 ? float.NaN : TrackLap.MiddleOf(slower[..count]);
     }
 
     /// <summary>The cars that were slower here than elsewhere by more than a limit, one bit for each.</summary>
@@ -460,7 +452,7 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
             if (count < 3) return float.NaN;
             Span<float> passes = stackalloc float[Kept];
             _recent.AsSpan(part * Kept, count).CopyTo(passes);
-            return Middle(passes[..count]);
+            return TrackLap.MiddleOf(passes[..count]);
         }
 
         public void Remember(int part, float seconds) => _recent[(part * Kept) + (_count[part]++ % Kept)] = seconds;

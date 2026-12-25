@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Net;
 using System.Text;
 using System.Threading.Channels;
 using Wsr.Core.Demo;
@@ -59,7 +58,7 @@ internal sealed class WebStage : IDisposable
     {
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Host"] = host };
         if (live) (headers["Origin"], headers["Sec-WebSocket-Key"]) = (origin, "dGhlIHNhbXBsZSBub25jZQ==");
-        var request = new LocalRequest("GET", path, new Dictionary<string, string>(), headers, IPAddress.Loopback);
+        var request = new LocalRequest("GET", path, new Dictionary<string, string>(), headers);
         return path.StartsWith("/wall", StringComparison.Ordinal) || path.StartsWith("/door", StringComparison.Ordinal) ? Pages.AnswerHome(request, "192.168.1.20", "k7qm2", DoorCode) : Pages.AnswerHere(request);
     }
 

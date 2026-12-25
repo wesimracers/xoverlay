@@ -263,21 +263,21 @@ public sealed class NowOverlay : Overlay
     {
         list.Fill(line, fill);
         if (fill == Rgba.Black) list.Stroke(line, Rgba.White, Math.Max(1, style.Unit / 2));
-        list.Shape(SignPlace(style, line), sign, tint ?? ink);
+        list.Shape(SignPlace(line), sign, tint ?? ink);
         var right = line.Right - (2 * style.Unit);
         var width = number.IsEmpty ? 0 : Wide(style.Hero, number) + (3 * style.Unit);
-        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink, TextAlign.Left);
+        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink);
         list.Text(Box.FromEdges(right - width, line.Y, right, line.Bottom), number, style.Hero, ink, TextAlign.Right);
     }
 
-    private static Box SignPlace(OverlayStyle style, Box line) => new Box(line.X, line.Y, line.Height, line.Height).Inset((int)(line.Height * 0.2f));
+    private static Box SignPlace(Box line) => new Box(line.X, line.Y, line.Height, line.Height).Inset((int)(line.Height * 0.2f));
 
     private static int TextLeft(OverlayStyle style, Box line) => line.X + line.Height + (2 * style.Unit);
 
     private static void Sign(OverlayStyle style, DisplayList list, Box line, Rgba fill, Rgba ink, int shape)
     {
         list.Fill(new Box(line.X, line.Y, line.Height, line.Height), fill);
-        list.Shape(SignPlace(style, line), shape, ink);
+        list.Shape(SignPlace(line), shape, ink);
     }
 
     /// <summary>The large word with a small one behind it, the number at the right edge and the place it is about before that. In front of a number that is not sure stands a quiet "~".</summary>
@@ -302,17 +302,17 @@ public sealed class NowOverlay : Overlay
         list.Text(Lowered(style, Box.FromEdges(right - width, line.Y, right, line.Bottom), style.Key), place, style.Key, theme.Text, TextAlign.Right);
         right -= width + (2 * style.Unit);
         var left = TextLeft(style, line);
-        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink, TextAlign.Left) + (2 * style.Unit);
+        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
         list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
 
     /// <summary>In the largest size that fits: without its end a word could be taken for another one.</summary>
-    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color, TextAlign align)
+    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color)
     {
         var font = style.Hero.Measure(text) <= box.Width ? style.Hero : style.Key.Measure(text) <= box.Width ? style.Key : style.ValueBold;
-        list.Text(box, text, font, color, align);
+        list.Text(box, text, font, color);
         return Wide(font, text);
     }
 

@@ -20,26 +20,6 @@ internal sealed class OtherAiKeys(params string[] missing) : ICredentials
     public ValueTask<string> GetAsync(string provider, CancellationToken stop) => new($"{Key}{provider}\n");
 }
 
-internal sealed class OtherAiTill : ISpending
-{
-    private readonly List<AiUsage> _usages = [];
-
-    public bool MaySpend { get; set; } = true;
-
-    public IReadOnlyList<AiUsage> Usages
-    {
-        get
-        {
-            lock (_usages) return [.. _usages];
-        }
-    }
-
-    public void Add(AiUsage usage)
-    {
-        lock (_usages) _usages.Add(usage);
-    }
-}
-
 internal static class OtherAi
 {
     /// <summary>What a rival has put into his name. It must never reach a service as anything but data.</summary>

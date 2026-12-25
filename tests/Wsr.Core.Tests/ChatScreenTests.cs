@@ -7,6 +7,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -16,7 +17,7 @@ public sealed class ChatScreenTests
 
     private static DisplayList Draw(Overlay overlay, OverlayContext context, int width = 0, int height = 0, float pixels = 15)
     {
-        var style = new OverlayStyle(overlay.Spec, new OverlaySettings { Width = width, Height = height, Options = { ["highest"] = "200" } }, new LookSettings(), context.Race.Info, ChatWindow.Fonts, pixels);
+        var style = new OverlayStyle(overlay.Spec, new OverlaySettings { Width = width, Height = height, Options = { ["highest"] = "200" } }, new LookSettings(), context.Race.Info, CockpitStage.Fonts, pixels);
         var (w, h) = overlay.Measure(context, style);
         var list = new DisplayList();
         list.Begin(w, h, style.Background);
@@ -43,7 +44,7 @@ public sealed class ChatScreenTests
             _context.Chat = new ChatPanel(lines, Text(500), i % 2 == 0, "Mark on Twitch", Text(200));
             var list = Draw(new ChatOverlay(), _context, width, height, pixels);
             foreach (ref readonly var command in list.Commands) Assert.Equal(command.Box, command.Box.Intersect(new Box(0, 0, width, height)));
-            Assert.Contains("Mark on Twitch", ChatWindow.Texts(list));
+            Assert.Contains("Mark on Twitch", ViewsStage.Texts(list));
         }
     }
 
@@ -52,11 +53,11 @@ public sealed class ChatScreenTests
     {
         var now = _context.Race.Now;
         _context.Heart = new HeartRate(142, now);
-        Assert.Equal(["142"], ChatWindow.Texts(Draw(new HeartOverlay(), _context)));
+        Assert.Equal(["142"], ViewsStage.Texts(Draw(new HeartOverlay(), _context)));
         foreach (var old in new[] { new HeartRate(142, now - 31), HeartRate.None, new HeartRate(0, now) })
         {
             _context.Heart = old;
-            Assert.Equal(["--"], ChatWindow.Texts(Draw(new HeartOverlay(), _context)));
+            Assert.Equal(["--"], ViewsStage.Texts(Draw(new HeartOverlay(), _context)));
         }
     }
 
@@ -67,7 +68,7 @@ public sealed class ChatScreenTests
         _context.Heart = new HeartRate(142, _context.Race.Now);
         foreach (var overlay in new Overlay[] { new ChatOverlay(), new HeartOverlay() })
         {
-            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), _context.Race.Info, ChatWindow.Fonts, 15);
+            var style = new OverlayStyle(overlay.Spec, new OverlaySettings(), new LookSettings(), _context.Race.Info, CockpitStage.Fonts, 15);
             var (width, height) = overlay.Measure(_context, style);
             var list = new DisplayList();
             for (var i = 0; i < 3; i++) Compose();
@@ -85,107 +86,132 @@ public sealed class ChatScreenTests
 
     // ---- page ----
 
+    private static Stage Open(IChatDesk chat, int width = 1180)
+    {
+        var app = new StandInApp();
+        app.Settings.Chat.Twitch = true;
+        app.Extras.Insert(0, chat);
+        return new Stage(app, [new ChatPage()], width, 3000);
+    }
+
     [Fact]
     public void A_click_on_a_message_answers_it()
     {
-        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "how are the tyres?"), Message("2", "Anna", "hi")] });
-        page.Click("how are the tyres?");
-        Assert.Equal("Mark on Twitch", page.Target!.InWords);
-        page.Click("Record an answer");
-        Assert.Equal([CommandKind.RecordReply], page.Pressed);
+        var chat = new StandInChat(new ChatView { Messages = [Message("1", "Mark", "how are the tyres?"), Message("2", "Anna", "hi")] });
+        var page = Open(chat);
+        Click(page, "how are the tyres?");
+        Assert.Equal("Mark on Twitch", chat.Target!.InWords);
+        Click(page, "Record an answer");
+        Assert.Equal([new AppCommand(CommandKind.RecordReply)], page.App.Commands);
     }
 
     [Fact]
     public void A_click_means_the_message_that_was_under_the_mouse_before_a_new_one_pushed_it_down()
     {
         ChatMessage first = Message("1", "Mark", "how are the tyres?"), second = Message("2", "Anna", "hi"), third = Message("3", "Tom", "hello");
-        var page = new ChatWindow(new ChatView { Messages = [first, second] });
-        var spot = page.Find("hi");
-        page.View = new ChatView { Messages = [first, second, third] };
-        page.Click(spot);
-        Assert.Equal("Anna on Twitch", page.Target!.InWords);
+        var chat = new StandInChat(new ChatView { Messages = [first, second] });
+        var page = Open(chat);
+        var spot = page.Find("hi")!.Value;
+        chat.View = new ChatView { Messages = [first, second, third] };
+        page.Click(spot.X + 5, spot.Y + 5);
+        Assert.Equal("Anna on Twitch", chat.Target!.InWords);
         page.Clock += 1;
-        page.Click(spot);
-        Assert.Equal("Tom on Twitch", page.Target!.InWords);
+        page.Click(spot.X + 5, spot.Y + 5);
+        Assert.Equal("Tom on Twitch", chat.Target!.InWords);
     }
 
     [Fact]
     public void Service_and_age_are_never_cut_off_in_the_smallest_window()
     {
-        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello") with { Platform = ChatPlatform.YouTube, At = 1 - (89 * 60) }] }) { Width = 600 };
-        foreach (var text in (string[])["YouTube", "89 min"]) Assert.InRange(ChatWindow.Fonts.Get(BuiltInFonts.Family, 500, 15).Measure(text), 1, page.Find(text).Width);
+        var page = Open(new StandInChat(new ChatView { Messages = [Message("1", "Mark", "hello") with { Platform = ChatPlatform.YouTube, At = 100 - (89 * 60) }] }), width: 860);
+        Assert.True(page.Shows("YouTube") && page.Shows("89 min"));
+        Assert.Empty(page.CutOff());
     }
 
     [Fact]
     public void The_keys_are_named_as_they_are_set()
     {
-        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello")] });
-        Assert.Contains(page.Shown, text => text.StartsWith("Ctrl+Alt+F9 records, Ctrl+Alt+F11 sends", StringComparison.Ordinal));
-        page.Settings.Buttons.Always.RemoveAll(line => line.Action.Command == "send-reply");
-        page.Happen(default);
-        Assert.DoesNotContain(page.Shown, text => text.Contains("F9", StringComparison.Ordinal));
+        var page = Open(new StandInChat(new ChatView { Messages = [Message("1", "Mark", "hello")] }));
+        Assert.Contains(page.Texts, text => text.StartsWith("Ctrl+Alt+F9 records, Ctrl+Alt+F11 sends", StringComparison.Ordinal));
+        page.App.Settings.Buttons.Always.RemoveAll(line => line.Action.Command == "send-reply");
+        page.Send(default);
+        Assert.DoesNotContain(page.Texts, text => text.Contains("F9", StringComparison.Ordinal));
     }
 
     [Fact]
     public void A_pasted_token_goes_to_the_desk_and_is_never_shown()
     {
-        var page = new ChatWindow(new ChatView());
-        page.Settings.Chat.Discord = true;
-        page.Click("Paste it here");
-        foreach (var letter in "secret-token") page.Happen(new UiEvent(UiEventKind.Letter, Letter: letter));
-        Assert.DoesNotContain(page.Shown, text => text.Contains("secret", StringComparison.Ordinal));
-        page.Happen(new UiEvent(UiEventKind.Key, Key: UiKey.Enter));
-        Assert.Equal([("discord", "secret-token")], page.Stored);
+        var chat = new StandInChat(new ChatView());
+        var page = Open(chat);
+        page.App.Settings.Chat.Discord = true;
+        page.Send(default);
+        Click(page, "Paste it here").Type("secret-token");
+        Assert.DoesNotContain(page.Texts, text => text.Contains("secret", StringComparison.Ordinal));
+        page.Key(UiKey.Enter);
+        Assert.Equal([("discord", "secret-token")], chat.Kept);
     }
 
     [Fact]
     public void Without_a_registration_the_page_says_so_and_offers_no_sign_in()
     {
-        var page = new ChatWindow(new ChatView { TwitchClosed = true, PulsoidClosed = true, Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.") } });
-        page.Settings.Chat.Twitch = true;
-        page.Happen(default);
-        Assert.Contains("This version is not registered at Twitch yet, so its chat cannot be opened.", page.Shown);
-        Assert.DoesNotContain(page.Shown, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
+        var page = Open(new StandInChat(new ChatView { TwitchClosed = true, PulsoidClosed = true, Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.") } }));
+        page.App.Settings.Chat.Twitch = true;
+        page.Send(default);
+        Assert.Contains("This version is not registered at Twitch yet, so its chat cannot be opened.", page.Texts);
+        Assert.DoesNotContain(page.Texts, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
     }
 
     [Fact]
     public void Before_the_first_chat_is_open_the_page_shows_no_empty_box_but_still_says_what_went_wrong()
     {
-        var page = new ChatWindow(new ChatView { Note = "This could not be saved. Is the disk full?", Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first.") } });
-        Assert.DoesNotContain("Messages", page.Shown);
-        Assert.Contains("This could not be saved. Is the disk full?", page.Shown);
+        var chat = new StandInChat(new ChatView { Note = "This could not be saved. Is the disk full?", Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first.") } });
+        var page = Open(chat);
+        Assert.DoesNotContain("Messages", page.Texts);
+        Assert.Contains("This could not be saved. Is the disk full?", page.Texts);
         Twitch(Health.Good);
-        Assert.Contains("Messages", page.Shown);
+        Assert.Contains("Messages", page.Texts);
         // A line that breaks for a moment must not take the box away in which he is just writing.
         Twitch(Health.Waiting);
-        Assert.Contains("Messages", page.Shown);
-        page.View = new ChatView();
-        Assert.DoesNotContain("Messages", page.Shown);
+        Assert.Contains("Messages", page.Texts);
+        chat.View = new ChatView();
+        page.Send(default);
+        Assert.DoesNotContain("Messages", page.Texts);
 
-        void Twitch(Health health) => page.View = page.View with { Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", health, "") } };
+        void Twitch(Health health)
+        {
+            chat.View = chat.View with { Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", health, "") } };
+            page.Send(default);
+        }
     }
 
     [Fact]
     public void An_empty_channel_list_means_all_and_the_last_one_stays()
     {
-        var page = new ChatWindow(new ChatView { Kept = new HashSet<string> { "discord" }, DiscordRooms = [new("1", "#a", "S"), new("2", "#b", "S")] });
-        page.Settings.Chat.Discord = true;
-        page.ClickRight("#a   S");
-        Assert.Equal(["2"], page.Settings.Chat.DiscordChannels);
-        page.ClickRight("#b   S");
-        Assert.Equal(["2"], page.Settings.Chat.DiscordChannels);
-        page.ClickRight("#a   S");
-        Assert.Empty(page.Settings.Chat.DiscordChannels);
+        var page = Open(new StandInChat(new ChatView { Kept = new HashSet<string> { "discord" }, DiscordRooms = [new("1", "#a", "S"), new("2", "#b", "S")] }));
+        page.App.Settings.Chat.Discord = true;
+        page.Switch("#a   S");
+        Assert.Equal(["2"], page.App.Settings.Chat.DiscordChannels);
+        page.Switch("#b   S");
+        Assert.Equal(["2"], page.App.Settings.Chat.DiscordChannels);
+        page.Switch("#a   S");
+        Assert.Empty(page.App.Settings.Chat.DiscordChannels);
     }
 
     [Fact]
     public void The_search_finds_the_controls_of_the_page()
     {
-        var page = new ChatWindow(new ChatView { Messages = [Message("1", "Mark", "hello")] });
-        page.Settings.Chat.Twitch = page.Settings.Chat.YouTube = page.Settings.Chat.Discord = true;
-        page.Search("aloud");
-        Assert.Contains("Read messages aloud", page.Shown);
-        Assert.DoesNotContain("hello", page.Shown);
+        var page = Open(new StandInChat(new ChatView { Messages = [Message("1", "Mark", "hello")] }));
+        page.App.Settings.Chat.Twitch = page.App.Settings.Chat.YouTube = page.App.Settings.Chat.Discord = true;
+        page.Click("Find a setting").Type("aloud");
+        Assert.Contains("Read messages aloud", page.Texts);
+        Assert.DoesNotContain("hello", page.Texts);
+    }
+
+    /// <summary>Nobody reacts to something that has just appeared.</summary>
+    private static Stage Click(Stage page, string text)
+    {
+        page.Clock += 1;
+        return page.Click(text);
     }
 
     private static ChatMessage Message(string id, string author, string text) => new(ChatPlatform.Twitch, id, "c") { Author = author, Text = text };

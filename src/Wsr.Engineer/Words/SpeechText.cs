@@ -1,5 +1,4 @@
 using System.Text;
-using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
 
@@ -12,7 +11,7 @@ public static class SpeechText
     public static string Clean(string text, Language language)
     {
         var lexicon = Lexicon.For(language);
-        return Punctuate(Spell(WithoutMarkup(text, lexicon), lexicon, Speaker.For(language), language));
+        return Punctuate(Spell(WithoutMarkup(text, lexicon), lexicon, Speaker.For(language)));
     }
 
     /// <summary>Lists become sentences, links their text; what no voice should see goes.</summary>
@@ -38,7 +37,7 @@ public static class SpeechText
     }
 
     /// <summary>Digits, signs and short forms in words, with the right gender: "2 voltas" is "duas voltas".</summary>
-    private static string Spell(string text, Lexicon lexicon, Speaker speaker, Language language)
+    private static string Spell(string text, Lexicon lexicon, Speaker speaker)
     {
         var tokens = Token.Split(text, lexicon);
         var spoken = new StringBuilder(text.Length + 32);

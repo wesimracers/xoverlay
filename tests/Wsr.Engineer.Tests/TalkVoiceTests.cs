@@ -1,4 +1,3 @@
-using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
@@ -16,7 +15,7 @@ public sealed class TalkVoiceTests
     public void A_call_is_said_by_the_chosen_voice_when_that_is_quick_enough()
     {
         var stage = new TalkStage();
-        var call = new Call("gap.ahead", stage.Facts, Room: 3);
+        var call = new Call("answer.gap-ahead", stage.Facts, Room: 3);
         stage.Radio.Say(call);
         // Nobody may begin to speak from this moment on, although nothing was heard yet.
         Assert.Equal(LineState.Speaking, stage.Radio.State);
@@ -36,7 +35,7 @@ public sealed class TalkVoiceTests
     [Theory]
     [InlineData("box.now", 0.35, 0.5)]
     [InlineData("answer.position", 1.1, 1.3)]
-    [InlineData("gap.ahead", 0.2, 0.9)]
+    [InlineData("fuel.good", 0.2, 0.9)]
     public void When_the_chosen_voice_is_late_Windows_says_it(string name, double from, double to)
     {
         var stage = new TalkStage();
@@ -62,7 +61,7 @@ public sealed class TalkVoiceTests
     {
         var stage = new TalkStage();
         stage.Mouth.FirstSound = 5;
-        var call = new Call("gap.ahead", stage.Facts, Room: 6);
+        var call = new Call("answer.gap-ahead", stage.Facts, Room: 6);
         stage.Radio.Prepare(call);
         stage.Run(6);
         Assert.Equal(LineState.Silent, stage.Radio.State);
@@ -108,7 +107,7 @@ public sealed class TalkVoiceTests
             // Many other sentences later.
             for (var i = 0; i < 30; i++)
             {
-                stage.Radio.Prepare(new Call("gap.ahead", new FactSheet(new(true, true), true), Line: new Line("gap.ahead", 3, $"This is sentence number {(char)('a' + i)}.", [], 2)));
+                stage.Radio.Prepare(new Call("answer.gap-ahead", new FactSheet(new(true, true), true), Line: new Line("answer.gap-ahead", 3, $"This is sentence number {(char)('a' + i)}.", [], 2)));
                 stage.Run(1);
             }
             Go(stage);
@@ -190,14 +189,14 @@ public sealed class TalkVoiceTests
         stage.Radio.Tick();
         stage.Run(1);
         var since = stage.Now;
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
         stage.UntilSilent();
         Assert.InRange(stage.Speaker.Words[0].At - since, stage.Voice.Begins, stage.Voice.Begins + 0.1);
         Assert.Empty(stage.Windows.Made);
 
         // Later than the moment allows: Windows says it, once and as a whole, and nobody speaks of a fault.
         stage.Voice.Begins = 5;
-        stage.Radio.Say(new Call("gap.behind", stage.Facts));
+        stage.Radio.Say(new Call("answer.gap-behind", stage.Facts));
         stage.UntilSilent();
         Assert.Equal(2, stage.Speaker.Said.Count);
         Assert.Equal([stage.Speaker.Said[1]], stage.Windows.Made);
@@ -205,7 +204,7 @@ public sealed class TalkVoiceTests
 
         // And the next one goes over the line again.
         stage.Voice.Begins = 0.2;
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
         stage.UntilSilent();
         Assert.Equal((3, 1, 1), (stage.Speaker.Said.Count, stage.Windows.Made.Count, stage.Voice.Sessions.Count));
     }
@@ -227,7 +226,7 @@ public sealed class TalkVoiceTests
     public void A_voice_that_may_change_words_is_checked_before_anybody_hears_it()
     {
         var stage = new TalkStage(prepare: stage => stage.Mouth.Exact = false);
-        var call = new Call("gap.ahead", stage.Facts, Room: 6);
+        var call = new Call("answer.gap-ahead", stage.Facts, Room: 6);
         stage.Radio.Prepare(call);
         stage.Run(4);
         stage.Radio.Say(call);
@@ -237,7 +236,7 @@ public sealed class TalkVoiceTests
 
         // It lies both times, so Windows says it.
         stage.Mouth.OnSentence = () => Trouble.Lies;
-        var next = new Call("gap.behind", new FactSheet(new(true, true), true), Room: 6, Line: new Line("gap.behind", 3, "Gap behind three point four.", [], 2));
+        var next = new Call("answer.gap-behind", new FactSheet(new(true, true), true), Room: 6, Line: new Line("answer.gap-behind", 3, "Gap behind three point four.", [], 2));
         stage.Radio.Prepare(next);
         stage.Run(8);
         stage.Radio.Say(next);
@@ -257,7 +256,7 @@ public sealed class TalkVoiceTests
         var stage = new TalkStage();
         var facts = new FactSheet(new(true, true), true).Block("ahead").Add("gap", 3.8f, FactKind.Seconds, 1).Word("gap_trend", "closing").Add("gap_change", 0.2f, FactKind.SecondsPerLap, 1);
         stage.Quick.Script.Enqueue(["You are catching him, {ahead.gap_s} to go."]);
-        var call = new Call("gap.ahead", facts, Room: 6, Free: true, Line: new Line("gap.ahead", 3, "Gap ahead three point eight, closing.", [.. facts.Facts.Where(fact => fact.Path == "ahead.gap_s")], 3));
+        var call = new Call("answer.gap-ahead", facts, Room: 6, Free: true, Line: new Line("answer.gap-ahead", 3, "Gap ahead three point eight, closing.", [.. facts.Facts.Where(fact => fact.Path == "ahead.gap_s")], 3));
         stage.Radio.Prepare(call);
         stage.Run(4);
         stage.Radio.Say(call);
@@ -325,7 +324,7 @@ public sealed class TalkVoiceTests
         var stage = new TalkStage();
         stage.Down("I think the rear is");
         stage.Run(0.5);
-        var useful = new Call("gap.ahead", stage.Facts);
+        var useful = new Call("answer.gap-ahead", stage.Facts);
         stage.Radio.Say(useful);
         stage.Settle();
         Assert.Equal(("", false), (stage.Radio.Last!.Text, stage.Radio.Last.Whole));
@@ -357,7 +356,7 @@ public sealed class TalkVoiceTests
     public void What_is_old_by_the_time_it_could_be_said_is_not_said()
     {
         var stage = new TalkStage();
-        stage.Run(1).Radio.Say(new Call("gap.ahead", stage.Facts, Until: 0.5));
+        stage.Run(1).Radio.Say(new Call("answer.gap-ahead", stage.Facts, Until: 0.5));
         stage.UntilSilent();
         Assert.Empty(stage.Speaker.Said);
         Assert.False(stage.Radio.Last!.Whole);
@@ -367,7 +366,7 @@ public sealed class TalkVoiceTests
     public void Stop_is_silence_at_once_and_it_is_known_what_was_heard()
     {
         var stage = new TalkStage();
-        var call = new Call("gap.ahead", stage.Facts, Line: new Line("gap.ahead", 3, "One two three four five six seven eight nine ten.", [], 4));
+        var call = new Call("answer.gap-ahead", stage.Facts, Line: new Line("answer.gap-ahead", 3, "One two three four five six seven eight nine ten.", [], 4));
         stage.Radio.Say(call);
         stage.Until(() => stage.Speaker.Words.Count == 6, "six words").Run(0.05);
         stage.Radio.Stop();
@@ -387,7 +386,7 @@ public sealed class TalkVoiceTests
     public void What_he_really_heard_is_there_before_he_is_silent()
     {
         var stage = new TalkStage();
-        var call = new Call("gap.ahead", stage.Facts);
+        var call = new Call("answer.gap-ahead", stage.Facts);
         stage.Radio.Say(call);
         while (stage.Radio.State != LineState.Silent)
         {
@@ -429,7 +428,7 @@ public sealed class TalkVoiceTests
         stage.Mouth.OnSentence = () => Trouble.Fails;
         for (var i = 0; i < 3; i++)
         {
-            stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+            stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
             stage.UntilSilent();
         }
         Assert.Equal(4, stage.Speaker.Said.Count);
@@ -440,7 +439,7 @@ public sealed class TalkVoiceTests
 
         stage.Run(60);
         stage.Mouth.OnSentence = () => Trouble.None;
-        stage.Radio.Say(new Call("gap.behind", stage.Facts));
+        stage.Radio.Say(new Call("answer.gap-behind", stage.Facts));
         stage.UntilSilent();
         Assert.Null(stage.Radio.VoiceFault);
         Assert.Equal(5, stage.Speaker.Said.Count);
@@ -454,11 +453,11 @@ public sealed class TalkVoiceTests
         // The box is called for, or a corner comes.
         stage.Radio.Say(new Call("box.now", new FactSheet(new(true, true), true).Block("stop").Word("call", "box")));
         stage.UntilSilent();
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 5));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts, Room: 5));
         stage.UntilSilent();
         Assert.Equal(2, stage.Speaker.Said.Count);
         Assert.DoesNotContain(Spare, stage.Speaker.Said);
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Room: 9));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts, Room: 9));
         stage.UntilSilent();
         Assert.Equal(Spare, stage.Speaker.Said[^1]);
     }
@@ -558,7 +557,7 @@ public sealed class TalkVoiceTests
     public void What_is_ready_is_said_without_waking_the_voice_of_Windows()
     {
         var stage = new TalkStage();
-        var call = new Call("gap.ahead", stage.Facts, Line: new Line("gap.ahead", 3, "Gap is two seconds.", [], 2));
+        var call = new Call("answer.gap-ahead", stage.Facts, Line: new Line("answer.gap-ahead", 3, "Gap is two seconds.", [], 2));
         stage.Radio.Prepare(call);
         stage.Run(3).Radio.Say(call);
         stage.UntilSilent();
@@ -599,7 +598,7 @@ public sealed class TalkVoiceTests
     public void His_own_voice_follows_the_sentence_and_both_are_one()
     {
         var stage = new TalkStage();
-        var note = new VoiceNote("", default, stage.SoundOf("Brake a little earlier into turn one."), StageSpeaker.Rate);
+        var note = new VoiceNote("", stage.SoundOf("Brake a little earlier into turn one."), StageSpeaker.Rate);
         var call = new Call("note.play", stage.Facts, Line: new Line("note.play", 3, "From you, in March.", [], 2), Note: note);
         stage.Radio.Say(call);
         stage.UntilSilent();
@@ -617,7 +616,7 @@ public sealed class TalkVoiceTests
     public void How_long_a_sentence_takes_is_told_without_the_wait_before_it()
     {
         var stage = new TalkStage();
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts, Line: new Line("gap.ahead", 3, "One two three four five.", [], 2)));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts, Line: new Line("answer.gap-ahead", 3, "One two three four five.", [], 2)));
         stage.UntilSilent();
         Assert.Equal(1.5f, stage.Radio.Last!.Seconds, 0.05f);
     }
@@ -638,7 +637,7 @@ public sealed class TalkVoiceTests
     {
         var stage = new TalkStage();
         stage.Speaker.Dead = true;
-        stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+        stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
         stage.UntilSilent(5);
         Assert.False(stage.Radio.Last!.Whole);
         Assert.Equal("", stage.Radio.Last.Text);

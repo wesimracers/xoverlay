@@ -10,18 +10,13 @@ using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryHistoryTests : IDisposable
+public sealed class MemoryHistoryTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 5)], Player = 4, Formation = 3 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     /// <summary>All files but those of what was learned about tracks and cars: a session that is erased leaves them.</summary>
     private string[] FilesOfSessions() => [.. Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories).Where(file => !file.StartsWith(Path.Combine(_folder, "knowledge"), StringComparison.Ordinal))];
@@ -94,7 +89,7 @@ public sealed class MemoryHistoryTests : IDisposable
         evening.Memory.Knowledge.Save(new("pace", Sim.IRacing), new Learned([1], []), LearnedJson.Default.Learned);
         evening.Race.End();
         Assert.Empty(evening.Memory.History.All);
-        Assert.False(Directory.Exists(_folder));
+        Assert.Empty(Directory.GetFileSystemEntries(_folder));
         evening.Memory.Apply(new AppSettings());        // from the next lap on he does
         evening.Run(420);
         evening.Race.End();
@@ -529,12 +524,10 @@ public sealed class MemoryHistoryTests : IDisposable
     [Fact]
     public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var marks = new DriverMarks(_folder, RunAtOnce.Instance);
+        var marks = new DriverMarks(RefusingDisk(), RunAtOnce.Instance);
         marks.Set(new DriverMark(Sim.IRacing, 5, "Eva", "", DateTimeOffset.Now));
         Assert.Single(marks.All);
         Assert.Contains("could not be saved", marks.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
     }
 
     // ---- reports ----
@@ -725,7 +718,7 @@ public sealed class MemoryHistoryTests : IDisposable
     {
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
-        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None, 1), 0.3f, null)] };
+        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None), 0.3f, null)] };
         Assert.Contains($"\"chanceThatItIsLuck\":0.01,\"proven\":{(proven ? "true" : "false")}", Encoding.UTF8.GetString(numbers.ToJson([])), StringComparison.Ordinal);
     }
 

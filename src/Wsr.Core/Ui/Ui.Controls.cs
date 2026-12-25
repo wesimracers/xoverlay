@@ -64,33 +64,33 @@ public sealed partial class Ui
         return true;
     }
 
-    public bool Toggle(string title, ref bool value, string help = "", bool enabled = true)
+    public bool Toggle(string title, ref bool value, string help = "")
     {
         if (!Row(title, help, 44, out var place)) return false;
         var row = new Box(place.Right - Width, place.Y, Width, place.Height);
         var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
-        var touch = enabled ? Interact(Id(title), row) : default;
-        Describe(Id(title), UiRole.Switch, title, row, on: value, enabled: enabled);
+        var touch = Interact(Id(title), row);
+        Describe(Id(title), UiRole.Switch, title, row, on: value);
         if (touch.Hover) Cursor = UiCursor.Hand;
-        DrawSwitch(box, value, touch.Hover, enabled);
+        DrawSwitch(box, value, touch.Hover);
         if (touch.Focused) FocusRing(box, Px(11));
         if (!touch.Clicked) return false;
         value = !value;
         return Changed();
     }
 
-    private void DrawSwitch(Box box, bool on, bool hover, bool enabled = true)
+    private void DrawSwitch(Box box, bool on, bool hover)
     {
         var radius = box.Height / 2f;
         var knob = box.Height - Px(6);
-        if (on) List.Fill(box, enabled ? UiTheme.Accent : UiTheme.Off, radius);
+        if (on) List.Fill(box, UiTheme.Accent, radius);
         else
         {
             List.Fill(box, hover ? UiTheme.Hover : UiTheme.Input, radius);
-            List.Stroke(box, enabled ? UiTheme.InputBorder : UiTheme.Border, Math.Max(1, Px(1)), radius);
+            List.Stroke(box, UiTheme.InputBorder, Math.Max(1, Px(1)), radius);
         }
         var x = on ? box.Right - knob - Px(3) : box.X + Px(3);
-        List.Fill(new Box(x, box.Y + Px(3), knob, knob), on ? UiTheme.OnAccent : enabled ? UiTheme.Text : UiTheme.Off, knob / 2f);
+        List.Fill(new Box(x, box.Y + Px(3), knob, knob), on ? UiTheme.OnAccent : UiTheme.Text, knob / 2f);
     }
 
     /// <summary>A switch without a row, for lists. The caller places it.</summary>
@@ -107,7 +107,7 @@ public sealed partial class Ui
         return Changed();
     }
 
-    public bool Slider(string title, ref float value, float min, float max, float step, string unit = "", string help = "")
+    public bool Slider(string title, ref float value, float min, float max, float step, string unit, string help = "")
     {
         if (!Row(title, help, RowControl, out var place)) return false;
         var id = Id(title);
@@ -170,7 +170,7 @@ public sealed partial class Ui
         List.Shape(new Box(box.Right - arrow - Px(8), box.Y + ((box.Height - arrow) / 2), arrow, arrow), Shapes.ChevronDown, UiTheme.Soft);
         var picked = _picked.Id == id ? _picked.Index : -1;
         if (picked >= 0) _picked = default;
-        if (touch.Focused && _event.Kind == UiEventKind.Key && _popup == 0 && _event.Key is UiKey.Down or UiKey.Up && _event.Kind == UiEventKind.Key && touch.Focused)
+        if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
             picked = Math.Clamp(current + (_event.Key == UiKey.Down ? 1 : -1), 0, choices.Count - 1);
         else if (touch.Clicked)
         {
@@ -192,6 +192,15 @@ public sealed partial class Ui
     private (int Id, int Index) _picked;
     private int _popupRow;
 
+    /// <summary>The ground of an open list: below its control, or above it when there is no room.</summary>
+    private void Spread(Box owner, int width, int height)
+    {
+        var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
+        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
+        List.Fill(_popupBox, UiTheme.Hover, Px(6));
+        List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
+    }
+
     private void DrawList(int id, Box owner, string[] titles, int current)
     {
         var row = Px(32);
@@ -208,11 +217,7 @@ public sealed partial class Ui
         var width = owner.Width;
         // The tick before a line, the edge around all of them and the bar for scrolling.
         foreach (var title in titles) width = Math.Max(width, (int)MathF.Ceiling(Body.Measure(title)) + Px(26 + 4 + 8 + 12 + 2));
-        var height = (most * row) + Px(8);
-        var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
-        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
-        List.Fill(_popupBox, UiTheme.Hover, Px(6));
-        List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
+        Spread(owner, width, (most * row) + Px(8));
         using var scroll = Scroll("popup", _popupBox.Inset(Px(4)));
         for (var i = 0; i < titles.Length; i++)
         {
@@ -315,26 +320,26 @@ public sealed partial class Ui
     }
 
     /// <summary>A small square button with only a picture. The name is needed for the keyboard and for tests.</summary>
-    public bool IconAt(Box box, string name, int icon, Rgba? color = null, bool enabled = true)
+    public bool IconAt(Box box, string name, int icon, Rgba? color = null)
     {
-        var touch = enabled ? Interact(Id(name), box) : default;
-        Describe(Id(name), UiRole.Button, name, box, enabled: enabled);
+        var touch = Interact(Id(name), box);
+        Describe(Id(name), UiRole.Button, name, box);
         if (touch.Hover)
         {
             Cursor = UiCursor.Hand;
             List.Fill(box, UiTheme.Pressed, Px(4));
         }
         if (touch.Focused) FocusRing(box, Px(4));
-        List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, enabled ? color ?? UiTheme.Text : UiTheme.Off);
+        List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, color ?? UiTheme.Text);
         Again |= touch.Clicked;
         return touch.Clicked;
     }
 
-    public void DrawInput(Box box, in Touch touch, bool wrong = false)
+    public void DrawInput(Box box, in Touch touch)
     {
         // While somebody types, a Windows field in the plain colour lies on top.
         List.Fill(box, touch.Hover && !touch.Focused ? UiTheme.Hover : UiTheme.Input, Px(6));
-        List.Stroke(box, wrong ? UiTheme.Bad : touch.Focused ? UiTheme.Accent : UiTheme.InputBorder, Math.Max(1, Px(touch.Focused ? 2 : 1)), Px(6));
+        List.Stroke(box, touch.Focused ? UiTheme.Accent : UiTheme.InputBorder, Math.Max(1, Px(touch.Focused ? 2 : 1)), Px(6));
     }
 
     /// <summary>A name with a value that cannot be changed here.</summary>

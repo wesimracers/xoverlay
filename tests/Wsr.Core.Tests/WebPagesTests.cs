@@ -193,7 +193,7 @@ public sealed class WebPagesTests
         Assert.Equal(403, stage.Ask("/wall/k7qm2/live", home, "http://evil.example", live: true).Status);
         var headers = new Dictionary<string, string> { ["Host"] = home };
         foreach (var path in (string[])["/garage-cover", "/overlay/relative", "/worker.js"])
-            Assert.Equal(404, stage.Pages.AnswerHome(new LocalRequest("GET", path, headers, headers, IPAddress.Parse("192.168.1.33")), "192.168.1.20", "k7qm2", "").Status);
+            Assert.Equal(404, stage.Pages.AnswerHome(new LocalRequest("GET", path, headers, headers), "192.168.1.20", "k7qm2", "").Status);
     }
 
     // ---- light and right ----
