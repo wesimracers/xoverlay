@@ -47,9 +47,6 @@ internal sealed class ChatService : IAppService
 
     public string Name => "Chat";
 
-    /// <summary>The driver speaks an answer. Any thread.</summary>
-    public bool Dictates => _desk.View.Recording;
-
     public ServiceState State
     {
         get
@@ -61,8 +58,6 @@ internal sealed class ChatService : IAppService
             return services.Any() ? new ServiceState(Health.Good, $"{string.Join(", ", services.Select(service => service.Name))} connected") : ServiceState.Off;
         }
     }
-
-    public bool NeedsEveryFrame => _desk.View.Services.Count > 0;
 
     public void Apply(AppSettings settings)
     {

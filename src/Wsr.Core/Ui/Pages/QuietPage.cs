@@ -33,7 +33,6 @@ public sealed class QuietPage : Page
                 changed |= ui.Toggle("Give the keyboard back to the game", ref settings.ReturnFocus, "When another program takes it without your doing.");
                 changed |= ui.Toggle("Nobody may come to the front", ref settings.BlockAll, "Not even the programs you allowed below.");
                 changed |= DrawGames(ui, settings);
-                changed |= DrawMore(ui, settings);
             }
             DrawInterruptions(ui, app, settings, ref changed);
             DrawAllowed(ui, settings, ref changed);
@@ -58,13 +57,6 @@ public sealed class QuietPage : Page
         if (settings.Games.Contains(added, StringComparer.OrdinalIgnoreCase)) return changed;
         settings.Games.Add(added);
         return true;
-    }
-
-    private static bool DrawMore(Ui ui, ShieldSettings settings)
-    {
-        if (!ui.More()) return false;
-        var changed = ui.Toggle("Lock the front with Windows' own rule", ref settings.LockFocus, "Then most programs cannot even try. It counts from the next start of a game, and Windows gets its own value back when the game closes.");
-        return changed | ui.Slider("Welcome after your own click", ref settings.OwnActionGrace, 0, 15, 0.5f, "s", "A window that appears so soon after your click or key is one that you have opened yourself.");
     }
 
     /// <summary>Where caught windows go. A monitor that is not connected now counts as any other one.</summary>

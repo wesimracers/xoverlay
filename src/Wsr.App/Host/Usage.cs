@@ -5,50 +5,50 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
-/// <summary>What the app itself uses, measured once per second with the two cheapest calls Windows has, and what follows from the driver's limits.</summary>
+/// <summary>What the app itself uses, measured once per second with the two cheapest calls Windows has.</summary>
 internal sealed class Usage
 {
-    private readonly Slowdown _slowdown = new();
+    private const int Window = 10;
+    private readonly double[] _recent = new double[Window];
     private TimeSpan _lastCpu = Environment.CpuUsage.TotalTime;
     private long _lastTime = Stopwatch.GetTimestamp();
-    /// <summary>At most one clean-up per minute, the first one when the start is over. And so much must have been used since for one without need.</summary>
-    private const int CleanEvery = 60, StartTakes = 30, Leftovers = 16 << 20;
-    private int _seconds, _cleanedAt = StartTakes - CleanEvery;
-    private long _usedBefore;
+    private int _count, _slower = 1, _calm, _lastCleaning = -60;
 
     /// <summary>Share of the whole processor over the last ten seconds, the same way the Task Manager counts.</summary>
-    public float CpuPercent => _slowdown.Percent;
-    /// <summary>Private memory in use, the number the Task Manager shows. An older Windows 10 only says what is reserved, which is a little more.</summary>
+    public float CpuPercent { get; private set; }
+    /// <summary>Private memory in use, the number the Task Manager shows.</summary>
     public float MemoryMb { get; private set; }
-    /// <summary>See <see cref="OverlayHost.Slower"/>.</summary>
-    public int Slower => _slowdown.Times;
 
-    /// <param name="catchesUp">See <see cref="RaceLoop.CatchesUp"/>.</param>
-    /// <param name="drives">He sits in the car.</param>
-    public unsafe void Measure(LimitSettings limits, bool catchesUp, bool drives)
+    public unsafe void Measure()
     {
         var cpu = Environment.CpuUsage.TotalTime;
         var time = Stopwatch.GetTimestamp();
         var wall = Stopwatch.GetElapsedTime(_lastTime, time).TotalMilliseconds;
-        _slowdown.Take((float)((cpu - _lastCpu).TotalMilliseconds / Math.Max(1, wall) / Environment.ProcessorCount * 100), limits.MaxCpuPercent, mayGrow: !catchesUp);
+        _recent[_count++ % Window] = (cpu - _lastCpu).TotalMilliseconds / Math.Max(1, wall) / Environment.ProcessorCount * 100;
         (_lastCpu, _lastTime) = (cpu, time);
+        var sum = 0.0;
+        var seen = Math.Min(_count, Window);
+        for (var i = 0; i < seen; i++) sum += _recent[i];
+        CpuPercent = (float)(sum / seen);
         var memory = new ProcessMemory { Size = (uint)sizeof(ProcessMemory) };
-        if (Kernel32.GetProcessMemoryInfo(Kernel32.GetCurrentProcess(), ref memory, memory.Size)) MemoryMb = (memory.PrivateWorkingSet > 0 ? memory.PrivateWorkingSet : memory.PrivateUsage) / 1048576f;
-        _seconds++;
-        if (_seconds - _cleanedAt >= CleanEvery) CleanUp(limits.MaxMemoryMb, drives);
+        if (Kernel32.GetProcessMemoryInfo(Kernel32.GetCurrentProcess(), ref memory, memory.Size)) MemoryMb = memory.PrivateWorkingSet / 1048576f;
     }
 
-    /// <summary>
-    /// Gives back to Windows what is no longer used: when the driver's limit is broken, and after the start, the window or a session have left
-    /// a lot behind. Everything here stands still for some ten milliseconds, also the thread that passes on keys and mouse, so in the car
-    /// it waits, unless it is far too much.
-    /// </summary>
-    private void CleanUp(int limitMb, bool drives)
+    /// <summary>Gives back what is no longer used when the driver's memory limit is broken, at most once per minute.</summary>
+    public void KeepMemoryBelow(int limitMb)
     {
-        var (used, isTooMuch) = (GC.GetTotalAllocatedBytes(), MemoryMb > (drives ? limitMb * 2 : limitMb));
-        if (!isTooMuch && (drives || used - _usedBefore < Leftovers)) return;
-        if (isTooMuch) Log.Warn($"memory {MemoryMb:F0} MB is above the limit of {limitMb} MB");
-        (_cleanedAt, _usedBefore) = (_seconds, used);
+        if (MemoryMb <= limitMb || _count - _lastCleaning < 60) return;
+        _lastCleaning = _count;
+        Log.Warn($"memory {MemoryMb:F0} MB is above the limit of {limitMb} MB");
         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+    }
+
+    /// <summary>1 = full speed. Goes up one step at once when the processor limit is broken, and down again after a calm minute.</summary>
+    public int SlowdownFor(LimitSettings limits)
+    {
+        var over = CpuPercent > limits.MaxCpuPercent;
+        if (over && _count % Window == 0) (_slower, _calm) = (Math.Min(8, _slower * 2), 0);
+        else if (CpuPercent < limits.MaxCpuPercent * 0.6f && ++_calm > 60) (_slower, _calm) = (Math.Max(1, _slower / 2), 0);
+        return _slower;
     }
 }

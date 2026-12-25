@@ -20,19 +20,13 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public AppStatus Status { get; set; } = AppStatus.Empty;
     public IReadOnlyList<Overlay> Overlays { get; set; } = AllOverlays.Create();
     public List<AppCommand> Commands { get; } = [];
-    public int Saves { get; private set; }
 
-    public void Save(bool sameStep = false)
-    {
-        Saves++;
-        _store.Commit(sameStep);
-    }
-
+    public void Save(bool sameStep = false) => _store.Commit(sameStep);
     public void Undo() => _store.Undo();
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody];
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];
@@ -128,8 +122,6 @@ internal sealed class Stage : IUiHost
     public DisplayList List { get; } = new();
     /// <summary>How often the page had to be drawn for the last event. More than a few means that it never comes to rest.</summary>
     public int Passes { get; private set; }
-    /// <summary>Seconds until the page wants to be drawn again without any event.</summary>
-    public double RefreshEvery => _shell.RefreshEvery;
 
     public double Clock { get; set; } = 100;
     public string Clipboard { get; set; } = "";
@@ -179,19 +171,14 @@ internal sealed class Stage : IUiHost
 
     public bool Shows(string text) => Find(text) is not null;
 
-    /// <summary>All texts that can be seen, in the order in which they are drawn.</summary>
-    public IReadOnlyList<string> Texts
+    /// <summary>All texts that can be seen, one per line.</summary>
+    public string Read()
     {
-        get
-        {
-            var texts = new List<string>();
-            foreach (ref readonly var command in List.Commands)
-                if (command.Kind == DrawKind.Text && command.Box.Overlaps(command.Clip)) texts.Add(List.TextOf(command).ToString());
-            return texts;
-        }
+        var lines = new List<string>();
+        foreach (ref readonly var command in List.Commands)
+            if (command.Kind == DrawKind.Text && command.Box.Overlaps(command.Clip)) lines.Add(List.TextOf(command).ToString());
+        return string.Join('\n', lines);
     }
-
-    public string Read() => string.Join('\n', Texts);
 
     /// <summary>Texts that do not fit into their place and end with dots.</summary>
     public List<string> CutOff()
@@ -216,36 +203,11 @@ internal sealed class Stage : IUiHost
         return partly;
     }
 
-    /// <summary>Looks at the page and clicks on a text.</summary>
-    public Stage Click(string text) => ClickIn(Send(default).Find(text) ?? throw NotThere(text));
-
-    /// <summary>Clicks on one of several equal texts, counted from the top.</summary>
-    public Stage Click(string text, int number) => Send(default).FindAll(text) is var all && number < all.Count ? ClickIn(all[number]) : throw NotThere(text);
-
-    /// <summary>Clicks to the right of where a text begins: into the box behind it, or on the arrow beside it.</summary>
-    public Stage ClickBeside(string text, int right) => Send(default).Find(text) is { } box ? Click(box.X + right, box.Y + (box.Height / 2)) : throw NotThere(text);
-
-    /// <summary>Clicks the switch in the row of a text.</summary>
-    public Stage Switch(string text)
+    public Stage Click(string text)
     {
-        var row = Send(default).Find(text) ?? throw NotThere(text);
-        foreach (ref readonly var command in List.Commands)
-            if (command.Kind == DrawKind.Fill && (command.Box.Width, command.Box.Height) == (_ui.Px(42), _ui.Px(22)) && Math.Abs(command.Box.Y + (command.Box.Height / 2) - row.Y - (row.Height / 2)) <= 3) return ClickIn(command.Box);
-        throw NotThere($"A switch beside {text}");
+        var box = Find(text) ?? throw new InvalidOperationException($"\"{text}\" is not on the page:\n{Read()}");
+        return Click(box.X + Math.Min(box.Width / 2, 20), box.Y + (box.Height / 2));
     }
-
-    /// <summary>Where a text stands, every time it stands there alone.</summary>
-    public List<Box> FindAll(string text)
-    {
-        var all = new List<Box>();
-        foreach (ref readonly var command in List.Commands)
-            if (command.Kind == DrawKind.Text && command.Box.Overlaps(command.Clip) && List.TextOf(command).SequenceEqual(text)) all.Add(command.Box.Intersect(command.Clip));
-        return all;
-    }
-
-    private Stage ClickIn(Box box) => Click(box.X + Math.Min(box.Width / 2, 20), box.Y + (box.Height / 2));
-
-    private InvalidOperationException NotThere(string text) => new($"\"{text}\" is not on the page:\n{Read()}");
 
     public Stage Click(int x, int y) => Move(x, y).Press().Release();
 

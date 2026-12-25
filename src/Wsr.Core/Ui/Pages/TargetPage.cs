@@ -212,7 +212,7 @@ public sealed partial class TargetPage : Page
         var line = ui.Take(ui.Px(40));
         var button = new Box(line.X, line.Y + ui.Px(3), ui.ButtonWidth("Let me hear it", Shapes.Play), ui.Px(34));
         if (ui.ButtonAt(button, "Let me hear it", icon: Shapes.Play)) _heardAt = desk.LetMeHear();
-        DrawCountdown(ui, Box.FromEdges(button.Right + ui.Px(16), button.Y, line.Right, button.Bottom));
+        DrawCountdown(ui, Box.FromEdges(button.Right + ui.Px(16), button.Y, line.Right, button.Bottom), settings);
         if (desk.Problem.Length > 0) ui.Notice(desk.Problem, UiTheme.Warn, Shapes.Warning);
         if (ui.More("The last tick comes too late?")) DrawDelay(ui, app, desk);
     }
@@ -227,7 +227,7 @@ public sealed partial class TargetPage : Page
     }
 
     /// <summary>What the overlay will look like: the braking runs to the line, a mark for every tick before it.</summary>
-    private void DrawCountdown(Ui ui, Box box)
+    private void DrawCountdown(Ui ui, Box box, TargetSettings settings)
     {
         var wait = (float)(_heardAt - ui.Host.Clock);
         var plays = wait > -HeardBehind && wait < 60;

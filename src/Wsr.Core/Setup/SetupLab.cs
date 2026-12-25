@@ -81,9 +81,6 @@ public sealed class SetupLab : ITestBench
 
     internal LabView View => _view;
 
-    /// <summary>Test runs with setups are under way. Any thread.</summary>
-    public bool IsTesting => _view.Test is not null;
-
     /// <summary>Another one whenever something has changed in here: cheap to compare after every frame.</summary>
     public object News => _view;
 
@@ -286,14 +283,11 @@ public sealed class SetupLab : ITestBench
     }
 
     /// <summary>What helps against a complaint and can be turned from the seat, for a race: only what and which way, never a value of the setup. Any thread.</summary>
-    /// <param name="shown">What the game shows of the dials now, by <see cref="InCarControl"/>. Our list may be wrong about a car, the game is not.</param>
-    public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
+    public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where)
     {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
-        var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId) && !(isShown && car.DialOf(idea.SettingId) is { } dial && float.IsNaN(shown[(int)dial])))
+        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId))
             .Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
     }
 

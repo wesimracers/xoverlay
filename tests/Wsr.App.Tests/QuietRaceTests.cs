@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Text.Json;
 using Wsr.App.Guard;
 using Wsr.App.Input;
 using Wsr.App.Native;
@@ -13,7 +11,7 @@ namespace Wsr.App.Tests;
 
 /// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
 [Collection(Alone.Name)]
-public sealed partial class QuietRaceTests : WithFolder
+public sealed class QuietRaceTests : WithFolder
 {
     private readonly List<Process> _started = [];
 
@@ -49,17 +47,16 @@ public sealed partial class QuietRaceTests : WithFolder
     [Fact]
     public void Whoever_works_in_our_own_window_is_not_sent_back_to_the_game() => OnWindowThread(() =>
     {
-        const uint popup = 0x80000000, visible = 0x10000000, takesClicks = 0x100, down = 2, up = 4;
+        // Without a menu: the Alt key that brings it to the front would open it and wait in it for ever.
+        const uint popup = 0x80000000, visible = 0x10000000;
         var game = Copy("WsrFakeGame");
         using var guard = new QuietRace(action => action(), _folder);
         guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
         var running = Start(game, "game 14");
         Pump(() => Foreground() == running.Id, 4);
         Assert.Equal(running.Id, Foreground());
-        var ours = User32.CreateWindowEx(User32.WS_EX_TOPMOST, "STATIC", "wesimracers test", popup | visible | takesClicks, 100, 100, 400, 300, 0, 0, Kernel32.GetModuleHandle(0), 0);
-        Assert.NotEqual(0, SetCursorPos(300, 250));
-        Mouse(down, 0, 0, 0, 0);
-        Mouse(up, 0, 0, 0, 0);
+        var ours = User32.CreateWindowEx(0, "STATIC", "wesimracers test", popup | visible, 100, 100, 400, 300, 0, 0, Kernel32.GetModuleHandle(0), 0);
+        ToFront(ours);
         Pump(() => Foreground() == Environment.ProcessId, 3);
         Assert.Equal(Environment.ProcessId, Foreground());
         Start(Copy("WsrFakePopup"), "popup 30");
@@ -68,51 +65,27 @@ public sealed partial class QuietRaceTests : WithFolder
         Assert.NotEqual(running.Id, Foreground());
         Assert.True(Shows("WsrFakePopup"));
         Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakePopup");
+        // Back in the game everything is as before.
+        running.Refresh();
+        ToFront(running.MainWindowHandle);
+        Pump(() => Foreground() == running.Id, 3);
+        Start(Copy("WsrFakePopup2"), "popup 30");
+        Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup2"), 6);
+        Assert.Contains(guard.Interruptions, item => item.Program == "WsrFakePopup2");
         User32.DestroyWindow(ours);
     });
 
-    [LibraryImport("user32")]
-    private static partial int SetCursorPos(int x, int y);
-
-    [LibraryImport("user32", EntryPoint = "mouse_event")]
-    private static partial void Mouse(uint what, int x, int y, uint data, nuint extra);
-
-    [Fact]
-    public void What_was_hidden_comes_back_after_the_race_also_when_the_app_fell_over_meanwhile() => OnWindowThread(() =>
+    /// <summary>Whoever has just used the keyboard may come to the front.</summary>
+    private static unsafe void ToFront(nint window)
     {
-        var (game, popup, file) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"), Path.Combine(_folder, "quiet.json"));
-        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };
-        uint before = 0, after = 0;
-        FocusTimeout(ref before);
-        Process running;
-        byte[] left;
-        using (var guard = new QuietRace(action => action(), _folder))
-        {
-            guard.Apply(settings);
-            running = Start(game, $"game 12 \"{popup}\"");
-            Pump(() => guard.Interruptions.Any(item => item is { Program: "WsrFakePopup", Result: InterruptionResult.Hidden }), 8);
-            left = File.ReadAllBytes(file);
-        }
-        // This one has put everything back in good order. As it is without that:
-        Pump(() => Shows("WsrFakePopup"), 3);
-        var hidden = Assert.Single(JsonSerializer.Deserialize(left, QuietJson.Default.QuietChanges)!.Moved!);
-        User32.ShowWindowAsync((nint)hidden.Window, 0);
-        File.WriteAllBytes(file, left);
-        using var next = new QuietRace(action => action(), _folder);
-        next.Apply(settings);
-        Pump(() => false, 1.5);
-        next.Check();
-        Assert.False(Shows("WsrFakePopup"));        // he is still racing
-        running.WaitForExit(15000);
-        Pump(() =>
-        {
-            next.Check();
-            return Shows("WsrFakePopup");
-        }, 3);
-        Assert.True(Shows("WsrFakePopup"));
-        FocusTimeout(ref after);
-        Assert.Equal((before, false), (after, File.Exists(file)));
-    });
+        const uint up = 2;
+        const ushort alt = 0x12;
+        var input = new SentInput { Type = 1, Key = alt };
+        InputApi.SendInput(1, &input, sizeof(SentInput));
+        User32.SetForegroundWindow(window);
+        input.KeyFlags = up;
+        InputApi.SendInput(1, &input, sizeof(SentInput));
+    }
 
     [Fact]
     public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
@@ -206,7 +179,7 @@ public sealed partial class QuietRaceTests : WithFolder
 
     public override void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
+        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakePopup2", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);

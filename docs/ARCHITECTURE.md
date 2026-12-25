@@ -7,7 +7,7 @@ This page is the contract between all parts. Read it before writing code.
 
 1. **Never disturb the race.** No frozen frame, no stolen focus, no crash. If something fails, that one thing goes quiet and says so in the settings screen.
 2. **Never show a wrong number.** Unknown is shown as unknown, an estimate as an estimate, an old value as old.
-3. **Light.** Goal with everything on: half a percent of the processor, 40 MB, no step of the race thread above 2 ms. A part that is switched off costs nothing: no thread, no timer, no window. `tools/beside-a-game.ps1` fails above 1% or 200 MB.
+3. **Light.** Goal: 0.2% processor and 40 MB with everything on. A part that is switched off costs nothing: no thread, no timer, no window.
 4. **Simple to use, pretty to look at.**
 
 ## Hard rules
@@ -63,10 +63,10 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 
 | Thread | Does | Rule |
 |---|---|---|
-| Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames |
+| Race | waits for the game, updates the race state, paints overlays, runs questions from others | never waits for anything else, allocates nothing on ordinary frames |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
@@ -88,7 +88,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 - Comments say why, or what a caller must know. Never what the next line does. Plain English, no jargon.
 - No abstraction without two real uses. No settings nobody asked for. No dead code, no "for later".
 - The compiler is strict: warnings are errors, code must stay fit for ahead-of-time compilation (no reflection, no dynamic code; JSON through generated contexts).
-- On the race thread: `Span`, `stackalloc`, `TryFormat`; no LINQ, no lambdas that capture, no string building. The finished program differs from the tests there: .NET's own `Sort` makes an object with every call, so `span.Sort()` is ours (`Util/Sorting`).
+- On the race thread: `Span`, `stackalloc`, `TryFormat`; no LINQ, no lambdas that capture, no string building.
 - Numbers format the same everywhere: the whole app runs without cultures.
 - Catch exceptions only where something sensible can be done: at the edge of a thread, a module, a file or a service. Then log once and carry on without that part.
 - Every rule that is easy to get wrong has a test with a name that reads like a sentence. Tests run without Windows, without a game, without internet and without private recordings.
@@ -142,7 +142,7 @@ A question about a race of another day is answered from its recording: `Garage/P
 - It says who may see it: everybody, nobody who races against the driver, or only the driver.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
-- All overlays share one clock of 30 steps per second; each paints on a divisor of it. What would take a step above a millisecond waits for the next one; what has to run smoothly never waits.
+- All overlays share one clock of 30 steps per second; each paints on a divisor of it.
 - Tables hold still while the driver brakes or turns hard.
 
 ## The target lap
