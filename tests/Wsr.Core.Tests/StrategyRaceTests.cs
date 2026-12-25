@@ -87,6 +87,25 @@ public sealed class StrategyRaceTests
         Assert.Equal(1, stops);
     }
 
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Nobody_is_asked_to_save_while_his_tank_is_filled(Sim sim)
+    {
+        var goal = typeof(StrategyDesk).GetProperty(nameof(StrategyDesk.Goal))!;
+        var (onTheWay, served) = (0, 0);
+        Play(DemoScript.Dry with { Sim = sim }, 3000, null, (race, _) =>
+        {
+            if (!race.Pits[race.Me].InLane) return;
+            var isServed = race.Pits.Mine.Step >= StopStep.Work;
+            if (isServed) served++;
+            else onTheWay++;
+            Assert.Equal(!isServed && onTheWay > 1, race.Strategy.Goal.Kind == GoalKind.Save);
+            if (served == 0) goal.SetValue(race.Strategy, new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, race.Frame.PlayerCar.Lap));
+        });
+        Assert.True(onTheWay > 5 && served > 10, $"{onTheWay} {served}");
+    }
+
     /// <summary>On the first lap on wet tyres nobody knows what they use. What the laps before have shown is still a better plan than none.</summary>
     [Fact]
     public void The_plan_stays_after_a_change_to_other_tyres()
@@ -274,9 +293,22 @@ public sealed class StrategyRaceTests
     [InlineData(2108, 45)]
     public void Who_comes_in_for_a_drop_does_not_make_the_race_a_lap_shorter(int seconds, float fuel)
     {
-        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp with { FuelPerLap = 6 }, 10)], FuelSpread = 0, RaceSeconds = seconds };
-        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script));
-        for (var car = 0; car < simulator.CarCount; car++) simulator.Order(car, 8 + (car % 5), car == script.Player ? fuel - 8 : fuel, TyreKind.Unknown);
+        var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp with { FuelPerLap = 6 }, 10)], FuelSpread = 0, RaceSeconds = seconds });
+        for (var car = 0; car < simulator.CarCount; car++) simulator.Order(car, 8 + (car % 5), car == simulator.Player ? fuel - 8 : fuel, TyreKind.Unknown);
+        HoldsTheNumberOfLaps(simulator, seconds);
+    }
+
+    /// <summary>
+    /// With a stop in his plan the leader was to make one too, and then the race was a lap shorter. For that he had enough fuel, so the leader needed none either
+    /// and the race was a lap longer again, for which he had to stop: for three minutes the number of laps changed at every look.
+    /// </summary>
+    [Fact]
+    public void What_he_plans_himself_does_not_change_the_number_of_laps() =>
+        HoldsTheNumberOfLaps(new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp with { FuelPerLap = 6 }, 10), (DemoScript.Gt3, 8)], FuelSpread = 0, RaceSeconds = 2700, Seed = 6 }), 2700);
+
+    private static void HoldsTheNumberOfLaps(RaceSimulator simulator, int seconds)
+    {
+        var race = new RaceState(NoKnowledge.Instance);
         var (total, at, last, jumps) = (-1, 0.0, -1, 0);
         simulator.RunUntil(seconds + 200, 1, new Frame(), frame =>
         {

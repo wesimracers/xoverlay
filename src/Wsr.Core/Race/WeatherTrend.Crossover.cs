@@ -92,11 +92,11 @@ public sealed partial class WeatherTrend
 
     /// <summary>
     /// The newest round of a car against its reference lap, part by part: 0.12 = 12% slower. NaN in the pits and until a round
-    /// after them is nearly done.
+    /// after them is nearly done. For a moment after the exit the stop is not in the book yet: its last lap on slicks and the stop itself would be one on wets.
     /// </summary>
     private float PaceOf(int car, ref Runner runner)
     {
-        if (!Frame.Cars[car].InWorld || Race.Pits[car].InLane || Info.Driver(car) is not { IsPaceCar: false } driver) return float.NaN;
+        if (!Frame.Cars[car].InWorld || Race.Pits[car] is { InLane: true } or { Visiting: true } || Info.Driver(car) is not { IsPaceCar: false } driver) return float.NaN;
         Span<float> lap = stackalloc float[Parts];
         var isOwn = false;
         if (!IsDryLap(car, lap, ref isOwn) && !IsClassLap(driver.ClassId, lap)) return float.NaN;
