@@ -50,6 +50,19 @@ public sealed class DirectorStopTests
         Assert.False(race.Director.Calls.All.Any(remark => remark.Call == second), race.Story());
     }
 
+    /// <summary>The plan changed two seconds before the line. He heard "Next lap. Box next lap." while he crossed it, and twenty seconds later "Box this lap".</summary>
+    [Theory]
+    [InlineData(0.9f, Fate.Said)]
+    [InlineData(0.98f, Fate.HeldBack)]
+    public void The_next_lap_is_announced_before_the_line_or_not_at_all(float planFrom, Fate fate)
+    {
+        var race = new DirectorRace();
+        race.To(5, planFrom);
+        race.Stops(6);
+        race.To(6, 0.02f);
+        Assert.True(race.Director.Calls.All.Single(remark => remark.Call == "box.next").Fate == fate, race.Story());
+    }
+
     /// <summary>In nearly every recorded stop the second call came while he braked for the pit entry. With an empty tank he still hears it, but before he brakes or when he is off the brake again.</summary>
     [Theory]
     [InlineData(false, 1, 1)]
