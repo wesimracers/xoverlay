@@ -181,8 +181,7 @@ internal static class Setup
         {
             Installation.Usual.Remove();
             // They belong to the program and not to his data.
-            var ears = Path.Combine(own, EarsService.Folder);
-            if (Directory.Exists(ears)) SafeFile.Patiently(() => Directory.Delete(ears, recursive: true));
+            foreach (var ears in new[] { EarsService.Folder, EarsService.Former }.Select(name => Path.Combine(own, name)).Where(Directory.Exists)) SafeFile.Patiently(() => Directory.Delete(ears, recursive: true));
             BuildTools.Leave(Path.Combine(own, BuildTools.Place));
             if (deleteData)
             {
