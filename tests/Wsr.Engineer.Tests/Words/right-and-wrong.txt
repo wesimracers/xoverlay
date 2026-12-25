@@ -778,3 +778,19 @@ en | no | The race has been stopped.
 en | no | Fuel for the whole race.
 pt-BR | no | A corrida está parada.
 es-ES | no | Han parado la carrera.
+en | no | You're clear left, go for it.
+en | no | Yes, you're clear.
+en | yes | You'd come out clear of car 19.
+pt-BR | no | Pode ir, tá livre.
+pt-BR | no | Ninguém na direita.
+es-ES | no | Puedes ir, está libre.
+es-ES | no | Nadie a la derecha.
+# A place is a number in every tense.
+en | no | You started ninth.
+en | no | You were fifth.
+en | no | You finished second.
+en | yes | You finished fourth.
+pt-BR | no | Você chegou quinto.
+pt-BR | yes | Você ainda está em quarto.
+es-ES | no | Saliste noveno.
+es-ES | yes | Sigues cuarto.

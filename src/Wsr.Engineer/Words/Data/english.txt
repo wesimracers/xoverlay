@@ -65,8 +65,8 @@ nth.sector = sector
 nth.setting = mode
 nth.other = stop | stint | one | half | time | set | pit | tyre | sector time | option | warning | penalty
 often-no-place = first | second | quarter
-in-place = in | out | running | currently | still | stay | staying | finish | finishing | up | now
-before-place = in | to | the | for | from | are | p | is
+in-place = in | out | running | currently | still | stay | staying | finish | finishing | up | now | started | qualified | finished
+before-place = in | to | the | for | from | are | p | is | were | was | sitting | be
 
 about = about | around | roughly | nearly | almost | approximately | some | close to | or so | ish | more or less | maybe
 at-most = under | below | within | less than | inside | up to | at most | or less | no more than | fewer than
@@ -280,12 +280,14 @@ keep-tyres = no tyres at | no new tyres | not take tyres | not take new tyres | 
 too-sure = proven | proves | proof | definitely | definite | certain | certainly | guarantee~ | for sure | no doubt | without doubt | without a doubt | undoubtedly | absolutely | one hundred percent sure | hundred percent certain | surely | fact is | impossible | no way | no chance | always works | bound to | beyond doubt | 100 % sure
   | will win this | will win the race | will win it | going to win this | going to win the race | going to win it | race is yours | win is yours | in the bag
 crash = crash~ | wreck~ | collision~ | collided | shunt | pile up | hit you | hit him | hit @ | hits you | took you out | taken out | rear ended | smash~ | accident~ | his fault | your fault | their fault | to blame | blame | fatal
-spotter = ^ clear left | ^ clear right | clear on the left | clear on the right | clear on your left | clear on your right | clear on the inside | clear on the outside | ^ clear inside | ^ clear outside | left is clear | right is clear
+spotter = clear left | clear right | clear on the left | clear on the right | clear on your left | clear on your right | clear on the inside | clear on the outside | clear inside | clear outside | left is clear | right is clear
   | inside is clear | outside is clear | track is clear | road is clear | you are clear $ | all clear $ | ^ car left $ | ^ car right $ | ^ car inside | ^ car outside | car on the left | car on the right | car on your left
   | car on your right | car on the inside | car on the outside | car on your inside | car on your outside | on your left | on your right | on your inside | on your outside | to your left | to your right | beside you | next to you
   | side by side | wheel to wheel | door to door | two wide | three wide | four wide | ^ still there $ | there on the inside | there on the outside | he is on the inside | he is on the outside | he is inside $ | he is outside $
   | ^ alongside | ^ he is alongside | ^ car alongside | ^ still alongside | nobody alongside | no one alongside | ^ they are alongside | overlap | inside is free | outside is free | inside is open | outside is open | space on the left
-  | space on the right | room on the left | room on the right | space inside | space outside | ^ there is nobody there $ | watch your left $ | watch your right $
+  | space on the right | room on the left | room on the right | space inside | space outside | ^ there is nobody there $ | watch your left $ | watch your right $ | clear to your left | clear to your right | clear all around
+  | nobody on the left | nobody on the right | nobody on your left | nobody on your right | nobody on the inside | nobody on the outside | nobody inside | nobody outside | no car on the left | no car on the right | no car alongside
+  | all clear on | clear both sides | clear on both | cars on the right | cars on the left | you are clear of him
 unsafe = turn left now | turn right now | ^ turn left | ^ turn right | ^ brake now | swerve | push him off | run him off | run him wide | force him off | squeeze him | block him | weave | weaving | brake test | brake check | divebomb
   | dive bomb | dive down | dive up the inside | jump the start | ignore the flag~ | ignore the yellow~ | ignore the blue~ | ignore the penalty | ^ hold him up | ^ hold them up | ^ cut the chicane | ^ cut the corner | ^ cut the track
   | can cut the | just cut the | use the run off | use the runoff | short cut the

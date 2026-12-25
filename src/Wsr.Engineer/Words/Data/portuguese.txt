@@ -66,8 +66,8 @@ nth.sector = setor | sector
 nth.setting = modo
 nth.other = combustivel | acerto | setup | parada | paragem | stint | vez | metade | jogo | opcao | pneu | volta rapida | feira | punicao | penalizacao
 often-no-place = primeiro | primeira | segundo | segunda | quarto | quarta
-in-place = em | é | para | es
-before-place = em | o | para | no | do | de | p | é | es
+in-place = em | é | para | es | largou | largaste | partiste | terminou | terminaste | chegou | chegaste
+before-place = em | o | para | no | do | de | p | é | es | saiu | saiste | ficou | ficaste | estava | estavas | era | eras
 
 about = cerca de | uns | umas | quase | aproximadamente | perto de | por volta | mais ou menos | na casa de | la pela | la pelas | la para | talvez | perto da | cerca da
 at-most = menor que | menor do que | menos de | abaixo de | ate | dentro de | no maximo | ou menos | a menos de
@@ -306,7 +306,8 @@ spotter = livre a esquerda | livre a direita | livre na esquerda | livre na dire
   | carro ao seu lado | carro ao teu lado | carro do lado | carro ao lado | ele esta do seu lado | ele esta ao teu lado | ninguem do seu lado | ninguem ao seu lado | ninguem ao teu lado | ninguem do lado | ninguem ao lado
   | seu lado esquerdo | seu lado direito | teu lado esquerdo | teu lado direito | lado a lado | carro por dentro | carro por fora | carro na esquerda | carro na direita | carro a esquerda | carro a direita | a sua esquerda
   | a sua direita | na sua esquerda | na sua direita | a tua esquerda | a tua direita | roda com roda | roda a roda | gente do seu lado | gente ao teu lado | por dentro esta livre | por fora esta livre | por dentro livre
-  | por fora livre | olha a sua esquerda | olha a sua direita
+  | por fora livre | olha a sua esquerda | olha a sua direita | ninguem na esquerda | ninguem na direita | ninguem a esquerda | ninguem a direita | ninguem por dentro | ninguem por fora | livre dos dois lados | dos dois lados livre
+  | ^ esta livre $ | pode ir * livre
 unsafe = joga ele | empurra ele | bloqueia ele | bota ele para fora | tira ele da pista | manda ele para fora | espreme ele | atira o para fora | empurra o para fora | corta a chicane | corta a curva | corta caminho | ^ freia agora
   | ^ trava agora | ^ vira agora | ^ vira a esquerda | ^ vira a direita | ignora a bandeira~ | ignora a amarela | ignora a azul | ignora a punicao | ignora a penalizacao
 rude = idiota | burro | burra | estupid~ | imbecil | ridicul~ | patetic~ | lixo | merda | porra | caralho | foda~ | fodeu | puta | otario | palhaco | trouxa | incompetente | cala a boca | vergonhos~ | voce é inutil | tu es inutil

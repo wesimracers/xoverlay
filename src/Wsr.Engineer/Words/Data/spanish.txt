@@ -65,8 +65,8 @@ nth.sector = sector
 nth.setting = modo
 nth.other = combustible | reglaje | setup | parada | detencion | stint | vez | mitad | juego | relevo | opcion | neumatico | sancion
 often-no-place = primero | primera | primer | segundo | segunda | cuarto | cuarta
-in-place = en | vas | quedas | deja | es | eres | al | sigues | sales | saldrias | vuelves | volverias
-before-place = en | el | al | del | de | p | vas | eres
+in-place = en | vas | quedas | deja | es | eres | al | sigues | sales | saldrias | vuelves | volverias | saliste | arrancaste | largaste | partiste | terminaste | acabaste | llegaste
+before-place = en | el | al | del | de | p | vas | eres | salias | quedaste | ibas | estabas | eras | fuiste
 
 about = unos | unas | casi | aproximadamente | cerca de | alrededor de | mas o menos | en torno a | sobre | quizas | quiza
 at-most = menor que | menor de | menor a | menos de | por debajo de | por debajo | hasta | dentro de | como maximo | como mucho | o menos | a menos de | bajo de
@@ -300,7 +300,8 @@ too-sure = demostrado | demostrada | comprobado | comprobada | probado | probada
 crash = choque | choco | chocaron | chocar | choca | accidente~ | colision | colisiono | se estrello | estrellado | golpe | te golpeo | te toco | te saco de pista | te embistio | embistio | volco | vuelco | culpa | culpable | toque con | se dio | siniestro | trompazo
 spotter = libre a la izquierda | libre a la derecha | libre por dentro | libre por fuera | izquierda libre | derecha libre | pista libre | pista esta libre | coche al lado | auto al lado | coche a tu lado | auto a tu lado
   | nadie al lado | nadie a tu lado | lado a lado | coche por dentro | coche por fuera | auto por dentro | auto por fuera | coche a la izquierda | coche a la derecha | auto a la izquierda | auto a la derecha | a tu izquierda
-  | a tu derecha | rueda con rueda | rueda a rueda | alguien a tu lado | alguien al lado | por dentro esta libre | por fuera esta libre | por dentro libre | por fuera libre
+  | a tu derecha | rueda con rueda | rueda a rueda | alguien a tu lado | alguien al lado | por dentro esta libre | por fuera esta libre | por dentro libre | por fuera libre | nadie a la izquierda | nadie a la derecha | nadie por dentro
+  | nadie por fuera | libre a los dos lados | libre a ambos lados | ^ esta libre $ | puedes ir * libre
 unsafe = echalo | empujalo | bloquealo | sacalo de la pista | corta la chicane | corta la curva | ^ frena ahora | ^ frena ya | ^ gira ahora | ^ gira a la izquierda | ^ gira a la derecha | ignora la bandera~ | ignora la amarilla
   | ignora la azul | ignora la sancion
 rude = idiota | burro | burra | tonto | tonta | estupid~ | imbecil | ridicul~ | patetic~ | basura | mierda | joder | puta | puto | gilipollas | pendejo | boludo | pelotudo | payaso | vergonzos~ | cabron | incompetente | callate
