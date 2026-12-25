@@ -164,7 +164,8 @@ public sealed class AppSettings
             foreach (var size in sizes)
             {
                 if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
-                if (Format < 2) size.Wide = 0;
+                // One that he has pulled with a version in between keeps its width.
+                if (Format < 2 && size.Wide == 1) size.Wide = 0;
             }
             look.TextSize = 1;
         }

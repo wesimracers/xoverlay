@@ -113,7 +113,7 @@ public sealed class SizesTests : WithFolder
     {
         System.IO.File.WriteAllText(File, """
             {
-              "format": 1, "look": { "textSize": 0.8 }, "overlays": { "info": { "on": true } },
+              "format": 1, "look": { "textSize": 0.8 }, "overlays": { "info": { "on": true }, "weather": { "on": true, "wide": 1.4 } },
               "stream": { "page": { "on": true, "look": { "textSize": 1.5 }, "overlays": { "info": { "on": true, "textSize": 1.2 } } }, "phone": { "on": true, "overlays": { "info": { "on": true } } } }
             }
             """);
@@ -124,6 +124,8 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(0.8f, phone.TextSize, 0.0001f);
         Assert.Equal(2.4f, settings.Overlays["info"].TextSize, 0.0001f);
         Assert.Equal(1, settings.Stream.Page.Look.TextSize);
+        // Pulled with a version that had not translated everything yet.
+        Assert.Equal((0f, 1.4f), (settings.Overlays["info"].Wide, settings.Overlays["weather"].Wide));
         // What the version before drew for them.
         Assert.Equal((809, 359), (WidthOf(viewers), WidthOf(phone)));
 
