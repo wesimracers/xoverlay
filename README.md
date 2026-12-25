@@ -34,7 +34,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
 | Program | one file, 27 MB |
-| Free ears of the engineer, only if you get them | 500 MB on the drive and about 800 MB of memory while you drive |
+| Free ears of the engineer, only if you get them | 500 MB on the drive and about 650 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
 

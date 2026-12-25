@@ -120,7 +120,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 - Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
 - Portuguese from Portugal he understands worse than the other languages.
 - If you got his ears with an earlier version, the page offers better ones. He understands more with them, above all when you mumble or speak English with an accent. The former ones may stay: remove the better ones, and he uses them again.
-- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
+- While you drive the ears need about 650 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
 
 **With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. He goes on with the free Windows voice until you choose another one beside the key. What he does not know by heart the AI thinks about. Claude only thinks: with that key alone he does not hear you, so he needs his free ears too.
 

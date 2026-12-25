@@ -260,6 +260,8 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
     [InlineData("Obrigado.", 0.8f, "")]
+    [InlineData("No, no.", 0.75f, "")]
+    [InlineData("Não.", 0.82f, "Não.")]
     [InlineData("\u3046\u3093\u3002", 0.97f, "")]
     [InlineData("50.", 0.9f, "50.")]
     [InlineData("I'm not sure", 0.3f, "")]
