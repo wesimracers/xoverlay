@@ -15,6 +15,7 @@ public static class Log
     private static readonly BlockingCollection<string> Queue = new(1000);
     private static readonly ConcurrentDictionary<string, long> LastTime = new();
     private static string? _folder;
+    private static Thread? _writer;
 
     public static event Action<string>? Written;
 
@@ -25,7 +26,10 @@ public static class Log
     {
         if (_folder is not null) return;
         _folder = folder;
-        new Thread(Write) { IsBackground = true, Name = "log" }.Start();
+        _writer = new Thread(Write) { IsBackground = true, Name = "log" };
+        // Only now: on a busy PC starting a thread of the lowest priority takes seconds.
+        _writer.Start();
+        _writer.Priority = ThreadPriority.Lowest;
     }
 
     public static void Info(string text) => Add("info ", text);
@@ -68,6 +72,8 @@ public static class Log
     public static void Flush()
     {
         var until = Environment.TickCount64 + 1000;
+        // Now somebody waits for it.
+        if (_writer is { } writer) writer.Priority = ThreadPriority.Normal;
         while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
     }
 

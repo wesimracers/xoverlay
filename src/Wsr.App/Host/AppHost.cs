@@ -186,7 +186,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         MainWindow.Current?.Refresh();
     }
 
-    private string PlacesInWords() => _parts.Overlays.Layout is { } layout ? $"the layout {layout.Name}" : Settings.SamePlaces || Settings.Places.Count == 0 ? ""
+    private string PlacesInWords() => _parts.Overlays.Layout is { } layout ? $"the layout {layout.Name}" : Settings.SamePlaces || Settings.FirstGame == Sim.None ? ""
         : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
 
     private void Hide(bool hidden)
