@@ -45,15 +45,20 @@ public static class AppTools
     public static bool Owns(string tool) => tool is Find or Change or Repair;
 
     /// <summary>The same knowledge, and hands for the program beside it.</summary>
-    public static Knowledge With(this Knowledge knows, IAppHands hands) => knows with
+    public static Knowledge With(this Knowledge knows, IAppHands hands)
     {
-        LookUps = [.. knows.LookUps, .. Settings, Workshop], HasHands = true,
-        LookUpAsync = (call, race, rules, stop) => Owns(call.Name) ? AnswerAsync(call, hands, rules, stop) : knows.LookUpAsync(call, race, rules, stop),
-    };
+        // Every change has a name of its own: with two of them in one answer "now" would be the number of the other one.
+        var changes = 0;
+        return knows with
+        {
+            LookUps = [.. knows.LookUps, .. Settings, Workshop], HasHands = true,
+            LookUpAsync = (call, race, rules, stop) => Owns(call.Name) ? AnswerAsync(call, hands, new FactSheet(rules.Units, rules.Names).Block(call.Name == Change ? $"program_{++changes}" : "program"), stop)
+                : knows.LookUpAsync(call, race, rules, stop),
+        };
+    }
 
-    private static async Task<FactSheet> AnswerAsync(ToolCall call, IAppHands hands, PictureRules rules, CancellationToken stop)
+    private static async Task<FactSheet> AnswerAsync(ToolCall call, IAppHands hands, FactSheet sheet, CancellationToken stop)
     {
-        var sheet = new FactSheet(rules.Units, rules.Names).Block("program");
         try
         {
             if (call.Name != Repair) return await SettingAsync(call, hands, sheet, stop).ConfigureAwait(false);
@@ -76,7 +81,7 @@ public static class AppTools
             return found.Count > 0 ? sheet : sheet.Word("found", "no").Read("settings_are_in", places, 2000);
         }
         var changed = await hands.SetAsync(Given(call, "setting"), Given(call, "value"), stop).ConfigureAwait(false);
-        return changed.Complaint.Length > 0 ? sheet.Read("not_done", changed.Complaint, LongestLine) : sheet.Word("done", "yes").Setting("was", changed.Was).Setting("now", changed.Now);
+        return changed.Complaint.Length > 0 ? sheet.Read("not_done", changed.Complaint, LongestLine) : sheet.Word("done", "yes").Read("setting", Given(call, "setting"), LongestLine).Setting("was", changed.Was).Setting("now", changed.Now);
     }
 
     /// <summary>The same two in plain text, for the workshop.</summary>
@@ -89,6 +94,15 @@ public static class AppTools
         }
         var changed = await hands.SetAsync(Given(call, "setting"), Given(call, "value"), stop).ConfigureAwait(false);
         return changed.Complaint.Length > 0 ? $"Not done. {changed.Complaint}" : $"Done. It was {changed.Was} and is {changed.Now} now.";
+    }
+
+    /// <summary>What the app itself writes down about a change, whatever a brain says of it: "Relative / Cars ahead: 7, it was 5". Empty = nothing has changed.</summary>
+    internal static string Told(ToolCall call, FactSheet sheet)
+    {
+        if (call.Name == Repair && Of("workshop").Length > 0) return $"The workshop is at work: {Given(call, "wish")}";
+        return call.Name == Change && Of("done").Length > 0 ? $"{Given(call, "setting") switch { var id => id[(id.IndexOf(" / ", StringComparison.Ordinal) is > 0 and var page ? page + 3 : 0)..] }}: {Of("now")}, it was {Of("was")}" : "";
+
+        string Of(string key) => sheet.Facts.FirstOrDefault(fact => fact.Path.EndsWith($".{key}", StringComparison.Ordinal)).Text ?? "";
     }
 
     private static string Line(PageSetting setting) => $"{setting.Id}{(setting.Value.Length > 0 ? $" = {setting.Value}" : "")} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();

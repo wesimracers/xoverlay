@@ -56,6 +56,7 @@ public sealed partial class Radio
                 _question = null;
                 Settle();
             }
+            TakeNext();
         }
     }
 
@@ -80,7 +81,7 @@ public sealed partial class Radio
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token));
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token) { Changes = Changes });
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
@@ -88,7 +89,7 @@ public sealed partial class Radio
         }
         speech.IsKnown = true;
         await CompleteAsync(speech);
-        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync("radio.unknown");
+        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync(question.Changed.Length > 0 ? "radio.copy" : "radio.unknown", question.Changed);
 
         void Tell(Checked sentence)
         {
@@ -96,10 +97,12 @@ public sealed partial class Radio
             question.IsAnswered = true;
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
-            Show(speech.Text, Engineer);
+            Show(speech.Text, Engineer, question.Changed);
             _talk = _talk with { Answer = _card.Text };
             Give(speech, sentence.Text);
         }
+
+        void Changes(string changed) => (question.IsChange, question.Changed) = (true, changed.Length == 0 ? question.Changed : question.Changed.Length == 0 ? changed : $"{question.Changed}. {changed}");
     }
 
     /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said.</summary>
@@ -140,6 +143,11 @@ public sealed partial class Radio
             return;
         }
         question.Speech?.End();
+        if (question.Changed.Length > 0)
+        {
+            await FixedAsync("radio.copy", question.Changed);
+            return;
+        }
         if (why is { Kind: AiErrorKind.Refused })
         {
             _story.TakeBack();

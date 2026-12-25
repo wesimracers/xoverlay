@@ -358,7 +358,7 @@ place-article = in on_the - at at | - the - - - | at at_the at at at
 place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = races | box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
+capital = races | box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | portuguese | spanish | brazilian | brazil | portugal | spain | safety | hypercar | prototype | drs
 after-name = is | has | was | pitted | boxed | stopped | gained | lost | did | leads | passed | came | went | will | just | looks | seems | needs | runs | drives | dropped | got
 common = traffic | everything | everyone | everybody | nobody | someone | weather | strategy | balance | grip | downforce | traction | setup | engine | brakes | brake | race | class | radio | plan | finish | start | session | pole | position | time | times
   | problem | question | answer | reason | nothing | anything | something | conditions | temperature | temperatures | consumption | level | number | numbers | data | game | call | window | understood | copy | sorry | careful | good | great | nice | keep
