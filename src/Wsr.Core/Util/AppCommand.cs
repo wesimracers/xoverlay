@@ -9,7 +9,7 @@ public enum CommandKind : byte
     // Overlays
     /// <summary>Shows or hides one for now, also when it is off in the settings. Never stored, forgotten when the session or the layout changes. Argument: overlay id.</summary>
     ToggleOverlay, ToggleAllOverlays,
-    /// <summary>Starts or ends moving the overlays on the screen. Argument: <see cref="AppCommand.PlacesOf"/>, or empty for those in use.</summary>
+    /// <summary>Starts or ends moving the overlays on the screen. Argument: name of the layout, <see cref="AppCommand.PlacesOf"/>, or empty for the one in use.</summary>
     EditLayout,
     /// <summary>Argument: name of the layout, "&lt;next&gt;", or empty for the automatic choice.</summary>
     SwitchLayout,
@@ -41,16 +41,11 @@ public enum CommandKind : byte
 /// <param name="Released">The button of a held command was let go.</param>
 public readonly record struct AppCommand(CommandKind Kind, string Argument = "", bool Released = false)
 {
-    /// <summary>A layout as it is in this game, whichever game runs. None = in the one that runs.</summary>
-    /// <param name="layout">Its name, empty = the normal one.</param>
-    public static string PlacesOf(Sim game, string layout = "") => $"<{game}>{layout}";
+    /// <summary>The normal layout as it is in this game, whichever game runs. None = in the one that runs.</summary>
+    public static string PlacesOf(Sim game) => $"<{game}>";
 
-    /// <summary>The way back.</summary>
-    public static (Sim Game, string Layout) PlacesIn(string argument)
-    {
-        var end = argument.IndexOf('>', StringComparison.Ordinal);
-        return end > 0 && Enum.TryParse<Sim>(argument[1..end], out var game) ? (game, argument[(end + 1)..]) : (Sim.None, argument);
-    }
+    /// <summary>The way back. None for everything else.</summary>
+    public static Sim GameIn(string layout) => layout is ['<', .. var name, '>'] && Enum.TryParse<Sim>(name, out var game) ? game : Sim.None;
 
     /// <summary>Lasts as long as the button is down: comes once when pressed and once more with <see cref="Released"/>. All others come once.</summary>
     public bool Holds => Kind is CommandKind.Talk or CommandKind.RecordReply;

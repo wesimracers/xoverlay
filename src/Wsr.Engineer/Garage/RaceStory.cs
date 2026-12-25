@@ -135,7 +135,7 @@ internal static class RaceStory
         var stops = all.List("pitVisits").Where(stop => !Is(stop, "driveThrough")).ToList();
         if (stops.Count == 0) return;
         sheet.Block("pit").Add("stops", stops.Count, FactKind.Count);
-        Mean("in_the_lane", "laneSeconds");
+        Mean("costs", "laneSeconds");
         Mean("way_to_the_box", "fromPitEntryToStandingSeconds");
         Mean("late_go", "standingAfterTheWorkSeconds");
 
