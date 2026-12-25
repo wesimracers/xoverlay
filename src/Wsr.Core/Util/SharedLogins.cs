@@ -92,12 +92,13 @@ public sealed class SharedLogins(ISecretStore own, string folder, IReadOnlyColle
         }
     }
 
-    /// <summary>The shared keys, read again when another user has changed them. Null when nothing is shared, the code does not fit or the others have let him go.</summary>
+    /// <summary>The shared keys, read again when another user has changed them. Null when nothing is shared or the code does not fit.</summary>
     private Dictionary<string, string>? Open()
     {
         lock (_gate)
         {
-            if (own.Read(CodeName) is not { } code || SafeFile.WrittenAt(_path) is not { } written) return null;
+            if (own.Read(CodeName) is not { } code) return null;
+            var written = File.GetLastWriteTimeUtc(_path);
             if (_open is { } open && open.Written == written && open.Code == code) return open.Keys;
             if (Unlock(code) is not { } keys) return null;
             _open = (written, code, keys);
