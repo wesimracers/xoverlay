@@ -68,6 +68,12 @@ public sealed record HotSpot(float Fraction, int Count, int Points, int Sessions
     public float Usual { get; init; } = float.NaN;
     /// <summary>Enough cases to call the condition a strong pattern. Otherwise it is a possible one, never a cause.</summary>
     public bool Strong { get; init; }
+    /// <summary>How many of them were real incidents of this session.</summary>
+    public int Today { get; init; }
     /// <summary>A hot spot. Anything less only "happened here before".</summary>
-    public bool Proven => ByChance < 0.05f && Count >= 3 && Sessions >= 2;
+    public bool Proven => ByChance < Luck && Count >= Enough && Sessions >= 2;
+    /// <summary>The same corner again and again in this session. For another evening that proves nothing, for the next laps it does.</summary>
+    public bool Again => ByChance < Luck && Today >= Enough;
+    private const float Luck = 0.05f;
+    private const int Enough = 3;
 }
