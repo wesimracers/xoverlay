@@ -123,9 +123,7 @@ public sealed class SettingsStore
         {
             try
             {
-                var settings = JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings);
-                settings?.TakeEarlierSizes();
-                return settings;
+                return JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings);
             }
             catch (JsonException fault) when (tries < 50 && JsonWithout.Value(file, fault.Path) is { } rest)
             {

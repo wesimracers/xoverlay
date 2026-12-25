@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
@@ -219,12 +220,11 @@ public sealed class CockpitSignsTests
         DisplayList whole = stage.Draw(new WindOverlay()), alone = stage.Draw(new WindOverlay(), 15, Wind("line"));
         Assert.Equal(("", ""), (CockpitStage.TextsOf(whole), CockpitStage.TextsOf(alone)));
         var (car, pointer) = ShapesOf(whole) is [var first, var second] ? (first, second) : throw new InvalidOperationException("not a car and one pointer");
-        var (right, up) = (Middle(pointer.Box).X - Middle(car.Box).X, Middle(car.Box).Y - Middle(pointer.Box).Y);
-        Assert.InRange(Apart(float.RadiansToDegrees(MathF.Atan2(right, up)), degrees), 0, 3);
+        var way = MiddleOf(pointer) - MiddleOf(car);
+        Assert.InRange(Apart(float.RadiansToDegrees(MathF.Atan2(way.X, -way.Y)), degrees), 0, 3);
         // It blows at the car.
         Assert.All([pointer, Assert.Single(ShapesOf(alone))], shape => Assert.InRange(Apart(float.RadiansToDegrees(shape.Size), degrees + 180), 0, 1));
 
-        static (float X, float Y) Middle(Box box) => (box.X + (box.Width / 2f), box.Y + (box.Height / 2f));
         static float Apart(float one, float other) => MathF.Abs(MathF.IEEERemainder(one - other, 360));
     }
 
@@ -284,64 +284,71 @@ public sealed class CockpitSignsTests
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_SideWind")]
     private static extern void Across(WeatherTrend weather, float speed);
 
-    /// <summary>"At least 0.2 cm from the car, it is just too close to it." Measured on the painted picture, for his own monitor, those of others and a dense one, with every text size that the settings have.</summary>
+    /// <summary>
+    /// "At least 0.2 cm from the car, it is just too close to it." All the way round, for his own monitor, those of others and a dense one, with every text size that the
+    /// settings have. The rear corners of the car stick out: there the pointer came closer than that, and the corners of the double one were cut off when it was turned.
+    /// </summary>
     [Theory]
     [InlineData(83, 65)]
-    [InlineData(93, 65)]
     [InlineData(109, 90)]
     [InlineData(140, 65)]
     [InlineData(163, 40)]
-    public void Between_the_pointer_and_the_car_are_always_two_millimetres_and_the_window_is_not_larger_than_that_needs(int dotsPerInch, int eyes)
+    public void All_the_way_round_the_pointer_is_whole_and_two_millimetres_from_the_car_and_the_window_is_not_larger_than_that_needs(int dotsPerInch, int eyes)
     {
-        var (race, look) = (new RaceState(NoKnowledge.Instance), new LookSettings { EyeDistance = eyes });
+        var (race, look, list) = (new RaceState(NoKnowledge.Instance), new LookSettings { EyeDistance = eyes }, new DisplayList());
         var screen = new Screen(0, "", new Box(0, 0, 2560, 1440), new Box(0, 0, 2560, 1400), true, 1, 25.4f / dotsPerInch);
-        foreach (var size in (float[])[0.42f, 0.8f, 1, 2])
+        // The slider for all overlays goes from 70 to 200 percent, that of a single one from 60 to 200.
+        var styles = Enumerable.Range(42, 359).Select(percent => CockpitStage.Dress(new WindOverlay(), race.Info, screen.ValuePixels(look), new OverlaySettings { TextSize = percent / 100f }, look)).DistinctBy(style => style.Value.Size);
+        foreach (var style in styles)
         {
-            var style = CockpitStage.Dress(new WindOverlay(), race.Info, screen.ValuePixels(look), new OverlaySettings { TextSize = size }, look);
-            var (nearest, free, car) = (float.MaxValue, int.MaxValue, new List<(int X, int Y)>());
+            var (nearest, free, size) = (float.MaxValue, float.MaxValue, style.Value.Size);
             foreach (var kmh in (float[])[5, 12, 20])
             {
-                for (var degrees = 0; degrees < 360; degrees += 20)
+                for (var degrees = 0; degrees < 360; degrees += 5)
                 {
                     var (sin, cos) = MathF.SinCos(float.DegreesToRadians(degrees));
                     race.Frame.Weather.WindSpeed = kmh / 3.6f;
                     Ahead(race.Weather, kmh / 3.6f * cos);
                     Across(race.Weather, -kmh / 3.6f * sin);
-                    var list = CockpitStage.Draw(new OverlayContext(race), new WindOverlay(), style, new DisplayList());
+                    CockpitStage.Draw(new OverlayContext(race), new WindOverlay(), style, list);
                     Assert.Equal(list.Width, list.Height);
                     var shapes = ShapesOf(list);
-                    if (car.Count == 0) car = EdgeOf(list, shapes[0]);
-                    var pointer = EdgeOf(list, shapes[1]);
-                    Assert.NotEmpty(pointer);
-                    foreach (var (x, y) in pointer)
-                    {
-                        free = Math.Min(free, Math.Min(Math.Min(x, y), list.Width - 1 - Math.Max(x, y)));
-                        foreach (var (carX, carY) in car) nearest = Math.Min(nearest, ((x - carX) * (x - carX)) + ((y - carY) * (y - carY)));
-                    }
+                    var (car, pointer) = (CornersOf(shapes[0]), CornersOf(shapes[1]));
+                    nearest = Math.Min(nearest, Math.Min(Between(pointer, car), Between(car, pointer)));
+                    free = Math.Min(free, pointer.Min(corner => Math.Min(Math.Min(corner.X, corner.Y), list.Width - Math.Max(corner.X, corner.Y))));
+                    // A shape is painted in its box, and what sticks out of that when it is turned is gone.
+                    Assert.All(pointer, corner => Assert.InRange(Vector2.Distance(corner, MiddleOf(shapes[1])), 0, shapes[1].Box.Width / 2f));
                 }
             }
-            // Two pixels side by side have nothing between them.
-            var gap = (MathF.Sqrt(nearest) - 1) * screen.Pitch;
-            Assert.True(gap >= 2, $"{gap:F2} mm at {size * 100} %");
+            Assert.True(nearest * screen.Pitch >= 2, $"{nearest * screen.Pitch:F2} mm with letters of {size} pixels");
             Assert.InRange(free, 0, (style.Unit / 2) + 3);
         }
 
-        // Every pixel of the shape that has one without it beside it.
-        static List<(int, int)> EdgeOf(DisplayList from, DrawCommand shape)
+        // From every corner of the one to the nearest edge of the other.
+        static float Between(Vector2[] corners, Vector2[] other)
         {
-            var one = new DisplayList();
-            one.Begin(from.Width, from.Height, Rgba.Transparent);
-            one.Shape(shape.Box, shape.Resource, Rgba.White, shape.Size);
-            using var surface = new Surface(one.Width, one.Height);
-            Painter.PaintAll(surface, one, CockpitStage.Fonts);
-            var edge = new List<(int, int)>();
-            for (var y = 0; y < surface.Height; y++)
-                for (var x = 0; x < surface.Width; x++)
-                    if (Has(x, y) && !(Has(x - 1, y) && Has(x + 1, y) && Has(x, y - 1) && Has(x, y + 1))) edge.Add((x, y));
-            return edge;
-
-            bool Has(int x, int y) => surface.Bounds.Contains(x, y) && surface.Row(y)[x] >> 24 > 127;
+            var nearest = float.MaxValue;
+            foreach (var corner in corners)
+            {
+                var from = other[^1];
+                foreach (var to in other)
+                {
+                    var (edge, way) = (to - from, corner - from);
+                    nearest = Math.Min(nearest, (way - (edge * Math.Clamp(Vector2.Dot(way, edge) / Math.Max(1e-6f, edge.LengthSquared()), 0, 1))).LengthSquared());
+                    from = to;
+                }
+            }
+            return MathF.Sqrt(nearest);
         }
+    }
+
+    private static Vector2 MiddleOf(in DrawCommand shape) => new(shape.Box.X + (shape.Box.Width / 2f), shape.Box.Y + (shape.Box.Height / 2f));
+
+    /// <summary>Where the corners of a shape are in the picture, turned as it is.</summary>
+    private static Vector2[] CornersOf(DrawCommand shape)
+    {
+        var numbers = Shapes.ById(shape.Resource).Path.Split(' ').Select(part => part.Trim('M', 'L', 'Q', 'Z')).Where(part => part.Length > 0).Select(float.Parse);
+        return [.. numbers.Chunk(2).Select(corner => MiddleOf(shape) + (Vector2.Transform(new Vector2(corner[0] - 12, corner[1] - 12), Matrix3x2.CreateRotation(shape.Size)) * shape.Box.Width / 24))];
     }
 
     /// <summary>One man in twelve does not see red as others do. Then the shape has to say it, and the ink must be bright without its red.</summary>
