@@ -56,7 +56,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private Clips _clips;
     private Thinker _thinker;
     private Story _story = new();
-    private bool _shortening, _hasChangedOver;
+    private bool _hasChangedOver;
     /// <summary>What he is after this answer: the driver has asked for the change himself, and waits for the word that it is done.</summary>
     private RadioSetup? _next;
     private double _quietSince, _droveAt = double.NegativeInfinity, _lineLostAt = double.NegativeInfinity;
@@ -166,7 +166,6 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
             var names = await _race.AskAsync(Names, _gone.Token);
             if (_link is null && _setup.Line == voice) OpenLine(voice, names);
         });
-        if (_story.IsLong && !_shortening) Go(ShortenAsync);
     });
 
     /// <summary>Silent at once, nothing left open. What a service still has to be told is told in the background.</summary>
@@ -251,21 +250,5 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (card == _card) return;
         _card = card;
         Changed?.Invoke();
-    }
-
-    private async Task ShortenAsync()
-    {
-        _shortening = true;
-        try
-        {
-            var story = _story;
-            var summary = await _thinker.SummariseAsync(story, _gone.Token);
-            // Not in the middle of an answer: it would go into the old one.
-            if (_story == story && _question is null) _story = story.Shortened(summary);
-        }
-        finally
-        {
-            _shortening = false;
-        }
     }
 }

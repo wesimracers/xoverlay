@@ -41,7 +41,7 @@ internal static partial class TargetReview
         }
         if (lately.Count == 0) return new TargetLosses(newest.Record.Number, []);
         var now = Judged(alone, out _);
-        return new TargetLosses(newest.Record.Number, [.. Judged(lately, out _).Select((usual, i) => new TargetLoss(AsOne(usual, now[i]), now[i].Lost, about[i].Against, newest.Lap, about[i].Spoiled))]);
+        return new TargetLosses(newest.Record.Number, [.. Judged(lately, out _).Select((usual, i) => new TargetLoss(AsOne(usual, now[i]), now[i].Worth, about[i].Against, newest.Lap, about[i].Spoiled))]);
     }
 
     /// <summary>A reason is one when he does it lately and on this lap too, and nobody is asked for more than what this lap still needs: he may have found half of it already.</summary>

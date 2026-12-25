@@ -13,6 +13,8 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     private const float LikelyPenalty = 0.6f, NoLongerLikely = 0.5f;
     /// <summary>Share of the limit from which on the number stands out.</summary>
     private const float Close = 0.7f;
+    /// <summary>Seconds. What lasts for days has no end.</summary>
+    private const double Endless = 200_000;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private bool _likely;
 
@@ -21,14 +23,18 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         Id = "info", Title = "Info", Purpose = "How long is it still, and how close is a penalty?", Rate = 2, OnByDefault = true,
         Columns =
         [
-            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 10.8f, Align: TextAlign.Left),
-            new("time", "TIME", "Time left (gone: in practice and in races over laps)", 7.2f, Align: TextAlign.Left),
-            new("game-clock", "SIM", "Time of day in the game", 4.8f, Align: TextAlign.Left),
-            new("clock", "PC", "Time of day here", 4.8f, Align: TextAlign.Left),
-            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 10, Align: TextAlign.Left, Not: Sim.RFactor2),
+            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 7.7f, Align: TextAlign.Left) { Before = 10.8f, More = static info => HasThreeDigits(info) ? 3 : 0 },
+            new("time", "TIME", "Time left (gone: in practice and in races over laps)", 6, Align: TextAlign.Left) { Before = 7.2f, More = static info => TableParts.IsLong(info) ? 1.1f : 0 },
+            new("game-clock", "SIM", "Time of day in the game", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
+            new("clock", "PC", "Time of day here", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 6, Not: Sim.RFactor2) { Before = 10, More = static info => HasThreeDigits(info) ? 1 : 0 },
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };
+
+    /// <summary>Anybody can reach lap 100 in one of the sessions. By the clock the quickest cars do about 65 metres per second, all round Le Mans and Monza.</summary>
+    private static bool HasThreeDigits(RaceInfo info) =>
+        info.Sessions.Any(session => session.LapLimit > 0 ? session.LapLimit > 98 : session.TimeLimit * 65 > 98 * info.Track.LengthMetres && session.TimeLimit < Endless);
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0));
 
@@ -36,10 +42,12 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
     {
         var race = context.Race;
         var y = style.Switch("headers") ? style.HeaderHeight : 0;
+        Span<char> buffer = stackalloc char[16];
         foreach (var column in style.Columns)
         {
             var cell = new Box(column.X, y, column.Width, style.RowHeight);
-            var heading = column.Header;
+            scoped ReadOnlySpan<char> heading = column.Header;
+            var color = style.Theme.Label;
             switch (column.Spec.Id)
             {
                 case "laps": Laps(list, style, cell, race); break;
@@ -53,11 +61,14 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
                 case "game-clock": TimeOfDay(list, style, cell, race.Frame.TimeOfDay); break;
                 case "clock": TimeOfDay(list, style, cell, (float)_time.GetLocalNow().TimeOfDay.TotalSeconds); break;
                 case "incidents":
-                    if (race.Info.Sim == Sim.LeMansUltimate) heading = "LIMITS";
                     Points(list, style, cell, race);
+                    if (race.Info.Sim == Sim.LeMansUltimate) heading = "LIMITS";
+                    if (LapWithoutPoints(race.Incidents) is not (> 0 and var full)) break;
+                    heading = Format.Line(buffer, $"FULL ~L{full}");
+                    color = style.Theme.Text;
                     break;
             }
-            if (y > 0) TableParts.Header(list, style, column, 0, heading);
+            if (y > 0) TableParts.Header(list, style, column, 0, heading, color);
         }
     }
 
@@ -102,11 +113,15 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         list.Text(cell, buffer[..5], style.Value, style.Theme.Text);
     }
 
-    /// <summary>
-    /// "14/25" with a bar that shows the way to the limit without reading, or filled when a single contact is a penalty. And "~L80"
-    /// as soon as the points will probably not last.
-    /// </summary>
-    private void Points(DisplayList list, OverlayStyle style, Box cell, RaceState race)
+    /// <summary>The lap on which his points will be full, for the heading above them. 0 as long as they will probably last.</summary>
+    private int LapWithoutPoints(IncidentBook book)
+    {
+        _likely = book.PenaltyChance >= (_likely ? NoLongerLikely : LikelyPenalty);
+        return _likely && book.GoneAtLap.IsKnown ? (int)book.GoneAtLap.Value : 0;
+    }
+
+    /// <summary>"14/25" with a bar that shows the way to the limit without reading, or filled when a single contact is a penalty.</summary>
+    private static void Points(DisplayList list, OverlayStyle style, Box cell, RaceState race)
     {
         Span<char> first = stackalloc char[12], number = stackalloc char[12], rest = stackalloc char[12];
         var (theme, book) = (style.Theme, race.Incidents);
@@ -114,7 +129,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         var (points, limit) = isLimits ? (book.TrackLimitPoints, book.TrackLimitAt) : (book.Points < 0 ? float.NaN : book.Points, book.NextPenaltyAt < 0 ? float.NaN : book.NextPenaltyAt);
         if (float.IsNaN(points))
         {
-            list.Text(cell, Format.Missing, style.Value, theme.Off);
+            list.Text(cell, Format.Missing, style.Value, theme.Off, TextAlign.Right);
             return;
         }
         // LMU counts in quarters.
@@ -122,30 +137,22 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         var text = Write(first, points);
         if (float.IsNaN(limit))
         {
-            list.Text(cell, text, style.ValueBold, theme.Key);
+            list.Text(cell, text, style.ValueBold, theme.Key, TextAlign.Right);
             return;
         }
         var end = Format.Line(rest, $"/{Write(number, limit)}");
-        int right;
         if (limit - points <= (isLimits ? IncidentBook.OneCut : IncidentBook.OneContact))
         {
-            var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
-            TableParts.Plate(list, style, plate, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);
-            right = plate.Right;
+            var width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit));
+            TableParts.Plate(list, style, cell with { X = cell.Right - width, Width = width }, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);
+            return;
         }
-        else
-        {
-            var isClose = points >= limit * Close;
-            right = TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key);
-            var height = Math.Max(2, style.Unit / 2);
-            var track = new Box(cell.X, cell.Bottom - (2 * height), cell.Width, height);
-            list.Fill(track, theme.Line);
-            list.Fill(track with { Width = (int)(track.Width * Math.Clamp(points / limit, 0, 1)) }, isClose ? theme.Caution : theme.Label);
-        }
-        _likely = book.PenaltyChance >= (_likely ? NoLongerLikely : LikelyPenalty);
-        if (!_likely || !book.GoneAtLap.IsKnown) return;
-        var gone = Format.Line(rest, $"~L{(int)book.GoneAtLap.Value}");
-        // What he has got is certain, the lap is a guess: when there is no room for both the guess stays away.
-        if (style.Label.Measure(gone) <= cell.Right - right - style.Unit) list.Text(cell, gone, style.Label, theme.Text, TextAlign.Right);
+        var isClose = points >= limit * Close;
+        TableParts.Pair(list, style, cell, text, end, isClose ? theme.Caution : theme.Key, TextAlign.Right);
+        var (height, line) = (Math.Max(2, style.Unit / 2), OverlayStyle.Middle(cell, style.ValueHeight));
+        // In the smallest letters it would touch them.
+        var track = new Box(cell.X, Math.Max(line.Bottom - (2 * height), line.Bottom - ((line.Height - style.Value.CapHeight) / 2) + 1), cell.Width, height);
+        list.Fill(track, theme.Line);
+        list.Fill(track with { Width = (int)(track.Width * Math.Clamp(points / limit, 0, 1)) }, isClose ? theme.Caution : theme.Label);
     }
 }

@@ -50,10 +50,25 @@ public sealed class TablesWeatherTests
         Assert.Contains("WETTER", picture.Lines[0], StringComparison.Ordinal);
     }
 
+    /// <summary>Small letters do not shrink as much as their columns.</summary>
+    [Fact]
+    public void Every_word_of_the_heading_can_be_read_in_every_size()
+    {
+        var context = Under(Sky(3) with { DeclaredWet = true });
+        TablesStage.Put(context.Race.Weather, nameof(WeatherTrend.Track), TrackTrend.Steady);
+        context.Race.Weather.Take([new RainPoint(context.Race.Frame.SessionTime + 10, context.Race.Frame.SessionTime + 2000, 0.8f, 0.3f, FromDriver: true)]);
+        for (var pixels = 11; pixels < 60; pixels++)
+        {
+            var picture = TablesStage.Draw(new WeatherOverlay(), context, pixels: pixels);
+            Assert.Equal("AIR TRACK WETS OK RAIN DUE RUBBER", picture.Lines[0]);
+            Assert.All(picture.Texts, text => Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 0.01f && !picture.Texts.Exists(other => other.Covers(text)), $"{text.Text} at {pixels}"));
+        }
+    }
+
     [Theory]
-    [InlineData(1.2f, 5, Trust.Measured, "5 CARS", "DRY \u22121.2 s")]
-    [InlineData(1.2f, 1, Trust.Estimated, "1 CAR", "DRY  ~ \u22121.2 s")]
-    [InlineData(-3.4f, 0, Trust.Estimated, "NOBODY YET", "DRY  ~ +3.4 s")]
+    [InlineData(1.2f, 5, Trust.Measured, "5 CARS", "DRY \u22121.2")]
+    [InlineData(1.2f, 1, Trust.Estimated, "1 CAR", "DRY ~ \u22121.2")]
+    [InlineData(-3.4f, 0, Trust.Estimated, "0 CARS", "DRY ~ +3.4")]
     public void The_other_tyres_take_the_place_of_the_rubber_while_the_question_is_open(float gain, int cars, Trust trust, string heading, string text)
     {
         var context = Under(Sky(3));
@@ -61,9 +76,9 @@ public sealed class TablesWeatherTests
         TablesStage.Put(context.Race.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Gain = gain, Cars = cars, Trust = trust });
         var picture = Draw(context);
         Assert.EndsWith(heading, picture.Lines[0], StringComparison.Ordinal);
-        Assert.EndsWith(text.Replace("DRY ", "DRY  ", StringComparison.Ordinal).Replace("   ", "  ", StringComparison.Ordinal), picture.Lines[1], StringComparison.Ordinal);
+        Assert.EndsWith(text, picture.Lines[1], StringComparison.Ordinal);
         Assert.DoesNotContain("HIGH", picture.Lines[1], StringComparison.Ordinal);
-        Assert.Equal(gain > 0 ? picture.Style.Theme.Gain : picture.Style.Theme.Loss, picture.Texts.Single(known => known.Text.EndsWith(" s", StringComparison.Ordinal)).Color);
+        Assert.Equal(gain > 0 ? picture.Style.Theme.Gain : picture.Style.Theme.Loss, picture.Texts.Single(known => known.Text[0] is '+' or '\u2212').Color);
         // A rival who watches the stream has to find it out himself.
         context.HidesPlans = true;
         picture.Again();
@@ -71,7 +86,7 @@ public sealed class TablesWeatherTests
         // On slicks the question is the other one.
         var onSlicks = Under(Sky(3), tyre: 'D');
         TablesStage.Put(onSlicks.Race.Weather, nameof(WeatherTrend.Crossover), new Crossover { Active = true, Gain = gain, Cars = cars, Trust = trust });
-        Assert.Contains(" WET  ", Draw(onSlicks).Lines[1], StringComparison.Ordinal);
+        Assert.Contains(" WET ", Draw(onSlicks).Lines[1], StringComparison.Ordinal);
     }
 
     [Theory]
