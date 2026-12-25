@@ -251,7 +251,7 @@ public sealed class FirstRunPage : Page
 
     private void DrawTelemetry(Ui ui, (int Files, string Games) old)
     {
-        ui.PageTitle("Read your old telemetry?", $"{Format.Count(old.Files, "file")} of {old.Games}. Everything stays on this PC.");
+        ui.PageTitle("Read your old telemetry?", $"{old.Files} {(old.Files == 1 ? "file" : "files")} of {old.Games}. Everything stays on this PC.");
         _reads = TakesFirst(ui, _reads, ("Yes, read it", "Then the app knows your fuel use, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check), ("No", "The app begins with nothing and learns while you drive.", Shapes.Flag));
     }
 
@@ -306,7 +306,7 @@ public sealed class FirstRunPage : Page
             else
             {
                 app.Settings.Buttons = buttons;
-                taken.Add($"{Format.Count(buttons.Profiles.Sum(profile => profile.Mappings.Count), "button")} in {Format.Count(buttons.Profiles.Count, "profile")}");
+                taken.Add($"{buttons.Profiles.Sum(profile => profile.Mappings.Count)} buttons in {buttons.Profiles.Count} {(buttons.Profiles.Count == 1 ? "profile" : "profiles")}");
             }
             left.AddRange(notes);
         }

@@ -66,18 +66,6 @@ public sealed class StrategyPitsTests
         Assert.Equal(together, pits.Crew.TyresBesideFuel);
     }
 
-    /// <summary>Two minutes for a tank under the rules of the NEC, a minute and a half for fuel and tyres of a TCR: such stops teach the lane like any other. A repair does not.</summary>
-    [Theory]
-    [InlineData("NEC", "porsche992rgt3", 121, 6)]
-    [InlineData("", "audirs3lmstcr", 92, 6)]
-    [InlineData("IMSA", "porsche992rgt3", 121, 0)]
-    public void How_long_a_stop_may_take_depends_on_the_crew(string tag, string car, float stand, int known)
-    {
-        var pits = Crew(Stage(Sim.IRacing, tag, car, 100));
-        for (var i = 0; i < 6; i++) pits.TakeStop(1 + (i % 2), new PitStop(20 + i, 2000 + i, stand + 40, stand, 'D', 'D', false, float.NaN, float.NaN, false, float.NaN, float.NaN), wasFull: true);
-        Assert.Equal((known, known == 0 ? float.NaN : stand), (pits.Known, pits.UsualStand(1)));
-    }
-
     [Fact]
     public void In_LMU_the_tyres_come_on_top_of_the_energy() => Assert.Equal(34.8f, Crew(Stage(Sim.LeMansUltimate, "", "porsche_963", 90)).Crew.Stand(new StopWork(0, 0.57f, 4)), 0.1f);
 

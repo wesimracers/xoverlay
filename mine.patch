@@ -1,0 +1,361 @@
+diff --git a/src/Wsr.App/Host/RaceLoop.cs b/src/Wsr.App/Host/RaceLoop.cs
+index 07c4786d..f36d4d27 100644
+--- a/src/Wsr.App/Host/RaceLoop.cs
++++ b/src/Wsr.App/Host/RaceLoop.cs
+@@ -47,7 +47,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+     private Action<RaceState, Frame, RaceInfo>? _first;
+     private IGameReader? _reader, _silent;
+     private volatile bool _stop, _isWatched = true;
+-    private bool _hurries;
++    private bool _hurries, _isPunctual;
+     private volatile Action<RaceState>? _follower;
+     private volatile LoopStatus _status = LoopStatus.Idle;
+     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
+@@ -59,6 +59,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+     private long _framesSeen;
+     /// <summary>Milliseconds.</summary>
+     private double _worstStep;
++    /// <summary>How often .NET had cleaned up, and how many bytes had been used, when that was last different.</summary>
++    private (int CleanUps, long Used) _before;
+ 
+     /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
+     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
+@@ -141,10 +143,23 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+     /// <summary>What was recorded before a restart is being played into the race state, as fast as it goes. Any thread.</summary>
+     public bool CatchesUp => _comeback is { IsFeeding: true };
+ 
++    /// <summary>
++    /// Whoever has slept for a game without a signal gets his turn last: beside one that takes every core up to sixty milliseconds late, and the rev
++    /// lights with him. So the short steps go first. What takes seconds, like catching up, has no hurry beside a game.
++    /// </summary>
++    private void TakeTurn()
++    {
++        var isPunctual = !CatchesUp && _replay is not { HasWork: true };
++        if (isPunctual != _isPunctual) Thread.CurrentThread.Priority = (_isPunctual = isPunctual) ? ThreadPriority.AboveNormal : ThreadPriority.Normal;
++    }
++
+     private void Run()
+     {
++        // A signal of the game would lift it still higher than the clock does.
++        Kernel32.SetThreadPriorityBoost(Kernel32.GetCurrentThread(), never: 1);
+         while (!_stop)
+         {
++            TakeTurn();
+             Wait();
+             var (began, started) = (Stopwatch.GetTimestamp(), Clock);
+             Try("messages", _pumpStep);
+@@ -157,7 +172,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+             else if (_replay is not null) Try("replay", _replayStep);
+             Try("overlays", _overlayStep);
+             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+-            if (started >= _nextStatus) Publish(started);
++            if (started < _nextStatus) continue;
++            Publish(started);
++            CleanUpInTime();
+         }
+         Try("keeping what was learned", () =>
+         {
+@@ -278,6 +295,18 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
+         _worstStep = 0;
+     }
+ 
++    /// <summary>
++    /// While .NET cleans up, everything of ours stands still. By itself it does that in the middle of any work, and after four megabytes it takes up to five
++    /// milliseconds. Here, after a step and four times as often, it takes half a millisecond, and nobody waits.
++    /// </summary>
++    private void CleanUpInTime()
++    {
++        const long enough = 1 << 20;
++        var (cleanUps, used) = (GC.CollectionCount(0), GC.GetTotalAllocatedBytes());
++        if (cleanUps != _before.CleanUps) _before = (cleanUps, used);
++        else if (used - _before.Used > enough) GC.Collect(0, GCCollectionMode.Forced, blocking: true);
++    }
++
+     /// <summary>One broken part must never take the others down.</summary>
+     private static void Try(string what, Action action)
+     {
+diff --git a/src/Wsr.App/Host/SlowWorker.cs b/src/Wsr.App/Host/SlowWorker.cs
+index 2187ae86..87dcec98 100644
+--- a/src/Wsr.App/Host/SlowWorker.cs
++++ b/src/Wsr.App/Host/SlowWorker.cs
+@@ -5,8 +5,8 @@ using Wsr.Core.Util;
+ namespace Wsr.App.Host;
+ 
+ /// <summary>
+-/// A thread for hours of reading that nobody waits for: it gets disk, memory and processor only when nobody else wants them.
+-/// It exists only while there is something to do.
++/// A thread for hours of reading that nobody waits for: it gets disk and memory only when nobody else wants them. The processor too would mean
++/// what stands above <see cref="Worker"/>. It exists only while there is something to do.
+ /// </summary>
+ internal sealed class SlowWorker : IWorker, IDisposable
+ {
+@@ -32,8 +32,9 @@ internal sealed class SlowWorker : IWorker, IDisposable
+ 
+     private void Work()
+     {
+-        const int backgroundBegins = 0x10000;
++        const int backgroundBegins = 0x10000, ordinary = 0;
+         Kernel32.SetThreadPriority(Kernel32.GetCurrentThread(), backgroundBegins);
++        Kernel32.SetThreadPriority(Kernel32.GetCurrentThread(), ordinary);
+         while (true)
+         {
+             while (_jobs.TryDequeue(out var job))
+diff --git a/src/Wsr.App/Host/Worker.cs b/src/Wsr.App/Host/Worker.cs
+index 74835c1d..87ad1240 100644
+--- a/src/Wsr.App/Host/Worker.cs
++++ b/src/Wsr.App/Host/Worker.cs
+@@ -6,8 +6,10 @@ using Wsr.Core.Util;
+ namespace Wsr.App.Host;
+ 
+ /// <summary>
+-/// The background thread. Windows runs it only when nobody else needs the processor, on the slow, economical cores where
+-/// there are some. Handing it a job takes no lock: the race thread would wait for a thread that Windows lets starve.
++/// The background thread, on the slow, economical cores where there are some. Its priority is an ordinary one: while .NET cleans up memory
++/// everything of ours stands still, also the thread that Windows asks about every key, and with a low priority the one who cleans up gets no turn
++/// beside a game that takes every core. Then all of them stood still for up to four seconds. But it takes a core only when one is free, never away
++/// from the game.
+ /// </summary>
+ internal sealed unsafe class Worker : IWorker, IDisposable
+ {
+@@ -23,9 +25,7 @@ internal sealed unsafe class Worker : IWorker, IDisposable
+     public Worker()
+     {
+         _thread = new Thread(Work) { Name = "worker", IsBackground = true };
+-        // Only now the lowest priority: starting waits for the first step of the new thread, and on a busy PC that would come seconds later.
+         _thread.Start();
+-        Hurry(false);
+     }
+ 
+     /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
+@@ -45,14 +45,11 @@ internal sealed unsafe class Worker : IWorker, IDisposable
+         _wake.Set();
+     }
+ 
+-    public void Hurry(bool on)
+-    {
+-        _hurries = on;
+-        _thread.Priority = on ? ThreadPriority.Normal : ThreadPriority.Lowest;
+-    }
++    public void Hurry(bool on) => _hurries = on;
+ 
+     private void Work()
+     {
++        Kernel32.SetThreadPriorityBoost(Kernel32.GetCurrentThread(), never: 1);
+         var saves = false;
+         do
+         {
+diff --git a/src/Wsr.App/Input/Controller.cs b/src/Wsr.App/Input/Controller.cs
+index 992c3ede..280a212f 100644
+--- a/src/Wsr.App/Input/Controller.cs
++++ b/src/Wsr.App/Input/Controller.cs
+@@ -11,8 +11,11 @@ namespace Wsr.App.Input;
+ /// </summary>
+ internal sealed unsafe class Controller : IDisposable
+ {
+-    /// <summary>A wheel sends up to a thousand reports a second. When they come faster than this, they are collected for a moment instead of waking us for each.</summary>
+-    private const double BusySeconds = 0.005, RestSeconds = 0.004;
++    /// <summary>
++    /// A wheel sends up to a thousand reports a second. When they come faster than this, they are collected for a moment instead of waking us for each.
++    /// Whoever has had the least of a rest is read along when another one wakes us: so wheel, pedals and box wake us together.
++    /// </summary>
++    private const double BusySeconds = 0.005, RestSeconds = 0.004, LeastRest = 0.002;
+     /// <summary>Within this time after the start a controller has told its state, if it does that at all.</summary>
+     private const double FirstReportSeconds = 0.6;
+     private const int ReportsPerRead = 64;
+@@ -163,7 +166,7 @@ internal sealed unsafe class Controller : IDisposable
+     public bool Read(double now, Action<Controller, int, InputChange> changed)
+     {
+         const int stillWaiting = 0x103;
+-        if (now < RestsUntil) return true;
++        if (now < RestsUntil - RestSeconds + LeastRest) return true;
+         for (var reads = 0; reads < MostReads; reads++)
+         {
+             if (!_reading && !Ask()) return false;
+@@ -176,6 +179,8 @@ internal sealed unsafe class Controller : IDisposable
+             if (now - _lastData < BusySeconds) RestsUntil = now + RestSeconds;
+             if (now - _openedAt > FirstReportSeconds) Attempt = 0;
+             _lastData = now;
++            // Windows keeps what comes while it rests, and gives it out in one piece.
++            if (RestsUntil > now && bytes < _reportBytes * ReportsPerRead) return true;
+         }
+         return true;
+     }
+diff --git a/src/Wsr.App/Native/Win32.cs b/src/Wsr.App/Native/Win32.cs
+index 90fbbaca..d7cd69d3 100644
+--- a/src/Wsr.App/Native/Win32.cs
++++ b/src/Wsr.App/Native/Win32.cs
+@@ -293,6 +293,10 @@ internal static partial class Kernel32
+     [LibraryImport("kernel32")]
+     public static partial int SetThreadPriority(nint thread, int priority);
+ 
++    /// <summary>Windows lifts a thread a little for the moment when it wakes. Not any more after this, with <paramref name="never"/> = 1.</summary>
++    [LibraryImport("kernel32")]
++    public static partial int SetThreadPriorityBoost(nint thread, int never);
++
+     [LibraryImport("kernel32")]
+     public static unsafe partial int SetThreadInformation(nint thread, int kind, void* information, uint size);
+ 
+diff --git a/src/Wsr.App/Windows/MainWindow.cs b/src/Wsr.App/Windows/MainWindow.cs
+index 035e8be5..3cb2cc8c 100644
+--- a/src/Wsr.App/Windows/MainWindow.cs
++++ b/src/Wsr.App/Windows/MainWindow.cs
+@@ -31,6 +31,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
+     /// <summary>The offer to take a pasted key out of the clipboard, as long as it is on the screen.</summary>
+     private (string Text, uint Copied)? _offer;
+     private bool _tracking, _drawing, _hiddenFromRecordings;
++    /// <summary>A move of the mouse that the page has not heard of yet, and when it has heard of one last.</summary>
++    private UiEvent _move;
++    private double _moved;
+     private string _said = "";
+ 
+     private MainWindow(Shell shell, IAppModel app)
+@@ -130,6 +133,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
+     {
+         if (_picture is null || _drawing) return;
+         _drawing = true;
++        if (happened.Kind != UiEventKind.None) _move = default;
+         var clicked = happened.Kind == UiEventKind.Down;
+         try
+         {
+@@ -290,9 +294,14 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
+                 return 0;
+             case User32.WM_MOUSEMOVE:
+                 const uint leftButton = 1;
+-                if ((w & leftButton) == 0) _ui.LetGo();
++                const double soon = 0.01;
++                var holds = (w & leftButton) != 0;
++                if (!holds) _ui.LetGo();
+                 TrackLeaving();
+-                Draw(new UiEvent(UiEventKind.Move, x, y));
++                _move = new UiEvent(UiEventKind.Move, x, y);
++                // A quick mouse moves up to eight thousand times a second. Only what it holds has to follow every time.
++                if (holds || Clock - _moved > soon) FollowMouse();
++                else User32.SetTimer(Handle, WakeTimer, (uint)(soon * 1000), 0);
+                 return 0;
+             case User32.WM_MOUSELEAVE:
+                 _tracking = false;
+@@ -336,7 +345,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
+                 Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
+                 return 0;
+             case User32.WM_TIMER:
+-                Draw(default);
++                FollowMouse();
+                 return 0;
+             case User32.WM_GETOBJECT when ScreenReader.IsQuestion(l):
+                 if (_ui.Nodes is null)
+@@ -367,6 +376,13 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
+         return null;
+     }
+ 
++    /// <summary>Draws again, and if the mouse has moved, the page hears where it is.</summary>
++    private void FollowMouse()
++    {
++        _moved = Clock;
++        Draw(_move);
++    }
++
+     private void TrackLeaving()
+     {
+         if (_tracking) return;
+diff --git a/src/Wsr.Core/Buttons/ControllerReports.cs b/src/Wsr.Core/Buttons/ControllerReports.cs
+index 0ae5f6ce..20b59ac9 100644
+--- a/src/Wsr.Core/Buttons/ControllerReports.cs
++++ b/src/Wsr.Core/Buttons/ControllerReports.cs
+@@ -32,6 +32,8 @@ public sealed class ControllerReports
+     private sealed class Layout(int bytes)
+     {
+         public readonly byte[] Mask = new byte[bytes], Last = new byte[bytes];
++        /// <summary>The bytes that hold buttons, up to but without <see cref="To"/>.</summary>
++        public int From = bytes, To;
+         public readonly short[] Buttons = new short[bytes * 8];
+         public readonly List<Hat> Hats = [];
+         public bool Seen;
+@@ -45,6 +47,7 @@ public sealed class ControllerReports
+         if (number is < 1 or > InputId.MostButtons) return;
+         var layout = _layouts[report] ??= new Layout(reportBytes);
+         layout.Mask[bit / 8] |= (byte)(1 << (bit % 8));
++        (layout.From, layout.To) = (Math.Min(layout.From, bit / 8), Math.Max(layout.To, (bit / 8) + 1));
+         layout.Buttons[bit] = (short)number;
+         Count++;
+     }
+@@ -75,7 +78,7 @@ public sealed class ControllerReports
+     {
+         if (report.IsEmpty || _layouts[report[0]] is not { } layout || report.Length < layout.Mask.Length) return;
+         var before = changes.Count;
+-        for (var i = 0; i < layout.Mask.Length; i++)
++        for (var i = layout.From; i < layout.To; i++)
+         {
+             var now = (byte)(report[i] & layout.Mask[i]);
+             var different = (uint)(now ^ layout.Last[i]);
+diff --git a/src/Wsr.Core/Ui/Preview.cs b/src/Wsr.Core/Ui/Preview.cs
+index dc68bcd3..3181df3c 100644
+--- a/src/Wsr.Core/Ui/Preview.cs
++++ b/src/Wsr.Core/Ui/Preview.cs
+@@ -33,7 +33,6 @@ public sealed class Preview
+     private static Task<OverlayContext> Drive(Sim game)
+     {
+         var made = new TaskCompletionSource<OverlayContext>();
+-        // Somebody may be racing while he changes a setting: this must not take time from the game.
+         new Thread(() =>
+         {
+             try
+@@ -45,7 +44,7 @@ public sealed class Preview
+                 Log.Error("race for the preview", error);
+                 made.SetException(error);
+             }
+-        }) { IsBackground = true, Name = "preview", Priority = ThreadPriority.Lowest }.Start();
++        }) { IsBackground = true, Name = "preview" }.Start();
+         return made.Task;
+     }
+ 
+diff --git a/src/Wsr.Core/Util/IWorker.cs b/src/Wsr.Core/Util/IWorker.cs
+index 5b2625c6..653e8b51 100644
+--- a/src/Wsr.Core/Util/IWorker.cs
++++ b/src/Wsr.Core/Util/IWorker.cs
+@@ -1,11 +1,11 @@
+ namespace Wsr.Core.Util;
+ 
+-/// <summary>The app's one background thread: lowest priority, one job after another. For files, searches and learning.</summary>
++/// <summary>The app's one background thread: one job after another. For files, searches and learning.</summary>
+ public interface IWorker
+ {
+     void Run(Action job);
+ 
+-    /// <summary>Somebody stands still until the jobs are done: until this is taken back they get their share of the processor, also beside a game that wants all of it.</summary>
++    /// <summary>Somebody stands still until the jobs are done: until this is taken back they need not save energy.</summary>
+     void Hurry(bool on)
+     {
+     }
+diff --git a/src/Wsr.Core/Util/Log.cs b/src/Wsr.Core/Util/Log.cs
+index ce059dca..b2337899 100644
+--- a/src/Wsr.Core/Util/Log.cs
++++ b/src/Wsr.Core/Util/Log.cs
+@@ -13,7 +13,6 @@ public static class Log
+     private static readonly BlockingCollection<string> Queue = new(1000);
+     private static readonly ConcurrentDictionary<string, long> LastTime = new();
+     private static string? _folder;
+-    private static Thread? _writer;
+ 
+     public static event Action<string>? Written;
+ 
+@@ -24,10 +23,7 @@ public static class Log
+     {
+         if (_folder is not null) return;
+         _folder = folder;
+-        _writer = new Thread(Write) { IsBackground = true, Name = "log" };
+-        // Only now: on a busy PC starting a thread of the lowest priority takes seconds.
+-        _writer.Start();
+-        _writer.Priority = ThreadPriority.Lowest;
++        new Thread(Write) { IsBackground = true, Name = "log" }.Start();
+     }
+ 
+     public static void Info(string text) => Add("info ", text);
+@@ -69,8 +65,6 @@ public static class Log
+     public static void Flush()
+     {
+         var until = Environment.TickCount64 + 1000;
+-        // Now somebody waits for it.
+-        if (_writer is { } writer) writer.Priority = ThreadPriority.Normal;
+         while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
+     }
+ 
