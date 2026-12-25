@@ -974,7 +974,7 @@ public sealed class DirectorStopTests
         race.To(5, 0.05f);
         race.Stops(6);
         Assert.True(race.Until(() => race.Times("pit.tell") == 1), race.Story());
-        Assert.Equal(("Forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
+        Assert.Equal(("For the stop: forty litres and slicks.", 0), (race.Line.Heard[^1].Text, race.Desk.Proposed));
     }
 
     // ---- does it last ----
