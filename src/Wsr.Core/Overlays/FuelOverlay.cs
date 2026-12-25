@@ -16,8 +16,6 @@ public sealed class FuelOverlay : Overlay
     private const float Play = 0.1f;
     /// <summary>Seconds for which another sentence must be right before it takes over.</summary>
     private const double Calm = 3;
-    /// <summary>Litres, or percent of energy: less than this is 0.0 on the screen.</summary>
-    private const float Drop = 0.05f;
 
     private enum Sentence : byte { Nothing, FullTank, Spare, Tight, ShortForOneMore, Short, StopBy, StopThisLap }
 
@@ -67,18 +65,18 @@ public sealed class FuelOverlay : Overlay
         Compare(race);
         if (style.Switch("headers"))
         {
-            Headers(style, list, race, limiting);
+            Headers(style, list, race.Finish, limiting);
             y = style.HeaderHeight;
         }
         var room = (list.Height - y - (style.Switch("outlook") ? style.RowHeight : 0)) / NumberHeight(style);
         var isPair = race.Energy.Available && !float.IsNaN(race.Energy.LapsLeft - race.Fuel.LapsLeft);
         if (room >= 2)
         {
-            Numbers(style, list, y, race, race.Fuel, isFirst: !_energyFirst, isPair);
+            Numbers(style, list, y, race.Fuel, isFirst: !_energyFirst, isPair);
             y += NumberHeight(style);
-            Numbers(style, list, y, race, race.Energy, isFirst: _energyFirst, isPair);
+            Numbers(style, list, y, race.Energy, isFirst: _energyFirst, isPair);
         }
-        else Numbers(style, list, y, race, limiting, isFirst: true, isPair);
+        else Numbers(style, list, y, limiting, isFirst: true, isPair);
         if (style.Switch("outlook")) Outlook(style, list, race, limiting);
     }
 
@@ -92,26 +90,21 @@ public sealed class FuelOverlay : Overlay
     }
 
     /// <summary>"TO GO +1": planned for one lap more than is likely, because the extra lap costs a second and running dry the race.</summary>
-    private static void Headers(OverlayStyle style, DisplayList list, RaceState race, ResourcePlan limiting)
+    private static void Headers(OverlayStyle style, DisplayList list, RaceFinish finish, ResourcePlan limiting)
     {
         Span<char> buffer = stackalloc char[24];
-        var (finish, isPlanned) = (race.Finish, Planned(race, limiting) > 0);
         var more = finish.LapsTotal > 0 && !float.IsNaN(limiting.Margin) ? finish.LapsTotalSafe - finish.LapsTotal : 0;
         foreach (var column in style.Columns)
             TableParts.Header(list, style, column, 0, column.Spec.Id switch
             {
                 "to-go" when more > 0 => Format.Line(buffer, $"TO GO +{more}"),
-                "add" when limiting.ToAddIsFullTank && !isPlanned => "FILL UP",
+                "add" when limiting.ToAddIsFullTank => "FILL UP",
                 _ => column.Header,
             });
     }
 
-    /// <summary>What the strategist wants to have filled in at the next stop, NaN when he has said nothing. In the pits it is what is still missing that counts.</summary>
-    private static float Planned(RaceState race, ResourcePlan plan) =>
-        race.Me < 0 || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var stop, ..] } ? float.NaN : (plan.Kind == ResourceKind.Fuel ? stop.Fuel : stop.Energy) is > 0 and var amount ? amount : float.NaN;
-
     /// <param name="isPair">Both are known, so it is worth saying which one ends first.</param>
-    private static void Numbers(OverlayStyle style, DisplayList list, int y, RaceState race, ResourcePlan plan, bool isFirst, bool isPair)
+    private static void Numbers(OverlayStyle style, DisplayList list, int y, ResourcePlan plan, bool isFirst, bool isPair)
     {
         var (theme, isFuel) = (style.Theme, plan.Kind == ResourceKind.Fuel);
         var bright = isFirst ? theme.Key : theme.Label;
@@ -129,7 +122,7 @@ public sealed class FuelOverlay : Overlay
                     break;
                 case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, isFirst ? style.Hero : style.Key); break;
                 case "to-go": Laps(style, list, cell, plan.LapsLeft - plan.Margin, Trust.Measured, bright, style.Key); break;
-                case "add": Add(style, list, cell, plan, Planned(race, plan) is > 0 and var wanted ? wanted : plan.ToAdd, trust, bright); break;
+                case "add": Add(style, list, cell, plan, trust, bright); break;
                 case "last": Use(plan.LastLap, Trust.Measured); break;
                 case "average": Use(plan.PerLap, trust); break;
                 case "level": Amount(plan.Level); break;
@@ -154,11 +147,12 @@ public sealed class FuelOverlay : Overlay
         TableParts.Value(list, style, cell, Format.Number(buffer, laps, 1), float.IsNaN(laps) ? Trust.Unknown : trust, color, font);
     }
 
-    /// <summary>Rounded up.</summary>
-    private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, float amount, Trust trust, Rgba color)
+    /// <summary>Rounded up. A game that counts in gallons takes tenths of them.</summary>
+    private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, Trust trust, Rgba color)
     {
-        var isFuel = plan.Kind == ResourceKind.Fuel;
-        WithUnit(style, list, cell, isFuel ? style.Units.Refill(amount) : MathF.Ceiling(amount - 0.01f), isFuel ? style.Units.RefillDecimals : 0, Unit(style, plan), trust, amount > 0 ? color : style.Theme.Label, style.Key);
+        var isGallons = plan.Kind == ResourceKind.Fuel && !style.Units.Metric;
+        var amount = isGallons ? MathF.Ceiling((style.Units.Volume(plan.ToAdd) * 10) - 0.01f) / 10 : plan.ToAdd;
+        WithUnit(style, list, cell, amount, isGallons ? 1 : 0, Unit(style, plan), trust, plan.ToAdd > 0 ? color : style.Theme.Label, style.Key);
     }
 
     /// <summary>The unit is small and quiet, at the right edge, so that numbers stand below each other.</summary>
@@ -201,12 +195,10 @@ public sealed class FuelOverlay : Overlay
         var trust = plan.LapsKnown == 0 ? Trust.Estimated : Trust.Measured;
         var stopBy = LastLapForAStop(race, plan);
         var right = Choose(race, plan, stopBy);
-        // The last call does not wait, nothing is said about a car that is gone, and nobody is short of 0.0 litres.
-        var isOver = (Sentence)_sentence.Value is Sentence.Short or Sentence.ShortForOneMore && right is Sentence.Tight or Sentence.Spare;
-        _sentence.Take((byte)right, race.Now, isOver || right is Sentence.StopThisLap or Sentence.Nothing || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
+        // The last call does not wait, and nothing is said about a car that is gone.
+        _sentence.Take((byte)right, race.Now, right is Sentence.StopThisLap or Sentence.Nothing || _sentence.Value <= (byte)Sentence.FullTank ? 0 : Calm, out _);
         var unit = plan.Kind == ResourceKind.Energy ? " %" : style.Units.Metric ? " L" : " gal";
-        var litres = _sentence.Value == (byte)Sentence.Short && race.Strategy.Plan is { Stops.Count: 0 } ? ToSave(race, plan) : Math.Max(0, -plan.Margin * plan.PerLap);
-        var missing = Format.Line(buffer, $"SHORT {(trust == Trust.Estimated ? "~" : "")}{Format.Number(number, InUnits(style, plan, litres), 1)}{unit}");
+        var missing = Format.Line(buffer, $"SHORT {(trust == Trust.Estimated ? "~" : "")}{Format.Number(number, Math.Max(0, InUnits(style, plan, -plan.Margin * plan.PerLap)), 1)}{unit}");
         switch ((Sentence)_sentence.Value)
         {
             case Sentence.FullTank:
@@ -224,10 +216,9 @@ public sealed class FuelOverlay : Overlay
                 return;
             case Sentence.Short:
                 line.Tag(missing, theme.Critical, Rgba.White);
-                var target = plan.PerLap - race.Strategy.SavePerLap(plan);
-                if (float.IsNaN(target)) return;
+                if (float.IsNaN(plan.SaveTarget)) return;
                 line.Word("TARGET");
-                line.Number(Format.Number(number, InUnits(style, plan, target), plan.Kind == ResourceKind.Fuel && !style.Units.Metric ? 3 : 2), trust, theme.Key);
+                line.Number(Format.Number(number, InUnits(style, plan, plan.SaveTarget), plan.Kind == ResourceKind.Fuel && !style.Units.Metric ? 3 : 2), trust, theme.Key);
                 return;
             case Sentence.StopThisLap: line.Tag("STOP THIS LAP", theme.Critical, Rgba.White); break;
             case Sentence.StopBy:
@@ -248,28 +239,19 @@ public sealed class FuelOverlay : Overlay
         // Outside of a race the only plan is the next one.
         if (float.IsNaN(plan.Margin)) return race.Session.IsRace || float.IsNaN(plan.Capacity / plan.PerLap) ? Sentence.Nothing : Sentence.FullTank;
         if (race.Finish.Finished || race.Me < 0) return Sentence.Nothing;
-        if (plan.Margin * plan.PerLap > -Drop) return plan.Margin < 1 ? Sentence.Tight : Sentence.Spare;
-        var more = Math.Max(0, race.Finish.LapsTotalSafe - race.Finish.LapsTotal);
-        // The numbers above are for the longest race that may still come, and leave the reserve alone. Whether that brings him in once more the strategist decides.
-        if (race.Strategy.Plan is { Stops.Count: 0 }) return ToSave(race, plan) > Drop ? Sentence.Short : more > 0 ? Sentence.ShortForOneMore : Sentence.Tight;
-        if (!float.IsNaN(plan.SaveTarget)) return plan.Margin + more >= 0 ? Sentence.ShortForOneMore : Sentence.Short;
-        ref readonly var car = ref race.Frame.Cars[race.Me];
-        // On the last lap nobody comes in any more.
-        if (race.Finish.LapsToGo <= 1.05f - car.LapFraction) return Sentence.Short;
+        if (plan.Margin >= 0) return plan.Margin < 1 ? Sentence.Tight : Sentence.Spare;
+        if (!float.IsNaN(plan.SaveTarget)) return plan.Margin + Math.Max(0, race.Finish.LapsTotalSafe - race.Finish.LapsTotal) >= 0 ? Sentence.ShortForOneMore : Sentence.Short;
         // While the crew fills up the last lap moves on by itself.
-        return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].InLane ? Sentence.Nothing : Sentence.StopThisLap;
+        return stopBy > race.Frame.Cars[race.Me].Lap ? Sentence.StopBy : race.Pits[race.Me].InLane ? Sentence.Nothing : Sentence.StopThisLap;
     }
 
-    /// <summary>All that has to be saved up to the flag: the amount that the engineer says.</summary>
-    private static float ToSave(RaceState race, ResourcePlan plan) => race.Strategy.SavePerLap(plan) * race.Finish.LapsToGo;
-
-    /// <summary>The last lap that he can drive to its end with what he has. It comes earlier at once, but later only when that is safe. The strategist may count on a drop of the reserve or on what is saved until then.</summary>
+    /// <summary>The last lap that he can drive to its end with what he has. It comes earlier at once, but later only when that is safe.</summary>
     private int LastLapForAStop(RaceState race, ResourcePlan plan)
     {
         if (race.Me < 0 || float.IsNaN(plan.LapsLeft)) return 0;
         var end = race.Frame.Cars[race.Me].RaceDistance + plan.LapsLeft;
         if (end < _stopBy || end >= _stopBy + 1 + Play) _stopBy = (int)end;
-        return race.Strategy.Plan is { Stops: [var next, ..] } ? Math.Max(_stopBy, next.Lap) : _stopBy;
+        return _stopBy;
     }
 
     private static float InUnits(OverlayStyle style, ResourcePlan plan, float amount) => plan.Kind == ResourceKind.Fuel ? style.Units.Volume(amount) : amount;

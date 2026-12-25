@@ -56,7 +56,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
             json.WriteStartObject();
             WriteStable(json, request, 0, null);
             json.WriteStartArray("messages");
-            WriteMessage(json, "user", () => json.WriteText(Silence));
+            WriteMessage(json, "user", () => WriteText(json, Silence));
             json.WriteEndArray();
             json.WriteEndObject();
         }),
@@ -66,7 +66,7 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
 
     protected override void WriteTold(Utf8JsonWriter json, string text, IReadOnlyList<ToolCall> calls) => WriteMessage(json, "assistant", () =>
     {
-        if (HasText(text)) json.WriteText(text);
+        if (HasText(text)) WriteText(json, text);
         foreach (var call in calls) WriteCall(json, call.Id, call.Name, call.ArgumentsJson);
     });
 
@@ -88,10 +88,10 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         WriteMessage(json, "user", () =>
         {
             foreach (var result in between.Results) WriteResult(json, result.CallId, result.ResultJson, result.IsError);
-            foreach (var words in between.Words) json.WriteText(words);
-            if (between.Asked.Count == 0 && between.Words.Count == 0) json.WriteText(Silence);
+            foreach (var words in between.Words) WriteText(json, words);
+            if (between.Asked.Count == 0 && between.Words.Count == 0) WriteText(json, Silence);
         });
-        if (between.Notes.Count > 0) WriteMessage(json, "system", () => json.WriteText(string.Join('\n', between.Notes)));
+        if (between.Notes.Count > 0) WriteMessage(json, "system", () => WriteText(json, string.Join('\n', between.Notes)));
         if (between.Facts.Count == 0) return;
         WriteMessage(json, "assistant", () =>
         {
@@ -164,6 +164,14 @@ internal sealed class AnthropicBrain(IWeb web, ICredentials credentials, ISpendi
         json.WriteStartArray("content");
         content();
         json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void WriteText(Utf8JsonWriter json, string text)
+    {
+        json.WriteStartObject();
+        json.WriteString("type", "text");
+        json.WriteString("text", text);
         json.WriteEndObject();
     }
 

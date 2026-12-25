@@ -34,7 +34,7 @@ public sealed class GarageDesk
         Knows = Knowledge.Everything with
         {
             Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],
-            LookUpAsync = LookUpAsync, HasGarage = true, Words = () => lab.Words,
+            LookUpAsync = LookUpAsync, HasGarage = true,
         };
     }
 
@@ -80,8 +80,7 @@ public sealed class GarageDesk
     internal bool IsAtWork(RaceState race) => _setup.IsAtWork || _race.IsAsking(race) || _race.Waits is not null;
 
     /// <summary>What he says to the last words or the last button at once.</summary>
-    /// <remarks>A question comes last, or it is forgotten behind the numbers of the race.</remarks>
-    internal IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies() => _setup.AsksForWord ? [.. _race.TakeReplies(), .. _setup.TakeReplies()] : [.. _setup.TakeReplies(), .. _race.TakeReplies()];
+    internal IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies() => [.. _setup.TakeReplies(), .. _race.TakeReplies()];
 
     internal void BeginsToSpeak(RaceState race) => _setup.BeginsToSpeak(race);
 
@@ -97,9 +96,9 @@ public sealed class GarageDesk
             return true;
         }
         // "How was it?" "The rear was loose all race." That is noted, and then he hears the numbers.
-        var isAsked = _race.IsAsking(race);
-        if (!_setup.Take(isAsked ? words with { IsBare = false } : words, race, canThink)) return _race.Take(words, race, canThink);
-        if (isAsked && (words.HasComplaint || _setup.AsksForWord)) _race.TellNow(race);
+        var isAnswer = words.HasComplaint && _race.IsAsking(race);
+        if (!_setup.Take(words, race, canThink)) return _race.Take(words, race, canThink);
+        if (isAnswer) _race.TellNow(race);
         return true;
     }
 

@@ -34,6 +34,7 @@ internal static unsafe partial class Advapi32
     public static partial int TreeResetSecurity(string name, int kind, uint what, byte* owner, byte* group, byte* people, byte* audit, int keepOwnLists, nint progress, int callWhen, nint args);
 }
 
+/// <summary>Windows' own log.</summary>
 internal static unsafe partial class WindowsLog
 {
     [LibraryImport("wevtapi", StringMarshalling = StringMarshalling.Utf16)]

@@ -68,7 +68,7 @@ public sealed class GarageRaceTests : WithFolder
         _line.Heard.Clear();
     }
 
-    private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English, []), _race);
+    private bool Tell(string words) => _director.Handle(Hearing.Understand(words, Language.English) with { Car = GarageWords.Read(words, Language.English) }, _race);
 
     private string Heard => string.Join('\n', _line.Heard.Select(heard => heard.Text));
     private IEnumerable<string> Calls => _line.Heard.Select(heard => heard.Call.Name);
@@ -97,20 +97,6 @@ public sealed class GarageRaceTests : WithFolder
         Run(60);
         Assert.Equal(["debrief.ask", "feel.noted", "debrief.result", "race.bill", "debrief.next"], Calls);
         Assert.Equal("Noted. Oversteer on the way in.", _line.Heard[1].Text);
-    }
-
-    /// <summary>He has answered, so he hears the numbers first. The question comes last, or he forgets it over them.</summary>
-    [Fact]
-    public void A_word_that_nobody_knows_is_asked_about_behind_the_numbers()
-    {
-        Race();
-        Run(40);
-        Assert.True(Tell("Sleepy all race."));
-        Run(60);
-        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next", "word.ask"], Calls);
-        Assert.True(Tell("No grip at all, front and rear."));
-        Run(20);
-        Assert.Equal("Got it. Sleepy means no grip, front and rear.", _line.Heard[^1].Text);
     }
 
     [Theory]
@@ -299,7 +285,7 @@ public sealed class GarageRaceTests : WithFolder
     public async Task When_the_service_hangs_the_page_is_written_all_the_same(string half)
     {
         Race();
-        var clock = new FakeTime();
+        var clock = new ManualClock();
         var writer = new SummaryWriter(_memory, RunAtOnce.Instance, clock: clock);
         var text = writer.TextAsync(_memory.Newest(1)[0], _memory.NumbersOf(_memory.Newest(1)[0])!, _settings, new Chosen<IBrain>(new Silent(half), "deep", ""), CancellationToken.None);
         await Task.Delay(100);

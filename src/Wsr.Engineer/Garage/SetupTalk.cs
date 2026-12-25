@@ -14,7 +14,7 @@ namespace Wsr.Engineer.Garage;
 /// The engineer beside the car: he makes a plan with the driver, leads him through the test and says honestly what came out of it. The
 /// <see cref="SetupLab"/> knows the setups, plans the runs and does the counting; this class only talks about it. Every question can be
 /// answered with words or with the buttons for tests, so all of it works without any AI. Belongs to the race thread.
-/// <para>This file: what he says and when. SetupTalk.Plan.cs: the plan. SetupTalk.Answers.cs: what the driver answers. SetupTalk.Words.cs: what the driver means by a word of his own.</para>
+/// <para>This file: what he says and when. SetupTalk.Plan.cs: the plan. SetupTalk.Answers.cs: what the driver answers.</para>
 /// </summary>
 internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings) : DeskNotice("setup")
 {
@@ -37,8 +37,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         /// <summary>The driver does not want what he proposes. What then?</summary>
         Instead,
         TrialWhere,
-        /// <summary>"What do you mean by sleepy?"</summary>
-        Word,
     }
 
     /// <summary>What was said about the present run, each thing once.</summary>
@@ -82,7 +80,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     private volatile bool _takesButtons;
 
     /// <summary>One press of "yes" is an answer now.</summary>
-    public bool WantsYes => _asks is Asks.Offer or Asks.Something or Asks.Time || (_asks == Asks.Word ? _word is { Guess: not Feeling.Good } : _test is { Phase: TestPhase.Choose or TestPhase.Load });
+    public bool WantsYes => _asks is Asks.Offer or Asks.Something or Asks.Time || _test is { Phase: TestPhase.Choose or TestPhase.Load };
 
     /// <summary>He has asked something, and what the driver says now is most likely the answer.</summary>
     public bool Expects => _asks != Asks.Nothing || _test is { Phase: TestPhase.Ask or TestPhase.AskWhere or TestPhase.Choose or TestPhase.Load };
@@ -107,8 +105,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         _next.Clear();
         (_news, _lab, _isLooking, _test, _told, _outSince, _lost) = (null, new LabForAi(), false, null, Told.Nothing, double.NaN, 0);
         ForgetPlan();
-        (_opened, _feeling, _toldTrust, _explained.At, _ignored) = (false, null, false, double.NegativeInfinity, 0);
-        _askedAbout.Clear();
+        (_opened, _feeling, _toldTrust) = (false, null, false);
         Close();
     }
 
@@ -121,16 +118,13 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             // Every time he goes out with the wrong setup he has to hear it.
             _told &= ~Told.Wrong;
             // He has driven off without an answer. The plan is not forgotten, but he is not asked again before he is back.
-            if (_word is { } open) _askedAbout.Remove(open.Word);
             Close();
         }
         else if (!drives && double.IsNaN(_outSince)) _outSince = race.Now;
         LookAtLab(race);
         if (_asks != Asks.Nothing && race.Now - _askedAt > StaysOpen)
         {
-            // What a word means he is not asked again. The question before it may still get its answer.
-            if (_asks == Asks.Word) _ignored++;
-            var open = _asks == Asks.Word ? _word!.Before : _asks;
+            var open = _asks;
             Close();
             _unanswered = open;
         }
@@ -191,7 +185,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     private void Close()
     {
-        (_asks, _unanswered, _ideas, _word) = (Asks.Nothing, Asks.Nothing, [], null);
+        (_asks, _unanswered, _ideas) = (Asks.Nothing, Asks.Nothing, []);
         _takesButtons = false;
     }
 
@@ -407,7 +401,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     {
         if (ReferenceEquals(_shownFor.News, _news) && _shownFor.Asks == _asks && _shownFor.Minutes == _plan.Minutes && ReferenceEquals(_shownFor.Ideas, _ideas)) return;
         _shownFor = (_news, _asks, _plan.Minutes, _ideas);
-        _takesButtons = _asks is Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Something or Asks.Word;
+        _takesButtons = _asks is Asks.Time or Asks.Complaint or Asks.Where or Asks.Origin or Asks.Offer or Asks.Something;
         const CommandKind better = CommandKind.BetterThanBefore, same = CommandKind.SameAsBefore, worse = CommandKind.WorseThanBefore, next = CommandKind.NextTestStep;
         Card = _asks switch
         {
@@ -417,7 +411,6 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
             Asks.Origin => new GarageCard([], "", "", Keys((better, "My own"), (worse, "Bought"), (next, "Decide later"))),
             Asks.Offer => new GarageCard(_ideas, _manual.Length == 0 ? "WORTH TRYING" : $"WORTH TRYING, by the manual: {_manual}", $"Quick tests, {Minutes(_plan.Minutes)}", _plan.Sure is null ? [] : Keys((worse, "One of them, properly"))),
             Asks.Something => GarageCard.Empty with { Proposal = "Plan a test" },
-            Asks.Word => new GarageCard([], "", "", _word is { Guess: not Feeling.Good } ? Keys((better, "Yes"), (worse, "No")) : Keys((better, "The front slides"), (worse, "The rear slides"), (same, "Something else"))),
             _ => _test switch
             {
                 { Phase: TestPhase.Load } test => new GarageCard(lab.Steps, "", "", _lab.OnCar is null ? Keys((next, test.Next)) : []),

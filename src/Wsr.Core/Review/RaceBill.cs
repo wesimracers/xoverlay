@@ -27,6 +27,7 @@ public enum BillPart : byte
     Penalties,
 }
 
+/// <summary>One line of the bill.</summary>
 /// <param name="Seconds">Mine minus theirs: positive = lost, negative = won. Whole tenths, so that the lines add up on paper too.</param>
 /// <param name="Mine">Seconds beside the car's own normal laps; for <see cref="BillPart.Pace"/> the mean normal lap itself.</param>
 /// <param name="MyCount">Laps or visits behind it.</param>
@@ -168,10 +169,8 @@ public sealed record RaceBill
             for (var i = 0; i < count; i++)
             {
                 var (normal, driven) = (Normal(lines, free, i), i == 0 ? laps[i].Number : laps[i].Number - laps[i - 1].Number);
-                var outside = lines[i + 1] - lines[i] - side.TakeLane(car, lines[i], lines[i + 1], road * normal, out var isPenalty);
-                side.Take(laps[i], driven, normal, outside, sawStart: !double.IsNaN(greenAt));
-                // Without the penalty he would not have braked for the lane, nor had to get up to speed again.
-                if (isPenalty) side.Penalties.Seconds += outside - (driven * normal);
+                var lane = side.TakeLane(car, lines[i], lines[i + 1], road * normal);
+                side.Take(laps[i], driven, normal, lines[i + 1] - lines[i] - lane, sawStart: !double.IsNaN(greenAt));
             }
             return side;
         }
@@ -205,11 +204,10 @@ public sealed record RaceBill
         /// a stop was one when it was the first after a penalty and we know that nothing was done to the car.
         /// </summary>
         /// <param name="road">What the road beside the lane takes at normal pace.</param>
-        /// <param name="isPenalty">All that he did in the lane between the two lines was to serve one.</param>
         /// <returns>The seconds that count here, so that the rest of the lap can count elsewhere.</returns>
-        private double TakeLane(BillCar car, double from, double until, double road, out bool isPenalty)
+        private double TakeLane(BillCar car, double from, double until, double road)
         {
-            var (all, answered, served) = (0.0, false, 0.0);
+            var (all, answered) = (0.0, false);
             foreach (ref readonly var stop in car.Stops.AsSpan())
             {
                 var first = !answered && stop.EnteredAt > car.Penalty.At;
@@ -219,10 +217,9 @@ public sealed record RaceBill
                 if (!(share > 0)) continue;
                 var (cost, begins) = (share * (stop.LaneSeconds - road), stop.EnteredAt >= from ? 1 : 0);
                 Add(BillPart.PitLane, cost, begins);
-                if (stop.DriveThrough || (first && IsIdle(stop))) (Penalties, served) = ((Penalties.Seconds + cost, Penalties.Count + begins), served + cost);
+                if (stop.DriveThrough || (first && IsIdle(stop))) Penalties = (Penalties.Seconds + cost, Penalties.Count + begins);
                 all += cost;
             }
-            isPenalty = all > 0 && served == all;
             return all;
         }
 

@@ -363,7 +363,7 @@ public sealed class DayOneLearningTests : WithFolder
         Assert.Equal((runs[0].Print, true), (runs[2].Print, runs[0].Print != runs[1].Print && runs[0].Print != 0));
         var shelf = new SetupShelf(_shelf, NoCars.Instance);
         Assert.Equal([("baseline", 18, SetupOrigin.Unknown), ("race_v3", 8, SetupOrigin.Unknown)], shelf.Of(Sim.IRacing, "demogt3").Select(setup => (setup.Name, setup.Laps, setup.Told)).Order());
-        Assert.Null(shelf.ChangesForAi(one, other));
+        Assert.Null(lab.Shelf.ChangesForAi(one, other));
 
         // Read once more, nothing is there twice.
         learner.Forget();
