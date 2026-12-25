@@ -109,6 +109,9 @@ public enum PitService : ushort
 /// <summary>State of the current pit stop. The TooFar values tell the driver how to correct the position.</summary>
 public enum PitStallStatus : byte { None, InProgress, Complete, TooFarLeft, TooFarRight, TooFarForward, TooFarBack, BadAngle, CannotRepair }
 
+/// <summary>What became of an order for the next stop.</summary>
+public enum PitOrderResult : byte { Done, NotAccepted, NotSupported, NotNow }
+
 /// <summary>
 /// Everything a driver may change from the cockpit. A reader maps the game's own names to these, using the car
 /// knowledge table where a name means something else on some cars. A value is NaN when the car does not have it.

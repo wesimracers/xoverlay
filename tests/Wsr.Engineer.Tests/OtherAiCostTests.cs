@@ -1,25 +1,25 @@
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
-public sealed class OtherAiCostTests : IDisposable
+public sealed class OtherAiCostTests : WithFolder
 {
     /// <summary>Costs exactly 3 cents.</summary>
     private static readonly AiUsage ThreeCents = new("xai", "grok-tts", Characters: 2000);
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-costs-{Guid.NewGuid():N}");
-    private readonly Clock _clock = new() { Now = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero) };
+    private readonly StandingClock _clock = new(new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero));
     private readonly EngineerSettings _settings = new();
 
     private readonly List<CostBook> _open = [];
 
     private string File12 => Path.Combine(_folder, "costs", "2026-12.txt");
 
-    public void Dispose()
+    public override void Dispose()
     {
         // One may still be writing in the background.
         foreach (var book in _open) book.Dispose();
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+        base.Dispose();
     }
 
     [Fact]
@@ -252,14 +252,5 @@ public sealed class OtherAiCostTests : IDisposable
         {
             return -1;
         }
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; }
-
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

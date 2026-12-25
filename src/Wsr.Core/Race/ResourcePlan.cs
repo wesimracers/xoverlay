@@ -24,7 +24,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// <summary>Percent. A car without energy stands for 100 seconds in LMU.</summary>
     private const float EnergyReserve = 1;
     /// <summary>Fuel for a lap behind the pace car as a share of a racing lap, measured: 0.4 to 0.63. Energy is not counted before the green flag.</summary>
-    private const float FormationLap = 0.6f;
+    internal const float FormationLap = 0.6f;
     /// <summary>For some laps a driver can get along with so much less.</summary>
     internal const float MostSaving = 0.15f;
     /// <summary>What earlier sessions say is thrown away when this one differs by more: other rules, another way to drive.</summary>
@@ -230,6 +230,6 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         _total.Take(total, Race.Now, total > _total.Value ? 0 : CalmTotal, out _);
         // In the formation lap iRacing counts a lap at the line and takes it back some seconds later.
         if (Race.Session.Phase < SessionPhase.Racing) return _total.Value + (Kind == ResourceKind.Fuel ? FormationLap * (1 - car.LapFraction + (_rolling ? 0 : 1)) : 0);
-        return (float)Math.Max(0, _total.Value - car.RaceDistance);
+        return Math.Max(0, _total.Value - car.LapsCompleted - car.LapFraction);
     }
 }

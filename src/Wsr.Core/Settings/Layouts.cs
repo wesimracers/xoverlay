@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 
 namespace Wsr.Core.Settings;
 

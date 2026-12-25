@@ -1,5 +1,4 @@
 using System.Text;
-using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
 

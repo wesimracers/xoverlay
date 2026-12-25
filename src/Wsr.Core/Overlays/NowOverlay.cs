@@ -134,7 +134,7 @@ public sealed class NowOverlay : Overlay
             case NowKind.Penalty: return Penalty(race, style, list, line, topic, detail);
             case NowKind.PitLane: return PitLane(race, style, list, line, topic, detail);
             case NowKind.BoxThisLap:
-                var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, style.Units.Refill(topic.Value), style.Units.RefillDecimals)} {style.Units.VolumeUnit}");
+                var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, MathF.Ceiling(style.Units.Volume(topic.Value)))} {style.Units.VolumeUnit}");
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", litres);
                 if (!float.IsNaN(topic.Before)) return Format.Line(detail, $"with {Format.Number(number, topic.Before)}% energy");
                 return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : race.Strategy.TakesTyres(stop) ? "with new tyres" : "keep these tyres";

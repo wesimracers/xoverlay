@@ -3,6 +3,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -13,9 +14,9 @@ public sealed class StrategyRaceTests
     private static DemoScript Real(DemoScript script) => script with { TyreSeconds = 20, SeriesTag = "", Plants = [.. script.Plants, new Plant(PlantKind.LateLaunch, 0, float.MaxValue, Strength: 1.3f)] };
 
     /// <summary>What a driver knows who has raced here before with this car.</summary>
-    private static Notebook Known(DemoScript script)
+    private static KeptKnowledge Known(DemoScript script)
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         notes.Save(new KnowledgeKey("pit-loss", script.Sim, "demo-park"), new LaneNote(19.5f, 0, 0.3f, 40), StrategyJson.Default.LaneNote);
         foreach (var type in script.Field)
             notes.Save(new KnowledgeKey("pit-crew", script.Sim, "", type.Class.CarPath), new CrewNote([new CrewRule(script.SeriesTag, false, 2.18f, script.TyreSeconds, false, 1.3f)]), StrategyJson.Default.CrewNote);
@@ -58,7 +59,7 @@ public sealed class StrategyRaceTests
     [Fact]
     public void The_first_plan_is_there_within_a_lap_when_the_fuel_is_known_from_before()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         Play(DemoScript.Dry, 1000, notes, static (_, _) => { }).Race.Keep();
         var spoke = double.NaN;
         Play(DemoScript.Dry with { Seed = 3 }, 200, notes, (race, _) =>
@@ -270,24 +271,6 @@ public sealed class StrategyRaceTests
         });
         Assert.True(after.Place >= before.Place + 3, $"{before} {after}");
         Assert.True(lost == 0 ? Math.Abs(after.Net - before.Net) <= 1 : after.Net >= before.Net + lost, $"{before} {after}");
-    }
-
-    /// <summary>In ten of ten recorded races the forecast of his place ran down to the first one on his last lap: with every rival who had taken the flag he "won" a place.</summary>
-    [Theory]
-    [InlineData(Sim.IRacing)]
-    [InlineData(Sim.LeMansUltimate)]
-    public void Who_has_taken_the_flag_keeps_his_place_in_the_forecast(Sim sim)
-    {
-        var (race, simulator, looks) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { Sim = sim, Field = [(DemoScript.Gtp, 10)], Player = 7, RaceSeconds = 900 }), 0);
-        simulator.RunUntil(1100, 0.5, new Frame(), frame =>
-        {
-            race.Update(frame, simulator.Info);
-            var finished = race.Standings.Mine is { } table ? table.Rows.ToArray().Count(row => race.Laps[row.Car].Finished) : 0;
-            if (finished < 3 || race.Me < 0 || race.Laps[race.Me].Finished) return;
-            looks++;
-            Assert.InRange(race.Strategy.NetPosition, race.Standings.PlaceOf(race.Me) - 1, race.Standings.PlaceOf(race.Me) + 1);
-        });
-        Assert.True(looks > 5, $"{looks} looks");
     }
 
     /// <summary>

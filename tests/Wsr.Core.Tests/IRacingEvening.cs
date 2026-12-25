@@ -85,9 +85,3 @@ internal sealed class IRacingEvening
         return last;
     }
 }
-
-/// <summary>A library with the cars a test needs.</summary>
-internal sealed class SomeCars(params CarFacts[] cars) : ICarLibrary
-{
-    public CarFacts? Find(string carPath) => cars.FirstOrDefault(car => car.Paths.Contains(carPath));
-}

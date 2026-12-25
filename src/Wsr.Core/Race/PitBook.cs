@@ -77,7 +77,7 @@ public sealed partial class PitBook : RaceModule
     private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8;
     internal const double LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
-    private const float Standstill = 0.05f, FastestCar = 130;
+    private const float Standstill = 0.05f;
     /// <summary>Metres per second, where the game itself tells the speed: its place can stand still in the pit lane while the car drives.</summary>
     private const float Creeping = 0.3f;
     private readonly CarPits[] _cars = new CarPits[Frame.MaxCars];
@@ -219,7 +219,7 @@ public sealed partial class PitBook : RaceModule
         {
             // Too far, too fast or too long out of sight: nobody saw it drive in.
             var moved = Apart(sample.LapFraction, watch.Place) * length;
-            var drove = gap < Blink ? moved < (FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
+            var drove = gap < Blink ? moved < (TrafficTrail.FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
             if (!drove && gap >= Blink && _started && !(sample.PitStops >= 0 && sample.PitStops == pits.Count)) LoseTrack(pits, ref watch);
             Enter(car, ref watch, sample, between, drove);
             watch.Blind = !(gap < Hole) && !isNew;
@@ -249,7 +249,7 @@ public sealed partial class PitBook : RaceModule
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Guess)) < LeastLost;
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;
