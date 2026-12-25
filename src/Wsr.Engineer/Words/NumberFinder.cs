@@ -24,7 +24,8 @@ internal readonly record struct NumberMeaning(double Value, FactKind? Kind, doub
 internal sealed record FoundNumber(int From, int To, string Digits, IReadOnlyList<NumberMeaning> Meanings, IReadOnlyList<FoundNumber> Parts, double Scale = 1, Limit Limit = Limit.Exactly,
     bool Vague = false, Counted Counts = Counted.Something, bool More = false)
 {
-    public bool Bare => Meanings.All(meaning => meaning.Kind is null);
+    /// <summary>Said without a unit. One that is too large to mean anything, "fifty thousand laps", is not.</summary>
+    public bool Bare => Meanings.Count > 0 && Meanings.All(meaning => meaning.Kind is null);
 
     public bool Can(FactKind kind) => Meanings.Any(meaning => meaning.Kind == kind);
 }
@@ -259,7 +260,8 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         }
         if (numbers is [{ Value: < 10 } minute, { Digit: true, Value: 0 }, var second, var tenth] && fraction is null) Time((minute.Value * 60) + second.Value + Fraction(tenth), Size(tenth));
         var digits = string.Concat(numbers.Select(number => number.Digits));
-        if (numbers.Count > 1 && fraction is null && !lateJoin && digits.Length <= 4) Plain(double.Parse(digits, CultureInfo.InvariantCulture), 1);
+        // "27 -3" is no number together.
+        if (numbers.Count > 1 && fraction is null && !lateJoin && digits.Length <= 4 && int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var joined)) Plain(joined, 1);
         return all;
 
         static double Fraction(Whole number) => number.Value * Size(number);
@@ -388,7 +390,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
         for (var i = 0; i + 1 < found.Count; i++)
         {
             var (first, second) = (found[i], found[i + 1]);
-            if (second.From - first.To != 1 || !_words.Range.Contains(T(first.To).Text)) continue;
+            if (second.From - first.To != 1 || !_words.Range.Contains(T(first.To).Text) || first.Meanings.Count == 0 || second.Meanings.Count == 0) continue;
             var canShare = (first.Scale == 1 && first.Meanings[0].Kind is FactKind.Laps or FactKind.Seconds or FactKind.Litres) || second.Meanings.All(meaning => meaning.Step >= 1); // not "car 19 and 3.5"
             var canBorrow = second.Meanings[0].Kind is not (FactKind.Place or FactKind.LapNumber or FactKind.Count or FactKind.Points or FactKind.Corner) || first.Meanings.All(meaning => meaning.Step >= 1); // not "3.8 to P3"
             if (first.Bare && !second.Bare && canBorrow) found[i] = Lend(first, second);
@@ -452,7 +454,7 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
     private (double Value, double Step, int Next)? FractionAt(int at)
     {
         var digits = "";
-        while (digits.Length < 4 && T(at).Text is not ("a" or "an" or "uma" or "un" or "una") && WholeAt(at) is { } number) (digits, at) = (digits + number.Digits, number.Next);
+        while (digits.Length < 4 && T(at).Text is not ("a" or "an" or "uma" or "un" or "una") && WholeAt(at) is { Digits: not ['-', ..] } number) (digits, at) = (digits + number.Digits, number.Next);
         if (digits.Length == 0) return null;
         var step = Math.Pow(10, -digits.Length);
         return (double.Parse(digits, CultureInfo.InvariantCulture) * step, step, at);

@@ -54,7 +54,7 @@ public sealed partial class StrategyDesk
             Gain = gain, GainTrend = trend, Rain = RainOf(pace),
             IsChanging = isRacing && (Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter || kind == TyreKind.Wet), IsDrying = Race.Weather.Track == TrackTrend.Drying, Wetness = Frame.Weather.Wetness,
             Crew = _pits.Crew, Drive = _pits.Drive, Extra = _pits.Extra, WayOut = _pits.WayOut, Late = _pits.Stand(_pits.FullStop) - _pits.Crew.Stand(_pits.FullStop), LaneKnown = _pits.Trust == Trust.Measured,
-            Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing, Closed = !Frame.PitsOpen && isRacing,
+            Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing,
             Cars = isRacing && car.LapsCompleted >= 1 ? Others(me) : [], Prices = isRacing ? Prices(driver.ClassId) : [],
             Standing = isRacing && Plan is { } plan ? [.. plan.Stops] : null, StandingSave = Plan?.Save ?? 0, Agreed = _agreed, Made = isRacing ? StopsMade(me) : [],
             Goal = Goal, Wish = _wish, PointsLeft = Race.Incidents.Left,
@@ -171,7 +171,7 @@ public sealed partial class StrategyDesk
             ref readonly var sample = ref Frame.Cars[car];
             var (plan, pace) = (_field.PlanOf(car), _field.PaceOf(car));
             if (!sample.InWorld || !(pace > 0)) continue;
-            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted + sample.Miscount, Race.Curves.ShareOfLap(car, sample.LapFraction), Race.Curves.ShareOfLap(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
+            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, Race.Curves.ShareOfLap(car, sample.LapFraction), Race.Curves.ShareOfLap(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
                 plan.MustStopIn, _field.NextStopLoss(car), plan.NetGap));
         }
         return [.. cars];

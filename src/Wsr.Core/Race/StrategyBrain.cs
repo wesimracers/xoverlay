@@ -312,9 +312,9 @@ internal sealed partial class StrategyBrain
                 if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
                 stops[i] = _buffer[..Math.Max(0, found)];
             }
-            if (chance > 0) cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps) - YellowGain(problem, stops[i]));
+            if (chance > 0) cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
         }
-        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(worlds[0], stops[0].Length, first));
+        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(worlds[0], stops[0].Length, first) - YellowGain(worlds[0].Problem, stops[0]));
     }
 
     /// <summary>The best stops in one world when the first one is made between these laps, however many it takes; none when nobody has said what to do there and that is best.</summary>
@@ -335,17 +335,9 @@ internal sealed partial class StrategyBrain
 
     private float SavingSeconds(float save, int laps) => (laps + 1 - _in.Share) * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
 
-    /// <summary>
-    /// Under a full-course yellow the field crawls: whoever stops now loses only half as much. A lap later it may be green again, and only behind a closed lane that lap
-    /// is the first one. A stop that only a longer race would see wins nothing in the shorter one.
-    /// </summary>
-    private float YellowGain(StintProblem problem, Stop[] stops)
-    {
-        const float stillYellow = 0.8f;
-        if (!_in.Yellow || stops is not [{ After: 0 or 1 } first, ..]) return 0;
-        var share = (first.After == 0) != _in.Closed ? 1 : _in.Closed ? 0 : stillYellow;
-        return share * StintProblem.CheaperUnderYellow * problem.StopCost(Math.Max(0, first.Range - problem.Range + first.After), first.Tyres >= 0);
-    }
+    /// <summary>Under a full-course yellow the field crawls: whoever stops now loses only half as much.</summary>
+    private float YellowGain(StintProblem problem, Stop[] stops) =>
+        _in.Yellow && stops is [{ After: 0 or 1 } first, ..] ? StintProblem.CheaperUnderYellow * problem.StopCost(Math.Max(0, first.Range - problem.Range + first.After), first.Tyres >= 0) : 0;
 
     private static Idea? Cheapest(IEnumerable<Idea> ideas) => ideas.MinBy(idea => idea.Cost);
 
@@ -447,7 +439,7 @@ internal sealed partial class StrategyBrain
     private float[] Sample(Idea idea)
     {
         var costs = new float[Draws];
-        var (second, traffic) = (_in.Pace / 95, TrafficAfter(idea.Worlds[0], idea.Likely.Length, idea.First));
+        var (second, traffic, gain) = (_in.Pace / 95, TrafficAfter(idea.Worlds[0], idea.Likely.Length, idea.First), YellowGain(idea.Worlds[0].Problem, idea.Likely));
         for (var i = 0; i < Draws; i++)
         {
             var luck = _draws[i];
@@ -460,7 +452,7 @@ internal sealed partial class StrategyBrain
                 Fade = Math.Max(0, problem.Fade + (luck.Fade * second * (_in.FadeKnown ? 0.0125f : 0.04f))), Weight = problem.Weight * (1 + (0.3f * luck.Weight)),
             };
             costs[i] = changed.CostOf(idea.Stops[at], laps) + (SavingSeconds(idea.Save, laps) * MathF.Exp(0.5f * luck.Saving));
-            costs[i] += (traffic * Math.Max(0, 1 + (0.5f * luck.Traffic))) - YellowGain(problem, idea.Stops[at]);
+            costs[i] += (traffic * Math.Max(0, 1 + (0.5f * luck.Traffic))) - gain;
         }
         return costs;
     }

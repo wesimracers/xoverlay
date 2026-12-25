@@ -74,15 +74,13 @@ internal sealed class StopNotice() : Notice("stops")
             return;
         }
         var isDue = empty || (next >= 0 && next <= lap && race.Strategy.CallsIn) || (plan is null && (race.Fuel.RunsDry(toTheLastDrop: false) || race.Energy.RunsDry(toTheLastDrop: false)));
-        // Whoever comes in while the pits are closed gets a penalty, also when he was told "next lap" a lap ago. There may still be time for them to open.
+        // Whoever comes in while the pits are closed gets a penalty.
         var isOpen = race.Frame.PitsOpen;
-        var comes = _told == lap || (!isOpen && _window == (lap, lap) && seconds < CalledFrom);
         if (isDue && isOpen) CallIn(race, lap, seconds, empty);
-        else if (comes && race.Track.WayToPits > 0 && (plan is not null || !isOpen))
+        else if (_told == lap && race.Track.WayToPits > 0 && (plan is not null || !isOpen))
         {
             // He was told to come in on this lap, and that is not right any more.
             _told = -1;
-            if (!isOpen) _window = (-1, -1);
             Waiting = false;
             if (seconds > TooLate) Want(race, "box.changed", seconds);
         }
@@ -129,13 +127,11 @@ internal sealed class StopNotice() : Notice("stops")
         if (_letter == '\0') _letter = letter;
         if (!isNew && letter == _letter) _planSince = race.Now;
         var isSure = race.Now - _planSince > (race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter ? StandsLaps * LapTime(race) : Stands) && _changes < ChangesPerStint;
-        // While the pits are closed nobody hears of a lap on which he may come in.
-        var isOpen = race.Frame.PitsOpen && race.Strategy.KnowsTheLane;
         // Two words are enough for a plan they have agreed on before the race.
         if (letter != _letter && letter != '\0' && isSure) Want(race, "plan.letter", 120, new(-1, Event: new RaceEvent { Value = letter }), urgency: 2);
         // Behind the line it would be the lap after.
-        else if (isOpen && next == lap + 1 && _window.Last < 0) Want(race, "box.next", float.MinNumber(60, SecondsTo(race, 0) - OverBefore));
-        else if (isOpen && first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
+        else if (next == lap + 1 && _window.Last < 0) Want(race, "box.next", float.MinNumber(60, SecondsTo(race, 0) - OverBefore));
+        else if (first > 0 && last > first && lap >= first - 1 && lap < last && _window.Last < 0) Want(race, "window.any", AsLongAsTrue);
         else if (isNew && isSure && (next < 0 || next > lap + 1)) Want(race, "plan.changed", 120);
         else if (Waits is not null) Drop();
     }

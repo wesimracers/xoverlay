@@ -121,8 +121,6 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         var last = Moment with { Lap = 24 };
         Assert.Equal(("BOX THIS LAP", 2), (Rows(last)[0], Calls(last)));
         Assert.Equal(("PITS CLOSED", 0), (Rows(last with { PitsClosed = true })[0], Calls(last with { PitsClosed = true })));
-        // Behind a closed lane the strategist calls nobody in, see StrategyDesk.CallsIn.
-        Assert.Equal("PITS CLOSED", Rows(last with { PitsClosed = true, CallsIn = false })[0]);
         // It only matters on the lap of the stop.
         Assert.Equal("ANY LAP 22–27", Rows(Moment with { PitsClosed = true })[0]);
     }

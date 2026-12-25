@@ -153,6 +153,8 @@ public sealed partial class Director
             case HeardKind.RadioCheck: Answer(race, "radio.check"); return true;
             // Right after our call it is his answer to it.
             case HeardKind.Coming when !_stops.Waiting: Answer(race, "radio.copy"); return true;
+            // Nobody has spoken of a stop: "vale en esta vuelta" was "¿paro en esta vuelta?", and only its first word was misheard.
+            case HeardKind.Noted when heard.Topic == "pit" && !IsAboutStop: return Ask(race, heard.Topic);
             case HeardKind.Noted or HeardKind.Coming: _stops.Answer(); return true;
             case HeardKind.Order: return heard.Order is { } order && Take(race, order);
             case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;
@@ -160,23 +162,26 @@ public sealed partial class Director
         }
     }
 
+    /// <summary>The name of what he has heard last, as long as he may still be speaking of it.</summary>
+    private string JustHeard => _now - _silentSince < HalfAnOrder ? _last?.Call?.Name ?? "" : "";
+    private bool IsAsked => AsksForPress(JustHeard) && _pits.State == PitDeskState.Waiting;
+    /// <summary>What he says now can be his answer to something about the stop.</summary>
+    private bool IsAboutStop => _stops.Waiting || IsAsked || JustHeard is var heard && (heard == "answer.pit" || heard.Split('.')[0] is "box" or "window" or "plan");
+
     /// <summary>What he says back to "box this lap" and "press confirm". False = he was asked nothing of that kind, and it can mean anything.</summary>
     private bool TakeReply(RaceState race, string reply)
     {
-        var heard = _now - _silentSince < HalfAnOrder ? _last?.Call?.Name ?? "" : "";
-        var isAsked = AsksForPress(heard) && _pits.State == PitDeskState.Waiting;
-        var isAboutStop = _stops.Waiting || isAsked || heard.Split('.')[0] is "box" or "window" or "plan" || heard == "answer.pit";
         switch (reply)
         {
             // Only his button sends it: he hears the same once more.
             case "confirm" when _pits.State == PitDeskState.Waiting: Answer(race, AsksToConfirm); return true;
-            case "no" when isAsked: Refuse(race); break;
-            case "no" when heard == "order.set" && race.Orders.Newest is { } order:
+            case "no" when IsAsked: Refuse(race); break;
+            case "no" when JustHeard == "order.set" && race.Orders.Newest is { } order:
                 race.Orders.Remove(order);
                 Answer(race, "order.stopped");
                 return true;
-            case "later" when !isAboutStop: _quietUntil = _now + NotNow; break;
-            case "stay" when !isAboutStop && (CanThink || _desk?.Expects(race) == true): case "no" when !_stops.Waiting: case "confirm": return false;
+            case "later" when !IsAboutStop: _quietUntil = _now + NotNow; break;
+            case "stay" when !IsAboutStop && (CanThink || _desk?.Expects(race) == true): case "no" when !_stops.Waiting: case "confirm": return false;
         }
         // It is his decision, but not when the tank is empty.
         var isEmpty = _stops is { Waiting: true, IsEmpty: true };

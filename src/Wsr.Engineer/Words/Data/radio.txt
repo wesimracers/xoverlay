@@ -170,11 +170,19 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't listen yet. Choose a service in the settings.
-pt-BR any  Ainda não consigo ouvir. Escolhe um serviço nas configurações.
-pt-PT any  Ainda não consigo ouvir. Escolhe um serviço nas definições.
-es-ES any  Aún no puedo escucharte. Elige un servicio en los ajustes.
-es-419 any  Aún no puedo escucharte. Elige un servicio en la configuración.
+en    any  I can't hear you yet. The settings show what to do.
+pt-BR any  Ainda não consigo te ouvir. As configurações mostram o que fazer.
+pt-PT any  Ainda não te consigo ouvir. As definições mostram o que fazer.
+es-ES any  Aún no puedo oírte. Los ajustes dicen qué hacer.
+es-419 any  Aún no puedo oírte. La configuración dice qué hacer.
+
+# The recogniser on this PC has fallen over. It starts again by itself.
+[radio.ears-lost] 1
+en    any  I lost you there. Ask me again in a moment.
+pt-BR any  Perdi o que você disse. Me pergunta de novo daqui a pouco.
+pt-PT any  Perdi o que disseste. Pergunta-me outra vez daqui a pouco.
+es-ES any  He perdido lo que has dicho. Pregúntame otra vez en un momento.
+es-419 any  Perdí lo que dijiste. Pregúntame otra vez en un momento.
 
 # ---- What the driver asked to be told
 
@@ -231,6 +239,16 @@ en    any  Copy. I'll remind you on {order.on_lap}.
 pt-BR any  Copiado. Te lembro na {order.on_lap}.
 pt-PT any  Entendido. Lembro-te na {order.on_lap}.
 es    any  Recibido. Te lo recuerdo en la {order.on_lap}.
+? order.left_laps
+en    any  Copy. I'll tell you with {order.left_laps} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_laps}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_laps}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_laps}.
+? order.left_min
+en    any  Copy. I'll tell you with {order.left_min} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_min}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_min}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_min}.
 ? order.where
 en    any  Copy. I'll remind you {order.where}.
 pt-BR any  Copiado. Te lembro {order.where}.

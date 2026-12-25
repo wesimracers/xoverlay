@@ -150,8 +150,7 @@ public sealed class StrategyOverlay : Overlay
         var isCalled = here && now.CallsIn;
         var text = now.Plan is null ? "NO PLAN YET"
             : stop is not { } next ? "TO THE FLAG"
-            : here && now.PitsClosed ? "PITS CLOSED"
-            : isCalled ? "BOX THIS LAP"
+            : isCalled ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
             : !old && first < last && next.Lap >= first && next.Lap <= last ? Format.Line(buffer, $"ANY LAP {Math.Max(first, now.Lap)}\u2013{last}")
             : Format.Line(buffer, $"BOX L{next.Lap}");
         var place = Box.FromEdges(row.X, row.Y, Goal(now.Goal, race, style, list, row) - (2 * unit), row.Bottom);
@@ -450,6 +449,8 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.LastLap => "last lap",
                 OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
+                OrderWhen.LapsLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} laps to go"),
+                OrderWhen.MinutesLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} min to go"),
                 _ => "reminder",
             }, ref used);
         }

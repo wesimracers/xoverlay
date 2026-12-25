@@ -235,30 +235,6 @@ public sealed class StrategyBrainTests
             Assert.Equal(tyres, _brain.Solve(At(11, 38, 20) with { Fade = 0.065f, Standing = [new PlannedStop(24, 30, float.NaN, tyres)] }).Plan!.Stops[0].Tyres);
     }
 
-    /// <summary>
-    /// Behind the safety car, two laps before the flag and with fuel for ten more: whether there is a last lap more nobody knows, and the stop would only be made on that one. Its
-    /// price counted with that chance, but what the yellow takes off it in full, so he was called in for no fuel and no tyres.
-    /// </summary>
-    [Theory]
-    [InlineData(27, 26)]
-    [InlineData(26, 27)]
-    public void Under_yellow_nobody_comes_in_for_nothing(int likely, int other)
-    {
-        foreach (var chance in (float[])[0.1f, 0.25f, 0.5f, 0.75f, 0.9f])
-            Assert.Empty(_brain.Solve(At(25, 27, 14) with { Yellow = true, Yellows = 1, Lengths = [new RaceLength(likely, chance), new RaceLength(other, 1 - chance)] }).Plan!.Stops);
-        var random = new Random(3);
-        for (var i = 0; i < 150; i++)
-        {
-            var (lap, left) = (random.Next(2, 40), random.Next(1, 14));
-            var input = At(lap, lap + left, random.Next(1, 30)) with
-            {
-                Yellow = true, Yellows = random.Next(3), TyreAge = random.Next(30), IsChanging = random.Next(4) == 0,
-                Lengths = [.. new[] { left, left - 1, left + 1 }.Where(static laps => laps >= 0).OrderBy(_ => random.Next()).Select((laps, at) => new RaceLength(lap + laps, at == 0 ? 0.6f : 0.2f))],
-            };
-            Assert.DoesNotContain(_brain.Solve(input).Plan!.Stops, stop => stop is { Fuel: <= 0, Tyres: TyreMark.Unknown });
-        }
-    }
-
     [Fact]
     public void Yellows_are_worth_something_only_where_they_can_come()
     {
@@ -270,54 +246,9 @@ public sealed class StrategyBrainTests
         Assert.Equal(30, often.Plan.Stops[0].Lap);
     }
 
-    /// <summary>Behind the safety car the field closes up: "Box this lap. Clean air." was reckoned as if everybody went on racing, and he came out in a queue. The place is all that can be said.</summary>
     [Fact]
-    public void Under_yellow_nobody_promises_clean_air_after_the_stop()
-    {
-        var input = At(20, 45, 11) with { ExitAfterLine = true, Cars = [Rival(1, 90, 100) with { Laps = 18, Share = 0.7f, NextStop = 30 }, Rival(2, 0, 100) with { Laps = 18, Share = 0, NextStop = 30 }] };
-        var (green, yellow) = (_brain.Solve(input).Rejoin[0], _brain.Solve(input with { Yellow = true, Yellows = 1 }).Rejoin[0]);
-        Assert.True(green is { ClassPosition: 2, TrafficCost: < 0.5f, GapAhead: > 20, CarAhead: 1 }, $"{green}");
-        Assert.True(yellow is { ClassPosition: 2, TrafficCost: float.NaN, GapAhead: float.NaN, GapBehind: float.NaN, CarAhead: -1, CarBehind: -1, Trust: Trust.Estimated }, $"{yellow}");
-        // As cheap as the strategist himself reckons with.
-        Assert.InRange(yellow.PitLoss / green.PitLoss, 0.4f, 0.5f);
-    }
-
-    /// <summary>
-    /// "Box next lap" was the word on every lap of a yellow: a lap later there might have come another yellow, and that made each stop two seconds dearer than the one a lap after it.
-    /// Who believed it came in when the race was green again. Only behind a closed lane is the next lap the first one.
-    /// </summary>
-    [Fact]
-    public void Under_yellow_a_stop_is_not_put_off_from_lap_to_lap()
-    {
-        var random = new Random(7);
-        var stops = 0;
-        for (var i = 0; i < 100; i++)
-        {
-            // One full tank is enough from here on: else a lap more can save him a second stop.
-            var (lap, left) = (random.Next(2, 40), random.Next(5, 29));
-            var input = At(lap, lap + left, random.Next(3, 29)) with { Yellow = true, Yellows = 0.5f + random.NextSingle(), TyreAge = random.Next(30) };
-            // Without a plan, and when he was told "next lap" a lap ago.
-            foreach (var standing in (PlannedStop[]?[])[null, [new PlannedStop(lap, 40, float.NaN, 'D')]])
-            {
-                if (_brain.Solve(input with { Standing = standing }).Plan!.Stops is not [var open, ..]) continue;
-                var closed = _brain.Solve(input with { Standing = standing, Closed = true }).Plan!.Stops[0];
-                Assert.True(open.Lap == lap && closed.Lap == lap + 1, $"lap {lap} of {lap + left}, {input.Fuel.Level} L, tyres {input.TyreAge}, told before {standing is not null}: {open.Lap}, behind a closed lane {closed.Lap}");
-                stops++;
-            }
-        }
-        Assert.True(stops > 100, $"{stops}");
-    }
-
-    /// <summary>And the window closes with the yellow: beside "box next lap" the panel said "any lap 12 to 22, they all cost the same".</summary>
-    [Fact]
-    public void Under_a_yellow_a_stop_is_cheap_and_comes_at_once()
-    {
-        var input = At(20, 50, 11);
-        var (green, yellow) = (_brain.Solve(input), _brain.Solve(input with { Yellow = true, Yellows = 1 }));
-        Assert.InRange(yellow.Plan!.Stops[0].Lap, 20, 21);
-        Assert.True(green.Window.Last > 25, $"window {green.Window}");
-        Assert.Equal(21, yellow.Window.Last);
-    }
+    public void Under_a_yellow_a_stop_is_cheap_and_comes_at_once() =>
+        Assert.InRange(_brain.Solve(At(20, 50, 11) with { Yellow = true, Yellows = 1 }).Plan!.Stops[0].Lap, 20, 21);
 
     [Fact]
     public void Under_a_yellow_nobody_comes_in_for_nothing()

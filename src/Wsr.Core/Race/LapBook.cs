@@ -78,7 +78,7 @@ public sealed class CarLaps
     public ReadOnlySpan<LapRecord> All => CollectionsMarshal.AsSpan(_laps);
     /// <summary>The newest finished lap with a known time, whatever its marks. NaN when none.</summary>
     public float Last { get; internal set; } = float.NaN;
-    /// <summary>Fastest completed lap, also when the game calls it invalid, and also when it was driven before we came. In iRacing without the first lap of a race.</summary>
+    /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid, and also when it was driven before we came. In iRacing without the first lap of a race.</summary>
     public float Best { get; internal set; } = float.NaN;
     /// <summary>The newest lap is known and counts. Else its time says nothing about who is quick.</summary>
     public bool LastCounts => Last > 0 && !(_laps is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(Last));
@@ -384,7 +384,7 @@ public sealed class LapBook : RaceModule
     /// <summary>Keeps the best laps. The lap after the start is always better than the start itself: that is no news. A lap that does not count is only the driver's own best.</summary>
     private void Improve(int car, float time, bool valid = true, bool tell = false)
     {
-        if (time is not (>= (float)ShortestLap and <= 2000) || Info.Driver(car) is not { } driver) return;
+        if (time is not (>= 20 and <= 2000) || Info.Driver(car) is not { } driver) return;
         var (own, all) = (_cars[car].Best, ClassBest(driver.ClassId));
         if (!(time >= own)) _cars[car].Best = time;
         if (!valid) return;

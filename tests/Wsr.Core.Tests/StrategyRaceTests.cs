@@ -284,31 +284,6 @@ public sealed class StrategyRaceTests
     }
 
     /// <summary>
-    /// The pits are closed when a yellow begins and open in the middle of a lap. Until then he stays out, from then on he is called in on this very lap: "next lap" came on every
-    /// lap of the yellow, and nobody had thought of the lane.
-    /// </summary>
-    [Fact]
-    public void When_the_pits_open_under_a_yellow_he_is_called_in_on_this_lap()
-    {
-        var (yellowFrom, opens, called, line, before) = (double.NaN, double.NaN, double.NaN, 0.0, 0);
-        Play(DemoScript.Dry, 1300, null, (race, _) =>
-        {
-            var (desk, lap, now) = (race.Strategy, race.Frame.PlayerCar.Lap, race.Now);
-            if (double.IsNaN(yellowFrom) && lap == 6 && desk.Plan is { Stops: [{ Lap: > 8 }, ..] }) (yellowFrom, opens) = (now, now + 130);
-            if (lap != before) (line, before) = (now, lap);
-            if (!(now > yellowFrom) || !double.IsNaN(called)) return;
-            if (now >= opens) called = desk.CallsIn ? now : double.NaN;
-            else Assert.True(!desk.CallsIn && (now < Math.Max(yellowFrom, line) + 10 || desk.Plan!.Stops[0].Lap == lap + 1), $"{now - yellowFrom:F0} s after the yellow, lap {lap}: {desk.Plan!.Stops[0].Lap}");
-        }, frame =>
-        {
-            if (frame.SessionTime < yellowFrom || double.IsNaN(yellowFrom)) return;
-            frame.Flags |= TrackFlags.Caution;
-            frame.PitsOpen = frame.SessionTime >= opens;
-        });
-        Assert.InRange(called - opens, 0, 8);
-    }
-
-    /// <summary>
     /// He has taken too little and comes in once more for a drop. In a recorded race all the others were to do the same, the leader too. Then the race is a lap
     /// shorter, for that he has enough, so it is a lap longer again: the number of laps changed every second, and "last lap" came a lap too early.
     /// </summary>

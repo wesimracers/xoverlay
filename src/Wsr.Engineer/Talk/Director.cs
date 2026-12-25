@@ -372,7 +372,7 @@ public sealed partial class Director
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
             "rival.pits" when subject.Event.Value > 0 => Pitted(subject.Event),
-            "box.changed" => StayOut(race),
+            "box.changed" => new FactSheet(default, sendNames: false).Block("stop").Word("call", "stay_out"),
             "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
             "pit.set" when _card.Taken is { } taken => taken,
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
@@ -385,13 +385,6 @@ public sealed partial class Director
     }
 
     private static readonly FactSheet NoFacts = new(default, sendNames: false);
-
-    /// <summary>Behind a closed lane he hears why.</summary>
-    private static FactSheet StayOut(RaceState race)
-    {
-        var sheet = new FactSheet(default, sendNames: false).Block("stop").Word("call", "stay_out");
-        return race.Frame.PitsOpen ? sheet : sheet.Word("pit_lane", "closed");
-    }
 
     /// <summary>Who has come in, see <see cref="Notice.Pitted"/>.</summary>
     private static FactSheet Pitted(in RaceEvent happened)
