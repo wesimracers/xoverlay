@@ -152,7 +152,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         Begin(wish, without: null, async stop =>
         {
             var report = withReport ? await _with.Report(wish).ConfigureAwait(false) : "";
-            _crew = new WorkshopCrew(brain, chosen.Model, _source!, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands, chosen.Manner);
+            _crew = new WorkshopCrew(brain, chosen.Model, _source!, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands);
             _crew.Does += what => Show(new(WorkshopStep.Works, $"{what}.", Cost: Cost), stop);
             _crew.Order(wish, report + LastChange(), said);
             await GoOnAsync(stop).ConfigureAwait(false);

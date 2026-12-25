@@ -41,11 +41,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>The questions about sessions that are over, by the id of the session.</summary>
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
-    private string _choices = "", _language = "", _thinks = "";
-    /// <summary>What an answer takes and costs with the AI he has chosen: another one starts anew.</summary>
-    private AnswerMeter _meter = new();
-    /// <summary>What the services say about their models. Empty as long as they are asked, or when they do not answer.</summary>
-    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _models = new();
+    private string _choices = "", _language = "";
     private int _windowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
@@ -70,10 +66,10 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             var engineer = _settings.Engineer;
             if (!shift.MayTalk) return Attention("He stays silent until you have read the note on his page.");
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
-            if (!_costs.MaySpend) return Attention($"Your spending limit is reached. {(MayThink(parts.Deep.Part ?? parts.Quick.Part) ? "Your ChatGPT plan, fixed" : "Fixed")} sentences and the Windows voice go on.");
+            if (!_costs.MaySpend) return Attention($"Your spending limit is reached. {(MayThink(parts.Quick.Part ?? parts.Deep.Part) ? "Your ChatGPT plan, fixed" : "Fixed")} sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
             // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
-            (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.Ears, parts.Ears.Missing)];
+            (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing)];
             foreach (var (choice, missing) in all)
                 if (choice.Provider.Length > 0 && missing.Length > 0) return Attention(missing);
             var speaks = parts.Mouth.Part switch
@@ -83,9 +79,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             var hears = parts.Listener is not null;
             // He has done half of it, and would wait for an answer that cannot come.
             if (hears && !_settings.Buttons.Has(CommandKind.Talk)) return Attention($"{speaks}. He can hear you, but you have no button to talk with him yet: choose one on his page.");
-            if (!hears && (parts.Deep.Part ?? parts.Quick.Part) is { } deaf) return Attention($"{speaks} and thinks with {NameOf(deaf.Provider)}, but he cannot hear you. {parts.Ears.Missing}".TrimEnd());
+            if (!hears && (parts.Quick.Part ?? parts.Deep.Part) is { } deaf) return Attention($"{speaks} and thinks with {NameOf(deaf.Provider)}, but he cannot hear you. {parts.Ears.Missing}".TrimEnd());
             var spent = _costs.Session.Usd;
-            return new ServiceState(Health.Good, (parts.Deep.Part ?? parts.Quick.Part) switch
+            return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 _ when parts.Ears.Missing.Length > 0 => $"{speaks}. {parts.Ears.Missing}",
@@ -99,8 +95,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     // ---- for the workshop ----
 
-    /// <summary>Who mends the program, with the driver's choice and key. Also while the engineer is off.</summary>
-    public Chosen<IBrain> Thinker => _services.ForTheWorkshop(_settings.Engineer);
+    /// <summary>Who thinks when there is time for it, with the driver's choice and key. Also while the engineer is off.</summary>
+    public Chosen<IBrain> Thinker => _services.Make(_settings.Engineer).Deep;
 
     /// <summary>US dollars, and whether his limits allow more.</summary>
     public decimal SpentUsd => _costs.All.Usd;
@@ -166,7 +162,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         _windowsVoices = Math.Max(_windowsVoices, _windows.Voices.Count);
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
-            ChoiceOf(engineer.QuickBrain), ChoiceOf(engineer.DeepBrain),
+            engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
             engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
             settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
         if (_shift is null || choices != _choices || engineer.Language != _language)
@@ -175,17 +171,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             var isHisOwn = choices == _choices && _shift?.LanguageNow == engineer.Language;
             (_choices, _language) = (choices, engineer.Language);
             var parts = _parts = _services.Make(engineer);
-            var thinks = $"{ChoiceOf(engineer.QuickBrain)} {ChoiceOf(engineer.DeepBrain)} {parts.Deep.Part?.Provider} {parts.Deep.Model}";
-            if (thinks != _thinks) (_thinks, _meter) = (thinks, new AnswerMeter(() => _costs.All.Usd));
             var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf) { BoughtLaps = settings.Race.Target.BoughtAllowed };
-            var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Meter = _meter, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
+            var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
             if (_shift is null) _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
             else if (!isHisOwn) _shift.Use(setup);
         }
         _shift.MayTalk = engineer.WarningAccepted >= EngineerPage.WarningVersion;
     }
-
-    private static string ChoiceOf(BrainChoice brain) => $"{brain.Provider} {brain.Model} {brain.Effort} {brain.Still} {brain.Fast}";
 
     private Task End()
     {
@@ -234,33 +226,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
         : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Listener),
-            NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing) { Brain = new BrainNow(parts.Deep.Part?.Provider ?? "", parts.Deep.Model, _meter.Mean.Seconds, _meter.Mean.Cents) };
-
-    public IReadOnlyList<BrainModel> Models(string service, bool quick)
-    {
-        if (_services.Brain(service) is not { } brain) return [];
-        // One free call, the first time the page wants to know.
-        if (_services.IsReady(service) && _models.TryAdd(service, [])) _ = AskAsync();
-        var first = brain.Recommended(quick);
-        var found = _models.GetValueOrDefault(service) is { Count: > 0 } known ? known : [.. first.Union(brain.Recommended(!quick))];
-        return [.. first.Where(found.Contains).Concat(found.Except(first)).Select(id =>
-        {
-            var traits = ModelTraits.Of(service, id);
-            return new BrainModel(id, traits.Name, traits.Most, traits.StillUpTo, traits.FastTimes);
-        })];
-
-        async Task AskAsync()
-        {
-            try
-            {
-                _models[service] = await brain.ListModelsAsync(CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (AiException)
-            {
-                // Then he sees those the app knows. What is wrong with the key stands beside it.
-            }
-        }
-    }
+            NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
 
     public IReadOnlyList<(string Id, string Title)> Voices
     {

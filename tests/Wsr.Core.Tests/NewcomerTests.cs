@@ -49,8 +49,8 @@ public sealed partial class NewcomerTests : IDisposable
     [Fact]
     public void Whoever_moves_the_overlays_from_Home_reads_how_and_in_which_game()
     {
-        Assert.Contains("Drag every overlay to where you want it in iRacing. They snap", Moving("Home", "iRacing", any: true), StringComparison.Ordinal);
-        Assert.Contains("Drag every overlay to where you want it. They snap", Moving("Overlays", "", any: true), StringComparison.Ordinal);
+        Assert.Contains("Drag every overlay to where you want it in iRacing. Pull an edge", Moving("Home", "iRacing", any: true), StringComparison.Ordinal);
+        Assert.Contains("Drag every overlay to where you want it. Pull an edge", Moving("Overlays", "", any: true), StringComparison.Ordinal);
         Assert.Contains("All overlays are off. Switch on first what you want to see.", Moving("Home", "iRacing", any: false), StringComparison.Ordinal);
         Assert.Contains("All overlays are off. Switch on first what you want to see.", Moving("Overlays", "", any: false), StringComparison.Ordinal);
 

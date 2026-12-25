@@ -16,9 +16,6 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     /// <summary>Where the sentences that cannot wait are kept in the voices of the services. Null: they are made when they are needed.</summary>
     public ClipStore? Store { get; init; }
 
-    /// <summary>Learns what an answer takes and costs.</summary>
-    public AnswerMeter Meter { get; init; } = new();
-
     /// <summary>False when the driver's own limit is reached: then no line stays open for the next question.</summary>
     public Func<bool> MaySpend { get; init; } = static () => true;
 
@@ -29,36 +26,6 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     public bool Speaks => Parts.Mouth.Part is not null;
 
     public bool WindowsSpeaks => Parts.Mouth.Part?.Provider == Windows.Provider;
-}
-
-/// <summary>What an answer of the AI takes and costs with what the driver has chosen: the mean of the last ten, measured. Any thread.</summary>
-/// <param name="spent">All that was paid until now, in US dollars.</param>
-public sealed class AnswerMeter(Func<decimal>? spent = null)
-{
-    private const int Most = 10;
-    private readonly Lock _gate = new();
-    private readonly Queue<(double Seconds, decimal Usd)> _last = [];
-
-    internal decimal Spent => spent?.Invoke() ?? 0;
-
-    /// <summary>Zero as long as he has answered nothing.</summary>
-    public (float Seconds, float Cents) Mean
-    {
-        get
-        {
-            lock (_gate) return _last.Count == 0 ? default : ((float)_last.Average(answer => answer.Seconds), (float)_last.Average(answer => answer.Usd * 100));
-        }
-    }
-
-    /// <param name="seconds">From letting go of the button to the first sentence.</param>
-    internal void Add(double seconds, decimal usd)
-    {
-        lock (_gate)
-        {
-            _last.Enqueue((seconds, usd));
-            if (_last.Count > Most) _last.Dequeue();
-        }
-    }
 }
 
 /// <param name="Picture">The situation in about a page. On the race thread.</param>
@@ -73,9 +40,6 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
     /// </summary>
     public static readonly Knowledge Everything = new(static (race, rules) => RacePicture.Whole(race.OnScreen, rules), Lookups.All,
         static (call, race, rules, stop) => Lookups.AnswerAsync(call, call.Name == Lookups.CompareTarget ? race : race.OnScreen, rules, stop));
-
-    /// <summary>What seldom changes: it goes to the AI before the conversation, and the services keep it. On the race thread. Null = nothing.</summary>
-    public Func<RaceState, PictureRules, FactSheet?> Background { get; init; } = static (_, _) => null;
 
     /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
     public bool HasGarage { get; init; }

@@ -40,7 +40,7 @@ public sealed class SlotsTests
         var sheet = new FactSheet(new Units(true, true), true).Block("ahead").Word("gap_trend", "closing")
             .Add("catch_from", from, FactKind.Laps, 1, Trust.Estimated).Add("catch_to", to, FactKind.Laps, 1, Trust.Estimated);
         var written = language == Language.English ? "You catch him in {ahead.catch_from_laps} to {ahead.catch_to_laps}." : "Você pega ele entre {ahead.catch_from_laps} e {ahead.catch_to_laps}.";
-        Assert.Equal(spoken, new SentenceCheck(language, sheet, isOurs: true).Check(written).Text);
+        Assert.Equal(spoken, new SentenceCheck(language, sheet).Check(written).Text);
     }
 
     [Theory]
@@ -62,7 +62,7 @@ public sealed class SlotsTests
         Assert.Equal(straight, At(new Place(PlaceKind.StraightAfterTurn, 5, "", 0.3f)));
         Assert.Equal(name, At(new Place(PlaceKind.Turn, 2, "S do Sol", 0.3f)));
 
-        string At(Place place) => new SentenceCheck(language, new FactSheet(new Units(true, true), true).Block("corner").Where("where", place), isOurs: true).Check(written).Text;
+        string At(Place place) => new SentenceCheck(language, new FactSheet(new Units(true, true), true).Block("corner").Where("where", place)).Check(written).Text;
     }
 
     [Theory]
@@ -75,14 +75,14 @@ public sealed class SlotsTests
     public void Two_places_are_said_alike(Language language, string written, string spoken)
     {
         var sheet = new FactSheet(new Units(true, true), true).Block("from").Where("where", new Place(PlaceKind.Turn, 5, "", 0.3f)).Block("to").Where("where", new Place(PlaceKind.Turn, 7, "", 0.4f));
-        Assert.Equal(spoken, new SentenceCheck(language, sheet, isOurs: true).Check(written).Text);
+        Assert.Equal(spoken, new SentenceCheck(language, sheet).Check(written).Text);
     }
 
     [Fact]
     public void The_other_unit_stands_for_the_one_the_driver_has_chosen()
     {
-        Assert.Equal("Thirty-one litres left.", new SentenceCheck(Language.English, Picture.Fixed(), isOurs: true).Check("{fuel.left_gal} left.").Text);
-        Assert.Equal("Eight point three gallons left.", new SentenceCheck(Language.English, Picture.Fixed(metric: false), isOurs: true).Check("{fuel.left_l} left.").Text);
+        Assert.Equal("Thirty-one litres left.", new SentenceCheck(Language.English, Picture.Fixed()).Check("{fuel.left_gal} left.").Text);
+        Assert.Equal("Eight point three gallons left.", new SentenceCheck(Language.English, Picture.Fixed(metric: false)).Check("{fuel.left_l} left.").Text);
     }
 
     [Theory]
@@ -94,7 +94,7 @@ public sealed class SlotsTests
     [InlineData("Fuel for fuel.left_laps}.", "not complete")]
     public void A_path_that_cannot_be_said_is_refused_with_the_reason(string written, string reason)
     {
-        var result = new SentenceCheck(Language.English, Picture.Fixed(), isOurs: true).Check(written);
+        var result = new SentenceCheck(Language.English, Picture.Fixed()).Check(written);
         Assert.False(result.Ok);
         Assert.Equal("", result.Text);
         Assert.Equal(ProblemKind.Slot, Assert.Single(result.Problems).Kind);
@@ -103,7 +103,7 @@ public sealed class SlotsTests
 
     private static string Say(Language language, string written)
     {
-        var result = new SentenceCheck(language, Picture.Fixed(), isOurs: true).Check(written);
+        var result = new SentenceCheck(language, Picture.Fixed()).Check(written);
         Assert.True(result.Ok, result.Complaint);
         return result.Text;
     }

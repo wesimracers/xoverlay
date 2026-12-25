@@ -42,7 +42,7 @@ internal sealed class TalkStage
         Microphone = new StageMicrophone(this);
         Race = new StageRace(this);
         (Voice, Mouth, Windows) = (new StageVoice(this), new StageMouth(this, "xai"), new StageMouth(this, "windows") { FirstSound = 0.05 });
-        (Brain, Other, Ears) = (new StageBrain(this, "brain"), new StageBrain(this, "other"), new StageEars(this));
+        (Quick, Deep, Ears) = (new StageBrain(this, "quick"), new StageBrain(this, "deep"), new StageEars(this));
         if (settings is not null) Settings = settings;
         prepare?.Invoke(this);
         Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump) { Book = Book };
@@ -64,12 +64,11 @@ internal sealed class TalkStage
     public StageMouth Mouth { get; }
     public StageMouth Windows { get; }
     public StageEars Ears { get; }
-    public StageBrain Brain { get; }
-    /// <summary>Answers instead while he drives.</summary>
-    public StageBrain Other { get; }
+    public StageBrain Quick { get; }
+    public StageBrain Deep { get; }
     public EngineerSettings Settings { get; set; } = new() { Voice = new() { Provider = "xai" } };
-    public bool HasBrain { get; set; } = true;
-    public bool HasOther { get; set; }
+    public bool HasQuick { get; set; } = true;
+    public bool HasDeep { get; set; } = true;
     public bool HasVoice { get; set; } = true;
     public bool Writes { get; set; }
     /// <summary>What may leave this PC.</summary>
@@ -79,7 +78,6 @@ internal sealed class TalkStage
     public DebugBook Book { get; set; } = DebugBook.None;
     /// <summary>False: the driver's own limit is reached.</summary>
     public bool MaySpend { get; set; } = true;
-    public AnswerMeter Meter { get; } = new();
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public List<OwnWord> OwnWords { get; } = [];
@@ -108,14 +106,14 @@ internal sealed class TalkStage
         {
             var isWindows = Settings.Voice.Provider == "windows";
             var mouth = isWindows ? Windows : Mouth;
-            var parts = new EngineerParts(new(HasOther ? Other : null, "other-model", ""), new(HasBrain ? Brain : null, "brain-model", HasBrain ? "" : "No key yet."),
+            var parts = new EngineerParts(new(HasQuick ? Quick : null, "quick-model", HasQuick ? "" : "No key yet."), new(HasDeep ? Deep : null, "deep-model", ""),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
             var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,
-                Knows = Hands is { } hands ? knows.With(hands) : knows, Store = Store, MaySpend = () => MaySpend, Meter = Meter,
+                Knows = Hands is { } hands ? knows.With(hands) : knows, Store = Store, MaySpend = () => MaySpend,
             };
         }
     }
@@ -408,8 +406,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
     /// <summary>How sure it is of what it has heard. Most do not say.</summary>
     public float Certainty { get; set; } = float.NaN;
-    /// <summary>What the ears have written down before the app put it right.</summary>
-    public string AsHeard { get; set; } = "";
     /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
     public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
@@ -477,7 +473,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             }
             _question = $"q{++_questions}";
             Post(turn, new LiveHeard(words));
-            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty, AsHeard = voice.AsHeard });
+            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty });
         }
 
         /// <summary>The line is gone for good.</summary>

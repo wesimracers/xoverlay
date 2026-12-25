@@ -158,6 +158,7 @@ public sealed class TablesTests
     {
         var context = TablesStage.Alone(sim, show: frame => (frame.TimeRemaining, frame.Cars[0].Lap, frame.Cars[0].LapsCompleted) = ((23 * 3600) + 3599, 512, 511));
         var race = context.Race;
+        race.Update(race.Frame, race.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "", 24 * 3600, -1)] });
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotal), 815);
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalOther), 816);
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalSafe), 827);

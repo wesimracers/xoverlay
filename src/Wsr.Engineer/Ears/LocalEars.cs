@@ -119,8 +119,6 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         public float Certainty { get; private set; } = float.NaN;
 
-        public string AsHeard { get; private set; } = "";
-
         public void Send(ReadOnlySpan<byte> pcm)
         {
             lock (_sound) if (_sound.Length + pcm.Length <= Most) _sound.Write(pcm);
@@ -141,7 +139,6 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}");
             // What only makes sense with other words than those that were heard is a good guess, and no more.
             if (said.Length > 0) Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
-            if (said.Length > 0 && said != text) AsHeard = text;
             return said;
         }
 

@@ -80,7 +80,7 @@ public static class RacePicture
         if (race.Session is { IsRace: false } && !race.Frame.Player.Driving) blocks.StillToLearn();
         blocks.NotYet();
         blocks.NotReported();
-        return blocks.Sheet.Among([.. race.Info.Drivers.OfType<DriverEntry>().SelectMany(driver => rules.Names ? new[] { driver.CarNumber, driver.Name } : [driver.CarNumber])]);
+        return blocks.Sheet;
     }
 
     /// <summary>The facts for one fixed call, by the names its sentences use. What is not known is not in it: then the call stays unsaid.</summary>

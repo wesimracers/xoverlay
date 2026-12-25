@@ -4,8 +4,7 @@ using Wsr.Engineer.Facts;
 namespace Wsr.Engineer.Words;
 
 /// <summary>A fact together with what it is about and what it proves.</summary>
-/// <param name="Turn">Of a fact about one corner its number, else 0.</param>
-internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves, int Turn = 0)
+internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves)
 {
     public Subject Cars => Subject & Meaning.Who;
 }
@@ -18,7 +17,7 @@ internal sealed class FactIndex
     /// <summary>For each car the places it has in the sheet: the leader may be the car ahead too, and one from a look-up is in front or behind.</summary>
     private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
-    private readonly HashSet<string> _given = [], _changed = [], _field = [];
+    private readonly HashSet<string> _given = [], _changed = [];
 
     public FactIndex(FactSheet sheet, Lexicon lexicon)
     {
@@ -41,8 +40,6 @@ internal sealed class FactIndex
                 _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
             }
         }
-        foreach (var word in sheet.Field) _field.UnionWith(Token.Split(word, lexicon).Select(token => token.Text));
-        var turns = sheet.Facts.Where(fact => fact.Where.Turn > 0 && Ending(fact.Path).Key == "where").ToLookup(fact => Ending(fact.Path).Owner, fact => fact.Where.Turn);
         var classes = new Dictionary<Subject, string?>();
         foreach (var fact in sheet.Facts)
         {
@@ -50,7 +47,7 @@ internal sealed class FactIndex
             var car = owner is null ? Subject.None : known[owner];
             // The name of a car's own block says nothing more: "a.gap_s", "ahead.gap_s".
             var words = owner is not null && !owner.Contains('.', StringComparison.Ordinal) ? fact.Path[(owner.Length + 1)..] : fact.Path;
-            Entries.Add(new FactEntry(fact, ImpliedBy(fact.Kind, car | Meaning.Of(words)), Meaning.ProvenBy(fact), turns[fact.Path[..Math.Max(0, fact.Path.IndexOf('.', StringComparison.Ordinal))]].FirstOrDefault()));
+            Entries.Add(new FactEntry(fact, ImpliedBy(fact.Kind, car | Meaning.Of(words)), Meaning.ProvenBy(fact)));
             if (fact.Text.Length == 0) continue;
             var tokens = Token.Split(fact.Text, lexicon).Where(token => token.Kind is TokenKind.Word or TokenKind.Whole).Select(token => token.Text).ToArray();
             _given.UnionWith(tokens);
@@ -95,8 +92,7 @@ internal sealed class FactIndex
         string? Text(string path) => sheet.Facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
     }
 
-    /// <summary>"lap_9_time" and "lap_9.time": the number of the lap a fact is of, 0 when it is of none.</summary>
-    public static int LapIn(string path)
+    private static int LapIn(string path)
     {
         const string name = "lap_";
         var at = path.IndexOf(name, StringComparison.Ordinal);
@@ -126,12 +122,6 @@ internal sealed class FactIndex
 
     /// <summary>NaN when it is not given.</summary>
     public float ValueOf(string path) => Entries.Find(entry => entry.Fact.Path == path)?.Fact.Value ?? float.NaN;
-
-    /// <summary>One of the facts shows one of these.</summary>
-    public bool Shows(Claim claim) => Entries.Exists(entry => (entry.Proves & claim) != 0);
-
-    /// <summary>The number or a part of the name of somebody in this session, also of those the sheet says nothing about.</summary>
-    public bool IsInField(string word) => _numbers.ContainsKey(word) || _names.ContainsKey(word) || _field.Contains(word);
 
     /// <summary>A word that stands in one of the texts of the sheet.</summary>
     public bool IsGiven(string word) => _given.Contains(word);

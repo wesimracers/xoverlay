@@ -66,16 +66,16 @@ public sealed class AppToolsTests
             stage.Settings = new() { Language = "pt-BR", Voice = new() { Provider = "xai" } };
             stage.Radio.Use(stage.Setup);
         };
-        stage.Brain.Script.Enqueue([MoreCars]);
-        stage.Brain.Script.Enqueue(["Relative shows {program_1.now} cars ahead now."]);
+        stage.Quick.Script.Enqueue([MoreCars]);
+        stage.Quick.Script.Enqueue(["Relative shows {program_1.now} cars ahead now."]);
         stage.Ask("Speak Portuguese from now on").UntilSilent();
         Assert.Equal(["Relative shows seven cars ahead now."], stage.Speaker.Said);
-        Assert.DoesNotContain("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.DoesNotContain("portugu\u00EAs do Brasil", stage.Quick.Requests[^1].Rules, StringComparison.Ordinal);
         Assert.Contains("7 cars ahead", stage.Radio.Talk.Answer, StringComparison.Ordinal);
-        stage.Brain.Answers = static _ => ["Combust\u00EDvel para {fuel.left_laps}."];
+        stage.Quick.Answers = static _ => ["Combust\u00EDvel para {fuel.left_laps}."];
         stage.Ask("Como ficamos com a estrat\u00E9gia?").UntilSilent();
         Assert.Equal("Combust\u00EDvel para onze voltas e meia.", stage.Speaker.Said[^1]);
-        Assert.Contains("portugu\u00EAs do Brasil", stage.Brain.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.Contains("portugu\u00EAs do Brasil", stage.Quick.Requests[^1].Rules, StringComparison.Ordinal);
     }
 
     /// <summary>The check was made for races: "larger" is a gap there, "yellow flag" a danger, and "done" a lie. After a change these are plain words, and without one they stay what they were.</summary>
@@ -83,7 +83,7 @@ public sealed class AppToolsTests
     public async Task What_he_says_after_a_change_is_let_through()
     {
         var known = await Sheet("change_setting", """{"setting":"Overlays / Alerts / Yellow flag","value":"7"}""");
-        var race = new FactSheet(new Units(true, true), true).Block("me").Add("place", 4, FactKind.Place).Block("ahead").Word("car", "63").Add("gap", 3.4f, FactKind.Seconds, 1).Word("gap_trend", "closing").Block("session").Word("phase", "green").Word("flag", "none");
+        var race = new FactSheet(new Units(true, true), true).Block("me").Add("place", 4, FactKind.Place).Block("ahead").Word("car", "63").Add("gap", 3.4f, FactKind.Seconds, 1);
         (string Language, string Words)[] said =
         [
             ("en", "Done, the wind is off now."), ("en", "I turned it off."), ("en", "I speak Portuguese from now on."), ("en", "Everything is bigger now."), ("en", "The text is larger now, at {program_1.now}."), ("en", "No more yellow flag alerts."),
@@ -91,9 +91,9 @@ public sealed class AppToolsTests
             ("es-ES", "Listo, el viento est\u00E1 apagado."), ("es-419", "Listo, ya cambi\u00E9 el tama\u00F1o."),
         ];
         Assert.All(said, one => Assert.Equal("", Check(one.Language, known.Join(race), one.Words)));
-        Assert.All(said.Where(static one => one.Words.StartsWith("Done", StringComparison.Ordinal)), one => Assert.NotEqual("", Check(one.Language, race, one.Words)));
-        // About the race it is still wrong.
-        Assert.All(["The car ahead is pulling away.", "There is a yellow in turn five."], words => Assert.NotEqual("", Check("en", known.Join(race), words)));
+        Assert.All(said.Where(static one => one.Words.StartsWith("Done", StringComparison.Ordinal) || one.Words.Contains("bigger", StringComparison.Ordinal) || one.Words.Contains("yellow", StringComparison.Ordinal)), one => Assert.NotEqual("", Check(one.Language, race, one.Words)));
+        // About the race he says no more than before.
+        Assert.All(["The gap is bigger now.", "The car ahead is pulling away.", "There is a yellow in turn five."], words => Assert.NotEqual("", Check("en", known.Join(race), words)));
 
         static string Check(string language, FactSheet sheet, string words) => new SentenceCheck(Languages.Parse(language), sheet, "a wish").Check(words, brief: true).Complaint;
     }
@@ -101,11 +101,11 @@ public sealed class AppToolsTests
     [Fact]
     public void A_value_that_was_not_possible_can_be_put_right_in_the_same_answer()
     {
-        var stage = new TalkStage(prepare: stage => (stage.Hands, stage.HasOther) = (_hands, false));
-        stage.Brain.Script.Enqueue(["""tool:find_setting {"words":"relative cars ahead"}"""]);
-        stage.Brain.Script.Enqueue([MoreCars.Replace("\"7\"", "\"all\"", StringComparison.Ordinal)]);
-        stage.Brain.Script.Enqueue([MoreCars.Replace("\"7\"", "\"20\"", StringComparison.Ordinal)]);
-        stage.Brain.Script.Enqueue(["Relative shows {program_2.now} cars ahead now."]);
+        var stage = new TalkStage(prepare: stage => (stage.Hands, stage.HasDeep) = (_hands, false));
+        stage.Quick.Script.Enqueue(["""tool:find_setting {"words":"relative cars ahead"}"""]);
+        stage.Quick.Script.Enqueue([MoreCars.Replace("\"7\"", "\"all\"", StringComparison.Ordinal)]);
+        stage.Quick.Script.Enqueue([MoreCars.Replace("\"7\"", "\"20\"", StringComparison.Ordinal)]);
+        stage.Quick.Script.Enqueue(["Relative shows {program_2.now} cars ahead now."]);
         stage.Ask("Show all cars ahead in Relative").UntilSilent();
         Assert.Equal("Relative shows twenty cars ahead now.", stage.Speaker.Said[^1]);
     }
@@ -115,8 +115,8 @@ public sealed class AppToolsTests
     public void Two_changes_in_one_answer_keep_their_numbers_apart()
     {
         var stage = new TalkStage(prepare: stage => stage.Hands = _hands);
-        stage.Brain.Script.Enqueue([MoreCars, """tool:change_setting {"setting":"Overlays / Relative / Cars ahead","value":"4"}"""]);
-        stage.Brain.Script.Enqueue(["Relative shows {program_1.now} cars ahead and {program_2.now} behind now."]);
+        stage.Quick.Script.Enqueue([MoreCars, """tool:change_setting {"setting":"Overlays / Relative / Cars ahead","value":"4"}"""]);
+        stage.Quick.Script.Enqueue(["Relative shows {program_1.now} cars ahead and {program_2.now} behind now."]);
         stage.Ask("Seven cars ahead and four behind, please").UntilSilent();
         Assert.Equal(["Relative shows seven cars ahead and four behind now."], stage.Speaker.Said);
     }
@@ -126,8 +126,8 @@ public sealed class AppToolsTests
     public void Whatever_he_says_what_he_has_changed_stands_there()
     {
         var stage = new TalkStage(prepare: stage => stage.Hands = _hands);
-        stage.Brain.Script.Enqueue([MoreCars]);
-        stage.Brain.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
+        stage.Quick.Script.Enqueue([MoreCars]);
+        stage.Quick.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
         stage.Ask("How do we look on fuel?").UntilSilent();
         Assert.Equal(["Fuel for eleven and a half laps."], stage.Speaker.Said);
         Assert.Equal($"Fuel for 11.5 laps. ({Told})", stage.Radio.Card.Text);
@@ -138,8 +138,8 @@ public sealed class AppToolsTests
     public void Beside_an_order_the_workshop_gets_what_he_has_really_said()
     {
         var stage = new TalkStage(prepare: stage => stage.Hands = _hands);
-        stage.Brain.Script.Enqueue(["""tool:change_program {"wish":"Hide all overlays","said":"He wants that"}"""]);
-        stage.Brain.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
+        stage.Quick.Script.Enqueue(["""tool:change_program {"wish":"Hide all overlays","said":"He wants that"}"""]);
+        stage.Quick.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
         stage.Ask("How do we look on fuel?").UntilSilent();
         Assert.Equal(["How do we look on fuel? -> Hide all overlays"], _hands.Wishes);
         Assert.Equal("Fuel for 11.5 laps. (The workshop is at work: Hide all overlays)", stage.Radio.Card.Text);
@@ -151,18 +151,18 @@ public sealed class AppToolsTests
     [InlineData(true)]
     public void When_he_finds_no_words_for_it_he_hears_that_it_was_understood(bool isOffline)
     {
-        var stage = new TalkStage(prepare: stage => (stage.Hands, stage.HasOther) = (_hands, false));
-        stage.Brain.Script.Enqueue([MoreCars]);
-        stage.Brain.Answers = static _ => ["Relative shows nine cars ahead now."];
-        if (isOffline) stage.Brain.OnRun = () => stage.Brain.Started > 1 ? Trouble.Fails : Trouble.None;
+        var stage = new TalkStage(prepare: stage => (stage.Hands, stage.HasDeep) = (_hands, false));
+        stage.Quick.Script.Enqueue([MoreCars]);
+        stage.Quick.Answers = static _ => ["Relative shows nine cars ahead now."];
+        if (isOffline) stage.Quick.OnRun = () => stage.Quick.Started > 1 ? Trouble.Fails : Trouble.None;
         stage.Ask("Show seven cars ahead in Relative").UntilSilent();
-        Assert.Equal("Copy.", stage.Speaker.Said[^1]);
+        Assert.Equal(["Copy."], stage.Speaker.Said);
         Assert.Equal(Told, stage.Radio.Card.Text);
         // What was not done was not understood either.
-        (stage.Brain.OnRun, stage.Brain.Answers) = (static () => Trouble.None, static _ => ["Relative shows nine cars ahead now."]);
-        stage.Brain.Script.Enqueue(["""tool:change_setting {"setting":"Overlays / Relative / Cars ahead","value":"99"}"""]);
+        (stage.Quick.OnRun, stage.Quick.Answers) = (static () => Trouble.None, static _ => ["Relative shows nine cars ahead now."]);
+        stage.Quick.Script.Enqueue(["""tool:change_setting {"setting":"Overlays / Relative / Cars ahead","value":"99"}"""]);
         stage.Ask("Show ninety-nine cars ahead in Relative").UntilSilent();
-        Assert.Equal("I got my numbers mixed up there. Ask me again.", stage.Speaker.Said[^1]);
+        Assert.Equal("I don't know that.", stage.Speaker.Said[^1]);
     }
 
     [Fact]
