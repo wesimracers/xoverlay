@@ -145,14 +145,6 @@ internal static class PageSheet
         ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
-        ("ears-new", at => Ears(at, new(EarsStep.Missing))),
-        ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249))),
-        ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 680_658_249))),
-        ("ears-stopped", at => Ears(at, new(EarsStep.Stopped, "One of the files was damaged, so they were thrown away. Please get them again."))),
-        ("ears-limit", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Limits.MaxMemoryMb = 512)),
-        ("ears-full", at => Ears(at, new(EarsStep.Missing), lacks: 512_000_000)),
-        ("ears-there", at => Ears(at, new(EarsStep.Ready), heard: "He has heard: \"How is my fuel?\"")),
-        ("ears-other", at => Ears(at, new(EarsStep.Ready), app => (app.Secrets["openai"], app.Crew) = ("x", app.Crew with { Ears = "ChatGPT" }))),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
             .ScrollTo("Who does what, devices", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Who does what, devices").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -1200))),
         ("engineer-cost", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1).ScrollTo("What it costs", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("What it costs").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -480))),
@@ -223,6 +215,7 @@ internal static class PageSheet
         ("welcome", at => Help(at, desk => desk.AsksWhereToLive = true)),
         ("welcome-newer", at => Help(at, desk => (desk.AsksWhereToLive, desk.InstalledVersion) = (true, "1.3.2"))),
         ("first-people", at => First(at)),
+        ("first-invited", at => First(at, by: [new("1", "Maria")])),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
         ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
@@ -240,7 +233,8 @@ internal static class PageSheet
     });
 
     /// <param name="old">Other people and old apps on this PC, so that every question is asked.</param>
-    private static Stage First((int Width, int Height, float Scale) at, bool old = true)
+    /// <param name="by">Those who share already and let him in.</param>
+    private static Stage First((int Width, int Height, float Scale) at, bool old = true, params WindowsUser[] by)
     {
         File.WriteAllText(Path.Combine(Old.FullName, "overlay.json"), """{"ui":{"font_size":12},"windows":{"relative":{"x":900,"y":700,"width":365,"height":166,"enabled":true},"rpm":{"x":700,"y":40,"width":570,"height":10},"fuel":{"x":9000,"y":40}},"fuel_settings":{"reserve_liters":1},"heart_settings":{"widget_url":"x"},"race_protection":{"enabled":true}}""");
         File.WriteAllText(Path.Combine(Old.FullName, "blacklist.json"), """{"ids":[11,12,13]}""");
@@ -249,6 +243,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
+            app.SharedBy = by;
             if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }
@@ -302,16 +297,6 @@ internal static class PageSheet
         stage.App.Answers.Add(new("And my second stop, was it slow?", ""));
         return stage.Send(default);
     }
-
-    /// <summary>The free ears of a driver who has no key.</summary>
-    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string heard = "") => Open(at, "Engineer", app =>
-    {
-        app.Settings.Engineer.WarningAccepted = 1;
-        app.Secrets.Clear();
-        app.Crew = new("Windows voice", state.Step == EarsStep.Ready ? "This PC" : "", "", "", "");
-        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks, Heard = heard });
-        prepare?.Invoke(app);
-    });
 
     private static Stage Open((int Width, int Height, float Scale) at, string page, Action<StandInApp>? prepare = null)
     {

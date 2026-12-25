@@ -179,9 +179,6 @@ internal static class Setup
         try
         {
             Installation.Usual.Remove();
-            // They belong to the program and not to his data.
-            var ears = Path.Combine(own, EarsService.Folder);
-            if (Directory.Exists(ears)) SafeFile.Patiently(() => Directory.Delete(ears, recursive: true));
             if (deleteData)
             {
                 // The keys that he has typed in must not go on working for the others.
