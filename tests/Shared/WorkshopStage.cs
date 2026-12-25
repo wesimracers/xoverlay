@@ -9,6 +9,8 @@ internal sealed class StandInWorkshop : IWorkshopDesk
     public string Worker { get; set; } = "Claude";
     public int ToFetch { get; set; } = 289;
     public string Said { get; set; } = "";
+    public string Wish { get; set; } = "";
+    public string Unfinished { get; set; } = "";
     public List<WorkshopChange> All { get; } = [];
     public IReadOnlyList<WorkshopChange> Changes => All;
     public WorkshopChange? Fresh { get; set; }
