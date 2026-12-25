@@ -1,7 +1,6 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -37,7 +36,7 @@ public sealed partial class SetupPage
     [
         (Feeling.Good, "Nothing special, make it faster"), (Feeling.Understeer, "It does not turn (understeer)"), (Feeling.Oversteer, "The rear steps out (oversteer)"), (Feeling.Snappy, "The rear goes all of a sudden"),
         (Feeling.NoTraction, "No traction out of corners"), (Feeling.UnstableBraking, "It moves around under braking"), (Feeling.LocksFront, "The front wheels lock"), (Feeling.LocksRear, "The rear wheels lock"),
-        (Feeling.SlowToReact, "It reacts slowly"), (Feeling.Bottoms, "It hits the ground"), (Feeling.Bouncy, "It bounces"), (Feeling.NoGrip, "It has no grip, front and rear"),
+        (Feeling.SlowToReact, "It reacts slowly"), (Feeling.Bottoms, "It hits the ground"), (Feeling.Bouncy, "It bounces"),
     ];
 
     private bool HasPlace => _complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy;
@@ -97,7 +96,7 @@ public sealed partial class SetupPage
             using var card = ui.Card("Setups");
             ui.Choice("Compare with", ref _first, [.. view.Setups.Select(entry => (entry.Setup.Print, entry.Title))], "You come back to this one after every other.");
             if (view.Setups.Count == 1) ui.Paragraph("Load another setup of this car in the garage once, then it appears here.", UiTheme.Soft);
-            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, Proposals.KnownOf(view, SetupReader.PrintOf(other.Sheet)) is { } known ? $"{WordsOf(known.Verdict)} so far, {Format.Count(known.Laps, "lap")}" : "Not compared here yet");
+            foreach (var other in _plan.Offers.Take(MostOffers)) DrawOffer(ui, other, Proposals.KnownOf(view, SetupReader.PrintOf(other.Sheet)) is { } known ? $"{WordsOf(known.Verdict)} so far, {Count(known.Laps, "lap")}" : "Not compared here yet");
             if (view.Place!.Sim == Sim.RFactor2) DrawAddByName(ui, lab);
             return;
         }
@@ -199,7 +198,7 @@ public sealed partial class SetupPage
         DrawRuns(ui, route.Runs, route.First, -1);
         ui.Space(6);
         var left = _plan.Chosen.Count - route.Turns.Distinct().Count();
-        ui.Paragraph($"{Format.Count(route.Laps, "clean lap")} each, about {route.Minutes} minutes in all.{(left > 0 ? $" No time for {left} of them." : "")}{(double.IsNaN(view.Noise) ? " It is not known yet how much your laps vary, so this counts with what is usual." : "")}", UiTheme.Soft);
+        ui.Paragraph($"{Count(route.Laps, "clean lap")} each, about {route.Minutes} minutes in all.{(left > 0 ? $" No time for {left} of them." : "")}{(double.IsNaN(view.Noise) ? " It is not known yet how much your laps vary, so this counts with what is usual." : "")}", UiTheme.Soft);
         ui.Space(4);
         if (!ui.Button("Start", ButtonLook.Primary, Shapes.Play)) return;
         Ask(ui, () => lab.Start(route, _minutes, _wish == Wish.Changes ? _complaint : Feeling.Good, HasPlace ? _where : FeelingPhase.Everywhere));

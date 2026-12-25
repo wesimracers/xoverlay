@@ -63,16 +63,17 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 
 | Thread | Does | Rule |
 |---|---|---|
-| Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames |
+| Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames. A step comes before the game's ordinary threads, because it is short; while it catches up it does not |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
-| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
+| Worker | files, texts of the game, strategy search, learning | energy-saving mode, except while the overlays wait for it after a restart in a race, and when the app ends |
+| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and memory only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
+No thread has a lower priority than a game. While .NET cleans up memory everything of ours stands still, also the thread that Windows asks about every key, and in the finished program whoever cleans up keeps his priority: beside a game that takes every core a low one gets no turn for seconds. The .NET of the tests helps itself, so they do not show it. The race thread cleans up in time, right after a step, before it has to be.
 
 ## Units and signs
 
@@ -128,7 +129,6 @@ A question about a race of another day is answered from its recording: `Garage/P
 - The engineer sees only what `SetupLab.ForAi` gives out. Nothing in there leads back to a value of a restricted setup, not even the name of a change. The list on the card may hold such values: it is made from `SetupLab.Steps`, for the screen of this PC, and never becomes a fact.
 - First he feels, then he hears times. As long as a new setup is on trial and he has not said how it feels, no lap time gets out: not from the calls, not from an answer, not from a look-up (`GarageDesk.FeelsFirst`).
 - What the driver says is taken apart by the lists `garage.*` in `Words/Data` (`Garage/GarageWords`), clause by clause. What stands behind a "not" means the opposite: "it is not mine" must never open a setup. A sentence about another car says nothing about his own. What an answer means depends on the question, and only `SetupTalk` knows that. New sentences go into `said.txt` of the tests first.
-- A word of the driver's own ("sleepy") is read as the word of ours that he has explained it with (`Garage/GarageWords.Own.cs`), so nothing behind it has to know of it. One that nobody knows is asked about once, and only when it is said of his car: the lists `car.*` in `Words/Data` know what may stand around it, and `puzzles.txt` of the tests what must not be asked. What can be the race as well ("it was brutal") is left to an AI when there is one. What an AI makes of such a word is a guess until he says yes (`Garage/SetupTalk.Words.cs`).
 - The first setup is driven again after every change. Such a way back counts only with the very same setup; of a new change what he really drives is tested.
 - At the end `Setup/TestDrive` knows what he keeps and what is on the car. The last run is mostly the way back, so the list says what has to go on again. After three changes that brought nothing the test ends without another run.
 - The run that goes on is kept after every lap in a small file of its own (`test-run-now`). After a crash it goes on in the same session, and else it is closed with what it has.

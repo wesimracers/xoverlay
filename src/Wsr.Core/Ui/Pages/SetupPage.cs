@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -22,8 +21,7 @@ public sealed partial class SetupPage : Page
     public override string Title => "Setup";
     public override int Icon => Shapes.Wrench;
     public override double RefreshEvery => 0.5;
-    public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Laps and ride heights", "telemetry files ibt splitter bottoming review"), ("Your own words for the car", "slang language feels meaning say")];
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Laps and ride heights", "telemetry files ibt splitter bottoming review")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -54,7 +52,7 @@ public sealed partial class SetupPage : Page
         {
             case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
-            case Tab.Results: DrawResults(ui, app, lab, view); break;
+            case Tab.Results: DrawResults(ui, lab, view); break;
             case Tab.Laps: _laps.Draw(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
@@ -173,9 +171,11 @@ public sealed partial class SetupPage : Page
         _ => "",
     };
 
-    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Format.Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
+    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 
     // ---- pictures ----
 

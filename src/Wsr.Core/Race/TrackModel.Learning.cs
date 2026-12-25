@@ -1,6 +1,5 @@
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Race;
 
@@ -27,9 +26,6 @@ public sealed partial class TrackModel
     private IReadOnlyList<RoadBend> _bends = [], _found = [];
     private IReadOnlyList<Corner> _fromLastTime = [];
     private KnownTurn[] _turns = [];
-    private IReadOnlyList<CornerName> _names = [];
-    /// <summary>The names are in the store. When it has none any more, the driver has erased them.</summary>
-    private bool _areNamesKept;
     private int _restsOn, _lineCount;
     /// <summary>The unbroken stretch on the track that the car is on, and the part of it driven at racing speed: in laps, and the first sample.</summary>
     private (float Laps, long From) _stretch, _raced;
@@ -83,7 +79,7 @@ public sealed partial class TrackModel
         }, Length);
         if (!isNew) return;
         var (place, now) = (Trace.Last.Place, Trace.Count - 1);
-        var way = LapPlace.Way(before, place);
+        var way = place - before - MathF.Round(place - before);
         _stretch = Trace.Last.Is(TraceMarks.Gap | TraceMarks.Pits) ? (0, now) : (_stretch.Laps + way, _stretch.From);
         _raced = _stretch.From == now || rolls ? (0, now) : (_raced.Laps + way, _raced.From);
         if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (now, Frame.SessionTime);
@@ -234,50 +230,9 @@ public sealed partial class TrackModel
         var agreed = known.Length > 0 && (count <= 0 || _turns.Max(turn => turn.Number) == count);
         for (var i = 0; i < corners.Length; i++)
         {
-            corners[i] = corners[i] with { Official = agreed ? known[i]?.Number ?? 0 : 0, Name = (known.Length > 0 ? known[i]?.Name : null) ?? "", Own = "" };
-        }
-        foreach (var name in _names)
-        {
-            var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => LapPlace.Apart(corners[i].Apex, name.At)).FirstOrDefault(-1);
-            if (here < 0) continue;
-            // Where the circuit has no numbers his own count.
-            var turn = OwnText.TurnIn(name.Name);
-            if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
+            corners[i] = corners[i] with { Official = agreed ? known[i]?.Number ?? 0 : 0, Name = (known.Length > 0 ? known[i]?.Name : null) ?? "" };
         }
         return corners;
-    }
-
-    // ---- what the driver calls them ----
-
-    /// <summary>The driver gives the corner at this place, or the one before it, a name of his own; empty = it is called as before. It is kept at once.</summary>
-    /// <param name="moves">No other corner is called so any more: "turn five is Karussell, no, turn six". On the page he sees them all, and both halves of a turn may have one name.</param>
-    /// <returns>The place as it is called now. Unknown as long as no corners are.</returns>
-    public Place Call(float place, string name, bool moves = false)
-    {
-        if (CornerBefore(place) is not { } corner) return new Place(PlaceKind.Unknown, 0, "", place);
-        LoadNames();
-        name = OwnText.Clean(name);
-        var (next, turn) = (Corners.MinBy(other => ReferenceEquals(other, corner) ? 1 : LapPlace.Ahead(corner.Apex, other.Apex))!, OwnText.TurnIn(name));
-        List<CornerName> names = [.. _names.Where(other => !other.Holds(corner.Apex) && !(moves && (string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase) || (turn > 0 && OwnText.TurnIn(other.Name) == turn))))];
-        if (name.Length > 0) names.Add(new CornerName(name, corner.Apex, corner.BrakingStart, corner.Exit, next.BrakingStart));
-        _names = names;
-        CornerNames.Save(Race.Knowledge, Info.Sim, Info.Track.Key, Length, names);
-        Rename();
-        return PlaceAt(corner.Apex);
-    }
-
-    /// <summary>The corners are called as he calls them now. After a restart in the middle of a session the race state only knows the names from before it.</summary>
-    internal void Rename()
-    {
-        LoadNames();
-        NameAndTime();
-    }
-
-    /// <summary>As the store has them now. Whoever keeps nothing has them until the session ends.</summary>
-    private void LoadNames()
-    {
-        var kept = CornerNames.Load(Race.Knowledge, Info.Sim, Info.Track.Key, Length);
-        (_names, _areNamesKept) = (kept ?? (_areNamesKept ? [] : _names), kept is not null);
     }
 
     /// <summary>Where the section of every corner begins.</summary>
@@ -294,9 +249,9 @@ public sealed partial class TrackModel
         _wetRoad.Clear();
         _laps.Clear();
         Trace.Reset();
-        (_bends, _found, _turns, _names, _fromLastTime, Corners) = ([], [], [], [], [], []);
+        (_bends, _found, _turns, _fromLastTime, Corners) = ([], [], [], [], []);
         (_restsOn, _lineCount, _stretch, _raced) = (0, 0, default, default);
-        Ready = _wet = _drafting = _recalled = _areNamesKept = false;
+        Ready = _wet = _drafting = _recalled = false;
         (Here, SecondsToBraking) = (float.NaN, float.NaN);
         _seen = Race.Events.LastNumber;
         Version++;
@@ -308,7 +263,6 @@ public sealed partial class TrackModel
     {
         if (Info.Track.Key.Length == 0 || !(Length > 0)) return;
         _turns = TrackTurns.Of(Info.Sim, Info.Track);
-        LoadNames();
         // Two metres more or less: another track under the same name.
         if (Race.Knowledge.Load(KeyOf("track"), TrackJson.Default.TrackDocument) is { Corners: not null, Shape: not null, PitLines: not null } known
             && MathF.Abs(known.Length - Length) < 2) Recall(known);
@@ -329,7 +283,7 @@ public sealed partial class TrackModel
         _bends = [.. known.Corners.Select(corner => new RoadBend(StepAt(corner.Start), StepAt(corner.Tightest), StepAt(corner.End), corner.Degrees))];
         _fromLastTime = [.. known.Corners.Select((corner, i) => new Corner
         {
-            Number = i + 1, BrakingStart = corner.Braking, Entry = LapPlace.Within(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
+            Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
             Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees), ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
         })];
         _restsOn = known.Laps;

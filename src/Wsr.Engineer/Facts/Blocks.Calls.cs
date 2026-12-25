@@ -273,7 +273,7 @@ internal sealed partial class Blocks
         if (call == "box.empty" && RunsDry() is { } dry)
         {
             Sheet.Block(dry);
-            Put("left", race.Scarcer.LapsLeft, FactKind.Laps, 1);
+            Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
         }
         Stop();
         if (!HasRace) return;
@@ -348,7 +348,8 @@ internal sealed partial class Blocks
         Put("lost", Math.Max(0, lost), FactKind.Seconds, 0, best.Trust);
         // What the way to the box takes at the speed limit: the rest of what was lost was lost on the way out.
         var track = race.Info.Track;
-        var needed = LapPlace.Ahead(race.Track.PitEntry, track.PitStallFraction) * track.LengthMetres / track.PitSpeedLimit;
+        var way = track.PitStallFraction - race.Track.PitEntry;
+        var needed = (way - MathF.Floor(way)) * track.LengthMetres / track.PitSpeedLimit;
         var (approach, exit) = (stop.ApproachSeconds - needed, driven - stop.ApproachSeconds - (best.Value - needed));
         var (part, seconds) = waited >= Math.Max(OrZero(approach), OrZero(exit)) ? ("waiting", waited) : approach >= exit ? ("approach", approach) : ("exit", exit);
         if (!(seconds >= 1) || (part != "waiting" && float.IsNaN(approach))) return;
@@ -378,7 +379,15 @@ internal sealed partial class Blocks
     private void Cheap()
     {
         Sheet.Block("cheap");
-        At("where", race.Prices.CheapestToBePassed());
+        if (!HasMe || race.Info.Driver(race.Me) is not { } me) return;
+        // The class that comes by most: the next faster one.
+        ClassTable? faster = null;
+        foreach (var table in race.Standings.Classes)
+        {
+            if (table.ClassId == me.ClassId) break;
+            if (table.Count > 0) faster = table;
+        }
+        if (faster is not null) At("where", race.Prices.Cheapest(me.ClassId, faster.ClassId));
     }
 
     // ---- what the driver has asked for himself ----
@@ -390,7 +399,7 @@ internal sealed partial class Blocks
         {
             case OwnRuleKind.CalmUntilLap: Sheet.Word("kind", "calm").Add("until_lap", rule.Value, FactKind.LapNumber); break;
             case OwnRuleKind.CarefulFromPoints: Sheet.Word("kind", "careful").Add("from_points", rule.Value, FactKind.Points); break;
-            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", race.Track.PlaceOf(rule.Value)); break;
+            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", new Place(PlaceKind.Turn, rule.Value, "", float.NaN)); break;
             case OwnRuleKind.StopNoLaterThanLap: Sheet.Word("kind", "stop").Add("until_lap", rule.Value, FactKind.LapNumber); break;
         }
     }
@@ -412,18 +421,17 @@ internal sealed partial class Blocks
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }
 
     // ---- before the race, and small things ----
 
-    /// <summary>What the setup on the car is made for, when that is something else. Its name says so, and nobody hears that name; of a bought one not even this leaves the PC.</summary>
+    /// <summary>What the setup on the car is made for, when that is something else. Its name says so, and nobody hears that name.</summary>
     private void WrongSetup()
     {
         Sheet.Block("setup");
-        if (!MayTellSetup) Sheet.KeepHere();
         if (GridCheck.WrongSetup(race) is { Length: > 0 } what) Sheet.Word("for", what);
     }
 

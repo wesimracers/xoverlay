@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
 
@@ -194,7 +193,7 @@ public sealed class RacesPage : Page
             Text(ui, line with { Y = line.Y + ui.Px(20), Height = ui.Px(28) }, ref valuesAt, share, value, ui.Heading, UiTheme.Strong);
         }
         if (session.Marks.Count > 0)
-            ui.Paragraph($"You marked {Format.Count(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $" ({place})" : "")}"))}.");
+            ui.Paragraph($"You marked {Many(session.Marks.Count, "moment")}: {string.Join(", ", session.Marks.Select(mark => $"lap {mark.Lap}{(SessionNumbers.WordsFor(mark.Place) is { } place ? $" ({place})" : "")}"))}.");
     }
 
     // ---- people ----
@@ -300,10 +299,10 @@ public sealed class RacesPage : Page
             ui.Divider();
             ui.Space(6);
         }
-        DrawLearned(ui, app, memory);
+        DrawLearned(ui, memory);
     }
 
-    private void DrawLearned(Ui ui, IAppModel app, IPastRaces memory)
+    private void DrawLearned(Ui ui, IPastRaces memory)
     {
         var places = memory.Knowledge.Places;
         var names = NamesOf(memory.Sessions);
@@ -311,20 +310,17 @@ public sealed class RacesPage : Page
         {
             // Old telemetry also tells about tracks and cars that no session here has a name for.
             var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
-            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Format.Count(tracks, "track")}", (0, _) => $" about {Format.Count(cars, "car")}", _ => $" about {Format.Count(tracks, "track")} and {Format.Count(cars, "car")}" };
+            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Many(tracks, "track")}", (0, _) => $" about {Many(cars, "car")}", _ => $" about {Many(tracks, "track")} and {Many(cars, "car")}" };
             ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {Format.Count(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
         ui.Choice("Forget which track", ref _track, Choices("All tracks", places.Select(place => place.Track)));
         ui.Choice("Forget which car", ref _car, Choices("All cars", places.Select(place => place.Car)));
         var what = (_track, _car) switch { ("", "") => "everything that was learned", (_, "") => $"what was learned about {names[_track]}", ("", _) => $"what was learned about the {names[_car]}", _ => $"what was learned about the {names[_car]} at {names[_track]}" };
-        // Words belong to no track, and names for corners to no car.
-        var own = (_track, _car) switch { ("", "") => "Your own words for the car and your names for corners go with it, and what the app learns in the running session.", (_, "") => "Your names for its corners go with it, and what the app learns in the running session.", _ => "What the app learns in the running session is lost too." };
-        if (!AskRow(ui, $"Erase {what}", $"{own} Recordings and past sessions stay.")) return;
+        if (!AskRow(ui, $"Erase {what}", "What the app learns in the running session is lost too. Recordings and past sessions stay.")) return;
         memory.Knowledge.Erase(track: _track, car: _car);
-        app.Service<TargetWatch>().Forget();
         (_track, _car) = ("", "");
         ui.Toast("Erased");
 
@@ -375,11 +371,14 @@ public sealed class RacesPage : Page
 
     private static string IdOf(SessionRecord session) => session.Id.Length == 0 ? Now : session.Id;
 
+    private static string Many(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
+
     private static string KindOf(SessionKind kind) => kind switch { SessionKind.WarmUp => "Warm-up", SessionKind.Unknown => "Session", _ => kind.ToString() };
 
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
-    /// <summary>What came out of a race. One that we did not see to its end has no result: the driver may have left it, or only the app. Of any other session: what it was.</summary>
+    /// <summary>A race that we did not see to its end has no result: the driver may have left it, or only the app.</summary>
+    /// <summary>What came out of a race. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
         { Kind: not SessionKind.Race } => KindOf(session.Kind),
@@ -387,7 +386,7 @@ public sealed class RacesPage : Page
         { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
         { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
         { ClassPlace: > 0 } => $"{session.ClassPlace} of {session.CarsInClass}",
-        _ => Format.Count(session.Laps, "lap"),
+        _ => Many(session.Laps, "lap"),
     };
 
     private static string GroundOf(SessionRecord session) => session switch { { Wettest: 0 } => "", { Wettest: <= 2 } => "Dry", { Driest: >= 3 } => "Wet", _ => "Wet and dry" };

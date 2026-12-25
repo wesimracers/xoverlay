@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Race;
 
@@ -19,10 +18,6 @@ public sealed record Corner
     public int Official { get; init; }
     /// <summary>Empty when no name is known.</summary>
     public string Name { get; init; } = "";
-    /// <summary>What the driver calls it himself, exactly as he has written it. It comes before number and name; empty when he has given none.</summary>
-    public string Own { get; init; } = "";
-    /// <summary>The name to say instead of a number, empty when it has only that or nothing at all.</summary>
-    public string Called => Own.Length > 0 && OwnText.TurnIn(Own) == 0 ? Own : Official > 0 ? "" : Name;
     /// <summary>Where the driver brakes, or lifts when he does not brake; the entry when he does neither.</summary>
     public float BrakingStart { get; init; }
     public float Entry { get; init; }
@@ -47,12 +42,8 @@ public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
 
 /// <summary>A place on the lap without any language: each language makes its own words from it.</summary>
 /// <param name="Turn">Official turn number, 0 when none is certain: then it has a name, or the place is only a share of the lap.</param>
-/// <param name="Name">What the driver calls it himself, or without a number the name everybody uses. Empty when there is neither.</param>
-public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction)
-{
-    /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
-    public bool HasName() => Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
-}
+/// <param name="Name">Without a number the name everybody uses, if there is one. Else empty.</param>
+public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction);
 
 /// <summary>A stretch where speech disturbs least: load 0 or 1, after a corner, ending 1.5 s before the driver brakes.</summary>
 /// <param name="StartsIn">Seconds until it begins, 0 when already in it.</param>
@@ -88,8 +79,6 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public IReadOnlyList<TrackPoint> Outline => _outline.Shape;
     /// <summary>Track length in metres, NaN when unknown.</summary>
     public float Length => Info.Track.LengthMetres;
-    /// <summary>The same, with a usual length as long as nobody knows it: good enough to tell near from far.</summary>
-    internal float AboutLength => Length > 0 ? Length : 5000;
 
     /// <summary>What the player is doing now.</summary>
     public TrackZone Zone => _effort.Zone;
@@ -123,12 +112,6 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public float PitEntry => _lane.Entry;
     public float PitExit => _lane.Exit;
 
-    /// <summary>
-    /// Share of the lap from the driver to the pit entry, below 0 when it is behind him. Until the first car has shown where it is, some way before
-    /// the line: a call that comes early costs nothing, one that comes late a lap.
-    /// </summary>
-    public float WayToPits => (PitEntry is >= 0 and var seen ? seen : 0.9f) - Frame.PlayerCar.LapFraction;
-
     /// <summary>Which way the track goes here, radians clockwise from north: for wind and sun. NaN until the outline is known.</summary>
     public float DirectionAt(float fraction) => _outline.DirectionAt(fraction);
 
@@ -136,7 +119,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public Corner? CornerAt(float fraction)
     {
         for (var i = 0; i < Corners.Count; i++)
-            if (LapPlace.Ahead(Corners[i].BrakingStart, fraction) <= LapPlace.Ahead(Corners[i].BrakingStart, Corners[i].Exit)) return Corners[i];
+            if (TrackCorners.Ahead(Corners[i].BrakingStart, fraction) <= TrackCorners.Ahead(Corners[i].BrakingStart, Corners[i].Exit)) return Corners[i];
         return null;
     }
 
@@ -146,7 +129,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         if (CornerAt(fraction) is { } here) return here;
         Corner? last = null;
         for (var i = 0; i < Corners.Count; i++)
-            if (last is null || LapPlace.Ahead(Corners[i].Exit, fraction) < LapPlace.Ahead(last.Exit, fraction)) last = Corners[i];
+            if (last is null || TrackCorners.Ahead(Corners[i].Exit, fraction) < TrackCorners.Ahead(last.Exit, fraction)) last = Corners[i];
         return last;
     }
 
@@ -155,27 +138,9 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
         var corner = CornerBefore(fraction);
-        var name = corner?.Called ?? "";
+        var name = corner is null or { Official: > 0 } ? "" : corner.Name;
         if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
-    }
-
-    /// <summary>Where an order counts, see <see cref="OrderWhen.AtTurn"/>.</summary>
-    public Place PlaceOf(Order order) => order.Value < 1 ? PlaceAt(order.Value) : PlaceOf((int)order.Value);
-
-    /// <summary>The place of the corner with this official number. Without such a corner it is the number alone.</summary>
-    public Place PlaceOf(int turn)
-    {
-        foreach (var corner in Corners) if (corner.Official == turn) return PlaceAt(corner.Apex);
-        return new Place(PlaceKind.Turn, turn, "", float.NaN);
-    }
-
-    /// <summary>What to call this corner of our own count.</summary>
-    public Place PlaceOfCorner(int number)
-    {
-        foreach (var corner in Corners)
-            if (corner.Number == number) return PlaceAt(corner.Apex);
-        return default;
     }
 
     public override void Forget(int car)
@@ -199,7 +164,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         ref readonly var me = ref Frame.PlayerCar;
         // LMU and rFactor 2 may measure the place five times a second, the speed much more often.
         var late = Length > 0 ? (float)Math.Clamp(Frame.SessionTime - me.SeenAt, 0, 1) * player.Speed / Length : 0;
-        Here = LapPlace.Within(me.LapFraction + (late > 0 ? late : 0));
+        Here = me.LapFraction + (late > 0 ? late : 0);
+        Here -= MathF.Floor(Here);
         // When the winner is home the others still race to the line.
         var rolls = Race.Session.Neutralised || (Race.Session.IsRace && (Race.Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Race.Laps[Race.Me].Finished));
         _effort.Feel(player, Race.Now, me.OnPitRoad, me.OnPitRoad || rolls, Race.Driving.Sliding);

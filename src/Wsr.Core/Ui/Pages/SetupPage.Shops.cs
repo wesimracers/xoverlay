@@ -2,7 +2,6 @@ using System.Text;
 using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 using Wsr.Core.Shops;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -92,7 +91,7 @@ public sealed partial class SetupPage
         foreach (var question in view.Waiting.OrderBy(question => question.Missing.Length > 0).Take(MostQuestions))
             using (ui.Scope(question.Id.ToString())) DrawQuestion(ui, shops, question);
         if (view.Waiting.Count <= MostQuestions) return;
-        using var card = ui.Card($"{Format.Count(view.Waiting.Count - MostQuestions, "more question")} after these", "Without an answer the files stay in your downloads.");
+        using var card = ui.Card($"{Count(view.Waiting.Count - MostQuestions, "more question")} after these", "Without an answer the files stay in your downloads.");
         if (ui.Button("Leave all of them", ButtonLook.Normal)) Ask(ui, shops.LeaveAll);
     }
 
@@ -228,7 +227,7 @@ public sealed partial class SetupPage
         if (one.WasAllowed) ui.Paragraph("Its files are not the ones any more that you have allowed.", UiTheme.Warn);
         ui.Notice("This add-on is not part of wesimracers. It can do everything you can do on this PC. Allow it only if you have read it or trust who wrote it.", UiTheme.Warn, Shapes.Warning);
         if (SetupShops.ById(SetupShops.OfAddress(addOn.Address)) is { ForbidsRobots: true } shop) ui.Paragraph($"{shop.Name} forbids programs that fetch by themselves, unless it has allowed yours in writing. Without that you risk your account there.");
-        ui.Paragraph($"It has {Format.Count(addOn.Files, "file")} and starts {addOn.How}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
+        ui.Paragraph($"It has {Count(addOn.Files, "file")} and starts {addOn.How}.{(addOn.NeedsLogin ? " It needs your name and your password for the shop, and gets both." : "")}", UiTheme.Soft);
         ui.Space(4);
         switch (ui.Buttons(("Look at its files", ButtonLook.Normal), ("Allow it", ButtonLook.Normal)))
         {
