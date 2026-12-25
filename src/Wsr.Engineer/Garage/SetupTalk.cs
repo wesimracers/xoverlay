@@ -159,6 +159,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Fate == Fate.CutOff) _next.Clear();
+        if (remark.Fate != Fate.HeldBack) _saidLast = race.Now;
         if (remark.Call == "lead.ask" && race.Frame.Player.Driving) HasAsked(race, remark);
     }
 

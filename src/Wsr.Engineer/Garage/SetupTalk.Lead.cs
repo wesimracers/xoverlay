@@ -40,8 +40,10 @@ internal sealed partial class SetupTalk
     private (Feeling What, FeelingPhase Where) _seen = NoComplaint;
     /// <summary>What was tried last goes again, and he has not heard that yet.</summary>
     private bool _comesOff;
-    /// <summary>What he says now is most likely the answer. On the track only for a while: later on "no" is said to something else.</summary>
+    /// <summary>What he says now is most likely the answer. On the track only for a while after the question: later on "no" is said to something else.</summary>
     private bool _awaits;
+    /// <summary>When the engineer has said something of this last.</summary>
+    private double _saidLast = double.NegativeInfinity;
     /// <summary>What they work on, or have worked on last.</summary>
     private (Feeling What, FeelingPhase Where) _against = NoComplaint;
     /// <summary>The event and the car for which he has said that the setup is fixed: not again in qualifying and in the race.</summary>
@@ -189,7 +191,7 @@ internal sealed partial class SetupTalk
     private void FollowLead(RaceState race, TestForAi test)
     {
         var (drives, isIn) = (race.Frame.Player.Driving, IsIn(race));
-        _awaits = !drives || race.Now - _phaseSince < InThisRun;
+        _awaits = !drives || race.Now - Math.Max(_phaseSince, _saidLast) < InThisRun;
         // He was asked in the garage and has driven off without a word: then the car stays as it is, and nobody asks any more.
         if (drives && _phaseSince < _wentOutAt)
         {
@@ -214,7 +216,8 @@ internal sealed partial class SetupTalk
             // He has come in by himself.
             case TestPhase.Drive when test.Laps > 0 && Once(Told.Enough): Press(CommandKind.NextTestStep); break;
             case TestPhase.Drive: TellReady(test); break;
-            case TestPhase.Ask when drives && Once(Told.Enough): SayNow("lead.how", Run(test).Facts, 2); break;
+            // On a lap with much to do there may be no quiet place for it. It waits for one, or until he is in.
+            case TestPhase.Ask when drives && Once(Told.Enough): SayNow("lead.how", Run(test).Facts, 2, InPeace); break;
             case TestPhase.Ask when !drives && ((_told & Told.Enough) == 0 || race.Now - Math.Max(_outSince, _phaseSince) > AsksAgain) && Once(Told.Feeling): Say(("lead.how", Run(test).Facts)); break;
             case TestPhase.Choose when Once(Told.Result): TellBetter(test); break;
             // He has not answered on the track. Now he has time.
