@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Wsr.Core.Doctor;
 using Wsr.Core.Model;
-using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
 using Wsr.Core.Ui;
@@ -365,25 +364,6 @@ public sealed class ShopsPageTests : IDisposable
     [Fact]
     public void Rain_that_has_begun_makes_a_wet_setup_right() =>
         Assert.Null(Checks.SetupOnCar(SetupName.Of("RW.sto"), WeatherSample.Unknown with { Wetness = 1, Rain = 0.2f }) ?? Checks.SetupOnCar(SetupName.Of("RW.sto"), WeatherSample.Unknown with { Wetness = 1, DeclaredWet = true }));
-
-    /// <summary>With an update of the game a car can get other tyres or another suspension. What was made for it before is worth little then.</summary>
-    [Theory]
-    [InlineData("E_261124_F66_CLEAR_H50_N5.sto", "2026.12", true)]
-    [InlineData("VRS_26S4AB_992GT3R_Monza_R1_Full.sto", "2026.12", true)]
-    [InlineData("GnG_25S1W10_992GT3R_Suzuka_Race.sto", "2026.12", true)]
-    // The update came in the course of this month: nobody knows which side of it this one is on.
-    [InlineData("E_261201_F66_CLEAR_H50_N5.sto", "2026.12", false)]
-    [InlineData("VRS_27S1AB_992GT3R_Monza_R1_Full.sto", "2026.12", false)]
-    [InlineData("VRS_26S4AB_296GT3_Monza_R1_Full.sto", "2026.09", false)]
-    // Its name says nothing about its age, or nobody knows of a change.
-    [InlineData("my best race.sto", "2026.12", false)]
-    [InlineData("E_261124_F66_CLEAR_H50_N5.sto", "", false)]
-    public void A_setup_from_before_the_last_change_of_the_car_is_told_when_both_dates_are_known(string name, string rebuilt, bool isOlder)
-    {
-        var found = Checks.SetupOnCar(SetupName.Of(name), WeatherSample.Unknown with { Wetness = 1 }, rebuilt);
-        Assert.Equal(isOlder ? "The setup is older than the car" : null, found?.Title);
-        if (found is not null) Assert.StartsWith("The game has changed this car in December 2026.", found.Text);
-    }
 
     [Fact]
     public void After_the_green_flag_in_practice_and_with_a_fixed_setup_nobody_is_told()

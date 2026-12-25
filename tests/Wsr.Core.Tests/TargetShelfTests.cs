@@ -12,7 +12,7 @@ public sealed class TargetShelfTests : IDisposable
 {
     private const string Temerario = "lamborghinitemerariogt3", File1 = "100001_" + Temerario + ".blap", Monza = "monza full", RoadAmerica = "roadamerica full";
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wsr-target-" + Guid.NewGuid().ToString("N")), _folder;
-    private readonly TrackShelf _knowledge = new();
+    private readonly KeptKnowledge _knowledge = new();
     private readonly List<string> _chosen = [];
 
     public TargetShelfTests()
@@ -55,7 +55,7 @@ public sealed class TargetShelfTests : IDisposable
         public Evening(TargetShelf shelf, string track = Monza, string car = Temerario, Sim sim = Sim.IRacing, string setting = "")
         {
             _shelf = shelf;
-            Race = new RaceState(new TrackShelf()) { Settings = new RaceSettings { Target = new TargetSettings { Lap = setting } } };
+            Race = new RaceState(new KeptKnowledge()) { Settings = new RaceSettings { Target = new TargetSettings { Lap = setting } } };
             Info = new RaceInfo
             {
                 Sim = sim, Version = 1, SessionId = 1, GameBuild = "2026.12.16.02", Sessions = [new SessionItem(0, SessionKind.Practice, "Practice", double.NaN, -1)],
@@ -507,7 +507,7 @@ public sealed class TargetShelfTests : IDisposable
         System.IO.File.Delete(path);
 
         var there = OldDrive.Facts(new Wsr.Core.Demo.RaceSimulator(OldDrive.Script(1)));
-        var (race, frame, later) = (new RaceState(new TrackShelf()), new Frame(), Shelf());
+        var (race, frame, later) = (new RaceState(new KeptKnowledge()), new Frame(), Shelf());
         for (var clock = 0.0; clock < 9; clock += 0.5)
         {
             frame.Clear();

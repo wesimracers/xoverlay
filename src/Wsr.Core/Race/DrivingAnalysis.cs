@@ -83,8 +83,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// <summary>Metres between the axles of a car we have no manual for: then angles are estimates.</summary>
     private const float UsualWheelbase = 2.75f;
     private const int MostSlides = 200, MostPasses = 100, FewestPasses = 3;
-    /// <summary>Samples before a lap that belong to its first corner.</summary>
-    private const int BeforeTheLap = 1500;
     /// <summary>Seconds between two looks at the other cars, and after which the last corner of a lap is no longer waited for.</summary>
     private const double LookEvery = 0.1, LongestWait = 25;
     /// <summary>Seconds after a slide in which a slow car may still be a spinning one.</summary>
@@ -382,7 +380,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         _waiting = null;
         var track = Race.Track;
         if (!track.TryLap(lap, out var from, out var until)) return;
-        var first = Math.Max(track.Trace.First, from - BeforeTheLap);
+        var first = Math.Max(track.Trace.First, from - TrackModel.BeforeTheLap);
         var samples = track.Trace.Borrow(first, track.Trace.Count);
         if (samples.Count == 0) return;
         var version = _version;
@@ -435,7 +433,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     /// <summary>
     /// The driver's quickest clean pass through a corner in conditions like those of the last lap, and how he usually takes it: the
-    /// middle of his speeds, of his brake and throttle points and of what lies between them. Null with fewer than three clean ones.
+    /// middle of his speeds, brake and throttle points. Null with fewer than three clean ones.
     /// </summary>
     public (CornerPass Best, CornerPass Usual)? BestAndUsual(int corner)
     {
@@ -444,7 +442,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         {
             Corner = corner, Time = Middle(pass => pass.Time), EntrySpeed = Middle(pass => pass.EntrySpeed), ApexSpeed = Middle(pass => pass.ApexSpeed), ExitSpeed = Middle(pass => pass.ExitSpeed),
             BrakePoint = Middle(pass => pass.BrakePoint), ThrottlePoint = Middle(pass => pass.ThrottlePoint), BalanceMiddle = Middle(pass => pass.BalanceMiddle),
-            TrailBraking = Middle(pass => pass.TrailBraking), CoastSeconds = Middle(pass => pass.CoastSeconds),
         });
 
         float Middle(Func<CornerPass, float> part) => TrackLap.MiddleOf([.. clean.Select(drive => part(drive.Pass)).Where(value => !float.IsNaN(value))]);

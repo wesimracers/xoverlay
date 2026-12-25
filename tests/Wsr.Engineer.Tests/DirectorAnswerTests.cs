@@ -1,13 +1,12 @@
 using Wsr.Core.Demo;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -153,7 +152,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void What_he_does_not_want_on_two_evenings_stays_off()
     {
-        var (shelf, off) = (new TestShelf(), new List<string>());
+        var (shelf, off) = (new KeptKnowledge(), new List<string>());
         for (var evening = 1; evening <= 2; evening++)
         {
             var race = new DirectorRace(knowledge: shelf);
@@ -207,7 +206,7 @@ public sealed class DirectorAnswerTests
     [Fact]
     public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
     {
-        var nothing = new DirectorRace(knowledge: new TestShelf(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
+        var nothing = new DirectorRace(knowledge: new KeptKnowledge(), facts: (_, _, rules, _) => new FactSheet(rules.Units, false));
         nothing.Run(20);
         foreach (var topic in Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..]))
         {
@@ -418,25 +417,6 @@ public sealed class DirectorAnswerTests
 
     // ---- orders ----
 
-    [Theory]
-    [InlineData(4, " Most of them in turn ")]
-    [InlineData(1, "left.")]
-    public void Asked_about_his_points_he_names_the_corner_that_has_cost_most_of_them(int each, string words)
-    {
-        var race = OnTrack();
-        var (here, there) = (race.Race.Track.Corners[0].Apex, race.Race.Track.Corners[2].Apex);
-        race.Modules = state =>
-        {
-            Planted.Set(state.Incidents, nameof(IncidentBook.Points), 9);
-            Planted.Set(state.Incidents, nameof(IncidentBook.NextPenaltyAt), 25);
-            Planted.Set<IReadOnlyList<IncidentRecord>>(state.Incidents, nameof(IncidentBook.Session), [new() { Fraction = here, Points = each }, new() { Fraction = here, Points = each }, new() { Fraction = there, Points = 4 }]);
-        };
-        race.Run(1);
-        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, "incidents"), race.Race));
-        race.Run(10);
-        Assert.Contains(words, race.Line.Heard.Last(heard => heard.Call.Name == "answer.incidents").Text, StringComparison.Ordinal);
-    }
-
     [Fact]
     public void An_order_is_read_back_fires_and_is_gone()
     {
@@ -517,76 +497,6 @@ public sealed class DirectorAnswerTests
         Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
         race.Run(5);
         Assert.Equal("radio.not-again", race.Said.Last());
-    }
-
-    [Fact]
-    public void Stop_the_gap_updates_ends_both_gaps_and_nothing_else()
-    {
-        var race = OnTrack();
-        foreach (var topic in (string[])["gap-ahead", "fuel", "gap-behind"]) Assert.True(race.Race.Orders.Add(new Order(OrderWhen.EveryLaps, 1, topic)));
-        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder, "gap"), race.Race));
-        race.Run(5);
-        Assert.Equal("order.stopped", race.Said.Last());
-        Assert.Equal("fuel", Assert.Single(race.Race.Orders.Open).Topic);
-    }
-
-    [Fact]
-    public void Stop_telling_me_that_means_what_he_has_just_heard_and_not_another_order()
-    {
-        var race = OnTrack();
-        race.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.FuelBelow, Value = 1 }, new() { Kind = TellMeKind.BehindEvery, Value = 1 }, new() { Kind = TellMeKind.AheadWithin, Value = 0.1f }] };
-        Assert.True(race.Until(() => race.Times("answer.gap-behind") == 1), race.Story());
-        // Without a word about it nobody can know what "no" would mean: it is the one he has just heard.
-        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
-        Assert.Equal([OrderWhen.FuelUnder, OrderWhen.GapUnder], race.Race.Orders.Open.Select(order => order.When));
-        race.Run(5);
-        Assert.Equal("order.stopped", race.Said.Last());
-        // Now none of them was just heard, and he has given none himself.
-        Assert.False(race.Director.Handle(new AppCommand(CommandKind.Dismiss), race.Race));
-
-        // An order is open, but he has just heard something else.
-        race.Goal = Push;
-        Assert.True(race.Until(() => race.Times("goal.push") == 1), race.Story());
-        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
-        race.Run(5);
-        Assert.Equal("radio.not-again", race.Said.Last());
-        Assert.Equal(2, race.Race.Orders.Open.Count);
-
-        // What he has just ordered himself is meant before what he heard earlier.
-        Assert.True(race.Director.Handle(new Heard(HeardKind.Order, "", new Order(OrderWhen.OnLap, 40)), race.Race));
-        Assert.True(race.Director.Handle(new Heard(HeardKind.StopOrder), race.Race));
-        Assert.Equal(2, race.Race.Orders.Open.Count);
-        Assert.Null(race.Race.Orders.Newest);
-    }
-
-    [Fact]
-    public void A_button_asks_for_the_moment_to_drink()
-    {
-        var race = OnTrack();
-        for (var presses = 0; presses < 2; presses++) Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, "drink"), race.Race));
-        Assert.Equal(OrderWhen.CanDrink, Assert.Single(race.Race.Orders.Open).When);
-        race.Run(5);
-        Assert.Equal("order.set", race.Said.Last());
-    }
-
-    /// <summary>He dictates an answer for his chat: a word of the engineer would stand in it, and his strategy would be public.</summary>
-    [Fact]
-    public void While_the_driver_speaks_he_ends_his_sentence_and_begins_no_new_one()
-    {
-        var race = OnTrack();
-        race.Goal = Push;
-        Assert.True(race.Until(() => race.Line.State == LineState.Speaking, 200), race.Story());
-        race.Run(0.5);
-        race.Line.Listening = true;
-        race.Run(0.2);
-        Assert.False(race.Line.Heard[^1].Text == race.Line.Heard[^1].Call.Line!.Text, race.Story());
-        var words = race.Line.Heard.Count;
-        race.Director.Handle(new AppCommand(CommandKind.QuickAsk, "fuel"), race.Race);
-        race.Run(20);
-        Assert.Equal(words, race.Line.Heard.Count);
-        // As soon as he has finished it goes on.
-        race.Line.Listening = false;
-        Assert.True(race.Until(() => race.Times("answer.fuel") == 1, 20), race.Story());
     }
 
     [Fact]

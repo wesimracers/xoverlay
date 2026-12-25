@@ -16,7 +16,7 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
     private static readonly string NoFolder = Path.Combine(Path.GetTempPath(), "wsr-no-such-folder");
 
     /// <summary>Somebody without a game who has never downloaded anything.</summary>
-    public static readonly ShopDesk Nobody = new(NoFolder, NoFolder, () => "", NoFolder, RunAtOnce.Instance, new NoLogins(), new NoAddOns());
+    public static readonly ShopDesk Nobody = new(NoFolder, NoFolder, () => "", NoFolder, RunAtOnce.Instance, new MemorySecrets(), new NoAddOns());
 
     public const string Vrs = "https://app.vrs.racing/", Go = "https://gosetups.gg/setups/iracing/", Unknown = "";
 
@@ -209,16 +209,6 @@ internal sealed class ShopStage : TimeProvider, ISecretStore, IAddOnRunner, IDis
         // An add-on that still runs ends on another thread, and then its last words are written.
         SpinWait.SpinUntil(() => !View.AddOns.Any(one => one.IsRunning), 10_000);
         Directory.Delete(Root, recursive: true);
-    }
-
-    private sealed class NoLogins : ISecretStore
-    {
-        public bool Has(string name) => false;
-        public string? Read(string name) => null;
-
-        public void Write(string name, string? value)
-        {
-        }
     }
 
     private sealed class NoAddOns : IAddOnRunner

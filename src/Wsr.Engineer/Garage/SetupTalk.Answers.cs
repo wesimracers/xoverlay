@@ -348,7 +348,7 @@ internal sealed partial class SetupTalk
         var isRacing = race.Session.IsRace && !RaceTalk.IsOver(race);
         if (isRacing || _lab.IsFixed)
         {
-            var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);
+            var turns = lab.InTheCar(words.Complaint, words.Where);
             if (turns is [var first, ..]) facts.Block("feel").Change("change", first);
             if (turns is [_, var second, ..]) facts.Change("second", second);
             if (isRacing) facts.Block("feel").Word("racing", "yes");

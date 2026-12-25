@@ -7,6 +7,7 @@ using Wsr.App.Windows;
 using Wsr.Core.Drawing;
 using Wsr.Core.Guard;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Guard;
@@ -61,9 +62,9 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     public IReadOnlyList<Interruption> Interruptions => _list;
 
     public ServiceState State => !_settings.On ? ServiceState.Off
-        : _paused ? new ServiceState(ServiceHealth.Off, "Paused until the game is started again")
-        : _game == 0 ? new ServiceState(ServiceHealth.Waiting, "Waiting for a game")
-        : new ServiceState(ServiceHealth.Good, _list.Count == 0 ? "Watching" : $"Watching, {_list.Count} program{(_list.Count == 1 ? "" : "s")} kept quiet");
+        : _paused ? new ServiceState(Health.Off, "Paused until the game is started again")
+        : _game == 0 ? new ServiceState(Health.Waiting, "Waiting for a game")
+        : new ServiceState(Health.Good, _list.Count == 0 ? "Watching" : $"Watching, {_list.Count} program{(_list.Count == 1 ? "" : "s")} kept quiet");
 
     public void Apply(AppSettings settings)
     {
@@ -89,13 +90,12 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     {
         _instance = this;
         RestoreAfterCrash();
-        // Our own window too: whoever has left the game for it is not racing just now.
-        _frontHook = Hook(User32.EVENT_SYSTEM_FOREGROUND, except: 0);
+        _frontHook = Hook(User32.EVENT_SYSTEM_FOREGROUND);
         _desktopHook = Hook(User32.EVENT_SYSTEM_DESKTOPSWITCH);
         Look(User32.GetForegroundWindow());
     }
 
-    private static nint Hook(uint what, uint except = User32.WINEVENT_SKIPOWNPROCESS) => User32.SetWinEventHook(what, what, 0, &Happened, 0, 0, User32.WINEVENT_OUTOFCONTEXT | except);
+    private static nint Hook(uint what) => User32.SetWinEventHook(what, what, 0, &Happened, 0, 0, User32.WINEVENT_OUTOFCONTEXT | User32.WINEVENT_SKIPOWNPROCESS);
 
     private void Stop()
     {
@@ -131,12 +131,6 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         const uint root = 2;
         if (window == 0 || (appeared && User32.GetAncestor(window, root) != window)) return;
         var process = OwnerOf(window);
-        if (process == Environment.ProcessId)
-        {
-            // Else a program that he opens from here would be hidden, and the game would come to the front over our window.
-            if (!appeared) _gameInFrontUntil = 0;
-            return;
-        }
         if (process == _gameId && _game != 0)
         {
             if (!appeared) (_game, _gameInFrontUntil) = (window, double.PositiveInfinity);

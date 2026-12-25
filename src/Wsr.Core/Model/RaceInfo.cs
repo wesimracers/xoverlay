@@ -115,8 +115,6 @@ public sealed record PlayerCarInfo
     public int ForwardGears { get; init; }
     /// <summary>Metres. The reader takes it from the car library; NaN when there is no manual: then balance angles are estimates.</summary>
     public float Wheelbase { get; init; } = float.NaN;
-    /// <summary>Year and month of the version that last gave it other tyres or another suspension, "2026.12", also from the car library. Empty when none is known.</summary>
-    public string RebuiltIn { get; init; } = "";
     public string SetupName { get; init; } = "";
     public bool SetupModified { get; init; }
     public bool SetupPassedTech { get; init; } = true;
