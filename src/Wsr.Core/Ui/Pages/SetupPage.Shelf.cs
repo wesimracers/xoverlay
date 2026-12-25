@@ -83,7 +83,7 @@ public sealed partial class SetupPage
         parts.Add(entry.LapsHere > 0 ? $"{Format.Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Format.Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
         if (entry.Shop.Length > 0) parts.Add($"from {entry.Shop}");
         if (entry.Restricted) parts.Add("the engineer does not see it");
-        return Sentence(string.Join(", ", parts));
+        return Format.Capital(string.Join(", ", parts));
     }
 
     /// <summary>Two positions and no middle. The first time it is switched on the shops' rules come first.</summary>
@@ -172,6 +172,7 @@ public sealed partial class SetupPage
         if (view.Entry(view.Reference) is not { } reference)
         {
             ui.Paragraph("Nothing has been driven here yet. Every clean lap in practice counts, also without a plan.", UiTheme.Soft);
+            DrawSuits(ui, view);
             DrawFeeling(ui, app, lab, view);
             return;
         }
@@ -182,6 +183,7 @@ public sealed partial class SetupPage
             DrawSaid(ui, view, reference);
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
+            DrawSuits(ui, view);
         }
         DrawClicks(ui, view);
         DrawFeeling(ui, app, lab, view);
@@ -196,13 +198,19 @@ public sealed partial class SetupPage
         ui.Cards(cards);
     }
 
+    /// <summary>What his comparisons on all tracks say about the balance: worth most on a track where he has not driven yet.</summary>
+    private static void DrawSuits(Ui ui, LabView view)
+    {
+        if (view.Suits is { IsKnown: true } suits) ui.Paragraph($"In this car the setup with {(suits.IsMore ? "more" : "less")} understeer was the better one for a race {suits.Times} of {suits.Of} times, on all your tracks together.");
+    }
+
     /// <summary>Every change in the cockpit that was followed by enough laps, the newest first.</summary>
     private static void DrawClicks(Ui ui, LabView view)
     {
         var known = view.Clicks.Where(click => !float.IsNaN(click.Gain)).Reverse().Take(6).ToList();
         if (known.Count == 0) return;
         using var card = ui.Card("Did that click help?", "Up to eight clean laps before it and after it.");
-        foreach (var click in known) ui.Value($"{Sentence(ControlName(click.Control))} {click.From:0.##} \u2192 {click.To:0.##}", $"{WordsOf(click.Verdict)}, {Seconds(click.Gain)} {(click.Gain >= 0 ? "faster" : "slower")}", help: $"Lap {click.Lap}");
+        foreach (var click in known) ui.Value($"{Format.Capital(ControlName(click.Control))} {click.From:0.##} \u2192 {click.To:0.##}", $"{WordsOf(click.Verdict)}, {Seconds(click.Gain)} {(click.Gain >= 0 ? "faster" : "slower")}", help: $"Lap {click.Lap}");
         if (view.ClicksDoNotHelp) ui.Paragraph("The last four brought nothing. Go back to the settings of your best laps.", UiTheme.Soft);
     }
 
@@ -267,7 +275,7 @@ public sealed partial class SetupPage
     private static void DrawScores(Ui ui, LabView view)
     {
         using var card = ui.Card("Your feeling", "How often it and the numbers said the same, before you had seen them.");
-        foreach (var score in view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked)) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
+        foreach (var score in view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked)) ui.Value(PhaseName(score.Phase), score.Missing == 0 ? $"{score.Right} of {score.Asked} times" : $"Known after {Format.Count(score.Missing, "more answer")}");
     }
 
     // ---- his own words ----

@@ -186,6 +186,23 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal((0, -1), (evening.Memory.History.All[0].StartedFrom, evening.Memory.History.All[0].Stops));
     }
 
+    /// <summary>Without a qualifying iRacing tells the places of the grid only a minute after the green flag. The page after the race says the same as the table.</summary>
+    [Fact]
+    public void Where_he_has_started_is_known_as_soon_as_the_game_has_said_it()
+    {
+        using var evening = new Evening(_folder, Small);
+        var place = 0;
+        evening.Simulator.RunUntil(130, 0.25, evening.Frame, _ =>
+        {
+            place = place == 0 ? evening.Frame.PlayerCar.ClassPosition : place;
+            if (evening.Frame.SessionTime < 60) foreach (ref var car in evening.Frame.Cars.AsSpan()) (car.Position, car.ClassPosition) = (0, 0);
+            evening.Take(evening.Frame.Clock, evening.Simulator.Info with { QualifyingClassPosition = new Dictionary<int, int>() });
+        });
+        evening.Race.End();
+        Assert.True(evening.Race.Standings.TryRow(Small.Player, out var row));
+        Assert.Equal((evening.Memory.History.All[0].StartedFrom, true), (row.ClassPosition + row.PlacesGained!.Value, place > 0));
+    }
+
     [Fact]
     public void Who_took_the_place_of_somebody_who_left_does_not_give_him_his_result()
     {
@@ -510,6 +527,14 @@ public sealed class MemoryHistoryTests : WithFolder
         File.Delete(Path.Combine(_folder, "drivers.json.unreadable"));
         Directory.CreateDirectory(Path.Combine(_folder, "drivers.json.unreadable"));        // not even a copy can be made: the app starts all the same
         Assert.Equal("Your marked drivers could not be read.", new DriverMarks(_folder, RunAtOnce.Instance).Problem);
+    }
+
+    /// <summary>One wrong letter in the file is enough for that. The app reads it at its start, and an error there would leave him without the app for good.</summary>
+    [Fact]
+    public void A_marked_driver_who_has_lost_his_name_does_not_keep_the_app_from_starting()
+    {
+        File.WriteAllText(Path.Combine(_folder, "drivers.json"), """[ { "Sim": "LeMansUltimate", "DriverId": 0, "Nane": "Eva Silva", "Note": "" }, null, { "Sim": "IRacing", "DriverId": 7, "Name": "Ben", "Mote": "" }, { "Sim": "IRacing", "DriverId": 5, "Name": "Ada", "Note": "brakes late" } ]""");
+        Assert.Equal([(7, "Ben", ""), (5, "Ada", "brakes late")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Name, mark.Note)));
     }
 
     [Fact]

@@ -32,6 +32,8 @@ public sealed class ControllerReports
     private sealed class Layout(int bytes)
     {
         public readonly byte[] Mask = new byte[bytes], Last = new byte[bytes];
+        /// <summary>The bytes that hold buttons, up to but without <see cref="To"/>.</summary>
+        public int From = bytes, To;
         public readonly short[] Buttons = new short[bytes * 8];
         public readonly List<Hat> Hats = [];
         public bool Seen;
@@ -45,6 +47,7 @@ public sealed class ControllerReports
         if (number is < 1 or > InputId.MostButtons) return;
         var layout = _layouts[report] ??= new Layout(reportBytes);
         layout.Mask[bit / 8] |= (byte)(1 << (bit % 8));
+        (layout.From, layout.To) = (Math.Min(layout.From, bit / 8), Math.Max(layout.To, (bit / 8) + 1));
         layout.Buttons[bit] = (short)number;
         Count++;
     }
@@ -75,7 +78,7 @@ public sealed class ControllerReports
     {
         if (report.IsEmpty || _layouts[report[0]] is not { } layout || report.Length < layout.Mask.Length) return;
         var before = changes.Count;
-        for (var i = 0; i < layout.Mask.Length; i++)
+        for (var i = layout.From; i < layout.To; i++)
         {
             var now = (byte)(report[i] & layout.Mask[i]);
             var different = (uint)(now ^ layout.Last[i]);

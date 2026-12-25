@@ -60,7 +60,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Raised on the race thread after the driver moved an overlay: id, its new place, and the screen it is on.</summary>
     public event Action<string, Box, Screen>? Moved;
 
-    /// <summary>Raised on the race thread when a click on an overlay means something.</summary>
+    /// <summary>Raised on the race thread when a click on an overlay means something, or another program asks one to close.</summary>
     public event Action<AppCommand>? Clicked;
 
     public OverlayContext Context { get; private set; } = null!;
@@ -178,7 +178,8 @@ internal sealed class OverlayHost : IDisposable
             var context = Drawn(item.Overlay);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, context.Race.Info, _fonts, screen.ValuePixels(settings.Look));
             var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
-            var place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
+            // Windows gives nobody a window of any size, and a file with settings can be written by hand.
+            var place = Placement.Resolve(item.Settings, screen.Area, Math.Clamp(width, 8, screen.Area.Width), Math.Clamp(height, 4, screen.Area.Height));
             // What the driver holds in his hand stays there, however large it gets meanwhile.
             item.Place = item.Window is { Held: true, Place: var held } ? place with { X = held.X, Y = held.Y } : place;
             item.Errors = 0;
@@ -417,6 +418,7 @@ internal sealed class OverlayHost : IDisposable
                 {
                     if (Overlay.Click(host.ContextOf(Overlay), Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
                 },
+                AskedToEnd = () => host.Clicked?.Invoke(new AppCommand(CommandKind.Quit)),
             };
             Window.SetMovable(host.Editing);
             Fresh = true;

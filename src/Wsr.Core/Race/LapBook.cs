@@ -80,6 +80,8 @@ public sealed class CarLaps
     public float Last { get; internal set; } = float.NaN;
     /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid, and also when it was driven before we came. In iRacing without the first lap of a race.</summary>
     public float Best { get; internal set; } = float.NaN;
+    /// <summary>The newest lap is known and counts. Else its time says nothing about who is quick.</summary>
+    public bool LastCounts => Last > 0 && !(_laps is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(Last));
     /// <summary>What a lap takes, for guesses: the best one, and until there is one the first lap of the race.</summary>
     internal float Guess => Best > 0 ? Best : FirstLap;
     internal float FirstLap = float.NaN;
@@ -158,8 +160,9 @@ public sealed class LapBook : RaceModule
     /// Seconds. Line and counter belong together when they are closer than Patience; what was no lap, iRacing takes back after
     /// five. The time of a lap can appear a little before the line (LMU) or up to WaitForTime after it.
     /// </summary>
-    private const double Patience = 7, EarlyTime = 3, WaitForTime = 4, LongestWait = 9, ShortestLap = 8, Unseen = 5, Unexplained = 15, OffTrack = 1.5, OldSign = 2,
-        LookEvery = 0.5;
+    private const double Patience = 7, EarlyTime = 3, WaitForTime = 4, LongestWait = 9, ShortestLap = 8, Unexplained = 15, OffTrack = 1.5, OldSign = 2, LookEvery = 0.5;
+    /// <summary>Seconds. Whoever was out of sight for so long may have done anything.</summary>
+    internal const double Unseen = 5;
     private readonly CarLaps[] _cars = new CarLaps[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
     private readonly Dictionary<int, float> _classBest = [];
@@ -173,6 +176,8 @@ public sealed class LapBook : RaceModule
     }
 
     public CarLaps this[int car] => _cars[car];
+    /// <summary>The best lap that counts, the one the game ranks by. <see cref="CarLaps.Best"/> also keeps a better one that was cut.</summary>
+    public float BestOf(int car) => Frame.Cars[car].BestLap is > 0 and var best ? best : _cars[car].Best;
     /// <summary>Fastest lap of the whole session in a class, without laps the game calls invalid. NaN when unknown.</summary>
     public float ClassBest(int classId) => _classBest.TryGetValue(classId, out var best) ? best : float.NaN;
 

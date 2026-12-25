@@ -71,7 +71,7 @@ public sealed class UpdatesPage : Page
     public override int Icon => Shapes.Info;
     public override double RefreshEvery => 1;
     public override IReadOnlyList<(string What, string Words)> Topics =>
-        [("Remove from this PC", "uninstall delete"), ("Open the data folder", "backup files settings"), ("Something went wrong?", "report problem bug crash error log support")];
+        [("Remove from this PC", "uninstall delete"), ("Open the data folder", "backup export files settings"), ("Something went wrong?", "report problem bug crash error log support contact")];
 
     public override void Draw(Ui ui, IAppModel app)
     {

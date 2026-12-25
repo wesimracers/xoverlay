@@ -77,6 +77,29 @@ public sealed class SetupPageTests
         Assert.Contains("Likely better", window.Text, StringComparison.Ordinal);
     }
 
+    /// <summary>"Start" stands below the plan. Whoever has scrolled down to it would look at the end of a list while the thing to do, and later the question, stands above it.</summary>
+    [Fact]
+    public void What_to_do_now_is_in_sight_whenever_it_changes()
+    {
+        var evening = Two();
+        // The slider is on the right side of its line: a long evening has many runs.
+        var window = new SetupWindow(evening, 860, 560).Click("How long will you drive?", right: 470);
+        Down("Start").Click("Start");
+        Assert.InRange(evening.View.Test!.Runs.Count, 9, 99);
+        Assert.Contains("Drive 3 clean laps", window.Text, StringComparison.Ordinal);
+        window.ScrollDown();
+        evening.Drive(3);
+        Assert.Contains("Load race_v3", window.Wait().Text, StringComparison.Ordinal);
+        Down("End the test").Click("End the test");
+        Assert.Contains("What shall we test?", window.Text, StringComparison.Ordinal);
+
+        SetupWindow Down(string to)
+        {
+            for (var i = 0; i < 10 && !window.Text.Contains(to, StringComparison.Ordinal); i++) window.ScrollDown();
+            return window;
+        }
+    }
+
     [Fact]
     public void Every_answer_of_the_wheel_can_also_be_clicked()
     {
@@ -179,6 +202,39 @@ public sealed class SetupPageTests
         window.Click("race_v3", right: -42);                              // the arrow before the name
         Assert.Contains("It has less understeer (proven). It slides more, by 0.", window.Sentences, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Which_balance_suits_him_in_a_car_adds_up_over_all_tracks()
+    {
+        var (evening, random) = (Two(), new Random(5));
+        void Go(string track) => evening.NewSession(evening.Stage.Info with { Track = evening.Stage.Info.Track with { Key = track, Name = track } });
+        foreach (var track in new[] { "one", "two", "three" })
+        {
+            Assert.False(evening.View.Suits.IsKnown);
+            Go(track);
+            foreach (var side in SetupStage.Drive(random, "ABA ABA", new Truth(Gain: 1, Noise: 0.2)))
+            {
+                var run = side.Run with { Passes = [.. side.Run.Laps.Select(lap => new CornerPass { Corner = 1, Lap = lap.Number, Time = 9, BalanceEntry = Understeer(), BalanceMiddle = Understeer(), BalanceExit = Understeer() })] };
+                evening.Lab.Learn(Sim.IRacing, "demogt3", track, run, side.Other ? Race : Fixed);
+                float Understeer() => (float)((side.Other ? 1.5 : 0.5) + (0.05 * Bell(random)));
+            }
+        }
+        Assert.Equal((new Suits(0, 3), new Suits(0, 3)), (evening.View.Suits, evening.Lab.ForAi().Suits));
+        const string words = "In this car the setup with more understeer was the better one for a race 3 of 3 times, on all your tracks together.";
+        Assert.Contains(words, new SetupWindow(evening).Click("Results").Sentences, StringComparison.Ordinal);
+        // It is worth most where he has never been, and another car knows nothing of it.
+        Go("four");
+        Assert.Contains(words, new SetupWindow(evening).Click("Results").Sentences, StringComparison.Ordinal);
+        evening.NewSession(evening.Stage.Info with { PlayerCar = new PlayerCarInfo { Path = "othercar", Name = "Other" }, Setup = Fixed });
+        Assert.Equal(default, evening.View.Suits);
+    }
+
+    [Theory]
+    [InlineData(0, 2, false)]
+    [InlineData(1, 2, true)]
+    [InlineData(2, 2, false)]
+    [InlineData(5, 3, false)]
+    public void A_balance_is_named_only_when_two_of_three_comparisons_say_the_same(int less, int more, bool isKnown) => Assert.Equal(isKnown, new Suits(less, more).IsKnown);
 
     [Fact]
     public void What_the_clicks_in_the_cockpit_brought_is_listed_afterwards()

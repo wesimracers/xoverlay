@@ -29,8 +29,8 @@ public enum HingeKind : byte { None, CautionWithinLaps, RainWithinMinutes, DryWi
 public readonly record struct Hinge(HingeKind Kind, float Value);
 
 /// <param name="Lap">Stop at the end of this lap.</param>
-/// <param name="Fuel">Litres to add, 0 = none.</param>
-/// <param name="Energy">Percent of virtual energy to add (LMU), NaN when the car has none.</param>
+/// <param name="Fuel">Litres to add, whole ones as every game fills them, 0 = none.</param>
+/// <param name="Energy">Percent of virtual energy to add (LMU), whole ones too, NaN when the car has none.</param>
 /// <param name="Tyres">Compound to fit, see <see cref="Model.TyreMark"/>; Unknown = keep the old ones.</param>
 public readonly record struct PlannedStop(int Lap, float Fuel, float Energy, char Tyres);
 
@@ -125,6 +125,8 @@ public sealed partial class StrategyDesk : RaceModule
     /// the length of the race is known a moment after the lap: so he waits until everything has settled, and says one thing instead of three.
     /// </summary>
     private const double LookEvery = 2, RunEvery = 5, Settles = 1, WhileUnknown = 15;
+    /// <summary>Seconds a new thought has to stand before anybody acts on it.</summary>
+    internal const double Stands = 20;
     private readonly StrategyPits _pits;
     private readonly StrategyField _field;
     private StrategyBrain _brain = new();
@@ -132,6 +134,8 @@ public sealed partial class StrategyDesk : RaceModule
     private AgreedPlan[] _agreed = [];
     private GoalWish _wish;
     private double _nextLook, _lastRun, _dueAt;
+    /// <summary>When the plan has called him in for a lap on which nobody expected a stop, NaN when it has not.</summary>
+    private double _sudden;
     private long _seen;
     private Steady<int> _lap;
     private int _total, _safe, _yellows, _made, _stopLap;
@@ -147,6 +151,8 @@ public sealed partial class StrategyDesk : RaceModule
 
     /// <summary>Total time a full stop costs under green, learned for this track.</summary>
     public Reading PitLoss { get; private set; } = Reading.Unknown;
+    /// <summary>What the crew of a car usually needs for a whole tank and for four tyres.</summary>
+    internal (float Fill, float Four) UsualCrew(int car) => _pits.UsualCrew(car);
     /// <summary>Best option first, for every idea (how many stops, wet or dry) only its best one. Empty until the race has enough data.</summary>
     public IReadOnlyList<StopOption> Options { get; private set; } = [];
     /// <summary>
@@ -155,6 +161,17 @@ public sealed partial class StrategyDesk : RaceModule
     /// for the next look: else everybody who reads it would call the driver in once more. One of <see cref="Options"/>. Null until there is one.
     /// </summary>
     public StopOption? Plan { get; private set; }
+    /// <summary>
+    /// The plan wants him in on this lap. When it has just thought of that, it has to stand for a while: in a recorded race the comparison of wet and dry
+    /// tyres turned round for nine seconds, he was called in just before the pits, and half a minute later he heard "next lap".
+    /// </summary>
+    public bool CallsIn => Race.Me >= 0 && Plan is { Stops: [var next, ..] } && next.Lap <= Frame.PlayerCar.Lap && !(Race.Now - _sudden < Stands);
+    /// <summary>
+    /// The other kind of tyre is faster now, but the track goes the other way and the plan does not take it: some laps later it is slower again.
+    /// Whoever hears "wets are faster now" as the first one on slicks comes in, and three laps later all the others have slicks.
+    /// </summary>
+    public bool OtherTyresPass => Race.Weather is { Crossover.Better: var better, Track: var track } && (track, better) is (TrackTrend.Drying, Model.TyreKind.Wet) or (TrackTrend.GettingWetter, Model.TyreKind.Dry)
+        && !(Plan is { Stops: [var next, ..] } && Model.TyreMark.KindOf(next.Tyres) == better);
     /// <summary>First and last lap of the stop window in which every lap costs less than two seconds more than the best. (0, 0) when no stop is needed, (-1, -1) while unknown.</summary>
     public (int First, int Last) Window { get; private set; } = (-1, -1);
     /// <summary>What happens if the player stops at the end of this lap.</summary>
@@ -244,6 +261,9 @@ public sealed partial class StrategyDesk : RaceModule
 
     public RivalPlan PlanOf(int car) => _field.PlanOf(car);
 
+    /// <summary>Full tanks a car still has to take when it drives so many laps more, 0 when it gets home without, NaN when nobody knows its tank.</summary>
+    internal float OwedFor(int car, float laps) => _field.OwedFor(car, laps);
+
     /// <summary>
     /// The goal counts everybody's stops, so on the road its car may be on the other side of the player: far behind him it "is in reach", ahead of
     /// him it "is coming". Only the stops bring the two together, and whoever tells the goal has to say so.
@@ -263,7 +283,7 @@ public sealed partial class StrategyDesk : RaceModule
         _field.Reset();
         _saving.Reset();
         _sun.Clear();
-        (_agreed, _input, _nextLook, _lastRun, _dueAt, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
+        (_agreed, _input, _nextLook, _lastRun, _dueAt, _sudden, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
         (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (default, -1, -1, 0, -1, -1, false, false);
         (_reckoned, _likelierSince) = (-1, int.MaxValue);
         (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
@@ -401,6 +421,9 @@ public sealed partial class StrategyDesk : RaceModule
         var changed = Plan is { } old && answer.Plan is { } now && (old.Stops.Count != now.Stops.Count || (now.Stops is [var next, ..] && Math.Abs(next.Lap - old.Stops[0].Lap) > 1));
         // Outside of races there is only the plan for the race to come.
         var isRace = Race.Session is { IsRace: true };
+        var lap = Race.Me < 0 ? 0 : Frame.PlayerCar.Lap;
+        if (answer.Plan is not { Stops: [{ Lap: var first }, ..] } || first > lap) _sudden = double.NaN;
+        else if (double.IsNaN(_sudden)) _sudden = Plan is { Stops: [{ Lap: var expected }, ..] } && expected <= lap + 1 ? double.NegativeInfinity : Race.Now;
         (Options, Plan, Window) = isRace ? (answer.Options, answer.Plan, answer.Window) : ([], null, (-1, -1));
         _wish = answer.Wish;
         (Rejoin, FreeTyres, Goal, Doors) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.Doors) : ([], 0, PaceGoal.None, []);
@@ -410,7 +433,7 @@ public sealed partial class StrategyDesk : RaceModule
         if (answer.Plan is { Stops: [var stop, ..] }) _field.TakesTyres = stop.Tyres != Model.TyreMark.Unknown;
         Saving = isRace ? _saving.BillOf(answer) : null;
         Next = isRace && answer.Plan is not null && _input is { } input ? ComingUp(input) : [];
-        if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var first, ..] ? first.Lap : float.NaN);
+        if (changed && isRace) Race.Events.Add(RaceEventKind.StrategyChanged, Race.Me, value: Plan!.Stops.Count, before: Plan.Stops is [var stopNow, ..] ? stopNow.Lap : float.NaN);
         _begun |= isRace && Race.Session.Racing && Frame.HasPlayer && Frame.PlayerCar.LapsCompleted >= 1;
     }
 }

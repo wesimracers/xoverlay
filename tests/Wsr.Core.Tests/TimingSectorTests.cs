@@ -93,6 +93,21 @@ public sealed class TimingSectorTests
         Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
     }
 
+    /// <summary>iRacing: he presses Esc, looks at his setup and drives out again. Or the PC has slept for some laps. Then he read "S1 3:35.059" in his row.</summary>
+    [Fact]
+    public void Minutes_out_of_the_car_are_no_part_of_a_sector()
+    {
+        var stage = With(0, 0.25f, 0.6f);
+        stage.RunTo(2.1);
+        stage.Cars[0].Away = true;
+        stage.Run(200);
+        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 2.15);
+        stage.RunTo(2.3);
+        Assert.True(float.IsNaN(stage.Race.Sectors.Running(0, 0)));
+        stage.RunTo(2.65);
+        Assert.Equal(21, stage.Race.Sectors.Running(0, 1), 0.05);
+    }
+
     /// <summary>iRacing needs 1.6 seconds and more for the time of a lap. The driver looks at his sectors right after the line.</summary>
     [Fact]
     public void The_lap_that_has_just_ended_stands_there_until_its_time_is_known()

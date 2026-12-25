@@ -66,13 +66,15 @@ public sealed partial class StrategyDesk
     /// What the other kind of tyre would bring per lap, and how much more with every lap. A single car that has just tried it proves neither: in a
     /// recorded race it was 2 s slower and got quicker with every corner, because its tyres were still cold. And no track dries faster than that.
     /// But one that dries makes slicks better with every lap, whatever the numbers of a few cars say: in another race the first of them was 3 s slower
-    /// and spun, and four laps later everybody had changed.
+    /// and spun, and four laps later everybody had changed. So nobody goes back to wets for what they bring now, and none to slicks while it gets wetter.
     /// </summary>
     internal static (float Gain, float Trend) OtherTyres(in Crossover other, float pace, TyreKind mine = TyreKind.Unknown, TrackTrend track = TrackTrend.Unknown)
     {
-        const float steepest = 0.01f, whileDrying = 0.006f;
+        const float steepest = 0.01f, whileItChanges = 0.006f;
         var trend = other.Trust == Trust.Measured && !float.IsNaN(other.GainTrend) ? Math.Clamp(other.GainTrend, -steepest * pace, steepest * pace) : 0;
-        if (track == TrackTrend.Drying) trend = mine == TyreKind.Wet ? Math.Max(trend, whileDrying * pace) : Math.Min(trend, 0);
+        var most = whileItChanges * pace;
+        if (track == TrackTrend.Drying && mine == TyreKind.Wet) trend = Math.Max(trend, most);
+        if ((track, mine) is (TrackTrend.Drying, TyreKind.Dry) or (TrackTrend.GettingWetter, TyreKind.Wet)) trend = Math.Min(trend, -most);
         return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain, trend);
     }
 
@@ -150,7 +152,7 @@ public sealed partial class StrategyDesk
     private RainAhead RainOf(float pace)
     {
         const float worthPlanning = 0.2f, longest = 1200;
-        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.Wetness > 2 || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
+        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.IsWet || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
         foreach (var point in Race.Weather.Forecast)
         {
             if (point.Chance < worthPlanning || point.To <= Frame.SessionTime) continue;

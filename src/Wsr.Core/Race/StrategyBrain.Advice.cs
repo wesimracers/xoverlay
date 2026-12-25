@@ -74,8 +74,8 @@ internal sealed partial class StrategyBrain
             var room = Math.Max(0, supply.Capacity - _level);
             var wanted = ((stop.Range + 1) * _use) + supply.Reserve > supply.Capacity ? room : (stop.Range * _use) + supply.Reserve - _level;
             if (isLast && supply.Need > 0) wanted = Math.Max(wanted, supply.Need - _filled - ((supply.PerLap - _use) * laps));
-            var add = Math.Clamp(named is >= 0 and var his ? his : wanted, 0, room);
-            (_level, _filled) = (_level + add, _filled + add);
+            var add = MathF.Ceiling(Math.Clamp(named is >= 0 and var his ? his : wanted, 0, room) - Hair);
+            (_level, _filled) = (Math.Min(_level + add, supply.Capacity), _filled + add);
             return add;
         }
     }
