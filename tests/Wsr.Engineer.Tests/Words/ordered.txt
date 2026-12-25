@@ -32,6 +32,8 @@ en | Fill her up at the next stop. | full tank
 en | Full tank, four tyres. | full tank, tyres
 en | Full tank and no tyres | full tank, no tyres
 en | Half a tank | open 50 %
+en | Fill half the tank | 50 %
+en | Put in half a tank | 50 %
 en | Half a tank of fuel, no tyres | 50 %, no tyres
 en | Fuel for ten laps | 10 laps
 en | Add ten laps of fuel | 10 laps

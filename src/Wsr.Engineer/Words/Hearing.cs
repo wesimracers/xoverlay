@@ -35,6 +35,9 @@ public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = nul
     /// <summary>His own words.</summary>
     public string Said { get; init; } = "";
 
+    /// <summary>False when the ears were not certain of it. That is no yes to anything.</summary>
+    public bool IsSure { get; init; } = true;
+
     /// <summary>Official number of the corner it is about, 0 = none.</summary>
     public int Corner { get; init; }
 
