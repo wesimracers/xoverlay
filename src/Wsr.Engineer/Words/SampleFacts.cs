@@ -35,7 +35,7 @@ public static class SampleFacts
         ("penalty.reason", ["pit_speeding", "track_limits", "jump_start", "contact", "too_much_energy", "track_limits"]),
         ("cockpit.set", ["7", "3", "54.5", "1", "2", "11"]), ("cockpit.usual", ["4", "1", "53", "2", "5", "8"]),
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_grip", "bouncy", "locks_front"]), ("word.said", ["sleepy", "boba", "nerviosa", "sleepy", "boba", "nerviosa"]),
-        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
+        ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.fuel_ratio", ["0.97", "1.02", "0.90", "1", "0.88", "1.1"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
     ];
 
     private static readonly (string Setting, string Way)[] Changes = [("front-bar", "soften"), ("rear-wing", "lower"), ("front-ride-height", "raise"), ("diff-preload", "increase"), ("brake-bias", "rearward"), ("rear-spring", "stiffen")];
@@ -72,7 +72,7 @@ public static class SampleFacts
             else if (key is "change" or "second") sheet.Change(key, Changes[(set + key.Length) % Sets].Setting, Changes[(set + key.Length) % Sets].Way);
             else if (key is "name") sheet.Name(key, Text());
             else if (key is "class" or "track" or "said" && text is null && name != "weather.track") sheet.Outside(key, Text(), 24);
-            else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.shows")) sheet.Setting(key, Text());
+            else if (text is null && (name.StartsWith("cockpit.", StringComparison.Ordinal) || name is "test.from" or "test.to" or "test.shows" or "pit.fuel_ratio")) sheet.Setting(key, Text());
             else sheet.Word(key, Text());
 
             string Text() => text ?? Texts.First(known => name.EndsWith(known.Ending, StringComparison.Ordinal)).Values[set % Sets];

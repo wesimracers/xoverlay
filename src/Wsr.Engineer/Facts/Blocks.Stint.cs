@@ -11,15 +11,25 @@ internal sealed partial class Blocks
     public void Fuel()
     {
         Sheet.Block("fuel");
-        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save", NextStop?.Fuel > 0);
+        Resource(race.Fuel, FactKind.Litres, FactKind.LitresPerLap, "use", "target", "save", NextStop?.InMenuOf(race.Info.Sim).Litres > 0);
         Put("tank", race.Fuel.Capacity, FactKind.Litres);
     }
 
     public void Energy()
     {
         Sheet.Block("energy");
-        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap", NextStop?.Energy > 0);
+        Resource(race.Energy, FactKind.Percent, FactKind.Percent, "use_per_lap", "target_per_lap", "save_per_lap", NextStop?.InMenuOf(race.Info.Sim).Percent > 0);
+        Ratio();
     }
+
+    /// <summary>What an LMU driver sets instead of litres when his car has virtual energy.</summary>
+    private void Ratio()
+    {
+        if (race.FuelRatio is > 0 and var ratio) Sheet.Setting("fuel_ratio", ratio.ToString("0.00"));
+    }
+
+    /// <summary>How an amount for the stop is called: "add 62 litres", in LMU "fill up to 94 percent".</summary>
+    private static string Refill(Sim sim) => sim.FillsUpTo() ? "fill_to" : "add";
 
     /// <summary>The strategist's next stop.</summary>
     private PlannedStop? NextStop => HasRace && race.Strategy.Plan?.Stops is [var stop, ..] ? stop : null;
@@ -42,9 +52,9 @@ internal sealed partial class Blocks
             if (race.Finish.LapsTotalSafe > race.Finish.LapsTotal) Sheet.Add("planned_to_lap", race.Finish.LapsTotalSafe, FactKind.LapNumber, 0, Trust.Estimated);
             // In the box with a full tank there is always a drop that still fits.
             const float aDrop = 0.5f;
-            if (plan.ToAdd > aDrop && !isPlanned)
+            if (plan.ToSet > aDrop && !isPlanned)
             {
-                Put("add", plan.ToAdd, amount, 0, trust);
+                Put(Refill(race.Info.Sim), plan.ToSet, amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
             }
             // What a lap may use to get to the end, and how much less than now that is: the same amount as in the goal.
@@ -144,14 +154,15 @@ internal sealed partial class Blocks
     {
         if (stop.Lap > Mine.Lap) Sheet.Add("in", stop.Lap - Mine.Lap, FactKind.Laps);
         Sheet.Add("on_lap", Math.Max(stop.Lap, Mine.Lap), FactKind.LapNumber);
-        ToAdd(stop);
+        ToSet(stop);
         Word("tyres", TyresOf(stop));
     }
 
-    private void ToAdd(in PlannedStop stop)
+    private void ToSet(in PlannedStop stop)
     {
-        if (stop.Fuel > 0) Put("add", stop.Fuel, FactKind.Litres);
-        if (stop.Energy > 0) Put("add", stop.Energy, FactKind.Percent);
+        var (sim, (litres, percent)) = (race.Info.Sim, stop.InMenuOf(race.Info.Sim));
+        if (litres > 0) Put(Refill(sim), litres, FactKind.Litres);
+        if (percent > 0) Put(Refill(sim), percent, FactKind.Percent);
     }
 
     /// <param name="when">"now" for a stop at the end of this lap.</param>

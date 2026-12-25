@@ -127,7 +127,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         }
         var end = Format.Line(rest, $"/{Write(number, limit)}");
         int right;
-        if (limit - points <= (isLimits ? 1 : IncidentBook.OneContact))
+        if (limit - points <= (isLimits ? IncidentBook.OneCut : IncidentBook.OneContact))
         {
             var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
             TableParts.Plate(list, style, plate, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);

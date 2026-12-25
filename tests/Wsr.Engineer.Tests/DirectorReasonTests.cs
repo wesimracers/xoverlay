@@ -87,6 +87,28 @@ public sealed class DirectorReasonTests
         void Cross(int cars, Trust trust, bool active = true) => Planted.Set(weather, nameof(WeatherTrend.Crossover), new Crossover { Active = active, Better = TyreKind.Wet, Gain = 1.2f, Cars = cars, Trust = trust });
     }
 
+    /// <summary>
+    /// LMU punishes cuts and no incident points: its limit is the incident limit of that game. The numbers were there, on the screen too, and nobody ever said a word about them.
+    /// </summary>
+    [Theory]
+    [InlineData(4.25f, 0.3f, "Track limits, zero point seven five points left.")]
+    [InlineData(2.5f, 0.7f, "Track limits, gone by lap twenty at this rate, I think.")]
+    [InlineData(2.5f, 0.3f, "")]
+    public void In_LMU_the_limit_he_hears_of_is_that_for_cuts(float points, float chance, string words)
+    {
+        var race = new DirectorRace(Lonely with { Sim = Sim.LeMansUltimate });
+        race.Info = race.Info with { Rules = race.Info.Rules with { TrackLimitAt = 5 } };
+        race.Game = frame => frame.PlayerCar.TrackLimitPoints = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? points : 0;
+        race.Modules = state =>
+        {
+            if (state.Me < 0 || state.Frame.PlayerCar.Lap < Lap) return;
+            Planted.Set(state.Incidents, nameof(IncidentBook.PenaltyChance), chance);
+            Planted.Set(state.Incidents, nameof(IncidentBook.GoneAtLap), Reading.Estimated(20));
+        };
+        race.To(Lap + 3, 0.5f);
+        Assert.Equal(words, string.Join(' ', race.Line.Heard.Where(heard => heard.Call.Name is "limits.count" or "points.budget").Select(heard => heard.Text)));
+    }
+
     [Theory]
     [MemberData(nameof(Reasons))]
     public void A_reason_becomes_one_sentence(string reason, string calls)

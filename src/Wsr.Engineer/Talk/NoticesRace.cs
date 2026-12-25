@@ -307,19 +307,23 @@ internal sealed class SavingNotice() : Notice("saving")
     }
 }
 
-/// <summary>Incident points are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
+/// <summary>Incident points, in LMU those for track limits, are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
     private bool _likely, _few;
+    private float _cuts;
 
-    public override void Reset() => _likely = _few = false;
+    public override void Reset() => (_likely, _few, _cuts) = (false, false, 0);
 
     public override void Look(RaceState race)
     {
         var points = race.Incidents;
+        // LMU begins to count again when the penalty has been served.
+        if (points.TrackLimitPoints < _cuts) _likely = _few = false;
+        _cuts = points.TrackLimitPoints;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= IncidentBook.OneContact) Want(race, "limits.count", AsLongAsTrue);
+        else if (!_few && points.IsNearlyGone) Want(race, "limits.count", AsLongAsTrue);
         else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }

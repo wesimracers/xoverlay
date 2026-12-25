@@ -790,6 +790,14 @@ es-ES any  Aún no sé quién va detrás.
 es-419 any  Aún no sé quién va atrás.
 
 [answer.incidents] 1
+? limits.track_limit_left_points limits.where
+en    any  {limits.track_limit_left_points} left on track limits. Most of them {limits.where}. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left. Most of them {limits.where}.
+pt    any  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}. A maioria {limits.where}.
+es    any  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}. La mayoría {limits.where}.
+? limits.track_limit_left_points
+en    any  Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left.
+pt    any  Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points}.
+es    any  Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points}.
 ? limits.track_limit_points !limits.points
 en    any  {limits.track_limit_points} for track limits.
 pt    any  {limits.track_limit_points} por limites de pista.

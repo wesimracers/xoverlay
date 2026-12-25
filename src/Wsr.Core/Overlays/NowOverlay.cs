@@ -134,10 +134,12 @@ public sealed class NowOverlay : Overlay
             case NowKind.Penalty: return Penalty(race, style, list, line, topic, detail);
             case NowKind.PitLane: return PitLane(race, style, list, line, topic, detail);
             case NowKind.BoxThisLap:
-                var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, style.Units.Refill(topic.Value), style.Units.RefillDecimals)} {style.Units.VolumeUnit}");
-                Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", litres);
-                if (!float.IsNaN(topic.Before)) return Format.Line(detail, $"with {Format.Number(number, topic.Before)}% energy");
-                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : race.Strategy.TakesTyres(stop) ? "with new tyres" : "keep these tyres";
+                var refill = topic.Before > 0 ? Format.Line(first, $"{Format.Number(number, topic.Before)}%")
+                    : topic.Value > 0 ? Format.Line(first, $"{Format.Number(number, style.Units.Refill(topic.Value), style.Units.RefillDecimals)} {style.Units.VolumeUnit}") : "";
+                Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", refill);
+                if (isSure || race.Strategy.Plan is not { Stops: [var stop, ..] }) return race.Energy.Limiting ? "the energy does not last another lap" : "the tank does not last another lap";
+                var tyres = race.Strategy.TakesTyres(stop) ? "with new tyres" : "keep these tyres";
+                return race.FuelRatio is > 0 and var ratio ? Format.Line(detail, $"fuel ratio {Format.Number(number, ratio, 2)}, {tyres}") : tyres;
             case NowKind.FasterBehind or NowKind.SlowerAhead:
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);

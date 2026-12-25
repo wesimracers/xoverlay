@@ -35,7 +35,7 @@ public sealed class FuelOverlay : Overlay
             new("resource", "", "Fuel or energy (an arrow: this one ends first)", 5, Align: TextAlign.Left, Only: Sim.LeMansUltimate),
             new("left", "LAPS LEFT", "Laps you can still drive", 7.8f),
             new("to-go", "TO GO", "Laps to the finish (+1: planned for one more than is likely)", 6.6f),
-            new("add", "ADD", "What to add at the next stop", 6),
+            new("add", "ADD", "What to add at the next stop (LMU: what to set in its pit menu)", 6),
             new("last", "LAST", "Used on the last lap", 5.2f),
             new("average", "AVG", "Used per lap (every plan is made with it)", 5.2f),
             new("level", "TANK", "What is in the tank", 6, OnByDefault: false),
@@ -95,20 +95,25 @@ public sealed class FuelOverlay : Overlay
     private static void Headers(OverlayStyle style, DisplayList list, RaceState race, ResourcePlan limiting)
     {
         Span<char> buffer = stackalloc char[24];
-        var (finish, isPlanned) = (race.Finish, Planned(race, limiting) > 0);
+        var (finish, isPlanned, isLevel) = (race.Finish, Planned(race, limiting) > 0, race.Info.Sim.FillsUpTo());
         var more = finish.LapsTotal > 0 && !float.IsNaN(limiting.Margin) ? finish.LapsTotalSafe - finish.LapsTotal : 0;
         foreach (var column in style.Columns)
             TableParts.Header(list, style, column, 0, column.Spec.Id switch
             {
                 "to-go" when more > 0 => Format.Line(buffer, $"TO GO +{more}"),
+                "add" when isLevel => "SET TO",
                 "add" when limiting.ToAddIsFullTank && !isPlanned => "FILL UP",
                 _ => column.Header,
             });
     }
 
-    /// <summary>What the strategist wants to have filled in at the next stop, NaN when he has said nothing. In the pits it is what is still missing that counts.</summary>
-    private static float Planned(RaceState race, ResourcePlan plan) =>
-        race.Me < 0 || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var stop, ..] } ? float.NaN : (plan.Kind == ResourceKind.Fuel ? stop.Fuel : stop.Energy) is > 0 and var amount ? amount : float.NaN;
+    /// <summary>What the strategist wants to have set for the next stop, NaN when he has said nothing. In the pits it is what is still missing that counts.</summary>
+    private static float Planned(RaceState race, ResourcePlan plan)
+    {
+        if (race.Me < 0 || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var stop, ..] }) return float.NaN;
+        var (litres, percent) = stop.InMenuOf(race.Info.Sim);
+        return (plan.Kind == ResourceKind.Fuel ? litres : percent) is > 0 and var amount ? amount : float.NaN;
+    }
 
     /// <param name="isPair">Both are known, so it is worth saying which one ends first.</param>
     private static void Numbers(OverlayStyle style, DisplayList list, int y, RaceState race, ResourcePlan plan, bool isFirst, bool isPair)
@@ -129,11 +134,19 @@ public sealed class FuelOverlay : Overlay
                     break;
                 case "left": Laps(style, list, cell, plan.LapsLeft, trust, bright, isFirst ? style.Hero : style.Key); break;
                 case "to-go": Laps(style, list, cell, plan.LapsLeft - plan.Margin, Trust.Measured, bright, style.Key); break;
-                case "add": Add(style, list, cell, plan, Planned(race, plan) is > 0 and var wanted ? wanted : plan.ToAdd, trust, bright); break;
+                case "add" when isFuel && race.FuelRatio is > 0 and var ratio: Ratio(ratio); break;
+                case "add": Add(style, list, cell, plan, Planned(race, plan) is > 0 and var wanted ? wanted : plan.ToSet, trust, bright); break;
                 case "last": Use(plan.LastLap, Trust.Measured); break;
                 case "average": Use(plan.PerLap, trust); break;
                 case "level": Amount(plan.Level); break;
                 case "used": Amount(plan.Used); break;
+            }
+
+            // The menu takes no litres for a car with virtual energy.
+            void Ratio(float litresPerPercent)
+            {
+                Span<char> text = stackalloc char[16];
+                TableParts.Value(list, style, cell, Format.Number(text, litresPerPercent, 2), trust, quiet, style.Key);
             }
 
             void Use(float amount, Trust known)

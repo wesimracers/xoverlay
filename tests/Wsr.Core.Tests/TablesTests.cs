@@ -161,7 +161,7 @@ public sealed class TablesTests
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalOther), 816);
         TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalSafe), 827);
         foreach (var plan in (ResourcePlan[])[race.Fuel, race.Energy])
-            foreach (var (name, value) in new (string, object)[] { (nameof(ResourcePlan.Available), true), (nameof(ResourcePlan.LapsLeft), 38.8f), (nameof(ResourcePlan.Margin), 38.8f - 303.4f), (nameof(ResourcePlan.ToAdd), 118f), (nameof(ResourcePlan.PerLap), 13.44f), (nameof(ResourcePlan.LastLap), 13.51f), (nameof(ResourcePlan.LapsKnown), 5) })
+            foreach (var (name, value) in new (string, object)[] { (nameof(ResourcePlan.Available), true), (nameof(ResourcePlan.LapsLeft), 38.8f), (nameof(ResourcePlan.Margin), 38.8f - 303.4f), (nameof(ResourcePlan.ToAdd), 118f), (nameof(ResourcePlan.ToSet), 118f), (nameof(ResourcePlan.PerLap), 13.44f), (nameof(ResourcePlan.LastLap), 13.51f), (nameof(ResourcePlan.LapsKnown), 5) })
                 TablesStage.Put(plan, name, value);
         foreach (var (name, value) in new (string, object)[] { (nameof(IncidentBook.Points), 121), (nameof(IncidentBook.NextPenaltyAt), 125), (nameof(IncidentBook.TrackLimitPoints), 14.25f), (nameof(IncidentBook.TrackLimitAt), 15f), (nameof(IncidentBook.PenaltyChance), 0.9f), (nameof(IncidentBook.GoneAtLap), Reading.Estimated(527)) })
             TablesStage.Put(race.Incidents, name, value);

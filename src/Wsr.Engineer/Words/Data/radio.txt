@@ -361,20 +361,47 @@ en    any  {pit.add_l}. Press confirm. | For the stop: {pit.add_l}. Press confir
 pt-BR any  {pit.add_l}. Aperta confirmar. | Para a parada: {pit.add_l}. Aperta confirmar que eu ajusto.
 pt-PT any  {pit.add_l}. Carrega em confirmar. | Para a paragem: {pit.add_l}. Carrega em confirmar e eu trato disso.
 es    any  {pit.add_l}. Pulsa confirmar. | Para la parada: {pit.add_l}. Pulsa confirmar y lo preparo.
+? pit.tyres !pit.tyres=keep
+en    any  Only {pit.tyres}, no fuel. Press confirm. | For the stop: only {pit.tyres}, no fuel. Press confirm and I'll set it.
+pt-BR any  Só {pit.tyres}, sem abastecer. Aperta confirmar. | Para a parada: só {pit.tyres}, sem abastecer. Aperta confirmar que eu ajusto.
+pt-PT any  Só {pit.tyres}, sem abastecer. Carrega em confirmar. | Para a paragem: só {pit.tyres}, sem abastecer. Carrega em confirmar e eu trato disso.
+es    any  Solo {pit.tyres}, sin repostar. Pulsa confirmar. | Para la parada: solo {pit.tyres}, sin repostar. Pulsa confirmar y lo preparo.
 
-# The same for games in which the driver sets it himself.
+# The same for games in which the driver sets it himself. LMU asks what shall be in the car after the stop, rFactor 2 what to add.
 [pit.tell] 2
-? pit.add_pct pit.tyres=keep
-en    any  {pit.add_pct} energy, no tyres. | For the stop: {pit.add_pct} energy, no tyres.
-pt-BR any  {pit.add_pct} de energia, sem trocar pneus. | Para a parada: {pit.add_pct} de energia, sem trocar pneus.
-pt-PT any  {pit.add_pct} de energia, sem trocar pneus. | Para a paragem: {pit.add_pct} de energia, sem trocar pneus.
-es-ES any  {pit.add_pct} de energía, sin cambiar neumáticos. | Para la parada: {pit.add_pct} de energía, sin cambiar neumáticos.
-es-419 any  {pit.add_pct} de energía, sin cambiar llantas. | Para la parada: {pit.add_pct} de energía, sin cambiar llantas.
-? pit.add_pct pit.tyres
-en    any  {pit.add_pct} energy and {pit.tyres}. | For the stop: {pit.add_pct} energy and {pit.tyres}.
-pt-BR any  {pit.add_pct} de energia e {pit.tyres}. | Para a parada: {pit.add_pct} de energia e {pit.tyres}.
-pt-PT any  {pit.add_pct} de energia e {pit.tyres}. | Para a paragem: {pit.add_pct} de energia e {pit.tyres}.
-es    any  {pit.add_pct} de energía y {pit.tyres}. | Para la parada: {pit.add_pct} de energía y {pit.tyres}.
+? pit.fill_to_pct pit.fuel_ratio pit.tyres=keep
+en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, no tyres.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Para a parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus. | Para a paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, sin neumáticos. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismos neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, mismas llantas. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, mismas llantas.
+? pit.fill_to_pct pit.fuel_ratio pit.tyres
+en    any  Energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, and {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Para a parada: energia em {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}. | Para a paragem: energia a {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct}, ratio {pit.fuel_ratio}, y {pit.tyres}. | Para la parada: energía al {pit.fill_to_pct}, fuel ratio {pit.fuel_ratio}, y {pit.tyres}.
+? pit.fill_to_pct pit.tyres=keep
+en    any  Energy to {pit.fill_to_pct}, no tyres. | For the stop: energy to {pit.fill_to_pct}, no tyres.
+pt-BR any  Energia em {pit.fill_to_pct}, sem trocar pneus. | Para a parada: energia em {pit.fill_to_pct}, sem trocar pneus.
+pt-PT any  Energia a {pit.fill_to_pct}, sem trocar pneus. | Para a paragem: energia a {pit.fill_to_pct}, sem trocar pneus.
+es-ES any  Energía al {pit.fill_to_pct}, sin cambiar neumáticos. | Para la parada: energía al {pit.fill_to_pct}, sin cambiar neumáticos.
+es-419 any  Energía al {pit.fill_to_pct}, sin cambiar llantas. | Para la parada: energía al {pit.fill_to_pct}, sin cambiar llantas.
+? pit.fill_to_pct pit.tyres
+en    any  Energy to {pit.fill_to_pct} and {pit.tyres}. | For the stop: energy to {pit.fill_to_pct} and {pit.tyres}.
+pt-BR any  Energia em {pit.fill_to_pct} e {pit.tyres}. | Para a parada: energia em {pit.fill_to_pct} e {pit.tyres}.
+pt-PT any  Energia a {pit.fill_to_pct} e {pit.tyres}. | Para a paragem: energia a {pit.fill_to_pct} e {pit.tyres}.
+es    any  Energía al {pit.fill_to_pct} y {pit.tyres}. | Para la parada: energía al {pit.fill_to_pct} y {pit.tyres}.
+? pit.fill_to_l pit.tyres=keep
+en    any  Fuel to {pit.fill_to_l}, no tyres. | For the stop: fuel to {pit.fill_to_l}, no tyres.
+pt-BR any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Para a parada: combustível até {pit.fill_to_l}, sem trocar pneus.
+pt-PT any  Combustível até {pit.fill_to_l}, sem trocar pneus. | Para a paragem: combustível até {pit.fill_to_l}, sem trocar pneus.
+es-ES any  Combustible hasta {pit.fill_to_l}, sin cambiar neumáticos. | Para la parada: combustible hasta {pit.fill_to_l}, sin cambiar neumáticos.
+es-419 any  Combustible hasta {pit.fill_to_l}, sin cambiar llantas. | Para la parada: combustible hasta {pit.fill_to_l}, sin cambiar llantas.
+? pit.fill_to_l pit.tyres
+en    any  Fuel to {pit.fill_to_l} and {pit.tyres}. | For the stop: fuel to {pit.fill_to_l} and {pit.tyres}.
+pt-BR any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Para a parada: combustível até {pit.fill_to_l} e {pit.tyres}.
+pt-PT any  Combustível até {pit.fill_to_l} e {pit.tyres}. | Para a paragem: combustível até {pit.fill_to_l} e {pit.tyres}.
+es    any  Combustible hasta {pit.fill_to_l} y {pit.tyres}. | Para la parada: combustible hasta {pit.fill_to_l} y {pit.tyres}.
 ? pit.add_l pit.tyres=keep
 en    any  {pit.add_l}, no tyres. | For the stop: {pit.add_l}, no tyres.
 pt-BR any  {pit.add_l}, sem trocar pneus. | Para a parada: {pit.add_l}, sem trocar pneus.
@@ -386,6 +413,11 @@ en    any  {pit.add_l} and {pit.tyres}. | For the stop: {pit.add_l} and {pit.tyr
 pt-BR any  {pit.add_l} e {pit.tyres}. | Para a parada: {pit.add_l} e {pit.tyres}.
 pt-PT any  {pit.add_l} e {pit.tyres}. | Para a paragem: {pit.add_l} e {pit.tyres}.
 es    any  {pit.add_l} y {pit.tyres}. | Para la parada: {pit.add_l} y {pit.tyres}.
+? pit.tyres !pit.tyres=keep
+en    any  Only {pit.tyres}, no fuel. | For the stop: only {pit.tyres}, no fuel.
+pt-BR any  Só {pit.tyres}, sem abastecer. | Para a parada: só {pit.tyres}, sem abastecer.
+pt-PT any  Só {pit.tyres}, sem abastecer. | Para a paragem: só {pit.tyres}, sem abastecer.
+es    any  Solo {pit.tyres}, sin repostar. | Para la parada: solo {pit.tyres}, sin repostar.
 
 [pit.set] 2
 ? pit.add_l

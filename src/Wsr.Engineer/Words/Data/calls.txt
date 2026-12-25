@@ -818,6 +818,31 @@ es    warm  Vuelta rápida de la clase, {me.best_lap_time}. Tremendo. | Es la vu
 es    tough Vuelta rápida de la clase, {me.best_lap_time}. Ahora la carrera.
 
 [limits.count] 3
+? limits.track_limit_left_points
+en    calm  Track limits, {limits.track_limit_left_points} left. | Track limits at {limits.track_limit_points}. {limits.track_limit_left_points} left before the penalty.
+en    warm  {limits.track_limit_left_points} left on track limits. Easy. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Leave yourself some margin.
+en    tough {limits.track_limit_left_points} left on track limits. Clean it up. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Clean it up.
+pt-BR calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a punição.
+pt-BR warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Deixa uma margem.
+pt-BR tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Pilota limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Pilota limpo.
+pt-PT calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a penalização.
+pt-PT warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Deixa uma margem.
+pt-PT tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Conduz limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Conduz limpo.
+es    calm  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. | Límites de pista en {limits.track_limit_points}. [Queda/Quedan] {limits.track_limit_left_points} para la sanción.
+es    warm  [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Con calma. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Deja algo de margen.
+es    tough [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Corre limpio. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Corre limpio.
+en    calm  You have {limits.track_limit_left_points} left on track limits. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty.
+en    warm  {limits.track_limit_left_points} left on track limits. No rush. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No rush.
+en    tough {limits.track_limit_left_points} left on track limits. No mistakes. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No mistakes.
+pt-BR calm  Você ainda tem {limits.track_limit_left_points} nos limites de pista.
+pt-BR warm  [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem pressa.
+pt-BR tough [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem erro.
+pt-PT calm  Ainda tens {limits.track_limit_left_points} nos limites de pista.
+pt-PT warm  [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem pressa.
+pt-PT tough [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem erros.
+es    calm  Te [queda/quedan] {limits.track_limit_left_points} de límites de pista.
+es    warm  Te [queda/quedan] {limits.track_limit_left_points} de límites de pista. Sin prisa.
+es    tough Te [queda/quedan] {limits.track_limit_left_points} de límites de pista. Sin errores.
 ? limits.left_points
 en    calm  Incidents at {limits.points}, {limits.left_points} left. | Incidents at {limits.points}. {limits.left_points} left before the penalty.
 en    warm  {limits.left_points} left before the penalty. Easy. | Incidents at {limits.points}, {limits.left_points} left before the penalty. Take it easy for a bit.

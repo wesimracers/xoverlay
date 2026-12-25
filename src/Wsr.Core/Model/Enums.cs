@@ -8,6 +8,9 @@ public static class Names
     /// <summary>What people call the game, empty for none.</summary>
     public static string Name(this Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => "" };
 
+    /// <summary>The pit menu of LMU asks what shall be in the car when it leaves. iRacing and rFactor 2 ask what to add.</summary>
+    public static bool FillsUpTo(this Sim sim) => sim == Sim.LeMansUltimate;
+
     /// <summary>What a session is called, empty for none.</summary>
     public static string Name(this SessionKind kind) => kind switch { SessionKind.Unknown => "", SessionKind.WarmUp => "Warm-up", _ => kind.ToString() };
 }
