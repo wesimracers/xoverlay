@@ -132,18 +132,14 @@ internal sealed partial class Blocks
         Doubt(plan);
     }
 
-    /// <summary>
-    /// What is used up before he could do another lap after this one: then he comes in, whatever the plan says. The strategist may count with a driver
-    /// who saves; without him the reserve stays in the tank. On the last lap he only has to get home.
-    /// </summary>
+    /// <summary>What is used up before he could do another lap after this one: then he comes in, whatever the plan says. On the last lap he only has to get home.</summary>
     private string? RunsDry()
     {
         if (!IsOn || race.Pits[race.Me].InLane) return null;
         // The laps to go may be up to a second old.
         const float littleLater = 0.05f;
         var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);
-        var plan = isEnergy ? race.Energy : race.Fuel;
-        return race.Finish.LapsToGo > rest + littleLater && (race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) < rest + 1 ? isEnergy ? "energy" : "fuel" : null;
+        return race.Finish.LapsToGo > rest + littleLater && (isEnergy ? race.Energy : race.Fuel).LapsLeft < rest + 1 ? isEnergy ? "energy" : "fuel" : null;
     }
 
     private void Planned(in PlannedStop stop)
@@ -212,12 +208,7 @@ internal sealed partial class Blocks
         });
         Put("net_gap_ahead", MathF.Abs(goal.Ahead), FactKind.Seconds, 0, Trust.Estimated);
         Put("net_gap_behind", MathF.Abs(goal.Behind), FactKind.Seconds, 0, Trust.Estimated);
-        if (goal.Kind != GoalKind.Save) return;
-        var isEnergy = race.Energy.Limiting;
-        Put(isEnergy ? "save_per_lap" : "save", goal.Amount, isEnergy ? FactKind.Percent : FactKind.LitresPerLap, 2, Trust.Estimated);
-        // "Half a litre to the flag" is easier to drive than so much a lap.
-        const float hardlyAnything = 0.1f;
-        if (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo is >= hardlyAnything and var total) Put("save_total", total, isEnergy ? FactKind.Percent : FactKind.Litres, 1, Trust.Estimated);
+        if (goal.Kind == GoalKind.Save) Put(race.Energy.Limiting ? "save_per_lap" : "save", goal.Amount, race.Energy.Limiting ? FactKind.Percent : FactKind.LitresPerLap, 2, Trust.Estimated);
     }
 
     public void Saving()

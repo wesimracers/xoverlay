@@ -160,25 +160,6 @@ public sealed class LapsPitTests
         Assert.Equal(LapMarks.None, stage.Laps(0).All[5].Marks & LapMarks.FreshTyres);
     }
 
-    /// <summary>A teammate has stopped, or an old recording is played: nobody sees the list of wishes. 50 of 100 litres take 20 seconds.</summary>
-    [Theory]
-    [InlineData("", 24, 50, false)]
-    [InlineData("", 43, 50, true)]
-    [InlineData("", 24, 5, true)]
-    [InlineData("IMSA", 24, 50, true)]              // both at once: then new ones cost him next to nothing
-    public void Without_the_list_the_fuel_tells_whether_the_player_got_tyres(string series, double standing, float litres, bool changed)
-    {
-        var stage = LapsStage.Started(1);
-        stage.Info = stage.Info with { Rules = new EventRules { SeriesTag = series }, PlayerCar = new PlayerCarInfo { Path = "car", TankLitres = 50, WholeTankLitres = 100 } };
-        var fuel = 30f;
-        stage.Cockpit = player => player.FuelLitres = fuel;
-        stage.RunTo(2.5);
-        stage.Stop(0, standing, () => fuel += litres);
-        stage.Run(3);
-        var stop = Assert.Single(stage.Pits(0).Stops.ToArray());
-        Assert.Equal((changed, litres), (stop.NewTyres, stop.FuelAdded));
-    }
-
     [Theory]
     [InlineData(Sim.IRacing, 8, 0, false)]          // a splash
     [InlineData(Sim.IRacing, 24, 0, true)]

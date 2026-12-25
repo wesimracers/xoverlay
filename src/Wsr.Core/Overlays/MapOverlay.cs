@@ -166,10 +166,9 @@ public sealed class MapOverlay : Overlay
     /// <summary>Finds room for a number or a sign beside the road, where it covers neither the road nor another one, and keeps it. On the right of the road first, or on the left.</summary>
     private bool TryStand(int turn, float fraction, bool right, int size, out (float X, float Y) place)
     {
-        for (var i = 0; i < 4; i++)
+        foreach (var away in (ReadOnlySpan<float>)[0.95f, -0.95f, 1.4f, -1.4f])
         {
-            var away = i < 2 ? 0.95f : 1.4f;
-            place = Beside(fraction, size * (right == (i % 2 == 0) ? away : -away));
+            place = Beside(fraction, size * (right ? away : -away));
             if (!IsFree(place.X, place.Y, size)) continue;
             _beside.Add((turn, place.X, place.Y));
             return true;
