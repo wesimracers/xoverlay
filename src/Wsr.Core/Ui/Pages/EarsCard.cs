@@ -33,91 +33,114 @@ public interface IEarsDesk
 
     /// <summary>Ends the download or takes them away again. Nothing of them stays.</summary>
     void Remove();
-
-    /// <summary>To try them: they listen while this is on.</summary>
-    void Listen(bool on);
-
-    bool IsListening { get; }
-
-    /// <summary>What they have heard at the last try, or why they have not. Empty = nobody has tried yet, or they are still thinking.</summary>
-    string Heard { get; }
 }
 
-/// <summary>The free ears on the page of the engineer: what they are and what they cost, one button, and a try.</summary>
-internal sealed class EarsCard
+/// <summary>The free ears on the page of the engineer: what they are and what they cost, and one button. Belongs to <see cref="TalkCard"/>.</summary>
+internal static class EarsCard
 {
     /// <summary>How the crew on the page calls them.</summary>
     public const string Name = "This PC";
-    public const string Title = "Talk with him for free";
-    private const string Hold = "Hold and speak";
-    private bool _isHeld;
+    private const string Get = "Get his free ears", Use = "Use his free ears";
 
+    /// <summary>Somebody hears the driver when he holds the button: a service with his key, or this PC.</summary>
+    public static bool Hears(IAppModel app) => app.Service<IEngineerDesk>().Crew.Ears.Length > 0
+        // Whoever has just got them is not told a second later that they are missing.
+        || (app.Service<IEarsDesk>().State.Step == EarsStep.Ready && app.Settings.Engineer.Ears.Provider is "" or "pc");
+
+    public static bool IsOnTheWay(IAppModel app) => app.Service<IEarsDesk>().State.Step is EarsStep.Fetching or EarsStep.Waiting;
+
+    /// <summary>Nobody hears him yet: the first step.</summary>
     /// <returns>True when a setting was changed.</returns>
-    public bool Draw(Ui ui, IAppModel app)
+    public static bool DrawStep(Ui ui, IAppModel app)
     {
         var desk = app.Service<IEarsDesk>();
-        if (desk.State.Step == EarsStep.Ready) return DrawReady(ui, app, desk);
-        DrawMissing(ui, app, desk, desk.State);
-        return false;
+        var changed = false;
+        if (IsOnTheWay(app))
+        {
+            TalkCard.Say(ui, Shapes.Microphone, UiTheme.Accent, 1, "His ears are on their way", desk.State.Text.Length > 0 ? desk.State.Text : "You can go on with everything else. While a game runs the download waits.", () =>
+            {
+                DrawMeter(ui, app);
+                if (ui.Button("Cancel")) desk.Remove();
+            });
+            return false;
+        }
+        // Whoever has just pasted a key would take it for an answer to everything.
+        var brain = AiService.All.FirstOrDefault(service => !service.Listens && app.Service<ISecretStore>().Has(service.Id));
+        TalkCard.Say(ui, Shapes.Microphone, UiTheme.Accent, 1, "He cannot hear you yet: get his free ears",
+            (brain is null ? "" : $"{brain.Name} lets him think, but it cannot hear. ") + "With them you hold a button and ask him about your fuel, the gaps or your stop. He hears you on this PC, without a key and without internet, and your voice stays here. "
+            + "It costs nothing but a download of 680 MB and about 800 MB of memory while you drive.", () =>
+            {
+                changed = DrawGet(ui, app, desk);
+                ui.Paragraph("Or paste a key for ChatGPT, Gemini or Grok below: then that service hears you.", UiTheme.Soft, ui.Small);
+            });
+        return changed;
     }
 
-    private static void DrawMissing(Ui ui, IAppModel app, IEarsDesk desk, EarsState state)
+    /// <summary>The button, or what stands in its way.</summary>
+    private static bool DrawGet(Ui ui, IAppModel app, IEarsDesk desk)
     {
-        using var card = ui.Card(Title, "Hold a button and ask him about your fuel, the gaps or your stop. He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 800 MB of memory while you drive.");
-        var limit = app.Settings.Limits.MaxMemoryMb;
-        if (state.Step is EarsStep.Fetching or EarsStep.Waiting)
-        {
-            const int mb = 1_000_000;
-            ui.Meter("On its way", state.Share, $"{(int)(state.Share * state.Size / mb)} of {state.Size / mb} MB", UiTheme.Accent);
-            ui.Paragraph(state.Text.Length > 0 ? state.Text : "You can go on with everything else. While a game runs it waits.", UiTheme.Soft, ui.Small);
-            ui.Space(6);
-            if (ui.Button("Cancel")) desk.Remove();
-            return;
-        }
+        var (state, limit) = (desk.State, app.Settings.Limits.MaxMemoryMb);
         if (state.Text.Length > 0) ui.Notice(state.Text, UiTheme.Warn, Shapes.Warning);
         if (limit < IEarsDesk.NeedsMb)
         {
             ui.Notice($"Your limit for memory on the page General is {limit} MB. With his ears the app needs up to {IEarsDesk.NeedsMb} MB, so he could not use them.", UiTheme.Warn, Shapes.Info);
-            if (!ui.Button("Raise the limit to 2 GB")) return;
+            if (!ui.Button("Raise the limit to 2 GB", ButtonLook.Primary)) return false;
             app.Settings.Limits.MaxMemoryMb = 2048;
-            app.Save();
+            return true;
         }
-        else if (desk.Lacks is > 0 and var lacks) ui.Notice($"There is not enough room on the drive. Please make {Math.Ceiling(lacks / 1e6):F0} MB free first.", UiTheme.Warn, Shapes.Info);
-        else if (ui.Button(state.Step == EarsStep.Stopped ? "Try again" : "Get his free ears", ButtonLook.Primary)) desk.Get();
+        if (state.Step != EarsStep.Ready && desk.Lacks is > 0 and var lacks) ui.Notice($"There is not enough room on the drive. Please make {Math.Ceiling(lacks / 1e6):F0} MB free first.", UiTheme.Warn, Shapes.Info);
+        else if (ui.Button(state.Step switch { EarsStep.Ready => Use, EarsStep.Stopped => "Try again", _ => Get }, ButtonLook.Primary, Shapes.Microphone))
+        {
+            if (state.Step != EarsStep.Ready) desk.Get();
+            // He had chosen a service that has no key: it would go on being asked, and he would stay deaf.
+            if (app.Service<IEngineerDesk>().Crew.Ears.Length > 0 || app.Settings.Engineer.Ears.Provider is "" or "pc") return false;
+            app.Settings.Engineer.Ears = new();
+            return true;
+        }
         if (state is { Step: EarsStep.Stopped, Share: > 0 } && ui.Button("Remove what has arrived")) desk.Remove();
+        return false;
     }
 
-    private bool DrawReady(Ui ui, IAppModel app, IEarsDesk desk)
+    public static void DrawMeter(Ui ui, IAppModel app)
     {
-        using var card = ui.Card("His free ears");
-        var changed = false;
-        if (app.Service<IEngineerDesk>().Crew.Ears is { Length: > 0 } other && other != Name)
-        {
-            changed = ui.RowButton($"{other} hears you now", "His ears on this PC are free, and your voice stays here.", "Use them");
-            if (changed) app.Settings.Engineer.Ears = new() { Provider = "pc" };
-        }
-        if (!app.Settings.Buttons.Has(CommandKind.Talk) && ui.RowButton("You have no button to talk with him yet", "He listens only while you hold it.", "Choose a button")) ui.GoTo = "Buttons";
-        if (ui.RowButton("They are on this PC", "Ask him about fuel, gaps, laps, tyres, stops or rain. They take about 800 MB of memory while you drive.", "Remove"))
-        {
-            desk.Remove();
-            // Nobody else may have been chosen: then whoever can listen does it, or nobody.
-            if (app.Settings.Engineer.Ears.Provider == "pc") (changed, app.Settings.Engineer.Ears.Provider) = (true, "");
-            ui.Toast("Removed. You can get them again at any time.");
-        }
-        DrawTry(ui, desk);
-        return changed;
+        const int mb = 1_000_000;
+        var state = app.Service<IEarsDesk>().State;
+        ui.Meter("His free ears", state.Share, $"{(int)(state.Share * state.Size / mb)} of {state.Size / mb} MB", UiTheme.Accent);
     }
 
-    /// <summary>With the mouse the button is held; with the keyboard, or read aloud by a screen reader, one press begins and the next one ends.</summary>
-    private void DrawTry(Ui ui, IEarsDesk desk)
+    /// <summary>He can be heard already: where they are, and how they go away again. Or that they would be free, for whoever pays a service.</summary>
+    /// <returns>True when a setting was changed.</returns>
+    public static bool DrawRows(Ui ui, IAppModel app)
     {
-        var help = desk.IsListening ? "Speak now, then let go." : desk.Heard.Length > 0 ? desk.Heard : "Hold the button and say something, for example \"How is my fuel?\"";
-        if (!ui.Row("Try them", help, 190, out var place)) return;
-        var isPressed = ui.ButtonAt(place.Inset(0, (place.Height - ui.Px(34)) / 2), Hold, icon: Shapes.Microphone);
-        var isHeld = ui.IsHeld(Hold);
-        if (isHeld != _isHeld) desk.Listen(_isHeld = isHeld);
-        else if (isPressed) desk.Listen(!desk.IsListening);
-        else return;
-        ui.Changed();
+        const string words = "free ears speech recognition offline";
+        var (desk, engineer, other) = (app.Service<IEarsDesk>(), app.Settings.Engineer, app.Service<IEngineerDesk>().Crew.Ears);
+        var isOther = other.Length > 0 && other != Name;
+        if (IsOnTheWay(app))
+        {
+            DrawMeter(ui, app);
+            if (ui.RowButton("They are on their way", desk.State.Text.Length > 0 ? desk.State.Text : "While a game runs the download waits.", "Cancel", also: words)) desk.Remove();
+            return false;
+        }
+        if (desk.State.Step != EarsStep.Ready)
+        {
+            if (!isOther && ui.Filter.Length == 0) return false;
+            var isStopped = desk.State.Step == EarsStep.Stopped;
+            if (!ui.RowButton(isOther ? $"{other} hears you" : "Free ears", isStopped ? desk.State.Text : "Free ears on this PC cost nothing, and your voice stays here. A download of 680 MB, and about 800 MB of memory while you drive.",
+                isStopped ? "Try again" : Get, enabled: app.Settings.Limits.MaxMemoryMb >= IEarsDesk.NeedsMb && desk.Lacks == 0, also: words)) return false;
+            desk.Get();
+            return false;
+        }
+        if (isOther && ui.RowButton($"{other} hears you now", "His ears on this PC are free, and your voice stays here.", "Use them", also: words))
+        {
+            engineer.Ears = new() { Provider = "pc" };
+            return true;
+        }
+        if (!ui.RowButton("His free ears are on this PC", "They take about 800 MB of memory while you drive.", "Remove", also: words)) return false;
+        desk.Remove();
+        ui.Toast("Removed. You can get them again at any time.");
+        // Nobody else may have been chosen: then whoever can listen does it, or nobody.
+        if (engineer.Ears.Provider != "pc") return false;
+        engineer.Ears.Provider = "";
+        return true;
     }
 }

@@ -153,10 +153,21 @@ internal static class PageSheet
         ("ears-stopped", at => Ears(at, new(EarsStep.Stopped, "One of the files was damaged, so they were thrown away. Please get them again."))),
         ("ears-limit", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Limits.MaxMemoryMb = 512)),
         ("ears-full", at => Ears(at, new(EarsStep.Missing), lacks: 512_000_000)),
-        ("ears-there", at => Ears(at, new(EarsStep.Ready), heard: "He has heard: \"How is my fuel?\"")),
+        ("ears-there", at => Ears(at, new(EarsStep.Ready))),
+        ("talk-button", at => Ears(at, new(EarsStep.Ready), button: "")),
+        ("talk-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249), button: "")),
+        ("talk-press", at => Ears(at, new(EarsStep.Ready), button: "").Click(TalkCard.Choose)),
+        ("talk-taken", at => Answer(Ears(at, new(EarsStep.Ready), app => app.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel-hub:Button 2", Action = new() { Kind = ActionKind.App, Command = "toggle-all-overlays" } }), button: "").Click(TalkCard.Choose), "Joy:wheel-hub:Button 2")),
+        ("talk-listens", at => Ears(at, new(EarsStep.Ready), app => (app.Talk, app.Loudness) = (new(TalkPhase.Listening), 0.62f))),
+        ("talk-thinks", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Thinking))),
+        ("talk-done", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Silent, "How is my fuel?", "I hear you. No game is running: ask me again on the track."))),
+        ("talk-silent", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Silent, "", "I can't hear you. Check your microphone.", "The microphone is silent. Check its mute switch and its volume, and Windows Settings > Privacy & security > Microphone."))),
+        ("talk-none", at => Ears(at, new(EarsStep.Ready), app => app.Microphone = "")),
+        ("talk-claude", at => Ears(at, new(EarsStep.Missing), app => (app.Secrets["anthropic"], app.Crew) = ("x", new("Windows voice", "", "Claude", "Claude", "")))),
+        ("talk-warning", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Engineer.WarningAccepted = 0)),
         ("ears-other", at => Ears(at, new(EarsStep.Ready), app => (app.Secrets["openai"], app.Crew) = ("x", app.Crew with { Ears = "ChatGPT" }))),
         ("engineer-more", at => Open(at, "Engineer", app => (app.Settings.Engineer.WarningAccepted, app.Settings.Engineer.Voice.Provider, app.Settings.Engineer.QuickBrain.Provider, app.Crew) = (1, "openai", "google", app.Crew with { Missing = "Gemini needs a key before it can think while you drive." }))
-            .ScrollTo("Who does what, devices", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Who does what, devices").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -1200))),
+            .ScrollTo("Who does what, headphones", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Who does what, headphones").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -1200))),
         ("engineer-cost", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1).ScrollTo("What it costs", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("What it costs").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(400 * at.Scale), Wheel: -480))),
         ("race-more", at => Open(at, "Race").Click("More").ScrollTo("Exact values", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Exact values")),
         ("look-more", at => Open(at, "Look").Wait().ScrollTo("More", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("More").Send(new UiEvent(UiEventKind.Wheel, (int)(600 * at.Scale), (int)(480 * at.Scale), Wheel: -1200))),
@@ -330,12 +341,14 @@ internal static class PageSheet
     }
 
     /// <summary>The free ears of a driver who has no key.</summary>
-    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string heard = "") => Open(at, "Engineer", app =>
+    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string button = "Joy:wheel-hub:Button 8") => Open(at, "Engineer", app =>
     {
         app.Settings.Engineer.WarningAccepted = 1;
         app.Secrets.Clear();
         app.Crew = new("Windows voice", state.Step == EarsStep.Ready ? "This PC" : "", "", "", "");
-        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks, Heard = heard });
+        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks });
+        app.Settings.Buttons = new();
+        if (button.Length > 0) TalkButton.Set(app.Settings.Buttons, button);
         prepare?.Invoke(app);
     });
 

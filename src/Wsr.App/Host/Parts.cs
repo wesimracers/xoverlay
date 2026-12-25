@@ -62,8 +62,8 @@ internal sealed class Parts : IDisposable
         UpdateService? updates = null;
         Ears = new EarsService(new EarsSurroundings
         {
-            GameRuns = () => updates!.GameRuns, HasSession = () => Loop!.Status.Connected, InUse = () => engineer!.ListensHere, Post = app.Post,
-        }, _web, sound, ownFolder);
+            GameRuns = () => updates!.GameRuns, HasSession = () => Loop!.Status.Connected, InUse = () => engineer!.ListensHere,
+        }, _web, ownFolder);
         var iRacing = new IRacingReader(new SharedMemory(IRacingReader.MemoryName, IRacingReader.EventName), cars, Worker, AppIni.UsualPlace);
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
@@ -94,7 +94,7 @@ internal sealed class Parts : IDisposable
         ChatService? chat = null;
         engineer = new EngineerService(new EngineerSurroundings
         {
-            Dictates = () => chat?.Dictates == true,
+            Dictates = () => chat?.Dictates == true, Shown = () => app.Post(() => MainWindow.Current?.Refresh()), Tell = text => app.Post(() => app.Tell("Your engineer", text, "Engineer")),
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);

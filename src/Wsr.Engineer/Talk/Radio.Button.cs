@@ -74,6 +74,7 @@ public sealed partial class Radio
         GiveUp();
         _promised = null;
         _presses++;
+        _talk = LastTalk.None;
         var press = _press = new Press(Now) { IsNote = IsForHimself() };
         Settle();
         if (press.IsNote || _setup.Line is not null)
@@ -103,7 +104,14 @@ public sealed partial class Radio
         var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
         await Wait(Touch);
         // Until now it could have been a touch only. A line is not opened for that.
-        if (_press != press || _setup.Line is not { } voice) return;
+        if (_press != press) return;
+        if (_setup.Line is not { } voice)
+        {
+            // He hears it now, and not when he has told his whole question to nobody.
+            End(press);
+            await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
+            return;
+        }
         var line = press.Line = _link is { IsClosed: false } open ? open : OpenLine(voice, words.IsCompletedSuccessfully ? words.Result : []);
         Go(() => _thinker.WarmUpAsync(_story, _gone.Token));
         _moment ??= MakeMoment();
@@ -152,11 +160,7 @@ public sealed partial class Radio
                 Noted?.Invoke(press.Early.SelectMany(sound => sound).ToArray(), NoteRate);
                 return;
             }
-            if (press.Line is null)
-            {
-                await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
-                return;
-            }
+            if (press.Line is null) return;
             var question = _question = new Question(press.Line, Now);
             Settle();
             Go(() => CalmAsync(question.Since));
@@ -232,7 +236,10 @@ public sealed partial class Radio
         var question = _question?.Line == line ? _question : null;
         switch (news)
         {
-            case LiveHeard heard when _press is not null || question is { Id.Length: 0 }: Show(heard.Text, Driver); break;
+            case LiveHeard heard when _press is not null || question is { Id.Length: 0 }:
+                _talk = _talk with { Heard = heard.Text };
+                Show(heard.Text, Driver);
+                break;
             case LiveHeard heard when question is { Speech: null or { Sentences.Count: 0 } } && heard.Text.Length > question.Text.Length + 2:
                 // He has said more than was understood at first, and nothing was answered yet.
                 GiveUp();

@@ -25,12 +25,11 @@ public sealed class EarsServiceTests : WithFolder
     public EarsServiceTests()
     {
         _settings.Buttons.Always.Add(new Mapping { Input = "Key:F9", Action = new() { Kind = ActionKind.App, Command = "talk" } });
-        _service = new EarsService(new EarsSurroundings { GameRuns = () => _session, HasSession = () => _session, InUse = () => _listensHere, Post = work => work(), FreeMemory = () => _free }, new NoSound(),
-            new EarsStore(new FakeWeb(), _folder, [], _clock), _ =>
-            {
-                Interlocked.Increment(ref _starts);
-                return _start();
-            }, _clock);
+        _service = new EarsService(new EarsSurroundings { GameRuns = () => _session, HasSession = () => _session, InUse = () => _listensHere, FreeMemory = () => _free }, new EarsStore(new FakeWeb(), _folder, [], _clock), _ =>
+        {
+            Interlocked.Increment(ref _starts);
+            return _start();
+        }, _clock);
     }
 
     /// <summary>The app looks once per second. An hour passes in no time here, so a helper that was just started gets as long as it needs.</summary>

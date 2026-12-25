@@ -7,6 +7,15 @@ using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
 
+/// <summary>The last talk over the talk button, for whoever wants to see whether it works.</summary>
+/// <param name="Heard">What was understood of the driver. Empty = nothing yet.</param>
+/// <param name="Answer">What came back, as it stands on the card.</param>
+/// <param name="Trouble">What keeps him from hearing, and what to do about it.</param>
+public sealed record LastTalk(string Heard, string Answer, string Trouble)
+{
+    public static readonly LastTalk None = new("", "", "");
+}
+
 /// <summary>
 /// The radio between the driver and his engineer: the talk button, what was understood, the answer, and every word that is said.
 /// All of it happens on one loop, one step after the other. So there is never more than one voice, a press of the button is
@@ -35,6 +44,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private volatile LineState _state;
     private volatile Spoken? _last;
     private volatile EngineerCard _card = EngineerCard.Empty;
+    private volatile LastTalk _talk = LastTalk.None;
     /// <summary>Calls that were handed in and are not over yet.</summary>
     private int _asked;
 
@@ -86,6 +96,9 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     /// <summary>What was understood, what he says, or what keeps him from it.</summary>
     public EngineerCard Card => _card;
+
+    /// <summary>What came of the last press of the talk button.</summary>
+    public LastTalk Talk => _talk;
 
     /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
     public AiError? VoiceFault { get; private set; }

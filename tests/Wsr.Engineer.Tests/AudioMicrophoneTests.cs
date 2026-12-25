@@ -32,6 +32,28 @@ public sealed class AudioMicrophoneTests
         await Tones.Until(() => pc.Open == 0, "the microphone is closed");
     }
 
+    /// <summary>The bar on his page: nothing in a quiet room, most of it for a voice, and nothing at all when nobody holds the button.</summary>
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(0.004, 0, 0.05)]
+    [InlineData(0.06, 0.4, 0.7)]
+    [InlineData(0.9, 1, 1)]
+    public async Task It_tells_how_loud_it_is_while_somebody_holds_the_button(double swing, float least, float most)
+    {
+        var pc = new FakeSound { Plugged = { "headset" } };
+        pc.Speak(Tones.Sine(300, 0.3, swing, 16000));
+        var microphone = new Microphone(pc);
+        Assert.Equal((0, false), (microphone.Loudness, microphone.KnowsDevices));
+        var pieces = 0;
+        using (microphone.Record("", 16000, _ => Interlocked.Increment(ref pieces)))
+        {
+            await Tones.Until(() => Volatile.Read(ref pieces) > 5, "some sound");
+            Assert.InRange(microphone.Loudness, least, most);
+        }
+        Assert.Equal(0, microphone.Loudness);
+        await Tones.Until(() => microphone.Devices.Count == 1 && microphone.KnowsDevices, "Windows has answered");
+    }
+
     [Fact]
     public async Task After_the_end_not_one_piece_arrives_any_more()
     {

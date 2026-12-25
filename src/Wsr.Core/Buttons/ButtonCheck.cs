@@ -25,6 +25,7 @@ public static class ButtonCheck
             case ActionKind.ShiftHold or ActionKind.ShiftToggle when action.Layer is < 1 or > ButtonSettings.MaxLayer: return "Choose the layer again.";
             case ActionKind.SwitchProfile when action.Profile is not (ButtonAction.NextProfile or ButtonAction.PreviousProfile) && !settings.Profiles.Exists(profile => profile.Name == action.Profile): return "Choose the profile.";
             case ActionKind.App when AppCommand.Parse(action.Command).Kind == CommandKind.None: return "Choose what the app should do.";
+            case ActionKind.App when input.IsNotch && AppCommand.Parse(action.Command).Holds: return "A mouse wheel cannot be held down. Take a button for this.";
         }
         return mapping.Layer is < 0 or > ButtonSettings.MaxLayer ? "Choose the layer again." : null;
     }

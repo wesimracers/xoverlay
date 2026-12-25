@@ -20,12 +20,19 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
     /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
     public IReadOnlyList<AudioDevice> Devices => _devices.Get();
 
+    /// <summary>False until Windows has answered: an empty list says nothing before.</summary>
+    public bool KnowsDevices => _devices.IsKnown;
+
     public string Problem => _news();
+
+    /// <summary>How loud it is right now, 0..1 from a quiet room to the loudest speech. 0 when nobody records.</summary>
+    public float Loudness => _loudness();
+    private volatile Func<float> _loudness = static () => 0;
 
     public IDisposable Record(string deviceId, int sampleRate, SoundHandler onSound)
     {
         var recording = new Recording(this, deviceId, sampleRate, onSound);
-        _news = () => recording.Problem;
+        (_news, _loudness) = (() => recording.Problem, () => recording.Loudness);
         return recording;
     }
 
@@ -56,6 +63,8 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         private const string Silent = "The microphone is silent. Check its mute switch and its volume, and Windows Settings > Privacy & security > Microphone.";
         /// <summary>-50 dB. A microphone that is switched on hears more than this as soon as somebody talks.</summary>
         private const int Dead = 104;
+        /// <summary>Decibels: a quiet room, and somebody who speaks up.</summary>
+        private const double Room = -46, Loud = -6;
         /// <summary>A thread that hangs in a driver cannot be ended. When so many hang, one more would hang too.</summary>
         private const int MostThreads = 10;
         private readonly Microphone _owner;
@@ -71,6 +80,8 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         private volatile SoundHandler? _onSound;
         private volatile bool _answered;
         private volatile string _problem = "";
+        /// <summary>Of the last piece of sound.</summary>
+        private volatile int _swing;
 
         public Recording(Microphone owner, string deviceId, int sampleRate, SoundHandler onSound)
         {
@@ -83,6 +94,8 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
 
         /// <summary>Looks at the clock itself: a driver that hangs reports nothing.</summary>
         public string Problem => _problem.Length == 0 && !_answered && Math.Min(Environment.TickCount64, Volatile.Read(ref _end)) - _start > _owner.SlowestAnswer ? NoAnswer : _problem;
+
+        public float Loudness => IsOver ? 0 : (float)Math.Clamp((Level.Decibels(_swing) - Room) / (Loud - Room), 0, 1);
 
         /// <summary>Waits at most for a piece that is being handed over, never for Windows.</summary>
         public void Dispose()
@@ -152,7 +165,8 @@ public sealed class Microphone(ISoundSystem system) : IMicrophone
         private void Watch()
         {
             _answered = true;
-            _peak = Math.Max(_peak, Level.Peak(MemoryMarshal.Cast<byte, short>(_block)));
+            _swing = Level.Peak(MemoryMarshal.Cast<byte, short>(_block));
+            _peak = Math.Max(_peak, _swing);
             if (_peak < Dead && ++_blocks == 25) _problem = Silent;
             else if (_peak >= Dead && _problem == Silent) _problem = "";
         }

@@ -37,11 +37,22 @@ public sealed class EngineerServiceTests
         using var room = new EngineerRoom();
         room.Apply(settings => settings.Engineer.On = false);
         for (var second = 0; second < 3; second++) room.Service.Check();
-        Assert.False(room.Service.Handle(new AppCommand(CommandKind.Talk)));
         Assert.False(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "fuel")));
         room.Service.SayHello();
         Assert.Equal((ServiceState.Off, false), (room.Service.State, room.Service.IsBusy));
         Assert.Equal((0, 0, 0, 0, 0), (room.Race.Asked, room.Race.Follows, room.Voice.Asked, room.Sound.Opened, room.Web.Calls.Count));
+    }
+
+    /// <summary>A button that does nothing looks broken. He says nothing, because he is off, but the driver reads why: on the card in the car, beside the clock without a game.</summary>
+    [Fact]
+    public void Whoever_wants_to_talk_with_him_while_he_is_off_is_told_that_he_is_off()
+    {
+        using var room = new EngineerRoom();
+        room.Apply(settings => settings.Engineer.On = false);
+        Assert.True(room.Press());
+        room.Until(() => room.Screen.Card.Text == "Your engineer is off. Switch him on on his page.", "the card says why");
+        Assert.Equal(["Your engineer is off. Switch him on on his page."], room.Told);
+        Assert.Equal((0, 0), (room.Voice.Spoken.Count, room.Sound.Opened));
     }
 
     [Fact]
@@ -52,6 +63,7 @@ public sealed class EngineerServiceTests
         Assert.Equal(Health.Attention, room.Service.State.Health);
         Assert.True(room.Press());
         room.Until(() => room.Screen.Card.Text.Contains("read the note", StringComparison.Ordinal), "the card says what to do");
+        Assert.Contains("read the note", Assert.Single(room.Told), StringComparison.Ordinal);
         Assert.Equal((0, 0, 0), (room.Race.Follows, room.Sound.Opened, room.Voice.Spoken.Count));
 
         // On the settings page he may be heard all the same: the driver asks for it.
@@ -71,9 +83,13 @@ public sealed class EngineerServiceTests
     {
         using var room = new EngineerRoom();
         room.Apply();
-        Assert.True(room.Press(held: 400));
-        room.Until(() => room.Voice.Spoken.Count == 1 && !room.Service.IsBusy, "one sentence");
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.Talk)));
+        // While he still holds the button: he would tell his question to nobody.
+        room.Until(() => room.Voice.Spoken.Count == 1, "one sentence");
+        room.Service.Handle(new AppCommand(CommandKind.Talk, Released: true));
+        room.Until(() => !room.Service.IsBusy, "the end of it");
         Assert.Contains("can't hear you", room.Voice.Spoken.Single(), StringComparison.Ordinal);
+        Assert.Contains("needs his free ears", room.Service.Talk.Trouble, StringComparison.Ordinal);
         room.Until(() => room.Screen.Card.Text.Contains("needs his free ears (page Engineer) or a key", StringComparison.Ordinal), "the reason on the card");
         Assert.Equal((0, 0), (room.Sound.Microphones, room.Web.Calls.Count));
     }
@@ -101,21 +117,36 @@ public sealed class EngineerServiceTests
         room.Apply();
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.QuickAsk, "fuel")));
         room.Until(() => room.Voice.Spoken.Count == 1, "a word");
-        Assert.StartsWith("There is no game running.", room.Voice.Spoken.Single(), StringComparison.Ordinal);
+        Assert.StartsWith("I hear you. No game is running", room.Voice.Spoken.Single(), StringComparison.Ordinal);
     }
 
     /// <summary>The whole way through the app: button, microphone, somebody who hears him, the race thread, a voice.</summary>
     [Theory]
     [InlineData(false, "Radio check.", "Loud and clear.")]
-    [InlineData(false, "How much fuel do we have?", "There is no game running.")]
+    [InlineData(false, "How much fuel do we have?", "No game is running")]
     [InlineData(true, "What's my position?", "P ")]
     public void What_he_says_with_the_button_held_is_answered_without_a_brain(bool isLive, string said, string answer)
     {
         using var room = Hearing(isLive, said);
         room.Press(held: 500);
         room.Until(() => room.Voice.Spoken.Any(text => text.Contains(answer, StringComparison.Ordinal)), "his answer");
-        room.Until(() => room.Screen.Card is { Speaker: "ENGINEER", Text.Length: > 0 }, "the same on the card");
+        room.Until(() => room.Screen.Card.Text.Length > 0, "the same on the card");
+        // And on his page, which shows it without a game too.
+        room.Until(() => room.Service.Talk is { Heard.Length: > 0, Answer.Length: > 0 }, "both on his page");
+        Assert.Equal((said, ""), (room.Service.Talk.Heard, room.Service.Talk.Trouble));
+        Assert.True(room.Shown > 0);
         Assert.DoesNotContain(room.Web.Calls, call => call.Address.EndsWith("/responses", StringComparison.Ordinal));
+    }
+
+    /// <summary>He sits before the page and only wants to know whether it works.</summary>
+    [Fact]
+    public void Whoever_only_tries_whether_he_is_heard_is_told_that_he_is()
+    {
+        using var room = Hearing(isLive: false, "One, two, three.");
+        room.Apply(settings => (settings.Engineer.QuickBrain.Provider, settings.Engineer.DeepBrain.Provider) = ("none", "none"));
+        room.Press(held: 500);
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("I hear you", StringComparison.Ordinal)), "his answer");
+        Assert.Equal("One, two, three.", room.Service.Talk.Heard);
     }
 
     [Fact]
@@ -202,7 +233,7 @@ public sealed class EngineerServiceTests
         room.Web.On("https://ears.example/model", _ => new WebAnswer(200, [], new MemoryStream(file)));
         using var store = new EarsStore(room.Web, Path.Combine(room.Folder, "ears"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(file))))], TimeProvider.System);
         room.Ears = new LocalEars(store, _ => throw new NotSupportedException(), () => "", TimeProvider.System);
-        room.Apply();
+        room.Apply(settings => TalkButton.Set(settings.Buttons, "Key:F9"));
         Assert.Equal(("", false), (room.Service.Crew.Ears, room.Service.ListensHere));
 
         store.Get();
@@ -227,7 +258,7 @@ public sealed class EngineerServiceTests
         try
         {
             using var room = new EngineerRoom();
-            room.Apply();
+            room.Apply(settings => TalkButton.Set(settings.Buttons, "Key:F9"));
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
             Assert.Contains("To hear you he needs his free ears", room.Service.State.Text, StringComparison.Ordinal);
 
@@ -254,6 +285,38 @@ public sealed class EngineerServiceTests
         {
             Log.Written -= Read;
         }
+    }
+
+    /// <summary>Half of it is done, and he would wait for an answer that cannot come: Home has to say what is missing.</summary>
+    [Fact]
+    public void Without_a_button_to_talk_with_or_with_a_brain_that_is_deaf_his_state_says_so()
+    {
+        using var room = new EngineerRoom();
+        room.Secrets.Write("anthropic", Key);
+        room.Apply();
+        Assert.Equal(Health.Attention, room.Service.State.Health);
+        Assert.StartsWith("Speaks with a Windows voice and thinks with Claude, but he cannot hear you. To hear you he needs his free ears", room.Service.State.Text, StringComparison.Ordinal);
+        room.Secrets.Write("xai", Key);
+        room.Service.Check();
+        Assert.Equal((Health.Attention, "Speaks with a Windows voice. He can hear you, but you have no button to talk with him yet: choose one on his page."), (room.Service.State.Health, room.Service.State.Text));
+        room.Apply(settings => TalkButton.Set(settings.Buttons, "Key:F9"));
+        Assert.Equal(Health.Good, room.Service.State.Health);
+    }
+
+    [Fact]
+    public void His_page_names_the_microphone_and_the_bar_moves_only_while_the_button_is_held()
+    {
+        using var room = Hearing(isLive: false, "Radio check.");
+        IEngineerDesk desk = room.Service;
+        room.Until(() => desk.Microphone is { Length: > 0 }, "its name");
+        Assert.Equal(0, desk.Loudness);
+        room.Service.Handle(new AppCommand(CommandKind.Talk));
+        room.Until(() => room.Service.Talk.Phase == TalkPhase.Listening, "he listens");
+        // Longer than a touch.
+        Thread.Sleep(400);
+        room.Service.Handle(new AppCommand(CommandKind.Talk, Released: true));
+        room.Until(() => room.Voice.Spoken.Count > 0 && !room.Service.IsBusy, "his answer");
+        Assert.Equal((0, TalkPhase.Silent), (desk.Loudness, room.Service.Talk.Phase));
     }
 
     [Fact]
@@ -433,6 +496,9 @@ internal sealed class EngineerRoom : IDisposable
     public LocalEars? Ears { get; set; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
+    /// <summary>What was shown to a driver who sits before no game, and how often his page had something new.</summary>
+    public ConcurrentQueue<string> Told { get; } = new();
+    public int Shown;
     public bool Drives { get; set; }
     public string Folder => _folder;
     public RaceMemory Memory => _memory ??= new RaceMemory(_folder, RunAtOnce.Instance);
@@ -440,7 +506,7 @@ internal sealed class EngineerRoom : IDisposable
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
-        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives,
+        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown),
     }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)

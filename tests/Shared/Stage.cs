@@ -33,7 +33,9 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
     public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars()];
-    public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
+    /// <summary>For a test that is not about buttons.</summary>
+    private readonly StandInWheel _wheel = new();
+    public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? _wheel as T ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];
     public IReadOnlyList<string> Fonts { get; set; } = ["Arial", "Bahnschrift", "Consolas", "Segoe UI", "Verdana"];
@@ -64,6 +66,9 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public string ReadSoFar { get; set; } = "";
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
+    public TalkNow Talk { get; set; } = new();
+    public float Loudness { get; set; }
+    public string? Microphone { get; set; } = "Headset";
     public IReadOnlyList<(string Id, string Title)> Voices { get; set; } = [];
     public IReadOnlyList<(string Id, string Title)> Microphones { get; set; } = [];
     public string MicrophoneNote => "";
@@ -107,17 +112,8 @@ internal sealed class StandInEars : IEarsDesk
     public EarsState State { get; set; } = new(EarsStep.Missing);
     public long Lacks { get; set; }
     public List<string> Asked { get; } = [];
-    public bool IsListening { get; private set; }
-    public string Heard { get; set; } = "";
-
     public void Get() => Asked.Add("get");
     public void Remove() => Asked.Add("remove");
-
-    public void Listen(bool on)
-    {
-        IsListening = on;
-        Asked.Add(on ? "listen" : "let go");
-    }
 }
 
 /// <summary>A settings window that a test uses like a person: it reads what is written on it, clicks, drags and types.</summary>
