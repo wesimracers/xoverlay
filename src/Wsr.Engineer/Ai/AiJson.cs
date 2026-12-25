@@ -79,43 +79,4 @@ internal static class AiJson
     };
 
     public static IEnumerable<JsonElement> List(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Array } list ? list.EnumerateArray() : [];
-
-    /// <summary>One piece of text, for Claude and Gemini.</summary>
-    public static void WriteText(this Utf8JsonWriter json, string text)
-    {
-        json.WriteStartObject();
-        json.WriteString("type", "text");
-        json.WriteString("text", text);
-        json.WriteEndObject();
-    }
-
-    /// <summary>The answer has to be JSON of this form, for OpenAI and Grok.</summary>
-    public static void WriteFormat(this Utf8JsonWriter json, JsonElement schema)
-    {
-        json.WriteStartObject("format");
-        json.WriteString("type", "json_schema");
-        json.WriteString("name", "answer");
-        json.WriteBoolean("strict", true);
-        json.WritePropertyName("schema");
-        schema.WriteTo(json);
-        json.WriteEndObject();
-    }
-
-    /// <summary>Look-ups in the form that all but Claude want.</summary>
-    public static void WriteTools(this Utf8JsonWriter json, IReadOnlyList<ToolSpec> tools, bool strict = false)
-    {
-        json.WriteStartArray("tools");
-        foreach (var tool in tools)
-        {
-            json.WriteStartObject();
-            json.WriteString("type", "function");
-            json.WriteString("name", tool.Name);
-            json.WriteString("description", tool.Description);
-            if (strict) json.WriteBoolean("strict", true);
-            json.WritePropertyName("parameters");
-            tool.Schema.WriteTo(json);
-            json.WriteEndObject();
-        }
-        json.WriteEndArray();
-    }
 }

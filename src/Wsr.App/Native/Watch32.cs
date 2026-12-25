@@ -24,6 +24,10 @@ internal static unsafe partial class User32
     public static partial bool IsWindowVisible(nint window);
 
     [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindow(nint window);
+
+    [LibraryImport("user32")]
     public static partial int GetWindowRect(nint window, out Rect32 place);
 
     [LibraryImport("user32", EntryPoint = "GetClassNameW")]

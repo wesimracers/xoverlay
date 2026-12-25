@@ -92,7 +92,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 - Numbers format the same everywhere: the whole app runs without cultures.
 - Catch exceptions only where something sensible can be done: at the edge of a thread, a module, a file or a service. Then log once and carry on without that part.
 - Every rule that is easy to get wrong has a test with a name that reads like a sentence. Tests run without Windows, without a game, without internet and without private recordings.
-- What stands in for something else in tests is in `tests/Shared`, once: the games (`FakeIRacing`, and `FakeGame` beside the tests of its readers), the internet (`FakeWeb`, `SlowBody`), what was learned (`KeptKnowledge`), logins (`MemorySecrets`), the clock (`StandingClock`, and `FakeTime` where timers have to ring), the app behind a page (`Stage`), a folder that goes with the test (`WithFolder`). `Demo/RaceSimulator` plays the races, and a `Plant` lets something happen in them.
+- What stands in for something else in tests is in `tests/Shared`, once: the games (`FakeIRacing`, and `FakeGame` beside the tests of its readers), the internet (`FakeWeb`, `SlowBody`), what was learned (`KeptKnowledge`), logins (`MemorySecrets`), a clock (`StandingClock`), the app behind a page (`Stage`), a folder that goes with the test (`WithFolder`). `Demo/RaceSimulator` plays the races, and a `Plant` lets something happen in them.
 
 ## Folders of the user
 
