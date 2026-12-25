@@ -252,6 +252,11 @@ public sealed class ViewsMapTests
         var now = Texts(shape, [.. corners[1..].Select(corner => corner with { Official = corner.Official - 1 })]);
         Assert.Equal(before[..^1].Select(number => number.Text), now.Select(number => number.Text));
         foreach (var (one, other) in before[1..].Zip(now)) Assert.True(Math.Abs((one.Box.X + one.Box.Right - other.Box.X - other.Box.Right) / 2) < 15 && Math.Abs(one.Box.Y - other.Box.Y) < 15, $"{one} and {other}");
+        // On the next track nothing of this one is left: they stand as on a map that has just been opened.
+        TrackPoint[] next = [.. shape.Select(point => new TrackPoint(point.Y * 0.8f, point.X))];
+        var there = Texts(next, corners);
+        _overlay = new MapOverlay();
+        Assert.Equal(Texts(next, corners), there);
 
         (string Text, Box Box)[] Texts(TrackPoint[] road, Corner[] turns)
         {
