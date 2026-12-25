@@ -50,7 +50,7 @@ public sealed class DirectorStopTests
         Assert.False(race.Director.Calls.All.Any(remark => remark.Call == second), race.Story());
     }
 
-    /// <summary>The plan changed two seconds before the line. He heard "Next lap. Box next lap." while he crossed it, and twenty seconds later "Box this lap".</summary>
+    /// <summary>When the plan changes two seconds before the line he would hear "Next lap. Box next lap." while he crosses it, and nobody could tell which one is meant.</summary>
     [Theory]
     [InlineData(0.9f, Fate.Said)]
     [InlineData(0.98f, Fate.HeldBack)]
