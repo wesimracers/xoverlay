@@ -22,7 +22,7 @@
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
-| The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
+| The free ears of the engineer, 500 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears* or *Get his better ears*. *Remove* deletes them |
 | Voices of Windows for his other languages, 160 MB | Windows fetches them from Microsoft | Only after you have clicked *Install* |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | The settings that a wish of yours is about, and what they are set to | The AI service you chose | Only when you want something in the app to be different. Never a key, and nothing of the settings that only you can change |

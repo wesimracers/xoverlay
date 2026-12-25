@@ -20,7 +20,7 @@ namespace Wsr.App.Host;
 internal sealed class OverlayHost : IDisposable
 {
     private const int ErrorsBeforeOff = 20;
-    private const double OutOfTheCar = 2, LookEvery = 2, LongestWait = 0.5;
+    private const double OutOfTheCar = 2, LookEvery = 2;
     /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
     /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
@@ -239,8 +239,6 @@ internal sealed class OverlayHost : IDisposable
             LayOut();
         }
         FollowSession(clock);
-        // Between two readings of the game whatever glides goes on by our clock. The clock of a replay stands still with its picture.
-        _shown.Late = _shown.Race.IsPast ? 0 : Math.Clamp(clock - _shown.Race.Now, 0, LongestWait);
         var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
@@ -307,9 +305,8 @@ internal sealed class OverlayHost : IDisposable
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
-                if (!item.Fresh && now.StandsOnSame(before)) Painter.PaintMoving(window.Surface, before, now, _fonts, item.Backdrop);
-                else Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
-                window.Present(_dirty.Joined(OverlayWindow.PieceCosts));
+                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                window.Present(_dirty.Boxes);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
@@ -403,8 +400,6 @@ internal sealed class OverlayHost : IDisposable
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
-        /// <summary>What stands still in it.</summary>
-        public Backdrop Backdrop { get; } = new();
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {
@@ -473,7 +468,6 @@ internal sealed class OverlayHost : IDisposable
         public void Dispose()
         {
             CloseSign();
-            Backdrop.Dispose();
             Window?.Dispose();
             Window = null;
         }

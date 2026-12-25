@@ -18,7 +18,6 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
-    private readonly FontSet _fonts;
 
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
@@ -29,7 +28,7 @@ public sealed class OverlayStyle
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
     public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
     {
-        (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
+        Look = look;
         Units = new Units(look.MetricUnits, look.Celsius);
         Info = info;
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
@@ -83,12 +82,6 @@ public sealed class OverlayStyle
     public int BarWidth => Unit;
 
     public int DigitsToPixels(float digits) => (int)MathF.Ceiling(digits * DigitWidth);
-
-    /// <summary>Pixels of his monitor that look as large as one of an ordinary monitor, whatever text size he has chosen: for a picture whose parts grow with its window.</summary>
-    public float Density { get; }
-
-    /// <summary>A text whose size belongs to the size of a picture.</summary>
-    public SizedFont Sized(float pixels, int weight = 500) => _fonts.Get(Look.Font, weight, Math.Max(9, (int)MathF.Round(pixels)));
 
     public Units Units { get; }
     /// <summary>The session this style was made for. A new style is made when a setting, the game or the session changes, never while driving.</summary>
