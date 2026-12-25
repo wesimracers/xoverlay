@@ -3,7 +3,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Talk;
-using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -47,7 +46,7 @@ public sealed class DirectorMomentTests
     public void Where_nobody_knows_the_corners_only_something_short_is_said_right_after_one()
     {
         // No turning and no steering reaches us, as in recordings of the old app.
-        var race = new DirectorRace(knowledge: new KeptKnowledge()) { Game = frame => (frame.Player.YawRate, frame.Player.Steering, frame.Player.Heading) = (0, 0, 0) };
+        var race = new DirectorRace(knowledge: new TestShelf()) { Game = frame => (frame.Player.YawRate, frame.Player.Steering, frame.Player.Heading) = (0, 0, 0) };
         TellEveryLap(race, "gap-leader", "fuel", "laps");
         var spoke = false;
         race.Then = state =>

@@ -193,8 +193,8 @@ public sealed class OpenAiBrainTests
     public async Task A_connection_lost_before_the_first_word_is_tried_again_and_after_it_not()
     {
         SlowBody early = new(), late = new();
-        early.Events("""{"type":"response.created","response":{}}""").End(new IOException("The response ended prematurely."));
-        late.Events(Words("Fuel is")).End(new WebFault(WebFaultKind.Closed, "The answer broke off."));
+        early.Add("""{"type":"response.created","response":{}}""").Break(new IOException("The response ended prematurely."));
+        late.Add(Words("Fuel is")).Break();
         _web.On(Answers, _ => new WebAnswer(200, [], early)).On(Answers, _ => new WebAnswer(200, [], late));
         var heard = new List<BrainEvent>();
         var error = await Assert.ThrowsAsync<AiException>(async () =>
@@ -220,7 +220,7 @@ public sealed class OpenAiBrainTests
     [Fact]
     public async Task An_interrupted_answer_is_counted_too_but_not_a_question_that_was_never_sent()
     {
-        var body = new SlowBody().Events(Words("You have "), Words("eleven laps "));
+        var body = new SlowBody().Add(Words("You have "), Words("eleven laps "));
         _web.On(Answers, _ => new WebAnswer(200, [], body));
         using var stop = new CancellationTokenSource();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
@@ -300,7 +300,7 @@ public sealed class OpenAiBrainTests
     [Fact]
     public async Task A_plan_answer_that_does_not_end_is_cut_by_us()
     {
-        _web.On(Answers, _ => new WebAnswer(200, [], new SlowBody().Events([.. Enumerable.Repeat(Words("and so on "), 300)])));
+        _web.On(Answers, _ => new WebAnswer(200, [], new SlowBody().Add([.. Enumerable.Repeat(Words("and so on "), 300)])));
         var done = (await All(Brain(plan: true).RunAsync(Ask("Tell me everything."), default))).OfType<BrainDone>().Single();
         Assert.Equal(StopReason.CutOff, done.Reason);
     }

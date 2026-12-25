@@ -202,6 +202,36 @@ internal sealed class FakeEars(string understood) : IChatEars
     }
 }
 
+/// <summary>An answer that arrives bit by bit.</summary>
+internal sealed class SlowBody : Stream
+{
+    private readonly Channel<byte[]> _parts = Channel.CreateUnbounded<byte[]>();
+
+    public void Add(string part) => Add(Encoding.UTF8.GetBytes(part));
+
+    public void Add(byte[] part) => _parts.Writer.TryWrite(part);
+
+    public void End(Exception? broken = null) => _parts.Writer.Complete(broken);
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (!await _parts.Reader.WaitToReadAsync(cancellationToken) || !_parts.Reader.TryRead(out var part)) return 0;
+        part.CopyTo(buffer);
+        return part.Length;
+    }
+
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+    public override void Flush() => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
 /// <summary>The chat page alone in a window that a test can click in.</summary>
 internal sealed class ChatWindow : IAppModel, IUiHost, IChatDesk
 {

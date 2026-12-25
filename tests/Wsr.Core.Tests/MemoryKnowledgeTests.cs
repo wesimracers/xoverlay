@@ -2,14 +2,19 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryKnowledgeTests : WithFolder
+public sealed class MemoryKnowledgeTests : IDisposable
 {
     private static readonly KnowledgeKey Pace = new("pace", Sim.IRacing, "iracing-435", "acuraarx06gtp");
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private readonly Later _worker = new();
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [Fact]
     public void What_is_saved_is_there_at_once_and_after_a_restart()

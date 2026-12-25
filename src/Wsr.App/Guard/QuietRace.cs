@@ -252,21 +252,27 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
         }
         if (result is InterruptionResult.MovedAway or InterruptionResult.Hidden && !_moved.Exists(moved => moved.Window == window)) _moved.Add(new Moved(window, box, result == InterruptionResult.Hidden));
         if (decision.ReturnFocus && User32.SetForegroundWindow(_game)) _gameInFrontUntil = double.PositiveInfinity;
-        Note(stranger.Program, stranger.Path, result);
+        Note(stranger.Program, stranger.Path, TitleOf(window), result);
+    }
+
+    private static string TitleOf(nint window)
+    {
+        var text = stackalloc char[200];
+        return new string(text, 0, User32.GetWindowText(window, text, 200));
     }
 
     /// <summary>Windows shows such questions on a desktop of their own. We only learn that it happened.</summary>
     private void SecurityQuestion()
     {
-        if (_game != 0 && _gameInFrontUntil > Now) Note("Windows", "", InterruptionResult.SecurityQuestion);
+        if (_game != 0 && _gameInFrontUntil > Now) Note("Windows", "", "", InterruptionResult.SecurityQuestion);
     }
 
-    private void Note(string program, string path, InterruptionResult result)
+    private void Note(string program, string path, string title, InterruptionResult result)
     {
         // One line per program: that it was hidden says more than that it also took the keyboard.
         var known = _list.FindIndex(item => item.Program == program);
         if (known >= 0 && result == InterruptionResult.FocusReturned) result = _list[known].Result;
-        var entry = new Interruption(DateTimeOffset.Now, program, path, result, known < 0 ? 1 : _list[known].Times + 1);
+        var entry = new Interruption(DateTimeOffset.Now, program, path, title, result, known < 0 ? 1 : _list[known].Times + 1);
         if (known >= 0) _list.RemoveAt(known);
         _list.Insert(0, entry);
         if (_list.Count > 50) _list.RemoveAt(50);

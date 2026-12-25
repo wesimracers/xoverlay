@@ -1,13 +1,15 @@
 using System.Text;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>Two Windows users of one PC, each with a store of his own, and one folder between them.</summary>
-public sealed class EdgesSharedLoginTests : WithFolder
+public sealed class EdgesSharedLoginTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-edges-").FullName;
     private readonly OwnStore _anna = new(), _ben = new();
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private SharedLogins For(OwnStore own) => new(own, _folder, ["openai", "xai"]);
 

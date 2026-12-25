@@ -1,13 +1,13 @@
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
-using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
-public sealed class OtherAiCostTests : WithFolder
+public sealed class OtherAiCostTests : IDisposable
 {
     /// <summary>Costs exactly 3 cents.</summary>
     private static readonly AiUsage ThreeCents = new("xai", "grok-tts", Characters: 2000);
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-costs-{Guid.NewGuid():N}");
     private readonly Clock _clock = new() { Now = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero) };
     private readonly EngineerSettings _settings = new();
 
@@ -15,11 +15,11 @@ public sealed class OtherAiCostTests : WithFolder
 
     private string File12 => Path.Combine(_folder, "costs", "2026-12.txt");
 
-    public override void Dispose()
+    public void Dispose()
     {
         // One may still be writing in the background.
         foreach (var book in _open) book.Dispose();
-        base.Dispose();
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
     [Fact]

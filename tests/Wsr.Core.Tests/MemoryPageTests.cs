@@ -7,13 +7,19 @@ using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>The page "Races", used with mouse and keyboard.</summary>
-public sealed class MemoryPageTests : WithFolder
+public sealed class MemoryPageTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
     [Fact]
     public void Somebody_is_marked_with_a_switch_gets_a_note_and_can_be_brought_back()
     {

@@ -15,11 +15,17 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The pages before and after the race, used like a person does.</summary>
-public sealed class ReviewPageTests : WithFolder
+public sealed class ReviewPageTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private readonly RaceMemory _memory;
 
     public ReviewPageTests() => _memory = new RaceMemory(_folder, RunAtOnce.Instance);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     // ---- after the race ----
 

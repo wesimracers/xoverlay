@@ -479,9 +479,21 @@ public sealed class PagesTests
         stage.Click("Lights");
         Assert.False(options.ContainsKey("lights"));
         stage.Click("Lights");
+        var color = stage.Find("#FF0000")!.Value;
+        stage.Click(color.X + 5, color.Y + 10).Key(UiKey.A, ctrl: true).Type("#00ff00").Key(UiKey.Enter);
+        Assert.Equal("#00FF00", options["color"]);
         var style = new OverlayStyle(app.Overlays[0].Spec, app.Settings.Overlays["kinds"], new LookSettings(), RaceInfo.Empty, stage.Fonts, 15);
         Assert.Equal((false, "slow"), (style.Switch("lights"), style.Choice("speed")));
         Assert.Equal(["closing"], style.Order("order"));
+    }
+
+    [Fact]
+    public void The_list_of_colours_stays_inside_the_smallest_window()
+    {
+        var stage = Open("Overlays", App(app => app.Overlays = [new AllKinds()]), 860, 560).ScrollTo("#FF0000", 600, 500);
+        var code = stage.Find("#FF0000")!.Value;
+        stage.Click(code.X - 40, code.Y + 10);
+        foreach (ref readonly var command in stage.List.Commands) Assert.True(command.Box.Right <= stage.Width, $"{command.Kind} {command.Box}");
     }
 
     private sealed class AllKinds : Overlay
@@ -492,7 +504,7 @@ public sealed class PagesTests
             Options =
             [
                 new SwitchOption("lights", "Lights", "", true), new NumberOption("rows", "Rows", "", 2, 1, 9, 1), new ChoiceOption("speed", "Speed", "", "fast", [("fast", "Fast"), ("slow", "Slow")]),
-                new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
+                new ColorOption("color", "Colour", "", 0xFF0000), new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
             ],
         };
 

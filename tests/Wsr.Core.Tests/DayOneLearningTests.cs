@@ -15,11 +15,14 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The app is new, but the driver is not: his old telemetry files know him.</summary>
-public sealed class DayOneLearningTests : WithFolder
+public sealed class DayOneLearningTests : IDisposable
 {
     private static readonly DateTimeOffset Installed = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero);
-    private readonly KeptKnowledge _shelf = new();
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-dayone").FullName;
+    private readonly Shelf _shelf = new();
     private DateTimeOffset _now = Installed;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private Learning Learner(ITelemetryFiles files, ICarLibrary? cars = null) => new(_folder, _shelf, files, cars ?? NoCars.Instance, RunAtOnce.Instance, new Clock(() => _now));
 
@@ -28,7 +31,7 @@ public sealed class DayOneLearningTests : WithFolder
     [Fact]
     public async Task An_iracing_file_teaches_the_same_as_its_laps_driven_live()
     {
-        var live = new KeptKnowledge();
+        var live = new Shelf();
         Write("spa.ibt", laps: 7, live, Installed.AddDays(-20));
         var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
         await learner.GoOnAsync(20, default);
@@ -52,7 +55,7 @@ public sealed class DayOneLearningTests : WithFolder
         var path = Path.Combine(Directory.CreateDirectory(Path.Combine(_folder, "Telemetry")).FullName, "park.duckdb");
         using (var packed = new GZipStream(typeof(DayOneLearningTests).Assembly.GetManifestResourceStream("LmuPark")!, CompressionMode.Decompress))
         using (var plain = File.Create(path)) packed.CopyTo(plain);
-        var live = new KeptKnowledge();
+        var live = new Shelf();
         PlayLmu(path, track, car, live);
 
         var names = new CarNames(_shelf);
@@ -61,15 +64,15 @@ public sealed class DayOneLearningTests : WithFolder
         Assert.Null(_shelf.Load(new KnowledgeKey("fuel", Sim.LeMansUltimate, track, car), ResourceJson.Default.UseNote));
         Assert.Equal(1.99f, _shelf.Load(new KnowledgeKey("fuel", Sim.LeMansUltimate, track, "GT3"), ResourceJson.Default.UseNote)!.Dry.PerLap, 0.02f);
         Assert.Equal(5, _shelf.Load(new KnowledgeKey("track", Sim.LeMansUltimate, track), TrackJson.Default.TrackDocument)!.Corners.Count);
-        Assert.DoesNotContain(_shelf.Texts.Keys, key => key.Topic is "lap-dry" or "best-lap" || key.Car.Contains('#'));
+        Assert.DoesNotContain(_shelf.Keys, key => key.Topic is "lap-dry" or "best-lap" || key.Car.Contains('#'));
 
         names.Learn("Test Team 2026 #7:LM", car);
         await Learner(files).GoOnAsync(20, default);
         AssertSame(live, _shelf, Sim.LeMansUltimate, track, car, "GT3", laps: 6);
-        Assert.DoesNotContain(_shelf.Texts.Keys, key => key.Topic == "best-lap");     // nobody knows with which version it was driven
+        Assert.DoesNotContain(_shelf.Keys, key => key.Topic == "best-lap");     // nobody knows with which version it was driven
     }
 
-    private static void AssertSame(KeptKnowledge live, KeptKnowledge read, Sim sim, string track, string car, string type, int laps)
+    private static void AssertSame(Shelf live, Shelf read, Sim sim, string track, string car, string type, int laps)
     {
         foreach (var name in (string[])[car, type])
         {
@@ -107,8 +110,8 @@ public sealed class DayOneLearningTests : WithFolder
             if (MathF.Abs(best.SecondsAt(place) - bestAgain.SecondsAt(place)) > 0.05f || MathF.Abs(best.SpeedAt(place) - bestAgain.SpeedAt(place)) > 1) differences.Add($"at {place} {best.SpeedAt(place)} m/s after {best.SecondsAt(place)} s is {bestAgain.SpeedAt(place)} after {bestAgain.SecondsAt(place)}");
         Assert.True(differences.Count == 0, string.Join('\n', differences));
 
-        TargetLap Best(KeptKnowledge shelf) => shelf.Load(OwnLapDocument.KeyOf(sim, track, car), TargetJson.Default.OwnLapDocument)!.Unpack()!;
-        static IEnumerable<string> Learned(KeptKnowledge shelf) => shelf.Texts.Keys.Where(key => key.Topic is "track" or "lap-dry" or "pace" or "fuel").Select(key => key.ToString()).Order();
+        TargetLap Best(Shelf shelf) => shelf.Load(OwnLapDocument.KeyOf(sim, track, car), TargetJson.Default.OwnLapDocument)!.Unpack()!;
+        static IEnumerable<string> Learned(Shelf shelf) => shelf.Keys.Where(key => key.Topic is "track" or "lap-dry" or "pace" or "fuel").Select(key => key.ToString()).Order();
         static float Apart(float one, float two) => MathF.Abs(one - two - MathF.Round(one - two));
         // Not those over the line, where the invented car has a hiccup.
         static IReadOnlyList<(float From, float Until)> Calm(TrackPaceDocument lap, float length) =>
@@ -189,7 +192,7 @@ public sealed class DayOneLearningTests : WithFolder
     [InlineData(false)]
     public async Task Short_drives_teach_together(bool oneSession)
     {
-        for (var i = 0; i < 4; i++) Write($"try{i}.ibt", laps: 2, new KeptKnowledge(), oneSession ? Installed.AddDays(-9).AddSeconds(i * 20) : Installed.AddDays(-9 + i), seed: i + 1);
+        for (var i = 0; i < 4; i++) Write($"try{i}.ibt", laps: 2, new Shelf(), oneSession ? Installed.AddDays(-9).AddSeconds(i * 20) : Installed.AddDays(-9 + i), seed: i + 1);
         var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
         await learner.GoOnAsync(20, default);
         Assert.Equal($"{(oneSession ? "1 session" : "4 sessions")}, 1 car, 1 track. All of it is read.", learner.State!.Text);
@@ -246,14 +249,14 @@ public sealed class DayOneLearningTests : WithFolder
     [Fact]
     public async Task Of_a_car_that_was_changed_since_only_the_map_is_used()
     {
-        Write("old.ibt", laps: 4, new KeptKnowledge(), Installed.AddDays(-150), build: "2026.07.20.01");
+        Write("old.ibt", laps: 4, new Shelf(), Installed.AddDays(-150), build: "2026.07.20.01");
         await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.09" })).GoOnAsync(20, default);
-        Assert.Equal([new KnowledgeKey("track", Sim.IRacing, "iracing-900")], _shelf.Texts.Keys);
+        Assert.Equal([new KnowledgeKey("track", Sim.IRacing, "iracing-900")], _shelf.Keys);
 
         File.Delete(Path.Combine(_folder, "old-telemetry.txt"));
         await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance), new SomeCars(new CarFacts { Paths = ["demogtp"], RebuiltIn = "2026.06" })).GoOnAsync(20, default);
-        Assert.Contains(_shelf.Texts.Keys, key => key is { Topic: "lap-dry", Car: "demogtp" });
-        Assert.DoesNotContain(_shelf.Texts.Keys, key => key.Topic == "best-lap");     // no measure for today
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "lap-dry", Car: "demogtp" });
+        Assert.DoesNotContain(_shelf.Keys, key => key.Topic == "best-lap");     // no measure for today
         var race = new RaceState(_shelf);
         var (simulator, frame) = (new RaceSimulator(Script()), new Frame());
         simulator.RunUntil(20, 0.1, frame, _ => race.Update(frame, Facts(simulator)));
@@ -263,7 +266,7 @@ public sealed class DayOneLearningTests : WithFolder
     [Fact]
     public async Task A_broken_file_is_left_out_with_one_line()
     {
-        Write("good.ibt", laps: 4, new KeptKnowledge(), Installed.AddDays(-3));
+        Write("good.ibt", laps: 4, new Shelf(), Installed.AddDays(-3));
         var bytes = File.ReadAllBytes(Path.Combine(_folder, "good.ibt"));
         File.WriteAllBytes(Path.Combine(_folder, "cut.ibt"), bytes[..100]);
         var (said, thread) = (new List<string>(), Environment.CurrentManagedThreadId);
@@ -278,7 +281,7 @@ public sealed class DayOneLearningTests : WithFolder
         Log.Written -= Hear;
         Assert.Single(said);
         Assert.Equal("1 session, 1 car, 1 track. All of it is read.", learner.State!.Text);
-        Assert.Contains(_shelf.Texts.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
     }
 
     /// <summary>A file that breaks our own code must not keep the others from being read, now or tomorrow.</summary>
@@ -294,7 +297,7 @@ public sealed class DayOneLearningTests : WithFolder
         files.Read.Clear();
         await Learner(files).GoOnAsync(200, default);
         Assert.Empty(files.Read);
-        Assert.Contains(_shelf.Texts.Keys, key => key.Track == "monza");
+        Assert.Contains(_shelf.Keys, key => key.Track == "monza");
     }
 
     /// <summary>He starts the game while a file is being read: within a second the disk and the processor are his. Later it goes on.</summary>
@@ -323,25 +326,25 @@ public sealed class DayOneLearningTests : WithFolder
         }
         await learner.GoOnAsync(20, default);
         Assert.True(learner.State!.IsDone);
-        Assert.Contains(_shelf.Texts.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
     }
 
     [Fact]
     public async Task Races_teach_too_but_are_no_test_of_a_setup()
     {
-        Write("race.ibt", laps: 5, new KeptKnowledge(), Installed.AddDays(-3), session: 1);
+        Write("race.ibt", laps: 5, new Shelf(), Installed.AddDays(-3), session: 1);
         var learner = Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance));
         learner.Driven = (_, _, _) => Assert.Fail("A race is no test.");
         await learner.GoOnAsync(20, default);
-        Assert.Contains(_shelf.Texts.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
-        Assert.Contains(_shelf.Texts.Keys, key => key.Topic == "track");
+        Assert.Contains(_shelf.Keys, key => key is { Topic: "fuel", Car: "demogtp" });
+        Assert.Contains(_shelf.Keys, key => key.Topic == "track");
     }
 
     /// <summary>In qualifying the tanks are empty: that says little about the pace of a race, and nothing when that is known.</summary>
     [Fact]
     public async Task A_drive_in_qualifying_counts_for_the_pace_as_little_as_live()
     {
-        var (live, pace) = (new KeptKnowledge(), new KnowledgeKey("pace", Sim.IRacing, "iracing-900", "GTP"));
+        var (live, pace) = (new Shelf(), new KnowledgeKey("pace", Sim.IRacing, "iracing-900", "GTP"));
         Write("quali.ibt", laps: 5, live, Installed.AddDays(-3), session: 2);
         await Learner(new IbtFiles(_folder, NoCars.Instance, RunAtOnce.Instance)).GoOnAsync(20, default);
         Assert.Equal(live.Load(pace, PaceJson.Default.PaceDocument)!.Lap, _shelf.Load(pace, PaceJson.Default.PaceDocument)!.Lap, 0.1f);
@@ -464,6 +467,17 @@ public sealed class DayOneLearningTests : WithFolder
             race.Update(frame, info);
         }
         race.End();
+    }
+
+    private sealed class Shelf : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, string> _kept = [];
+
+        public IEnumerable<KnowledgeKey> Keys => _kept.Keys;
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept.TryGetValue(key, out var json) ? JsonSerializer.Deserialize(json, type) : null;
+
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = JsonSerializer.Serialize(document, type);
     }
 
     private sealed class Clock(Func<DateTimeOffset> now) : TimeProvider

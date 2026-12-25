@@ -2,7 +2,6 @@ using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -18,7 +17,7 @@ internal static class FuelReport
 
     public static int Run(string[] paths, double from)
     {
-        var knowledge = new KeptKnowledge();
+        var knowledge = new Notebook();
         foreach (var title in new[] { "first time on this track in this car", "the same race again, with what was learned" })
         {
             Console.WriteLine($"== {title}");
@@ -27,7 +26,7 @@ internal static class FuelReport
         return 0;
     }
 
-    private static void Play(string[] paths, double from, KeptKnowledge knowledge)
+    private static void Play(string[] paths, double from, Notebook knowledge)
     {
         var race = new RaceState(knowledge);
         var (claims, stops, tyres, said) = (new List<Claim>(), new List<string>(), new TyreWatch(), new WeatherWatch());
@@ -170,5 +169,15 @@ internal static class FuelReport
             Console.WriteLine("wet or dry:");
             foreach (var line in _lines) Console.WriteLine(line);
         }
+    }
+
+    /// <summary>Keeps documents in memory between the two runs.</summary>
+    private sealed class Notebook : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _notes = [];
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _notes.GetValueOrDefault(key) as T;
+
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _notes[key] = document;
     }
 }

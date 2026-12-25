@@ -12,7 +12,6 @@ using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
@@ -25,9 +24,15 @@ public sealed class WholeRaces
 
 /// <summary>The real loop with real windows: the app comes back into a race, and shows what was at the moment of a replay.</summary>
 [Collection(WholeRaces.Name)]
-public sealed class DayOneHostTests : WithFolder
+public sealed class DayOneHostTests : IDisposable
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Player = 1, Formation = 10 };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [Fact]
     public void After_a_restart_the_race_goes_on_and_a_replay_shows_what_was_then()
