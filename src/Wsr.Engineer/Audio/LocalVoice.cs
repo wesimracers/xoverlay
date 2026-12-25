@@ -85,7 +85,8 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
             {
                 Volatile.Write(ref _nextLook, Environment.TickCount64 + (long)Hopeless.TotalMilliseconds);
                 var worker = _worker = new Worker();
-                new Thread(() => Run(worker)) { Name = "voice", IsBackground = true, Priority = ThreadPriority.BelowNormal }.Start();
+                // No lower priority: beside a game that takes every core it would never get a turn, and he would hear nothing.
+                new Thread(() => Run(worker)) { Name = "voice", IsBackground = true }.Start();
             }
             if (job is null) return;
             job.With = _worker;

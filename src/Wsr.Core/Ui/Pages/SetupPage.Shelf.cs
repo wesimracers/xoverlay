@@ -46,11 +46,9 @@ public sealed partial class SetupPage
     /// <summary>Old telemetry can bring many at once. Those of one folder are mostly from one place, so one answer is enough for all of them.</summary>
     private static void DrawOpen(Ui ui, SetupLab lab, List<ShelfEntry> open)
     {
-        var groups = open.GroupBy(entry => Path.GetDirectoryName(entry.Setup.Name.Replace('\\', '/')) ?? "").Where(group => group.Count() > 1).OrderBy(group => group.Key.Length == 0).ToList();
-        foreach (var group in groups)
+        foreach (var group in open.GroupBy(entry => Path.GetDirectoryName(entry.Setup.Name.Replace('\\', '/')) ?? "").Where(group => group.Count() > 1).OrderBy(group => group.Key.Length == 0))
         {
-            var (all, prints, origin) = (group.Count() == 2 ? "Both" : $"All {group.Count()}", group.Select(entry => entry.Setup.Print).ToList(), SetupOrigin.Unknown);
-            var name = group.Key.Length > 0 ? $"{all} in {group.Key}" : groups.Count > 1 ? $"The other {group.Count()}" : $"{all} of them";
+            var (name, prints, origin) = ($"All {group.Count()} {(group.Key.Length > 0 ? $"in {group.Key}" : "others")}", group.Select(entry => entry.Setup.Print).ToList(), SetupOrigin.Unknown);
             if (!ui.Row(name, "Nobody has said yet where they are from. One answer counts for all.", 250, out var place)) continue;
             if (!ui.ChoiceAt(place with { Y = place.Y + ((place.Height - ui.Px(32)) / 2), Height = ui.Px(32) }, $"Where {name.ToLowerInvariant()} are from", ref origin, Origins)) continue;
             Ask(ui, () => lab.Tell(prints, origin));

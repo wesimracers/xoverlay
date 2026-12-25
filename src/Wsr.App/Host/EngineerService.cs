@@ -62,7 +62,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         {
             if (_shift is not { } shift || _parts is not { } parts) return ServiceState.Off;
             var engineer = _settings.Engineer;
-            if (!shift.MayTalk) return Attention("He stays silent until you have read the note on his page.");
+            if (!shift.MayTalk) return Attention("Silent until you have read the note on its page.");
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
             if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
@@ -80,7 +80,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 { } => $"{speaks}. {parts.Ears.Missing}",
-                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. To hear you he needs a key.",
+                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. With a key it also answers your questions.",
                 _ => $"{speaks}, only fixed sentences",
             });
 

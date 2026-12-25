@@ -13,7 +13,7 @@ This page is the contract between all parts. Read it before writing code.
 ## Hard rules
 
 - Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
-- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off as the driver has it in his settings (at first: in testing and practice). Never pedals, steering, in-car controls, camera, replay or game memory.
+- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off when the driver chose that. Never pedals, steering, in-car controls, camera, replay or game memory.
 - LMU's online services are never contacted. The page LMU serves on this PC is read for two things only, rain forecast and pit-stop times: at most twice per session, only in the garage, and only when the driver has switched it on.
 - No Windows service, no administrator rights, nothing that suppresses security prompts.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
@@ -59,7 +59,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 | Race | waits for the game, updates the race state, paints overlays, runs questions from others | never waits for anything else, allocates nothing on ordinary frames |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |

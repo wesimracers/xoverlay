@@ -52,6 +52,8 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     private string _name = "";
     private int _blocks;
     private bool _marked, _failed;
+    /// <summary>What has stopped it can pass by itself, like a disk that is full for some minutes: once a minute it tries again.</summary>
+    private bool _triesAgain;
     private FileStream? _file;
     private long _mostBytes = long.MaxValue;
     private volatile RecorderStatus _status = RecorderStatus.Idle;
@@ -302,6 +304,9 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
 
     private void WriteNew(bool wanted)
     {
+        const int aboutAMinute = 12;
+        var isMinute = ++_blocks % aboutAMinute == 0;
+        if (isMinute && _triesAgain) _failed = false;
         if (!wanted || _failed)
         {
             Finish();
@@ -313,14 +318,13 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
             if (_file is null && !Open()) return;
             foreach (var part in _parts[_written..]) RecordingFile.Write(_file!, part);
             _file!.Flush();
-            const int aboutAMinute = 12;
-            if (++_blocks % aboutAMinute == 0) CheckRoom(_file.Length, _files[^1]);
-            if (_file is not null) _status = new RecorderStatus(_files[^1], _file.Length, "");
+            if (isMinute) CheckRoom(_file.Length, _files[^1]);
+            if (_file is not null) (_status, _triesAgain) = (new RecorderStatus(_files[^1], _file.Length, ""), false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Log.Error("recording", error);
-            Stop("The race is not being recorded: the file could not be written. Is the disk full?");
+            if (!_triesAgain) Log.Error("recording", error);
+            Stop("The race is not being recorded: the file could not be written. Is the disk full?", passes: true);
         }
     }
 
@@ -362,8 +366,8 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     private void CheckRoom(long bytes, string inUse)
     {
         if (bytes < _mostBytes) RecordingFolder.MakeRoom(folder, _mostBytes - bytes, inUse);
-        else Stop($"The recording has reached the limit of {_mostBytes >> 20} MB. You can raise it in the settings.");
-        if (!_failed && FreeSpace() < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.");
+        else Stop($"The recording has reached the limit of {_mostBytes >> 20} MB. You can raise it in the settings.", passes: false);
+        if (!_failed && FreeSpace() < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.", passes: true);
     }
 
     private long FreeSpace()
@@ -378,10 +382,10 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
         }
     }
 
-    /// <summary>No more recording in this session. The black box goes on.</summary>
-    private void Stop(string problem)
+    /// <summary>No more recording for now. The black box goes on.</summary>
+    private void Stop(string problem, bool passes)
     {
-        _failed = true;
+        (_failed, _triesAgain) = (true, passes);
         Finish();
         _status = RecorderStatus.Idle with { Problem = problem };
     }
