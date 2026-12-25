@@ -1,5 +1,3 @@
-using Wsr.Core.Util;
-
 namespace Wsr.Core.Shops;
 
 public enum SetupKind : byte { Unknown, Qualifying, Race, Endurance }
@@ -52,7 +50,7 @@ public sealed record SetupName
         if (Week is { } week) parts.Add($"week of {week:d MMMM}");
         if (Weather is { } weather) parts.Add($"made for {(celsius ? $"{(weather.AirF - 32) / 1.8f:0} °C" : $"{weather.AirF} °F")}, {weather.Humidity} % humidity");
         var words = string.Join(", ", parts);
-        return Format.Capital(words);
+        return words.Length == 0 ? "" : char.ToUpperInvariant(words[0]) + words[1..];
     }
 
     /// <summary>

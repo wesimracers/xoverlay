@@ -1,9 +1,9 @@
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Wsr.Core.Net;
-using Wsr.Engineer.Audio;
 
 namespace Wsr.Engineer.Ai.OpenAi;
 
@@ -81,14 +81,31 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
             // OpenAI refuses the whole call because of one word with a sign like this.
             foreach (var word in words.Select(word => word.Trim()).Where(word => word.Length is > 0 and <= 60 && word.AsSpan().IndexOfAny("<>\r\n") < 0).Take(MostWords)) Field("keywords[]", word);
             Write($"--{border}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"question.wav\"\r\nContent-Type: audio/wav\r\n\r\n");
-            Wav.WriteHeader(form.GetSpan(Wav.HeaderLength), bytes, Rate);
-            form.Advance(Wav.HeaderLength);
+            WriteWaveHead(form.GetSpan(44), bytes);
+            form.Advance(44);
             foreach (var piece in sound) form.Write(piece);
             Write($"\r\n--{border}--\r\n");
             return form.WrittenMemory;
 
             void Field(string name, string value) => Write($"--{border}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
             void Write(string text) => form.Write(Encoding.UTF8.GetBytes(text));
+        }
+
+        /// <summary>16 bit, one channel.</summary>
+        private static void WriteWaveHead(Span<byte> head, int bytes)
+        {
+            "RIFF"u8.CopyTo(head);
+            BinaryPrimitives.WriteInt32LittleEndian(head[4..], 36 + bytes);
+            "WAVEfmt "u8.CopyTo(head[8..]);
+            BinaryPrimitives.WriteInt32LittleEndian(head[16..], 16);
+            BinaryPrimitives.WriteInt16LittleEndian(head[20..], 1);
+            BinaryPrimitives.WriteInt16LittleEndian(head[22..], 1);
+            BinaryPrimitives.WriteInt32LittleEndian(head[24..], Rate);
+            BinaryPrimitives.WriteInt32LittleEndian(head[28..], Rate * 2);
+            BinaryPrimitives.WriteInt16LittleEndian(head[32..], 2);
+            BinaryPrimitives.WriteInt16LittleEndian(head[34..], 16);
+            "data"u8.CopyTo(head[36..]);
+            BinaryPrimitives.WriteInt32LittleEndian(head[40..], bytes);
         }
 
         public ValueTask DisposeAsync() => default;

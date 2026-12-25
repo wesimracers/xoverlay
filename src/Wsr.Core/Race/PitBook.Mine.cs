@@ -217,11 +217,13 @@ public sealed partial class PitBook
         return repair + (EventRules.BothAtOnce(Info.Rules.SeriesTag) ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
 
+    private (float Fill, float Four) UsualCrew => StrategyPits.UsualCrew(Info.Rules.SeriesTag, _driver?.CarPath ?? "");
+
     /// <summary>Litres per second in iRacing: as the driver has seen it, else as usual for a whole tank, however much of it is allowed.</summary>
-    private float FillRate => _fillRate > 0 ? _fillRate : float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres) / Race.Strategy.UsualCrew(Race.Me).Fill;
+    private float FillRate => _fillRate > 0 ? _fillRate : float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres) / UsualCrew.Fill;
 
     /// <summary>Seconds for two tyres in iRacing. A car that needs longer shows it when the crew goes to the second pair.</summary>
-    private float PairSeconds => float.MaxNumber(Race.Strategy.UsualCrew(Race.Me).Four / 2, (float)(_lastPairFrom - _tyresFrom));
+    private float PairSeconds => float.MaxNumber(UsualCrew.Four / 2, (float)(_lastPairFrom - _tyresFrom));
 
     /// <summary>
     /// What this stop has cost more than a clean one. A clean one is what a quarter of the class has done today, or the way at the

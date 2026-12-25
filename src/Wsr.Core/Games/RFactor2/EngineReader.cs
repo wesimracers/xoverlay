@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Setup;
 
 namespace Wsr.Core.Games.RFactor2;
 
@@ -8,13 +7,8 @@ namespace Wsr.Core.Games.RFactor2;
 /// times a second, and a table with the instruments of every car, 50 or 100 times. Where the tables lie, how a whole copy of
 /// them is taken while the game keeps writing, and what is special is up to the reader of each game.
 /// </summary>
-/// <param name="now">Our own steady clock in seconds.</param>
-/// <param name="library">Knows the wheelbase of the cars.</param>
-public abstract partial class EngineReader(Func<double> now, ICarLibrary? library) : IGameReader
+public abstract partial class EngineReader : IGameReader
 {
-    /// <summary>Seconds between two looks for the game's memory, and until we say that there is none. While a game starts it has nothing to show either.</summary>
-    private const double LookEverySeconds = 1, SilentSeconds = 60;
-    private double _nextLook = double.NegativeInfinity, _waitingSince = double.NaN;
     /// <summary>The green flag; higher numbers are later parts of the session. Not known at first: the engine also writes 9, which is no part of it.</summary>
     private const int NotKnown = -1, Green = 5, FullCourseYellow = 6, Stopped = 7, Over = 8;
     private const int FirstRace = 10, StrangeReadings = 10;
@@ -52,9 +46,9 @@ public abstract partial class EngineReader(Func<double> now, ICarLibrary? librar
 
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
 
-    public string? Problem { get; private set; }
+    public string? Problem { get; private protected set; }
 
-    private const string UnknownForm = "This version of the game sends its data in a form we do not know yet. Please look for an update of wesimracers.";
+    private protected const string UnknownForm = "This version of the game sends its data in a form we do not know yet. Please look for an update of wesimracers.";
     private const string Replay = "The game shows a replay. Overlays and engineer come back when you join a session.";
 
     private protected Grid Grid => _grid;
@@ -79,20 +73,8 @@ public abstract partial class EngineReader(Func<double> now, ICarLibrary? librar
 
     private protected abstract KnownFacts Known { get; }
 
-    /// <summary>How often a copy is tried before it waits for the next look.</summary>
-    private protected const int Attempts = 3;
-
-    private protected double Now => now();
-
-    private protected abstract bool TryOpenMemory();
-
-    private protected abstract void CloseMemory();
-
-    /// <summary>The memory is open and as large as we know it.</summary>
-    private protected abstract bool HasMemory { get; }
-
-    /// <summary>What the driver has to do when the game runs and shows nothing.</summary>
-    private protected abstract string WhenSilent { get; }
+    /// <summary>Makes sure the game's memory can be read. False = nothing there yet; it says so in <see cref="Problem"/> when that lasts.</summary>
+    private protected abstract bool TryOpen();
 
     /// <summary>The tables as they are right now, while the game keeps writing.</summary>
     private protected abstract ReadOnlySpan<byte> SessionTable { get; }
@@ -154,28 +136,11 @@ public abstract partial class EngineReader(Func<double> now, ICarLibrary? librar
         (_clock, _factsOld) = (double.NaN, true);
     }
 
-    /// <summary>False = nothing there yet; it says so in <see cref="Problem"/> when that lasts.</summary>
-    private bool TryOpen()
-    {
-        if (HasMemory) return true;
-        if (Now < _nextLook) return false;
-        _nextLook = Now + LookEverySeconds;
-        if (TryOpenMemory())
-        {
-            (_waitingSince, Problem) = (double.NaN, HasMemory ? null : UnknownForm);
-            if (!HasMemory) CloseMemory();
-        }
-        else if (double.IsNaN(_waitingSince)) _waitingSince = Now;
-        else if (Now - _waitingSince > SilentSeconds) Problem = WhenSilent;
-        return HasMemory;
-    }
-
     public virtual void Close()
     {
         // The session can go on when the game comes back, so everything about it stays.
         (_clock, _carClock, _hasMine, _driving) = (double.NaN, double.NaN, false, false);
-        (_waitingSince, _nextLook, Problem) = (double.NaN, double.NegativeInfinity, null);
-        CloseMemory();
+        Problem = null;
     }
 
     public void Dispose()

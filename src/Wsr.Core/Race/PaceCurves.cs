@@ -26,9 +26,6 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     /// <summary>Seconds until the car behind reaches the place of the car ahead.</summary>
     public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
 
-    /// <summary>Seconds this car needs for a whole lap.</summary>
-    internal float Lap(int car) => Seconds(car, 0, 0.5f).Value + Seconds(car, 0.5f, 0).Value;
-
     /// <summary>A hair before the line a place is 1 as a float. For the curves 1 is the same as 0, and a lap that is not counted is not over.</summary>
     internal const float JustBefore = 0.9999999f;
 
@@ -37,7 +34,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(place)) return 0;
         place = Math.Min(place, JustBefore);
-        var share = Seconds(car, 0, place).Value / Lap(car);
+        var share = Seconds(car, 0, place).Value / (Seconds(car, 0, 0.5f).Value + Seconds(car, 0.5f, 0).Value);
         return share is >= 0 and < 1 ? share : place;
     }
 

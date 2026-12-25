@@ -143,7 +143,7 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public void Gallons_to_fill_in_are_never_rounded_down()
     {
-        PlantPlan(new PlannedStop(Lap + 4, 70, float.NaN, 'D'));
+        PlantPlan(new PlannedStop(Lap + 4, 69.3f, float.NaN, 'D'));
         var sheet = Play.Whole(FactsRace.Rules with { Units = new Units(false, false) });
         Assert.Equal((18.5f, 70f), (sheet.Value("stop.add_gal"), Play.Whole().Value("stop.add_l")));
         Assert.Equal("We add nineteen gallons.", new SentenceCheck(Language.English, sheet).Check("We add {stop.add_l}.").Text);

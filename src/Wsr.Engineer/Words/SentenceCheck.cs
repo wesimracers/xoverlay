@@ -1,7 +1,6 @@
 using System.Numerics;
 using System.Text;
 using Wsr.Core.Race;
-using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -582,7 +581,7 @@ public sealed partial class SentenceCheck
             if (use.Entry.Fact.Trust != Trust.Estimated || hedged || use.Limit != Limit.Exactly) continue;
             if (used.Exists(other => Slots.IsRange(read.Text, use.Filled, other.Filled, _lexicon) || Slots.IsRange(read.Text, other.Filled, use.Filled, _lexicon))) continue; // "four to eight laps" is vague enough
             if (_speaker.SayAbout(use.Entry.Fact, brief) is { } about && about != _speaker.Say(use.Entry.Fact, brief) && !IsAfterArticle(read, use.Start))
-                text.Remove(use.Start, use.End - use.Start).Insert(use.Start, char.IsUpper(read.Text[use.Start]) ? Format.Capital(about) : about);
+                text.Remove(use.Start, use.End - use.Start).Insert(use.Start, char.IsUpper(read.Text[use.Start]) ? char.ToUpperInvariant(about[0]) + about[1..] : about);
             else ending = _speaker.IThink;
         }
         var age = used.Where(use => use.Entry.Fact.Trust == Trust.Old).Select(use => use.Entry.Fact.AgeSeconds).DefaultIfEmpty().Max();

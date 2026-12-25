@@ -29,7 +29,7 @@ public sealed class TablesSectorsTests
         var times = laps.Select(row => Seconds(row[5])).ToArray();
         Assert.Equal(times.Order(), times);
         Assert.All(laps, row => Assert.Equal(Seconds(row[5]), Seconds(row[2]) + Seconds(row[3]) + Seconds(row[4]), 0.003));
-        var best = race.Standings.Mine!.Rows.ToArray().Where(row => race.Laps[row.Car].LastCounts).Min(row => race.Laps[row.Car].Last);
+        var best = race.Standings.Mine!.Rows.ToArray().Where(row => TableParts.LastCounts(race, row.Car)).Min(row => race.Laps[row.Car].Last);
         Assert.Equal(best, times[0], 0.001);
     }
 
@@ -92,7 +92,7 @@ public sealed class TablesSectorsTests
     {
         var context = TablesStage.Play(TablesStage.Script with { Player = 23 }, 420);
         var race = context.Race;
-        var quicker = race.Standings.Mine!.Rows.ToArray().Count(row => race.Laps[row.Car].LastCounts && race.Laps[row.Car].Last < race.Laps[race.Me].Last);
+        var quicker = race.Standings.Mine!.Rows.ToArray().Count(row => TableParts.LastCounts(race, row.Car) && race.Laps[row.Car].Last < race.Laps[race.Me].Last);
         Assert.True(quicker > 5, $"Only {quicker} cars are quicker.");
         var picture = TablesStage.Draw(new SectorsOverlay(), context);
         Assert.StartsWith($"{quicker + 1} {race.Info.Driver(race.Me)!.CarNumber} ", picture.Lines[1], StringComparison.Ordinal);
