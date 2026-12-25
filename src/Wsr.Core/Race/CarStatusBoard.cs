@@ -92,7 +92,7 @@ public sealed class CarStatusBoard : RaceModule
         var away = Frame.SessionTime - state.AwayFrom;
         if (state.Disqualified) return CarStatus.Disqualified;
         if (laps.Finished) return CarStatus.Finished;
-        if (state.Out || (away > GoneAfter && !state.MayBeHome && Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing })) return CarStatus.Gone;
+        if (state.Out || (away > GoneAfter && Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing })) return CarStatus.Gone;
         // It blinks: that is no news about the car. In practice a car that stays away is in the garage.
         if (!sample.InWorld) return away < GoneAfter ? state.Status : CarStatus.None;
         if (state.Penalties.Value > 0) return CarStatus.Penalty;
@@ -114,7 +114,7 @@ public sealed class CarStatusBoard : RaceModule
         state.Disqualified |= disqualified;
         var back = now - state.AwayFrom > SameStory;
         if (sample.InWorld) state.AwayFrom = double.NaN;
-        else if (double.IsNaN(state.AwayFrom)) (state.AwayFrom, state.MayBeHome) = (now, Race.Session.Phase >= SessionPhase.Checkered && (Race.Session.Away > 0 || !state.Known));
+        else if (double.IsNaN(state.AwayFrom)) state.AwayFrom = now;
         WatchRetirement(car, ref state, sample, running);
         if (!sample.InWorld)
         {
@@ -278,8 +278,8 @@ public sealed class CarStatusBoard : RaceModule
     {
         public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, Pace = float.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
 
-        /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired. MayBeHome = it has gone while nobody looked, and then the flag was out.</summary>
-        public bool Known, Ran, Out, MayBeHome, Disqualified, Stopped, Slow, Off, Broken;
+        /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired.</summary>
+        public bool Known, Ran, Out, Disqualified, Stopped, Slow, Off, Broken;
         public CarStatus Status;
         public double At, AwayFrom, PaceAt, BlamedAt, ContactAt;
         /// <summary>Pace: time for the last piece of track against the usual one, 1 = as always.</summary>

@@ -438,22 +438,6 @@ public sealed class DayOneHoleTests
         foreach (var car in stage.Cars[1..4]) (car.Away, car.Reported, car.Laps) = (true, true, laps);
         stage.Run(20);
         Assert.Equal(result, Enumerable.Range(0, 5).Select(stage.Race.Standings.PlaceOf));
-        // Whether he has come home or dropped out on his last lap only the list of results says.
-        Assert.Equal(laps < 0 ? CarStatus.None : CarStatus.Finished, stage.Race.Status[1]);
-    }
-
-    /// <summary>He starts the app when the race is over, and most have left already.</summary>
-    [Fact]
-    public void Who_had_left_before_anybody_looked_is_not_out()
-    {
-        var stage = new LapsStage(3, at: 9.6, phase: SessionPhase.Checkered);
-        (stage.Cars[1].Away, stage.Cars[1].Reported, stage.Cars[1].Laps, stage.Cars[1].ClassPlace) = (true, true, -1, 2);
-        stage.Run(20);
-        Assert.Equal(CarStatus.None, stage.Race.Status[1]);
-        // Who leaves now, before he is home, has dropped out.
-        stage.Cars[2].Away = true;
-        stage.Run(20);
-        Assert.Equal(CarStatus.Gone, stage.Race.Status[2]);
     }
 
     // ---- gaps and fuel ----
