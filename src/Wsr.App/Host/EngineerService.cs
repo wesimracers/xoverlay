@@ -98,8 +98,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         get
         {
-            if (_parts is not { } parts) return "The engineer is off.";
             var (engineer, crew) = (_settings.Engineer, Crew);
+            if (_parts is not { } parts) return engineer.On ? "The engineer is not there yet." : "The engineer is off.";
             return $"Engineer: {engineer.TalkLevel}, {engineer.SpeakPlace}, {engineer.Character}, {engineer.Language}. Speaks: {Named(crew.Voice, parts.Voice.Model)}. Hears: {Named(crew.Ears, parts.Ears.Model)}. "
                 + $"Thinks while he drives: {Named(crew.Quick, parts.Quick.Model)}, with more time: {Named(crew.Deep, parts.Deep.Model)}.";
 

@@ -46,9 +46,6 @@ public sealed class Sizing
     /// <summary>The smallest one in which everything can still be read.</summary>
     public (int Width, int Height) Least => Measure(Smallest, _overlay.Spec.Least.Wide, _overlay.Spec.Least.High);
 
-    /// <summary>Of the size it starts with. Below it the letters would not get smaller any more.</summary>
-    public int LeastPercent => Math.Clamp((int)MathF.Ceiling(100 * (Smallest - 0.5f) / (_valuePixels * _overlay.Spec.HundredPercent)), 1, 100);
-
     /// <summary>As it starts, for the ends of a slider.</summary>
     public (int Width, int Height) Start => Measure(OverlayStyle.SizeOf(_valuePixels, _overlay.Spec.HundredPercent), 1, 1);
 
@@ -66,9 +63,9 @@ public sealed class Sizing
     /// <param name="got">How large it is then: its rows are all equally high, so a few pixels can be missing.</param>
     public OverlaySettings To(int width, int height, Edges held, out (int Width, int Height) got)
     {
-        var isSide = (held & (Edges.Left | Edges.Right)) != 0;
-        var isCorner = isSide && (held & (Edges.Top | Edges.Bottom)) != 0;
-        var times = isSide ? (float)width / Now.Width : (float)height / Now.Height;
+        var isCorner = (held & (Edges.Left | Edges.Right)) != 0 && (held & (Edges.Top | Edges.Bottom)) != 0;
+        var times = isCorner ? ((float)width * Now.Width + ((float)height * Now.Height)) / (((float)Now.Width * Now.Width) + ((float)Now.Height * Now.Height))
+            : (held & (Edges.Left | Edges.Right)) != 0 ? (float)width / Now.Width : (float)height / Now.Height;
         var least = Least;
         if (KeepsShape)
         {
