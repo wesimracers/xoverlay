@@ -74,6 +74,19 @@ es-419 warm  Con calma ahora. Hay margen adelante y atrás. | Con calma, tienes 
 es-419 tough Mantén este ritmo. Sin riesgos ahora. | Mantén este ritmo, sin riesgos. {goal.net_gap_ahead_s} adelante y {goal.net_gap_behind_s} atrás, contando las paradas.
 
 [goal.save] 3
+? goal.why=skips_stop goal.save_per_lap_pct
+en    calm  Save energy. It spares us a stop. | Save energy now, on every lap. It spares us a stop.
+en    warm  Save energy, it spares us a stop. | Save energy now, every lap helps. It spares us a stop.
+en    tough Save energy. We skip a stop with it. | Save energy, every lap. We skip a stop with it.
+pt-BR calm  Economiza energia. Isso evita uma parada. | Economiza energia agora, toda volta. Isso evita uma parada.
+pt-BR warm  Economiza energia, isso evita uma parada. | Economiza energia agora, toda volta ajuda. Isso evita uma parada.
+pt-BR tough Economiza energia. A gente pula uma parada. | Economiza energia, toda volta. Com isso a gente pula uma parada.
+pt-PT calm  Poupa energia. Isso evita uma paragem. | Poupa energia agora, todas as voltas. Isso evita uma paragem.
+pt-PT warm  Poupa energia, isso evita uma paragem. | Poupa energia agora, cada volta ajuda. Isso evita uma paragem.
+pt-PT tough Poupa energia. Saltamos uma paragem. | Poupa energia, todas as voltas. Com isso saltamos uma paragem.
+es    calm  Ahorra energía. Nos evita una parada. | Ahorra energía ahora, en cada vuelta. Nos evita una parada.
+es    warm  Ahorra energía, nos evita una parada. | Ahorra energía ahora, cada vuelta ayuda. Nos evita una parada.
+es    tough Ahorra energía. Nos saltamos una parada. | Ahorra energía, en cada vuelta. Con eso nos saltamos una parada.
 ? goal.why=skips_stop
 en    calm  Save fuel. It spares us a stop. | Save fuel now, on every lap. It spares us a stop.
 en    warm  Save fuel, it spares us a stop. | Save fuel now, every lap helps. It spares us a stop.
@@ -100,6 +113,19 @@ pt-PT tough Poupa {goal.save_total_l}, senão paramos outra vez. | Poupa {goal.s
 es    calm  Ahorra {goal.save_total_l} hasta la bandera. | Ahorra {goal.save_total_l} hasta la bandera. Así no paramos otra vez.
 es    warm  Ahorra {goal.save_total_l} y vamos hasta la bandera. | Ahorra {goal.save_total_l} hasta la bandera, y no paramos otra vez.
 es    tough Ahorra {goal.save_total_l}, o paramos otra vez. | Ahorra {goal.save_total_l} hasta la bandera. Si no, hay que parar otra vez.
+? goal.why=reaches_flag goal.save_total_pct
+en    calm  Save {goal.save_total_pct} energy to the flag. | Save {goal.save_total_pct} energy to the flag. Then we need no other stop.
+en    warm  Save {goal.save_total_pct} energy, then we reach the flag. | Save {goal.save_total_pct} energy to the flag, and we need no other stop.
+en    tough Save {goal.save_total_pct} energy, or we stop again. | Save {goal.save_total_pct} energy to the flag. Otherwise we have to stop again.
+pt-BR calm  Economiza {goal.save_total_pct} de energia até a bandeirada. | Economiza {goal.save_total_pct} de energia até a bandeirada. Assim a gente chega sem parar.
+pt-BR warm  Economiza {goal.save_total_pct} de energia, aí vamos até a bandeirada. | Economiza {goal.save_total_pct} de energia até a bandeirada, aí a gente chega sem parar.
+pt-BR tough Economiza {goal.save_total_pct} de energia, senão paramos de novo. | Economiza {goal.save_total_pct} de energia até a bandeirada. Senão a gente vai ter que parar de novo.
+pt-PT calm  Poupa {goal.save_total_pct} de energia até ao fim. | Poupa {goal.save_total_pct} de energia até ao fim. Assim não paramos outra vez.
+pt-PT warm  Poupa {goal.save_total_pct} de energia, e vamos até ao fim. | Poupa {goal.save_total_pct} de energia até ao fim, e não paramos outra vez.
+pt-PT tough Poupa {goal.save_total_pct} de energia, senão paramos outra vez. | Poupa {goal.save_total_pct} de energia até ao fim. Senão temos de parar outra vez.
+es    calm  Ahorra {goal.save_total_pct} de energía hasta la bandera. | Ahorra {goal.save_total_pct} de energía hasta la bandera. Así no paramos otra vez.
+es    warm  Ahorra {goal.save_total_pct} de energía y vamos hasta la bandera. | Ahorra {goal.save_total_pct} de energía hasta la bandera, y no paramos otra vez.
+es    tough Ahorra {goal.save_total_pct} de energía, o paramos otra vez. | Ahorra {goal.save_total_pct} de energía hasta la bandera. Si no, hay que parar otra vez.
 ? goal.why=reaches_flag
 en    calm  Save fuel, so we reach the flag. | Save fuel now. That way we reach the flag without another stop.
 en    warm  Save fuel, then we reach the flag. | Save fuel now, or we need another stop.
@@ -335,7 +361,12 @@ pt-BR any  Pneus de chuva só compensam até a {door.last_lap}. Decide agora.
 pt-PT any  Os pneus de chuva só compensam até à {door.last_lap}. Decide agora.
 es    any  Los de lluvia solo compensan hasta la {door.last_lap}. Decide ahora.
 
-[points.budget] 3 limits.left_points limits.gone_on_lap
+[points.budget] 3
+? limits.track_limit_left_points limits.gone_on_lap
+en    any  Track limits, gone by {limits.gone_on_lap} at this rate. | Track limits, {limits.track_limit_left_points} left, gone by {limits.gone_on_lap} at this rate.
+pt    any  Limites de pista. Nesse ritmo o limite chega na {limits.gone_on_lap}. | Limites de pista, [resta/restam] {limits.track_limit_left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
+es    any  Límites de pista. A este paso el límite llega en la {limits.gone_on_lap}. | Límites de pista, te [queda/quedan] {limits.track_limit_left_points}. A este paso el límite llega en la {limits.gone_on_lap}.
+? limits.left_points limits.gone_on_lap
 en    any  {limits.left_points} left, gone by {limits.gone_on_lap} at this rate.
 pt    any  [Resta/Restam] {limits.left_points}. Nesse ritmo o limite chega na {limits.gone_on_lap}.
 es    any  Te [queda/quedan] {limits.left_points}. A este paso el límite llega en la {limits.gone_on_lap}.
@@ -487,6 +518,13 @@ pt-BR any  Abastece. Só {fuel.left_l} no tanque. | Só {fuel.left_l} no tanque.
 pt-PT any  Abastece. Só {fuel.left_l} no depósito. | Só {fuel.left_l} no depósito. O primeiro stint pede {stint.needs_l}.
 es-ES any  Echa combustible. Solo {fuel.left_l} en el depósito. | Solo {fuel.left_l} en el depósito. El primer stint pide {stint.needs_l}.
 es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.left_l} en el tanque. El primer stint pide {stint.needs_l}.
+
+# On the grid: how many of his last races, on any track, had a spin or a contact in the first lap.
+[check.first-lap] 3 habit.trouble habit.races
+en    any  Leave room on the opening lap. | Leave room on the opening lap. It went wrong there in {habit.trouble} of your last {habit.races} races.
+pt-BR any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Ali deu problema em {habit.trouble} das suas últimas {habit.races} corridas.
+pt-PT any  Deixa espaço na volta inicial. | Deixa espaço na volta inicial. Aí correu mal em {habit.trouble} das tuas últimas {habit.races} corridas.
+es    any  Deja espacio en la vuelta inicial. | Deja espacio en la vuelta inicial. Ahí salió mal en {habit.trouble} de tus últimas {habit.races} carreras.
 
 [check.pit-rules] 3
 ? rules.pit=fuel_first

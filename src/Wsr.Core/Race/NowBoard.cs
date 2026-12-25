@@ -16,7 +16,7 @@ public enum NowKind : byte
     /// Measured = metres of a way he has driven before.
     /// </summary>
     PitLane,
-    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
+    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres and Before = percent of energy, both as <see cref="PlannedStop.InMenuOf"/>.</summary>
     BoxThisLap,
     /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
@@ -72,7 +72,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float FasterFrom = 12, SlowerFrom = 8, InSight = 3, SlipperyFrom = 20, BoxFrom = 40, LastCall = 6;
     /// <summary>What is on the panel stays until the number is this much past its limit, or it would come and go.</summary>
     private const float Play = 2;
-    private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f;
+    private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.1f;
     /// <summary>Seconds a lap. From here other tyres are news, and again when they pay so much more: he may have good reasons to stay out until his stop.</summary>
     private const float WorthChanging = 0.3f, PayMore = 1;
     /// <summary>Until when each car was told as a duel.</summary>
@@ -196,14 +196,15 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
         var planned = Race.Strategy is { CallsIn: true, Plan.Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
         if (planned == default && !RunsDry()) return false;
+        var (litres, percent) = planned.InMenuOf(Info.Sim);
         topic = topic with
         {
             Kind = NowKind.BoxThisLap, Car = me, Seconds = MathF.Ceiling(seconds), Trust = planned == default ? Trust.Measured : Trust.Estimated,
-            Value = Amount(planned.Fuel, Race.Fuel), Before = Amount(planned.Energy, Race.Energy),
+            Value = Amount(litres, Race.Fuel), Before = Amount(percent, Race.Energy),
         };
         return true;
 
-        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToAdd > 0 ? plan.ToAdd : float.NaN;
+        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToSet > 0 ? plan.ToSet : float.NaN;
     }
 
     /// <summary>
@@ -317,24 +318,19 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         return Race.Now < until;
     }
 
-    /// <summary>The twentieth of the lap where he beats the other by most on their last laps. Looked at once per lap.</summary>
+    /// <summary>
+    /// The twentieth of the lap where he beats the other by most, less what may be chance. Looked at once per lap. The best of so many places on the last laps alone was
+    /// luck in one of four cases: on the next laps he was no quicker there.
+    /// </summary>
     private Place Quicker(int car)
     {
-        const int piece = PaceCurves.Cells / 20;
         var lap = Frame.PlayerCar.LapsCompleted;
         if (_quickerSince == lap) return _quicker;
         (_quickerSince, _quicker) = (lap, default);
-        var mine = Race.Curves.CellTimes(Race.Me);
-        var his = Race.Curves.CellTimes(car);
-        if (mine.IsEmpty || his.IsEmpty) return default;
-        var most = QuickerBy;
-        for (var from = 0; from < PaceCurves.Cells; from += piece / 2)
-        {
-            var gain = 0f;
-            for (var i = 0; i < piece; i++) gain += his[(from + i) % PaceCurves.Cells] - mine[(from + i) % PaceCurves.Cells];
-            if (gain < most) continue;
-            (most, _quicker) = (gain, Race.Track.PlaceAt((from + (piece / 2)) % PaceCurves.Cells / (float)PaceCurves.Cells));
-        }
+        var (lost, best) = (Race.Curves.Lost(Race.Me, [car]), 0);
+        for (var i = 1; i < lost.Length; i++)
+            if (lost[i] < lost[best]) best = i;
+        if (lost.Length > 0 && lost[best] <= -QuickerBy) _quicker = Race.Track.PlaceAt((best + 0.5f) / lost.Length);
         return _quicker;
     }
 

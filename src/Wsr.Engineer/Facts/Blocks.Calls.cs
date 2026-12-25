@@ -42,6 +42,7 @@ internal sealed partial class Blocks
         ["hazard"] = static (blocks, _, _, in subject) => blocks.Hazard(subject),
         ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
         ["energy"] = static (blocks, _, call, in _) => blocks.EnergyFor(call),
+        ["hybrid"] = static (blocks, _, _, in _) => blocks.Hybrid(),
         ["tyres"] = static (blocks, _, _, in _) => blocks.Tyres(),
         ["stall"] = static (blocks, _, _, in _) => blocks.Stall(),
         ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),
@@ -78,7 +79,7 @@ internal sealed partial class Blocks
         ["trap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Trap),
         ["sun"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Sun),
         ["wind"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Wind),
-        ["spot"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Spot),
+        ["spot"] = static (blocks, _, _, in subject) => blocks.Spot(subject),
         ["cheap"] = static (blocks, block, _, in subject) => blocks.PlaceOr(block, subject, blocks.Cheap),
         ["rule"] = static (blocks, _, _, in subject) => blocks.Rule(subject.Rule),
         ["order"] = static (blocks, _, _, in subject) => blocks.Order(subject.Order),
@@ -86,7 +87,8 @@ internal sealed partial class Blocks
         ["setup"] = static (blocks, _, _, in _) => blocks.WrongSetup(),
         ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
         ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
-        ["pit"] = static (blocks, _, _, in _) => blocks.PitOrder(),
+        ["habit"] = static (blocks, _, _, in _) => blocks.FirstLaps(),
+        ["pit"] = static (blocks, _, call, in _) => blocks.PitOrder(call),
         ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
         ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
     }.ToFrozenDictionary();
@@ -297,6 +299,7 @@ internal sealed partial class Blocks
         // "Slicks are faster now" is no news to whoever is on slicks.
         if (call == "tyres.switch" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.faster_tyre");
         if (call == "tyres.maybe" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.maybe_tyre");
+        if (call == "answer.forecast" && HasSwitchForForecast && race.Weather.Forecast.Count == 0) Sheet.Word("forecast", "off");
         // Dry weather is not the end of a shower.
         if (call == "rain.stop" && !IsNews(RaceEventKind.RainStopped, subject)) Sheet.Drop("weather.rain");
         if (call == "weather.declared" && !IsNews(Frame.Weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry, subject)) Sheet.Drop("weather.declared");
@@ -406,10 +409,13 @@ internal sealed partial class Blocks
 
     // ---- places ----
 
-    private void Spot()
+    /// <param name="subject">In Number how often it has gone wrong there today, when that is the news.</param>
+    private void Spot(in CallSubject subject)
     {
         Sheet.Block("spot");
-        if (race.Incidents.Approaching is { } spot) At("where", spot.Fraction);
+        if (subject.Place.Kind != PlaceKind.Unknown) At("where", subject.Place);
+        else if (race.Incidents.Approaching is { } spot) At("where", spot.Fraction);
+        if (subject.Event.Number > 0) Sheet.Add("times", subject.Event.Number, FactKind.Count);
     }
 
     /// <summary>Where a faster car goes by without costing anything.</summary>
@@ -447,8 +453,6 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
-            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
-            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
@@ -493,6 +497,12 @@ internal sealed partial class Blocks
         else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
     }
 
+    private void FirstLaps()
+    {
+        var (trouble, races) = race.Incidents.FirstLaps;
+        if (races > 0) Sheet.Block("habit").Add("trouble", trouble, FactKind.Count).Add("races", races, FactKind.Count);
+    }
+
     private void LastRace()
     {
         Sheet.Block("last_race");
@@ -501,12 +511,17 @@ internal sealed partial class Blocks
     }
 
     /// <summary>What to set for the next stop: the strategist's stop, without one what it takes to the finish.</summary>
-    private void PitOrder()
+    private void PitOrder(string call)
     {
         Sheet.Block("pit");
-        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        ToAdd(stop);
+        var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown) { FuelAfter = race.Fuel.ToSet, EnergyAfter = race.Energy.ToSet };
+        ToSet(stop);
+        // The ratio stays as he has set it once. He hears of it when the fuel ends clearly before the energy, or when he carries litres that he never burns.
+        const float laps = 0.5f, litres = 5;
+        if (race.Fuel.Level - (race.Energy.Level * race.FuelRatio) is var spare && (spare > litres || spare < -laps * race.Fuel.PerLap)) Ratio();
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
+        if (call is "pit.short" or "pit.short-tell") Sheet.Word("enough", "no");
+        if ((Frame.Player.PitRequest & PitService.AutoFuel) != 0) Sheet.Word("auto", "on");
     }
 
     /// <summary>The letter of the plan we follow. Its laps have moved since the race began, its idea has not.</summary>

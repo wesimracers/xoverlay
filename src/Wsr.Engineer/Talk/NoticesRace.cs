@@ -9,7 +9,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
-    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word: they are in the reserve.</summary>
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word when they are in the reserve.</summary>
     private const float MuchMore = 1.5f, Hardly = 0.5f;
     private GoalKind _told;
     private int _toldOn;
@@ -27,7 +27,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly;
+        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly && race.Scarcer.Level >= race.Scarcer.PerLap * race.Finish.LapsToGo;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
         var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
         if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon || isHair || !IsWhereHeSays(race, goal)) Drop();
@@ -307,26 +307,38 @@ internal sealed class SavingNotice() : Notice("saving")
     }
 }
 
-/// <summary>Incident points are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
+/// <summary>
+/// Incident points, in LMU those for track limits, are a budget like fuel: once when they will probably run out, and when they nearly have: with four, two and one left.
+/// The drive-through at the end of them was the greatest loss in three recorded races.
+/// </summary>
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
-    private bool _likely, _few;
+    /// <summary>So few are gone with one trip over the grass, or with a spin.</summary>
+    private const int NearlyNone = 2;
+    private bool _likely;
+    /// <summary>What is left, and what was left when he was told last.</summary>
+    private float _left, _told;
 
-    public override void Reset() => _likely = _few = false;
+    public override void Reset() => (_likely, _left, _told) = (false, float.NaN, float.MaxValue);
 
     public override void Look(RaceState race)
     {
         var points = race.Incidents;
+        var left = points.Left >= 0 ? points.Left : points.TrackLimitLeft;
+        // After a penalty the next limit counts, and LMU begins again.
+        if (left > _left) (_likely, _told) = (false, float.MaxValue);
+        _left = left;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= IncidentBook.OneContact) Want(race, "limits.count", AsLongAsTrue);
-        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
+        else if (points.IsNearlyGone && left > 0 && left * 2 <= _told) Want(race, "limits.count", AsLongAsTrue, urgency: points.Left is > 0 and <= NearlyNone ? 2 : 3);
+        else if (!_likely && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }
 
     protected override void Over(RaceState race, Remark remark)
     {
-        _few |= remark.Call == "limits.count";
+        // In LMU (-1) he hears it once: one more cut is a penalty then, or it is not.
+        if (remark.Call == "limits.count") _told = race.Incidents.Left;
         _likely = true;
     }
 }

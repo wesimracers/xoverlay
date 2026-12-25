@@ -21,8 +21,14 @@ public sealed class IncidentBook : RaceModule
     private const float Close = 0.8f, FeltWind = 4;
     /// <summary>Points that a single contact costs in iRacing.</summary>
     public const int OneContact = 4;
-    /// <summary>LMU counts track limits in quarters of a point.</summary>
+    /// <summary>
+    /// Seconds before a place that catches drivers from which on it is worth a word. Somewhere in them there is mostly a quiet moment: before the Porsche curves the last one
+    /// is half a minute away from their end.
+    /// </summary>
+    public const float InTime = 30;
+    /// <summary>LMU counts track limits in quarters of a point, and most cuts cost no more than one.</summary>
     private const float Quarter = 0.25f;
+    public const float OneCut = 1;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>
     private const double IncidentsPerHour = 3, CutsPerHour = 1.5;
     private static readonly float[] UsualPoints = [0, 0.5f, 0.15f, 0, 0.35f, 0, 0, 0, 0], UsualCuts = [0, 0.6f, 0.25f, 0, 0.15f, 0, 0, 0, 0];
@@ -59,6 +65,9 @@ public sealed class IncidentBook : RaceModule
     /// <summary>LMU: track-limit points and the number of them at which the next penalty comes, NaN elsewhere.</summary>
     public float TrackLimitPoints { get; private set; } = float.NaN;
     public float TrackLimitAt { get; private set; } = float.NaN;
+    public float TrackLimitLeft => TrackLimitAt - TrackLimitPoints;
+    /// <summary>One more contact, or in LMU one more cut, may be the penalty.</summary>
+    public bool IsNearlyGone => Left is >= 0 and <= OneContact || (TrackLimitPoints > 0 && TrackLimitLeft <= OneCut);
 
     /// <summary>
     /// Chance to reach the next penalty before the flag at the present rate, counted as events per hour. NaN without a limit,
@@ -70,9 +79,11 @@ public sealed class IncidentBook : RaceModule
 
     /// <summary>Incidents and close calls of this session, oldest first. Every change gives a new list.</summary>
     public IReadOnlyList<IncidentRecord> Session { get; private set; } = [];
+    /// <summary>In how many of the driver's last races, on any track, he had a spin or a contact in the first lap. Without this one.</summary>
+    public (int Trouble, int Races) FirstLaps => _places.FirstLaps;
     /// <summary>Places on this track where things keep happening to this driver, strongest first. Only a <see cref="HotSpot.Proven"/> one is a hot spot.</summary>
     public IReadOnlyList<HotSpot> HotSpots { get; private set; } = [];
-    /// <summary>A proven hot spot is coming up within ten seconds and today's conditions match it. On two laps, then not again before the conditions have changed.</summary>
+    /// <summary>A place where it keeps going wrong comes within <see cref="InTime"/> and today's conditions match it, see <see cref="IncidentPlaces.Approaching"/>.</summary>
     public HotSpot? Approaching { get; private set; }
 
     public override void Reset()

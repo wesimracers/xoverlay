@@ -95,7 +95,9 @@ internal sealed class PenaltyNotice() : Notice("penalties")
             return;
         }
         var lap = LapOf(race);
-        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders) return;
+        // His stop waits for it, see StopNotice.
+        var isUrgent = ServesFirst(race) && race.Strategy.CallsIn;
+        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || (_reminders >= Reminders && !isUrgent)) return;
         if (SecondsToPits(race) is not (> TooLate and < BeforePits and var seconds)) return;
         _remindedOn = lap;
         _reminders++;
@@ -183,6 +185,27 @@ internal sealed class FuelNotice() : Notice("fuel")
     /// <summary>"Good to the end": he has come home without another stop.</summary>
     public override Verdict? Judge(RaceState race, Remark remark) =>
         race.Me < 0 ? null : race.Pits[race.Me].RealStops > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
+}
+
+/// <summary>The air is out of a tyre, as LMU and rFactor 2 report it: once, and at once.</summary>
+internal sealed class FlatTyreNotice() : Notice("damage")
+{
+    private bool _told;
+
+    public override bool Counts => false;
+    public override bool AnyWords => false;
+
+    public override void Reset() => _told = false;
+
+    public override void Look(RaceState race)
+    {
+        var isFlat = race.Me >= 0 && race.Frame.Player is { Driving: true } player && (player.Trouble & CarTrouble.FlatTyre) != 0 && !race.Laps[race.Me].Finished;
+        _told &= isFlat;
+        if (!isFlat || race.Pits[race.Me].InLane) Drop();
+        else if (!_told) Want(race, "tyre.flat", AsLongAsTrue);
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _told = true;
 }
 
 /// <summary>Is the car hurt? Asked by himself only when a stop is near and something has touched the car since the last one.</summary>
@@ -304,19 +327,20 @@ internal sealed class SwitchNotice() : Notice("switches")
 
 /// <summary>
 /// On the grid, only when something is wrong: fuel is missing for a race that needs no stop, the setup is made for something else, or
-/// other pit rules than last time. The panel shows the same.
+/// other pit rules than last time. The panel shows the same. And a word about the first lap to whom it often goes wrong: in five of eleven recorded
+/// races he had a contact there, once it cost him seventeen seconds.
 /// </summary>
 internal sealed class CheckNotice() : Notice("checks")
 {
     private const double Settled = 10;
     private double _since;
-    private bool _fuel, _setup, _rules;
+    private bool _fuel, _setup, _rules, _firstLap;
 
     public override double Every => 2;
     public override bool Counts => false;
     public override bool AnyWords => false;
 
-    public override void Reset() => (_since, _fuel, _setup, _rules) = (double.NaN, false, false, false);
+    public override void Reset() => (_since, _fuel, _setup, _rules, _firstLap) = (double.NaN, false, false, false, false);
 
     public override void Look(RaceState race)
     {
@@ -336,7 +360,9 @@ internal sealed class CheckNotice() : Notice("checks")
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
             if (Checks.PitRules(race.Info.Rules.SeriesTag, before, stops: race.Fuel.Margin < 0) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
+        // Three of the last ones, and at least one of three: less than that happens to everybody.
+        else if (!_firstLap && Waits is null && race.Incidents.FirstLaps is { Trouble: >= 3 } last && last.Trouble * 3 >= last.Races) Want(race, "check.first-lap", AsLongAsTrue);
     }
 
-    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup) = (_fuel | remark.Call == "check.fuel", _setup | remark.Call == "check.setup");
+    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup, _firstLap) = (_fuel | remark.Call == "check.fuel", _setup | remark.Call == "check.setup", _firstLap | remark.Call == "check.first-lap");
 }
