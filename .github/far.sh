@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/g2 tools/tmp
+mkdir -p out/f1 tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,62 +106,55 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/g2.ps1 <<'EOF_FIRST'
+cat > tools/tmp/f1.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
-Add-Type 'using System; using System.Runtime.InteropServices; public static class R { [DllImport("user32")] public static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e); [DllImport("user32")] public static extern bool SetCursorPos(int x,int y); public static void Right(int x,int y) { SetCursorPos(x,y); System.Threading.Thread.Sleep(200); mouse_event(8,0,0,0,UIntPtr.Zero); System.Threading.Thread.Sleep(60); mouse_event(16,0,0,0,UIntPtr.Zero); } }'
 Write-Output "display: $([W]::Size(1920, 1080))"
-function Texts($title) { Write-Output "=== $title"; foreach ($e in (Nodes)) { try { $c = $e.Current; $kind = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; if ($kind -in 'Text', 'Button', 'CheckBox', 'RadioButton', 'ComboBox', 'Slider') { $value = ''; try { $value = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}; "$kind | $($c.Name) $(if ($value -ne '') { "= $value" }) $(if ($c.HelpText) { "<<$($c.HelpText)>>" })" } } catch { "gone" } } }
-$data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
-@{ general = @{ firstRunDone = $true }; engineer = @{ on = $false } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
-Start-Process $App -ArgumentList '--data', "`"$data`""; Wait-Window | Out-Null
-Write-Output '##### games that do not answer'
-foreach ($kind in 'lmu', 'rf2', 'iracing') {
-    Copy-Item "$env:SystemRoot/System32/PING.EXE" "$Game/$($names[$kind]).exe" -Force
-    $silent = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList '-n', '40', '127.0.0.1' -PassThru -WindowStyle Minimized
-    Start-Sleep 5; Texts "$kind, just started" | Select-Object -First 8
-    Start-Sleep 24; Shot "silent-$kind"; Texts "$kind, silent" | Select-Object -First 40
-    if (-not $silent.HasExited) { $silent.Kill() }; Start-Sleep 6; Texts "$kind has closed" | Select-Object -First 8
-}
-Write-Output '##### the sign beside the clock'
-[W]::PostMessageW((Window), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep 3; Shot 'closed'
-$root = [Windows.Automation.AutomationElement]::RootElement
-$bar = $root.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, 'Shell_TrayWnd')))
-$arrow = @($bar.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) | Where-Object { $_.Current.Name -match 'hidden icons|Hidden icons' } | Select-Object -First 1
-if ($arrow) { $r = $arrow.Current.BoundingRectangle; ClickAt ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 2; Shot 'hidden-icons' } else { 'no arrow' }
-$sign = $null
-foreach ($top in @($root.FindAll('Children', [Windows.Automation.Condition]::TrueCondition))) { if ($sign) { break }; if ($top.Current.ClassName -match 'Overflow|TrayWnd') { $sign = @($top.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) | Where-Object { $_.Current.Name -like 'wesimracers*' } | Select-Object -First 1 } }
-if ($sign) {
-    "sign: $($sign.Current.Name)"; $r = $sign.Current.BoundingRectangle; $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
-    [R]::SetCursorPos($x, $y) | Out-Null; Start-Sleep 2; Shot 'sign-hover'; [R]::Right($x, $y); Start-Sleep 2; Shot 'sign-menu'
-    $menu = $root.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, '#32768')))
-    if ($menu) { @($menu.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) | ForEach-Object { "menu: $($_.Current.Name)" } }
-    Key 0x1B; Start-Sleep 1; ClickAt $x $y; Start-Sleep 2; "after a click on it: $([W]::Text([W]::GetForegroundWindow()))"; Shot 'sign-clicked'
-} else { 'PROBLEM no sign found' }
+function Say($what) { Write-Output "##### $what $((Get-Date).ToString('HH:mm:ss'))" }
+function Texts($title) { Write-Output "=== $title"; foreach ($e in (Nodes)) { try { $c = $e.Current; $kind = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; if ($kind -in 'Text', 'Button', 'CheckBox', 'ComboBox', 'Slider', 'ListItem', 'Edit') { $value = ''; try { $value = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}; "$kind | $($c.Name) $(if ($value -ne '') { "= $value" }) $(if ($c.HelpText) { "<<$($c.HelpText)>>" })" } } catch { "gone" } } }
+function Files($title) { Write-Output "--- files: $title"; Get-ChildItem $data -Recurse -File | Where-Object { $_.FullName -match 'reports|recordings|history|summaries|drivers|marks' } | ForEach-Object { "$($_.Length) $($_.FullName.Substring($data.Length + 1))" } }
+$data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null; $data = (Resolve-Path $data).Path
+$on = @{}; foreach ($id in 'relative', 'standings', 'fuel', 'info', 'engineer', 'now') { $on[$id] = @{ on = $true } }
+$on.relative.columns = @(@{ id = 'report'; on = $true })
+$marks = @(@{ input = 'Key:F8'; action = @{ kind = 'app'; command = 'mark' } }, @{ input = 'Key:F7'; action = @{ kind = 'app'; command = 'save-evidence' } })
+@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1 }; overlays = $on; buttons = @{ profiles = @(@{ name = 'Default'; mappings = $marks }) } } | ConvertTo-Json -Depth 8 | Set-Content -Encoding ascii "$data/settings.json"
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Wait-Window | Out-Null; Start-Sleep 1
+function ToFront { Start-Process $App -ArgumentList '--data', "`"$data`""; Start-Sleep 2; [W]::MoveWindow((Window), 200, 60, 1180, 900, $true) | Out-Null; [W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1 }
+Say 'all overlays hidden, then a game'
+Click 'Hide all overlays'; Start-Sleep 1; Texts 'home, hidden' | Select-Object -First 8; Shot 'hidden'
+Say 'a short race that ends'
+Play 'iracing' @('scene=busy', 'race=420', 'at=60', 'minutes=12', 'speed=3') 14; ToFront; Texts 'home, hidden, in a race' | Select-Object -First 8; Shot 'hidden-race'; Overlays
+Click 'Show all overlays'; Start-Sleep 2; Overlays; [W]::SetForegroundWindow($script:running.MainWindowHandle) | Out-Null; Start-Sleep 1; Shot 'race'
+Say 'a row looks wrong'
+foreach ($line in (Overlays)) { if ($line -match '^wesimracers Relative\|seen\|(-?\d+),(-?\d+) (\d+)x(\d+)') { $left = [int]$Matches[1]; $top = [int]$Matches[2]; $wide = [int]$Matches[3]; $tall = [int]$Matches[4] } }
+"relative at $left,$top ${wide}x$tall"
+$y = $top + [int]($tall * 0.42); $had = 0
+for ($x = $left + 6; $x -lt $left + $wide; $x += 14) { ClickAt $x $y; $now = @(Get-ChildItem "$data/reports" -Recurse -File -ErrorAction SilentlyContinue).Count; if ($now -gt $had) { "a report came with a click $($x - $left) px from the left"; $had = $now; Shot 'reported'; break } }
+"in front after the clicks: $([W]::Text([W]::GetForegroundWindow()))"; Start-Sleep 3; Shot 'reported-later'; Files 'after the click'
+Key 0x77; Start-Sleep 1; Shot 'marked'; Start-Sleep 2; Key 0x76; Start-Sleep 1; Shot 'saved'
+Say 'to the end'
+for ($i = 0; $i -lt 9; $i++) { Start-Sleep 20; Shot "race-$i" }
+End-Game; Start-Sleep 14
+Say 'races'
+ToFront; Click 'Races'; Start-Sleep 3; Shot 'races'; Texts 'races'
+Seek 'Copy without names'; Start-Sleep 1; for ($i = 0; $i -lt 30; $i++) { if (@(Nodes | Where-Object { $_.Current.Name -like '*copy*' }).Count -gt 1) { break }; Start-Sleep 1 }; Shot 'copied'; Files 'after the copy'
+Texts 'after the copy' | Select-String 'copy|Copy|report|Open'
+Copy-Item "$data/reports" "$Out/reports" -Recurse -ErrorAction SilentlyContinue
+Top; Click 'After the race'; Start-Sleep 2; Shot 'after'; Texts 'after the race'
+Click 'Races'; Start-Sleep 1; Seek 'Erase this session'; Start-Sleep 1; Shot 'erase-question'; Texts 'erase' | Select-String 'rase|Keep|recording'
+Click 'Keep'; Start-Sleep 1; Seek 'Erase this session'; Start-Sleep 1; Click 'Erase for good'; Start-Sleep 3; Shot 'erased'; Texts 'after erasing' | Select-Object -First 25; Files 'after erasing'
+Say 'things people search'
+foreach ($word in 'gallons', 'miles', 'colour blind', 'rfactor', 'obs', 'close', 'autostart', 'microphone', 'spotter', 'position', 'monitor', 'lock') { Click 'Find a setting'; SendText '^a'; SendText $word; Start-Sleep 1; "search ${word}: $((Nodes | Where-Object { $_.Current.ControlType.ProgrammaticName -match 'Text|CheckBox|ComboBox|Slider|Button' } | Select-Object -Skip 1 -First 6 | ForEach-Object { $_.Current.Name }) -join ' / ')"; Shot "search-$word" }
 Get-Process wesimracers | Stop-Process; Start-Sleep 2; Get-Content "$data/logs/*.log"
-Write-Output '##### a stick'
-$stick = "$Out/stick"; New-Item -ItemType Directory -Force $stick | Out-Null; Copy-Item $App $stick; New-Item "$stick/portable.txt" | Out-Null
-$before = Test-Path "$env:LOCALAPPDATA/wesimracers"
-Start-Process "$stick/wesimracers.exe"; Wait-Window | Out-Null; Shot 'stick'; Texts 'portable, first start' | Select-Object -First 30
-Click 'Skip the rest'; Start-Sleep 1; Click 'Help and updates'; Start-Sleep 1; Shot 'stick-help'; Texts 'portable, help'
-Get-Process wesimracers | Stop-Process; Start-Sleep 2
-"in the usual place: before $before, now $(Test-Path "$env:LOCALAPPDATA/wesimracers"), list of apps $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\wesimracers')"
-Get-ChildItem $stick -Recurse -File | ForEach-Object { $_.FullName.Substring($stick.Length + 1) }
-Remove-Item "$stick/wesimracers.exe"
-Write-Output '##### the first start in the middle of a race'
-$down = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $down | Out-Null; Copy-Item $App "$down/wesimracers.exe" -Force
-Play 'lmu' @('at=1200', 'minutes=6'); Start-Process "$down/wesimracers.exe"; Wait-Window | Out-Null; Start-Sleep 3; Shot 'race-question'; Texts 'question in a race'; Overlays
-Click 'Only run it'; Click 'Next'; Start-Sleep 5; Wait-Window | Out-Null; Shot 'race-first'; Texts 'first page in a race'; Overlays
-Click 'Skip the rest'; Start-Sleep 3; Shot 'race-home'; Texts 'home in a race' | Select-Object -First 30; Overlays
-End-Game; Get-Process wesimracers | Stop-Process; Start-Sleep 2; Get-Content "$env:LOCALAPPDATA/wesimracers/logs/*.log"
+Remove-Item "$data/recordings" -Recurse -Force -ErrorAction SilentlyContinue
 EOF_FIRST
 true
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/g2.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/g2  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/f1.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/f1  2>&1
 rm -rf out/user out/app
