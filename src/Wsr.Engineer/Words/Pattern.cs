@@ -13,7 +13,7 @@ internal readonly record struct Item(string Word, int Start, int End, FoundNumbe
 
 /// <summary>
 /// A few words to look for: "word~" any ending, "=tirar" any form of a regular Portuguese or Spanish verb, "*" up to three and "**" up to eight
-/// other words, "#" a number, "#laps" a number of laps, "#sec" seconds or no unit, "#rate" seconds and "#use" litres per lap, "@" another car,
+/// other words, "#" a number, "#laps" a number of laps, "#turn" that of a corner, "#sec" seconds or no unit, "#rate" seconds and "#use" litres per lap, "@" another car,
 /// "^" and "$" the start and the end of the clause.
 /// </summary>
 internal sealed class Pattern
@@ -90,7 +90,7 @@ internal sealed class Pattern
     {
         "#sec" => FactKind.Seconds, "#rate" => FactKind.SecondsPerLap, "#use" => FactKind.LitresPerLap, "#laps" => FactKind.Laps, "#lap" => FactKind.LapNumber,
         "#places" => FactKind.Places, "#place" => FactKind.Place, "#litres" => FactKind.Litres, "#points" => FactKind.Points,
-        "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count,
+        "#turn" => FactKind.Corner, "#min" => FactKind.Minutes, "#pct" => FactKind.Percent, "#stops" => FactKind.Count,
         _ => throw new FormatException($"{wanted} is no kind of number."),
     };
 }

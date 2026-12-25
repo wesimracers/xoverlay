@@ -1,0 +1,113 @@
+# Which word he is asked about. "-" = none: it is understood, or nobody wants to be asked. "alone" = the word stands alone, and only an answer can be meant.
+# language | what he says | the word
+en | It feels sleepy. | sleepy
+en | it feels sleepy on exit | sleepy
+en | The car feels sleepy. | sleepy
+en | the car's a bit sleepy on entry | sleepy
+en | It's so sleepy in the slow corners. | sleepy
+en | it feels so sleepy | sleepy
+en | The rear is kind of floaty. | floaty
+en | It's fucking sleepy. | sleepy
+en | It has become really dopey. | dopey
+en | It has a sleepy rear on the way in. | sleepy
+en | This made the car sleepy. | sleepy
+en | It's like a boat. | boat
+en | the car feels dead now | dead
+en | The car feels heavy. | heavy
+en | It is sleepy and grumpy. | sleepy
+en | the front end is mushy and vague | mushy
+en | It got greasy. | greasy
+en | The steering feels woolly in the middle. | woolly
+en | Sleepy. | alone sleepy
+en | sleepy on exit | alone sleepy
+en | very sleepy | alone sleepy
+en | A sleepy rear on the way in. | alone sleepy
+# Not about the car.
+en | I'm sleepy. | -
+en | I feel sleepy. | -
+en | I got really sleepy there. | -
+en | The guy ahead is sleepy. | -
+en | He is sleepy. | -
+en | My wife is sleepy. | -
+en | that was sloppy of me | -
+en | You are hilarious. | -
+en | what does sleepy mean | -
+# Understood, or worth no question.
+en | It feels sleepy, it pushes on exit. | -
+en | The car is great. | -
+en | It's awesome. | -
+en | The car is shit. | -
+en | The car is fucked. | -
+en | It was an incredible race. | -
+en | It was a crazy lap. | -
+en | It's raining. | -
+en | It is late. | -
+en | It's too hot in here. | -
+en | The car is damaged. | -
+en | It's not sleepy. | -
+en | The setup is from Karen. | -
+en | It's like Monza. | -
+en | the car is perfect now | -
+en | It's working. | -
+en | It's my turn. | -
+en | the car feels weird | -
+en | the tyres are cooked | -
+en | I changed the front splitter. | -
+en | The front splitter is gone. | -
+en | The car sounds amazing. | -
+en | A blue car has hit me. | -
+en | Mate, the thing just refuses to come round once I'm back on the loud pedal. | -
+en | The steering wheel is vibrating. | -
+en | The car feels better. | -
+en | It's loose. | -
+en | my grandmother's rocking chair crossing a stormy ocean feels similar | -
+pt-BR | Ficou boba. | boba
+pt-BR | o carro ficou bobo na entrada | bobo
+pt-BR | Tá boba. | boba
+pt-BR | O carro tá meio sonolento na saída. | sonolento
+pt-BR | A traseira está muito manhosa. | manhosa
+pt-BR | parece um barco | barco
+pt-BR | Está nervosa. | nervosa
+pt-BR | Tô sentindo o carro sleepy. | sleepy
+pt-BR | Ele tá burro de curva. | burro
+pt-BR | Tá pesado. | pesado
+pt-BR | boba | alone boba
+pt-BR | Estou cansado. | -
+pt-BR | Fiquei sonolento. | -
+pt-BR | O cara da frente está sonolento. | -
+pt-BR | O carro está loose na saída. | -
+pt-BR | O carro tá ótimo. | -
+pt-BR | Tá uma merda. | -
+pt-BR | Está chovendo. | -
+pt-BR | Foi uma corrida incrível. | -
+pt-BR | O carro não está bobo. | -
+pt-BR | Está tarde. | -
+pt-BR | Tá legal. | -
+pt-PT | O carro está sonolento à saída. | sonolento
+pt-PT | Ficou parva. | parva
+pt-PT | Está nervosa. | nervosa
+pt-PT | A frente está mole. | mole
+pt-PT | O carro está espetacular. | -
+pt-PT | Estou farto. | -
+pt-PT | É uma porcaria. | -
+es-ES | Está nerviosa. | nerviosa
+es-ES | El coche va dormido a la salida. | dormido
+es-ES | Lo noto muy torpe en la entrada. | torpe
+es-ES | La trasera está medio tonta. | tonta
+es-ES | parece un barco | barco
+es-ES | nerviosa | alone nerviosa
+es-ES | Lo siento. | -
+es-ES | Estoy cansado. | -
+es-ES | Me siento torpe. | -
+es-ES | El de delante va dormido. | -
+es-ES | El coche es genial. | -
+es-ES | Es una mierda. | -
+es-ES | Está lloviendo. | -
+es-ES | Fue una carrera increíble. | -
+es-ES | El coche no está torpe. | -
+es-419 | El auto está nervioso. | -
+es-419 | Está nervioso. | nervioso
+es-419 | El auto quedó flojo de atrás. | flojo
+es-419 | El auto está loose. | -
+es-419 | Está muy bobo en la salida. | bobo
+es-419 | El auto está bárbaro. | -
