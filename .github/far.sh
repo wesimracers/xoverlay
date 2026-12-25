@@ -1,11 +1,3 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-ls -la out/app
-powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
-powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-wait,rf2:128:all-wait' -Settle 40 -Seconds 60 -Profile 'race'
-rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
-
+dotnet publish tools/Perf -c Release -r linux-x64 -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -o perf-aot -v q --nologo 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -5; for p in 15 19 30 38; do for o in map inputs standings relative sectors; do ./perf-aot/Wsr.Lab mapbench only=$o pixels=$p every=$( [ $o = inputs ] && echo 0.0667 || echo 0.5 ); done; done; for c in 64 128; do PROBE_CPU=1 ./perf-aot/Wsr.Lab perf cars=$c from=900 minutes=5 slow=1 sim=RFactor2 | grep -E "^====|^steps|^module|^overlay|^part|^record|^direc|^memory|Mcyc|worker" | head -90; done
