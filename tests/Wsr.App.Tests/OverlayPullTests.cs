@@ -188,11 +188,17 @@ public sealed partial class OverlayPullTests : IDisposable
         Steps(2);
     }
 
-    /// <summary>What the mouse looks like there.</summary>
+    /// <summary>What the mouse looks like there. A window of the test before may still lie over the overlay for a moment.</summary>
     private int CursorAt(int x, int y)
     {
-        Assert.NotEqual(0, SetCursorPos(x, y));
-        Steps(2);
+        var tries = 0;
+        do
+        {
+            Assert.NotEqual(0, SetCursorPos(x, y));
+            Steps(2);
+            Assert.True(++tries < 150, $"Something else lies over the overlay at {x}, {y}");
+        }
+        while (WindowFromPoint((uint)x | ((long)y << 32)) is var under && !_overlays.Any(overlay => WindowOf(overlay) == under));
         var cursor = GetCursor();
         return ((int[])[All, Across, UpAndDown, FallingCorner, RisingCorner]).FirstOrDefault(id => User32.LoadCursor(0, id) == cursor);
     }
@@ -254,6 +260,10 @@ public sealed partial class OverlayPullTests : IDisposable
 
     [LibraryImport("user32")]
     private static partial nint GetCursor();
+
+    /// <param name="at">X in the lower half and Y in the upper one.</param>
+    [LibraryImport("user32")]
+    private static partial nint WindowFromPoint(long at);
 
     [LibraryImport("user32")]
     private static partial int SetCursorPos(int x, int y);
