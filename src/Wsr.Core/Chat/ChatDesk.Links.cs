@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -142,9 +143,11 @@ public sealed partial class ChatDesk
     /// <summary>The heart rate is fetched exactly while some screen shows it: the driver's, a layout, the stream page or a phone.</summary>
     private bool ShowsHeart()
     {
-        return Shows(_settings.Overlays) || _settings.Places.Values.Any(places => places.GetValueOrDefault(HeartOverlay.Id)?.On == true) || _settings.Layouts.Any(layout => Shows(layout.Overlays)) || (_settings.Stream.Page.On && Shows(_settings.Stream.Page.Overlays)) || (_settings.Stream.Phone.On && Shows(_settings.Stream.Phone.Overlays));
+        return Shows(_settings.Overlays) || InAGame(_settings.Places) || _settings.Layouts.Any(layout => Shows(layout.Overlays) || InAGame(layout.Places))
+            || (_settings.Stream.Page.On && Shows(_settings.Stream.Page.Overlays)) || (_settings.Stream.Phone.On && Shows(_settings.Stream.Phone.Overlays));
 
         static bool Shows(Dictionary<string, OverlaySettings> overlays) => overlays.GetValueOrDefault(HeartOverlay.Id)?.On == true;
+        static bool InAGame(Dictionary<Sim, Dictionary<string, OverlayPlace>> places) => places.Values.Any(there => there.GetValueOrDefault(HeartOverlay.Id)?.On == true);
     }
 
     private bool CanWrite(ChatPlatform platform) =>

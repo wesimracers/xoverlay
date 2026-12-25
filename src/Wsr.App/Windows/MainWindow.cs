@@ -76,8 +76,10 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         }
         window = new MainWindow(shell, app);
         const uint setIcon = 0x80;
+        const nint ofTheProgram = 32512;
         User32.SendMessage(window.Handle, setIcon, 0, icon);
-        User32.SendMessage(window.Handle, setIcon, 1, icon);
+        // The taskbar shows the same one as the Start menu.
+        User32.SendMessage(window.Handle, setIcon, 1, User32.LoadIcon(Kernel32.GetModuleHandle(0), ofTheProgram) is not 0 and var own ? own : icon);
     }
 
     /// <summary>Something outside changed: draw again.</summary>
