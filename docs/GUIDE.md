@@ -82,7 +82,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | RPM | When to shift, from the corner of your eye |
 | Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
 | Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
-| Wind | Where does the wind push the car? |
+| Wind | Where does the wind push the car? The pointer is yellow above 10 km/h and red above 15 |
 | Chat, Heart rate | What viewers write, and your pulse |
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
