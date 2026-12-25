@@ -13,18 +13,20 @@ internal sealed class MapRoad
     private const float Straight = 0.05f, Dense = 2;
     /// <summary>Pixels that stay free at the edges of the window.</summary>
     private const int Edge = 2;
-    /// <summary>Share of the lap: a turn that seems to have moved less is where it was.</summary>
-    private const float SamePlace = 0.004f;
+    /// <summary>Share of the lap: a turn that seems to have moved less is where it was. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
+    private const float SamePlace = 0.01f, SameRoad = 0.6f;
     private IReadOnlyList<TrackPoint> _outline = [];
     private (int Width, int Height, string Turned, float Margin) _room;
-    /// <summary>The points of the outline.</summary>
-    private float[] _x = [], _y = [];
+    /// <summary>The points of the outline, and those of a newer one.</summary>
+    private float[] _x = [], _y = [], _newX = [], _newY = [];
     /// <summary>The curve through them: all of it close together, and the few points that are needed to paint it, each with its place on the lap.</summary>
     private float[] _dense = [], _line = [], _places = [], _piece = [];
     private int _denseCount, _count;
-    private readonly List<(int Turn, float Place)> _turns = new(32);
+    /// <summary>The turns that have a number, where they are on the lap, and where that is in the window.</summary>
+    private readonly List<(int Turn, float Place)> _turns = new(32), _before = new(32);
+    private readonly List<(float X, float Y)> _apexes = new(32);
     private readonly List<Stand> _beside = new(48);
-    /// <summary>So many of them are numbers, the rest are signs. The next sign that is asked for.</summary>
+    /// <summary>So many of them are numbers, the rest are signs; -1 when all have to find their place anew. The next sign that is asked for.</summary>
     private int _numbers, _next;
 
     /// <summary>Something that stands beside the road, with half of its size.</summary>
@@ -32,25 +34,25 @@ internal sealed class MapRoad
     public readonly record struct Stand(int Turn, float Place, float X, float Y, float HalfWidth, float HalfHeight);
 
     /// <summary>The numbers that have found their place.</summary>
-    public ReadOnlySpan<Stand> Numbers => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_beside)[.._numbers];
+    public ReadOnlySpan<Stand> Numbers => System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_beside)[..Math.Max(0, _numbers)];
 
     /// <summary>The whole road, closed: x and y in turn.</summary>
     public ReadOnlySpan<float> Line => _line.AsSpan(0, 2 * _count);
 
     // ---- the curve ----
 
-    /// <summary>Turns and scales the outline into the window.</summary>
+    /// <summary>
+    /// Turns and scales the outline into the window. With every lap it is measured a little better: as long as nobody would see a difference, all stays as it is.
+    /// </summary>
     /// <param name="margin">Pixels between the road and the edges.</param>
     public void Fit(IReadOnlyList<TrackPoint> outline, int width, int height, string turned, float margin)
     {
         var room = (width, height, turned, margin);
         if (ReferenceEquals(outline, _outline) && room == _room) return;
+        var isRoom = room == _room;
         (_outline, _room) = (outline, room);
-        _turns.Clear();
-        _beside.Clear();
-        (_numbers, _next) = (0, 0);
         var count = outline.Count;
-        if (_x.Length != count) (_x, _y) = (new float[count], new float[count]);
+        if (_newX.Length != count) (_newX, _newY) = (new float[count], new float[count]);
         var (wide, high) = (Math.Max(8f, width - (2 * margin)), Math.Max(8f, height - (2 * margin)));
         var scale = Turn(turned == "fit" ? 0 : int.Parse(turned), wide, high);
         if (turned == "fit" && Turn(90, wide, high) is var other)
@@ -59,8 +61,26 @@ internal sealed class MapRoad
             if (other > scale * 1.15f) scale = other;
             else Turn(0, wide, high);
         }
-        for (var i = 0; i < count; i++) (_x[i], _y[i]) = ((width / 2f) + (_x[i] * scale), (height / 2f) + (_y[i] * scale));
-        Bend();
+        for (var i = 0; i < count; i++) (_newX[i], _newY[i]) = ((width / 2f) + (_newX[i] * scale), (height / 2f) + (_newY[i] * scale));
+        if (isRoom && IsSame()) return;
+        (_x, _y, _newX, _newY) = (_newX, _newY, _x, _y);
+        Lay();
+        Forget();
+    }
+
+    private bool IsSame()
+    {
+        if (_x.Length != _newX.Length) return false;
+        for (var i = 0; i < _x.Length; i++)
+            if (Math.Abs(_x[i] - _newX[i]) > SameRoad || Math.Abs(_y[i] - _newY[i]) > SameRoad) return false;
+        return true;
+    }
+
+    /// <summary>What stood beside the road has to find its place anew.</summary>
+    private void Forget()
+    {
+        _beside.Clear();
+        (_numbers, _next) = (-1, 0);
     }
 
     /// <summary>Writes the outline in metres, turned clockwise and with its middle at 0. Returns the scale at which it fills the room.</summary>
@@ -68,19 +88,19 @@ internal sealed class MapRoad
     {
         var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180);
         float left = float.MaxValue, right = float.MinValue, top = float.MaxValue, bottom = float.MinValue;
-        for (var i = 0; i < _x.Length; i++)
+        for (var i = 0; i < _newX.Length; i++)
         {
             var (x, y) = _outline[i];
             // North is up, and pixels count downwards.
-            (_x[i], _y[i]) = ((x * cos) + (y * sin), (x * sin) - (y * cos));
-            (left, right, top, bottom) = (Math.Min(left, _x[i]), Math.Max(right, _x[i]), Math.Min(top, _y[i]), Math.Max(bottom, _y[i]));
+            (_newX[i], _newY[i]) = ((x * cos) + (y * sin), (x * sin) - (y * cos));
+            (left, right, top, bottom) = (Math.Min(left, _newX[i]), Math.Max(right, _newX[i]), Math.Min(top, _newY[i]), Math.Max(bottom, _newY[i]));
         }
-        for (var i = 0; i < _x.Length; i++) (_x[i], _y[i]) = (_x[i] - ((left + right) / 2), _y[i] - ((top + bottom) / 2));
+        for (var i = 0; i < _newX.Length; i++) (_newX[i], _newY[i]) = (_newX[i] - ((left + right) / 2), _newY[i] - ((top + bottom) / 2));
         return Math.Min(width / Math.Max(1, right - left), height / Math.Max(1, bottom - top));
     }
 
     /// <summary>Lays the curve through the points: dense enough to look round, and without what a straight line says as well.</summary>
-    private void Bend()
+    private void Lay()
     {
         const int most = 16;
         var count = _x.Length;
@@ -162,26 +182,44 @@ internal sealed class MapRoad
     /// <param name="gap">Pixels between the middle of the road and a number: no car that drives past covers it.</param>
     public void PlaceNumbers(IReadOnlyList<Corner> corners, Drawing.SizedFont font, float gap)
     {
-        var (count, isSame) = (0, true);
+        var (count, isSame) = (0, _numbers >= 0);
         for (var i = 0; i < corners.Count && isSame; i++)
         {
             if (!IsMain(corners, i)) continue;
-            isSame = count < _turns.Count && _turns[count].Turn == corners[i].Official && LapPlace.Apart(_turns[count].Place, corners[i].Apex) < SamePlace;
+            isSame = count < _turns.Count && _turns[count].Turn == corners[i].Official && Bend(corners, _turns[count]) is not null;
             count++;
         }
         if (isSame && count == _turns.Count) return;
+        _before.Clear();
+        _before.AddRange(_turns);
         _turns.Clear();
-        _beside.Clear();
-        (_numbers, _next) = (0, 0);
-        Span<char> buffer = stackalloc char[8];
+        _apexes.Clear();
+        Forget();
         for (var i = 0; i < corners.Count; i++)
         {
             if (!IsMain(corners, i)) continue;
-            var corner = corners[i];
-            _turns.Add((corner.Official, corner.Apex));
-            if (!TryStand(corner.Official, corner.Apex, corner.Left, (font.Measure(Format.Whole(buffer, corner.Official)) / 2) + 1, (font.CapHeight / 2f) + 1, gap, out _)) continue;
-            _numbers++;
+            // Another one has changed: those that are right stay where they are.
+            var number = (Turn: corners[i].Official, Place: corners[i].Apex);
+            foreach (var before in _before)
+                if (before.Turn == number.Turn && Bend(corners, before) is not null) number = before;
+            _turns.Add(number);
+            _apexes.Add(At(number.Place));
         }
+        Span<char> buffer = stackalloc char[8];
+        for (var i = 0; i < _turns.Count; i++)
+        {
+            var (turn, place) = _turns[i];
+            TryStand(turn, place, Bend(corners, _turns[i])!.Left, (font.Measure(Format.Whole(buffer, turn)) / 2) + 1, (font.CapHeight / 2f) + 1, gap, _apexes[i], out _);
+        }
+        _numbers = _beside.Count;
+    }
+
+    /// <summary>The bend of this turn where its number stands, null when none is there any more.</summary>
+    private static Corner? Bend(IReadOnlyList<Corner> corners, (int Turn, float Place) number)
+    {
+        for (var i = 0; i < corners.Count; i++)
+            if (corners[i].Official == number.Turn && LapPlace.Apart(corners[i].Apex, number.Place) < SamePlace) return corners[i];
+        return null;
     }
 
     /// <summary>One turn for everybody can be two or three bends of ours: the largest of them has the number.</summary>
@@ -201,36 +239,55 @@ internal sealed class MapRoad
     {
         if (_next < _beside.Count && _beside[_next].Place == place) return (_beside[_next].X, _beside[_next++].Y);
         _beside.RemoveRange(_next, _beside.Count - _next);
-        if (!TryStand(0, place, right: true, half, half, gap, out var at)) _beside.Add(new Stand(0, place, at.X, at.Y, half, half));
+        if (!TryStand(0, place, right: true, half, half, gap, of: null, out var at)) _beside.Add(new Stand(0, place, at.X, at.Y, half, half));
         _next++;
         return at;
     }
 
-    /// <summary>Finds room beside the road where it covers neither the road nor another number, and keeps it. On the wanted side first.</summary>
-    private bool TryStand(int turn, float place, bool right, float halfWidth, float halfHeight, float gap, out (float X, float Y) at)
+    /// <summary>
+    /// Finds room beside the road where it covers neither the road nor another number, and keeps it: close to its place, straight beside it, on the wanted side, and a number not
+    /// nearer to another turn than to its own.
+    /// </summary>
+    /// <param name="of">The place in the window of the turn whose number it is.</param>
+    private bool TryStand(int turn, float place, bool right, float halfWidth, float halfHeight, float gap, (float X, float Y)? of, out (float X, float Y) at)
     {
-        ReadOnlySpan<float> turned = [0, 0.35f, -0.35f, 0.7f, -0.7f, 1.05f, -1.05f];
+        const float step = 0.35f, otherSide = 2.5f, atAnother = 8;
         var (middle, away) = (At(place), Right(place));
         if (!right) away = (-away.X, -away.Y);
+        (at, var least) = (middle, float.MaxValue);
         for (var side = 0; side < 2; side++, away = (-away.X, -away.Y))
         {
             for (var farther = 0; farther < 5; farther++)
             {
-                foreach (var angle in turned)
+                for (var angle = -3; angle <= 3; angle++)
                 {
-                    var (sin, cos) = MathF.SinCos(angle);
+                    var cost = (side * otherSide) + farther + (Math.Abs(angle) * 0.5f);
+                    if (cost >= least) continue;
+                    var (sin, cos) = MathF.SinCos(angle * step);
                     var (x, y) = ((away.X * cos) - (away.Y * sin), (away.X * sin) + (away.Y * cos));
                     // So far from the road that its nearest side keeps the distance.
                     var far = gap + (MathF.Abs(x) * halfWidth) + (MathF.Abs(y) * halfHeight) + (farther * halfHeight * 0.6f);
-                    at = (middle.X + (x * far), middle.Y + (y * far));
-                    if (!IsFree(at.X, at.Y, halfWidth, halfHeight, gap)) continue;
-                    _beside.Add(new Stand(turn, place, at.X, at.Y, halfWidth, halfHeight));
-                    return true;
+                    (x, y) = (middle.X + (x * far), middle.Y + (y * far));
+                    if (of is { } own && IsAtAnother(x, y, own)) cost += atAnother;
+                    if (cost >= least || !IsFree(x, y, halfWidth, halfHeight, gap)) continue;
+                    (at, least) = ((x, y), cost);
                 }
             }
         }
-        at = middle;
+        if (least == float.MaxValue) return false;
+        _beside.Add(new Stand(turn, place, at.X, at.Y, halfWidth, halfHeight));
+        return true;
+    }
+
+    /// <summary>Whoever looks there would take it for the number of another turn.</summary>
+    private bool IsAtAnother(float x, float y, (float X, float Y) own)
+    {
+        var far = Square(own);
+        foreach (var apex in _apexes)
+            if (apex != own && Square(apex) < far) return true;
         return false;
+
+        float Square((float X, float Y) one) => ((one.X - x) * (one.X - x)) + ((one.Y - y) * (one.Y - y));
     }
 
     private bool IsFree(float x, float y, float halfWidth, float halfHeight, float gap)

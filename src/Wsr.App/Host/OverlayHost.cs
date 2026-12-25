@@ -307,8 +307,9 @@ internal sealed class OverlayHost : IDisposable
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
-                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
-                window.Present(_dirty.Boxes);
+                if (!item.Fresh && now.StandsOnSame(before)) Painter.PaintMoving(window.Surface, before, now, _fonts, item.Backdrop);
+                else Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
+                window.Present(_dirty.Joined(OverlayWindow.PieceCosts));
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
