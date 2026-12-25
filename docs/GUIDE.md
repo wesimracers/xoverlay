@@ -146,7 +146,7 @@ Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemi
 
 **He finds your lost time in a race too.** About every third lap he picks one corner. From the positions of all cars he also works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." And he tells you how far the next car is and what becomes of it: "One point four to the car ahead, you take three tenths a lap." "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
 
-**Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
+**What he says about your race is checked** against the data before you hear it. A wrong number is put right, and a sentence that the data prove wrong is not spoken. Advice, reasons and estimates are his own, as with every engineer: ask him how sure he is. *Why? Show the numbers* puts on the screen what a sentence rests on.
 
 Good things to try:
 
