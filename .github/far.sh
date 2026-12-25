@@ -21,6 +21,6 @@ lines=open('model/tokens.txt',encoding='utf8').read().splitlines(); out=open('bp
 for l in lines:
     t,i=l.rsplit(' ',1); out.write(f'{t}\t{-int(i)}\n')
 P
-date +%T; v1/bin/python sayhear.py say s.tsv said 1 2>&1 | tail -3; date +%T
-for var in base n0 q20 n20 q30 n30; do v2/bin/python sayhear.py hear said ../out/$var-0.jsonl $var 0 2 2>/dev/null & v2/bin/python sayhear.py hear said ../out/$var-1.jsonl $var 1 2 2>/dev/null; wait; date +%T; wc -l ../out/$var-*; done
+date +%T; v1/bin/python noise.py make said 1800 2>&1 | tail -3; date +%T
+for var in base n0; do v2/bin/python sayhear.py hear said ../out/$var-0.jsonl $var 0 2 2>/dev/null & v2/bin/python sayhear.py hear said ../out/$var-1.jsonl $var 1 2 2>/dev/null; wait; date +%T; wc -l ../out/$var-*; done
 cd .. && rm -rf lab
