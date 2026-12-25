@@ -68,6 +68,8 @@ public sealed record AppStatus
     public bool Hidden { get; init; }
     public float CpuPercent { get; init; }
     public float MemoryMb { get; init; }
+    /// <summary>The part of the memory that the free ears have, 0 while they sleep.</summary>
+    public float EarsMb { get; init; }
     public IReadOnlyList<PartStatus> Parts { get; init; } = [];
 }
 

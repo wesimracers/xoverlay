@@ -44,6 +44,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // Before anything else: it stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
+        if (args is [EarsHelper.Command]) return Leave(EarsHelper.Run());
         Shell32.OleInitialize(0);
         return args switch
         {
