@@ -220,7 +220,7 @@ public sealed partial class TargetPage
     private static (float From, float Metres) Stretch(TargetRow row, TargetLap lap, TargetLap? mine)
     {
         const float lead = 40, after = 120, least = 200;
-        const byte down = 230;
+        const byte down = TargetBraking.FootDown;
         var whole = LapPlace.Ahead(row.From, row.Until) * lap.Length;
         if (whole <= 0) whole = lap.Length;
         var end = LapPlace.Ahead(row.From, row.Target?.Slowest ?? row.From) * lap.Length;
