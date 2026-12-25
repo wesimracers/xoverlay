@@ -28,8 +28,8 @@ internal sealed class LookBlock
 internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
 {
     // In seconds.
-    /// <summary>Every third row of iRacing, and most of the timing tables of the others, whose memory changes in far more places.</summary>
-    private const double RowEvery = 0.045, PagesEvery = 0.25;
+    /// <summary>Every third row of iRacing. The memory of the others changes in far more places at once.</summary>
+    private const double RowEvery = 0.045, PagesEvery = 0.5;
     /// <summary>Every file begins with everything the game has: each can be read alone, and when the room is used up the oldest can go.</summary>
     private const double FileLasts = 1800;
     /// <summary>What a crash may cost, and the pause between two tries when a file could not be written.</summary>
@@ -76,8 +76,7 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
     /// <returns>False when the worker still has all the blocks.</returns>
     private bool Begin(IGameReader game, int size, double now)
     {
-        HandOver();
-        _game = null;
+        BeginAnew();
         if (Room(Page) is not { } block) return false;
         (_game, _began, _blockBegan, _isWhole, _row) = (game, now, now, true, None);
         if (_before.Length != size) _before = new byte[size];
@@ -91,10 +90,9 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         return true;
     }
 
-    /// <summary>What comes now goes into a file of its own. One that has just begun, with the first picture of this session, goes along.</summary>
-    public void BeginSession()
+    /// <summary>What comes now goes into a file of its own.</summary>
+    public void BeginAnew()
     {
-        if (_block is { Begins: true }) return;
         HandOver();
         _game = null;
     }

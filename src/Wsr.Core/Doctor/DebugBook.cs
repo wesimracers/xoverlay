@@ -27,6 +27,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>So long after its last picture a session is still what everything is about.</summary>
     private const double Epilogue = 600;
     private const double RoomEvery = 60, TriesAgain = 10;
+    /// <summary>The facts about a session come a moment after its first numbers, and its folder with them. A saved replay never has any.</summary>
+    private const double FactsComeWithin = 10;
     private const long LeastFree = 1L << 30;
     /// <summary>Letters and bytes: more does not wait for a slow disk.</summary>
     private const int MostWaiting = 4 << 20;
@@ -49,7 +51,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private GameLook? _look;
     /// <summary>The session that is kept, and which switching on that was: whoever switches it off and on again gets another folder.</summary>
     private (int Epoch, int Turn) _running = (-1, 0);
-    private double _nextShown;
+    private double _nextShown, _firstSeen = double.NaN;
+    private bool _hasFacts;
 
     // ---- worker ----
     /// <summary>What waits for the disk, by file.</summary>
@@ -181,8 +184,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept.</summary>
     public void Follow(RaceState race, Func<IReadOnlyList<ShownText>> shown)
     {
-        if (!_on || race.Info.SessionId != race.Frame.SessionId) return;
-        _lap = race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
+        if (!_on || race.Info.SessionId == 0 || race.Info.SessionId != race.Frame.SessionId) return;
+        (_hasFacts, _lap) = (true, race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap);
         // Whoever comes back after a long break finds his folder closed.
         var isNew = _running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue;
         if (isNew || race.Now >= _nextShown) Keep(race, isNew, shown);
@@ -198,7 +201,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         Volatile.Write(ref _seen, Steady);
         if (!isNew) return;
         _running = (race.Epoch, _turn);
-        _look?.BeginSession();
+        _look?.BeginAnew();
         Volatile.Write(ref _voices, 0);
         var (info, kind) = (race.Info, race.Session.Kind);
         worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));
@@ -208,16 +211,18 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <param name="game">Null = it has gone.</param>
     public void Look(IGameReader? game, bool hasNews)
     {
-        if (!_on) _look = null;
-        else if (game is null)
+        if (!_on || game is null)
         {
             _look?.HandOver();
-            (_lap, _sim) = (-1, Sim.None);
+            if (!_on) _look = null;
+            (_hasFacts, _firstSeen, _lap, _sim) = (false, double.NaN, -1, Sim.None);
         }
         else if (hasNews || game.Problem is not null)
         {
+            var now = Steady;
             _sim = game.Sim;
-            (_look ??= new GameLook(worker.Run, Store)).Take(game, Steady, _isLost);
+            if (double.IsNaN(_firstSeen)) _firstSeen = now;
+            if (_hasFacts || now > _firstSeen + FactsComeWithin) (_look ??= new GameLook(worker.Run, Store)).Take(game, now, _isLost);
         }
     }
 
