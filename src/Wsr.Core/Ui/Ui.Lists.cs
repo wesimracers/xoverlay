@@ -128,15 +128,18 @@ public sealed partial class Ui
 
     /// <summary>The entries at the left side of the window, closer together when the window is low. Returns the one that was clicked, or -1.</summary>
     /// <param name="room">Height for all of them.</param>
-    public int SideMenu(ReadOnlySpan<(string Title, int Icon)> entries, int selected, int room = int.MaxValue)
+    public int SideMenu(ReadOnlySpan<(string Title, int Icon, bool StartsGroup)> entries, int selected, int room = int.MaxValue)
     {
-        var clicked = -1;
-        var height = Math.Clamp(room / Math.Max(1, entries.Length), Px(24), Px(40));
+        var (clicked, groups) = (-1, 0);
+        foreach (var (_, _, starts) in entries) groups += starts ? 1 : 0;
+        var apart = groups == 0 ? 0 : Math.Clamp((room - (entries.Length * Px(24))) / groups, 0, Px(12));
+        var height = Math.Clamp((room - (groups * apart)) / Math.Max(1, entries.Length), Px(24), Px(40));
         var menu = Id("menu");
-        Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, entries.Length * height), focusable: false);
+        Describe(menu, UiRole.Menu, "Pages", new Box(_region.Box.X, _region.Box.Y + _region.Y, Width, (entries.Length * height) + (groups * apart)), focusable: false);
         using var stop = OneStop("menu", follows: true);
         for (var i = 0; i < entries.Length; i++)
         {
+            if (entries[i].StartsGroup) Take(apart);
             var line = Take(height);
             var box = line.Inset(Px(8), Px(2));
             var on = i == selected;

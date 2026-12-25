@@ -47,12 +47,12 @@ internal sealed partial class Blocks
                 Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
             }
-            // What a lap may use to get to the end, and how much less than now that is.
+            // What a lap may use to get to the end, and how much less than now that is: the same amount as in the goal.
             const float hardlyLess = 0.02f;
-            if (plan.PerLap - plan.SaveTarget >= hardlyLess)
+            if (race.Strategy.SavePerLap(plan) is >= hardlyLess and var less)
             {
-                Put(target, plan.SaveTarget, rate, 2, trust);
-                Put(save, MathF.Round(plan.PerLap, 2) - MathF.Round(plan.SaveTarget, 2), rate, 2, trust);
+                Put(target, plan.PerLap - less, rate, 2, trust);
+                Put(save, less, rate, 2, trust);
             }
         }
         Yes("runs_out_first", plan.Limiting && race.Fuel.Available && race.Energy.Available);
@@ -114,20 +114,27 @@ internal sealed partial class Blocks
     {
         var (desk, plan, dry) = (race.Strategy, race.Strategy.Plan, RunsDry());
         Sheet.Block("stop");
-        if (!HasRace || (IsOn && race.Pits[race.Me].InLane)) return;
+        if (!HasRace) return;
+        if (IsOn && IsInPits)
+        {
+            Sheet.Word("now", "yes");
+            return;
+        }
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
         if (IsOn && (plan is not null || dry is not null)) Sheet.Word("call", (dry is not null || NextStop?.Lap <= Mine.Lap) && Frame.PitsOpen ? "box" : "stay_out");
         Word("why", dry);
         if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
-        if (dry is null && desk.Window is (> 0, > 0) window)
+        // "Between lap seven and lap seven" is no window.
+        if (dry is null && desk.Window is (> 0, > 0) window && window.Last > window.First)
         {
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
         }
         if (plan?.Stops.Count > 0 && desk.FreeTyres == 4) Sheet.Word("new_tyres_cost_no_time", "yes");
-        Put("loss", desk.PitLoss, FactKind.Seconds);
+        // With the work that would be done now. A drop to the flag takes half as long as the full stop that everybody has in mind.
+        Put("loss", desk.IfStopNow is { ClassPosition: > 0, PitLoss: > 0 } now ? new Reading(now.PitLoss, desk.PitLoss.Trust) : desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
     }
@@ -138,7 +145,7 @@ internal sealed partial class Blocks
     /// </summary>
     private string? RunsDry()
     {
-        if (!IsOn || race.Pits[race.Me].InLane) return null;
+        if (!IsOn || IsInPits) return null;
         // The laps to go may be up to a second old.
         const float littleLater = 0.05f;
         var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);

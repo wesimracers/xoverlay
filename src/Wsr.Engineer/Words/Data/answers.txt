@@ -61,6 +61,12 @@ pt-BR any  {ahead.gap_s} pro da frente, estável.
 pt-PT any  {ahead.gap_s} para o da frente, estável.
 es-ES any  {ahead.gap_s} con el de delante, estable.
 es-419 any  {ahead.gap_s} con el de adelante, estable.
+? ahead.pits=lane
+en    any  Car ahead is in the pits.
+pt-BR any  O da frente está nos boxes.
+pt-PT any  O da frente está nas boxes.
+es-ES any  El de delante está en boxes.
+es-419 any  El de adelante está en boxes.
 ? ahead.gap_s
 en    any  Gap ahead {ahead.gap_s}.
 pt-BR any  {ahead.gap_s} pro da frente.
@@ -124,6 +130,12 @@ pt-BR any  {behind.gap_s} pro de trás, estável.
 pt-PT any  {behind.gap_s} para o de trás, estável.
 es-ES any  {behind.gap_s} con el de detrás, estable.
 es-419 any  {behind.gap_s} con el de atrás, estable.
+? behind.pits=lane
+en    any  Car behind is in the pits.
+pt-BR any  O de trás está nos boxes.
+pt-PT any  O de trás está nas boxes.
+es-ES any  El de detrás está en boxes.
+es-419 any  El de atrás está en boxes.
 ? behind.gap_s
 en    any  Gap behind {behind.gap_s}.
 pt-BR any  {behind.gap_s} pro de trás.
@@ -148,6 +160,11 @@ en    any  The leader is {leader.apart_laps} up.
 pt-BR any  O líder está {leader.apart_laps} na frente.
 pt-PT any  O líder está {leader.apart_laps} à frente.
 es    any  El líder te lleva {leader.apart_laps}.
+? leader.pits=lane
+en    any  The leader is in the pits.
+pt-BR any  O líder está nos boxes.
+pt-PT any  O líder está nas boxes.
+es    any  El líder está en boxes.
 ? leader.gap_s
 en    any  The leader is {leader.gap_s} ahead.
 pt-BR any  O líder está {leader.gap_s} na frente.
@@ -227,16 +244,16 @@ es    any  Aún no tengo una vuelta completa.
 en    any  Fuel for {fuel.left_laps}. Box this lap.
 pt    any  Combustível para {fuel.left_laps}. Box nesta volta.
 es    any  Combustible para {fuel.left_laps}. Box esta vuelta.
-? fuel.to_the_end fuel.left_laps session.to_go_laps
-en    any  Fuel for {fuel.left_laps}, too close to call. | Too close to call. Fuel for {fuel.left_laps}, {session.to_go_laps} to go.
-pt    any  Combustível para {fuel.left_laps}, no limite. | Está no limite. Combustível para {fuel.left_laps}, e [falta/faltam] {session.to_go_laps}.
-es    any  Combustible para {fuel.left_laps}, muy justo. | Va muy justo. Combustible para {fuel.left_laps}, y [queda/quedan] {session.to_go_laps}.
+? fuel.to_the_end fuel.left_laps
+en    any  Fuel for {fuel.left_laps}, too close to call. | Too close to call. Fuel for {fuel.left_laps}, and about as much to go.
+pt    any  Combustível para {fuel.left_laps}, no limite. | Está no limite. Combustível para {fuel.left_laps}, e falta mais ou menos isso.
+es    any  Combustible para {fuel.left_laps}, muy justo. | Va muy justo. Combustible para {fuel.left_laps}, y queda más o menos eso.
 ? stop.on_lap fuel.left_laps
 en    any  Fuel for {fuel.left_laps}. We stop on {stop.on_lap}.
 pt    any  Combustível para {fuel.left_laps}. Paramos na {stop.on_lap}.
 es    any  Combustible para {fuel.left_laps}. Paramos en la {stop.on_lap}.
 ? fuel.short_laps
-en    calm  Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}, {session.to_go_laps} to go. We're {fuel.short_laps} short.
+en    calm  Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}. We're {fuel.short_laps} short of the end.
 en    warm  Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}. We're {fuel.short_laps} short of the end, I'm on it.
 en    tough Fuel for {fuel.left_laps}, {fuel.short_laps} short. | Fuel for {fuel.left_laps}. {fuel.short_laps} short of the end.
 pt-BR calm  Combustível para {fuel.left_laps}, [falta/faltam] {fuel.short_laps}. | Combustível para {fuel.left_laps}. [Falta/Faltam] {fuel.short_laps} para chegar ao fim.
@@ -297,6 +314,11 @@ es-ES any  No tengo datos de energía de este coche.
 es-419 any  No tengo datos de energía de este auto.
 
 [answer.laps] 1
+? me.finished=yes
+en    any  The race is over.
+pt    any  A corrida acabou.
+es-ES any  La carrera ha terminado.
+es-419 any  La carrera terminó.
 ? session.last_lap=yes
 en    any  This is the last lap.
 pt-BR any  Essa é a última volta.
@@ -378,6 +400,23 @@ es-ES any  Aún no tengo los números de los neumáticos.
 es-419 any  Aún no tengo los números de las llantas.
 
 [answer.pit] 1
+? stop.now=yes
+en    any  We're in the pits now.
+pt-BR any  Já estamos nos boxes.
+pt-PT any  Já estamos nas boxes.
+es    any  Ya estamos en boxes.
+= flag.black
+= flag.repair
+? penalty.open=yes
+en    any  We have a penalty to serve.
+pt-BR any  Temos uma punição para cumprir.
+pt-PT any  Temos uma penalização para cumprir.
+es    any  Tenemos una sanción que cumplir.
+? me.finished=yes
+en    any  The race is over.
+pt    any  A corrida acabou.
+es-ES any  La carrera ha terminado.
+es-419 any  La carrera terminó.
 ? stop.call=box
 en    any  Box this lap.
 pt    any  Box nesta volta.

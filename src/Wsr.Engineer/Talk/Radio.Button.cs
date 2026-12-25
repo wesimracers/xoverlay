@@ -280,7 +280,7 @@ public sealed partial class Radio
         var isSilent = why.Code == "nothing_heard";
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
-        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", "ears_lost" => "radio.ears-lost", _ => "radio.offline" }, why.Message));
+        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" => "radio.no-hearing", _ => "radio.offline" }, why.Message));
         Settle();
     }
 }

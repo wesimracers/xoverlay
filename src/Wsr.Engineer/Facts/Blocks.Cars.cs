@@ -75,7 +75,7 @@ internal sealed partial class Blocks
 
     /// <summary>
     /// Seconds, or whole laps when it is a lap or more, and what the seconds have done over the last laps. Nothing about that when one of the
-    /// two has just lost much more than that in one go, and after the flag.
+    /// two has just lost much more than that in one go, when it goes the other way on this lap, and after the flag.
     /// </summary>
     /// <param name="of">Whose gap it is, when it is not measured from the driver: "back_".</param>
     /// <returns>Whether it is told to get smaller.</returns>
@@ -86,10 +86,11 @@ internal sealed partial class Blocks
         else Put(of + "gap", seconds, FactKind.Seconds, 1, trust);
         // With a lap between them the laps of the same number are not driven at the same time, and nobody waits for that gap.
         if (!withTrend || !(seconds >= 0) || race.Laps[front].Finished || race.Laps[back].Finished) return false;
-        const float jump = 1;
+        const float jump = 1, opposite = 0.2f;
         var change = GapHistory.PerLap(race, front, back);
         Span<LapGap> last = stackalloc LapGap[1];
-        if (float.IsNaN(change) || (GapHistory.Read(race, front, back, last) > 0 && MathF.Abs(seconds - last[0].Seconds) > jump + MathF.Abs(change))) return false;
+        var sinceTheLine = GapHistory.Read(race, front, back, last) > 0 ? seconds - last[0].Seconds : 0;
+        if (float.IsNaN(change) || MathF.Abs(sinceTheLine) > jump + MathF.Abs(change) || (sinceTheLine * change < 0 && MathF.Abs(sinceTheLine) > opposite)) return false;
         var rounded = MathF.Round(MathF.Abs(change), 1);
         Sheet.Word(of + "gap_trend", rounded == 0 ? "steady" : change < 0 ? "closing" : "growing");
         if (rounded > 0) Sheet.Add(of + "gap_change", rounded, FactKind.SecondsPerLap, 1);
