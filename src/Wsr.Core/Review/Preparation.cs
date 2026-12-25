@@ -34,7 +34,7 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
         return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit)
         {
             Sim = info.Sim, FuelRatio = race.FuelRatio, Laps = LapsOf(info, Readiness.LapOf(race, driver)),
-            Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race, spot.Fraction), spot))],
+            Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race, race.Track.PlaceOfMistake(spot.Fraction)), spot))],
         };
     }
 

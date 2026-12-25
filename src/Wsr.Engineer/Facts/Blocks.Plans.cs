@@ -257,7 +257,7 @@ internal sealed partial class Blocks
         for (var i = 0; i < traps.Length; i++)
         {
             Sheet.Block($"trap_{i + 1}");
-            At("where", traps[i].Fraction);
+            At("where", race.Track.PlaceOfMistake(traps[i].Fraction));
             Number("mistakes_of_others", traps[i].Moments, FactKind.Count);
         }
     }

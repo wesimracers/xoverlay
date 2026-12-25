@@ -53,6 +53,20 @@ public sealed class TrackTests
     }
 
     [Fact]
+    public void Who_leaves_the_track_shortly_behind_a_corner_has_made_the_mistake_in_it()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
+        evening.RunLaps(2.1);
+        var (track, corner) = (evening.Race.Track, evening.Race.Track.Corners[3]);
+        var (near, far) = (corner.Exit + (100f / Metres), corner.Exit + (250f / Metres));
+        Assert.Equal((PlaceKind.StraightAfterTurn, 4, near), (track.PlaceAt(near).Kind, track.PlaceAt(near).Turn, track.PlaceAt(near).Fraction));
+        Assert.Equal((PlaceKind.Turn, 4, near), (track.PlaceOfMistake(near).Kind, track.PlaceOfMistake(near).Turn, track.PlaceOfMistake(near).Fraction));
+        Assert.Equal(track.PlaceAt(far), track.PlaceOfMistake(far));
+        Assert.Equal(track.PlaceAt(corner.Apex), track.PlaceOfMistake(corner.Apex));
+        Assert.Equal(PlaceKind.Unknown, track.PlaceOfMistake(float.NaN).Kind);
+    }
+
+    [Fact]
     public void Laps_behind_the_safety_car_show_the_way_but_promise_nothing()
     {
         // The formation lap ends just before the line, as in a real rolling start. Nobody has been here before.

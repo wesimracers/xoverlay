@@ -53,12 +53,11 @@ internal sealed record SessionNumbers
         Session = session, Info = race.Info, Laps = race.Laps[me].All.ToArray(), Stops = race.Pits[me].Stops.ToArray(), Rivals = RivalsOf(race, me),
         Typical = race.Pace[me].Typical, Possible = race.Pace[me].Potential, Spread = race.Pace[me].Noise, ClassBest = race.Laps.ClassBest(race.Info.Driver(me)?.ClassId ?? -1), Ideal = race.Sectors.Ideal(me),
         FuelPerLap = race.Fuel.PerLap, LostInTraffic = race.Traffic.TimeLost, LostBySection = race.Me == me ? race.Driving.LossBySection() : [], BestLapDriving = race.Driving.BestLap,
-        Corners = WithPlaces(race, race.Driving.Corners, corner => race.Track.Corners.FirstOrDefault(known => known.Number == corner.Corner)?.Apex ?? float.NaN), Slides = [.. race.Driving.Slides],
-        Incidents = WithPlaces(race, race.Incidents.Session, incident => incident.Fraction), HotSpots = WithPlaces(race, race.Incidents.HotSpots, spot => spot.Fraction),
+        Corners = WithPlaces(race.Driving.Corners, corner => race.Track.PlaceAt(race.Track.Corners.FirstOrDefault(known => known.Number == corner.Corner)?.Apex ?? float.NaN)), Slides = [.. race.Driving.Slides],
+        Incidents = WithPlaces(race.Incidents.Session, incident => race.Track.PlaceOfMistake(incident.Fraction)), HotSpots = WithPlaces(race.Incidents.HotSpots, spot => race.Track.PlaceOfMistake(spot.Fraction)),
     };
 
-    private static List<Placed<T>> WithPlaces<T>(RaceState race, IReadOnlyList<T> all, Func<T, float> where) =>
-        [.. all.Select(one => (One: one, Fraction: where(one))).Select(one => new Placed<T>(one.One, one.Fraction, WordsFor(race.Track.PlaceAt(one.Fraction))))];
+    private static List<Placed<T>> WithPlaces<T>(IReadOnlyList<T> all, Func<T, Place> where) => [.. all.Select(one => (One: one, Place: where(one))).Select(one => new Placed<T>(one.One, one.Place.Fraction, WordsFor(one.Place)))];
 
     /// <summary>"turn 5", "after turn 5" or a name. Null when only the fraction is certain: our own count of the corners is not the official one.</summary>
     internal static string? WordsFor(Place place) => (place.Kind, place.Name is { Length: > 0 } name ? name : place.Turn > 0 ? $"turn {place.Turn}" : "") switch
@@ -69,7 +68,7 @@ internal sealed record SessionNumbers
     };
 
     /// <summary>The same on the track where he is, and "right-hander at 2950 m" for a corner that has neither number nor name.</summary>
-    internal static string WordsFor(RaceState race, float fraction) => WordsFor(race.Track.PlaceAt(fraction)) ?? WordsFor(race.Track.CornerAt(fraction), fraction, race.Info.Track.LengthMetres);
+    internal static string WordsFor(RaceState race, Place place) => WordsFor(place) ?? WordsFor(race.Track.CornerAt(place.Fraction), place.Fraction, race.Info.Track.LengthMetres);
 
     /// <summary>Which way the road goes is certain, and he sees it before him. A number of our own could be wrong.</summary>
     /// <param name="length">Metres of a lap, NaN when nobody knows.</param>

@@ -116,7 +116,7 @@ internal sealed partial class Blocks
         var next = float.NaN;
         foreach (ref readonly var trap in race.Field.Traps)
             if (float.IsNaN(next) || Way(trap.Fraction) < Way(next)) next = trap.Fraction;
-        At("where", next);
+        At("where", race.Track.PlaceOfMistake(next));
     }
 
     /// <summary>For the picture: where many leave the track, and while a faster class comes, where being passed costs least.</summary>

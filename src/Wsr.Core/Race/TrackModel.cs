@@ -160,6 +160,16 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
     }
 
+    /// <summary>
+    /// The same for a place where cars leave the track. Shortly behind a corner the mistake was made in it: "take care on the straight after turn five" would leave the
+    /// driver wondering what of.
+    /// </summary>
+    public Place PlaceOfMistake(float fraction)
+    {
+        const float runsWide = 200;
+        return CornerBefore(fraction) is { } corner && LapPlace.Ahead(corner.Exit, fraction) * Length < runsWide ? PlaceAt(corner.Apex) with { Fraction = fraction } : PlaceAt(fraction);
+    }
+
     /// <summary>Where an order counts, see <see cref="OrderWhen.AtTurn"/>.</summary>
     public Place PlaceOf(Order order) => order.Value < 1 ? PlaceAt(order.Value) : PlaceOf((int)order.Value);
 

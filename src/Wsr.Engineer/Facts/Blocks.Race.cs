@@ -148,7 +148,7 @@ internal sealed partial class Blocks
             Put("gone_on_lap", MathF.Floor(incidents.GoneAtLap.Value), FactKind.LapNumber, 0, incidents.GoneAtLap.Trust);
         Put("penalty_chance", incidents.PenaltyChance, FactKind.Share, 0, Trust.Estimated);
         // The corner that has cost him most of them today. One accident is no habit. LMU has no incident points: there one cut counts as much as the other.
-        var today = incidents.Session.Where(one => one is { Points: > 0 } or { Points: < 0, CloseCall: false, Cause: IncidentCause.OffTrack }).Select(one => (Points: Math.Abs(one.Points), Place: race.Track.PlaceAt(one.Fraction))).ToList();
+        var today = incidents.Session.Where(one => one is { Points: > 0 } or { Points: < 0, CloseCall: false, Cause: IncidentCause.OffTrack }).Select(one => (Points: Math.Abs(one.Points), Place: race.Track.PlaceOfMistake(one.Fraction))).ToList();
         foreach (var same in today.GroupBy(one => (one.Place.Kind, one.Place.Turn, one.Place.Name)))
             if (same.First().Place.HasName() && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
     }

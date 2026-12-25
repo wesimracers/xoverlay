@@ -108,5 +108,5 @@ public sealed class TargetWatch(Action<Action<RaceState>>? onRaceThread = null)
         return [.. view.Rows.Select(row => NameOf(race, row.At) is var name ? row with { Words = name.Words, Own = name.Own } : row)];
     }
 
-    private static (string Words, string Own) NameOf(RaceState race, float place) => (SessionNumbers.WordsFor(race, place), race.Track.CornerBefore(place)?.Own ?? "");
+    private static (string Words, string Own) NameOf(RaceState race, float place) => (SessionNumbers.WordsFor(race, race.Track.PlaceAt(place)), race.Track.CornerBefore(place)?.Own ?? "");
 }

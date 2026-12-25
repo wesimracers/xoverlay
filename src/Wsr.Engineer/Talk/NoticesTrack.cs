@@ -98,8 +98,6 @@ internal sealed class TrapNotice() : Notice("traps")
     /// <summary>Seconds. Nearer than that he brakes for it, and a sentence would come too late.</summary>
     private const float Nearest = 9;
     private const float SamePlace = 0.02f;
-    /// <summary>Metres behind a corner in which whoever leaves the track has made the mistake in the corner.</summary>
-    private const float RunsWide = 200;
     /// <summary>Of each of the two kinds in one session.</summary>
     private const int Most = 3;
     private readonly (Place Where, bool Again)[] _told = new (Place, bool)[Most * 2];
@@ -124,8 +122,7 @@ internal sealed class TrapNotice() : Notice("traps")
     /// <param name="today">So many times it has gone wrong for him there today, 0 when that is not the reason.</param>
     private bool Announce(RaceState race, string call, float at, int urgency, int today = 0)
     {
-        // "On the straight after turn five, take care" would leave him wondering what of.
-        var place = race.Track.CornerBefore(at) is { } corner && LapPlace.Ahead(corner.Exit, at) * race.Track.Length < RunsWide ? race.Track.PlaceAt(corner.Apex) with { Fraction = at } : race.Track.PlaceAt(at);
+        var place = race.Track.PlaceOfMistake(at);
         if (!place.HasName() || !IsNew(place, today > 0) || SecondsTo(race, at) is not (> Nearest and < IncidentBook.InTime and var seconds)) return false;
         Want(race, call, seconds - (Nearest / 2), new(-1, place, new RaceEvent { Number = today }), urgency: urgency, tries: true);
         return true;

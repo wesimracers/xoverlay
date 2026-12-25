@@ -413,8 +413,7 @@ internal sealed partial class Blocks
     private void Spot(in CallSubject subject)
     {
         Sheet.Block("spot");
-        if (subject.Place.Kind != PlaceKind.Unknown) At("where", subject.Place);
-        else if (race.Incidents.Approaching is { } spot) At("where", spot.Fraction);
+        At("where", subject.Place.Kind != PlaceKind.Unknown ? subject.Place : race.Track.PlaceOfMistake(race.Incidents.Approaching?.Fraction ?? float.NaN));
         if (subject.Event.Number > 0) Sheet.Add("times", subject.Event.Number, FactKind.Count);
     }
 
