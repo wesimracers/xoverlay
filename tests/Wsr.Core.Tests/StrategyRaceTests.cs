@@ -289,6 +289,24 @@ public sealed class StrategyRaceTests
         Assert.Equal((0, race.Finish.LapsTotal), (jumps, last));
     }
 
+    /// <summary>In a recorded race he had to come in for three litres on the last lap but one, and all the others were through. "You're P twelve", and after the stop he was eighteenth.</summary>
+    [Fact]
+    public void His_own_stop_for_a_drop_counts_in_his_place_with_all_stops_made()
+    {
+        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp with { FuelPerLap = 6 }, 10)], FuelSpread = 0, RaceSeconds = 2060 };
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(script));
+        for (var car = 0; car < simulator.CarCount; car++) simulator.Order(car, 10 + (car % 4), car == script.Player ? 38 : 51, TyreKind.Unknown);
+        var places = new List<(int Road, int Net)>();
+        simulator.RunUntil(2260, 1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            if (race.Strategy.Plan is { Stops.Count: 1 } && race.Pits[race.Me] is { Count: 1, InLane: false, Visiting: false }) places.Add((race.Standings.PlaceOf(race.Me), race.Strategy.NetPosition));
+        });
+        var end = race.Standings.PlaceOf(race.Me);
+        // The plan changes at once, his place with it at the next look.
+        Assert.True(places.Count > 60 && places.Count(place => Math.Abs(place.Net - end) <= 1) > 0.95 * places.Count && places.Exists(place => end - place.Road > 2), $"{places.Count} looks, in the end P{end}: {string.Join(" ", places.Distinct())}");
+    }
+
     /// <summary>With all stops made the net gap is just the gap: the measured one of this moment, also when his table shows those of the last line.</summary>
     [Fact]
     public void The_net_gap_starts_from_the_live_one_whatever_the_table_shows()

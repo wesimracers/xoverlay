@@ -410,6 +410,30 @@ public sealed class DirectorReasonTests
         Assert.Equal(["flag.finish", "race.bill"], race.Said.Where(call => call is "flag.finish" or "race.bill"));
     }
 
+    /// <summary>He was side by side with somebody for the first minute of the last lap, and heard nothing of it although half of the lap was still to come.</summary>
+    [Fact]
+    public void The_last_lap_is_told_also_when_the_first_quiet_place_comes_late_on_it()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 0, RaceLaps = 6 });
+        race.To(5, 0.9f);
+        race.Game = frame => frame.Player.Beside = race.Race.Finish.LastLap && frame.PlayerCar.LapFraction < 0.5f ? SideBySide.Left : SideBySide.Clear;
+        Assert.True(race.Until(() => race.Times("flag.last-lap") == 1, 120), race.Story());
+        Assert.InRange(race.Race.Frame.PlayerCar.LapFraction, 0.5f, 0.6f);
+    }
+
+    /// <summary>"The track is drying" on the way home after the flag, and on the last lap nobody can do anything about it any more.</summary>
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(6, false)]
+    public void Where_the_track_goes_is_no_news_on_the_last_lap_and_after_it(int from, bool isTold)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 0, RaceLaps = 6 }) { Game = static frame => frame.Weather.Wetness = 4 };
+        race.Modules = state => Planted.Set(state.Weather, nameof(WeatherTrend.Track), state.Me >= 0 && state.Frame.PlayerCar.Lap >= from ? TrackTrend.GettingWetter : TrackTrend.Steady);
+        race.Until(() => race.Race.Finish.Finished, 1200);
+        race.Run(20);
+        Assert.True(isTold == race.Said.Contains("track.wetter"), race.Story());
+    }
+
     // ---- the car that is close ----
 
     private static Action<RaceState> Topic(NowKind kind, int car, Place place = default) => race =>
