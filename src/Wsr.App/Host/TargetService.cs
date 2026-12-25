@@ -1,4 +1,3 @@
-using Wsr.App.Windows;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -42,15 +41,7 @@ internal sealed class TargetService(IAppModel app, RaceLoop loop, OverlayContext
 
     public bool NeedsEveryFrame => app.Settings.Race.Target.Sound;
 
-    /// <summary>What takes over the lap that he chooses on the page. Else it does that after every frame, and without a game there is none.</summary>
-    public Action<RaceState>? Choosing { get; init; }
-
     // ---- window thread ----
-
-    public void Check()
-    {
-        if (Choosing is { } take && !loop.Status.Connected && MainWindow.Current is not null) loop.Post(() => take(screen.Race));
-    }
 
     public void Apply(AppSettings settings) => _device = settings.Engineer;
 

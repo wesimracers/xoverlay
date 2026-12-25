@@ -23,12 +23,12 @@ public sealed partial class TargetPage
             foreach (var row in view.Rows) DrawRow(ui, view, row, lap, units, 0);
             return;
         }
-        var isBehind = DrawSum(ui, view, IsOwn(lap));
+        DrawSum(ui, view, IsOwn(lap));
         ui.Space();
         var rows = view.Rows.OrderByDescending(row => row.Compared!.Worth).ToList();
         var most = Math.Max(0.1f, rows[0].Compared!.Worth);
         var worth = rows.TakeWhile((row, i) => i < 5 && row.Compared!.Worth >= Little).ToList();
-        if (worth.Count == 0 && isBehind) ui.Paragraph("No single corner stands out. What is missing is missing everywhere alike.");
+        if (worth.Count == 0) ui.Paragraph("No single corner stands out. What is missing is missing everywhere alike.");
         using (ui.OneStop("corners"))
             foreach (var row in worth) DrawRow(ui, view, row, lap, units, most);
         if (rows.Count == worth.Count || !ui.More(worth.Count == 0 ? "All corners" : "The other corners")) return;
@@ -38,15 +38,15 @@ public sealed partial class TargetPage
 
     // ---- the sum ----
 
-    /// <summary>All of it, taken apart so that the parts add up to it: nobody shall look for a mistake that is only a full tank. False when there is nothing to find.</summary>
-    private static bool DrawSum(Ui ui, TargetView view, bool isOwn)
+    /// <summary>All of it, taken apart so that the parts add up to it: nobody shall look for a mistake that is only a full tank.</summary>
+    private static void DrawSum(Ui ui, TargetView view, bool isOwn)
     {
         var corners = view.Rows.Select(row => row.Compared!).ToList();
         var worst = view.Worst.Count > 0 ? view.Worst : [];
         var (all, here) = (Hundredths(corners.Sum(corner => corner.Lost)), Hundredths(worst.Sum(corner => corner.Worth)));
         var everywhere = Hundredths(corners.Sum(corner => corner.Lost - corner.Worth));
         ui.Paragraph(all > 0 ? $"{(isOwn ? "Your best lap" : "The target")} is {all:0.00} s faster than your usual lap." : all < 0 ? $"You are {-all:0.00} s faster than the target. It has nothing to teach you any more: choose a faster one." : "You are as fast as the target.", UiTheme.Strong, ui.Heading);
-        if (all <= 0) return false;
+        if (all <= 0) return;
         ui.Space(6);
         var parts = new List<(float Seconds, string Text)>();
         if (worst.Count > 0) parts.Add((here, worst.Count == 1 ? $"in one corner: {NameOf(view, worst[0])}" : $"in {worst.Count} corners: {Util.Format.List([.. worst.Select(corner => NameOf(view, corner))])}"));
@@ -62,7 +62,6 @@ public sealed partial class TargetPage
                 ui.Paragraph(text, UiTheme.Soft, ui.Small);
             }
         columns.Done();
-        return true;
     }
 
     private static float Hundredths(float seconds) => MathF.Round(seconds, 2, MidpointRounding.AwayFromZero);
