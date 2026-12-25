@@ -486,6 +486,7 @@ garage.better = melhor | melhorou | melhorando | melhores | mais facil | gostei 
 garage.same = igual | a mesma coisa | mesma coisa | o mesmo | sem diferenca | nao mudou nada | nao mudou | nenhuma diferenca | nao senti diferenca | nao senti * diferenca | nao sinto * diferenca | tudo igual | na mesma | iguais | igual a antes | como antes | do mesmo jeito | igual ao * anterior | igual a * anterior | igual ao * primeiro | igual a * primeira
 garage.worse = pior | piorou | nao gostei | horrivel | pessimo | mais dificil | ruim | piorando | mais dificil de guiar | pior que * antes | pior do que * antes | pior que * primeir~ | pior do que * primeir~ | pior que * anterior | pior do que * anterior
 garage.unsure = nao sei | nao sei dizer | nao tenho certeza | dificil dizer | dificil de dizer | sei la | nem um nem outro | nem uma nem outra | nenhum dos dois | nenhuma das # | os dois | as duas | nao faco ideia | tanto faz | nao consigo dizer | outra coisa | nao da para dizer | amigo | amiga | outra pessoa
+garage.leave = tanto faz | nao importa | nao interessa | depois eu | depois te | depois a gente | depois falo | depois digo | depois explico | falo depois | digo depois | explico depois | conto depois | falamos depois | mais tarde | estou saindo | estou a sair | vou sair | vou para a pista | vou andar
 garage.nothing = nada | esta bom | carro esta bom | esta tudo bem | esta tudo certo | tudo certo | tudo bem | nada de especial | nada demais | nada de mais | sem queixas | sem reclamacoes | estou satisfeito | carro esta otimo | esta otimo | esta equilibrado | bem equilibrado | previsivel | nos trilhos
 # The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
 garage.understeer = sai de frente | sa~ mais de frente | foge mais de frente | saindo de frente | saida de frente | sair de frente | sa~ de frente | subesterc~ | subvira~ | nao vira | nao quer virar | nao esta virando | espalha~ | frente escorrega~ | escorrega~ de frente
@@ -494,7 +495,7 @@ garage.understeer = sai de frente | sa~ mais de frente | foge mais de frente | s
   | carro * empurrando | empurra de frente | frente * nao segura | frente * nao agarra | nao segura na frente | nao segura a frente
   | mais a frente do que a traseira | mais a frente que a traseira | mais na frente do que atras | mais na frente do que na traseira
 garage.oversteer = sai de traseira | sa~ mais de traseira | foge mais de traseira | escapa~ mais de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
-  | traseira foge | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
+  | traseira foge | traseira * passar * frente | traseira * ultrapassar * frente | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
   | sai a traseira | sai atras | saindo atras | rabeia~ | rabeando | traseira desgarra~ | desgarra~ de traseira | traseira desliza~ | desliza~ de traseira | roda facil | gira demais | roda demais | sai de tras | escorrega~ de tras
   | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida | traseira * nao segura | traseira * nao agarra | nao segura atras | nao segura a traseira
   | mais a traseira do que a frente | mais a traseira que a frente | mais atras do que na frente | mais na traseira do que na frente
@@ -514,7 +515,7 @@ garage.grip = sem * aderencia | sem * grip | aderencia nenhuma | grip nenhum | n
   | aderencia acabou | grip acabou | aderencia sumiu | grip sumiu | nao agarra~ | nao gruda~ | nao cola~ | nao segura~ | parece gelo | no gelo | sobre gelo | parece sabao | um sabao | escorregadio | escorregadia | escorrega~ | desliza~
 # Front and rear alike. It is looked for in the whole sentence, across an "e".
 garage.both = ^ os dois $ | pouco dos dois | pouco das duas | bocado dos dois | bocado das duas | pouco de cada | os-quatro | ^ as duas $ | ^ os dois juntos $ | ^ as duas juntas $ | ^ as duas coisas $ | dos dois lados | dos # lados | # rodas | as # $ | nas # $ | frente e traseira | frente e a traseira | frente e atras | frente e de traseira | frente e na traseira | frente e tras | dianteira e traseira | dianteira e a traseira
-  | traseira e frente | traseira e a frente | traseira e de frente | atras e na frente | os dois eixos | nos dois eixos | carro todo | carro inteiro | todos os lados | todo o lado | todo lado
+  | traseira e frente | traseira e a frente | traseira e de frente | atras e na frente | os dois eixos | nos dois eixos | ^ tudo $ | foge tudo | sai tudo | escapa tudo | carro todo | carro inteiro | todos os lados | todo o lado | todo lado
 garage.braking = frea~ | freio~ | quando eu freio | travage~ | trava~ | brecada
 garage.entry = entrada | entradas | na entrada | ao virar | quando viro | quando eu viro | quando solto o pe | quando eu solto o pe | tirando o pe | quando tiro o pe | quando eu tiro o pe | quando eu entro | ao tirar o pe | insercao | ao entrar | quando entro | entrando na curva | sem acelerador
 garage.middle = ^ meio $ | no meio | pelo meio | meio de curva | meio da curva | apice | tangencia | contorno | vertice | a meio
@@ -552,7 +553,7 @@ garage.earlier = mais cedo | antes
 garage.question = por que | ^ porque | ^ como | ^ qual | ^ quais | ^ quanto | ^ onde | ^ quem | ^ que | ^ o que | sera que | deveria | devo | o que é | como é que | e se | explica
 garage.not = nao | nem | sem | nunca | menos | parou | deixou | acabou | mais nada
 garage.denies = nao | nem | nunca
-garage.others = estou * nervos~ | fiquei * nervos~ | pista * escorregadia | pista * escorregando | pista * sem aderencia | pista * sem grip | pista nao tem * grip | pista nao tem * aderencia | safety car | aquele carro | o cara | cara da frente | cara de tras | carro da frente | carro de tras | o da frente | o de tras | alguem | todo mundo | toda a gente | lider | outro carro | outros carros | os outros | na minha frente | a minha frente | atras de mim
+garage.others = estou * nervos~ | fiquei * nervos~ | pista * escorregadia | pista * escorregando | pista * sem aderencia | pista * sem grip | pista nao tem * grip | pista nao tem * aderencia | safety car | aquele carro | o cara | cara da frente | cara de tras | carro da frente | carro de tras | o da frente | o de tras | quem | alguem | todo mundo | toda a gente | lider | outro carro | outros carros | os outros | na minha frente | a minha frente | atras de mim
 # "Meio boba" is a little, and not the middle of the corner.
 garage.little = meio | meia | meio que | um pouco | pouco | um pouquinho | pouquinho | ligeiramente | levemente | um bocado | um bocadinho | bocadinho
 garage.much = muito | muita | demais | bastante | totalmente | completamente | demasiado | pra caramba | para caramba
@@ -564,7 +565,7 @@ garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na 
 # ---- His own words for the car: "ficou boba". Which word is said of it, and which one is worth a question.
 
 # "Com boba quero dizer ...", and "não, quero dizer ...".
-garage.mean = quero dizer | eu quero dizer | quis dizer | eu quis dizer | queria dizer | eu queria dizer | quer dizer | significa | ou seja | ^ esta errado $ | ^ errado $ | isso esta errado | nao foi isso | nao é isso | nao era isso | entendeu mal | percebeste mal
+garage.mean = quero dizer | eu quero dizer | ^ digo $ | ou melhor | alias | desculpa | quis dizer | eu quis dizer | queria dizer | eu queria dizer | quer dizer | significa | ou seja | ^ esta errado $ | ^ errado $ | isso esta errado | nao foi isso | nao é isso | nao era isso | entendeu mal | percebeste mal
 car.define = com | digo | falo | dizer | a palavra
 car.part = carro | ele | ela | frente | traseira | dianteira | traseiro | dianteiro | bico | rabo | eixo | direcao | volante | freio | freios | travao | travoes | suspensao | equilibrio | acerto | afinacao | setup | tudo | parte | bicho | maquina | carrinho
 # With "é" and "foi" these can be the race or a person too.
@@ -582,6 +583,7 @@ car.so = um | uma | muito | muita | tao | bem | bastante | super | demais | pouc
 car.a = um | uma | o | a
 car.like = como | tipo | feito
 car.that = que
+car.or = ou
 car.we = eu
 # It is the rear, unless he names the front.
 car.loose = solto | solta
@@ -596,6 +598,7 @@ car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | mara
   | estranho | estranha | esquisito | esquisita | engracado | especial | interessante | ruim | mau | pessimo | pessima | merda | bosta | lixo | porcaria | droga | fodido | fodida | cagado | cagada | zoado | zoada | ferrado | ferrada | desastre | horrivel | impossivel | inguiavel | dificil | facil | complicado | complicada | diferente | normal | louco | louca
   | doido | doida | tarde | cedo | frio | fria | quente | calor | escuro | noite | dia | divertido | divertida | chato | chata | cansativo | caro | cara | barato | novo | nova | velho | velha | usado | usada | gasto | gasta | gastos | gastas | careca | carecas | pronto | pronta | hora
   | corrida | volta | voltas | sessao | treino | jogo | pista | curva | verdade | certo | errado | importante | vazio | cheio | aberto | fechado | parado | quebrado | quebrada | partido | partida | destruido | destruida | danificado | batido | batida | redondo | redondinho | voando | ligado | desligado | conectado | desconectado | legalizado | tremendo | vibrando | puxando | puxa | segunda | sexta | sabado | domingo
+  | maravilha | melhorzinho | melhorzinha | esquentando | esfriando | ventando | valendo | osso | alugado | emprestado | avariado | avariada
   | foguete | sonho | piada | monstro | funcionando | carregando | acabando | chovendo
   | amanha | possivel | combinado | melhorando | piorando | nenhum | nenhuma | alguma | algum | outro | outra | jantar | mulher | casa | cerveja | cafe | trabalho | esperado
   | estavel | estabilidade | colado | colada | grudado | grudada | plantado | confortavel | neutro | neutra | afiado | afiada | suave | razoavel | justo | controlavel | calmo | calma | firme

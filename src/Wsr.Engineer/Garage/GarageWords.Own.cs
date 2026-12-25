@@ -33,8 +33,18 @@ public sealed partial record GarageWords
     internal static Feeling At(Feeling feeling, Says has) => (has & (Says.Front | Says.Rear)) switch { Says.Front => Feeling.Understeer, Says.Rear => Feeling.Oversteer, _ => feeling };
 
     /// <summary>What he answers when he was asked what a word means: there "the front", "the second one" and "both" say enough. Good = it is no answer.</summary>
-    internal Feeling Meant => HasComplaint ? Complaint : Any(Says.Both) || Any(Says.Front) == Any(Says.Rear) && Any(Says.Front | Says.Everywhere) ? Feeling.NoGrip
-        : Any(Says.Front) || (!Any(Says.Rear | Says.After) && Any(Says.Before)) ? Feeling.Understeer : Any(Says.Rear) || (!Any(Says.Before) && Any(Says.After)) ? Feeling.Oversteer : Feeling.Good;
+    internal Feeling Meant
+    {
+        get
+        {
+            if (HasComplaint) return Complaint;
+            // "The rear wanders" says it, "I have changed the front wing" is something else. And "later" or "after the apex" is not the second one.
+            if (Asks || Unknown > 1 || Any(Says.Done)) return Feeling.Good;
+            var one = Unknown > 0 || Where != FeelingPhase.Everywhere || Any(Says.No) ? Says.None : Has & (Says.Before | Says.After);
+            if (Any(Says.Both) || (Any(Says.Front) == Any(Says.Rear) && Any(Says.Front | Says.Everywhere))) return Feeling.NoGrip;
+            return Any(Says.Front) || (!Any(Says.Rear) && one == Says.Before) ? Feeling.Understeer : Any(Says.Rear) || one == Says.After ? Feeling.Oversteer : Feeling.Good;
+        }
+    }
 
     /// <summary>Of whom a word is said, the surest last. Near: "the car sleeps", but "the front splitter" and "the tyres are done" too. Nobody: it stands alone. It: "it was brutal" can be the car or the race.</summary>
     internal enum Of : byte { Others, Near, Nobody, It, Car }
@@ -60,8 +70,8 @@ public sealed partial record GarageWords
                 if (items[at].Word.Length == 0) continue;
                 var (says, length) = Longest(items, at, lexicon);
                 var isOurs = ComplaintIn(says) != Feeling.Good;
-                // "Hard to say" stays what it is, whatever "hard" means of his car.
-                if (OwnAt(items, at, own, lexicon) is var (word, count) && (isOurs || (length <= count && !IsOfAnother(items, at, count, lexicon) && SaidOf(said, line, start + at, count, lexicon) != Of.Others)))
+                // "Hard to say" stays what it is, whatever "hard" means of his car, and so does "better", also when he has written that on the page.
+                if (OwnAt(items, at, own, lexicon) is var (word, count) && (isOurs || (says is Says.None or Says.Nothing && length <= count && !IsOfAnother(items, at, count, lexicon) && SaidOf(said, line, start + at, count, lexicon) != Of.Others)))
                 {
                     changes.Add((items[at].Start, items[at + count - 1].End, NameOf(word.Means, lexicon)));
                     words = words with { Own = words.Own ?? word };

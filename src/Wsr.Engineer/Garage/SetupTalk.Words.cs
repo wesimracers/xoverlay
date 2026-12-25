@@ -42,9 +42,9 @@ internal sealed partial class SetupTalk
         if (race.Now - _explained.At < CorrectsWithin && (words.DeniesSide || words.Any(Says.No | Says.Mean)))
         {
             // "No, the rear."
-            if (words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both)) return Learn(_explained.Word, words.Meant, words.Where, _explained.Said, race);
+            if ((words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both)) && words.Meant is not Feeling.Good and var means) return Learn(_explained.Word, means, words.Where, _explained.Said, race);
             // "That's wrong", or "the front is fine".
-            if (words.Unknown == 0 && (words.DeniesSide || words.Any(Says.Mean))) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
+            if (words.Unknown == 0 && !words.Any(Says.Question) && (words.DeniesSide || words.Any(Says.Mean))) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
         }
         if (_asks == Asks.Word && _word is { } open) return AnswerWord(open, words, race);
         // A brain takes a word that nobody knows for something: only the driver can say whether that is so. When he cannot be asked, it counts for nothing.
@@ -84,10 +84,11 @@ internal sealed partial class SetupTalk
     private bool? AnswerWord(WordQuestion open, GarageWords words, RaceState race)
     {
         // "Are the rear tyres worn?"
-        if (words.Any(Says.Question) && !words.HasComplaint && words.Unknown > 0) return false;
+        if (!words.HasComplaint && (words.Asks || (words.Any(Says.Question) && words.Unknown > 0))) return false;
         if (words.Meant is not Feeling.Good and var means) return words.FromBrain ? AskWord(race, open with { Guess = means, Where = words.Where }) : Learn(open.Word, means, words.Where, open.Said, race);
         if (open.Guess != Feeling.Good && words.Any(Says.Yes) && !words.Any(Says.No)) return Learn(open.Word, open.Guess, open.Where, open.Said, race);
         if (words.Any(Says.Wait)) return null;
+        if (words.Any(Says.Leave)) return LeaveWord(race);
         if (words.Any(Says.Unsure) || words.DeniesSide || (open.Guess != Feeling.Good && words.Any(Says.No))) return AskInOtherWords(race, open);
         // A "no" among words that nobody knows belongs to an explanation.
         if (words.Any(Says.No | Says.Nothing | Says.Skip)) return words.Unknown == 0 && LeaveWord(race);

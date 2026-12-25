@@ -74,7 +74,7 @@ public sealed partial class Director
         _answers.Clear();
         (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
-        _orderedAt = double.NegativeInfinity;
+        (_orderedAt, _spokeAt, _spokenPlace) = (double.NegativeInfinity, float.NaN, (float.NaN, double.NegativeInfinity));
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
     }
 

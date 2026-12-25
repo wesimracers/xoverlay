@@ -40,6 +40,8 @@ internal enum Says : ulong
     Both = 0x400_0000_0000_0000,
     /// <summary>He explains or corrects himself: "no, I mean ...".</summary>
     Mean = 0x800_0000_0000_0000,
+    /// <summary>He does not want to talk about it now: "I'll tell you later", "it doesn't matter", "I'm going out".</summary>
+    Leave = 0x1000_0000_0000_0000,
 }
 
 /// <summary>
@@ -85,6 +87,8 @@ public sealed partial record GarageWords
     internal int Turn { get; init; }
     /// <summary>Words that mean nothing to us.</summary>
     internal int Unknown { get; init; }
+    /// <summary>It is worded as a question: "how are the fronts?", and not only "the front?".</summary>
+    internal bool Asks { get; init; }
 
     internal bool Any(Says says) => (Has & says) != 0;
 
@@ -129,8 +133,9 @@ public sealed partial record GarageWords
         var (has, unknown, complaint, where, denies) = (Says.None, 0, Feeling.Good, FeelingPhase.Everywhere, false);
         var (ours, words) = InOurWords(Repair(said, lexicon, own), lexicon, own);
         words = words with { Text = said };
-        // "It slides": at the end that he names with it.
-        var (isOpen, ends) = (false, Says.None);
+        const Says ofTheCar = Says.Front | Says.Rear;
+        // "It slides": at the end that he names with it. And "no" was the last thing he said: what comes now takes the place of what was before it.
+        var (isOpen, ends, isTakenBack) = (false, Says.None, false);
         foreach (var clause in new Sentence(ours, lexicon).Clauses)
         {
             var (here, last, found, isDenied, isTwice, deniedAt, isLoose, before) = (Says.None, Says.None, Feeling.Good, false, false, -1, false, unknown);
@@ -147,8 +152,9 @@ public sealed partial record GarageWords
                 else if (length == 0 && !lexicon["garage.filler"].Contains(clause.Items[at].Word)) unknown++;
                 last = isDenied ? Denied(says) : says;
                 here |= last;
-                // "Not the front, the rear": only the first of them is meant.
-                if (isDenied && (says & (Says.Front | Says.Rear)) != 0) (isDenied, words) = (false, words with { DeniesSide = true });
+                // "Not the front, the rear": only the first of them is meant. "Not the front or the rear" is both.
+                if (isDenied && (says & ofTheCar) != 0) (isDenied, words) = (false, words with { DeniesSide = true });
+                else if (words.DeniesSide && lexicon["car.or"].Contains(clause.Items[at].Word)) isDenied = true;
                 if (ComplaintIn(says) is not Feeling.Good and var complains)
                 {
                     // "It has no grip any more" and "it doesn't turn any more" say it twice. "It doesn't push any more" says that it is over.
@@ -158,14 +164,25 @@ public sealed partial record GarageWords
                 at += Math.Max(1, length);
             }
             // "The rear is fine, it's the front."
-            if (found == Feeling.Good && (here & (Says.Front | Says.Rear)) != 0 && (here & Says.Not) == 0 && IsFine(clause.Items, lexicon))
+            if (found == Feeling.Good && (here & ofTheCar) != 0 && (here & Says.Not) == 0 && IsFine(clause.Items, lexicon))
             {
                 words = words with { DeniesSide = true };
                 continue;
             }
-            if (IsOfOthers(clause.Items, lexicon)) here |= Says.Others;
+            // "A frente não, a traseira." But "a frente tá boa, a traseira não" is the rear.
+            if (found == Feeling.Good && (here & ofTheCar) != 0 && !words.DeniesSide && lexicon["garage.no"].Contains(clause.Items[^1].Word)) (here, words) = (here & ~ofTheCar, words with { DeniesSide = true });
+            // "The guy in front was slow": that front is no end of his car.
+            if (IsOfOthers(clause.Items, lexicon))
+            {
+                has |= (here & ~ofTheCar) | Says.Others;
+                continue;
+            }
+            // "The rear, no, the front", "it slides, I mean the front": the last word counts. "El morro, ¿no?" takes nothing back.
+            var isNew = found != Feeling.Good || (here & ofTheCar) != 0;
+            if (isNew && (isTakenBack || (here & Says.Mean) != 0))
+                (has, complaint, denies, isOpen, ends) = (has & ~ofTheCar, found == Feeling.Good && complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.NoGrip ? At(complaint, here) : Feeling.Good, false, false, Says.None);
+            isTakenBack = !isNew && (here & (Says.No | Says.Mean)) != 0 && (here & ~(Says.No | Says.Not | Says.Mean | Says.Wait)) == 0 && unknown == before;
             has |= here;
-            if ((here & Says.Others) != 0) continue;
             var phase = Array.Find(Phases, pair => (here & pair.Said) != 0) is { Said: not Says.None } named ? named.Phase : FeelingPhase.Everywhere;
             var isFirst = complaint == Feeling.Good && found != Feeling.Good;
             if (isFirst) (complaint, denies) = (found, !isTwice && (here & (Says.Not | Says.No)) != 0);
@@ -176,6 +193,7 @@ public sealed partial record GarageWords
             // "Fine on entry, but it pushes on exit": what stands beside the complaint counts.
             if (phase != FeelingPhase.Everywhere && (isFirst || (where == FeelingPhase.Everywhere && (here & Says.Nothing) == 0))) where = phase;
         }
+        words = words with { Asks = (has & Says.Question) != 0 };
         if (said.AsSpan().TrimEnd() is [.., '?']) has |= Says.Question;
         // "The front and the rear slide." And what his own word stands for has a place of its own, unless he names another one.
         if (AnyOf("garage.both", new Sentence(ours, lexicon, whole: true), lexicon)) has |= Says.Both;

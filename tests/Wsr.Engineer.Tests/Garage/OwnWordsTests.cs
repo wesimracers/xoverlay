@@ -190,7 +190,47 @@ public sealed class OwnWordsTests
     [InlineData("en", "The rear more than the front.", Feeling.Oversteer)]
     [InlineData("pt-BR", "Mais a traseira do que a frente.", Feeling.Oversteer)]
     [InlineData("es-ES", "Más el morro que la trasera.", Feeling.Understeer)]
-    public void What_he_explains_it_with_is_understood_as_people_say_it(string language, string said, Feeling means) => Assert.Equal(means, GarageWords.Read(said, Languages.Parse(language))?.Meant);
+    [InlineData("en", "The rear wants to overtake the front.", Feeling.Oversteer)]
+    [InlineData("en", "It's a bit pushy.", Feeling.Understeer)]
+    [InlineData("en", "The rear wanders.", Feeling.Oversteer)]
+    [InlineData("en", "All of it.", Feeling.NoGrip)]
+    [InlineData("pt-PT", "Foge tudo.", Feeling.NoGrip)]
+    [InlineData("es-ES", "Se va todo.", Feeling.NoGrip)]
+    // What he takes back does not count.
+    [InlineData("en", "The rear. No, the front.", Feeling.Understeer)]
+    [InlineData("en", "The front, I mean the rear.", Feeling.Oversteer)]
+    [InlineData("en", "The front slides, no, the rear.", Feeling.Oversteer)]
+    [InlineData("en", "The front slides... sorry, the rear slides.", Feeling.Oversteer)]
+    [InlineData("en", "It pushes, no wait, it's loose.", Feeling.Oversteer)]
+    [InlineData("en", "No grip, no, only the front.", Feeling.Understeer)]
+    [InlineData("en", "It's not the front or the rear.", Feeling.Good)]
+    [InlineData("pt-BR", "A frente não, a traseira.", Feeling.Oversteer)]
+    [InlineData("pt-BR", "A frente não.", Feeling.Good)]
+    [InlineData("pt-BR", "Sai de frente, não, sai de traseira.", Feeling.Oversteer)]
+    [InlineData("pt-PT", "A frente, digo, a traseira.", Feeling.Oversteer)]
+    [InlineData("es-ES", "El morro no, la trasera.", Feeling.Oversteer)]
+    [InlineData("es-ES", "La trasera, mejor dicho, el morro.", Feeling.Understeer)]
+    [InlineData("es-419", "La trompa no, la cola.", Feeling.Oversteer)]
+    // That only asks whether we agree.
+    [InlineData("es-ES", "El morro, ¿no?", Feeling.Understeer)]
+    [InlineData("pt-BR", "A frente, não é?", Feeling.Understeer)]
+    // Which of the two, and not when or where.
+    [InlineData("en", "The second one.", Feeling.Oversteer)]
+    [InlineData("pt-BR", "A primeira.", Feeling.Understeer)]
+    [InlineData("es-ES", "La segunda.", Feeling.Oversteer)]
+    [InlineData("en", "After the apex.", Feeling.Good)]
+    [InlineData("pt-BR", "Depois.", Feeling.Good)]
+    [InlineData("pt-BR", "Depois do ápice.", Feeling.Good)]
+    [InlineData("es-ES", "Luego.", Feeling.Good)]
+    [InlineData("es-419", "Después te digo.", Feeling.Good)]
+    // Its front or its rear, but nothing of what it does.
+    [InlineData("en", "I changed the front wing.", Feeling.Good)]
+    [InlineData("pt-BR", "Mudei a asa da frente.", Feeling.Good)]
+    [InlineData("es-ES", "He cambiado el alerón delantero.", Feeling.Good)]
+    [InlineData("en", "How are the fronts?", Feeling.Good)]
+    [InlineData("en", "What about the rear?", Feeling.Good)]
+    [InlineData("en", "The rear, I think?", Feeling.Oversteer)]
+    public void What_he_explains_it_with_is_understood_as_people_say_it(string language, string said, Feeling means) => Assert.Equal(means, GarageWords.Read(said, Languages.Parse(language))?.Meant ?? Feeling.Good);
 
     /// <summary>"The understeer is gone" is good news, "the grip is gone" is not.</summary>
     [Theory]
@@ -227,11 +267,13 @@ public sealed class OwnWordsTests
     [InlineData("en", "I slide back to eighth.")]
     public void What_is_not_about_the_car_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language)) is { HasComplaint: true });
 
-    /// <summary>He has written nonsense on the page: "the car" is still the car.</summary>
+    /// <summary>He has written nonsense on the page: "the car" is still the car, and "better" an answer.</summary>
     [Fact]
     public void A_small_word_on_the_page_changes_nothing()
     {
-        OwnWord[] nonsense = [new("car", Feeling.Bouncy, FeelingPhase.Everywhere, 0), new("the", Feeling.Bouncy, FeelingPhase.Everywhere, 0), new("5", Feeling.Bouncy, FeelingPhase.Everywhere, 0)];
+        OwnWord[] nonsense = [.. new[] { "car", "the", "5", "better", "yes" }.Select(word => new OwnWord(word, Feeling.Bouncy, FeelingPhase.Everywhere, 0))];
+        Assert.Equal((Feeling.Better, false), GarageWords.Read("Much better.", Language.English, nonsense) is { } better ? (better.Compares(false), better.HasComplaint) : default);
+        Assert.False(GarageWords.Read("Yes.", Language.English, nonsense)!.HasComplaint);
         Assert.Equal(Feeling.Understeer, GarageWords.Read("The car pushes in turn 5.", Language.English, nonsense)!.Complaint);
         Assert.False(GarageWords.Read("The car is fine.", Language.English, nonsense)!.HasComplaint);
     }

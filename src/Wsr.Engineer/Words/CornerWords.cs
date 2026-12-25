@@ -84,14 +84,14 @@ internal static class CornerWords
                     // "Call this corner turn five."
                     var number = items[end..^1].TrueForAll(item => lexicon["label.corner"].Contains(item.Word)) && items[^1].Number is { } last ? last.Digits : "";
                     var name = number.Length > 0 ? number : NameIn(said[items[end].Start..], lexicon);
-                    // "Turn five is tricky" gives no name. A name begins with a capital, and there is a word in it that we do not know, or only from the names of corners.
+                    // "Turn five is tricky" gives no name, however that is written. A name begins with a capital, and there is a word in it that we do not know, or only from the names of corners.
                     var isName = isPlain || (number.Length == 0 && name.Length > 0 && !char.IsLower(name[0]) && !said.Contains('?', StringComparison.Ordinal) && Parts(name).Exists(part => IsOfNames(part.Text, lexicon)));
                     return name.Length > 0 && isName ? ((int)turn, name) : null;
                 }
         return null;
     }
 
-    private static bool IsOfNames(string word, Lexicon lexicon) => !lexicon.Knows(word) || lexicon["feminine-place"].Contains(word) || lexicon["masculine-place"].Contains(word) || lexicon["plural-place"].Contains(word);
+    private static bool IsOfNames(string word, Lexicon lexicon) => !(lexicon.Knows(word) || lexicon["car.plain"].Contains(word)) || lexicon["feminine-place"].Contains(word) || lexicon["masculine-place"].Contains(word) || lexicon["plural-place"].Contains(word);
 
     /// <summary>Up to the end of the sentence, without an article before it and a "please" behind it. Empty when it is too long: then somebody has understood it wrong.</summary>
     private static string NameIn(string rest, Lexicon lexicon)

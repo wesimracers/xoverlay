@@ -145,6 +145,40 @@ public sealed class OwnWordsTalkTests
         Assert.StartsWith("Sleepy, so oversteer, on the exit.", Tell(stage, "The rear is sleepy on exit."), StringComparison.Ordinal);
     }
 
+    /// <summary>His question is open, and the driver wants to know something else, or tells of somebody else. That is no meaning.</summary>
+    [Theory]
+    [InlineData("en", "It feels sleepy.", "Who is in front?", "There's nobody ahead in your class.")]
+    [InlineData("pt-BR", "Tá sonolento.", "Quem tá na frente?", "Não tem ninguém na sua frente na classe.")]
+    [InlineData("es-ES", "Está dormido.", "¿Quién va delante?", "No hay nadie delante de ti en la clase.")]
+    [InlineData("en", "It feels sleepy.", "The guy in front was slow.", "Then tell me in other words what the car does.")]
+    [InlineData("pt-BR", "Tá sonolento.", "O cara da frente era lento.", "Então me diz com outras palavras o que o carro faz.")]
+    public void What_he_asks_or_says_about_others_is_no_meaning(string language, string said, string answer, string back)
+    {
+        var stage = Garage(language);
+        Tell(stage, said);
+        Assert.Equal(back, Tell(stage, answer));
+        Assert.Empty(stage.Lab.Words);
+    }
+
+    /// <summary>He does not want to talk about it now: then he is not asked to try other words.</summary>
+    [Theory]
+    [InlineData("en", "It feels sleepy.", "I'll tell you later.", "Understood.")]
+    [InlineData("en", "It feels sleepy.", "It doesn't matter.", "Understood.")]
+    [InlineData("en", "It feels sleepy.", "I'm going out now.", "Understood.")]
+    [InlineData("pt-BR", "Tá sonolento.", "Depois.", "Entendido.")]
+    [InlineData("pt-BR", "Tá sonolento.", "Tanto faz.", "Entendido.")]
+    [InlineData("pt-PT", "Está sonolento.", "Digo-te depois.", "Entendido.")]
+    [InlineData("es-ES", "Está dormido.", "Luego te digo.", "Recibido.")]
+    [InlineData("es-419", "Está dormido.", "Voy a salir.", "Copiado.")]
+    public void Not_now_is_the_end_of_it(string language, string said, string answer, string back)
+    {
+        var stage = Garage(language);
+        Tell(stage, said);
+        Assert.Equal(back, Tell(stage, answer));
+        Assert.Empty(stage.Lab.Words);
+        Assert.False(stage.Desk.TakesButtons);
+    }
+
     /// <summary>To "what bothers you?" that says no more than what does not.</summary>
     [Fact]
     public void The_end_that_is_fine_is_no_complaint()
