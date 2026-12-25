@@ -23,11 +23,11 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         Id = "info", Title = "Info", Purpose = "How long is it still, and how close is a penalty?", Rate = 2, OnByDefault = true,
         Columns =
         [
-            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 7.7f, Align: TextAlign.Left) { Before = 10.8f, More = static info => HasThreeDigits(info) ? 3 : 0 },
-            new("time", "TIME", "Time left (gone: in practice and in races over laps)", 6, Align: TextAlign.Left) { Before = 7.2f, More = static info => TableParts.IsLong(info) ? 1.1f : 0 },
-            new("game-clock", "SIM", "Time of day in the game", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
-            new("clock", "PC", "Time of day here", 4.6f, Align: TextAlign.Left) { Before = 4.8f },
-            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 6, Not: Sim.RFactor2) { Before = 10 },
+            new("laps", "LAPS", "Your lap (and how many you will have done at the finish)", 7.7f, Align: TextAlign.Left) { More = static info => HasThreeDigits(info) ? 3 : 0 },
+            new("time", "TIME", "Time left (gone: in practice and in races over laps)", 6, Align: TextAlign.Left) { More = static info => TableParts.IsLong(info) ? 1.1f : 0 },
+            new("game-clock", "SIM", "Time of day in the game", 4.6f, Align: TextAlign.Left),
+            new("clock", "PC", "Time of day here", 4.6f, Align: TextAlign.Left),
+            new("incidents", "INC", "Points before a penalty (in LMU for track limits, not in rFactor 2)", 6, Not: Sim.RFactor2),
         ],
         Options = [new SwitchOption("headers", "Column headers", "", true)],
     };

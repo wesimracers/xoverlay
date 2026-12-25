@@ -56,7 +56,7 @@ internal static class OverlaySheet
                 foreach (var (title, wide, high, held) in new (string, float, float, Edges)[]
                 {
                     ("narrower", 0.75f, 1, Edges.Right), ("wider", 1.4f, 1, Edges.Right), ("much wider", 2, 1, Edges.Right), ("lower", 1, 0.75f, Edges.Bottom), ("higher", 1, 1.3f, Edges.Bottom), ("much higher", 1, 2, Edges.Bottom),
-                    ("a corner", 1.25f, 1.25f, Edges.Right | Edges.Bottom), ("narrowest", 0, 1, Edges.Right), ("lowest", 1, 0, Edges.Bottom), ("smallest", 0, 0, Edges.Right),
+                    ("a corner", 1.25f, 1.25f, Edges.Right | Edges.Bottom),
                 }) Add(title, sizing.To((int)(sizing.Now.Width * wide), (int)(sizing.Now.Height * high), held, out _));
             Save(Path.Combine(folder, overlay.Spec.Id + ".png"), pictures, 1500, Noon);
             Console.WriteLine($"{overlay.Spec.Title}: {string.Join(", ", pictures.Select(static picture => picture.Title))}");

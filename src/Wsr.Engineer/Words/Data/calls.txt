@@ -1409,23 +1409,40 @@ es    any  {lap.time}. | {lap.time}, empatas con tu mejor.
 es    any  {lap.time}. | Clavada a tu mejor, {lap.time}.
 ? lap.off_s lap.time
 en    any  {lap.time}. | {lap.time}, {lap.off_s} off.
-en    any  {lap.off_s} off. | {lap.time}. {lap.off_s} off your best.
+en    any  {lap.off_s} off your best. | {lap.time}. {lap.off_s} off your best.
 en    any  {lap.time}. | {lap.off_s} off, {lap.time}.
-en    any  {lap.off_s} off. | {lap.time}, that's {lap.off_s} off.
+en    any  {lap.off_s} off your best. | {lap.time}, that's {lap.off_s} off.
 pt-BR any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-BR any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da sua melhor.
+pt-BR any  {lap.off_s} acima da melhor. | {lap.time}. {lap.off_s} acima da sua melhor.
 pt-BR any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-BR any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-BR any  {lap.off_s} acima da melhor. | {lap.time}, a {lap.off_s} da melhor.
 pt-PT any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-PT any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da tua melhor.
+pt-PT any  {lap.off_s} acima da melhor. | {lap.time}. {lap.off_s} acima da tua melhor.
 pt-PT any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-PT any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-PT any  {lap.off_s} acima da melhor. | {lap.time}, a {lap.off_s} da melhor.
 es    any  {lap.time}. | {lap.time}, a {lap.off_s}.
 es    any  A {lap.off_s} de tu mejor. | {lap.time}. A {lap.off_s} de tu mejor.
 es    any  {lap.time}. | A {lap.off_s}, {lap.time}.
 es    any  A {lap.off_s} de tu mejor. | {lap.time}, {lap.off_s} por encima.
 
 [tip.what] 3
+? tip.wide=yes tip.lost_s tip.where
+en    any  You ran wide {tip.where}, {tip.lost_s}.
+en    any  Wide {tip.where}, that's {tip.lost_s}.
+en    any  {tip.lost_s} went, you were wide {tip.where}.
+en    any  Too wide {tip.where}. {tip.lost_s}.
+pt-BR any  Você saiu aberto {tip.where}, {tip.lost_s}.
+pt-BR any  Aberto {tip.where}, foram {tip.lost_s}.
+pt-BR any  Perdeu {tip.lost_s}, saiu aberto {tip.where}.
+pt-BR any  Aberto demais {tip.where}. {tip.lost_s}.
+pt-PT any  Saíste largo {tip.where}, {tip.lost_s}.
+pt-PT any  Largo {tip.where}, foram {tip.lost_s}.
+pt-PT any  Perdeste {tip.lost_s}, saíste largo {tip.where}.
+pt-PT any  Largo demais {tip.where}. {tip.lost_s}.
+es    any  Te fuiste largo {tip.where}, {tip.lost_s}.
+es    any  Largo {tip.where}, son {tip.lost_s}.
+es    any  Se fueron {tip.lost_s}, te fuiste largo {tip.where}.
+es    any  Demasiado largo {tip.where}. {tip.lost_s}.
 ? tip.slip=yes tip.lost_s tip.where tip.corner
 en    any  {tip.lost_s} went {tip.where}.
 en    any  You left {tip.lost_s} {tip.where}.
@@ -1616,12 +1633,12 @@ en    any  {tip.corner} next: {tip.do}.
 en    any  {tip.corner}. {tip.brake_later_m} later this time.
 pt    any  {tip.corner} agora, {tip.brake_later_m} mais tarde.
 pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
+pt    any  Próxima, {tip.corner}: {tip.do}.
 pt-BR any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
 pt-PT any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
 es    any  {tip.corner} ahora, {tip.brake_later_m} más tarde.
 es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
+es    any  Próxima, {tip.corner}: {tip.do}.
 es    any  {tip.corner}. {tip.brake_later_m} después esta vez.
 ? tip.gear tip.corner
 en    any  {tip.corner} now, {tip.gear}.
@@ -1630,11 +1647,11 @@ en    any  {tip.corner} next: {tip.gear}.
 en    any  {tip.corner}. Try {tip.gear}.
 pt    any  {tip.corner} agora, {tip.gear}.
 pt    any  Agora {tip.corner}. {tip.gear}.
-pt    any  Vem {tip.corner}: {tip.gear}.
+pt    any  Próxima, {tip.corner}: {tip.gear}.
 pt    any  {tip.corner}. Tenta a {tip.gear}.
 es    any  {tip.corner} ahora, {tip.gear}.
 es    any  Ahora {tip.corner}. {tip.gear}.
-es    any  Viene {tip.corner}: {tip.gear}.
+es    any  Próxima, {tip.corner}: {tip.gear}.
 es    any  {tip.corner}. Prueba la {tip.gear}.
 ? tip.do tip.corner
 en    any  {tip.corner} now, {tip.do}.
@@ -1643,11 +1660,11 @@ en    any  {tip.corner} next: {tip.do}.
 en    any  {tip.corner}. {tip.do} this time.
 pt    any  {tip.corner} agora, {tip.do}.
 pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
+pt    any  Próxima, {tip.corner}: {tip.do}.
 pt    any  {tip.corner}. {tip.do} desta vez.
 es    any  {tip.corner} ahora, {tip.do}.
 es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
+es    any  Próxima, {tip.corner}: {tip.do}.
 es    any  {tip.corner}. {tip.do} esta vez.
 
 # Right behind the corner.
@@ -1866,13 +1883,13 @@ en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s}, d
 en    any  {behind.gap_s} behind, you pull away. | {behind.gap_s} behind. You gain {behind.gap_change_s_per_lap} on him.
 en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s} and falling away, {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} pro de trás, você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás a {behind.gap_s}, ficando {behind.gap_change_s_per_lap}.
+pt-BR any  Ele tá ficando pra trás: {behind.gap_s}. | O de trás a {behind.gap_s}, perdendo {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} atrás. Você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás tá ficando: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás a {behind.gap_s}, a ficar {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás está a ficar: {behind.gap_s}, {behind.gap_change_s_per_lap}.
+pt-BR any  Ele tá ficando pra trás: {behind.gap_s}. | Ele tá ficando pra trás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} para o de trás, a abrir. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
+pt-PT any  Ele está a ficar para trás: {behind.gap_s}. | O de trás a {behind.gap_s}, a perder {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} para o de trás, a abrir. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
+pt-PT any  Ele está a ficar para trás: {behind.gap_s}. | Ele está a ficar para trás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás, le abres {behind.gap_change_s_per_lap}.
 es-ES any  El de detrás se queda: {behind.gap_s}. | El de detrás a {behind.gap_s}, se queda {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás. Le abres {behind.gap_change_s_per_lap}.

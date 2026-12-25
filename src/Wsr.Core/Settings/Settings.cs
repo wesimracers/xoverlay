@@ -12,8 +12,7 @@ namespace Wsr.Core.Settings;
 /// </summary>
 public sealed class AppSettings
 {
-    /// <summary>2: every overlay has its whole size itself, see <see cref="TakeEarlierSizes"/>.</summary>
-    public int Format = 2;
+    public int Format = 1;
     public GeneralSettings General = new();
     public LookSettings Look = new();
     public LimitSettings Limits = new();
@@ -160,9 +159,6 @@ public sealed class AppSettings
         const string now = "now", width = "width";
         if (Look.TextSize is > 0 and < float.PositiveInfinity) MakeLarger(Look.TextSize);
         Look.TextSize = 1;
-        if (Format < 2)
-            foreach (var (_, size) in Sizes()) size.Wide = 0;
-        Format = 2;
         foreach (var (overlays, places) in Layouts.Select(static layout => (layout.Overlays, layout.Places)).Append((Overlays, Places)))
         {
             if (overlays.GetValueOrDefault(now) is not { } panel || !panel.Options.Remove(width, out var text) || !float.TryParse(text, out var percent)) continue;
@@ -171,11 +167,12 @@ public sealed class AppSettings
         }
     }
 
-    /// <summary>On or off in all games at once.</summary>
+    /// <summary>On or off everywhere at once: in all games, and in every layout that has its own version of it.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {
         EditOverlay(spec).On = on;
-        foreach (var places in Places.Values)
+        foreach (var own in Layouts.Select(layout => layout.Overlays.GetValueOrDefault(spec.Id)).OfType<OverlaySettings>()) own.On = on;
+        foreach (var places in Places.Values.Concat(Layouts.SelectMany(layout => layout.Places.Values)))
             if (places.TryGetValue(spec.Id, out var place)) place.On = on;
     }
 
@@ -254,10 +251,7 @@ public abstract class OverlaySize
     /// Where an overlay starts, and what the pages call 100 %, is <see cref="OverlaySpec.HundredPercent"/>.
     /// </summary>
     public float TextSize = 1;
-    /// <summary>
-    /// He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room. Wide is 0 in settings from an earlier version: as wide as that one drew
-    /// it, see <see cref="ColumnSpec.Before"/>.
-    /// </summary>
+    /// <summary>He has made it so many times as wide and as high as its content needs, or as its start size is. What is in it shares the room.</summary>
     public float Wide = 1, High = 1;
     /// <summary>In pixels, in place of the start size, only for overlays with a free size: from Overlay Manager and from earlier versions. 0 = as it starts. It goes when he changes the size.</summary>
     public int Width, Height;

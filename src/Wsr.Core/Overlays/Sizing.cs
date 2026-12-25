@@ -46,9 +46,6 @@ public sealed class Sizing
     /// <summary>The smallest one in which everything can still be read.</summary>
     public (int Width, int Height) Least => Measure(Smallest, _overlay.Spec.Least.Wide, _overlay.Spec.Least.High);
 
-    /// <summary>Of the size it starts with. Below it the letters would not get smaller any more.</summary>
-    public int LeastPercent => Math.Clamp((int)MathF.Ceiling(100 * (Smallest - 0.5f) / (_valuePixels * _overlay.Spec.HundredPercent)), 1, 100);
-
     /// <summary>As it starts, for the ends of a slider.</summary>
     public (int Width, int Height) Start => Measure(OverlayStyle.SizeOf(_valuePixels, _overlay.Spec.HundredPercent), 1, 1);
 
