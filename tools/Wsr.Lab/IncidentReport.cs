@@ -1,7 +1,7 @@
-using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -10,7 +10,7 @@ internal static class IncidentReport
 {
     public static int Run(string[] races, int limit)
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         foreach (var parts in races)
         {
             var (race, next, track) = (new RaceState(shelf), 0.0, "");
@@ -31,15 +31,5 @@ internal static class IncidentReport
             race.End();
         }
         return 0;
-    }
-
-    /// <summary>Knowledge that lives as long as the report.</summary>
-    private sealed class Shelf : IKnowledge
-    {
-        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _documents = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.GetValueOrDefault(key) as T;
-
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = document;
     }
 }

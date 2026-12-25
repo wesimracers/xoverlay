@@ -236,8 +236,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             isWatched |= service.NeedsEveryFrame;
             var state = service.State;
             if (state.Text.Length == 0) continue;       // nothing to say about it
-            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
-            if (state.Health == ServiceHealth.Broken) trouble = state.Text;
+            parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
+            if (state.Health == Health.Broken) trouble = state.Text;
         }
         _parts.Loop.IsWatched = isWatched;
         if (_store.Current.Limits.Debug) _diary.Note(_usage, parts);

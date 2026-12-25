@@ -1,5 +1,3 @@
-using Wsr.Core.Model;
-
 namespace Wsr.Core.Race;
 
 /// <summary>

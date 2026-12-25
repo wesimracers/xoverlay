@@ -14,7 +14,7 @@ using Wsr.Core.Util;
 namespace Wsr.App.Tests;
 
 /// <summary>What is off costs nothing, and the driver can see what the rest costs.</summary>
-[Collection(WholeRaces.Name)]
+[Collection(Alone.Name)]
 public sealed class LightnessTests
 {
     [Fact]

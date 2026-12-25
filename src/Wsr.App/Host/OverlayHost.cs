@@ -21,7 +21,7 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 /// </summary>
 internal sealed class OverlayHost : IDisposable
 {
-    private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
+    private const int ErrorsBeforeOff = 20;
     private const double OutOfTheCar = 2, LookEvery = 2;
     /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
@@ -202,7 +202,7 @@ internal sealed class OverlayHost : IDisposable
 
     public void Step(double clock)
     {
-        var step = (long)(clock * StepsPerSecond);
+        var step = (long)(clock * Overlay.StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
         FollowSession(clock);
@@ -224,10 +224,10 @@ internal sealed class OverlayHost : IDisposable
                 continue;
             }
             var rate = item.Settings.Rate > 0 ? Math.Min(item.Settings.Rate, item.Overlay.Spec.Rate) : item.Overlay.Spec.Rate;
-            var every = Math.Max(1, StepsPerSecond / Math.Max(1, rate)) * Slower;
+            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Max(1, rate)) * Slower;
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
-            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
+            if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
             if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > Budget)
             {
                 // The first one that has to wait begins the next step.

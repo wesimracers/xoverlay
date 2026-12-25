@@ -2,7 +2,6 @@ using System.Threading.Channels;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 

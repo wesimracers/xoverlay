@@ -45,7 +45,7 @@ public sealed class FactsExamRunTests
     [Fact]
     public async Task A_service_is_examined_with_its_mistakes_and_its_costs()
     {
-        var (web, till) = (new FakeWeb(), new OtherAiTill());
+        var (web, till) = (new FakeWeb(), new FakeSpending());
         var (address, model) = OtherAi.Of("anthropic");
         foreach (var answer in new[] { "Fuel for twenty-three laps.", "Fuel for {fuel.left_laps}." }) web.On(address, _ => OtherAi.Stream(
             """{"type":"message_start","message":{"usage":{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1}}}""",
@@ -53,7 +53,7 @@ public sealed class FactsExamRunTests
             $$$"""{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{{{answer}}}"}}""",
             """{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":10}}""",
             """{"type":"message_stop"}"""));
-        var exam = new Exam((_, _) => OtherAi.Brain("anthropic", web, till), model, cost: () => till.Usages.Sum(usage => PriceList.CostOf(usage, new DateOnly(2026, 12, 24)).Usd));
+        var exam = new Exam((_, _) => OtherAi.Brain("anthropic", web, till), model, cost: () => till.All.Sum(usage => PriceList.CostOf(usage, new DateOnly(2026, 12, 24)).Usd));
 
         var result = await exam.AskAsync(ExamPaper.Find("F2"), Language.English, CancellationToken.None);
 

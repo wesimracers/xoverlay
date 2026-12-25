@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -159,7 +160,7 @@ public sealed class ResourcesTyreTests
     [Fact]
     public void Wear_is_remembered_by_compound_and_by_how_wet_it_was()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var evening = new ResourcesStage(80, knowledge: notes).Start();
         evening.RunTo(10.5);
         evening.Stop(20, PitService.AllTyres);
@@ -194,7 +195,7 @@ public sealed class ResourcesTyreTests
     [Fact]
     public void Tread_that_a_damp_track_has_cost_does_not_come_back_when_it_dries()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var evening = new ResourcesStage(80, knowledge: notes).Start();
         evening.RunTo(10.5);
         evening.Stop(20, PitService.AllTyres);
@@ -239,7 +240,7 @@ public sealed class ResourcesTyreTests
     public void A_race_without_a_stop_teaches_too()
     {
         // iRacing measures the tyres when the driver gets out after the flag.
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var race = new ResourcesStage(80, knowledge: notes).Start();
         race.RunTo(20.2);
         race.Stage.Phase = SessionPhase.Checkered;

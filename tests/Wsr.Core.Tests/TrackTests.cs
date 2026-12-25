@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -72,7 +73,7 @@ public sealed class TrackTests
     [Fact]
     public void Corners_keep_their_numbers_from_evening_to_evening_and_from_car_to_car()
     {
-        var shelf = new TrackShelf();
+        var shelf = new KeptKnowledge();
         var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         first.RunLaps(3.1);
         var learned = first.Race.Track.Corners;
@@ -102,7 +103,7 @@ public sealed class TrackTests
     [Fact]
     public void One_clean_lap_is_enough_for_the_next_session_and_an_unclean_one_is_not()
     {
-        var shelf = new TrackShelf();
+        var shelf = new KeptKnowledge();
         var practice = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         practice.RunLaps(1.2);
         practice.Race.End();
@@ -140,7 +141,7 @@ public sealed class TrackTests
     [Fact]
     public void A_track_that_was_rebuilt_is_learned_anew()
     {
-        var shelf = new TrackShelf();
+        var shelf = new KeptKnowledge();
         var old = new DemoTrack("Demo Park", Metres, new Bend(0.1f, 90, 45), new Bend(0.3f, 90, 50), new Bend(0.6f, 100, -60), new Bend(0.8f, 80, 40));
         var before = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = old }, shelf);
         before.RunLaps(3.1);
@@ -311,7 +312,7 @@ public sealed class TrackTests
     [Fact]
     public void In_the_pit_lane_and_without_a_driver_nothing_is_promised()
     {
-        var shelf = new TrackShelf();
+        var shelf = new KeptKnowledge();
         var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         first.RunLaps(3.1);
         first.Race.End();

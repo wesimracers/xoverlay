@@ -58,13 +58,15 @@ internal sealed class PraiseNotice() : Notice("praise")
     /// <summary>Seconds. In qualifying he waits until the driver slows down, comes in or gets out.</summary>
     private const double Fresh = 100, UntilHeSlows = 1500;
     private int _clean, _praised;
+    /// <summary>The best laps he has heard of, as they are spoken: a hundredth less is no news.</summary>
+    private float _best, _bestOfClass;
     private bool _flying, _racing;
 
     public override TalkLevel From(int urgency) => _racing ? TalkLevel.Talkative : TalkLevel.Normal;
     public override bool Counts => !_flying;
     public override bool InGarage => _flying;
 
-    public override void Reset() => (_clean, _praised, _flying, _racing) = (0, -LapsBetween, false, false);
+    public override void Reset() => (_clean, _praised, _best, _bestOfClass, _flying, _racing) = (0, -LapsBetween, float.MaxValue, float.MaxValue, false, false);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -73,9 +75,9 @@ internal sealed class PraiseNotice() : Notice("praise")
         switch (happened.Kind)
         {
             case RaceEventKind.PersonalBest or RaceEventKind.ClassBest when _flying: Want(race, "lap.qualifying", UntilHeSlows); break;
-            case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween): Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
+            case RaceEventKind.PersonalBest when race.Laps[race.Me].All.Length > FirstLaps && (!_racing || LapOf(race) - _praised >= LapsBetween) && Tenths(happened.Value) < _best: Want(race, "lap.best", Fresh, new(-1, Event: happened)); break;
             // Alone on the track every best lap of his is the best of his class.
-            case RaceEventKind.ClassBest when race.Standings.Mine is { Count: > 1 }: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
+            case RaceEventKind.ClassBest when race.Standings.Mine is { Count: > 1 } && Tenths(happened.Value) < _bestOfClass: Want(race, "lap.class-best", Fresh, new(-1, Event: happened)); break;
             case RaceEventKind.LapCompleted when race.Session.IsRace && race.Laps[race.Me].All is [.., var last]:
                 _clean = last.IsClean ? _clean + 1 : 0;
                 if (_clean == CleanLaps && Waits is null) Want(race, "praise.clean", 100);
@@ -86,8 +88,13 @@ internal sealed class PraiseNotice() : Notice("praise")
 
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Fate == Fate.Said) _praised = LapOf(race);
+        if (remark.Fate != Fate.Said) return;
+        _praised = LapOf(race);
+        if (remark.Call is "lap.best" or "lap.class-best") _best = Tenths(remark.Subject.Event.Value);
+        if (remark.Call == "lap.class-best") _bestOfClass = _best;
     }
+
+    private static float Tenths(float time) => MathF.Round(time, 1);
 }
 
 /// <summary>The corner in which he loses most against himself. In a race only for those who want to hear a lot.</summary>

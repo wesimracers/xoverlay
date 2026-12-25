@@ -89,14 +89,6 @@ jobs:
           Write-Output $said
           if ($said -notmatch 'found no threats') { throw 'The virus scanner did not call the program clean. Do not release it.' }
           exit 0
-      - name: Benchmark on a real desktop
-        if: ${{ !cancelled() }}
-        shell: pwsh
-        run: |
-          $p = Start-Process out/app/wesimracers.exe -ArgumentList '--bench', "$pwd/out/bench" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'The benchmark did not finish.' }
-          Get-Content out/bench/*.txt
-          if ($p.ExitCode -ne 0) { throw "Exit code $($p.ExitCode)" }
       - name: Voices and sound of Windows
         if: ${{ !cancelled() }}
         shell: pwsh

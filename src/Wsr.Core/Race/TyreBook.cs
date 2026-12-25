@@ -14,7 +14,7 @@ public sealed partial class TyreBook : RaceModule
 {
     private const int Zones = PlayerSample.Zones, Wheels = PlayerSample.Wheels;
     /// <summary>With half of the tread gone a tyre costs real time, a second a lap and more.</summary>
-    private const float Worn = 0.5f;
+    internal const float Worn = 0.5f;
     /// <summary>Tread does not grow: more than this is another tyre.</summary>
     private const float NewTread = 0.002f;
     private const float FewestLaps = 2, AgingLaps = 3;

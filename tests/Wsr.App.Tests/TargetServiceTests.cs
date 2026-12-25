@@ -153,9 +153,9 @@ public sealed class TargetServiceTests : IDisposable
     [Fact]
     public void Home_hears_which_lap_it_is()
     {
-        Assert.Equal(ServiceHealth.Waiting, _desk.State.Health);
+        Assert.Equal(Health.Waiting, _desk.State.Health);
         _laps.Now = TargetPages.Coach with { Time = 96.356f };
-        Assert.Equal(new ServiceState(ServiceHealth.Good, "The fastest lap file for this car and track, 1:36.356"), _desk.State);
+        Assert.Equal(new ServiceState(Health.Good, "The fastest lap file for this car and track, 1:36.356"), _desk.State);
         Set(target => (target.Lap, target.Sound) = (TargetPages.Coach.Id, true));
         Assert.Equal("The lap you have chosen, 1:36.356, with ticks", _desk.State.Text);
         _laps.Now = TargetPages.Own with { Time = 98.1f };
