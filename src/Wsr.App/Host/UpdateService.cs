@@ -176,10 +176,10 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         Note = $"{Previous} could not be put back. You keep {Version}.";
     }
 
-    /// <summary>Starts the program file and ends. False when Windows does not allow it.</summary>
+    /// <summary>Starts the program file and ends. False when Windows does not allow it. The next one opens its window only where this one has one, and never beside a game that he is looking at.</summary>
     private bool Leave(string next)
     {
-        if (!Program.StartAfterThis(next)) return false;
+        if (!Program.StartAfterThis(next, withWindow: MainWindow.IsInFront || (MainWindow.Current is not null && !GameRuns))) return false;
         _app.Do(new AppCommand(CommandKind.Quit));
         return true;
     }

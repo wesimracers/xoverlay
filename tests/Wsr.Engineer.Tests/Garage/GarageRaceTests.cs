@@ -362,6 +362,61 @@ public sealed class GarageRaceTests : WithFolder
         Assert.Equal("", _memory.SummaryOf(session));
     }
 
+    // ---- the words in the small file of a race ----
+
+    private const string Form = """
+        Here it is: {"summary": "Fourth from sixth. Clean first laps gave two places.\nTurn 11 cost two tenths a lap.", "next_time": ["Brake later into turn 11", " Save nothing."], "setup": "Calm, a little slow on exit.", "weather": ""}
+        """;
+
+    private RaceText? WordsOf(Chosen<IBrain> brain)
+    {
+        var writer = new SummaryWriter(_memory, RunAtOnce.Instance);
+        writer.Look(_settings, brain, drives: false);
+        var session = _memory.Newest(1)[0];
+        Assert.True(SpinWait.SpinUntil(() => _memory.HasSummary(session) && _memory.HasRaceText(session), 5000));
+        return RaceSummary.TextIn(System.Text.Encoding.UTF8.GetBytes(_memory.RaceOf(session)!));
+    }
+
+    /// <summary>His wish: the AI writes at most 200 words about every race, for the next time here.</summary>
+    [Fact]
+    public void A_brain_writes_the_words_of_a_race_and_they_stand_on_its_page()
+    {
+        Race();
+        Run(200);
+        var brain = new Pen(Form);
+        var words = WordsOf(new Chosen<IBrain>(brain, "deep", ""))!;
+        Assert.Equal("Fourth from sixth. Clean first laps gave two places. Turn 11 cost two tenths a lap.", words.Summary);
+        Assert.Equal(["Brake later into turn 11", "Save nothing."], words.NextTime);
+        Assert.Equal(("Calm, a little slow on exit.", ""), (words.Setup, words.Weather));
+        // It gets the race turn by turn and all laps, and nobody by name.
+        Assert.Contains("incidents_by_turn", brain.Got, StringComparison.Ordinal);
+        Assert.Contains("fuelUsedLitres", brain.Got, StringComparison.Ordinal);
+        Assert.DoesNotContain(_truth.Info.Drivers, driver => driver is not null && brain.Got.Contains(driver.Name, StringComparison.Ordinal));
+        var page = _memory.SummaryOf(_memory.Newest(1)[0])!;
+        Assert.Contains("What it came down to\nFourth from sixth.", page, StringComparison.Ordinal);
+        Assert.Contains("For next time\nBrake later into turn 11. Save nothing.\nSetup\n", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Weather", page, StringComparison.Ordinal);
+        // Once is enough.
+        brain.Got = "";
+        new SummaryWriter(_memory, RunAtOnce.Instance).Look(_settings, new Chosen<IBrain>(brain, "deep", ""), drives: false);
+        Thread.Sleep(100);
+        Assert.Equal("", brain.Got);
+    }
+
+    [Theory]
+    [InlineData("I am sorry, I cannot do that.")]
+    [InlineData("{\"summary\": \"\", \"next_time\": []}")]
+    [InlineData("{\"summary\": \"It was")]
+    public void What_a_brain_does_not_write_comes_from_the_numbers(string reply)
+    {
+        Race();
+        Run(200);
+        var words = WordsOf(new Chosen<IBrain>(new Pen(reply), "deep", ""))!;
+        Assert.Contains("points", words.Summary, StringComparison.Ordinal);
+        Assert.NotEmpty(words.NextTime);
+        Assert.InRange(words.Summary.Split(' ').Length, 10, RaceText.MostWords);
+    }
+
     /// <summary>The app runs all day beside the clock.</summary>
     [Fact]
     public void Where_there_is_nothing_to_write_no_file_is_read_until_something_is_new()
@@ -401,6 +456,10 @@ public sealed class GarageRaceTests : WithFolder
         public string? RecordingOf(SessionRecord session) => files.RecordingOf(session);
         public bool HasSummary(SessionRecord session) => files.HasSummary(session);
         public void KeepSummary(SessionRecord session, string text) => files.KeepSummary(session, text);
+        public string? RaceOf(SessionRecord session) => files.RaceOf(session);
+        public bool HasRaceText(SessionRecord session) => files.HasRaceText(session);
+        public void KeepRaceText(SessionRecord session, RaceText text) => files.KeepRaceText(session, text);
+        public IReadOnlyList<string> EarlierRaces(Sim sim, string trackKey, string carPath, int most) => files.EarlierRaces(sim, trackKey, carPath, most);
     }
 
     [Fact]
@@ -503,7 +562,7 @@ public sealed class GarageRaceTests : WithFolder
     /// <summary>A brain that always writes the same, and remembers what it was given.</summary>
     private sealed class Pen(string text) : IBrain
     {
-        public string Got { get; private set; } = "";
+        public string Got { get; set; } = "";
         public string Provider => "test";
         public IReadOnlyList<string> Recommended(bool quick) => [];
         public Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop) => Task.FromResult<IReadOnlyList<string>>([]);

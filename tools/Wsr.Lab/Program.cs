@@ -96,7 +96,7 @@ static int Usage()
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
     Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");
     Console.WriteLine("wsr-lab picture [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [show=picture,calls,lookups] [lang=en] [names=on|off]");
-    Console.WriteLine("wsr-lab garage [evening=quick|buttons|sure|trouble|lmu|bought|useless|prototype|own|corner|practice|race|keeps] [lang=pt-BR]");
+    Console.WriteLine("wsr-lab garage [evening=lead|lead-buttons|lead-lmu|lead-loose|lead-ignored|quick|sure|trouble|lmu|bought|useless|prototype|own|fixed|race|keeps] [lang=pt-BR]");
     Console.WriteLine("wsr-lab garage <old recording.jsonl> [its next part.jsonl] [lang=pt-BR]   (what he would write about it without an AI)");
     Console.WriteLine("wsr-lab say [call=gap.] [lang=pt-BR] [set=1..6], or call=values");
     return 2;
