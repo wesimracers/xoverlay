@@ -35,6 +35,9 @@ internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say
 
     /// <summary>Learns that a setting is about to change, with an empty text, and then what has changed, see <see cref="AppTools.Told"/>.</summary>
     public Action<string> Changes { get; init; } = static _ => { };
+
+    /// <summary>Learns of a sentence that was wrong, and what has become of it: nothing, or the same with the right number.</summary>
+    public Action<string, Checked> Refused { get; init; } = static (_, _) => { };
 }
 
 /// <summary>
@@ -169,7 +172,11 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             {
                 if (sentence.Length == 0 || length > (driving ? MostDriving : MostStanding)) return;
                 var result = check.Check(sentence, brief: driving);
-                if (result.Problems.Count > 0) wrong.Add((sentence, result.Complaint));
+                if (result.Problems.Count > 0)
+                {
+                    wrong.Add((sentence, result.Complaint));
+                    inquiry.Refused(sentence, result);
+                }
                 isAnswerWrong |= sentences++ == 0 && result is { Text.Length: 0, Problems.Count: > 0 };
                 if (!result.Text.Any(char.IsLetter)) return;
                 length += time.Seconds(result.Text);

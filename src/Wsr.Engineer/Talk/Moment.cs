@@ -93,7 +93,7 @@ internal sealed class Moment
 
     private void LookAround(RaceState race, double now)
     {
-        Traffic = race.Session.IsRace && race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Session.IsRace && race.Relative.Behind is [{ Interval: > -Near }, ..];
+        Traffic = race.Session.IsRace && (race.Relative.Ahead is [{ Interval: < Near }, ..] || race.Relative.Behind is [{ Interval: > -Near }, ..]);
         var (ahead, behind) = (CloseRival(race.Relative.Ahead, _ahead), CloseRival(race.Relative.Behind, _behind));
         // Somebody new, or one who was on the other side before.
         if ((ahead >= 0 && ahead != _ahead) || (behind >= 0 && behind != _behind)) _fightSince = now;

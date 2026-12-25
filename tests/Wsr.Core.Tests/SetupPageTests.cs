@@ -31,6 +31,30 @@ public sealed class SetupPageTests
         window.Wait();
     }
 
+    /// <summary>What the engineer brings in practice, one thing after the other: no minutes to go, no clean laps, and no word about a proof.</summary>
+    [Fact]
+    public void What_is_tried_by_feel_looks_like_no_test_evening()
+    {
+        var evening = new SetupEvening(Fixed, SessionKind.Practice);
+        var window = new SetupWindow(evening);
+        evening.Lab.Start(evening.Lab.Propose(setups: false, 600, thorough: false, Feeling.Understeer, FeelingPhase.Exit, 3, byFeel: true)!);
+        var text = window.Wait().Text;
+        Assert.Contains("One thing after the other, by feel", text, StringComparison.Ordinal);
+        Assert.Contains("Then 2 laps.", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("min left", text, StringComparison.Ordinal);
+        var asked = evening.View.Test!.Now;
+        evening.Load(asked.Sheet with { UpdateCount = 1 });
+        Assert.Contains("Drive 2 laps", window.Wait().Text, StringComparison.Ordinal);
+        evening.Drive(1);
+        Assert.Contains("What feels better stays, everything else comes off again.", window.Wait().Sentences, StringComparison.Ordinal);
+        Press(evening, window, Better);
+        Assert.Contains("It stays. One more thing, or is it good now?", window.Sentences, StringComparison.Ordinal);
+        foreach (var word in new[] { "faster", "Too early", "So far", "clean lap", "NaN" }) Assert.DoesNotContain(word, window.Text, StringComparison.OrdinalIgnoreCase);
+        Press(evening, window, Same);
+        Assert.StartsWith("Go on with", window.Text[window.Text.IndexOf("Go on with", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        Assert.DoesNotContain("What feels better", window.Sentences, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_evening_from_the_plan_to_the_setup_to_go_on_with()
     {

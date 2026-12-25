@@ -36,7 +36,7 @@ public sealed record TargetCorner(Corner Corner, float Lost, float Worth, float 
 /// <param name="Corner">His last passes, at most three with the newest one, against that pass: how he takes the corner lately.</param>
 /// <param name="Now">Seconds that the newest pass alone has lost, on top of what was lost everywhere on this lap.</param>
 /// <param name="Against">The lap with the quickest pass; <paramref name="Newest"/> is the one that has just ended.</param>
-/// <param name="Spoiled">He was off the road there, or slid. What it has cost is true, but not how he takes the corner.</param>
+/// <param name="Spoiled">He was off the road there. What it has cost is true, but not how he takes the corner.</param>
 public sealed record TargetLoss(TargetCorner Corner, float Now, TargetLap Against, TargetLap Newest, bool Spoiled)
 {
     /// <summary>It has gone wrong on this lap, and does not usually: true for the lap, but nothing to teach him.</summary>

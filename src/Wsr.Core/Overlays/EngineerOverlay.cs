@@ -21,10 +21,10 @@ public sealed class EngineerOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "engineer", Title = "Engineer", Purpose = "What did your engineer say, and what does he propose?", Rate = 5, InGarageByDefault = true, HoldsWhenBusy = false,
-        FreeSize = (360, 86), Audience = Audience.DriverOnly,
+        FreeSize = (360, 86), Least = (0.65f, 0.75f), Audience = Audience.DriverOnly,
     };
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Size.Width, style.Size.Height + (IsLarge(context) ? GarageRows * style.RowHeight : 0));
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.Size.Width, style.Size.Height + (IsLarge(context) ? style.Raised(GarageRows * style.RowHeight) : 0));
 
     /// <summary>While it is arranged on the screen the driver sees how much room it takes at most.</summary>
     private static bool IsLarge(OverlayContext context) => context.Garage || context.Example;
@@ -122,7 +122,7 @@ public sealed class EngineerOverlay : Overlay
         {
             // The same sign as on the Now panel.
             var plate = row with { Width = (int)MathF.Ceiling(style.Label.Measure("TAP")) + (2 * unit) };
-            list.Stroke(plate, theme.Label, 1, unit * 0.6f);
+            list.Stroke(plate, theme.Label, style.Hair, unit * 0.6f);
             list.Text(plate, "TAP", style.Label, theme.Label, TextAlign.Center);
             row = Box.FromEdges(plate.Right + unit, row.Y, row.Right, row.Bottom);
         }
@@ -175,7 +175,7 @@ public sealed class EngineerOverlay : Overlay
             if (list is not null)
             {
                 var row = new Box(x, y, plate, height - unit);
-                list.Stroke(row, style.Theme.Label, 1, unit * 0.6f);
+                list.Stroke(row, style.Theme.Label, style.Hair, unit * 0.6f);
                 list.Text(row, button, style.Label, style.Theme.Label, TextAlign.Center);
                 list.Text(new Box(row.Right + unit, y, text, row.Height), meaning, style.ValueBold, style.Theme.Key);
             }
@@ -188,7 +188,7 @@ public sealed class EngineerOverlay : Overlay
     private static Box Title(string text, ReadOnlySpan<char> right, OverlayStyle style, DisplayList list, Box room)
     {
         var head = room with { Height = style.HeaderHeight };
-        list.Fill(new Box(0, head.Y, list.Width, Math.Max(1, style.Unit / 3)), style.Theme.Line);
+        list.Fill(new Box(0, head.Y, list.Width, style.Hair), style.Theme.Line);
         list.Text(head, text, style.Label, style.Theme.Label);
         list.Text(head, right, style.Label, style.Theme.Label, TextAlign.Right);
         return head;
@@ -202,7 +202,7 @@ public sealed class EngineerOverlay : Overlay
         Span<char> buffer = stackalloc char[24];
         var head = Title(isToDo ? "TO DO" : card.Title, isToDo ? Format.Line(buffer, $"{done} of {card.Steps.Count} done") : "", style, list, room);
         var row = room with { Y = head.Bottom, Height = style.RowHeight };
-        var fit = Math.Max(1, (room.Bottom - head.Bottom) / row.Height);
+        var (fit, showsNow) = (Math.Max(1, (room.Bottom - head.Bottom) / row.Height), HasRoomForNow(card, style, row));
         for (var i = 0; i < card.Steps.Count && i < fit; i++, row = row.Offset(0, row.Height))
         {
             if (i == fit - 1 && card.Steps.Count > fit)
@@ -210,29 +210,38 @@ public sealed class EngineerOverlay : Overlay
                 list.Text(row, Format.Line(buffer, $"and {card.Steps.Count - i} more"), style.Value, style.Theme.Label);
                 return;
             }
-            Step(card.Steps[i], isToDo, style, list, row);
+            Step(card.Steps[i], isToDo, showsNow, style, list, row);
         }
     }
 
+    /// <summary>In a narrow card the values of now stay away, in all rows alike: what is meant and what to set is worth more, and must never be cut.</summary>
+    private static bool HasRoomForNow(EngineerCard card, OverlayStyle style, Box row)
+    {
+        for (var i = 0; i < card.Steps.Count; i++)
+            if (card.Steps[i] is { From.Length: > 0 } step
+                && row.Width - style.Value.Size - style.ValueBold.Measure(step.To) - style.Value.Measure(step.From) - style.Label.Size - (5 * style.Unit) < Math.Min(style.Value.Measure(step.Text), row.Width / 3f)) return false;
+        return true;
+    }
+
     /// <summary>What to change, and from what to what. Something to do has a box in front of it, checked in the game: a tick, or a warning when the game shows something else.</summary>
-    private static void Step(CardStep step, bool isToDo, OverlayStyle style, DisplayList list, Box row)
+    private static void Step(CardStep step, bool isToDo, bool showsNow, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, unit, size) = (style.Theme, style.Unit, style.Value.Size);
         var box = new Box(row.X, row.Y + ((row.Height - size) / 2), size, size);
         if (!isToDo) list.Shape(box.Inset(size / 4), Shapes.ChevronRight, theme.Label);
         else if (step.Done == true) list.Shape(box, Shapes.Check, theme.Gain);
         else if (step.Done == false) list.Shape(box, Shapes.Warning, theme.Caution);
-        else list.Stroke(box.Inset(1), theme.Label, Math.Max(1, unit / 3), unit * 0.6f);
+        else list.Stroke(box.Inset(1), theme.Label, style.Hair, unit * 0.6f);
         var right = row.Right;
         var ink = step.Done == true ? theme.Label : theme.Key;
         // The value to set must never be cut: "about 207 N/mm".
-        Right(step.To, style.ValueBold, ink, row.Width * 2 / 5);
-        if (step.From.Length > 0)
+        Right(step.To, style.ValueBold, ink, row.Width * 3 / 5);
+        if (step.From.Length > 0 && showsNow)
         {
             var arrow = style.Label.Size;
             list.Shape(new Box(right - arrow - unit, row.Y + ((row.Height - arrow) / 2), arrow, arrow), Shapes.ChevronRight, theme.Label);
             right -= arrow + (2 * unit);
-            Right(step.From, style.Value, theme.Label, row.Width / 4);
+            Right(step.From, style.Value, theme.Label, row.Width / 3);
         }
         list.Text(Box.FromEdges(row.X + size + (2 * unit), row.Y, right - unit, row.Bottom), step.Text, style.Value, step.Done == true ? theme.Label : theme.Text);
 

@@ -38,6 +38,19 @@ internal static class GarageFacts
         return sheet;
     }
 
+    /// <summary>One change and how far: in clicks, up to a ride height, or from one number to another. Without any of them only the way, and the value is on the screen.</summary>
+    public static FactSheet HowFar(this FactSheet sheet, SettingChange change)
+    {
+        // What takes more clicks is read off the screen.
+        const float most = 9;
+        const string about = "about ";
+        if (change.Until.Height.Length > 0) return sheet.ToDo([change]);
+        sheet.Change("change", change);
+        if (MathF.Abs(change.Steps) is >= 1 and <= most and var clicks) return sheet.Add("clicks", clicks, FactKind.Count);
+        var isAbout = change.To.StartsWith(about, StringComparison.Ordinal);
+        return NumberIn(change.From) is { } from && NumberIn(isAbout ? change.To[about.Length..] : change.To) is { } to && from != to ? sheet.Setting("from", from).Setting(isAbout ? "about" : "to", to) : sheet;
+    }
+
     /// <summary>The number of a value on the garage screen without its unit, which stands on the card: "52" of "52.0 mm", "2.5" of "-2.5 deg". Null for "Soft" and "about 180 N/mm".</summary>
     private static string? NumberIn(string value)
     {
