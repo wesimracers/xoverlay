@@ -51,16 +51,16 @@ internal sealed class StopNotice() : Notice("stops")
         }
         // After a drive-through all he was told about the stop is still right.
         if (StopsMade(race) is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
-        var (lap, way, seconds) = (LapOf(race), WayToPits(race), SecondsToPits(race));
+        var (lap, seconds) = (LapOf(race), SecondsToPits(race));
         var plan = IsOutLap(race) ? null : race.Strategy.Plan;
         var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
         // The strategist may plan into the reserve, also without any stop to the flag. He is overruled only when there is nothing left at all.
-        var empty = RunsDry(race, race.Fuel, way, toTheLastDrop: true) || RunsDry(race, race.Energy, way, toTheLastDrop: true);
-        var isDue = empty || (next >= 0 && next <= lap) || (plan is null && (RunsDry(race, race.Fuel, way) || RunsDry(race, race.Energy, way)));
+        var empty = race.Fuel.RunsDry(toTheLastDrop: true) || race.Energy.RunsDry(toTheLastDrop: true);
+        var isDue = empty || (next >= 0 && next <= lap) || (plan is null && (race.Fuel.RunsDry(toTheLastDrop: false) || race.Energy.RunsDry(toTheLastDrop: false)));
         // Whoever comes in while the pits are closed gets a penalty.
         var isOpen = race.Frame.PitsOpen;
         if (isDue && isOpen) CallIn(race, lap, seconds, empty);
-        else if (_told == lap && way > 0 && (plan is not null || !isOpen))
+        else if (_told == lap && race.Track.WayToPits > 0 && (plan is not null || !isOpen))
         {
             // He was told to come in on this lap, and that is not right any more.
             _told = -1;

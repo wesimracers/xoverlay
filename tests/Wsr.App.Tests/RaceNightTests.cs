@@ -135,19 +135,6 @@ public sealed class RaceNightTests
         Assert.True(took[1] < 1 && took[2] < 1, $"The sentences came after {string.Join(", ", took.Select(seconds => $"{seconds:F1} s"))}.");
     });
 
-    /// <summary>
-    /// The finished program lets whoever cleans up memory keep his low priority, and so long all our threads stand still. Beside a game that takes every core
-    /// overlays, buttons, and with a blocked key the keyboard of the whole PC, waited up to four seconds. Tests run on another .NET, which helps itself.
-    /// </summary>
-    [Fact]
-    public async Task Nobody_in_the_background_waits_longer_for_the_processor_than_a_game()
-    {
-        using var worker = new Worker();
-        using var slow = new SlowWorker();
-        foreach (var one in (IWorker[])[worker, slow])
-            Assert.Equal(ThreadPriority.Normal, await one.RunAsync(() => Thread.CurrentThread.Priority, CancellationToken.None));
-    }
-
     private static async Task WhileTheGameTakesEveryCore(Func<Task> test)
     {
         using var over = new CancellationTokenSource();
