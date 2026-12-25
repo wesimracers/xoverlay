@@ -93,7 +93,7 @@ en | how are we on fuel | fuel
 en | how are we doing for fuel? | fuel
 en | what's our fuel situation | fuel
 en | how much further | Unsure
-en | is he catching me | gap-behind
+en | is he catching me | Unsure
 en | how many laps have I done | Unsure
 en | what's the weather like | weather
 en | track temp | weather
@@ -224,7 +224,7 @@ en | stop telling me about the gap | StopOrder gap
 en | stop with the gap ahead | StopOrder gap-ahead
 en | stop reminding me | StopOrder
 en | no more reminders | StopOrder
-en | not now | Reply later
+en | not now | Quiet
 en | should I pit now | Unsure
 en | can I push | Unsure
 en | am I faster than him | Unsure
@@ -256,8 +256,8 @@ en | how far ahead is he | gap-ahead
 en | how far ahead am I | gap-behind
 en | tell me when he's gone | Unsure
 en | don't tell me the gap | StopOrder gap
-en | gap | gaps
-en | the gap | gaps
+en | gap | Unsure
+en | the gap | Unsure
 en | last lap | last-lap
 en | is this the last lap | laps
 en | lap | laps
@@ -265,7 +265,7 @@ en | tell me when the gap is two | Order GapUnder 2 Unsaid
 en | tell me at two seconds | Unsure
 en | don't tell me when he pits | Unsure
 en | stop | StopOrder
-en | no | Reply no
+en | no | Unsure
 en | don't tell me when it rains | Unsure
 en | stop telling me the fuel every five laps | StopOrder fuel
 en | stop on lap twenty | Unsure
@@ -362,7 +362,7 @@ pt-BR | chega de combustível | StopOrder fuel
 pt-BR | Dá pra pegar ele? | Unsure
 pt-BR | Paro agora? | pit
 pt-BR | Já dá pra slicks? | Unsure
-pt-BR | O combustível chega até o fim? | fuel
+pt-BR | O combustível chega até o fim? | Unsure
 pt-BR | Posso acelerar? | Unsure
 pt-BR | Onde eu tô perdendo tempo? | losing-time
 pt-BR | Ele me tocou? | Unsure
@@ -466,16 +466,16 @@ pt-BR | avisa quando o de trás parar | Order RivalPits 0 Behind
 pt-BR | não precisa mais falar isso | StopOrder
 pt-BR | para de falar a diferença | StopOrder gap
 pt-BR | cancela isso | StopOrder
-pt-BR | ele tá chegando | gap-behind
+pt-BR | ele tá chegando | Unsure
 pt-BR | eu tô sem combustível | Unsure
 pt-BR | tá chovendo aqui | weather
 pt-BR | paro agora | pit
 pt-BR | os pneus acabaram | Unsure
-pt-BR | dá pra ir até o fim | to-the-end
+pt-BR | dá pra ir até o fim | Unsure
 pt-BR | quem é o mais rápido | Unsure
 pt-BR | quanto ele é mais rápido | Unsure
 pt-BR | bati | Unsure
-pt-BR | não | Reply no
+pt-BR | não | Unsure
 pt-BR | o que foi isso | what-was-that
 pt-BR | por que eu tomei punição | what-was-that
 pt-BR | não me avisa quando chover | Unsure
@@ -828,7 +828,7 @@ en | that's not good | Unsure
 en | it's not raining | Unsure
 en | that's not my gap | Unsure
 en | I do not have fuel | Unsure
-en | I'm not stopping | Reply stay
+en | I'm not stopping | Unsure
 en | not on this lap | Unsure
 en | is that enough | Unsure
 en | don't stop | Unsure
@@ -1022,93 +1022,3 @@ pt-BR | quando que para | pit
 es-ES | cuándo toca parar | pit
 es-ES | repite porfa | SayAgain
 es-ES | a cuánto está el de alante | gap-ahead
-
-# What he says back to "box this lap", "press confirm" and a call at a bad moment. It is no question about the weather, the gap or the laps, and "not now" is not for the whole race.
-en | I'm staying out | Reply stay
-en | stay out | Reply stay
-en | one more lap | Reply stay
-en | okay, one more lap | Reply stay
-en | I'll do two more laps | Reply stay
-en | next lap | Reply stay
-en | copy, next lap | Reply stay
-en | not this lap | Reply stay
-en | not yet | Reply stay
-en | no, not yet | Reply stay
-en | next lap? | pit
-en | do we stay out? | pit
-en | this lap? | pit
-en | this lap or next? | pit
-en | is this the lap? | pit
-en | not right now | Reply later
-en | later | Reply later
-en | confirm | Reply confirm
-en | go ahead | Reply confirm
-en | no thanks | Reply no
-en | that's no good | Unsure
-en | no grip | Unsure
-en | remind me in one more lap | Order InLaps 1 Unsaid
-en | two more laps to go | Unsure
-en | do I have fuel for one more lap | Unsure
-pt-BR | vou ficar na pista | Reply stay
-pt-BR | fico em pista | Reply stay
-pt-BR | mais uma volta | Reply stay
-pt-BR | não, mais uma volta | Reply stay
-pt-BR | na próxima | Reply stay
-pt-BR | não vou parar | Reply stay
-pt-BR | nessa volta? | pit
-pt-BR | nessa ou na próxima? | pit
-pt-BR | agora não | Reply later
-pt-BR | pode confirmar | Reply confirm
-pt-BR | não tá bom | Unsure
-pt-PT | vou ficar em pista | Reply stay
-pt-PT | mais uma volta | Reply stay
-pt-PT | agora não | Reply later
-es-ES | me quedo en pista | Reply stay
-es-ES | una vuelta más | Reply stay
-es-ES | no, en la próxima | Reply stay
-es-ES | ¿esta vuelta? | pit
-es-ES | ahora no | Reply later
-es-ES | confirma | Reply confirm
-es-ES | me quedo sin frenos | Unsure
-es-419 | me quedo afuera | Reply stay
-es-419 | doy otra vuelta | Reply stay
-es-419 | ahorita no | Reply later
-
-# "The gap" without a side are both, and the end of the race is a matter of the fuel or the energy.
-en | what's the gap? | gaps
-en | gaps | gaps
-en | both | gaps
-en | gap ahead and behind | gaps
-en | tell me the gap every lap | Order EveryLaps 1 Unsaid gap
-en | what's different in this setup? | Unsure
-en | am I catching him | gap-ahead
-en | am I pulling away | gap-behind
-en | do I make it to the end? | to-the-end
-en | can we finish? | to-the-end
-en | how far can I go? | to-the-end
-en | fuel to the end? | Unsure
-en | where will I finish? | Unsure
-pt-BR | qual a diferença? | gaps
-pt-BR | os dois | gaps
-pt-BR | dá pra chegar no fim? | to-the-end
-pt-PT | chegamos ao fim? | to-the-end
-es-ES | ¿cuál es la diferencia? | gaps
-es-ES | los dos | gaps
-es-ES | ¿llegamos al final? | to-the-end
-es-ES | ¿me está cogiendo? | gap-behind
-es-419 | ¿me alcanza la nafta? | fuel
-es-419 | ¿alcanza para terminar? | to-the-end
-
-# The front of his car, the clock of another one and a car in the way are none of these.
-en | the front is sliding | Unsure
-en | has the leader stopped? | Unsure
-en | what's the leader's time | Unsure
-en | what lap time do I need | Unsure
-en | there's a car on the track | Unsure
-en | was that a good lap? | last-lap
-pt-BR | a frente não vira | Unsure
-pt-BR | qual é o tempo do líder | Unsure
-pt-BR | tem um carro na pista | Unsure
-pt-BR | quanto tá a temperatura na pista | weather
-pt-BR | a volta foi boa? | last-lap
-es-ES | hay un coche en la pista | Unsure

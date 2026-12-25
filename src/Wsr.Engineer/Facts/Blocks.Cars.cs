@@ -62,13 +62,13 @@ internal sealed partial class Blocks
     {
         var (front, back) = _order.PlaceOf(car) < _order.PlaceOf(race.Me) ? (car, race.Me) : (race.Me, car);
         var isClosing = InRace && Gap(front, back, withTrend);
-        // Outside of races it is how much quicker the best lap is. For a moment the order can be older than the times.
-        if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second) && second.GapToLeader - OrZero(first.GapToLeader) is >= 0 and var quicker) Put("gap", quicker, FactKind.Seconds, 1);
+        // Outside of races it is how much quicker the best lap is.
+        if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second)) Put("gap", second.GapToLeader - OrZero(first.GapToLeader), FactKind.Seconds, 1);
         if (!withTrend) return;
-        if (Quicker(race.Me, car) is var pace && !float.IsNaN(pace))
+        if (Quicker(race.Me, car) is var quicker && !float.IsNaN(quicker))
         {
-            Sheet.Word("faster", pace == 0 ? "equal" : pace > 0 ? "me" : "him");
-            if (pace != 0) Sheet.Add("faster_by", MathF.Abs(pace), FactKind.SecondsPerLap, 1);
+            Sheet.Word("faster", quicker == 0 ? "equal" : quicker > 0 ? "me" : "him");
+            if (quicker != 0) Sheet.Add("faster_by", MathF.Abs(quicker), FactKind.SecondsPerLap, 1);
         }
         if (IsOn && isClosing) Catch(front, back);
     }
@@ -135,15 +135,14 @@ internal sealed partial class Blocks
         if (plan.Trust == Trust.Unknown) return;
         // Whoever misses less than that of a tank stretches it and drives on.
         const float stretched = 0.15f;
-        var left = plan.StopsOwed > 0 ? Math.Max(1, MathF.Ceiling(plan.StopsOwed - stretched)) : 0;
-        Put("stops_left", left, FactKind.Count, 0, Trust.Estimated);
-        if (!(left <= 0)) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
+        var stopsAgain = !float.IsNaN(plan.LapsUntilStop);
+        Put("stops_left", stopsAgain ? Math.Max(1, MathF.Ceiling(plan.StopsOwed - stretched)) : 0, FactKind.Count, 0, Trust.Estimated);
+        if (stopsAgain) Put("stop_in", MathF.Round(plan.LapsUntilStop), FactKind.Laps, 0, Trust.Estimated);
         Yes("saving_fuel", plan.SavingFuel);
         Yes("damaged", plan.Damaged);
         // Only when it is clearly so, or clearly not.
-        const float likely = 0.1f, unlikely = 0.05f;
-        if (plan.Threat >= likely) Sheet.Word("my_race", "yes");
-        else if (plan.Threat < unlikely && race.Relative.TryRow(car, out var road) && road.LapsApart != 0) Sheet.Word("my_race", "no");
+        if (plan.IsMyRace) Sheet.Word("my_race", "yes");
+        else if (race.Strategy.IsNotMyRace(car)) Sheet.Word("my_race", "no");
     }
 
     private string? PitsOf(int car)

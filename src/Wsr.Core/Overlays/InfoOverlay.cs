@@ -11,8 +11,8 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
 {
     /// <summary>From this chance on the driver sees on which lap his points will be gone, and until it has fallen below the second one.</summary>
     private const float LikelyPenalty = 0.6f, NoLongerLikely = 0.5f;
-    /// <summary>Share of the limit from which on the number stands out, and the points that a single contact costs.</summary>
-    private const float Close = 0.7f, OneContact = 4;
+    /// <summary>Share of the limit from which on the number stands out.</summary>
+    private const float Close = 0.7f;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private bool _likely;
 
@@ -127,7 +127,7 @@ public sealed class InfoOverlay(TimeProvider? time = null) : Overlay
         }
         var end = Format.Line(rest, $"/{Write(number, limit)}");
         int right;
-        if (limit - points <= (isLimits ? 1 : OneContact))
+        if (limit - points <= (isLimits ? 1 : IncidentBook.OneContact))
         {
             var plate = cell with { Width = Math.Min(cell.Width, (int)(style.ValueBold.Measure(text) + style.ValueBold.Measure(end)) + (2 * style.Unit)) };
             TableParts.Plate(list, style, plate, Format.Line(number, $"{text}{end}"), theme.Critical, Rgba.White);

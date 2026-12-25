@@ -82,7 +82,14 @@ public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car
 /// <param name="PerLap">Seconds a saving lap costs against the driver's own normal laps.</param>
 /// <param name="ExtraStop">Seconds one more stop would cost.</param>
 /// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
-public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust);
+public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust)
+{
+    /// <summary>He has saved for some laps, and only a few normal ones could tell what that costs.</summary>
+    public bool NeedsNormalLaps => Trust == Trust.Unknown && SavingLaps >= 5;
+
+    /// <summary>What is lost already is lost: only the laps to come decide. A few seconds are worth no word.</summary>
+    public bool IsTooDear(float lapsToGo) => PerLap * lapsToGo > ExtraStop + 5;
+}
 
 public enum DoorKind : byte { SkipAStop, OtherTyres, LongerStint }
 
@@ -103,13 +110,17 @@ public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap,
 /// <param name="StopSoon">Chance of a stop within the next three laps.</param>
 /// <param name="StopsOwed">Stops the car still needs, as a decimal number.</param>
 /// <param name="NetGap">Seconds between him and the player with everybody's remaining stops counted, positive = he is ahead.</param>
-/// <param name="Threat">Chance that the order between the two still changes before the flag, 0..1. Below 0.05 he is not the player's race.</param>
+/// <param name="Threat">Chance that the order between the two still changes before the flag, 0..1.</param>
 /// <param name="EnergyLaps">Laps his virtual energy lasts (LMU), NaN elsewhere.</param>
 /// <param name="Damaged">Repair flag, a fast repair used, or a confirmed loss of pace.</param>
+/// <param name="Trust">Of what is said about his stops. Unknown also while he makes one.</param>
 public readonly record struct RivalPlan(float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
 {
     /// <summary>Laps after which he has come in for sure: then his tank is empty, whatever he has in mind. NaN when nobody knows his tank, or when he may get home without another stop.</summary>
     public float MustStopIn { get; init; } = float.NaN;
+
+    /// <summary>The order between the two may still change before the flag.</summary>
+    public bool IsMyRace => Threat >= 0.1f;
 
     public static RivalPlan Unknown { get; } = new(float.NaN, float.NaN, float.NaN, false, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
 }
@@ -260,6 +271,17 @@ public sealed partial class StrategyDesk : RaceModule
     }
 
     public RivalPlan PlanOf(int car) => _field.PlanOf(car);
+
+    /// <summary>
+    /// The order between the player and this car will not change any more. Of a car one lap away nobody can say that long before the flag: in a recorded
+    /// race five of six such cars with more than thirty laps to go were on the other side of him at the flag, one of them told as "P six, a lap down.
+    /// Not your race".
+    /// </summary>
+    public bool IsNotMyRace(int car)
+    {
+        const int aLapDecides = 30;
+        return PlanOf(car).Threat < 0.05f && Race.Relative.TryRow(car, out var row) && Math.Abs(row.LapsApart) * aLapDecides > Race.Finish.LapsToGo;
+    }
 
     /// <summary>Full tanks a car still has to take when it drives so many laps more, 0 when it gets home without, NaN when nobody knows its tank.</summary>
     internal float OwedFor(int car, float laps) => _field.OwedFor(car, laps);

@@ -46,13 +46,12 @@ public sealed class HearingTests
         Assert.Contains("travagem", Hearing.RacingWords(Language.Portugal));
     }
 
-    /// <summary>"Order GapUnder 1.5 Behind", "fuel", "SayAgain", "Reply stay".</summary>
+    /// <summary>"Order GapUnder 1.5 Behind", "fuel", "SayAgain".</summary>
     private static string Text(Heard heard) => heard switch
     {
         { Kind: HeardKind.Question, Corner: > 0 } => $"{heard.Topic} {heard.Corner}",
         { Kind: HeardKind.Question } => heard.Topic,
         { Kind: HeardKind.StopOrder } => ("StopOrder " + heard.Topic).TrimEnd(),
-        { Kind: HeardKind.Reply } => $"Reply {heard.Topic}",
         { Order: { } order } => $"Order {order.When} {order.Value:0.##} {order.Side}"
             + (order.Topic.Length > 0 && order.When is OrderWhen.EveryLaps or OrderWhen.InLaps or OrderWhen.OnLap or OrderWhen.InMinutes ? " " + order.Topic : "")
             + (order.ForLaps > 0 ? $" for{order.ForLaps}" : ""),
