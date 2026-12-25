@@ -83,7 +83,7 @@ public sealed class InputsOverlay : Overlay
             Area(list, coming, itsThrottle[now..], Quiet(style, theme.Throttle, 0.2f));
             Area(list, coming, itsBrake[now..], Quiet(style, theme.Brake, 0.8f));
         }
-        list.Fill(plot with { Y = plot.Y + (plot.Height / 2), Height = 1 }, theme.Line);
+        list.Fill(plot with { Y = plot.Y + (plot.Height / 2), Height = style.Hair }, theme.Line);
         // His own brake is an area too, unless the target's is there.
         if (target is null) Area(list, past, brake, theme.Brake);
         Edge(list, past, brake, Math.Max(1.5f, style.Unit * 0.5f), theme.Brake.Mix(Rgba.White, 0.35f));
@@ -97,7 +97,7 @@ public sealed class InputsOverlay : Overlay
             list.Trace(past, turn, Math.Max(1, style.Unit * 0.5f), theme.Key);
         }
         if (!float.IsNaN(next)) Coming(target, style, list, coming with { Y = plot.Y, Height = plot.Height }, next, step);
-        list.Fill(new Box(plot.X + now, 0, Math.Max(1, style.Unit / 3), list.Height), theme.Key);
+        list.Fill(new Box(plot.X + now, 0, style.Hair, list.Height), theme.Key);
 
         // How many samples ago it was, below 0 before the first one.
         int BackTo(int x) => (long)((newest - now + 1 + x) * (double)perColumn) is >= 0 and var sample ? (int)Math.Min(int.MaxValue, pedals.Taken - 1 - sample) : -1;
@@ -125,7 +125,7 @@ public sealed class InputsOverlay : Overlay
             var (begins, slowest) = (Until(braking.From), Until(braking.Slowest));
             // He is on the brakes there already.
             if (slowest < begins) begins = 0;
-            else if ((int)(begins / step) is var x && x < field.Width) list.Fill(new Box(field.X + x, field.Y, Math.Max(1, style.Unit / 3), field.Height), style.Theme.Brake.Mix(Rgba.White, 0.35f));
+            else if ((int)(begins / step) is var x && x < field.Width) list.Fill(new Box(field.X + x, field.Y, style.Hair, field.Height), style.Theme.Brake.Mix(Rgba.White, 0.35f));
             var place = new Box(field.X + (int)(begins / step) + (2 * style.Unit), field.Y, (int)style.ValueBold.Measure("0") + 2, style.ValueBold.Size);
             if (place.Right <= field.Right) list.Text(place, Format.Number(gear, braking.Gear), style.ValueBold, style.Theme.Key);
         }
