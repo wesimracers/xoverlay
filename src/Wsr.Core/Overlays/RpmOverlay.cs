@@ -1,4 +1,6 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Overlays;

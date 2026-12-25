@@ -25,8 +25,14 @@ internal sealed unsafe class Controllers : IDisposable
     /// <param name="changed">A button of a controller went down or up.</param>
     public Controllers(Action<Controller, int, InputChange> changed)
     {
+        const int onlyMessages = -3;
         (_instance, _changed) = (this, changed);
-        _window = User32.CreateUnseen(ClassName, &Handler);
+        fixed (char* name = ClassName)
+        {
+            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
+            User32.RegisterClassEx(type);
+        }
+        _window = User32.CreateWindowEx(0, ClassName, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
         // First ask to be told, then look what is there: so nothing can slip in between.
         var filter = new DeviceNotice { Size = (uint)sizeof(DeviceNotice), Kind = DeviceNotice.Interface, Class = InputApi.HidClass };
         _notification = InputApi.RegisterDeviceNotification(_window, &filter, 0);

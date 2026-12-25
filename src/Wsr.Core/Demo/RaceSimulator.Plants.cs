@@ -176,7 +176,7 @@ public sealed partial class RaceSimulator
             if (!plant.Hits(car.Index, _time) || !car.OnTrack || car.Trouble > 0) continue;
             if (Math.Floor(car.Distance - plant.Place) <= Math.Floor(car.Before - plant.Place) || _luck.NextSingle() >= plant.Strength) continue;
             car.Trouble = OffSeconds;
-            _happened.Add(new Happening(PlantKind.OffTrack, car.Index, _time));
+            _happened.Add(new Happening(PlantKind.OffTrack, car.Index, _time, plant.Place));
         }
     }
 

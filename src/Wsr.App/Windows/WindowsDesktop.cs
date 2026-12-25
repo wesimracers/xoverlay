@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Wsr.App.Native;
 using Wsr.Core.Drawing;
+using Wsr.Core.Util;
 
 namespace Wsr.App.Windows;
 

@@ -641,7 +641,7 @@ public sealed class OpenAiLiveTests : IAsyncDisposable
         await Pass(1);
         Assert.Empty((await Delivered()).OfType<LiveEndsSoon>());
         await Pass(5);
-        await Next<LiveEndsSoon>();
+        Assert.InRange((await Next<LiveEndsSoon>()).Left.TotalSeconds, 176, 180);
         await Pass(5);
         Assert.Empty(await Delivered());
         await _line.Send("""{"type":"session.closed","event_id":"e","reason":"expired","session":{},"usage":{"seconds":12}}""");

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Review;

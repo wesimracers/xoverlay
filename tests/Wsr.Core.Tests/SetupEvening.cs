@@ -2,7 +2,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
-using Wsr.Tests;
 using static Wsr.Core.Tests.SetupStage;
 
 namespace Wsr.Core.Tests;
@@ -13,7 +12,7 @@ internal sealed class SetupEvening
     public readonly LapsStage Stage;
     public SetupLab Lab { get; private set; }
     public MemoryKnowledge Knowledge { get; private set; }
-    public readonly StandingClock Time = new(new(2026, 12, 20, 20, 0, 0, TimeSpan.Zero));
+    public readonly StageTime Time = new();
     private readonly Random _random = new(3);
     private readonly Func<LapsStage, RaceState> _through;
 

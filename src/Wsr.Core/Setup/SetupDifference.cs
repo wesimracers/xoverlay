@@ -138,10 +138,10 @@ internal static class SetupDifference
 
     /// <summary>The right wheel, when it changed exactly like the left one.</summary>
     private static bool IsRepeated((SetupLine Line, SettingChange Change) pair, List<(SetupLine Line, SettingChange Change)> all) =>
-        pair.Line.Meaning.Wheel is Wheel.RightFront or Wheel.RightRear && all.Exists(other => IsTwin(pair, other) && other.Line.Meaning.Wheel is Wheel.LeftFront or Wheel.LeftRear);
+        pair.Line.Meaning.Place is Corner4.RightFront or Corner4.RightRear && all.Exists(other => IsTwin(pair, other) && other.Line.Meaning.Place is Corner4.LeftFront or Corner4.LeftRear);
 
     private static bool IsTwin((SetupLine Line, SettingChange Change) one, (SetupLine Line, SettingChange Change) two) =>
-        two.Line != one.Line && two.Line.Meaning.Wheel is not null && two.Line.Meaning.Id == one.Line.Meaning.Id && two.Change.From == one.Change.From && two.Change.To == one.Change.To
+        two.Line != one.Line && two.Line.Meaning.Place != Corner4.Whole && two.Line.Meaning.Id == one.Line.Meaning.Id && two.Change.From == one.Change.From && two.Change.To == one.Change.To
         && two.Line.Path[(two.Line.Path.LastIndexOf('/') + 1)..] == one.Line.Path[(one.Line.Path.LastIndexOf('/') + 1)..];
 
     /// <summary>Both wheels of an axle in one line: "Left front spring" becomes "Front spring".</summary>

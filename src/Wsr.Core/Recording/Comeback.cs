@@ -21,8 +21,9 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     private const double Oldest = 6 * 3600, LeastGrowth = 60, Early = 60;
     /// <summary>Seconds to find the recording, to wait for what is worked out in the background, and to take all of it in.</summary>
     private const double PatienceToFind = 8, PatienceToThink = 8, PatienceToFeed = 20;
-    /// <summary>Seconds. The last part goes in frame by frame.</summary>
-    private const double LastPart = 600;
+    /// <summary>Seconds. The last part goes in frame by frame. What was before does not need so many: LMU itself measures its cars five times a second.</summary>
+    private const double LastPart = 600, Coarse = 0.1, Coarser = 0.2, ManyHours = 3 * 3600;
+    private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(5);
 
     private enum Stage : byte { Decided, Looking, Feeding }
 
@@ -194,7 +195,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         if (IsWaiting = replay.WaitsForAnswers && race.IsThinking) return;
         try
         {
-            if (!replay.Feed(race, _past, _fineFrom, ReplayReader.Slice, Each))
+            if (!replay.Feed(race, _past, _fineFrom, Slice, Each))
             {
                 if (spent > PatienceToFeed) Stop(race, "reading its first part took too long");
             }
@@ -338,7 +339,7 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
         var isCut = replay.EndSessionTime - replay.NextSessionTime > Longest;
         if (isCut) replay.JumpTo(replay.EndSessionTime - Longest);
         var seconds = replay.EndSessionTime - replay.NextSessionTime;
-        replay.Step = seconds > 3 * LastPart ? ReplayReader.StepThrough(seconds) : 0;
+        replay.Step = seconds > ManyHours ? Coarser : seconds > 3 * LastPart ? Coarse : 0;
         RecordingFile.Warm(file.FullName);
         return isCut;
     }

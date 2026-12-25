@@ -28,23 +28,22 @@ internal readonly record struct DrivingConditions(TyreKind Tyre, int Wetness, fl
 /// <param name="HardestForce">Side force of a normal lap, see <see cref="TrackEffort.HardestForce"/>.</param>
 /// <param name="Watched">Places on long straights where the car is almost at its fastest.</param>
 internal sealed record LapToReview(ArraySegment<TraceSample> Samples, int LineFrom, int LineUntil, LapRecord Lap, float Length, IReadOnlyList<Corner> Corners, IReadOnlyList<float> Cuts,
-    SlipRuler Ruler, float[] BestSlip, (double From, double Until)[] Slides, float HardestForce, float[] Watched);
+    SlipRuler Ruler, float[] BestSlip, (double From, double Until)[] Slides, float HardestForce, bool KnowsKerbs, bool KnowsAbs, bool KnowsTraction, float[] Watched);
 
 /// <summary>The car near the end of a straight. Not free = it was held up, helped by a tow, or not at full throttle for long enough: then the speed means nothing.</summary>
 /// <param name="Steering">Degrees of the steering wheel, positive to the left. NaN where the road bends.</param>
 internal readonly record struct StraightRun(float Speed, float Steering, float Heading, bool IsFree);
 
 /// <summary>What was found in a lap.</summary>
+/// <param name="Balance">Sum of the balance near the limit and its seconds, by <see cref="CornerSpeed"/>.</param>
 /// <param name="RearSlip">Readings of hard cornering in steps of a quarter degree, for every <see cref="CornerSpeed"/> one row of <see cref="DrivingReview.SlipSteps"/>.</param>
-internal sealed record LapReview(LapDriving Lap, CornerPass[] Passes, int[] RearSlip, DrivingTyreCurve Curve, StraightRun[] Straights);
+internal sealed record LapReview(LapDriving Lap, CornerPass[] Passes, (float Sum, float Seconds)[] Balance, int[] RearSlip, DrivingTyreCurve Curve, StraightRun[] Straights);
 
 /// <summary>Looks at one lap. Runs in the background, knows nothing but what it is given, and gives the same answer every time.</summary>
 internal sealed class DrivingReview
 {
-    /// <summary>Pedals: from here on a foot is on them.</summary>
-    public const float BrakeOn = 0.05f, ThrottleOn = 0.1f;
-    /// <summary>A braking worth the name reaches Hard.</summary>
-    private const float BrakeOff = 0.03f, Hard = 0.15f, ThrottleOff = 0.05f, FullThrottle = 0.95f;
+    /// <summary>Pedals: from here on they are used; a braking worth the name reaches Hard.</summary>
+    private const float BrakeOn = 0.05f, BrakeOff = 0.03f, Hard = 0.15f, ThrottleOn = 0.1f, ThrottleOff = 0.05f, FullThrottle = 0.95f;
     /// <summary>Hertz. Hands and sensors tremble faster than a car can react.</summary>
     public const float Cutoff = 6;
     /// <summary>10 degrees of the steering wheel: the driver has turned in.</summary>
@@ -94,7 +93,7 @@ internal sealed class DrivingReview
         var passes = new List<CornerPass>();
         for (var i = 0; i < lap.Corners.Count; i++)
             if (review.Pass(i) is { } pass) passes.Add(pass);
-        var found = new LapReview(review.WholeLap(), [.. passes], review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
+        var found = new LapReview(review.WholeLap(), [.. passes], review.BalanceBySpeed(), review.RearSlip(), review.TyreCurve(), [.. lap.Watched.Select(review.Straight)]);
         TrackTrace.GiveBack(lap.Samples);
         return found;
     }
@@ -182,7 +181,8 @@ internal sealed class DrivingReview
             ThrottlePoint = opens < 0 ? float.NaN : Where(opens, sample => sample.Throttle, ThrottleOn) - _metres[slowest],
             CoastSeconds = Seconds(from, until, Coasts),
             BalanceEntry = Mean(turnedIn, released), BalanceMiddle = Mean(released, Math.Max(slowest, opens)), BalanceExit = Mean(Math.Max(slowest, opens), Math.Min(FirstAt(exit), until)),
-            FrontOverSlip = OverSlip(from, until), FrontOverAngle = OverAngle(from, until), SlideSeconds = Angled(from, until, i => _slides[i]),
+            FrontOverSlip = OverSlip(from, until), FrontOverAngle = OverAngle(from, until), SlideSeconds = Angled(from, until, i => _slides[i]), KerbSeconds = Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb),
+            AbsSeconds = Known(_lap.KnowsAbs, from, until, TraceMarks.Abs), TractionControlSeconds = Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl),
             Traffic = Seconds(from, until, i => _samples[i].Is(TraceMarks.Traffic)) > 0.3f,
         };
     }
@@ -246,6 +246,8 @@ internal sealed class DrivingReview
         return Math.Clamp(sum / (_metres[until] - _metres[from]), 0, 1);
     }
 
+    private float Known(bool isKnown, int from, int until, TraceMarks mark) => isKnown ? Seconds(from, until, i => _samples[i].Is(mark)) : float.NaN;
+
     /// <summary>Unknown when the game does not tell how the car moves sideways.</summary>
     private float Angled(int from, int until, Func<int, bool> when) => float.IsNaN(_rear[from]) ? float.NaN : Seconds(from, until, when);
 
@@ -295,7 +297,20 @@ internal sealed class DrivingReview
         var slides = _lap.Slides.Count(slide => slide.From >= _samples[from].Time && slide.From < _samples[until].Time);
         var (full, brakes) = (Seconds(from, until, i => _samples[i].Throttle >= FullThrottle), Seconds(from, until, i => _samples[i].Brake > BrakeOn));
         return new LapDriving(_lap.Lap.Number, _lap.Lap.Time, full / time, brakes / time, Seconds(from, until, Coasts) / time, Mean(from, until),
-            Angled(from, until, i => _slides[i]), slides);
+            Angled(from, until, i => _slides[i]), slides, OverSlip(from, until), Known(_lap.KnowsKerbs, from, until, TraceMarks.Kerb), Known(_lap.KnowsAbs, from, until, TraceMarks.Abs),
+            Known(_lap.KnowsTraction, from, until, TraceMarks.TractionControl), _lap.Lap.FuelUsed);
+    }
+
+    private (float Sum, float Seconds)[] BalanceBySpeed()
+    {
+        var sums = new (float Sum, float Seconds)[3];
+        for (var i = _lap.LineFrom + 1; i <= _lap.LineUntil; i++)
+        {
+            if (!Tells(i) || float.IsNaN(_balance[i])) continue;
+            ref var sum = ref sums[(int)Corner.SpeedOf(_samples[i].Speed)];
+            sum = (sum.Sum + (_balance[i] * _seconds[i]), sum.Seconds + _seconds[i]);
+        }
+        return sums;
     }
 
     private int[] RearSlip()

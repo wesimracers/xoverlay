@@ -231,6 +231,8 @@ internal sealed class StageSpeaker(TalkStage stage) : ISpeaker
     /// <summary>No speaker is plugged in: sound is thrown away.</summary>
     public bool Dead { get; set; }
 
+    public IReadOnlyList<AudioDevice> Devices => [];
+    public string Problem => "";
     public TimeSpan Heard => TimeSpan.FromSeconds(_heard / (double)Rate);
 
     /// <summary>What was heard, text by text. A text that was cut off ends with dots.</summary>
@@ -306,6 +308,7 @@ internal sealed class StageMicrophone(TalkStage stage) : IMicrophone
     private readonly List<(SoundHandler OnSound, double Since)> _open = [];
     private int _steps;
 
+    public IReadOnlyList<AudioDevice> Devices => [];
     public string Problem { get; set; } = "";
     public int Open => _open.Count;
     public int Opened { get; private set; }
@@ -339,6 +342,7 @@ internal sealed class StageRace(TalkStage stage) : IRaceAccess
     public RaceState State { get; } = new(NoKnowledge.Instance);
     /// <summary>Seconds until it has a moment. Infinity: it hangs.</summary>
     public double Delay { get; set; } = 0.016;
+    public bool Driving { get; set; } = true;
     public double Clock => stage.Now;
 
     public void Follow(Action<RaceState>? everyFrame)
@@ -372,7 +376,9 @@ internal enum Trouble : byte
 internal sealed class StageVoice(TalkStage stage) : ILiveVoice
 {
     public string Provider => "stage";
-    public LiveVoiceTraits Traits => new(24_000, StageSpeaker.Rate, Exact, Bills);
+    public LiveVoiceTraits Traits => new(24_000, StageSpeaker.Rate, Exact, Bills, null);
+    public IReadOnlyList<VoiceInfo> Voices => [];
+    public IReadOnlyList<string> Models => [];
 
     public bool Exact { get; set; }
     public bool Bills { get; set; } = true;
@@ -553,6 +559,7 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
     public int SampleRate => StageSpeaker.Rate;
     public IReadOnlyList<VoiceInfo> Voices => [];
     public bool Exact { get; set; } = true;
+    public TimeSpan LeadTime => TimeSpan.Zero;
     public double FirstSound { get; set; } = 0.5;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "xai", "test").Error;

@@ -216,15 +216,15 @@ public sealed class IRacingSessionTests
         simulator.Step(1, truth);
         game.WriteText(FakeIRacing.Describe(simulator.Info, truth, truth.PlayerIndex));
         Assert.Equal(ReadResult.Nothing, Rows(20));
-        Assert.Equal(1, worker.Count);
+        Assert.Single(worker.Jobs);
         // Before the first text is ready the driver joins another event.
         reader.Close();
         game.WriteText(FakeIRacing.Describe(simulator.Info, truth, truth.PlayerIndex, eventNumber: 555));
         Rows(3);
-        Assert.True(worker.One());
+        worker.Jobs.Dequeue()();
         Assert.Equal(ReadResult.Nothing, Rows(1));
         Rows(3);
-        Assert.True(worker.One());
+        worker.Jobs.Dequeue()();
         Assert.Equal(ReadResult.Fresh, Rows(1));
         Assert.Equal("iracing-555-0", reader.Info.EventKey);
 
@@ -277,7 +277,7 @@ public sealed class IRacingSessionTests
         var file = Path.GetTempFileName();
         try
         {
-            File.WriteAllText(file, $"[Misc]\r\nautoResetPitBox=1\r\n{line}\r\nirsdkEnableDisk=1\r\nirsdkLogSetup=0\r\n");
+            File.WriteAllText(file, $"[Misc]\r\nautoResetPitBox=1\r\n{line}\r\nirsdkEnableDisk=1\r\n");
             // iRacing writes the file when it starts, which is when we look.
             using (new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
             {
@@ -286,7 +286,6 @@ public sealed class IRacingSessionTests
                 Assert.Equal(isOff, reader.Problem is not null);
                 if (isOff) Assert.Contains("change irsdkEnableMem to 1", reader.Problem);
                 Assert.Null(AppIni.WhyNoFiles(file));
-                Assert.Contains("change irsdkLogSetup to 1", AppIni.WhyNoSetup(file));
             }
             Assert.StartsWith("[Misc]", File.ReadAllText(file));
         }
@@ -294,5 +293,12 @@ public sealed class IRacingSessionTests
         {
             File.Delete(file);
         }
+    }
+
+    private sealed class Later : IWorker
+    {
+        public Queue<Action> Jobs { get; } = new();
+
+        public void Run(Action job) => Jobs.Enqueue(job);
     }
 }

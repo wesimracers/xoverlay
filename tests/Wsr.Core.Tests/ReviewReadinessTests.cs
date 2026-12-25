@@ -3,14 +3,19 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>What the app asks the driver for before a race, and in which order.</summary>
-public sealed class ReviewReadinessTests : WithFolder
+public sealed class ReviewReadinessTests : IDisposable
 {
     private static readonly Known Missing = new(Trust.Unknown), There = new(Trust.Measured);
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [Fact]
     public void An_evening_of_practice_ticks_one_line_after_the_other()

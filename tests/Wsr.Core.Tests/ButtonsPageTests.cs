@@ -4,6 +4,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
 using Wsr.Tests;
 using Wsr.Tests.Shared;
 using static Wsr.Core.Tests.ButtonsBench;

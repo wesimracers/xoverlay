@@ -169,12 +169,6 @@ public sealed class ReplayReader : IGameReader
         return more.Count > 0;
     }
 
-    /// <summary>For a race state that is fed while windows and buttons stay alive.</summary>
-    internal static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(5);
-
-    /// <summary>Seconds from one frame to the next that are enough when so many seconds go in quickly. LMU itself measures its cars five times a second.</summary>
-    internal static double StepThrough(double seconds) => seconds > 3 * 3600 ? 0.2 : 0.1;
-
     /// <summary>
     /// Feeds a race state up to this session time, but not longer than <paramref name="atMost"/>: call it again until it says
     /// true. So a long race can be caught up in slices of a few milliseconds while windows and buttons stay alive.

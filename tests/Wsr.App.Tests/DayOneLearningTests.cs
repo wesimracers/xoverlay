@@ -7,16 +7,19 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
 /// <summary>Old telemetry is read on real Windows: beside games, and not out of a cloud.</summary>
-[Collection(Alone.Name)]
-public sealed class DayOneLearningTests : WithFolder
+[Collection(WholeRaces.Name)]
+public sealed class DayOneLearningTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-learning").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     private static AppSettings Settings(bool? reads) => new() { Recording = { OldTelemetry = reads } };
 
     private LearningService Service(SlowWorker worker, IReadOnlyList<string> games, out KnowledgeStore knowledge)
@@ -26,13 +29,13 @@ public sealed class DayOneLearningTests : WithFolder
         return new LearningService(new Learning(_folder, knowledge, files, NoCars.Instance, worker), worker, games, () => [("iRacing", _folder, "*.ibt"), ("Le Mans Ultimate", Path.Combine(_folder, "none"), "*.duckdb")]);
     }
 
-    /// <summary>What the window thread does once a second, a little faster. When some window fills the screen at the beginning, the service waits for twenty calm seconds first.</summary>
+    /// <summary>What the window thread does once a second, a little faster.</summary>
     private static void Wait(LearningService service, Func<bool> done, string what)
     {
         var started = Stopwatch.StartNew();
         while (!done())
         {
-            Assert.True(started.Elapsed.TotalSeconds < 120, $"Waited in vain until {what}. It says: {service.State.Text}");
+            Assert.True(started.Elapsed.TotalSeconds < 30, $"Waited in vain until {what}. It says: {service.State.Text}");
             service.Check();
             Thread.Sleep(50);
         }
@@ -49,7 +52,7 @@ public sealed class DayOneLearningTests : WithFolder
         {
             service.Apply(Settings(no));
             for (var i = 0; i < 5; i++) service.Check();
-            Assert.Equal((Health.Off, ""), (service.State.Health, service.State.Text));
+            Assert.Equal((ServiceHealth.Off, ""), (service.State.Health, service.State.Text));
         }
         service.Apply(Settings(true));
         Wait(service, () => service.State.Text == "2 sessions, 1 car, 1 track. All of it is read.", "all is read");
@@ -81,7 +84,7 @@ public sealed class DayOneLearningTests : WithFolder
                 service.Check();
                 Thread.Sleep(50);
             }
-            Assert.Equal((Health.Waiting, "It is read while no game runs."), (service.State.Health, service.State.Text));
+            Assert.Equal((ServiceHealth.Waiting, "It is read while no game runs."), (service.State.Health, service.State.Text));
         }
         finally
         {

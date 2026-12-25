@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;

@@ -30,7 +30,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         {
             using var list = JsonDocument.Parse(await answer.ReadAllAsync(stop));
             // A plan has its own list, already chosen and sorted by OpenAI.
-            if (list.RootElement.At("models") is { ValueKind: JsonValueKind.Array } offered)
+            if (list.RootElement.Inner("models") is { ValueKind: JsonValueKind.Array } offered)
                 return [.. offered.EnumerateArray().Where(model => model.Text("visibility") == "list").Select(model => model.Text("slug"))];
             string[] known = [.. OpenAiModels.Quick.Union(OpenAiModels.Deep)];
             return [.. list.RootElement.GetProperty("data").EnumerateArray().Select(model => model.Text("id")).Where(CanThink)
@@ -109,7 +109,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
             await using var entries = EventStream.ReadAsync(answer.Body, stop).GetAsyncEnumerator(stop);
             while (reply.End is null && await NextAsync(entries))
             {
-                if (reply.Read(entries.Current, plan) is { Length: > 0 } words) yield return new BrainText(words);
+                if (reply.Read(entries.Current.Data, plan) is { Length: > 0 } words) yield return new BrainText(words);
                 // A plan refuses a limit for the length, so we stop listening ourselves.
                 if (plan && reply.Length > request.MaxOutputTokens * 6) reply.Cut();
             }
@@ -125,7 +125,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         }
     }
 
-    private async ValueTask<bool> NextAsync(IAsyncEnumerator<string> entries)
+    private async ValueTask<bool> NextAsync(IAsyncEnumerator<StreamedEvent> entries)
     {
         try
         {
@@ -143,7 +143,7 @@ public sealed class OpenAiBrain(IWeb web, ICredentials keys, ISpending spending,
         var thinksAnyway = request.Depth == ThinkDepth.Off && (OpenAiModels.Thinkers.Contains(request.Model) || _thinkers.ContainsKey(request.Model));
         var depth = thinksAnyway ? ThinkDepth.Low : request.Depth;
         var bytes = new ArrayBufferWriter<byte>(16384);
-        using var json = new Utf8JsonWriter(bytes, AiJson.Plain);
+        using var json = new Utf8JsonWriter(bytes, Json.Plain);
         json.WriteStartObject();
         json.WriteString("model", request.Model);
         json.WriteBoolean("store", false);

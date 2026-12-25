@@ -19,7 +19,7 @@ public sealed class DirectorBudgetTests
             if (state.Me < 0) return;
             var lap = state.Frame.PlayerCar.Lap;
             race.Goal = lap / 3 % 2 == 0 ? Push : Hold;
-            Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door((DoorKind)(lap / 4 % 2), lap + 1, 20, 0.03f) });
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Doors), new[] { new Door((DoorKind)(lap / 4 % 4), lap + 1, 20, 0.03f, -1) });
             Planted.Set(state.Strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, lap + 1, lap + 5, -1) });
             Planted.Set(state.Weather, nameof(WeatherTrend.Track), lap / 5 % 2 == 0 ? TrackTrend.Drying : TrackTrend.GettingWetter);
         };

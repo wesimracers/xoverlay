@@ -43,12 +43,12 @@ internal static class SetupReader
     private static SetupLines ReadNow(SetupSheet sheet)
     {
         var lines = new List<SetupLine>(sheet.Values.Count);
-        var seen = new HashSet<(string, Wheel?, string)>();
+        var seen = new HashSet<(string, Corner4, string)>();
         foreach (var (path, text) in sheet.Values)
         {
             var meaning = SettingNames.Of(path, sheet.Values.ContainsKey);
             var position = sheet.Positions.TryGetValue(path, out var known) ? known : new SettingPosition(-1);
-            if (meaning.Kind == LineKind.Setting && meaning.Id != "gears" && position.Now < 0 && !seen.Add((meaning.Id, meaning.Wheel, text))) continue;
+            if (meaning.Kind == LineKind.Setting && meaning.Id != "gears" && position.Now < 0 && !seen.Add((meaning.Id, meaning.Place, text))) continue;
             var (number, unit, decimals) = Number(text);
             lines.Add(new SetupLine(path, meaning, text, number, unit, decimals, position.Now, position.Lowest, position.Highest));
         }

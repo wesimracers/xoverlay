@@ -3,15 +3,18 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 public sealed class TablesInfoTests
 {
-    private static readonly StandingClock SevenPastNine = new(new(2026, 12, 24, 21, 7, 30, TimeSpan.Zero));
+    private sealed class Clock(int hour, int minute) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 24, hour, minute, 30, TimeSpan.Zero);
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
 
-    private static TablePicture Draw(OverlayContext context) => TablesStage.Draw(new InfoOverlay(SevenPastNine), context);
+    private static TablePicture Draw(OverlayContext context) => TablesStage.Draw(new InfoOverlay(new Clock(21, 7)), context);
 
     /// <summary>The old app showed the laps of the winner of another class. This is the number the driver has really done when the flag falls.</summary>
     [Theory]
@@ -178,7 +181,7 @@ public sealed class TablesInfoTests
     [Fact]
     public void A_heading_that_the_driver_has_written_himself_stays()
     {
-        var picture = TablesStage.Draw(new InfoOverlay(SevenPastNine), TablesStage.Alone(show: frame => frame.TimeRemaining = 2831), new() { Columns = [new() { Id = "time", Header = "REST" }] });
+        var picture = TablesStage.Draw(new InfoOverlay(new Clock(21, 7)), TablesStage.Alone(show: frame => frame.TimeRemaining = 2831), new() { Columns = [new() { Id = "time", Header = "REST" }] });
         Assert.Equal("LAPS REST SIM PC INC", picture.Lines[0]);
     }
 }

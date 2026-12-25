@@ -1,7 +1,7 @@
 namespace Wsr.Engineer.Ai;
 
 /// <param name="BillsWhileOpen">Every open second costs money, silence included.</param>
-public sealed record LiveVoiceTraits(int SampleRateIn, int SampleRateOut, bool SpeaksExactly, bool BillsWhileOpen);
+public sealed record LiveVoiceTraits(int SampleRateIn, int SampleRateOut, bool SpeaksExactly, bool BillsWhileOpen, TimeSpan? IdleLimit);
 
 public sealed record LiveVoiceRequest(string Model, string Voice, string Language, string Rules, string Story, IReadOnlyList<string> Words);
 
@@ -25,12 +25,14 @@ public sealed record LiveSilent : LiveVoiceEvent;
 /// <summary>One answer or command failed, the session goes on: say it another way.</summary>
 public sealed record LiveFailed(AiError Error) : LiveVoiceEvent;
 
-public sealed record LiveEndsSoon : LiveVoiceEvent;
+public sealed record LiveEndsSoon(TimeSpan Left) : LiveVoiceEvent;
 
 public interface ILiveVoice
 {
     string Provider { get; }
     LiveVoiceTraits Traits { get; }
+    IReadOnlyList<VoiceInfo> Voices { get; }
+    IReadOnlyList<string> Models { get; }
 
     Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop);
 }

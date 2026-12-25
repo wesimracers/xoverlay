@@ -174,6 +174,33 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
             }
         }
     }
+
+    /// <summary>The race stands still while he thinks.</summary>
+    private sealed class Still(RaceState race) : IRaceAccess
+    {
+        public double Clock => race.Now;
+
+        public void Follow(Action<RaceState>? everyFrame)
+        {
+        }
+
+        public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop) => Task.FromResult(question(race));
+    }
+
+    private sealed class Mute : ITextToSpeech
+    {
+        public string Provider => "none";
+        public int SampleRate => 24_000;
+        public IReadOnlyList<VoiceInfo> Voices => [];
+        public bool Exact => true;
+        public TimeSpan LeadTime => TimeSpan.Zero;
+
+        public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
 }
 
 /// <summary>A brain of our own: it looks up what the paper says and then says one answer, whatever it is told about it.</summary>
@@ -204,31 +231,5 @@ internal sealed class PaperBrain(Func<ExamQuestion> asked, Func<ExamQuestion, st
         const int piece = 9;
         for (var at = 0; at < text.Length; at += piece) yield return new BrainText(text[at..Math.Min(text.Length, at + piece)]);
         yield return new BrainDone(StopReason.Finished, new BrainTurn(request.CacheKey, request.Model, text, [], default));
-    }
-}
-
-/// <summary>The race stands still while he thinks.</summary>
-internal sealed class Still(RaceState race) : IRaceAccess
-{
-    public double Clock => race.Now;
-
-    public void Follow(Action<RaceState>? everyFrame)
-    {
-    }
-
-    public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop) => Task.FromResult(question(race));
-}
-
-internal sealed class Mute : ITextToSpeech
-{
-    public string Provider => "none";
-    public int SampleRate => 24_000;
-    public IReadOnlyList<VoiceInfo> Voices => [];
-    public bool Exact => true;
-
-    public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
-    {
-        await Task.CompletedTask;
-        yield break;
     }
 }

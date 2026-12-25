@@ -54,7 +54,7 @@ internal static class Picture
         var points = Whole(1, 20);
         var (now, stop) = (Whole(20, 60), Whole(66, 72));
         var (ahead, behind) = (Word("ahead.gap_trend", "closing", "growing", "steady"), Word("behind.gap_trend", "closing", "growing", "steady"));
-        var sheet = new FactSheet(new Units(true, true), true)
+        return new FactSheet(new Units(true, true), true)
             .Block("session").Word("phase", "green").Add("lap", now, FactKind.LapNumber).Add("to_go", Part(2, 60), FactKind.Laps, 1, Trust.Estimated)
                 .Add("total", Whole(61, 120), FactKind.Laps, 0, Trust.Estimated).Add("left", Whole(10, 170) * 60, FactKind.Minutes, 1)
             .Block("me").Word("car", "27").Outside("class", "GTP", 9).Add("place", place, FactKind.Place).Add("class_cars", 26, FactKind.Count)
@@ -89,10 +89,6 @@ internal static class Picture
                 .Word("rain", Word("weather.rain", "no")).Add("air", Whole(5, 38), FactKind.Celsius).Add("track", Whole(8, 55), FactKind.Celsius).Add("wind", 3.9f, FactKind.Speed)
             .Block("limits").Add("points", points, FactKind.Points).Add("limit_points", 25, FactKind.Points).Add("left_points", 25 - points, FactKind.Points)
             .Block("corner").Where("where", new Place(PlaceKind.Turn, 5, "", 0.3f)).Add("lost", Part(0.1f, 1.4f), FactKind.Seconds, 1);
-        // Few games have a forecast, and "no rain on the way" is true only with it. "Fuel only" is true only when the plan keeps the tyres.
-        if (needs.TryGetValue("weather.forecast", out var forecast)) sheet.Block("weather").Word("forecast", forecast);
-        if (needs.TryGetValue("stop.tyres", out var tyres)) sheet.Block("stop").Word("tyres", tyres);
-        return sheet;
 
         float Part(float from, float to, int decimals = 1) => MathF.Round(from + ((float)random.NextDouble() * (to - from)), decimals);
         int Whole(int from, int to) => random.Next(from, to + 1);

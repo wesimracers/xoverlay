@@ -14,11 +14,12 @@ namespace Wsr.Core.Recording;
 public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? time = null)
 {
     /// <summary>Seconds of the session. So far back the picture may hop without a new start. The last stretch before it goes in frame by frame; for what was before, a few of them are enough.</summary>
-    private const double Hop = 0.5, LastPart = 240;
+    private const double Hop = 0.5, LastPart = 240, Coarse = 0.1, Coarser = 0.2, ManyHours = 3 * 3600;
     /// <summary>Seconds of the session. A picture so far from the next recorded frame shows a time nobody has seen.</summary>
     private const double Hole = 2;
     /// <summary>Seconds. A picture that is wound back is followed when it stands or runs again; so short nobody notices that the numbers are late; how often is looked for more, and for another file; when he will not come back to the replay.</summary>
     private const double Rest = 0.3, Blink = 0.1, LookEvery = 2, SearchEvery = 30, Forgotten = 120;
+    private static readonly TimeSpan Slice = TimeSpan.FromMilliseconds(5);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Frame _frame = new();
@@ -88,9 +89,9 @@ public sealed class ReplayRace(Recorder recorder, IWorker worker, TimeProvider? 
             replay.Rewind();
         }
         var fine = target - LastPart;
-        replay.Step = !(replay.NextSessionTime < fine) ? 0 : ReplayReader.StepThrough(replay.EndSessionTime - _begins);
+        replay.Step = !(replay.NextSessionTime < fine) ? 0 : replay.EndSessionTime - _begins > ManyHours ? Coarser : Coarse;
         then.Hurries = replay.Step > 0;
-        if (!replay.Feed(then, _frame, replay.Step > 0 ? fine : target, ReplayReader.Slice) || replay.Step > 0)
+        if (!replay.Feed(then, _frame, replay.Step > 0 ? fine : target, Slice) || replay.Step > 0)
         {
             HasWork = true;
             FallBehind();

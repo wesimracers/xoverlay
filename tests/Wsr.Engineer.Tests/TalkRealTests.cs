@@ -16,7 +16,6 @@ using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
-using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -98,6 +97,8 @@ public sealed class TalkRealTests
 /// <summary>A car with everything of the engineer in it that is real, and a race that stands still in its tenth minute.</summary>
 internal sealed class RealCar : IAsyncDisposable
 {
+    /// <summary>Nobody has a key for OpenAI here.</summary>
+    private static readonly OtherParts Others = new(_ => null!, () => null!, () => null!, () => null!, () => null!);
     private readonly string _folder = Directory.CreateTempSubdirectory("wsr-real-").FullName;
     private readonly LocalVoice _voice;
 
@@ -111,7 +112,7 @@ internal sealed class RealCar : IAsyncDisposable
 
     public PretendGrok Grok { get; } = new();
     public FakeSound Sound { get; } = new();
-    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"]));
+    public FakeEngine Windows { get; } = new(24_000, new VoiceInfo("one", "One", ["en-US"], true));
     public StandingRace Race { get; } = new();
     public CostBook Costs { get; }
     public Radio Radio { get; }
@@ -119,7 +120,7 @@ internal sealed class RealCar : IAsyncDisposable
     public RadioSetup Setup(string voice, Character character)
     {
         var settings = new EngineerSettings { Voice = new() { Provider = voice }, Character = character };
-        var parts = new AiServices(Grok, new OtherAiKeys("openai", "openai-plan", "anthropic", "google"), Costs, _voice).Make(settings);
+        var parts = new AiServices(Grok, new OtherAiKeys("openai", "openai-plan", "anthropic", "google"), Costs, Others with { WindowsMouth = () => _voice }).Make(settings);
         return new RadioSetup(parts, _voice, settings, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false));
     }
 
@@ -225,7 +226,7 @@ internal sealed class PretendGrok : IWeb
         Interlocked.Increment(ref _answers);
         var read = PriceOf(call.Body);
         var text = Trouble > 0 && Chance.Next(4) == 0 ? $"You have {Wrong}, two of six cylinders." : "You are {me.place}.";
-        var body = new SlowBody(stop);
+        var body = new StreamedBody(stop);
         _ = WriteAsync();
         return new WebAnswer(200, [], body);
 
@@ -233,7 +234,7 @@ internal sealed class PretendGrok : IWeb
         {
             foreach (var word in text.Split(' '))
             {
-                body.Events($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
+                body.Write($$"""{"type":"response.output_text.delta","delta":{{JsonSerializer.Serialize(word + " ")}}}""");
                 await Task.Delay(10, CancellationToken.None);
             }
             if (day.Silent || day.Breaks) Charge(read);
@@ -242,7 +243,7 @@ internal sealed class PretendGrok : IWeb
             {
                 const long ticks = 12_345_678;
                 Charge(ticks / 10_000_000_000m);
-                body.Events($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
+                body.Write($$$"""{"type":"response.completed","response":{"usage":{"input_tokens":900,"output_tokens":9,"total_tokens":909,"cost_in_usd_ticks":{{{ticks}}}},"output":[]}}""");
             }
             body.End();
         }
@@ -262,6 +263,41 @@ internal sealed class PretendGrok : IWeb
             _known[name] = question.Length;
             return (known / 4 * PerTokenKnown) + ((question.Length - known) / 4 * PerToken);
         }
+    }
+
+    /// <summary>A body that arrives entry by entry.</summary>
+    private sealed class StreamedBody(CancellationToken stop) : Stream
+    {
+        private readonly Channel<byte[]> _pieces = Channel.CreateUnbounded<byte[]>();
+        private ReadOnlyMemory<byte> _rest;
+
+        public void Write(string entry) => _pieces.Writer.TryWrite(Encoding.UTF8.GetBytes($"data: {entry}\n\n"));
+        public void End() => _pieces.Writer.TryComplete();
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            using var both = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop);
+            if (_rest.IsEmpty)
+            {
+                if (!await _pieces.Reader.WaitToReadAsync(both.Token) || !_pieces.Reader.TryRead(out var piece)) return 0;
+                _rest = piece;
+            }
+            var count = Math.Min(buffer.Length, _rest.Length);
+            _rest[..count].CopyTo(buffer);
+            _rest = _rest[count..];
+            return count;
+        }
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     // ---- ears and mouth ----

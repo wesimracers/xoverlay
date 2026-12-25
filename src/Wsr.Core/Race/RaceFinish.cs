@@ -16,9 +16,8 @@ public sealed class RaceFinish : RaceModule
     private const double Patience = 120, Clearly = 3;
     /// <summary>So many different races of the leader are played, and at most so many numbers above and below the mean are looked at.</summary>
     private const int Runs = 40, Widest = 200;
-    /// <summary>Seconds: a stint and the loss of a stop while nobody of the class has shown them yet.</summary>
-    internal const float UsualStint = 3000;
-    private const double UsualLoss = 65;
+    /// <summary>Seconds: a stint and the loss of a stop while the class has not shown them yet.</summary>
+    private const double UsualStint = 3000, UsualLoss = 65;
     /// <summary>What a stop takes even when only a drop of fuel is missing, as a share of a full one; what a car takes at least that has come in, needed or not, as a share of a tank; and seconds that nobody knows of every stop.</summary>
     private const double ShortStop = 0.43, AnyStop = 0.5, StopNoise = 12;
     /// <summary>Share of a lap that a car on dry tyres still gains until the track is dry. One step of wetness takes at least DryingStep seconds, and until then the pace may be wrong by WetDoubt.</summary>
@@ -60,6 +59,7 @@ public sealed class RaceFinish : RaceModule
     public float SecondsToGo { get; private set; }
     /// <summary>The car that ends the race, -1 when unknown.</summary>
     public int Leader { get; private set; }
+    public float LeaderLapsToGo { get; private set; }
     /// <summary>The player is on the last lap.</summary>
     public bool LastLap { get; private set; }
     /// <summary>The player has taken the flag.</summary>
@@ -70,7 +70,7 @@ public sealed class RaceFinish : RaceModule
         Array.Fill(_seen, (double.NaN, double.NaN));
         Array.Clear(_plans);
         (_next, _zero, _fitted) = (0, double.NaN, 0);
-        (Leader, Finished) = (-1, false);
+        (Leader, LeaderLapsToGo, Finished) = (-1, float.NaN, false);
         Know(-1);
     }
 
@@ -101,7 +101,7 @@ public sealed class RaceFinish : RaceModule
         var (laps, part) = (Math.Floor(_seen[me].Distance), _seen[me].Distance % 1);
         // The game may say it a moment after the line.
         if (!double.IsNaN(laps)) Know((int)laps + (part < 0.1 ? 0 : 1));
-        (LapsToGo, SecondsToGo) = (0, 0);
+        (LapsToGo, SecondsToGo, LeaderLapsToGo) = (0, 0, 0);
         Race.Events.Add(RaceEventKind.PlayerFinished, me, lap: LapsTotal);
     }
 
@@ -147,6 +147,7 @@ public sealed class RaceFinish : RaceModule
         if (!mine.IsRacing) Know(-1);
         if (!double.IsNaN(Race.Session.WonAt))
         {
+            LeaderLapsToGo = 0;
             if (mine.IsRacing) AfterTheWinner(mine);
             return;
         }
@@ -156,6 +157,7 @@ public sealed class RaceFinish : RaceModule
         Leader = double.IsNaN(left) ? -1 : LeaderAt(left, limit);
         if (Leader < 0)
         {
+            LeaderLapsToGo = float.NaN;
             Know(-1);
             if (mine.IsRacing && double.IsInfinity(left)) BeforeAnyLap(me, limit);
             return;
@@ -164,6 +166,7 @@ public sealed class RaceFinish : RaceModule
         // Over the line with the clock at zero or all laps done: LMU and rFactor 2 say one timing table later that he has finished.
         // Until then nothing changes, or he would seem to need another lap.
         if ((left == 0 || first.Distance >= limit) && first.Distance % 1 * first.Pace < JustOver) return;
+        LeaderLapsToGo = (float)(EndOf(first, left, limit, 0, out _) - first.Distance);
         if (!(mine.Pace > 0))
         {
             // The number of laps still holds. How long they take nobody knows without a pace: the last number would stand still.

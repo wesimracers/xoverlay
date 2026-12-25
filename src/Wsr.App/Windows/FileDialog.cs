@@ -9,7 +9,7 @@ namespace Wsr.App.Windows;
 internal sealed unsafe class FileDialog : IDisposable
 {
     private static readonly Guid OpenDialog = new("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7"), Face = new("D57C7288-D4AD-4768-BE02-9D969532D960");
-    private nint _dialog = Com.Create(OpenDialog, Face);
+    private readonly nint _dialog = Com.Create(OpenDialog, Face);
 
     /// <param name="filter">"Setups|*.sto;*.svm", more of them after another "|". Empty = a folder is wanted.</param>
     public void Prepare(string title, string filter)
@@ -37,20 +37,20 @@ internal sealed unsafe class FileDialog : IDisposable
         var answer = ((delegate* unmanaged<nint, nint, int>)Com.Method(_dialog, 3))(_dialog, owner);
         if (answer == cancelled) return null;
         Com.Check(answer);
-        nint item = 0;
+        nint item = 0, name = 0;
         try
         {
             Com.Check(((delegate* unmanaged<nint, nint*, int>)Com.Method(_dialog, 20))(_dialog, &item));
             const uint pathOnDisk = 0x80058000;
-            char* name;
-            Com.Check(((delegate* unmanaged<nint, uint, char**, int>)Com.Method(item, 5))(item, pathOnDisk, &name));
-            return Com.TakeText(name);
+            Com.Check(((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(item, 5))(item, pathOnDisk, &name));
+            return new string((char*)name);
         }
         finally
         {
-            Com.Release(ref item);
+            Com.CoTaskMemFree(name);
+            Com.Release(item);
         }
     }
 
-    public void Dispose() => Com.Release(ref _dialog);
+    public void Dispose() => Com.Release(_dialog);
 }

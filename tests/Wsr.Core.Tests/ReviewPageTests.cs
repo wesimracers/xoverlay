@@ -15,11 +15,17 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The pages before and after the race, used like a person does.</summary>
-public sealed class ReviewPageTests : WithFolder
+public sealed class ReviewPageTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private readonly RaceMemory _memory;
 
     public ReviewPageTests() => _memory = new RaceMemory(_folder, RunAtOnce.Instance);
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     // ---- after the race ----
 
@@ -325,26 +331,6 @@ public sealed class ReviewPageTests : WithFolder
         Assert.Equal(2, Rules().Count);
     }
 
-    /// <summary>Without a key nobody understands what he says, so he must be able to order it here.</summary>
-    [Fact]
-    public void What_the_engineer_shall_tell_in_every_race_is_chosen_from_a_list()
-    {
-        var stage = Open("Before the race", app => app.Status = AppStatus.Empty);
-        List<TellMe> Wishes() => stage.App.Settings.Race.TellMe;
-        Switch(stage, "When the car behind is within");
-        Assert.Equal((TellMeKind.BehindWithin, 2), (Assert.Single(Wishes()).Kind, Wishes()[0].Value));
-        stage.Ui.Focus(Node(stage, UiRole.Slider, "When the car behind is within").Id);
-        stage.Key(UiKey.Left);
-        Assert.Equal(1.5f, Wishes()[0].Value);
-        Assert.True(stage.Shows("1.5 s"));
-        Switch(stage, "The gap ahead every");
-        Assert.Equal((TellMeKind.AheadEvery, 5), (Wishes()[1].Kind, Wishes()[1].Value));
-        Switch(stage, "When the car behind is within");
-        Assert.Equal(TellMeKind.AheadEvery, Assert.Single(Wishes()).Kind);
-        stage.App.Undo();
-        Assert.Equal(2, Wishes().Count);
-    }
-
     [Fact]
     public void Places_where_it_keeps_going_wrong_are_shown_with_what_they_have_in_common()
     {
@@ -473,5 +459,16 @@ public sealed class ReviewPageTests : WithFolder
     {
         var box = Node(stage, UiRole.Switch, name).Box;
         stage.Click(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+    }
+
+    /// <summary>A worker that works only when it is told to.</summary>
+    private sealed class Later : IWorker
+    {
+        private readonly Queue<Action> _jobs = new();
+        public void Run(Action job) => _jobs.Enqueue(job);
+        public void Finish()
+        {
+            for (var count = _jobs.Count; count > 0; count--) _jobs.Dequeue()();
+        }
     }
 }

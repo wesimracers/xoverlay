@@ -2,7 +2,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -73,7 +72,7 @@ public sealed class TrackTests
     [Fact]
     public void Corners_keep_their_numbers_from_evening_to_evening_and_from_car_to_car()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         first.RunLaps(3.1);
         var learned = first.Race.Track.Corners;
@@ -103,7 +102,7 @@ public sealed class TrackTests
     [Fact]
     public void One_clean_lap_is_enough_for_the_next_session_and_an_unclean_one_is_not()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var practice = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         practice.RunLaps(1.2);
         practice.Race.End();
@@ -141,7 +140,7 @@ public sealed class TrackTests
     [Fact]
     public void A_track_that_was_rebuilt_is_learned_anew()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var old = new DemoTrack("Demo Park", Metres, new Bend(0.1f, 90, 45), new Bend(0.3f, 90, 50), new Bend(0.6f, 100, -60), new Bend(0.8f, 80, 40));
         var before = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = old }, shelf);
         before.RunLaps(3.1);
@@ -246,14 +245,27 @@ public sealed class TrackTests
     }
 
     [Fact]
-    public void Without_a_certain_number_a_place_is_a_share_of_the_lap()
+    public void Without_a_certain_number_a_place_is_a_share_of_the_lap_or_has_the_drivers_name()
     {
-        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
+        var shelf = new TrackShelf();
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         evening.Info = evening.Info with { Track = evening.Info.Track with { TurnCount = 12 } };
         evening.RunLaps(3.1);
         var track = evening.Race.Track;
         var corner = track.Corners[5];
         Assert.Equal((0, PlaceKind.Share, ""), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Name));
+        track.Rename(6, "  the bus\n stop ");
+        Assert.Equal(new Place(PlaceKind.Turn, 0, "the bus stop", corner.Apex), track.PlaceAt(corner.Apex));
+        var behind = track.Corners[5].Exit + 0.01f;
+        Assert.Equal(new Place(PlaceKind.StraightAfterTurn, 0, "the bus stop", behind), track.PlaceAt(behind));
+        track.Rename(99, "nowhere");
+        // The name is there next time, also when the PC was switched off in the middle of the session.
+        var next = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
+        next.Run(20);
+        Assert.Equal("the bus stop", next.Race.Track.Corners[5].Name);
+        Assert.Equal(new Place(PlaceKind.Turn, 6, "the bus stop", corner.Apex), next.Race.Track.PlaceAt(corner.Apex));
+        next.Race.Track.Rename(6, "");
+        Assert.Equal(new Place(PlaceKind.Turn, 6, "", corner.Apex), next.Race.Track.PlaceAt(corner.Apex));
     }
 
     [Fact]
@@ -312,7 +324,7 @@ public sealed class TrackTests
     [Fact]
     public void In_the_pit_lane_and_without_a_driver_nothing_is_promised()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         first.RunLaps(3.1);
         first.Race.End();

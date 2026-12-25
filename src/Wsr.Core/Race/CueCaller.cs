@@ -19,6 +19,8 @@ public sealed class CueCaller
     private const double Decides = 2;
     /// <summary>Of the target's speed at the same place. Slower is no lap: he comes back from the grass, warms his tyres or saves the car.</summary>
     private const float AtPace = 0.8f;
+    /// <summary>From here on a foot is on the brake or the throttle.</summary>
+    private const float BrakeOn = 0.05f, ThrottleOn = 0.1f;
     private TargetCue _cue = TargetCue.None;
     /// <summary>Null = not decided yet.</summary>
     private bool? _plays;
@@ -42,7 +44,7 @@ public sealed class CueCaller
     {
         _plays ??= !race.Driving.InTraffic && race.Target.Lap is { } lap && race.Frame.Player.Speed > lap.SpeedAt(race.Track.Here) * AtPace;
         // He has done it already: whatever he hears now comes too late. At the end of the corner before, the foot may still be there.
-        var isOn = kind == CueKind.Brake ? race.Frame.Player.Brake >= DrivingReview.BrakeOn : race.Frame.Player.Throttle >= DrivingReview.ThrottleOn;
+        var isOn = kind == CueKind.Brake ? race.Frame.Player.Brake >= BrakeOn : race.Frame.Player.Throttle >= ThrottleOn;
         if (isOn && _footWasOff) _plays = false;
         _footWasOff |= !isOn;
     }

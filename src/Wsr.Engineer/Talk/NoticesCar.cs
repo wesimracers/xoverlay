@@ -2,6 +2,7 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
@@ -145,8 +146,6 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: < 1 } || !plan.Available || plan.LapsKnown < EnoughLaps || race.Strategy.Plan is not { Stops.Count: 0 } || race.Strategy.Goal.Kind == GoalKind.Save)
         {
             _outlook = Outlook.Unknown;
-            // Then he also waits to hear that it is enough.
-            if (race.Strategy.Goal is { Kind: GoalKind.Save, Reason: GoalReason.SavingReachesTheFlag }) _shortOn = LapOf(race);
             if (Waits is not { Call: "fuel.low" or "energy.low" }) Drop();
             return;
         }
@@ -155,8 +154,8 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (race.Now - _since < Settled || outlook == Outlook.Enough) Drop();
         else if (outlook == Outlook.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
         else if (outlook == Outlook.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
-        // Only as an answer to "short", and as urgent: until then he lifts and loses time.
-        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length), urgency: 2);
+        // Only as an answer to "short".
+        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
         else Drop();
     }
 
@@ -304,21 +303,18 @@ internal sealed class SwitchNotice() : Notice("switches")
     protected override void Over(RaceState race, Remark remark) => _told = race.Cockpit.Forgotten;
 }
 
-/// <summary>
-/// On the grid, only when something is wrong: fuel is missing for a race that needs no stop, the setup is made for something else, or
-/// other pit rules than last time. The panel shows the same.
-/// </summary>
+/// <summary>On the grid, only when something is wrong: fuel is missing for a race that needs no stop, or other pit rules than last time. The panel shows the same.</summary>
 internal sealed class CheckNotice() : Notice("checks")
 {
     private const double Settled = 10;
     private double _since;
-    private bool _fuel, _setup, _rules;
+    private bool _fuel, _rules;
 
     public override double Every => 2;
     public override bool Counts => false;
     public override bool AnyWords => false;
 
-    public override void Reset() => (_since, _fuel, _setup, _rules) = (double.NaN, false, false, false);
+    public override void Reset() => (_since, _fuel, _rules) = (double.NaN, false, false);
 
     public override void Look(RaceState race)
     {
@@ -330,8 +326,6 @@ internal sealed class CheckNotice() : Notice("checks")
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
         if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
-        // In the formation lap it is too late for another one.
-        else if (!_setup && race.Session.Phase != SessionPhase.Formation && GridCheck.WrongSetup(race).Length > 0) Want(race, "check.setup", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;
@@ -340,5 +334,5 @@ internal sealed class CheckNotice() : Notice("checks")
         }
     }
 
-    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup) = (_fuel | remark.Call == "check.fuel", _setup | remark.Call == "check.setup");
+    protected override void Over(RaceState race, Remark remark) => _fuel |= remark.Call == "check.fuel";
 }

@@ -47,7 +47,7 @@ internal sealed class DoctorService : IAppService
         loop.Watch(NoticeSession);
         var data = app.Folders;
         Add(() => [Checks.Game(loop.Status.Problem)]);
-        Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never), Checks.Setup(AppIni.WhyNoSetup(AppIni.UsualPlace))]);
+        Add(() => loop.Status.Sim is not (Sim.None or Sim.IRacing) ? [] : [Checks.Game(AppIni.WhyNoData(AppIni.UsualPlace)), Checks.Files(AppIni.WhyNoFiles(AppIni.UsualPlace), _settings.SetupLab.Telemetry != RecordWhen.Never)]);
         Add(() => Checks.SharedData(data.Problem, data.Ahead));
         Add(() => [Checks.Drive(Path.GetPathRoot(data.Data)!.TrimEnd('\\'), FreeBytes(data.Data))]);
         Add(() => [Checks.Power(PowerNow())]);
@@ -55,7 +55,6 @@ internal sealed class DoctorService : IAppService
         Add(() => Checks.Parts(_parts));
         Add(() => Checks.OtherPrograms(Programs.Running(Checks.OtherProgramNames), EngineerTalks));
         Add(() => [Checks.Microphone(MicrophoneIsBlocked(), EngineerTalks && app.Service<IEngineerDesk>().Crew.Ears.Length > 0)]);
-        Add(() => [Checks.GarageCover(_settings.Stream.GarageCover, Programs.Runs(["obs64"]), app.Service<IStreamPages>().CoverNow)]);
         Add(OnTheGrid);
     }
 
@@ -72,9 +71,9 @@ internal sealed class DoctorService : IAppService
     /// <summary>Gets what was found, for the grid; null as soon as it says nothing any more. Called on any thread.</summary>
     public Action<CheckUp?>? Found { get; init; }
 
-    public ServiceState State => _result is { } result ? new(result.Ready ? Health.Good : Health.Attention, result.Short)
-        : RaceIsOn ? new(Health.Good, "The race is on.")
-        : new(Health.Waiting, "Not looked yet.");
+    public ServiceState State => _result is { } result ? new(result.Ready ? ServiceHealth.Good : ServiceHealth.Attention, result.Short)
+        : RaceIsOn ? new(ServiceHealth.Good, "The race is on.")
+        : new(ServiceHealth.Waiting, "Not looked yet.");
 
     /// <summary>Another check, before the app starts. It runs on the background thread and must not wait for anything.</summary>
     public void Add(Func<IEnumerable<Finding?>> check) => _checks.Add(check);
