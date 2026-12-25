@@ -85,7 +85,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public bool Ready { get; private set; }
     public IReadOnlyList<Corner> Corners { get; private set; } = [];
     /// <summary>The same, and the kinks that the circuit counts as well although nobody lifts for them: whoever knows the track misses their numbers on a map.</summary>
-    public IReadOnlyList<Corner> Turns { get; private set; } = [];
+    public IReadOnlyList<Corner> Turns => _kinks.Length == 0 ? Corners : _withKinks;
+    private IReadOnlyList<Corner> _withKinks = [];
     /// <summary>The outline at 400 equal steps of the lap, empty until known.</summary>
     public IReadOnlyList<TrackPoint> Outline => _outline.Shape;
     /// <summary>Track length in metres, NaN when unknown.</summary>

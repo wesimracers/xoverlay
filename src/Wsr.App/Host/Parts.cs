@@ -136,7 +136,7 @@ internal sealed class Parts : IDisposable
         };
         Loop.Watch(target.Follow);
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy), () => oldApps.Widget);
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy) { Book = Debug }, () => oldApps.Widget);
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);

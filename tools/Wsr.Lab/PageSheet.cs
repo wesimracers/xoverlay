@@ -90,11 +90,12 @@ internal static class PageSheet
         Errors = [new Fault("IOException 0x80070020", ["Wsr.Core.Util.SafeFile.Write", "Wsr.Core.Settings.SettingsStore.Flush"], DateTimeOffset.Now, "1.3.4")],
     }.Write();
 
-    private static Stage Debugging((int, int, float) at, string page) => Open(at, page, app =>
+    /// <param name="problem">Not empty: nothing can be saved, and there is nothing yet.</param>
+    private static Stage Debugging((int, int, float) at, string page, string problem = "") => Open(at, page, app =>
     {
         app.Settings.Limits.Debug = true;
-        app.Extras.Insert(0, new StandInFiles { State = new DebugState(1234L << 20, 118.0 * (1 << 20)) });
-        app.Status = app.Status with { Debug = "Debug is on: 1.2 GB" };
+        app.Extras.Insert(0, new StandInFiles { State = problem.Length > 0 ? new DebugState(0, Problem: problem) : new DebugState(1234L << 20, 118.0 * (1 << 20)) });
+        app.Status = app.Status with { Debug = problem.Length > 0 ? "Debug cannot save" : "Debug is on: 1.2 GB" };
     });
 
     private static readonly (string Name, Func<(int Width, int Height, float Scale), Stage> Prepare)[] Scenes =
@@ -272,7 +273,9 @@ internal static class PageSheet
         ("general-debug", at => Debugging(at, "General")),
         ("general-debug-ask", at => Debugging(at, "General").Click("Keep everything for finding a fault")),
         ("general-debug-search", at => Debugging(at, "Home").Click("Find a setting").Type("microphone")),
+        ("general-debug-full", at => Debugging(at, "General", "Less than 1 GB is free on this drive, so nothing more is saved.")),
         ("home-debug", at => Debugging(at, "Home")),
+        ("home-debug-full", at => Debugging(at, "Home", "Less than 1 GB is free on this drive, so nothing more is saved.")),
         ("workshop", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, Changed()))),
         ("workshop-code", at => Open(at, WorkshopPage.Name, app =>
         {

@@ -499,6 +499,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
                       HE                    The engineer.
                       HELD BACK, CUT OFF    What he kept to himself or did not finish, and why. Of an AI too: what the check did not let through.
                       CAME TRUE, WAS WRONG  What became of something that he had said about the race to come.
+                      CHAT                  That a message was read aloud, or an answer spoken. The words are not kept.
         voice         What the driver said while he held the talk button.
         ai.txt        What an AI was asked and what it answered.
         overlays.txt  What stood on the overlays, every five seconds when something had changed.
