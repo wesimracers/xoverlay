@@ -57,12 +57,13 @@ internal sealed partial class SetupTalk
 
     private void ForgetPlan() => (_plan, _longer, _isPlanning) = (new Plan(), 0, false);
 
-    /// <summary>In the garage he may begin himself: in a test session he asks for the plan, and after a complaint he comes back to it.</summary>
+    /// <summary>He may begin himself: in the garage he comes back to a complaint, and before the first lap of a test session he asks for the plan, in the garage or in the car.</summary>
     private void Begin(RaceState race)
     {
         if (IsAtWork || _news is null || !_lab.IsReady || _lab.IsFixed || race.Session.Kind is not (SessionKind.Practice or SessionKind.Testing) || race.Frame.Player.InReplay) return;
         if (_feeling is { } felt)
         {
+            if (race.Frame.Player.Driving) return;
             _feeling = null;
             var known = DataShows(felt);
             _plan = new Plan { Complaint = felt.Feeling, Where = felt.Phase };
@@ -70,8 +71,8 @@ internal sealed partial class SetupTalk
             if (known is { } agrees) facts.Word("agrees", agrees ? "yes" : "no");
             Ask(race, Asks.Something, "feel.data", facts);
         }
-        // Only where somebody can answer him, and only once.
-        else if (!_opened && race.Session.Kind == SessionKind.Testing && (Hears || HasButtons(settings())))
+        // Only where somebody can answer him, only once, and never when the driver comes back: he may be about to leave.
+        else if (!_opened && !_wasOut && race.Session.Kind == SessionKind.Testing && (Hears || HasButtons(settings())))
         {
             _opened = true;
             Ask(race, Asks.Time, "setup.open");

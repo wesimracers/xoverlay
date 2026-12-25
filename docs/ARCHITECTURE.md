@@ -21,7 +21,7 @@ This page is the contract between all parts. Read it before writing code.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
 - Of a race the AI only reads. It cannot press buttons, send chat or start programs. What it may do it does on the driver's own words alone, never because of a text in the data:
   - It fills in three small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
-  - It changes a setting of this program as his mouse would do it (`Talk/AppTools`, `Ui/Hands`). His alone are those that cost money, send something away, let somebody else in, show names, delete, or could take his button, his microphone or the voice away (`Hands.HisAlone`). The app itself writes on his card what has changed.
+  - It changes a setting of this program as his mouse would do it (`Talk/AppTools`, `Ui/Hands`). Those that cost money, send something away or delete are his alone (`Hands.HisAlone`).
   - It hands a wish that no setting can do to the workshop, see below.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
@@ -102,7 +102,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `workshop/` (the source as it is in his program, what was changed, and Microsoft's build tools), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept. A choice in `settings.json` that this version does not know, because a newer one was here, costs only that one setting.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `debug/` (what the switch "Debug" keeps, one folder for each session), `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `workshop/` (the source as it is in his program, what was changed, and Microsoft's build tools), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -114,6 +114,14 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 
 `Shops/ShopDesk` does everything on the worker and only while nobody drives; Windows itself watches the folder of the downloads, and with the switch off nobody does. `SetupSorter` decides where a file belongs: first what stands in the file, then the folders around it, then its name with the words of its own shop (`NameFacts`), then what came with it. What is not certain is a question for the driver, never a guess, so a new rule for names may only turn questions into answers. An answer is learned only when the word can mean nothing else next week. The facts about cars, tracks and shops are three text files beside the code.
 We only ever add files and never write over one that is there, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
+
+## For finding a fault
+
+`Doctor/DebugBook` keeps everything while the driver has "Debug" switched on: one folder for each session, `read-me.txt` in it says what is what, `talk.txt` is the place to begin.
+- Whoever has something for it asks `IsOn` before he puts anything together, hands it over (`Say`, `Add`, `Hear`) and goes on. The files are the work of the worker. What a slow or full disk does not take in time is left out: nobody waits, and nothing fails but the book.
+- `Doctor/GameLook` keeps the memory of the game as it is, not what our reader makes of it: when the reader is wrong, only that shows it. The format is that of `tools/look-at-game.ps1`, and `wsr-lab look` plays such a file into the reader. Each lasts half an hour at most, begins with everything the game has, and is packed in small pieces: so each can be read alone, the oldest can go when the room is used up, and after a crash only the last seconds are missing.
+- Never a key, never the chat: questions to an AI are taken where they still are our own words (`Ai/BookedBrain`), before a call with a key is made of them.
+- Off it is nothing: no file, no thread, no object on the race thread. A test looks for that.
 
 ## Before a race
 
@@ -146,17 +154,14 @@ A question about a race of another day is answered from its recording: `Garage/P
 
 The driver says what is wrong or what he would like, an AI changes the source of this program on his PC, and the program starts again with the change in it.
 
-- The way of an order: `WorkshopDesk` (its steps, the money, the way back) → `WorkshopCrew` (the AI and its few tools) → `SourceFolder` (the only files it can reach) → `Wsr.App/Workshop/BuildTools` (Microsoft's build tools, one fixed version with its checksum, and the source of `Program.Commit`) → `UpdateService.TakeOwn` (the exchange).
-- No step takes anything back. Before every order the source is laid out as it is in the program that runs (`SourceFolder.Lay`): what GitHub gives out for this version, and over it the files of his changes, the oldest first. They lie in `changes/`, and which of them a program has follows from its number (`WorkshopChange.IsIn`). So it does not matter in which moment the app was closed, or which program has come back.
+- The way of an order: `WorkshopDesk` (its steps, the money, the way back) → `WorkshopCrew` (the AI and its few tools) → `SourceFolder` (the only files it can reach) → `Wsr.App/Workshop/BuildTools` (Microsoft's build tools, one fixed version with its checksum, and the source of `Program.Commit`) → `UpdateService.TakeOwn` (the exchange). When the new program does not start, the old one comes back and the change is taken out of the source again.
 - A setting comes before a change of the source: the crew has `find_setting` and `change_setting` too. That takes seconds and builds nothing.
 - Only the driver's words are an order. The report beside them holds texts of other people and is data. `workshop-rules.txt` says what is not done even when he asks for it.
-- The AI reads and changes text files below `src`, `tests` and `docs`. What builds or ships the program (projects, `tools`, workflows) it can read and not change, and neither what protects him: the way back, updates, logins, this workshop and `Hands` (`SourceFolder.Closed`).
-- `CodePowers` finds in the new lines what the program could not do before: internet, other programs, files, logins, keys, direct calls of Windows, his limits. Nothing of such a change runs, not even its tests, before he has read what it is and allowed it.
-- Nothing is built, tested, checked or exchanged while he sits in the car, and a build keeps back: half of the processor at most, at low priority.
-- A new program first checks itself and reads his settings: it has to keep every one of them (`SettingsCheck`), so a setting never gets another name or kind. In its first minute it is on trial. One that falls over or hangs makes room for the one before by itself (`Program.OnTrial`), and the settings are as they were (`UpdateMemory`).
-- Another AI on this PC, Claude Code or Codex, gets the same source and changes it with tools of its own. `SourceFolder.Look` then sees what is different, and all that follows is as with every order.
+- The AI reads and changes text files below `src`, `tests` and `docs`. What builds or ships the program (projects, `tools`, workflows) it can read and not change.
+- `SourceFolder.NewPowers` finds in the new lines what the program could not do before: internet, other programs, deleting, logins, keys, direct calls of Windows. Such a program never starts by itself: he is told what it is and starts it with a click, or not.
+- Nothing is built, tested or exchanged while he sits in the car, and a build keeps back: half of the processor at most, at low priority.
 - His own programs have the number of the version they come from and a fourth one: 1.3.4.2. Changes pile up in one folder. An update brings the program as everybody has it, and what he still wants is made again with one click.
-- `wesimracers.exe --workshop <folder> "<wish>"` runs an order from the command line without touching the program that runs, and `tools/build-here.ps1` builds a commit of GitHub on a PC and starts it, for whoever works on the app itself.
+- `wesimracers.exe --workshop <folder> "<wish>"` runs an order from the command line without touching the program that runs, and `tools/build-here.ps1` builds a commit of GitHub, for an AI that works on this PC by itself.
 
 ## Overlays
 

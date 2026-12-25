@@ -93,12 +93,9 @@ internal static class Program
             var error = crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown");
             Crash.Fell(error);
             Log.Error("crash", error);
-            // What his workshop has made falls over at every start. He has not even started it himself, so he does not have to do it again and again.
-            if (Version.Revision > 0) GivesUp();
             Log.Flush();
         };
         Crash.Begin();
-        using var trial = OnTrial();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
@@ -195,41 +192,6 @@ internal static class Program
     }
 
     // ---- another version ----
-
-    /// <summary>A version that was just put in place may hang, and then nobody can open the app any more. It asks itself whether it answers, and makes room when it does not.</summary>
-    private static Timer? OnTrial()
-    {
-        const int first = 20_000, again = 10_000, patience = 4;
-        if (UpdateMemory.Load(OwnFolder).Trying != Version) return null;
-        var asked = 0;
-        Timer? timer = null;
-        return timer = new Timer(_ =>
-        {
-            if (User32.SendMessageTimeout(User32.FindWindow(AppHost.WindowClass, null), User32.WM_NULL, 0, 0, 0, again / 2, out var _) != 0)
-            {
-                timer?.Change(Timeout.Infinite, Timeout.Infinite);
-                return;
-            }
-            if (++asked != patience) return;
-            Log.Warn($"{Version} does not answer");
-            GivesUp();
-            Log.Flush();
-            Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), 1);
-        }, null, first, again);
-    }
-
-    /// <summary>The next start brings the version before back, and it comes by itself. A version that is not on trial, or has already given up, does nothing here.</summary>
-    private static void GivesUp()
-    {
-        try
-        {
-            if (UpdateMemory.Load(OwnFolder).GivesUp(Version)) StartAfterThis(Environment.ProcessPath!);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Log.Error("giving up", error);
-        }
-    }
 
     /// <summary>A new version that has failed twice makes room for the one before.</summary>
     private static bool GoesBack()

@@ -35,7 +35,7 @@ public sealed class LmuReader : EngineReader
     /// <param name="names">Remembers which entry drives which car.</param>
     public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page, CarNames? names, ICarLibrary? library = null) : base(now, library)
     {
-        (_memory, _gate, _page, _names) = (memory, gate, page, names);
+        (_memory, _gate, _page, _names, Blocks) = (memory, gate, page, names, [(MemoryName, memory)]);
         _results = new ResultsText(Grid, Report);
         _setup = new SetupOnCar(worker, now);
     }
@@ -43,6 +43,8 @@ public sealed class LmuReader : EngineReader
     public override Sim Sim => Sim.LeMansUltimate;
 
     public override IReadOnlyList<string> ProcessNames { get; } = ["Le Mans Ultimate"];
+
+    public override IReadOnlyList<(string Name, IGameMemory Memory)> Blocks { get; }
 
     /// <summary>The game has events of its own, but they are always on. Whoever maps the memory may offer a better alarm, wanted only while driving.</summary>
     public override nint NewsEvent => Driving ? _memory.NewsEvent : 0;

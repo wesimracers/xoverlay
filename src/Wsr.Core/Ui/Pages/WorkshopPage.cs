@@ -15,8 +15,6 @@ public enum WorkshopStep : byte
     Asks,
     /// <summary>The amount after which it is to ask is reached.</summary>
     Rests,
-    /// <summary>The source lies there for another AI on this PC. He says when that one has finished.</summary>
-    Waits,
     Builds,
     /// <summary>The new program is there and checked, and starts when he is out of the car. Or it can do something that he has to allow before it is built.</summary>
     Ready,
@@ -36,7 +34,7 @@ public sealed record WorkshopState(WorkshopStep Step, string Text = "", float Sh
 public sealed record WorkshopChange(int Number, DateTime Day, string Wish, string Words, int Files, string Cost)
 {
     /// <summary>The source that it was made in, a commit.</summary>
-    public string Base { get; init; } = "";
+    public string Base { get; set; } = "";
     /// <summary>The first program without it, 0 = all later ones have it.</summary>
     public int Back { get; set; }
     /// <summary>It is not in the program that runs: he has taken it back, or that program did not start.</summary>
@@ -72,15 +70,13 @@ public interface IWorkshopDesk
     void GoOn();
     /// <summary>The order ends, and nothing of it gets into the program.</summary>
     void Stop();
-    /// <summary>The other AI has finished, he allows what the change can do, or he starts the finished program at once.</summary>
+    /// <summary>He allows what the change can do, or starts the finished program at once.</summary>
     void Take();
     /// <summary>The newest change goes, and the program is built without it.</summary>
     void Undo();
     void Seen();
-    /// <summary>Lays the source out for another AI on this PC that changes it with tools of its own. All that follows is as with every order.</summary>
-    void Hand(string wish);
-    /// <summary>The order as a text for that AI: where the source is, and what counts there.</summary>
-    string ForAnotherAi { get; }
+    /// <summary>The order as a text for another AI that works on this PC, with the folder of the source and how to build it.</summary>
+    string ForAnotherAi(string wish);
 }
 
 /// <summary>He says what is wrong or what he would like, an AI changes the program, and it starts again with the change in it.</summary>
@@ -149,13 +145,11 @@ public sealed class WorkshopPage : Page
                 + (desk.ToFetch > 0 ? $" Before the first time {desk.ToFetch} MB of Microsoft's free tools are fetched, and the source of this version." : ""), UiTheme.Soft, ui.Small);
         }
         if (!ui.More("With another AI on this PC")) return;
-        ui.Paragraph("Claude Code or Codex can do it with your subscription. Write your wish above and get the source ready. Then you copy the order for them, and when they have finished you choose Build it."
-            + (desk.ToFetch > 0 ? $" Before the first time {desk.ToFetch} MB of Microsoft's free tools are fetched." : ""), UiTheme.Soft);
+        ui.Paragraph("Claude Code or Codex can do it with your subscription. Write your wish above, copy the order, and give it to them. They fetch the source themselves, and what they build starts here in the same way.", UiTheme.Soft);
         ui.Space(6);
-        if (!ui.Button("Get the source ready", enabled: _wish.Trim().Length > 5)) return;
-        desk.Hand(_wish.Trim());
-        _wish = "";
-        ui.Changed();
+        if (!ui.Button("Copy the order", enabled: _wish.Trim().Length > 5)) return;
+        ui.Host.WriteClipboard(desk.ForAnotherAi(_wish.Trim()));
+        ui.Toast("The order is copied");
     }
 
     private void DrawWork(Ui ui, IWorkshopDesk desk)
@@ -164,7 +158,7 @@ public sealed class WorkshopPage : Page
         using var card = ui.Card(state.Step switch
         {
             WorkshopStep.Fetches => "Getting ready", WorkshopStep.Works => "At work", WorkshopStep.Asks => "A question for you", WorkshopStep.Rests => "Shall it go on?",
-            WorkshopStep.Waits => "For your other AI", WorkshopStep.Builds => "Building", _ => state.Powers.Length > 0 ? "Do you allow this?" : "Ready",
+            WorkshopStep.Builds => "Building", _ => state.Powers.Length > 0 ? "Do you allow this?" : "Ready",
         });
         if (desk.Wish.Length > 0) ui.Paragraph($"\"{desk.Wish}\"", UiTheme.Soft);
         ui.Paragraph(state.Text);
@@ -188,16 +182,6 @@ public sealed class WorkshopPage : Page
                 var rests = ui.Buttons(("Go on", ButtonLook.Primary), ("Stop and take it back", ButtonLook.Normal));
                 if (rests == 0) desk.GoOn();
                 else if (rests == 1) desk.Stop();
-                break;
-            case WorkshopStep.Waits:
-                var waits = ui.Buttons(("Copy the order", ButtonLook.Primary), ("Build it", ButtonLook.Normal), ("Stop", ButtonLook.Normal));
-                if (waits == 0)
-                {
-                    ui.Host.WriteClipboard(desk.ForAnotherAi);
-                    ui.Toast("The order is copied");
-                }
-                else if (waits == 1) desk.Take();
-                else if (waits == 2) desk.Stop();
                 break;
             case WorkshopStep.Ready:
                 if (state.Powers.Length > 0) ui.Notice($"Look at this first: the change {state.Powers}. Allow it only when your wish needs that. Then it is built and starts by itself.", UiTheme.Warn, Shapes.Warning);

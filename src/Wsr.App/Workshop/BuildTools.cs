@@ -18,12 +18,8 @@ namespace Wsr.App.Workshop;
 /// <param name="commit">The source of the running program.</param>
 /// <param name="version">Of the running program, without our own number: "1.0.0".</param>
 /// <param name="drives">He sits in the car: then nothing large is fetched.</param>
-/// <param name="settings">His settings file, which a new program has to understand.</param>
-internal sealed class BuildTools(IWeb web, string folder, string commit, string version, Func<bool> gameRuns, Func<bool> drives, string settings) : IWorkshopTools, IDisposable
+internal sealed class BuildTools(IWeb web, string folder, string commit, string version, Func<bool> gameRuns, Func<bool> drives) : IWorkshopTools, IDisposable
 {
-    /// <summary>Beside the other things of this Windows user.</summary>
-    public const string Place = "workshop";
-
     /// <summary>One fixed version, with the fingerprint from Microsoft's own list.</summary>
     private static readonly EarsDownload Sdk = new("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip",
         new EarsFile("sdk.zip", 303_609_984, "d88229e853e254122027af63a802d62bbc70e3e83779b1a7adfebb00def9c794"));
@@ -102,11 +98,7 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
     {
         var place = Path.GetDirectoryName(program)!;
         var check = Path.Combine(place, "check");
-        var copy = Path.Combine(check, "settings.json");
-        Directory.CreateDirectory(check);
-        if (File.Exists(settings)) File.Copy(settings, copy, overwrite: true);
         var (code, lines) = await StartAsync(program, ["--check", check], place, LongestCheck, stop).ConfigureAwait(false);
-        File.Delete(copy);
         var told = Path.Combine(check, "check.txt");
         if (!File.Exists(told)) return new(false, "The program did not even begin to check itself.");
         // The last line of a program that has died in the middle says what it was trying.
@@ -196,17 +188,6 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
             {
                 // A virus scanner looks at it. The next one goes with the next build.
             }
-        }
-    }
-
-    /// <summary>The program goes. What was changed for him is his; everything else, some gigabytes, can be fetched again.</summary>
-    public static void Leave(string folder)
-    {
-        if (!Directory.Exists(folder)) return;
-        foreach (var part in Directory.GetFileSystemEntries(folder).Where(static part => !Path.GetFileName(part).StartsWith(WorkshopDesk.Kept, StringComparison.Ordinal)))
-        {
-            Remove(part);
-            File.Delete(part);
         }
     }
 
