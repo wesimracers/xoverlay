@@ -75,6 +75,8 @@ public sealed class IncidentBook : RaceModule
 
     /// <summary>Incidents and close calls of this session, oldest first. Every change gives a new list.</summary>
     public IReadOnlyList<IncidentRecord> Session { get; private set; } = [];
+    /// <summary>In how many of the driver's last races, on any track, he had a spin or a contact in the first lap. Without this one.</summary>
+    public (int Trouble, int Races) FirstLaps => _places.FirstLaps;
     /// <summary>Places on this track where things keep happening to this driver, strongest first. Only a <see cref="HotSpot.Proven"/> one is a hot spot.</summary>
     public IReadOnlyList<HotSpot> HotSpots { get; private set; } = [];
     /// <summary>A place where it keeps going wrong comes within <see cref="InTime"/> and today's conditions match it, see <see cref="IncidentPlaces.Approaching"/>.</summary>

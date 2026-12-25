@@ -11,8 +11,13 @@ namespace Wsr.Core.Race;
 /// <param name="Event">The newest of these sessions, see <see cref="RaceInfo.EventKey"/>.</param>
 internal sealed record IncidentDocument(IncidentRecord[] Records, int Visits, float[] Seconds, int[] Passes, string Event) : KnowledgeDocument;
 
+/// <summary>The driver's last races, on any track: whether something went wrong for him in the first lap, newest last.</summary>
+/// <param name="Event">The newest of them.</param>
+internal sealed record FirstLapsDocument(bool[] Trouble, string Event) : KnowledgeDocument;
+
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(IncidentDocument))]
+[JsonSerializable(typeof(FirstLapsDocument))]
 internal sealed partial class IncidentJson : JsonSerializerContext;
 
 /// <summary>
@@ -21,7 +26,7 @@ internal sealed partial class IncidentJson : JsonSerializerContext;
 /// </summary>
 internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 {
-    private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5;
+    private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5, MostRaces = 10;
     /// <summary>Other passes through a place without which nothing can be compared, and incidents that must share a condition.</summary>
     private const int EnoughPasses = 20, EnoughShared = 3;
     /// <summary>Laps on which a place is announced: in the first ones he fights and hears nothing of it, and who has come past it so often without trouble needs no warning.</summary>
@@ -36,6 +41,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     private readonly int[] _passes = new int[Parts * Kinds], _latest = new int[Parts];
     private KnowledgeKey? _key;
     private IncidentRecord[] _learned = [];
+    private bool[] _firstLaps = [];
     private int _visits, _part;
     private bool _whole, _driven, _goesOn;
     private double _at, _since;
@@ -45,10 +51,12 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
     /// <summary>The number of this session, counted for this track and class.</summary>
     public int Visit => _visits + 1;
+    /// <summary>See <see cref="IncidentBook.FirstLaps"/>.</summary>
+    public (int Trouble, int Races) FirstLaps => (_firstLaps.AsSpan().Count(true), _firstLaps.Length);
 
     public void Clear()
     {
-        (_key, _learned, _visits, _part, _whole, _driven, _goesOn, _warnings) = (null, [], 0, -1, false, false, false, []);
+        (_key, _learned, _firstLaps, _visits, _part, _whole, _driven, _goesOn, _warnings) = (null, [], [], 0, -1, false, false, false, []);
         (_filled, _least) = (float.NaN, float.NaN);
         Array.Clear(_seconds);
         Array.Clear(_passes);
@@ -60,6 +68,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     {
         if (_key is not null || race.Info.Track.Key.Length == 0 || race.Info.Driver(me) is not { } driver) return false;
         _key = new KnowledgeKey("incidents", race.Info.Sim, race.Info.Track.Key, driver.ClassName.Length > 0 ? driver.ClassName : driver.CarPath);
+        if (race.Knowledge.Load(FirstLapsKey, IncidentJson.Default.FirstLapsDocument) is { } races) _firstLaps = races.Event == race.Info.EventKey && races.Event.Length > 0 ? races.Trouble[..^1] : races.Trouble;
         if (race.Knowledge.Load(_key.Value, IncidentJson.Default.IncidentDocument) is not { } document) return false;
         // The app may have been started again in the middle of a race. Without a name nobody knows whether it is still the same session.
         _goesOn = document.Event == race.Info.EventKey;
@@ -69,10 +78,21 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         return _learned.Length > 0;
     }
 
+    private KnowledgeKey FirstLapsKey => new("first-laps", race.Info.Sim);
+
     public void Store(IReadOnlyList<IncidentRecord> today)
     {
+        StoreFirstLap(today);
         if (_key is not { } key || (!_driven && today.Count == 0)) return;
         race.Knowledge.Save(key, new IncidentDocument([.. All(today).TakeLast(MostRecords)], Visit, [.. _seconds.Select(static seconds => MathF.Round(seconds, 1))], [.. _passes], race.Info.EventKey) { GameBuild = race.Info.GameBuild }, IncidentJson.Default.IncidentDocument);
+    }
+
+    private void StoreFirstLap(IReadOnlyList<IncidentRecord> today)
+    {
+        if (_key is null || race.Me < 0 || race.Session is not { IsRace: true, SawStart: true }) return;
+        // A trip over the grass is none: what costs places there is a spin or a contact.
+        var trouble = today.Any(static record => record is { Lap: <= 1, CloseCall: false, Points: not (0 or 1), Cause: not IncidentCause.OffTrack });
+        if (trouble || race.Laps[race.Me].All.Length > 0) race.Knowledge.Save(FirstLapsKey, new FirstLapsDocument([.. _firstLaps.TakeLast(MostRaces - 1), trouble], race.Info.EventKey), IncidentJson.Default.FirstLapsDocument);
     }
 
     /// <summary>Everything that is known, oldest first. A race taken up again from its recording has its first part in the store already.</summary>

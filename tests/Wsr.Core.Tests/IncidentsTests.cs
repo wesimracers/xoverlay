@@ -730,6 +730,36 @@ public sealed class IncidentsTests
         drive.Stage.Race.End();
     }
 
+    /// <summary>What went wrong there says something about the driver and nothing about the track.</summary>
+    [Fact]
+    public void How_often_the_first_lap_goes_wrong_is_known_in_the_next_race()
+    {
+        var shelf = new KeptKnowledge();
+        Assert.Equal((0, 0), Race(points: 4));
+        // Only a trip over the grass, or later in the race.
+        Assert.Equal((1, 1), Race(points: 1));
+        Assert.Equal((1, 2), Race(points: 4, laps: 1));
+        // Practice is no race, and of a race in which he came late nobody knows how it began.
+        Assert.Equal((1, 3), Race(points: 4, kind: SessionKind.Practice));
+        Assert.Equal((1, 3), Race(points: 4, at: 5.4));
+        Assert.Equal((1, 3), Race(points: 2, name: "7"));
+        // The app was started again in the middle of the same race.
+        Assert.Equal((1, 3), Race(points: 2, name: "7"));
+        Assert.Equal((2, 4), Race(points: 0));
+
+        (int Trouble, int Races) Race(int points, double laps = 0, SessionKind kind = SessionKind.Race, double at = -0.1, string name = "")
+        {
+            var drive = new Drive(knowledge: shelf, kind: kind, at: at);
+            drive.Stage.Info = drive.Stage.Info with { EventKey = name };
+            drive.Start(laps);
+            if (points > 0) drive.Count(points);
+            drive.Stage.Run(70);
+            var known = drive.Book.FirstLaps;
+            drive.Stage.Race.End();
+            return known;
+        }
+    }
+
     [Fact]
     public void A_known_place_is_announced_only_when_it_is_like_the_other_times()
     {

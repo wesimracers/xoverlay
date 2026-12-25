@@ -76,6 +76,7 @@ internal sealed partial class Blocks
         ["setup"] = static (blocks, _, _, in _) => blocks.WrongSetup(),
         ["rules"] = static (blocks, _, _, in _) => blocks.PitRules(),
         ["last_race"] = static (blocks, _, _, in _) => blocks.LastRace(),
+        ["habit"] = static (blocks, _, _, in _) => blocks.FirstLaps(),
         ["pit"] = static (blocks, _, call, in _) => blocks.PitOrder(call),
         ["plan"] = static (blocks, _, _, in _) => blocks.Letter(),
         ["need"] = static (blocks, _, _, in _) => blocks.StillToLearn(),
@@ -453,6 +454,12 @@ internal sealed partial class Blocks
         Sheet.Block("rules");
         if (race.Info.PitTimes is { } times) Sheet.Word("pit", times.TyresBesideFuel ? "together" : "fuel_first");
         else if (Frame.Sim == Sim.IRacing && race.Info.Rules.SeriesTag is { Length: > 0 } tag) Sheet.Word("pit", EventRules.BothAtOnce(tag) ? "together" : "fuel_first");
+    }
+
+    private void FirstLaps()
+    {
+        var (trouble, races) = race.Incidents.FirstLaps;
+        if (races > 0) Sheet.Block("habit").Add("trouble", trouble, FactKind.Count).Add("races", races, FactKind.Count);
     }
 
     private void LastRace()
