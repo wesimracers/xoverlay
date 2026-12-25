@@ -131,6 +131,29 @@ public sealed class OverlayHostTests
         }
     }
 
+    /// <summary>The name lay over the first heading. Now it has a window of its own, beside the overlay and only for as long as he moves them.</summary>
+    [Fact]
+    public void The_name_stands_beside_an_overlay_and_goes_with_the_moving()
+    {
+        using var host = new OverlayHost([new FuelOverlay()]);
+        host.Attach(new RaceState(NoKnowledge.Instance));
+        var settings = new AppSettings();
+        Placement.PlaceNew("fuel", settings.EditOverlay(new FuelOverlay().Spec), new Box(0, 0, 1024, 768), 0);
+        host.Apply(settings);
+        host.Edit(true, "");
+        host.Step(1);
+        var (overlay, name) = (Find("wesimracers Fuel"), Find("wesimracers Fuel (name)"));
+        Assert.True(overlay != 0 && name != 0);
+        User32.GetWindowRect(overlay, out var inner);
+        User32.GetWindowRect(name, out var outer);
+        Assert.True(outer.Width > inner.Width && outer.Height > inner.Height + 8, $"{outer.Width} x {outer.Height} around {inner.Width} x {inner.Height}");
+        host.Edit(false, "");
+        host.Step(2);
+        Assert.Equal(0, Find("wesimracers Fuel (name)"));
+
+        static nint Find(string title) => User32.FindWindow("wesimracers.overlay", title);
+    }
+
     /// <summary>A window of another size begins with an empty picture. When nobody had seen it like that, the next picture was compared with the one before: only what was new stood there, on black.</summary>
     [Fact]
     public void After_a_size_that_nobody_saw_the_whole_table_is_painted()
