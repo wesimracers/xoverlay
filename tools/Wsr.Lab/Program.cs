@@ -78,7 +78,7 @@ static int Usage()
     Console.WriteLine("wsr-lab remember <data folder> <old recording.jsonl> [another one ...]: past races for the app from recordings of Overlay Manager");
     Console.WriteLine("wsr-lab screen <output.png> [width=1920] [height=1080] [pixels=19] [from=1500]");
     Console.WriteLine("wsr-lab views <folder> [scale=1] [only=strategy,map,engineer] [colours=blind] [ground=bright|dark]");
-    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small] [scale=1] [ground=bright|dark] [colors=blind]");
+    Console.WriteLine("wsr-lab cockpit <output.png> [only=now|small|wind|rpm|...] [scale=1] [ground=bright|dark] [colors=blind]");
     Console.WriteLine("wsr-lab now demo [scene=busy|dry|drying|rain|lmu] [time=3900] [player=45]");
     Console.WriteLine("wsr-lab now <old recording.jsonl> [its next part.jsonl]");
     Console.WriteLine("wsr-lab sound <folder> [voice=<speech.wav>]");
