@@ -50,6 +50,21 @@ public sealed class TablesWeatherTests
         Assert.Contains("WETTER", picture.Lines[0], StringComparison.Ordinal);
     }
 
+    /// <summary>Small letters do not shrink as much as their columns.</summary>
+    [Fact]
+    public void Every_word_of_the_heading_can_be_read_in_every_size()
+    {
+        var context = Under(Sky(3) with { DeclaredWet = true });
+        TablesStage.Put(context.Race.Weather, nameof(WeatherTrend.Track), TrackTrend.Steady);
+        context.Race.Weather.Take([new RainPoint(context.Race.Frame.SessionTime + 10, context.Race.Frame.SessionTime + 2000, 0.8f, 0.3f, FromDriver: true)]);
+        for (var pixels = 11; pixels < 60; pixels++)
+        {
+            var picture = TablesStage.Draw(new WeatherOverlay(), context, pixels: pixels);
+            Assert.Equal("AIR TRACK WETS OK RAIN DUE RUBBER", picture.Lines[0]);
+            Assert.All(picture.Texts, text => Assert.True(text.Font.Measure(text.Text) <= text.Box.Width + 0.01f && !picture.Texts.Exists(other => other.Covers(text)), $"{text.Text} at {pixels}"));
+        }
+    }
+
     [Theory]
     [InlineData(1.2f, 5, Trust.Measured, "5 CARS", "DRY \u22121.2")]
     [InlineData(1.2f, 1, Trust.Estimated, "1 CAR", "DRY ~ \u22121.2")]

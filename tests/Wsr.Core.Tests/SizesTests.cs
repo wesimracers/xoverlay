@@ -158,6 +158,40 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(1.36f * 0.8f * 1.5f, new SettingsStore(_folder).Current.Overlays["relative"].TextSize, 0.0001f);
     }
 
+    /// <summary>
+    /// He goes back for a day, or another Windows user of the same folder has not updated yet. That version leaves out what it does not know, and keeps the number of the format: his tables lost their empty
+    /// place at one side, and with it the edge at which he had lined them up.
+    /// </summary>
+    [Fact]
+    public void What_an_earlier_version_has_written_again_looks_here_as_it_looked_there()
+    {
+        System.IO.File.WriteAllText(File, Before);
+        var store = new SettingsStore(_folder);
+        var first = Shapes(store.Current);
+        store.Master.Overlays["fuel"].Wide = 1.5f;
+        store.Commit();
+        store.Flush(last: true);
+        Assert.Equal(1.5f, new SettingsStore(_folder).Current.Overlays["fuel"].Wide);
+
+        var older = JsonNode.Parse(System.IO.File.ReadAllText(File))!;
+        Forget(older);
+        System.IO.File.WriteAllText(File, older.ToJsonString());
+        Assert.Equal(first, Shapes(new SettingsStore(_folder).Current));
+
+        static void Forget(JsonNode? node)
+        {
+            if (node is JsonArray list)
+                foreach (var one in list) Forget(one);
+            if (node is not JsonObject all) return;
+            all.Remove("wide");
+            all.Remove("high");
+            foreach (var (_, one) in all) Forget(one);
+        }
+
+        static List<string> Shapes(AppSettings settings) => [.. from game in new[] { Sim.IRacing, Sim.LeMansUltimate } from layout in new[] { null, settings.Layouts[0] } from spec in Specs where settings.Overlays.ContainsKey(spec.Id)
+            let one = settings.Overlay(spec, layout, game) select $"{game} {layout?.Name} {spec.Id}: {one.TextSize:F4}, {one.Wide} x {one.High}, {one.Width} x {one.Height}"];
+    }
+
     [Fact]
     public void Whoever_starts_anew_has_every_overlay_at_100_percent()
     {
