@@ -114,7 +114,7 @@ public sealed class CarStatusBoard : RaceModule
         state.Disqualified |= disqualified;
         var back = now - state.AwayFrom > SameStory;
         if (sample.InWorld) state.AwayFrom = double.NaN;
-        else if (double.IsNaN(state.AwayFrom)) (state.AwayFrom, state.MayBeHome) = (now, Race.Session.Phase >= SessionPhase.Checkered && (Race.Session.Away > 0 || !state.Known));
+        else if (double.IsNaN(state.AwayFrom)) (state.AwayFrom, state.MayBeHome) = (now, Race.Session.MissedTheEnd);
         WatchRetirement(car, ref state, sample, running);
         if (!sample.InWorld)
         {
@@ -278,7 +278,7 @@ public sealed class CarStatusBoard : RaceModule
     {
         public static readonly State New = new() { At = double.NaN, AwayFrom = double.NaN, PaceAt = double.NaN, Pace = float.NaN, BlamedAt = double.NaN, ContactAt = double.NaN, Note = new(PenaltyKind.Unknown, PenaltyReason.Unknown, double.NaN, false) };
 
-        /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired. MayBeHome = it has gone while nobody looked, and then the flag was out.</summary>
+        /// <summary>Known = seen before, so that a change is news. Ran = seen driving. Out = retired. MayBeHome = nobody knows whether it had finished when it went.</summary>
         public bool Known, Ran, Out, MayBeHome, Disqualified, Stopped, Slow, Off, Broken;
         public CarStatus Status;
         public double At, AwayFrom, PaceAt, BlamedAt, ContactAt;

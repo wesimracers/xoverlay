@@ -239,7 +239,7 @@ public sealed class StandingsBoard : RaceModule
     /// ahead of it. Of one that has gone while nobody looked only the game knows whether it had finished.
     /// </summary>
     private bool IsOnTheRoad(int car) => !double.IsNaN(_cars[car].Distance)
-        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || (!double.IsNaN(Race.Session.WonAt) && !_cars[car].GoneUnseen));
+        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || (!double.IsNaN(Race.Session.WonAt) && !Race.Session.MissedTheEnd && !_cars[car].GoneUnseen));
 
     private static int PlaceOf(in CarSample sample) => sample.ClassPosition > 0 ? sample.ClassPosition : sample.Position > 0 ? sample.Position : int.MaxValue;
 
