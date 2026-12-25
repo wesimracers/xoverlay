@@ -91,6 +91,13 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 
     private static FactSheet DidNotWork(PictureRules rules) => new FactSheet(rules.Units, rules.Names).Block("problem").Word("did_not_work", "This look-up did not work. Say that you do not know it.");
 
+    /// <summary>The setup that is on the car, with its values where they may be told.</summary>
+    public FactSheet OnTheCar(FactSheet sheet, RaceInfo info)
+    {
+        Setup(sheet, info, default);
+        return sheet;
+    }
+
     private void Setup(FactSheet sheet, RaceInfo info, JsonElement asked)
     {
         var known = lab.ForAi();
@@ -263,8 +270,10 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         // His rows in a list say whose they are.
         var his = sheet.Facts.Where(fact => fact.Text == "me" && fact.Path.Split('.') is [_, "who" or "is"]).Select(fact => BlockOf(fact)).Append("me.").ToHashSet();
         // "Your best lap" is an answer too.
-        var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).Append("corner.").Append(Blocks.AgainstTarget + ".").ToHashSet();
-        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || (his.Contains(BlockOf(fact))
+        var tells = sheet.Facts.Where(fact => fact.Text is "own_best_lap" or "fastest_lap_of_the_class" or "became_faster" or "became_slower").Select(fact => BlockOf(fact)).Where(his.Contains).ToHashSet();
+        // His laps, his sectors, and where he loses against himself, the others and the target lap.
+        string[] about = ["lap_", "sector_", "corner.", "corner_", "leaders", Blocks.AgainstTarget, "target_corner"];
+        foreach (var fact in sheet.Facts.Where(fact => tells.Contains(BlockOf(fact)) || about.Any(name => fact.Path.StartsWith(name, StringComparison.Ordinal)) || (his.Contains(BlockOf(fact))
             && (fact.Kind is FactKind.LapTime or FactKind.SecondsPerLap || fact.Path[BlockOf(fact).Length..] is "last_lap_is_best" or "has_fastest_lap" or "pace_trend"))).ToList()) sheet.Drop(fact.Path);
         return FeelFirst(sheet);
     }

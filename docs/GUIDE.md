@@ -87,9 +87,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Now** is the special one. It shows nothing until something matters: a faster class coming, your box, a slippery corner, a duel, the stop window. One thing at a time.
 
-**The map** has the numbers of the turns, the same ones that the engineer says. They are there after the first lap that anybody has driven, also while you still stand in your box. On a track that the app does not know they are counted from the start line. Do drivers there count otherwise? Say it right after the corner: "Call this corner turn five." The numbers behind it follow.
-
-**Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags, RPM and the map never wait.
+**Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
 **Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at. Choose the other one there to prepare its places before you start it.
 
@@ -103,7 +101,7 @@ Drive against a better lap: one of a coaching service, or your own best one. The
 
 The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
 
-**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" Where drivers count otherwise than the app you can write a number too.
+**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
 
 **To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes. The line around the middle shows where the target turns, up is left; yours is the bright one. Lap files hold no steering wheel, but they tell how quickly the car turns, and that is what both lines show.
 

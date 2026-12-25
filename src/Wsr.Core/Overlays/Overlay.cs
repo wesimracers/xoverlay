@@ -10,14 +10,6 @@ namespace Wsr.Core.Overlays;
 public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
-    /// <summary>Seconds. So long whatever glides goes on without news of the game.</summary>
-    public const double LongestWait = 0.5;
-    /// <summary>Seconds since the newest reading of the game, for what glides: some games have news only five times a second. 0 in a replay: its clock stands still with its picture.</summary>
-    public double Late { get; set; }
-
-    /// <summary>Right before a picture of this moment is made.</summary>
-    /// <param name="clock">Our own, see <see cref="RaceState.Now"/>.</param>
-    public void Go(double clock) => Late = Race.IsPast ? 0 : Math.Clamp(clock - Race.Now, 0, LongestWait);
     public HeartRate Heart { get; set; } = HeartRate.None;
     /// <summary>Others are watching, and some may be rivals: what comes out of fuel, stops and plans stays away also where it would only change a colour.</summary>
     public bool HidesPlans { get; set; }

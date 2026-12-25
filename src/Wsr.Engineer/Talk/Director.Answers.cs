@@ -116,6 +116,9 @@ public sealed partial class Director
         }
     }
 
+    /// <summary>Questions with one short answer that stands in the data.</summary>
+    private static readonly string[] JustNumbers = ["gap-ahead", "gap-behind", "gap-leader", "gaps", "who-ahead", "who-behind", "who-leads", "position", "lap-now", "laps", "last-lap", "best-lap", "fuel", "energy", "battery", "incidents"];
+
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
     {
@@ -128,7 +131,8 @@ public sealed partial class Director
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
-        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
+        // With an AI there is somebody who understands more of it than a list of words can. Only what a word of his own means is asked for here: then it is known for good.
+        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (desk.Expects(race) || !(isClear || (CanThink && words.Puzzle.Length == 0))) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;
@@ -150,10 +154,8 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            // In a race the time is lost to others too, and a brain can weigh that.
-            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
-            // Without a target lap a brain can still say what he loses there against himself.
-            case HeardKind.Question when heard.Topic == "target-corner" && race.Target.Lap is null && CanThink && !heard.IsLast: return false;
+            // One number needs no AI. Whatever has to be weighed does.
+            case HeardKind.Question when CanThink && !heard.IsLast && !JustNumbers.Contains(heard.Topic): return false;
             case HeardKind.Question: return Ask(race, heard.Topic, float.IsNaN(heard.At) ? heard.Corner > 0 ? race.Track.PlaceOf(heard.Corner) : default : race.Track.PlaceAt(heard.At));
             case HeardKind.NameCorner: NameCorner(race, heard.Corner, heard.Topic); return true;
             case HeardKind.SayAgain: SayAgain(race); return true;
