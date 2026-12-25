@@ -57,10 +57,6 @@ public sealed class Remark
     /// <summary>It was cut off once and is said again in its short form, or its reason is gone: when it is cut off now, that was it.</summary>
     internal bool Again { get; set; }
     internal Forecast? Forecast { get; init; }
-    /// <summary>Seconds on the clock of the race: until then nobody looks for shorter words again.</summary>
-    internal double NotShorterBefore { get; set; }
-    /// <summary>Lap fraction where he begins to brake: it is said shortly before he is there, and is over by then. NaN = anywhere.</summary>
-    internal float Before { get; init; } = float.NaN;
 }
 
 /// <summary>How often the forecasts of one call were right.</summary>

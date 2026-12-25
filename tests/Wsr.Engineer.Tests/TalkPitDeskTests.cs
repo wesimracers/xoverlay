@@ -100,10 +100,14 @@ public sealed class TalkPitDeskTests : IDisposable
     }
 
     [Fact]
-    public void In_the_box_it_is_too_late_and_no_is_no()
+    public void In_the_box_of_a_race_it_is_too_late_and_no_is_no()
     {
         _desk.Propose(Fuel);
         _race.Frame.Player.InPitStall = true;
+        // In practice he may stand there and think about it.
+        _desk.Watch(_race);
+        Assert.Equal(PitDeskState.Waiting, _desk.State);
+        Planted.Set(_race.Session, nameof(SessionTracker.Kind), SessionKind.Race);
         _desk.Watch(_race);
         Assert.Equal(PitDeskState.Nothing, _desk.State);
         _desk.Propose(Tyres);
