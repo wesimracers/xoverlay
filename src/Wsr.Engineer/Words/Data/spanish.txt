@@ -353,48 +353,63 @@ is-one = un | una | uno | medio | media | menos
 # ---- What the driver says. Every word must be in one of these lists, or the question goes to the AI. "slips" are typical mistakes of recognisers.
 hear.slips = gab=gap | cap=gap | gaps=gap | boxe=box | bos=box | boxs=boxes | neumatico=neumaticos | conbustible=combustible | combustibles=combustible | con bustible=combustible | bueltas=vueltas | buelta=vuelta | ultima buelta=ultima vuelta | dano=danos | posiciones=posicion | repita=repite | repiteme=repite
   | repitelo=repite | adelantes=adelante | radio cheque=radio check | lluvias=lluvia | incidente=incidentes
-hear.gap = gap | diferencia | distancia | hueco | intervalo | que tan lejos | que tan cerca | ventaja
-hear.who = quien | que coche | que auto | cual coche | cual auto | quien es
+hear.gap = gap | diferencia | distancia | hueco | intervalo | que tan lejos | que tan cerca | ventaja | cerca | lejos
+hear.who = quien | que coche | que auto | cual coche | cual auto | quien es | que numero | cual es el numero
 hear.ahead = delante | adelante | de delante | de adelante | el de delante | el de adelante | por delante | enfrente | coche de delante | auto de adelante | siguiente coche | delante de mi | adelante mio | siguiente auto
-hear.behind = detras | atras | de detras | de atras | el de detras | el de atras | por detras | coche de detras | auto de atras | detras de mi | atras mio | a mi espalda
+  | me saca el de delante | me saca el de adelante | me lleva el de delante | me lleva el de adelante | tio de delante | tipo de delante | tipo de adelante
+hear.behind = detras | atras | de detras | de atras | el de detras | el de atras | por detras | coche de detras | auto de atras | detras de mi | atras mio | a mi espalda | le saco al de detras | le saco al de atras | tio de detras
+  | tio de atras | tipo de atras
 hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina
 hear.energy = energia | energia virtual | bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
-hear.tyres = neumaticos | desgaste | desgaste de los neumaticos | juego de neumaticos
+  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
+hear.tyres = neumaticos | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
 hear.position = posicion | puesto | lugar | donde estoy | donde voy | en que posicion | que posicion | en que puesto | en que lugar | donde estamos | donde vamos | que lugar | que puesto
 hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tiempo de la ultima vuelta | mi ultimo tiempo | ultima | mi tiempo | que tiempo he hecho | que tiempo hice | cuanto he hecho | cuanto hice
+  | cual es la ultima vuelta | cual es mi ultima vuelta | cual es la ultima | esa vuelta | que tal la vuelta | que tal mi vuelta
 hear.best = mejor vuelta | mi mejor | mejor tiempo | mi mejor vuelta | vuelta rapida | mi mejor tiempo
 hear.weather = lloviendo | esta lloviendo | llueve | clima | pista | temperatura | condiciones | temperatura de pista | mojada | seca | temperatura de la pista | tiempo en pista | temperatura del aire | tiempo hace
-hear.rain = lluvia | llover | prevision | pronostico | va a llover | empiece a llover | empieza a llover | llueva | viene lluvia | empiece la lluvia
+hear.rain = lluvia | llover | prevision | pronostico | va a llover | empiece a llover | empieza a llover | llueva | viene lluvia | empiece la lluvia | cuando llueve | para de llover | parar de llover | deja de llover | dejar de llover
+  | lluvia para | parar la lluvia | para la lluvia $ | va a parar de llover | va a dejar de llover | va a parar la lluvia
 hear.damage = danos | danado | roto | averia | golpeado
 hear.pit = cuando entramos | box | boxes | parada | pit | pits | pit stop | ventana | estrategia | plan | parar | paro | paramos | entro | cuando paro | cuando paramos | cuando entro | cuando es la parada | paradas | entrar a boxes | entre a boxes | entre en boxes | entrar en boxes | pare | detencion
+  | en que vuelta paro | en que vuelta paramos | en que vuelta entro | en que vuelta entramos | es esta vuelta | es en esta vuelta | cuanto falta para la parada | cuantas vueltas para la parada | cuantas vueltas faltan para la parada
+  | cuantas vueltas quedan para la parada
 hear.rejoin = si paro | si entro | si paro ahora | si entro ahora | salgo | donde salgo | si paramos ahora | en que posicion salgo | donde saldria
-hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones
+hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones | x
 hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
+  | como dices | que dices | ^ mande $ | no escuche | no oi | no entendi | no he entendido | no te he pillado | dime otra vez
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
 hear.drink = beber | puedo beber | pueda beber | tomar agua
 hear.losing = donde estoy perdiendo | donde estoy perdiendo tiempo | donde estoy perdiendo mas tiempo | donde voy perdiendo | donde voy perdiendo tiempo | donde estamos perdiendo | donde estamos perdiendo tiempo | donde estoy lento | donde voy lento | donde voy mas lento | donde estoy mas lento | donde soy mas lento | perdiendo tiempo | pierdo tiempo | perder tiempo | perdiendo mas tiempo | pierdo mas tiempo | pierdo mas | pierdo | perdiendo | perder | tiempo perdido | haciendo mal
 hear.target = referencia | la referencia | vuelta de referencia | la vuelta de referencia | objetivo | vuelta objetivo | compara | compare | comparar | comparado | comparame | respecto a | respecto | contra
 hear.takes = toma | tomar | tomo | hace | hacer | hago | frena | frenar | freno | traza | trazar | usa | usar | marcha | que marcha | en que marcha | coge | aborda
-hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado
-hear.talk = puedes hablar de nuevo | puedes hablar otra vez | ya puedes hablar | hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla
-hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oir me | alo
-hear.noted = recibido | copiado | entendido | gracias | vale | ok | perfecto | bien | sí | ^ si $ | genial | de acuerdo | listo | bueno | muchas gracias | dale | buenisimo | claro | muy bien
-hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas
+hear.quiet = callate | silencio | dejame en paz | dejame | no hables | calla | cierra la boca | deja de hablar | dejame conducir | dejame manejar | tranquilo | ahora no | no me hables | callado | callate la boca | ahorita no
+  | cierra el pico
+hear.talk = puedes hablar de nuevo | puedes hablar otra vez | ya puedes hablar | hablame | puedes hablar | habla conmigo | vuelve a hablar | puedes volver a hablar | mantenme informado | habla | podes hablar | ya podes hablar
+hear.check = prueba de radio | me oyes | me escuchas | estas ahi | hola | me copias | radio check | puedes oir me | alo | me recibes
+hear.noted = recibido | copiado | entendido | gracias | vale | ok | perfecto | bien | sí | ^ si $ | genial | de acuerdo | listo | bueno | muchas gracias | dale | buenisimo | claro | muy bien | oido | afirmativo | venga | okey | barbaro
+hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas | deci me | decime | avises | des | repitas | recuerdes
+  | dar me | darme
 hear.when = cuando | si | en cuanto
 hear.every = cada | todas las | en cada | toda
 hear.for = durante | por | las proximas
-hear.stop = no me | no me lo digas mas | no me lo digas | ya no me avises | deja de | no mas | cancela | olvida | basta de | para de | ya no | basta | quita | no quiero mas | sin mas | olvidalo
+hear.stop = ^ para $ | ^ para ya $ | para de | para ya de | deja de | dejar de | cancela | olvida | olvidalo | olvidate de | basta de | basta ya | ^ basta $ | quita el aviso | quita los avisos | quita eso | quita el recordatorio
+  | no me lo digas mas | no me lo digas | no me lo repitas | no me avises | ya no me avises
+hear.nomore = no me | ya no | no mas | sin mas | no quiero | no quiero mas | no hace falta | no necesito
 hear.that = eso | esto | aviso | avisos | recordatorio | recordatorios | aquello | todo eso
 hear.me = yo | me | mi | mis | nos | nuestro | nuestra | estoy
 hear.he = él | lo | le | el tipo | ellos
 hear.final = en la ultima vuelta | la ultima vuelta | empiece la ultima vuelta | sea la ultima vuelta | llegue la ultima vuelta | vuelta final
 hear.filler = pronto | llevo | ese | esa | rato | ya | menor | mayor | curva | por | durante | el | la | los | las | un | una | es | esta | estan | estoy | voy | cuanto | cuanta | como | como voy | como va | como estan | cual | cual es | que | por favor | oye | entonces | puedes | tu | tengo | tenemos | tiene | tienes | hay | para | de | del | en | con | ahora | actual | ingeniero | y | ahi | a | al | sobre | aun | todavia
   | mas | menos | debajo | encima | por debajo | por encima | pase | sea | este | baje | suba | caiga | llegue | entre | haya | quede | supere | situacion | estado | nivel | vamos | coche | auto | mi coche | mi auto | el coche | el auto | solo | aqui | hoy | saber | quiero | necesito | bien | todo | carrera | va | van | son | ser
-  | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el
-hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro
+  | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el | eh | em | pues | ratito | que tal
+hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro | cuando pare de llover | cuando deje de llover | si para de llover | si deja de llover | cuando pare la lluvia
+  | en cuanto pare de llover | en cuanto deje de llover | tiene que parar | tiene que entrar | va a parar | va a entrar | el de delante para $ | el de adelante para $ | el de detras para $ | el de atras para $ | el lider para $
+  | el de delante todavia para $ | el de adelante todavia para $ | el de atras todavia para $ | se me va | se va de atras | se va de cola | ha sido la parada | fue la parada | por que
+hear.asks = sera
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.

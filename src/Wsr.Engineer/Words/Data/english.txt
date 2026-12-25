@@ -332,8 +332,8 @@ is-one = one | half | less
 hear.slips = few all=fuel | few will=fuel | fuels=fuel | fuel is=fuel | tired=tyres | tyrus=tyres | tyres is=tyres | gab=gap | gaps=gap | the cap=the gap | cap ahead=gap ahead | cap behind=gap behind | gap a head=gap ahead | a head=ahead | be hind=behind | gap be=gap behind
   | peanut stop=pit stop | pin stop=pit stop | pits top=pit stop | books=box | boxes=box | damn age=damage | incidence=incidents | incident=incidents | lapse=laps | whether=weather | wether=weather | say a gain=say again | same again=say again | radio cheque=radio check
   | possession=position | whose=who is | who s=who is | hows=how is | whats=what is | wheres=where is | im=i am | lab=lap | labs=laps | ray in=rain | reign=rain
-hear.gap = gap | how far | distance | difference | interval | how close
-hear.who = who | which car | what car
+hear.gap = gap | how far | distance | difference | interval | how close | close | far
+hear.who = who | which car | what car | what number | which number | what is the number
 hear.ahead = ahead | has # on you | has got # on you | is got # on you | in front | car ahead | car in front | guy in front | guy ahead | next car | front | up front | one ahead | one in front | car up ahead | how far behind am i | how far back am i
 hear.behind = behind | you have # on @ | you have got # on @ | behind me | car behind | guy behind | one behind | following me | chasing me | on my tail | back | how far ahead am i | how far in front am i
 hear.leader = leader | the lead | first place | class leader | p one
@@ -345,12 +345,16 @@ hear.position = position | place | where am i | where are we | what p | which pl
 hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap
 hear.best = best lap | my best | fastest lap | personal best | best time | my best lap
 hear.weather = weather | raining | is it raining | track | track temperature | temperature | conditions | track temp | wet | dry | air temperature
-hear.rain = rain | forecast | going to rain | rain coming | rains | starts raining | starts to rain
+hear.rain = rain | forecast | going to rain | rain coming | rains | starts raining | starts to rain | stop raining | stops raining | rain stop | rain stops | rain to stop | rain going to stop | be wet | be dry | stay dry
 hear.damage = damage | damaged | car ok | broken | car alright | hurt
 hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan | stops | pitting | next stop | stopping | when is the stop | when is my stop | when is my pit stop | when is our pit stop | when is the next stop | when is our stop | the next stop | when do i stop | when do i box | when do i pit | when do we stop | when do we box | when do we pit
+  | boxing | laps to the stop | laps to the next stop | laps to my stop | laps until the stop | laps until the next stop | laps until my stop | laps till the stop | laps till i stop | laps until i stop | how long to the stop
+  | how long to the next stop | how long until the stop | how long until the next stop | how long till the stop | how long till i stop | how long until i stop | is it this lap | how many laps to the stop | how many laps until the stop
+  | how many laps till the stop | how many laps to the next stop | how many laps until the next stop
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out
 hear.incidents = incident | points | x | incidents | incident points | incident count | penalty points | strikes | track limits
-hear.again = one more time | say that one more time | what did you just say | say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again | sorry what
+hear.again = one more time | say that one more time | what did you just say | say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again | sorry what | did not catch that
+  | did not catch it | did not get that | did not get it | do not get that | did not hear that | did not hear you | can not hear you | could not hear you | did not understand | did not understand that | did not copy
 hear.happened = what was that | what was that for | what was that penalty for | what happened | what just happened | what did i do | why the penalty | why did i get a penalty | why a penalty | what is the penalty for | what is that penalty for | what penalty | what flag | why the flag
 hear.missed = what did i miss | did i miss anything | catch me up | what is new | anything new | bring me up to speed
 hear.drink = drink | can drink | have a drink | can i drink | take a drink
@@ -360,12 +364,15 @@ hear.takes = take | takes | taking | brake | brakes | braking | brake for | driv
 hear.quiet = quiet | be quiet | shut up | leave me alone | silence | stop talking | hush | let me drive | radio silence | no talking | do not talk | not now | keep quiet | leave me be
 hear.talk = you can speak again | speak again | you can talk again | talk to me | you can talk to me again | you can talk to me | you can talk | start talking | speak to me | you can speak | keep me posted | talk again | keep talking | talk to me again
 hear.check = radio check | can you hear me | do you hear me | do you copy | hello | are you there | you there | hear me | anybody there
-hear.noted = copy | ok | thanks | thank you | got it | understood | roger | cheers | great | nice | alright | yes | good | perfect | copy that | will do | yep | fine | nice one | no worries
+hear.noted = copy | ok | thanks | thank you | got it | understood | roger | cheers | great | nice | alright | yes | good | perfect | copy that | will do | yep | fine | nice one | no worries | affirmative | cool | okey
 hear.tell = tell me | let me know | warn me | remind me | alert me | give me | inform me | call me | say | telling me | reminding me | shout | tell | giving me | warning me
 hear.when = when | if | once | as soon as | when it | when we
 hear.every = every | each | every single
 hear.for = for
-hear.stop = not | stop | no more | cancel | forget | enough | do not | stop with | drop | quit
+hear.stop = ^ stop $ | ok stop $ | please stop $ | stop please $ | stop telling | stop giving | stop saying | stop reminding | stop warning | stop calling | stop repeating | stop with | stop that | stop it | stop this | stop the
+  | quit telling | quit it | quit that | cancel | forget | do not tell | do not give | do not say | do not remind | do not warn | do not call | not that again | not this again | not that one again | not again | that is enough
+  | ^ enough $ | enough of | enough with | enough about | drop it | drop that | drop the reminder~
+hear.nomore = no more | do not need | do not want
 hear.that = that one again | that again | this again | that | it | this | those | these | reminder | reminders | updates | update | calls | all that | everything
 hear.me = i | i am | me | my | we | our | us
 hear.he = he | him | his | he is | the guy | they
@@ -373,7 +380,13 @@ hear.final = on the last lap | last lap comes | the last lap | final lap | the f
 hear.filler = turn | holding up | holding | in class | in my class | count |  corner | the | a | an | is | are | am | what | what is | how | how is | how are | how do | please | mate | hey | so | can you | could you | do i have | do we have | have i got | have we got | got | get | to | of | on | for | in | at | now | right now | current | currently | engineer
   | and | with | there | do | does | s | your | you | will | would | any | about | status | state | much | many | left | looking | doing | well | then | just | from | down | under | over | below | within | than | less | more | above | goes | gets | drops | drop | falls | is it | be | read | check | tell
   | still | time | been | was | have | has | going | go | like | sorry | bit | while | moment | the car | car | my car | our car | need | where | which | behind us | ahead of us | up | out | number | starts | comes | begins | pits | boxes | lead | open | man | bro | buddy | okay
-hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | box now | box this | feel | full | few | fast | faster | catch | why | could | should | push | save
+  | uh | um | er | erm | hmm | ah | oh | eh
+hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | box now | box this | feel | full | few | fast | faster | catch | why | could | should | push | save | at #laps of
+  | when it stops raining | if it stops raining | when the rain stops | if the rain stops | behind him | ahead of him | in front of him | is he in my class | is the car * in my class | is the guy * in my class
+  | is the next car in my class | same class | left front | front left | right front | front right | left rear | rear left | right rear | rear right | how is the front | is the front | front wing | rear wing | front end | rear end
+  | stop the car | do not like | i am pitting | i am boxing | i am stopping | we are pitting | we are boxing | we are stopping | ^ pitting now $ | ^ boxing now $ | ^ stopping now $ | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel
+  | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit | my pit box | what track | been out | is the lap | is my lap | is a lap
+hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
