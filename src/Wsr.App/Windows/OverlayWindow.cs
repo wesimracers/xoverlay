@@ -23,14 +23,13 @@ internal sealed unsafe class OverlayWindow : IDisposable
     private const string ClassName = "wesimracers.overlay";
     private const uint LWA_ALPHA = 2, ULW_ALPHA = 2;
     private static readonly Dictionary<nint, OverlayWindow> Open = [];
-    private static bool _registered;
     private readonly bool _clickThrough;
     private Dib _picture;
     private (int X, int Y)? _grip;
 
     public OverlayWindow(string title, Box place, Glass glass, bool clickThrough, bool passive)
     {
-        Register();
+        User32.RegisterWindow(ClassName, &Handler);
         _clickThrough = clickThrough;
         Glass = glass;
         Place = place;
@@ -45,7 +44,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
         Set(Dwm.TransitionsForceDisabled, 1);
         Set(Dwm.ExcludedFromPeek, 1);
         Set(Dwm.CornerPreference, 1);
-        if (passive) PassiveResult = Set(Dwm.PassiveUpdateMode, 1);
+        if (passive) Set(Dwm.PassiveUpdateMode, 1);
         if (glass == Glass.Bitmap) GlassResult = Set(Dwm.RedirectionBitmapAlpha, 1);
     }
 
@@ -62,8 +61,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
     public Action<OverlayWindow>? Dropped { get; set; }
     public Action<OverlayWindow, int, int>? Clicked { get; set; }
-    /// <summary>Windows' answers to the two optional requests; 0 means accepted.</summary>
-    public int PassiveResult { get; }
+    /// <summary>Windows' answer to the wish for a bitmap one can see through; 0 means accepted.</summary>
     public int GlassResult { get; }
 
     private int Set(int attribute, int value) => Dwm.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
@@ -153,17 +151,6 @@ internal sealed unsafe class OverlayWindow : IDisposable
             Size = (uint)sizeof(LayeredUpdate), TargetAt = &at, TargetSize = &size, SourceDc = _picture.Dc, SourceAt = &origin, Blend = &blend, Flags = ULW_ALPHA, Dirty = &dirty,
         };
         User32.UpdateLayeredWindowIndirect(Handle, update);
-    }
-
-    private static void Register()
-    {
-        if (_registered) return;
-        fixed (char* name = ClassName)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            if (User32.RegisterClassEx(type) == 0) throw new InvalidOperationException("Windows refused the overlay window type.");
-        }
-        _registered = true;
     }
 
     [System.Runtime.InteropServices.UnmanagedCallersOnly]

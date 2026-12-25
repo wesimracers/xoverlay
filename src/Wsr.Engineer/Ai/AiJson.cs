@@ -13,9 +13,12 @@ namespace Wsr.Engineer.Ai;
 /// </summary>
 internal static class AiJson
 {
-    private static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    /// <summary>
+    /// Accents and signs stay as they are, so Portuguese and Spanish do not grow to three times their size on the way. That is
+    /// safe here: nothing of it ever becomes part of a web page.
+    /// </summary>
+    public static readonly JsonWriterOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Accents stay letters, so Portuguese and Spanish do not grow to three times their size on the way.</summary>
     public static ReadOnlyMemory<byte> Write(Action<Utf8JsonWriter> content)
     {
         var bytes = new ArrayBufferWriter<byte>(1024);
@@ -52,7 +55,18 @@ internal static class AiJson
 
     public static JsonElement At(this JsonElement from, string name) => from.ValueKind == JsonValueKind.Object && from.TryGetProperty(name, out var value) ? value : default;
 
-    public static string Text(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
+    public static string Text(this JsonElement from, string name)
+    {
+        try
+        {
+            return from.At(name) is { ValueKind: JsonValueKind.String } value ? value.GetString()! : "";
+        }
+        catch (InvalidOperationException)
+        {
+            // Half a letter, for example half an emoji.
+            return "";
+        }
+    }
 
     public static long Number(this JsonElement from, string name) => from.At(name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : 0;
 

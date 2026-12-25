@@ -142,7 +142,7 @@ public sealed partial class FieldScout
                 if (!seen) cars++;
             }
             var middle = sum / trap.Length;
-            if (cars >= 3) _traps[_trapCount++] = new TrapPlace(middle - MathF.Floor(middle), length, cars, IsWet);
+            if (cars >= 3) _traps[_trapCount++] = new TrapPlace(middle - MathF.Floor(middle), length, cars);
             var left = 0;
             foreach (var moment in places)
                 if (Apart(moment.Place, middle) > 2 * Near) places[left++] = moment;

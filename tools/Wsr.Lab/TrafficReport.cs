@@ -17,8 +17,7 @@ internal sealed class TrafficReport
     private readonly Dictionary<int, RaceState> _races = [];
     private readonly Dictionary<int, long> _heard = [];
     private readonly Dictionary<(int Driver, int Car, bool Trouble), (double At, float In)> _told = [];
-    private readonly List<Claim> _meetings = [], _hazards = [], _closing = [], _rejoins = [];
-    private readonly HashSet<int> _slow = [];
+    private readonly List<Claim> _meetings = [], _hazards = [], _closing = [];
     private RaceInfo _info = RaceInfo.Empty;
     private double _begins = double.NaN, _hours;
 
@@ -75,8 +74,6 @@ internal sealed class TrafficReport
         while (race.Events.TryNext(ref heard, out var next))
             if (next.Kind == RaceEventKind.ClosingFast) _closing.Add(new Claim(now, driver, driver, next.Other, next.Value, float.NaN, false, 1, HazardKind.None));
         _heard[driver] = heard;
-        if (float.IsNaN(race.Traffic.RejoinGap)) _slow.Remove(driver);
-        else if (_slow.Add(driver)) _rejoins.Add(new Claim(now, driver, driver, driver, race.Traffic.RejoinGap, float.NaN, false, 1, HazardKind.None));
 
         void Meet(in TrafficItem item, int fast, int slow)
         {
@@ -99,7 +96,6 @@ internal sealed class TrafficReport
         foreach (var kind in _hazards.GroupBy(claim => claim.Hazard).OrderBy(kind => kind.Key)) PrintTrouble(kind.Key.ToString(), [.. kind]);
         PrintTrouble("closing fast", _closing);
         PrintMissed();
-        PrintRejoins();
     }
 
     private string Name(int car) => _info.Driver(car)?.ClassName ?? "?";
@@ -170,19 +166,6 @@ internal sealed class TrafficReport
         Console.WriteLine($"went by a car that had just lost three seconds or more {met / _hours:F1} times an hour, without a warning before {missed * 100.0 / Math.Max(1, met):F0}%");
     }
 
-    /// <summary>After a spin: when did the next car really come past?</summary>
-    private void PrintRejoins()
-    {
-        var off = new List<double>();
-        foreach (var claim in _rejoins)
-        {
-            var place = _ways[claim.Driver].DistanceAt(claim.At);
-            var next = _ways.Where((_, car) => car != claim.Driver).Select(way => way.NextAt(place, claim.At)).Where(double.IsFinite).DefaultIfEmpty(double.NaN).Min();
-            if (double.IsFinite(next)) off.Add(Math.Abs(next - claim.At - claim.In));
-        }
-        Console.WriteLine($"slow or standing {_rejoins.Count / _hours:F1} times an hour: the next car came within a second of the time given in {off.Count(value => value <= 1) * 100.0 / Math.Max(1, off.Count):F0}%, typically {At(off, 0.5):F1} s off");
-    }
-
     /// <summary>When and where the faster car went by; or one of them went to the pits before.</summary>
     private static (double At, double Place, bool Stopped) Passed(Way fast, Way slow, double from, double until)
     {
@@ -244,9 +227,6 @@ internal sealed class TrafficReport
                 if (lap != 0 && TimeAt(b + lap) - TimeAt(a + lap) is > 0 and var seconds) others.Add(seconds);
             return others.Count < 3 ? double.NaN : until - from - At(others, 0.5);
         }
-
-        /// <summary>When the car next came to this place of the lap.</summary>
-        public double NextAt(double place, double time) => DistanceAt(time) is var here && double.IsNaN(here) || InPits(time) ? double.NaN : TimeAt(here + (((place - here) % 1) + 1) % 1);
 
         /// <summary>The times at which this car went by the other one on the road.</summary>
         public IEnumerable<double> Overtakes(Way other)

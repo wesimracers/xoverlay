@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Wsr.App.Native;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
 
@@ -29,10 +30,8 @@ internal sealed unsafe partial class WinRtVoices : IVoiceEngine
                 nint voice;
                 Com.Check(((delegate* unmanaged<nint, uint, nint*, int>)Com.Method(all, 6))(all, i, &voice));
                 _voices.Add(voice);
-                int gender;
-                Com.Check(((delegate* unmanaged<nint, int*, int>)Com.Method(voice, 10))(voice, &gender));
                 var name = VoiceChoice.ShortName(Property(voice, 6));
-                _infos.Add(new VoiceInfo(name, name, [Property(voice, 8)], Feminine: gender == 1));
+                _infos.Add(new VoiceInfo(name, name, [Property(voice, 8)]));
             }
             if (count == 0) return;
             Com.Check(RoActivateInstance(type, out var made));
@@ -98,8 +97,7 @@ internal sealed unsafe partial class WinRtVoices : IVoiceEngine
             {
                 int error;
                 Com.Check(((delegate* unmanaged<nint, int*, int>)Com.Method(progress, 8))(progress, &error));
-                Com.Check(error);
-                throw new SoundException(error);
+                throw new ExternalException($"The voice has stopped with error 0x{error:X8}.", error);
             }
             Thread.Sleep(5);
         }

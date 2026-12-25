@@ -74,7 +74,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         return new Outlook(lap, -1)
         {
             Plan = plan, Options = [plan, other], Letters = [('A', plan), ('B', other)], Window = (lap + 4, lap + 8), Rejoin = [stuck, stuck, stuck, stuck, free, free, free], NetPosition = 5,
-            Next = [new(NextKind.RivalStop, lap + 2, lap + 4, ahead), new(NextKind.RivalStop, lap + 7, lap + 9, behind)], Doors = [new(DoorKind.SkipAStop, lap + 9, 22, 0.03f, -1)],
+            Next = [new(NextKind.RivalStop, lap + 2, lap + 4, ahead), new(NextKind.RivalStop, lap + 7, lap + 9, behind)], Doors = [new(DoorKind.SkipAStop, lap + 9, 22, 0.03f)],
             Goal = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, lap),
         };
     }
@@ -370,8 +370,6 @@ public sealed class StrategyOverlay : Overlay
         {
             DoorKind.SkipAStop => "SKIP A STOP",
             DoorKind.OtherTyres => (race.Me < 0 ? TyreKind.Unknown : race.Tyres.Kind(race.Me)) switch { TyreKind.Wet => "DRY TYRES", TyreKind.Dry => "WET TYRES", _ => "OTHER TYRES" },
-            DoorKind.Undercut => Format.Line(buffer, $"UNDERCUT {Place(number, race, door.Car)}"),
-            DoorKind.CoverRival => Format.Line(buffer, $"COVER {Place(number, race, door.Car)}"),
             _ => "LONGER STINT",
         };
         list.Text(row with { Width = style.DigitsToPixels(13) }, name, style.ValueBold, theme.Key);
