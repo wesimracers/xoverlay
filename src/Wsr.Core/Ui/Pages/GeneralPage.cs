@@ -88,7 +88,7 @@ public sealed class GeneralPage : Page
                     settings.General.FirstRunDone = false;
                     changed = true;
                 }
-                changed |= ui.Toggle("Write down what the app costs", ref settings.Limits.Debug, "Processor, memory and every overlay, every ten seconds, in the log and in the report under Help and updates. For finding out why something stutters. Never names, keys or chat.");
+                changed |= ui.Toggle("Write everything down", ref settings.Limits.Debug, "A detailed diary for finding a fault. Never names, keys or chat.");
                 if (ui.More("Licences of others") && ui.Filter.Length == 0) ui.Paragraph(_licences ??= Licences(), UiTheme.Soft, ui.Small);
             }
         }
