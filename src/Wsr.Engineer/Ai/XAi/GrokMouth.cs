@@ -21,13 +21,15 @@ internal sealed class GrokMouth(IWeb web, ICredentials credentials, ISpending sp
 
     public IReadOnlyList<VoiceInfo> Voices { get; } =
     [
-        new("leo", "Leo", Languages),
-        new("eve", "Eve", Languages),
-        new("rex", "Rex", Languages),
-        new("ara", "Ara", Languages),
+        new("leo", "Leo", Languages, Feminine: false),
+        new("eve", "Eve", Languages, Feminine: true),
+        new("rex", "Rex", Languages, Feminine: false),
+        new("ara", "Ara", Languages, Feminine: true),
     ];
 
     public bool Exact => true;
+
+    public TimeSpan LeadTime => TimeSpan.FromSeconds(2);
 
     /// <summary>How long an unused line stays open.</summary>
     internal TimeSpan Linger { get; init; } = TimeSpan.FromSeconds(20);

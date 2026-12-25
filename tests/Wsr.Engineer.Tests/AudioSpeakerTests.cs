@@ -88,23 +88,23 @@ public sealed class AudioSpeakerTests
     [Fact]
     public async Task A_speaker_that_another_program_keeps_for_itself_is_explained_and_replaced()
     {
-        var pc = new FakeSound { Plugged = { "desk", "headset" }, Faults = { ["headset"] = SoundFault.InUse } };
+        var pc = new FakeSound { Plugged = { "desk", "headset" }, Faults = { ["headset"] = SoundException.InUse } };
         var speaker = Make(pc);
         speaker.Configure("headset", 1, radio: true);
         speaker.Click(down: true);
         await Tones.Until(() => pc.HeardOn("desk").Any(sample => sample > 3000), "the click is on the desk");
         Assert.StartsWith("Another program keeps the chosen speaker", speaker.Problem, StringComparison.Ordinal);
         await Tones.Until(() => pc.Open == 0, "the speaker is closed");
-        pc.Faults["desk"] = SoundFault.InUse;
+        pc.Faults["desk"] = SoundException.InUse;
         speaker.Play(Tones.Bytes(Tones.Sine(500, 0.3)), 24000);
         await speaker.WhenSilentAsync(Never);
         Assert.StartsWith("Another program keeps the speaker for itself", speaker.Problem, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(SoundFault.NotFound, "is not connected")]
-    [InlineData(SoundFault.PulledOut, "is not connected")]
-    [InlineData(SoundFault.InUse, "Another program keeps the chosen speaker")]
+    [InlineData(SoundException.NotFound, "is not connected")]
+    [InlineData(SoundException.PulledOut, "is not connected")]
+    [InlineData(SoundException.InUse, "Another program keeps the chosen speaker")]
     [InlineData(0x1234, "does not work")]
     public async Task Why_the_default_speaker_talks_instead_is_said_truly(int code, string words)
     {
@@ -120,7 +120,7 @@ public sealed class AudioSpeakerTests
         Assert.Equal("", speaker.Problem);
         // When the default does not work either, that is the problem.
         speaker.Configure("headset", 1, radio: false);
-        pc.Faults["desk"] = SoundFault.InUse;
+        pc.Faults["desk"] = SoundException.InUse;
         speaker.Play(Tones.Bytes(Tones.Sine(500, 0.2)), 24000);
         await speaker.WhenSilentAsync(Never);
         Assert.StartsWith("Another program keeps the speaker for itself", speaker.Problem, StringComparison.Ordinal);

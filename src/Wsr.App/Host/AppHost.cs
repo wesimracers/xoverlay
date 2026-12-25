@@ -32,6 +32,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Parts _parts;
     private readonly Shell _shell;
     private readonly bool _demo;
+    private int _savedMark;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
@@ -67,7 +68,11 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
 
-    public void Save(bool sameStep = false) => _store.Commit(sameStep);
+    public void Save(bool sameStep = false)
+    {
+        _savedMark++;
+        _store.Commit(sameStep);
+    }
 
     public void Undo() => _store.Undo();
 
