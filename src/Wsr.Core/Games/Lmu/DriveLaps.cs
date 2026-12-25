@@ -127,8 +127,13 @@ internal sealed class DriveLaps
     /// <param name="stints">Stints of the files before this one.</param>
     public IEnumerable<RecordedLap> Recorded(int stints)
     {
-        var heights = _drive.FindWheels("RideHeights");
-        foreach (var lap in All) yield return new RecordedLap(stints + lap.Stint, lap.Number, lap.Time, lap.Out, lap.In, lap.IsWhole, HeightsOf(lap, heights), -1);
+        var (heights, discs) = (_drive.FindWheels("RideHeights"), _drive.FindWheels("Brake Thickness"));
+        foreach (var lap in All)
+        {
+            // Centimetres, although the file says percent.
+            var thickness = Array.ConvertAll(discs, disc => disc[lap.End - 1] is > 0.5 and < 10 and var centimetres ? (float)(centimetres / 100) : float.NaN);
+            yield return new RecordedLap(stints + lap.Stint, lap.Number, lap.Time, lap.Out, lap.In, lap.IsWhole, HeightsOf(lap, heights), -1) { BrakeDiscs = thickness };
+        }
     }
 
     /// <summary>On the track and at speed. A height counts when two values in a row reach it: single spikes on kerbs say nothing about the car.</summary>

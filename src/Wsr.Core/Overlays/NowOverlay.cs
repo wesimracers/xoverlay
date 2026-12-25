@@ -141,18 +141,18 @@ public sealed class NowOverlay : Overlay
             case NowKind.FasterBehind or NowKind.SlowerAhead:
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);
-                Sign(list, line, plate.Plate, plate.Ink, topic.Kind == NowKind.FasterBehind ? Shapes.TriangleDown : Shapes.TriangleUp);
+                Sign(style, list, line, plate.Plate, plate.Ink, topic.Kind == NowKind.FasterBehind ? Shapes.TriangleDown : Shapes.TriangleUp);
                 var cars = topic.Value > 1 ? "CARS" : plate.Word;
                 var who = topic.Count > 1 ? Format.Line(first, $"{topic.Count} {cars}") : cars;
                 var soon = topic.Seconds < 1 ? "now" : Format.Line(second, $"{seconds} s");
                 Headline(style, list, line, who, topic.Kind == NowKind.FasterBehind ? "behind" : "ahead", soon, ShortPlace(fourth, topic.Place));
                 return topic.Place is { Turn: 0, Name.Length: > 0 } ? Format.Line(detail, $"at {topic.Place.Name}") : "";
             case NowKind.Slippery:
-                Sign(list, line, theme.PanelAlt, theme.Caution, Shapes.Warning);
+                Sign(style, list, line, theme.PanelAlt, theme.Caution, Shapes.Warning);
                 Headline(style, list, line, "SLIPPERY", "", topic.Seconds < 1 ? "here" : Format.Line(second, $"{seconds} s"), Stretch(third, race, topic));
                 return Format.Line(detail, $"{topic.Count} cars were slower there just now");
             case NowKind.Fight or NowKind.NotYourRace:
-                Sign(list, line, theme.PanelAlt, topic.Kind == NowKind.Fight ? theme.Key : theme.Label, isAhead ? Shapes.TriangleUp : Shapes.TriangleDown);
+                Sign(style, list, line, theme.PanelAlt, topic.Kind == NowKind.Fight ? theme.Key : theme.Label, isAhead ? Shapes.TriangleUp : Shapes.TriangleDown);
                 seconds = Format.Number(number, MathF.Abs(topic.Seconds), 1);
                 var rival = float.IsNaN(topic.Value) ? "RIVAL" : Format.Line(first, $"P{(int)topic.Value}");
                 Headline(style, list, line, rival, isAhead ? "ahead" : "behind", Format.Line(second, $"{seconds} s"), "", isSure, quiet: topic.Kind == NowKind.NotYourRace);
@@ -163,11 +163,11 @@ public sealed class NowOverlay : Overlay
                 return topic.Car >= 0 ? "the leader has stopped" : topic.Before == topic.Value ? "you kept your place" : "your place before and now";
             case NowKind.OtherTyres:
                 var wet = (TyreKind)(int)topic.Before == TyreKind.Wet;
-                Sign(list, line, theme.PanelAlt, wet ? theme.Wet : theme.Key, Shapes.Tyre);
+                Sign(style, list, line, theme.PanelAlt, wet ? theme.Wet : theme.Key, Shapes.Tyre);
                 Headline(style, list, line, wet ? "WET TYRES" : "DRY TYRES", "", Format.Line(second, $"{Format.Number(number, topic.Value, 1)} s"), "", isSure);
                 return isSure ? Format.Line(detail, $"a lap quicker, {topic.Count} cars show it") : "a lap quicker, not proven yet";
             case NowKind.StopWindow:
-                Sign(list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
+                Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Fuel);
                 Headline(style, list, line, "ANY LAP", "", Format.Line(second, $"{(int)topic.Before}\u2013{(int)topic.Value}"), "");
                 return "for your stop, they all cost the same";
             default: return "";
@@ -183,7 +183,7 @@ public sealed class NowOverlay : Overlay
             Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Warning, found.Findings[0].Title, "");
             return found.Findings[0].Text;
         }
-        Sign(list, line, theme.PanelAlt, theme.Gain, Shapes.Check);
+        Sign(style, list, line, theme.PanelAlt, theme.Gain, Shapes.Check);
         Headline(style, list, line, "READY", "", "", "");
         return "";
     }
@@ -228,7 +228,7 @@ public sealed class NowOverlay : Overlay
         switch (stop.Step)
         {
             case StopStep.In:
-                Sign(list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
+                Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
                 Headline(style, list, line, "BOX", stop.ToBrake <= 0 ? "brake" : "", number, "", isSure, tint: theme.Caution);
                 return "";
             case StopStep.Misplaced:
@@ -240,7 +240,7 @@ public sealed class NowOverlay : Overlay
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Warning, word, "");
                 return how;
             case StopStep.Work:
-                Sign(list, line, theme.PanelAlt, theme.Key, Shapes.Wrench);
+                Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Wrench);
                 Headline(style, list, line, race.Frame.Player.RepairSeconds > 0 ? "REPAIR" : "WORK", "", number, "", isSure);
                 return "";
             case StopStep.Optional:
@@ -250,7 +250,7 @@ public sealed class NowOverlay : Overlay
                 Instruct(style, list, line, theme.FlagGreen, theme.Panel, Shapes.Play, "GO", "");
                 return stop.Enough ? "enough fuel for the flag" : "";
             default:
-                Sign(list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
+                Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.ArrowUp);
                 Headline(style, list, line, "EXIT", "", number, "", isSure);
                 var limit = MathF.Round(style.Units.Speed(race.Info.Track.PitSpeedLimit));
                 return limit > 0 ? Format.Line(detail, $"{(int)limit} {style.Units.SpeedUnit} up to the line") : "";
@@ -274,7 +274,7 @@ public sealed class NowOverlay : Overlay
 
     private static int TextLeft(OverlayStyle style, Box line) => line.X + line.Height + (2 * style.Unit);
 
-    private static void Sign(DisplayList list, Box line, Rgba fill, Rgba ink, int shape)
+    private static void Sign(OverlayStyle style, DisplayList list, Box line, Rgba fill, Rgba ink, int shape)
     {
         list.Fill(new Box(line.X, line.Y, line.Height, line.Height), fill);
         list.Shape(SignPlace(line), shape, ink);
@@ -323,7 +323,7 @@ public sealed class NowOverlay : Overlay
     {
         var theme = style.Theme;
         Span<char> buffer = stackalloc char[8];
-        Sign(list, line, theme.PanelAlt, theme.Key, Shapes.Flag);
+        Sign(style, list, line, theme.PanelAlt, theme.Key, Shapes.Flag);
         var x = TextLeft(style, line);
         var before = Format.Line(buffer, $"P{(int)topic.Before}");
         list.Text(Box.FromEdges(x, line.Y, line.Right, line.Bottom), before, style.Hero, theme.Label);
@@ -344,8 +344,8 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
         var after = place.Kind == PlaceKind.StraightAfterTurn;
-        if (place.Turn > 0) return Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}");
-        return place.Name is { Length: > 0 and < 16 } ? Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}") : "";
+        if (place.Name is { Length: > 0 and < 16 }) return Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}");
+        return place.Turn > 0 ? Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}") : "";
     }
 
     /// <summary>"T6–T8", or nothing where the turns have no numbers.</summary>

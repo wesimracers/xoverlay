@@ -98,7 +98,7 @@
   },
   "kinds": {
     "gtp": {
-      "class": "GTP", "abs": false,
+      "class": "GTP", "abs": false, "tractionControl": true, "hybrid": true,
       "settings": {
         "rear-wing": { "step": 1, "min": 12, "max": 17 }, "{}-heave-spring": { "step": 10 }, "{}-heave-perch {}-pushrod": { "step": 0.5 },
         "{}-bar-size": { "choices": ["Disconnected", "Soft", "Medium", "Stiff"] }, "{}-bar": { "step": 1, "min": 1, "max": 5 },
@@ -122,7 +122,7 @@
       ]
     },
     "lmp2": {
-      "class": "LMP2", "abs": false,
+      "class": "LMP2", "abs": false, "tractionControl": true,
       "settings": {
         "rear-wing": { "step": 1, "min": 12, "max": 17 },
         "dive-planes rear-heave-spring front-torsion-bar rear-spring {}-bar-size {}-bar {}-slow-bump {}-fast-bump {}-bump-slope {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-pads {}-master-cylinder gears": {},
@@ -141,7 +141,7 @@
       "dials": { "TractionControl": "traction-control-gain", "TractionControl2": "traction-control-slip" }
     },
     "lmp3": {
-      "class": "LMP3", "abs": false,
+      "class": "LMP3", "abs": false, "tractionControl": true,
       "settings": {
         "rear-wing {}-heave-spring {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound {}-camber {}-toe brake-bias {}-master-cylinder": {},
         "rear-flap {}-heave-perch front-pushrod {}-perch": { "step": 0.5 }, "dive-planes": { "choices": ["LDF", "MDF", "HDF"] },
@@ -155,7 +155,7 @@
       ]
     },
     "gt3": {
-      "class": "GT3", "abs": true, "rebuilt": "2025.06",
+      "class": "GT3", "abs": true, "tractionControl": true, "rebuilt": "2025.06",
       "settings": {
         "rear-wing {}-ride-height {}-bar {}-spring {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound brake-bias brake-pads {}-master-cylinder gears": {},
         "{}-bump-gap": { "min": 5, "checked": true },
@@ -173,7 +173,7 @@
       ]
     },
     "gt4": {
-      "class": "GT4", "abs": true, "rebuilt": "2026.12",
+      "class": "GT4", "abs": true, "tractionControl": true, "rebuilt": "2026.12",
       "settings": {
         "rear-wing {}-bar {}-spring {}-camber {}-toe brake-bias": {}, "{}-perch": { "step": 0.25, "checked": true },
         "front-slow-bump": { "name": "Front bump", "effect": "Slow and fast bump together. Stiffer turns in quicker with less front grip, softer is better on kerbs and bumps." },
@@ -191,7 +191,7 @@
       ]
     },
     "lmu": {
-      "abs": false,
+      "abs": false, "tractionControl": true,
       "settings": {
         "{}-bar {}-slow-bump {}-fast-bump {}-slow-rebound {}-fast-rebound diff-preload": {}, "{}-spring": { "unit": "" },
         "front-toe": { "unit": "degrees", "higher": "unknown" }, "rear-toe": { "unit": "degrees" },
@@ -217,7 +217,7 @@
       "notes": ["Running out of virtual energy costs a stop of 100 seconds."]
     },
     "lmu-hybrid": {
-      "like": "lmu-hypercar",
+      "like": "lmu-hypercar", "hybrid": true,
       "settings": {
         "regeneration electric-motor": { "unit": "kW" }
       },
@@ -344,7 +344,7 @@
       ]
     },
     "Aston Martin Valkyrie": {
-      "kind": "gtp", "paths": ["amvalkyriegtp"],
+      "kind": "gtp", "paths": ["amvalkyriegtp"], "hybrid": false,
       "settings": null,
       "controls": { "dcBrakeMisc": null },
       "dials": null,
@@ -600,7 +600,7 @@
       "notes": ["There is no official manual for this car. Most directions are unknown: try one click and see what the garage or the car says."]
     },
     "Porsche 911 Cup (992.2)": {
-      "class": "CUP", "paths": ["porsche9922cup"], "abs": true, "wheelbase": 2469, "kg": 1288, "checked": true,
+      "class": "CUP", "paths": ["porsche9922cup"], "abs": true, "tractionControl": true, "wheelbase": 2469, "kg": 1288, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2026/01/Porsche-Cup-992.2-V1.pdf",
       "settings": {
         "front-bar": { "choices": ["1", "2", "3", "4", "7", "5", "6"], "checked": true, "note": "From soft to stiff it goes 1, 2, 3, 4, 7, 5, 6." },
@@ -619,7 +619,7 @@
       ]
     },
     "Ferrari 296 Challenge": {
-      "class": "CUP", "paths": ["ferrari296challenge"], "abs": true, "wheelbase": 2600, "kg": 1470, "checked": true,
+      "class": "CUP", "paths": ["ferrari296challenge"], "abs": true, "tractionControl": true, "wheelbase": 2600, "kg": 1470, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2025/06/Ferrari-296-Challenge.pdf",
       "settings": {
         "abs": { "step": 1, "min": 1, "max": 4, "checked": true, "note": "1 and 2 are for dry, 3 and 4 for wet. It cannot be switched off." },
@@ -630,7 +630,7 @@
       "dials": { "TractionControl2": "traction-control-slip" }
     },
     "BMW M2 CS Racing": {
-      "class": "M2", "paths": ["bmwm2csr"], "abs": true, "wheelbase": 2692, "kg": 1544, "checked": true,
+      "class": "M2", "paths": ["bmwm2csr"], "abs": true, "tractionControl": true, "wheelbase": 2692, "kg": 1544, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/12/BMW-M2-CSR-Manual_V2.pdf",
       "settings": {
         "stability-control": { "name": "DSC", "choices": ["Off", "MDM", "On"], "higher": "more", "balance": "??-", "checked": true, "effect": "Stability control. On cuts the power hard, MDM lets the car move a little, Off does nothing." },
@@ -641,7 +641,7 @@
       "notes": ["What the game calls traction control is the DSC mode on this car."]
     },
     "Toyota GR86": {
-      "class": "GR86", "paths": ["toyotagr86"], "abs": true, "wheelbase": 2575, "kg": 1297, "checked": true,
+      "class": "GR86", "paths": ["toyotagr86"], "abs": true, "tractionControl": true, "wheelbase": 2575, "kg": 1297, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/Toyota_GR86_Manual_V2.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 3, "off": 0, "checked": true }
@@ -678,7 +678,7 @@
       "cockpit": ["abs"]
     },
     "BMW M8 GTE": {
-      "class": "GTE", "paths": ["bmwm8gte"], "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
+      "class": "GTE", "paths": ["bmwm8gte"], "tractionControl": true, "wheelbase": 2880, "kg": 1313, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/09/BMW-M8-GTE_Manual_V2.pdf",
       "settings": {
         "traction-control": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true },
         "traction-control-slip": { "step": 1, "min": 1, "max": 9, "off": 10, "checked": true, "effect": "Works when the car slides sideways. More help reacts sooner." },
@@ -688,7 +688,7 @@
       "dials": { "TractionControl2": "traction-control-slip" }
     },
     "Ferrari 488 GT3 Evo 2020": {
-      "class": "GT3", "paths": ["ferrarievogt3"], "abs": true, "wheelbase": 2710, "kg": 1283, "checked": true,
+      "class": "GT3", "paths": ["ferrarievogt3"], "abs": true, "tractionControl": true, "wheelbase": 2710, "kg": 1283, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Ferrari-488-GT3-EVO-2020.pdf",
       "settings": {
         "traction-control": { "step": 1, "min": 2, "max": 12, "off": 1 }
@@ -696,7 +696,7 @@
       "cockpit": ["traction-control"]
     },
     "Ferrari 488 GT3": {
-      "class": "GT3", "paths": ["ferrari488gt3"], "abs": true, "wheelbase": 2713, "kg": 1283, "checked": true,
+      "class": "GT3", "paths": ["ferrari488gt3"], "abs": true, "tractionControl": true, "wheelbase": 2713, "kg": 1283, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Ferrari-488-GT3-Manual-V2.pdf",
       "settings": {
         "traction-control": { "step": 1, "min": 1, "max": 5, "off": 6 }, "abs": { "step": 1, "min": 1, "max": 11, "off": 12 }
@@ -704,7 +704,7 @@
       "cockpit": ["abs", "traction-control"]
     },
     "Audi R8 LMS GT3": {
-      "class": "GT3", "paths": ["audir8gt3"], "abs": true, "wheelbase": 2700, "kg": 1285, "checked": true,
+      "class": "GT3", "paths": ["audir8gt3"], "abs": true, "tractionControl": true, "wheelbase": 2700, "kg": 1285, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Audi-R8-LMS-GT3-Manual.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 12 }
@@ -712,7 +712,7 @@
       "cockpit": ["abs", "traction-control"]
     },
     "Mercedes-AMG GT3": {
-      "class": "GT3", "paths": ["mercedesamggt3"], "abs": true, "wheelbase": 2635, "kg": 1285, "checked": true,
+      "class": "GT3", "paths": ["mercedesamggt3"], "abs": true, "tractionControl": true, "wheelbase": 2635, "kg": 1285, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-GT3-Manual-V2.pdf",
       "settings": {
         "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 12, "note": "Backwards to most cars: 1 helps the most, 12 the least." },
@@ -721,7 +721,7 @@
       "cockpit": ["abs", "traction-control"]
     },
     "Porsche 911 GT3 R": {
-      "class": "GT3", "paths": ["porsche911rgt3"], "abs": true, "wheelbase": 2459, "kg": 1280, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Porsche-911-GT3-R.pdf",
+      "class": "GT3", "paths": ["porsche911rgt3"], "abs": true, "tractionControl": true, "wheelbase": 2459, "kg": 1280, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Porsche-911-GT3-R.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0 }, "traction-control-slip": { "step": 1, "min": 0, "max": 11 }
       },
@@ -729,7 +729,7 @@
       "dials": { "TractionControl2": "traction-control-slip" }
     },
     "Ford GT GT3": {
-      "class": "GT3", "paths": ["fordgt gt3"], "abs": true, "wheelbase": 2720, "kg": 1285, "checked": true,
+      "class": "GT3", "paths": ["fordgt gt3"], "abs": true, "tractionControl": true, "wheelbase": 2720, "kg": 1285, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-Ford-GT-GT3-V2.pdf",
       "settings": {
         "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
@@ -738,7 +738,7 @@
       "cockpit": ["abs", "traction-control"]
     },
     "McLaren MP4-12C GT3": {
-      "class": "GT3", "paths": ["mclarenmp4"], "abs": true, "wheelbase": 2681, "kg": 1278, "checked": true,
+      "class": "GT3", "paths": ["mclarenmp4"], "abs": true, "tractionControl": true, "wheelbase": 2681, "kg": 1278, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2024/01/UM-McLaren-MP4-12C-GT3-V3.pdf",
       "settings": {
         "traction-control": { "higher": "less", "step": 1, "min": 1, "max": 3, "checked": true, "note": "Backwards to most cars: 1 helps the most, 3 the least." },
@@ -747,7 +747,7 @@
       "cockpit": ["abs", "traction-control"]
     },
     "Porsche Mission R": {
-      "class": "PMR", "paths": ["porschemissionr"], "abs": true, "wheelbase": 2560, "kg": 1572, "checked": true,
+      "class": "PMR", "paths": ["porschemissionr"], "abs": true, "tractionControl": true, "hybrid": false, "wheelbase": 2560, "kg": 1572, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/09/Porsche-Mission-R-real-Manual-V5-1.pdf",
       "settings": {
         "abs traction-control": { "step": 1, "min": 1, "max": 11, "off": 0, "checked": true },
@@ -774,13 +774,13 @@
     "FIA F4": { "class": "F4", "paths": ["formulair04"], "wheelbase": 2745, "kg": 581, "checked": true, "manual": "https://s100.iracing.com/wp-content/uploads/2024/04/FIA-F4-Manual-V3.pdf" },
     "Formula Vee": { "class": "FVEE", "paths": ["formulavee"], "wheelbase": 2090, "kg": 396, "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/Formula-Vee-Manual.pdf" },
     "Mercedes-AMG W12": {
-      "class": "F1", "paths": ["mercedesw12"], "wheelbase": 3724, "kg": 833, "checked": true,
+      "class": "F1", "paths": ["mercedesw12"], "hybrid": true, "wheelbase": 3724, "kg": 833, "checked": true,
       "manual": "https://s100.iracing.com/wp-content/uploads/2023/10/UM-Mercedes-AMG-F1-W12-E-Performance-V2.pdf",
       "controls": { "dcPeakBrakeBias": "BrakeBiasMigration" },
       "notes": ["Hybrid modes since September 2025: 0 qualifying, 1 attack, 2 balanced, 3 build."]
     },
     "Mercedes-AMG W13": {
-      "class": "F1", "paths": ["mercedesw13"],
+      "class": "F1", "paths": ["mercedesw13"], "hybrid": true,
       "controls": { "dcPeakBrakeBias": "BrakeBiasMigration" },
       "notes": ["Hybrid modes since September 2025: 0 qualifying, 1 attack, 2 balanced, 3 build."]
     },

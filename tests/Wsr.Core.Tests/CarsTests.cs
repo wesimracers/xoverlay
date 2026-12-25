@@ -264,7 +264,7 @@ public sealed class CarsTests : WithFolder
         Assert.Equal(
         [
             "Porsche 963: after the name of a car comes { ... }. Skipped.",
-            "Ferrari 296 GT3: \"colour\" is unknown here. Possible are kind, paths, names, class, wheelbase, kg, abs, rideHeight, wing, settings, order, manualOrder, cockpit, controls, dials, notes, manual, rebuilt. Skipped.",
+            "Ferrari 296 GT3: \"colour\" is unknown here. Possible are kind, paths, names, class, wheelbase, kg, abs, tractionControl, hybrid, rideHeight, wing, settings, order, manualOrder, cockpit, controls, dials, notes, manual, rebuilt. Skipped.",
             "Ferrari 296 GT3: there is no setting \"frontbar\". For a new one add a \"name\". Skipped.",
             "Ferrari 296 GT3, rear-bar: after the name of a setting comes { ... }. Skipped.",
             "Ferrari 296 GT3, front-bar: \"higher\" must be \"more\", \"less\", \"unknown\". Skipped.",

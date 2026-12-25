@@ -69,7 +69,7 @@ public sealed class IRacingFileTests : WithFolder
         var lines = Drive("one.ibt", 110);
         var session = Assert.Single(await Files.NewestAsync(10, default));
         Assert.Equal(("Little Park, Full", "demogtp", "Practice", Start), (session.Track, session.Car, session.Kind, session.At));
-        Assert.Equal("10 deg", (await Run()).Setup!.Values["Chassis/Rear/WingAngle"]);
+        Assert.Equal("10 deg", session.Setup!.Values["Chassis/Rear/WingAngle"]);
         var laps = await Files.LapsAsync(session, default);
         Assert.True(lines.Count >= 4);
         Assert.Equal(lines.Count, laps.Count);

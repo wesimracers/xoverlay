@@ -37,6 +37,7 @@ public sealed class SetupLab : ITestBench
     // ---- worker ----
     private readonly SetupShelf _shelf;
     private readonly FeelingBook _feelings;
+    private readonly OwnWords _words;
     private readonly ClickBook _clicks = new();
     /// <summary>Where the game is, and what is open here. The page can open another car while the game is away.</summary>
     private LabPlace? _game, _place;
@@ -64,7 +65,7 @@ public sealed class SetupLab : ITestBench
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
     {
         (_knowledge, _cars, _worker, _time) = (knowledge, cars, worker, time ?? TimeProvider.System);
-        (_shelf, _feelings) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge));
+        (_shelf, _feelings, _words) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge), new OwnWords(knowledge));
         Do(() =>
         {
             if (Places.Count > 0) Open(Places[0]);
@@ -254,6 +255,17 @@ public sealed class SetupLab : ITestBench
         Keep(note);
         _test?.Say(note.Feeling, note.Phase);
     });
+
+    /// <summary>What his own words for the car mean. Any thread.</summary>
+    public IReadOnlyList<OwnWord> Words => _words.All;
+
+    /// <summary>He has said or written what he means by this word.</summary>
+    public void LearnWord(string word, Feeling means, FeelingPhase where) => Do(() => _words.Learn(word, means, where));
+
+    public void ForgetWord(string word) => Do(() => _words.Forget(word));
+
+    /// <summary>He has said it again, and it was understood.</summary>
+    public void UseWord(string word) => Do(() => _words.Use(word));
 
     /// <summary>What the driver has just said belongs to the corner he has just driven. On the race thread, at the moment he begins to speak.</summary>
     public static FeelingNote PlaceOf(FeelingNote note, RaceState race) => race.Me < 0 ? note : note with
@@ -503,7 +515,8 @@ public sealed class SetupLab : ITestBench
     private void Keep(FeelingNote note)
     {
         if ((_run ?? _book?.Runs.LastOrDefault(run => run.Session == _session)) is not { } run) return;
-        Update(run with { Feelings = [.. run.Feelings, note.Lap > 0 ? note : note with { Lap = run.Laps[^1].Number }] });
+        // The same sentence with another meaning: he has corrected what a word in it means.
+        Update(run with { Feelings = [.. run.Feelings.Where(old => old.Words.Length == 0 || old.Words != note.Words || old.Feeling == note.Feeling), note.Lap > 0 ? note : note with { Lap = run.Laps[^1].Number }] });
         _book!.Save();
     }
 
