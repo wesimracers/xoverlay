@@ -114,7 +114,7 @@ public abstract partial class EngineReader
                 Key = KeyOf(Sim, track), Name = track, LengthMetres = (float)_length, PitSpeedLimit = _pitLimit > 0 ? _pitLimit / 3.6f : float.NaN,
                 PitStallFraction = _pitBox != 0 && _pitBox / _length is var box ? (float)(box - Math.Floor(box)) : float.NaN,
             },
-            Sessions = [new SessionItem(0, kind, NameOf(kind), _sessionLength, _lapLimit)],
+            Sessions = [new SessionItem(0, kind, kind.Name(), _sessionLength, _lapLimit)],
             Drivers = _drivers.AsSpan(0, _grid.Count).ToArray(),
             QualifyingClassPosition = GridByClass(),
             PlayerCar = _me < 0 ? PlayerCarInfo.Unknown : new PlayerCarInfo
@@ -124,8 +124,6 @@ public abstract partial class EngineReader
             },
         }, _session);
     }
-
-    internal static string NameOf(SessionKind kind) => kind == SessionKind.WarmUp ? "Warm-up" : kind.ToString();
 
     private DriverEntry Describe(int car, Grid.Entry entry)
     {
