@@ -139,7 +139,7 @@ public sealed class LocalEarsTests : WithFolder
     [Fact]
     public async Task A_helper_that_hangs_is_ended_and_he_says_so()
     {
-        var clock = new ManualClock();
+        var clock = new FakeTime(running: 0);
         using var ears = Ears(clock);
         using var asked = new ManualResetEventSlim();
         _scripts.Enqueue((input, output) =>
@@ -151,15 +151,10 @@ public sealed class LocalEarsTests : WithFolder
         });
         var question = FailsAsync(ears);
         asked.Wait();
-        // The answer is waited for a moment after the question has gone out.
-        while (!question.IsCompleted)
-        {
-            clock.Advance(5);
-            await Task.Delay(5);
-        }
+        await clock.Until(() => question.IsCompleted, step: 1);
         Assert.Equal("ears_lost", (await question).Code);
         Assert.True(_started.Single().IsGone);
-        Assert.InRange(clock.GetTimestamp() / (double)TimeSpan.TicksPerSecond, 20, 60);
+        Assert.InRange(clock.Seconds, 20, 30);
     }
 
     [Fact]

@@ -18,7 +18,7 @@ public sealed class IRacingFileTests : WithFolder
     /// <summary>One prototype on a track so small that a lap takes about 25 seconds.</summary>
     private static readonly DemoScript Small = new()
     {
-        Track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55)), Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0,
+        Track = SmallTracks.LittlePark(), Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 2, RaceSeconds = 3600, Noise = 0,
     };
 
     private IbtFiles Files => new(_folder, NoCars.Instance, RunAtOnce.Instance);
@@ -69,7 +69,7 @@ public sealed class IRacingFileTests : WithFolder
         var lines = Drive("one.ibt", 110);
         var session = Assert.Single(await Files.NewestAsync(10, default));
         Assert.Equal(("Little Park, Full", "demogtp", "Practice", Start), (session.Track, session.Car, session.Kind, session.At));
-        Assert.Equal("10 deg", session.Setup!.Values["Chassis/Rear/WingAngle"]);
+        Assert.Equal("10 deg", (await Run()).Setup!.Values["Chassis/Rear/WingAngle"]);
         var laps = await Files.LapsAsync(session, default);
         Assert.True(lines.Count >= 4);
         Assert.Equal(lines.Count, laps.Count);

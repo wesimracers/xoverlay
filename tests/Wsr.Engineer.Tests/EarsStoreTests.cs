@@ -14,7 +14,7 @@ public sealed class EarsStoreTests : WithFolder
     private readonly byte[] _model = [.. Enumerable.Range(0, 300_000).Select(i => (byte)(i * 7 / 3))], _engine = [.. Enumerable.Range(0, 5000).Select(i => (byte)(i * 13))];
     private readonly byte[] _package;
     private readonly FakeWeb _web = new();
-    private readonly ManualClock _clock = new() { Hurry = true };
+    private readonly FakeTime _clock = new() { Hurry = true };
     private readonly IReadOnlyList<EarsDownload> _downloads;
     private long _free = long.MaxValue;
 

@@ -12,6 +12,7 @@ using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -52,7 +53,7 @@ internal sealed class TalkStage
         };
     }
 
-    public ManualClock Clock { get; } = new();
+    public FakeTime Clock { get; } = new(running: 0);
     public Radio Radio { get; }
     public StageSpeaker Speaker { get; }
     public StageMicrophone Microphone { get; }
@@ -89,7 +90,7 @@ internal sealed class TalkStage
     /// <summary>Everything he was given to say, by its number in the sound.</summary>
     public List<string> Texts { get; } = [];
 
-    public double Now => Clock.GetTimestamp() / (double)TimeSpan.TicksPerSecond;
+    public double Now => Clock.Seconds;
 
     /// <summary>The parts for the present choices. A live voice is one that hears by itself and is not bound to our words.</summary>
     public RadioSetup Setup

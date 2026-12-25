@@ -78,8 +78,22 @@ public sealed partial class NewcomerTests : IDisposable
         Assert.Empty(stage.CutOff());
     }
 
-    /// <summary>Words of other programs, and of things that are no setting.</summary>
+    /// <summary>How Americans spell it, words of other programs, and of things that are no setting.</summary>
     [Theory]
+    [InlineData("color")]
+    [InlineData("tire")]
+    [InlineData("colorblind")]
+    [InlineData("trans")]
+    [InlineData("transparency")]
+    [InlineData("bigger")]
+    [InlineData("fps")]
+    [InlineData("mph")]
+    [InlineData("redline")]
+    [InlineData("autostart")]
+    [InlineData("api key")]
+    [InlineData("layout")]
+    [InlineData("import")]
+    [InlineData("version")]
     [InlineData("columns")]
     [InlineData("cpu")]
     [InlineData("reserve")]
@@ -89,7 +103,7 @@ public sealed partial class NewcomerTests : IDisposable
     [InlineData("hotkeys")]
     [InlineData("bug report")]
     [InlineData("do not disturb")]
-    public void The_search_knows_the_word(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
+    public void The_search_knows_the_words_people_use(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
 
     /// <summary>What is no setting has no switch among the results: they lead to where it is.</summary>
     [Fact]

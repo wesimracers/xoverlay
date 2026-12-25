@@ -176,8 +176,7 @@ public sealed class TimingPaceTests
     public void The_pace_of_a_simulated_field_is_right()
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
-        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Noise = 0.003f, Formation = 10 });
+        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Noise = 0.003f, Formation = 10 });
         simulator.RunUntil(560, 0.5, new Frame(), frame => race.Update(frame, simulator.Info));
         for (var car = 0; car < simulator.CarCount; car++)
         {

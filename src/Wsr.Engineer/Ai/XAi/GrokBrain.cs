@@ -45,18 +45,12 @@ internal sealed class GrokBrain(IWeb web, ICredentials credentials, ISpending sp
         if (request.AnswerSchema is { } schema)
         {
             json.WriteStartObject("text");
-            json.WriteStartObject("format");
-            json.WriteString("type", "json_schema");
-            json.WriteString("name", "answer");
-            json.WriteBoolean("strict", true);
-            json.WritePropertyName("schema");
-            schema.WriteTo(json);
-            json.WriteEndObject();
+            json.WriteFormat(schema);
             json.WriteEndObject();
         }
         if (request.Tools.Count > 0)
         {
-            WriteTools(json, request.Tools);
+            json.WriteTools(request.Tools);
             if (!request.MayLookUp) json.WriteString("tool_choice", "none");
         }
         json.WriteStartArray("input");

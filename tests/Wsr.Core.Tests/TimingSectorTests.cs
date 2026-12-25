@@ -43,8 +43,7 @@ public sealed class TimingSectorTests
         static (RaceState Race, Dictionary<(int Car, int Number), float[]> Laps) Play(Sim sim)
         {
             var race = new RaceState(NoKnowledge.Instance);
-            var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
-            var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1, Sim = sim, Seed = 5, Formation = 10 });
+            var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1, Sim = sim, Seed = 5, Formation = 10 });
             var (laps, seen) = (new Dictionary<(int, int), float[]>(), 0L);
             simulator.RunUntil(300, 0.1, new Frame(), frame =>
             {
@@ -62,15 +61,17 @@ public sealed class TimingSectorTests
         var stage = With(0, 0.25f, 0.6f);
         stage.RunTo(1.1);
         Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
-        stage.RunTo(1.2);
+        // iRacing counts the first lap of a race from the green flag, wherever that falls: it is nobody's best one.
+        Assert.All(Lap(stage.Race.Sectors.OnBestLap, 0), time => Assert.True(float.IsNaN(time)));
+        stage.RunTo(2.2);
         stage.Cars[0].Away = true;
         stage.Run(4);
         // The car goes on behind the border while nobody sees it.
-        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 1.27);
-        stage.RunTo(2.15);
+        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 2.27);
+        stage.RunTo(3.15);
         Assert.All(Lap(stage.Race.Sectors.Last, 0), time => Assert.True(float.IsNaN(time)));
         Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.OnBestLap, 0), new Near(0.05));
-        stage.RunTo(2.7);
+        stage.RunTo(3.7);
         Assert.Equal([15, 21], Lap(stage.Race.Sectors.Running, 0, 2), new Near(0.05));
         Assert.True(float.IsNaN(stage.Race.Sectors.Running(0, 2)));
     }

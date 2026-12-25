@@ -38,7 +38,7 @@ internal sealed class Moment
     private float _delay, _boxFor, _ticksIn;
     private SpeakPlace _where;
 
-    /// <summary>There is nothing to drive: he stands in his box, in the garage or on the grid, or rolls behind the safety car.</summary>
+    /// <summary>There is nothing to drive: he stands in his box, in the garage or on the grid, rolls behind the safety car, or has seen the flag.</summary>
     public bool Free { get; private set; }
     /// <summary>Only what cannot wait.</summary>
     public bool Shut { get; private set; }
@@ -69,18 +69,19 @@ internal sealed class Moment
         _ends = race.Session.IsRace && race.Finish is { Finished: false, LapsToGo: < LastLaps };
         _ticksIn = race.Target.Next is { Kind: not CueKind.None } cue && (!race.Session.IsRace || race.Settings.Target.SoundInRaces) ? (float)(cue.At - CueCaller.Lead - BeforeTicks - now) : float.PositiveInfinity;
         var pits = race.Me >= 0 ? race.Pits[race.Me] : null;
-        var standing = pits is { InLane: true, Standing: true } || player.InPitStall || ((race.Finish.Finished || race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp }) && player.Speed < 1);
+        var isOver = !player.Driving || race.Finish.Finished;
+        var standing = pits is { InLane: true, Standing: true } || player.InPitStall || (race.Session is { IsRace: true, Phase: SessionPhase.Garage or SessionPhase.WarmUp } && player.Speed < 1);
         InBox = player.Driving && race.Pits.Mine.Step == StopStep.Work;
         // "Go" must not cut off anything.
         _boxFor = InBox ? float.IsNaN(race.Pits.Mine.WorkLeft) ? UnknownWork : race.Pits.Mine.WorkLeft - BeforeGo : float.PositiveInfinity;
-        Free = !player.Driving || standing || now - _neutralAt > OnlyTheOrder;
+        Free = isOver || standing || now - _neutralAt > OnlyTheOrder;
         Busy = !Free && _where != SpeakPlace.Anywhere && _track.Load >= 3;
         Why = player.InReplay ? "a replay was running"
-            : !player.Driving || standing ? ""
+            : isOver || standing ? ""
             : pits is { InLane: true } ? "he was in the pit lane"
             : now - _troubleAt < AfterTrouble ? "something had just happened to him"
-            // Two by two behind the safety car is no fight, and after the flag there is none either.
-            : now - _neutralAt > OnlyTheOrder || race.Finish.Finished ? ""
+            // Two by two behind the safety car is no fight.
+            : now - _neutralAt > OnlyTheOrder ? ""
             : _beside is not (SideBySide.Unknown or SideBySide.Clear) ? "a car was beside him"
             : now - _besideAt < Spotter ? "the spotter was speaking"
             : now - _neutralAt <= OnlyTheOrder ? "the yellow had just come out"

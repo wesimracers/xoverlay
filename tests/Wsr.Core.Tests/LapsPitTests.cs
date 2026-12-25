@@ -40,6 +40,30 @@ public sealed class LapsPitTests
         Assert.Equal((0, 1, 1), (stage.Count(RaceEventKind.PitEntered), stage.Count(RaceEventKind.PitExited), stage.Count(RaceEventKind.CarStopped)));
     }
 
+    /// <summary>Behind the line iRacing goes on showing the lap before for a second and a half, for a car that is seen again in its box. He came in at the end of the lap on which he was lost, whether that is counted already or not.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(null)]
+    public void Who_is_seen_again_in_his_box_has_done_as_many_laps_since_as_anybody_else(int? counted)
+    {
+        var stage = LapsStage.Started(2);
+        var car = stage.Cars[1];
+        stage.RunTo(4.6, 1);
+        car.Away = true;
+        stage.Run(100);
+        (car.Away, car.Distance, car.Laps, car.Stands, car.Spot, car.OnPitRoad) = (false, 5.02, counted, true, TrackSpot.PitStall, true);
+        stage.Run(1.5);
+        car.Laps = null;
+        stage.Run(6);
+        (car.Stands, car.Spot, car.Slower) = (false, TrackSpot.PitLane, 2);
+        stage.RunTo(5.05, 1);
+        (car.Spot, car.OnPitRoad, car.Slower) = (TrackSpot.OnTrack, false, 1);
+        stage.RunTo(5.5, 1);
+        Assert.Equal(0, stage.Pits(1).StintLaps);
+        stage.RunTo(7.1, 1);
+        Assert.Equal(2, stage.Pits(1).StintLaps);
+    }
+
     [Fact]
     public void A_driver_swap_and_a_lost_connection_in_the_box_are_one_stop()
     {

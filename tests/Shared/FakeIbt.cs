@@ -31,7 +31,6 @@ internal sealed class FakeIbt : IDisposable
         Add(new byte[game.Row.Length]);
     }
 
-    /// <summary>Adds the prepared row of the game.</summary>
     public void Add() => Add(_game.Row);
 
     private void Add(ReadOnlySpan<byte> row)
