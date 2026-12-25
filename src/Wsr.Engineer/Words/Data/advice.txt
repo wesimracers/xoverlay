@@ -451,12 +451,6 @@ es    any  La mezcla está en {cockpit.set}. Lo normal es {cockpit.usual}. | La 
 
 # ---- Before the race and in practice
 
-[check.microphone] 1
-en    any  I can't hear anything. Windows may be blocking your microphone.
-pt-BR any  Não ouço nada. O Windows pode estar bloqueando o seu microfone.
-pt-PT any  Não ouço nada. O Windows pode estar a bloquear o teu microfone.
-es    any  No oigo nada. Puede que Windows esté bloqueando tu micrófono.
-
 [check.fuel] 2 stint.needs_l fuel.left_l
 en    any  Add fuel. Only {fuel.left_l} in the tank. | Only {fuel.left_l} in the tank. The first stint needs {stint.needs_l}.
 pt-BR any  Abastece. Só {fuel.left_l} no tanque. | Só {fuel.left_l} no tanque. O primeiro stint pede {stint.needs_l}.
@@ -475,13 +469,6 @@ en    any  In this series fuel and tyres go together at the stop.
 pt-BR any  Nesta série combustível e pneus são ao mesmo tempo.
 pt-PT any  Nesta série combustível e pneus são ao mesmo tempo.
 es    any  En esta serie el combustible y los neumáticos van a la vez.
-
-[check.setup] 3
-en    any  Your setup is older than the last change to this car.
-pt-BR any  O seu acerto é mais antigo que a última mudança neste carro.
-pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro.
-es-ES any  Tu reglaje es anterior al último cambio de este coche.
-es-419 any  Tu puesta a punto es anterior al último cambio de este auto.
 
 [need.first] 4
 ? need.first=pit_lane
