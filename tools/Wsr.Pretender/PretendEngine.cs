@@ -27,16 +27,7 @@ internal sealed class PretendEngine : IPretendGame
         _game.Show(race, frame);
         // Here everybody has his box at the line.
         foreach (var car in _game.Cars) (car.PitBox, car.InGarage) = (race.Info.Track.LengthMetres, car.IsPlayer && frame.Player.InGarage);
-        if (row % 12 == 0)
-        {
-            var hit = _game.Cars[row / 12 % _game.Cars.Count];
-            _game.Text = (row / 12 % 5) switch
-            {
-                0 => $"<ChatMessage et=\"{row}\">Klatschmaul: Klatsch number {row} {new string('y', row / 12 % 300)}</ChatMessage>\n<Incident et=\"{frame.SessionTime:F1}\">{hit.Driver}({hit.Slot}) reported contact (999.50) with Immovable</Incident>\n",
-                1 => $"<Incident et=\"{frame.SessionTime:F1}\">{hit.Driver}({hit.Slot}) reported contact (888.50) with Immovable</Incident>\n", _ => "",
-            };
-            _game.WriteTiming();
-        }
+        if (row % 12 == 0) _game.WriteTiming();
         _game.WriteInstruments();
         foreach (var (_, view, data) in _shown) view.WriteArray(0, data, 0, data.Length);
     }
