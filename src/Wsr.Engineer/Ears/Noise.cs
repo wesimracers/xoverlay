@@ -7,18 +7,14 @@ namespace Wsr.Engineer.Ears;
 /// Any of them could answer a question of the engineer or tell him that a call was heard. So a press without a voice in it is not even
 /// listened to, and what may be invented is believed only when it was heard clearly. Then he asks again, which costs the driver less.
 /// <para>The limits are from 1,800 noises, of which 524 became words, and 1,467 spoken sentences, a third of them with an engine only 6 dB
-/// below the voice: no noise is left, and of 1,033 sentences that are understood 8 have to be said again.</para>
+/// below the voice: no noise is left, and of 1,033 sentences that are understood 3 have to be said again.</para>
 /// </summary>
 public static class Noise
 {
-    /// <summary>Everything that a noise has ever become, and its like in the other languages.</summary>
-    private static readonly HashSet<string> Invented =
-    [
-        .. "yeah yes yep yup uh um er erm mm mhm hm hmm mm-hmm uh-huh huh oh ah eh ha hey whoa wow okay ok thank thanks you well so but and the a an it it's its that that's is i i'm we who what wait no nope right t w h u th".Split(' '),
-        .. "sim não obrigado obrigada tá é e o que sí si gracias vale claro bueno".Split(' '),
-    ];
+    /// <summary>What noises turn into, and a "nope" or a "pior" that was not understood. A real one is heard much more clearly.</summary>
+    private static readonly HashSet<string> Invented = [.. "yeah yep yup sure uh um mm mmm mhm hm hmm mm-hmm uh-huh oh ah ha okay ok thank you well wait what it is it's but i'm h t th w u m p".Split(' ')];
 
-    private const float ClearEnough = 0.55f, BeyondDoubt = 0.85f;
+    private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f;
 
     /// <summary>A voice rises above what was there before it, and be it for one short word. An engine that runs, a hiss or a silent microphone does not.</summary>
     /// <param name="pcm">Everything since the button went down, <see cref="LocalEars.Rate"/>.</param>

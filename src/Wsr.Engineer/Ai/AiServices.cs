@@ -113,7 +113,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
     private Chosen<IBrain> ChooseBrain(ProviderChoice choice, bool quick)
     {
-        var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "To answer you, the engineer needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
+        var (id, missing) = Choose(choice.Provider, Brains, service => service.Thinks, "think", "For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.");
         if (Brain(id) is not { } brain) return new(null, "", missing);
         if (choice is { Provider.Length: > 0, Model.Length: > 0 }) return new(brain, choice.Model, "");
         return new(brain, brain.Recommended(quick) is [var best, ..] ? best : "", "");

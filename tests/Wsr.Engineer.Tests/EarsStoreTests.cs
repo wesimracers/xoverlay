@@ -95,7 +95,7 @@ public sealed class EarsStoreTests : WithFolder
         _web.On(Model, call => Give(call, _model));
         using var second = Store();
         Assert.False(second.IsReady);
-        second.Look(gameRuns: false);
+        second.Look(() => false);
         await second.Work;
         Assert.True(second.IsReady);
         Assert.Equal("bytes=200000-", _web.Calls.Last().Headers.Single().Value);
@@ -153,7 +153,7 @@ public sealed class EarsStoreTests : WithFolder
         await store.Work;
         Assert.Equal(EarsStep.Stopped, store.State.Step);
         Assert.Contains("404", store.State.Text, StringComparison.Ordinal);
-        store.Look(gameRuns: false);
+        store.Look(() => false);
         Assert.Single(_web.Calls);
     }
 
@@ -167,12 +167,12 @@ public sealed class EarsStoreTests : WithFolder
         using var store = Store();
         store.Get();
         while (new FileInfo(Path.Combine(Place, "model.onnx.part")) is not { Exists: true, Length: 100_000 }) await Task.Delay(5);
-        store.Look(gameRuns: true);
+        store.Look(() => true);
         await store.Work;
-        store.Look(gameRuns: true);
+        store.Look(() => true);
         Assert.Equal((EarsStep.Waiting, "A game is running. It goes on when you have finished."), (store.State.Step, store.State.Text));
         Assert.InRange(store.State.Share, 0.2f, 0.5f);
-        store.Look(gameRuns: false);
+        store.Look(() => false);
         await store.Work;
         Assert.True(store.IsReady);
     }
@@ -190,7 +190,7 @@ public sealed class EarsStoreTests : WithFolder
         store.Remove();
         await store.Work;
         Assert.Equal((EarsStep.Missing, false), (store.State.Step, Directory.Exists(Place)));
-        store.Look(gameRuns: false);
+        store.Look(() => false);
         Assert.True(store.Work.IsCompleted);
 
         _web.On(Package, call => Give(call, _package)).On(Model, call => Give(call, _model));

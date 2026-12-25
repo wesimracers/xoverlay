@@ -6,6 +6,7 @@ using System.Text;
 using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ears;
+using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
 using Wsr.Tests;
 
@@ -207,6 +208,11 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
     [InlineData("I'm not sure", 0.3f, "")]
+    // "Nope" and "pior", when they are not understood.
+    [InlineData("Yep.", 0.8f, "")]
+    [InlineData("Sure.", 0.75f, "")]
+    // No noise has ever said this one.
+    [InlineData("No.", 0.55f, "No.")]
     [InlineData("Remind me on lap twenty.", 0.7f, "Remind me on lap twenty.")]
     public async Task A_word_that_noise_becomes_counts_only_when_it_was_clearly_heard(string text, float certainty, string heard)
     {
@@ -254,18 +260,41 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal(meant, await AskAsync(_ears, language: language));
     }
 
-    /// <summary>What a driver has really said must come through as it is, above all what only a brain can answer.</summary>
     [Fact]
-    public void A_clear_sentence_and_one_for_a_brain_are_never_changed()
+    public async Task What_he_dictates_for_others_stays_as_it_was_heard()
     {
-        var changed = new List<string>();
-        foreach (var line in Words.Picture.Lines("heard.txt").Concat(Words.Picture.Lines("said.txt")))
-            if (NearSounds.Repair(line[1], Languages.Parse(line[0]), []) is var now && now != line[1] && !Slips.Contains(line[1])) changed.Add($"{line[0]} \"{line[1]}\" -> \"{now}\"");
-        Assert.True(changed.Count == 0, string.Join('\n', changed));
+        _scripts.Enqueue(Hears("Your best lot?", "Your best lot?"));
+        Assert.Equal("Your best lap?", await AskAsync(_ears));
+        await using var dictated = await _ears.Dictation.OpenAsync("", "en", [], default);
+        dictated.Send(Voice());
+        Assert.Equal("Your best lot?", await dictated.FinishAsync(default));
     }
 
-    /// <summary>These stand in the list as a recogniser has misheard them.</summary>
-    private static readonly string[] Slips = [];
+    /// <summary>What a driver has really said must come through as it is, above all what only a brain can answer.</summary>
+    [Theory]
+    [InlineData("heard.txt")]
+    [InlineData("said.txt")]
+    [InlineData("for-a-brain.txt")]
+    public void What_was_really_said_is_never_changed(string sentences) =>
+        Assert.Empty(Words.Picture.Lines(sentences).Select(line => (Said: line[1], Now: NearSounds.Repair(line[1], Languages.Parse(line[0]), []))).Where(line => line.Now != line.Said));
+
+    [Fact]
+    public void The_name_of_a_rival_or_a_corner_is_never_taken_for_another_word()
+    {
+        const string said = "How far behind is the jack?";
+        Assert.Equal("How far behind is the gap?", NearSounds.Repair(said, Language.English, []));
+        Assert.Equal(said, NearSounds.Repair(said, Language.English, ["Jack Example", "Fox Corner"]));
+    }
+
+    /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>
+    [Fact]
+    public void No_near_sound_answers_a_question_of_the_engineer()
+    {
+        foreach (var language in Enum.GetValues<Language>())
+            foreach (var (heard, said) in NearSounds.For(language)) Assert.True((Answers(said, language) & ~Answers(string.Join(' ', heard), language)) == 0, $"{language}: {string.Join(' ', heard)} = {said}");
+
+        static Says Answers(string words, Language language) => GarageWords.Read(words, language) is { } read ? read.Has & (Says.Yes | Says.Better | Says.Worse | Says.Same | Says.Done) : Says.None;
+    }
 
     /// <summary>What it is told to do runs on a thread of its own, as in the real one.</summary>
     private sealed class PretendHelper : IEarsHelper

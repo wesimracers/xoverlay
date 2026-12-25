@@ -16,11 +16,12 @@ internal sealed class EarsProcess : IEarsHelper
     private readonly Process _process;
 
     /// <param name="folder">Of the files.</param>
-    public EarsProcess(string folder)
+    /// <param name="program">Another one than this, for tests.</param>
+    public EarsProcess(string folder, string? program = null)
     {
         _process = new Process
         {
-            StartInfo = new ProcessStartInfo(Environment.ProcessPath!, [EarsHelper.Command]) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder, RedirectStandardInput = true, RedirectStandardOutput = true },
+            StartInfo = new ProcessStartInfo(program ?? Environment.ProcessPath!, [EarsHelper.Command]) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = folder, RedirectStandardInput = true, RedirectStandardOutput = true },
         };
         try
         {

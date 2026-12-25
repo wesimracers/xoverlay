@@ -107,8 +107,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>He may talk, and it is this PC that hears the driver.</summary>
     public bool ListensHere => _shift is { MayTalk: true } && _parts?.Listener == LocalEars.Id;
 
-    /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
-    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
+    /// <summary>Who writes down what the driver says to others. Null when nobody can.</summary>
+    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) =>
+        _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears is LocalEars here ? here.Dictation : ears, chosen.Model) : null;
 
     // ---- the page after the race, on the race thread ----
 

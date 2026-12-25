@@ -203,7 +203,7 @@ internal sealed class ChatRecording : IChatRecording
             trouble = error.Error.Kind switch
             {
                 // It is no service, and it knows itself what keeps it from listening.
-                _ when _ears is LocalEars => error.Error.Message,
+                _ when _ears.Provider == LocalEars.Id => error.Error.Message,
                 AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
                 AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
                 _ => "The service that listens did not answer. Please try again.",

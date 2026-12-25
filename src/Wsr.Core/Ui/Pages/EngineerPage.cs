@@ -71,6 +71,7 @@ public sealed class EngineerPage : Page
     public override string Title => "Engineer";
     public override int Icon => Shapes.Microphone;
     public override double RefreshEvery => 1;
+    public override IReadOnlyList<(string What, string Words)> Topics => [(EarsCard.Title, "free ears speech recognition listen hear understand offline without internet key")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -111,6 +112,7 @@ public sealed class EngineerPage : Page
 
     internal const string FirstKey = "Give him a brain",
         WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs his free ears, a download on the page Engineer, or a key for ChatGPT, Gemini or Grok.";
+    private const string WithKey = "Without a key he tells you what matters, and with his free ears he answers the usual questions. With a key you can ask him anything.";
 
     /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
     internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell him the names of drivers", ref engineer.SendNames,
@@ -124,7 +126,7 @@ public sealed class EngineerPage : Page
         var plan = app.Service<IPlanSignIn>();
         var known = AiService.All.Where(service => secrets.Has(service.Id)).ToArray();
         var first = known.Length == 0 && !plan.SignedIn;
-        using var card = ui.Card(first ? FirstKey : "His brain", first ? WithoutKey : "");
+        using var card = ui.Card(first ? FirstKey : "His brain", first ? WithKey : "");
         if (!first && app.Service<IEngineerDesk>().Crew.Missing is { Length: > 0 } missing) ui.Notice(missing, UiTheme.Warn, Shapes.Info);
         foreach (var service in known)
         {

@@ -9,6 +9,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
+using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Host;
 
@@ -37,7 +38,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
+    public AppHost(Folders folders, bool demo, string? replay, ISoundSystem sound)
     {
         _instance = this;
         _demo = demo;
@@ -47,7 +48,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
+        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, sound);
         _usage = new Usage(() => _parts.Ears.Local.Cost);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();

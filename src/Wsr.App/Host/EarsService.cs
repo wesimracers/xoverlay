@@ -31,8 +31,10 @@ internal sealed record EarsSurroundings
 /// </summary>
 internal sealed class EarsService : IAppService, IEarsDesk
 {
-    /// <summary>Milliseconds: after the session or the last question, and between two starts that nobody has asked for.</summary>
-    private const long StaysAwake = 5 * 60_000, StartsAgain = 60_000;
+    /// <summary>After the session or the last question, and between two starts that nobody has asked for.</summary>
+    private static readonly TimeSpan StaysAwake = TimeSpan.FromMinutes(5), StartsAgain = TimeSpan.FromMinutes(1);
+    /// <summary>In the folder of the Windows user.</summary>
+    public const string Folder = "ears";
     /// <summary>Bytes that must be free before they wake up. The game will want some more too.</summary>
     private const ulong Room = 1500UL << 20;
     /// <summary>Milliseconds of a try: the longest one, what is still recorded after the button is up, and until an answer comes.</summary>
@@ -40,17 +42,24 @@ internal sealed class EarsService : IAppService, IEarsDesk
     private readonly EarsSurroundings _with;
     private readonly EarsStore _store;
     private readonly Microphone _microphone;
+    private readonly TimeProvider _clock;
     private volatile AppSettings _settings = new();
     private TaskCompletionSource? _letGo;
-    private long _neededAt = -StaysAwake, _startedAt = -StartsAgain;
+    /// <summary>Timestamps, 0 = never.</summary>
+    private long _neededAt, _startedAt;
     private string _trouble = "";
 
     /// <param name="folder">Of this Windows user alone. Shared data is copied from one folder to the other, and nobody shall wait for these files at the start.</param>
     public EarsService(EarsSurroundings with, IWeb web, ISoundSystem sound, string folder)
+        : this(with, sound, new EarsStore(web, Path.Combine(folder, Folder), EarsParts.All, TimeProvider.System), static folder => new EarsProcess(folder), TimeProvider.System)
     {
-        (_with, _microphone) = (with, new Microphone(sound));
-        _store = new EarsStore(web, Path.Combine(folder, "ears"), EarsParts.All, TimeProvider.System);
-        Local = new LocalEars(_store, static folder => new EarsProcess(folder), Obstacle, TimeProvider.System);
+    }
+
+    /// <summary>For tests, with files, a helper and a clock of their own.</summary>
+    internal EarsService(EarsSurroundings with, ISoundSystem sound, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock)
+    {
+        (_with, _microphone, _store, _clock) = (with, new Microphone(sound), store, clock);
+        Local = new LocalEars(store, start, Obstacle, clock);
     }
 
     public LocalEars Local { get; }
@@ -71,21 +80,22 @@ internal sealed class EarsService : IAppService, IEarsDesk
 
     public void Check()
     {
-        _store.Look(_with.GameRuns());
-        var now = Environment.TickCount64;
+        _store.Look(_with.GameRuns);
         // Without a button to talk with nobody would ever ask them.
         var isNeeded = _store.IsReady && _with.HasSession() && _with.InUse() && _settings.Buttons.Has(CommandKind.Talk);
-        if (isNeeded) _neededAt = now;
+        if (isNeeded) _neededAt = _clock.GetTimestamp();
         _trouble = isNeeded ? Obstacle() : "";
         if (Local.IsAwake)
         {
-            if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb || now - Math.Max(_neededAt, Local.Asked) > StaysAwake) Local.Sleep();
+            if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb || Since(Math.Max(_neededAt, Local.Asked)) > StaysAwake) Local.Sleep();
         }
-        else if (isNeeded && _trouble.Length == 0 && now - _startedAt > StartsAgain)
+        else if (isNeeded && _trouble.Length == 0 && Since(_startedAt) > StartsAgain)
         {
-            _startedAt = now;
+            _startedAt = _clock.GetTimestamp();
             Local.Wake();
         }
+
+        TimeSpan Since(long at) => at == 0 ? TimeSpan.MaxValue : _clock.GetElapsedTime(at);
     }
 
     /// <summary>Why they may not wake up now. Any thread.</summary>

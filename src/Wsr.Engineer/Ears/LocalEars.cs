@@ -45,7 +45,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     /// <summary>The helper runs or is just being started.</summary>
     public bool IsAwake => _talk is { IsOver: false };
 
-    /// <summary>When somebody has wanted to be heard the last time, on the clock of <see cref="Environment.TickCount64"/>.</summary>
+    /// <summary>When somebody has wanted to be heard the last time, a timestamp of the clock.</summary>
     public long Asked => Volatile.Read(ref _asked);
 
     public (TimeSpan Processor, float Memory) Cost => _talk?.Cost ?? default;
@@ -65,17 +65,30 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         lock (_gate) return _talk is { IsOver: false } running ? running : _talk = new Talk(() => start(store.Folder), store.Spoiled, clock);
     }
 
-    public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop)
+    /// <summary>The same ears for a text that others will read: every word in it stays as it was heard.</summary>
+    public ISpeechToText Dictation => new AsHeard(this);
+
+    /// <param name="words">Names, which are never taken for a word of ours.</param>
+    public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => Open(text => NearSounds.Repair(text, Languages.Parse(language), words));
+
+    private Task<ISpeechToTextSession> Open(Func<string, string> repair)
     {
-        Volatile.Write(ref _asked, Environment.TickCount64);
+        Volatile.Write(ref _asked, clock.GetTimestamp());
         if (!IsThere) throw Fault("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
         if (obstacle() is { Length: > 0 } why) throw Fault("ears_off", why);
-        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), Languages.Parse(language), words));
+        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), repair));
     }
 
     private static AiException Fault(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
 
-    private sealed class Session(Talk talk, Language language, IReadOnlyList<string> names) : ISpeechToTextSession
+    private sealed class AsHeard(LocalEars ears) : ISpeechToText
+    {
+        public string Provider => ears.Provider;
+        public int SampleRate => ears.SampleRate;
+        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(text => text);
+    }
+
+    private sealed class Session(Talk talk, Func<string, string> repair) : ISpeechToTextSession
     {
         /// <summary>A button that is stuck must not fill the memory: one minute.</summary>
         private const int Most = Rate * 2 * 60;
@@ -93,7 +106,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             lock (_sound) sound = _sound.ToArray();
             if (!Noise.MayBeSpeech(sound)) return "";
             var (text, certainty) = await talk.AskAsync(sound, stop).WaitAsync(stop).ConfigureAwait(false);
-            return Noise.IsInvented(text, certainty) ? "" : NearSounds.Repair(text, language, names);
+            return Noise.IsInvented(text, certainty) ? "" : repair(text);
         }
 
         public ValueTask DisposeAsync() => default;
@@ -176,6 +189,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             if (IsOver) throw _why;
             // The driver has gone on to something else before his turn came.
             stop.ThrowIfCancellationRequested();
+            var began = _clock.GetTimestamp();
             try
             {
                 var said = await Task.Run(() =>
@@ -183,7 +197,13 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                     EarsLine.Write(_helper!.Input, EarsLine.Sound, sound);
                     return EarsLine.Read(_helper.Output);
                 }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(LongestThought + (sound.Length / 2.0 / Rate)), _clock, CancellationToken.None).ConfigureAwait(false);
-                if (said is { Kind: EarsLine.Text, Content: { Length: >= sizeof(float) } content }) return (Encoding.UTF8.GetString(content.AsSpan(sizeof(float))).Trim(), BinaryPrimitives.ReadSingleLittleEndian(content));
+                if (said is { Kind: EarsLine.Text, Content: { Length: >= sizeof(float) } content })
+                {
+                    var certainty = BinaryPrimitives.ReadSingleLittleEndian(content);
+                    // Never what he has said.
+                    Log.Info($"free ears: {sound.Length / 2.0 / Rate:F1} s of sound took {_clock.GetElapsedTime(began).TotalSeconds:F2} s, {certainty * 100:F0} % certain");
+                    return (Encoding.UTF8.GetString(content.AsSpan(sizeof(float))).Trim(), certainty);
+                }
             }
             catch (Exception error) when (error is TimeoutException or IOException or ObjectDisposedException or InvalidOperationException)
             {

@@ -48,6 +48,7 @@ internal sealed class EarsCard
 {
     /// <summary>How the crew on the page calls them.</summary>
     public const string Name = "This PC";
+    public const string Title = "Talk with him for free";
     private const string Hold = "Hold and speak";
     private bool _isHeld;
 
@@ -62,12 +63,12 @@ internal sealed class EarsCard
 
     private static void DrawMissing(Ui ui, IAppModel app, IEarsDesk desk, EarsState state)
     {
-        const string title = "Talk with him for free", get = "Get his free ears";
-        using var card = ui.Card(title, "With free ears he hears you on this PC, without a key and without internet. They cost nothing: 680 MB to download once, and about 1 GB of memory while you drive. Your voice stays on this PC.");
+        using var card = ui.Card(Title, "He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 1 GB of memory while you drive.");
         var limit = app.Settings.Limits.MaxMemoryMb;
         if (state.Step is EarsStep.Fetching or EarsStep.Waiting)
         {
-            ui.Meter("On its way", state.Share, $"{state.Share * state.Size / 1e6:F0} of {state.Size / 1e6:F0} MB", UiTheme.Accent);
+            const int mb = 1_000_000;
+            ui.Meter("On its way", state.Share, $"{(int)(state.Share * state.Size / mb)} of {state.Size / mb} MB", UiTheme.Accent);
             ui.Paragraph(state.Text.Length > 0 ? state.Text : "You can go on with everything else. While a game runs it waits.", UiTheme.Soft, ui.Small);
             ui.Space(6);
             if (ui.Button("Cancel")) desk.Remove();
@@ -76,13 +77,13 @@ internal sealed class EarsCard
         if (state.Text.Length > 0) ui.Notice(state.Text, UiTheme.Warn, Shapes.Warning);
         if (limit < IEarsDesk.NeedsMb)
         {
-            ui.Notice($"The app may use {limit} MB of memory at most, that is your limit on the page General. With his ears it needs about {IEarsDesk.NeedsMb} MB, so they would never wake up.", UiTheme.Warn, Shapes.Info);
+            ui.Notice($"Your limit for memory on the page General is {limit} MB. With his ears the app needs about {IEarsDesk.NeedsMb} MB, so he could not use them.", UiTheme.Warn, Shapes.Info);
             if (!ui.Button("Raise the limit to 2 GB")) return;
             app.Settings.Limits.MaxMemoryMb = 2048;
             app.Save();
         }
         else if (desk.Lacks is > 0 and var lacks) ui.Notice($"There is not enough room on the drive. Please make {Math.Ceiling(lacks / 1e6):F0} MB free first.", UiTheme.Warn, Shapes.Info);
-        else if (ui.Button(state.Step == EarsStep.Stopped ? "Try again" : get, ButtonLook.Primary)) desk.Get();
+        else if (ui.Button(state.Step == EarsStep.Stopped ? "Try again" : "Get his free ears", ButtonLook.Primary)) desk.Get();
     }
 
     private bool DrawReady(Ui ui, IAppModel app, IEarsDesk desk)
@@ -94,7 +95,8 @@ internal sealed class EarsCard
             changed = ui.RowButton($"{other} hears you now", "His ears on this PC are free, and your voice stays here.", "Use them");
             if (changed) app.Settings.Engineer.Ears = new() { Provider = "pc" };
         }
-        if (ui.RowButton("They are on this PC", "He hears you without a key and without internet. They take about 1 GB of memory while you drive.", "Remove"))
+        if (!app.Settings.Buttons.Has(CommandKind.Talk) && ui.RowButton("You have no button to talk with him yet", "He listens only while you hold it.", "Choose a button")) ui.GoTo = "Buttons";
+        if (ui.RowButton("They are on this PC", "Ask him about fuel, gaps, laps, tyres, stops or rain. They take about 1 GB of memory while you drive.", "Remove"))
         {
             desk.Remove();
             // Nobody else may have been chosen: then whoever can listen does it, or nobody.
@@ -114,5 +116,7 @@ internal sealed class EarsCard
         var isHeld = ui.IsHeld(Hold);
         if (isHeld != _isHeld) desk.Listen(_isHeld = isHeld);
         else if (isPressed) desk.Listen(!desk.IsListening);
+        else return;
+        ui.Changed();
     }
 }

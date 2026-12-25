@@ -20,8 +20,8 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
     private const long Spare = 200 << 20;
     /// <summary>In seconds: how long the first wait is, and the longest one.</summary>
     private const double BusyPause = 20, LostPause = 5, LongestPause = 300;
-    private const string AfterTheGame = "A game is running. It goes on when you have finished.";
     private readonly long _size = downloads.Sum(download => download.File.Size);
+    private readonly Lock _gate = new();
     private volatile EarsState _state = new(EarsStep.Missing);
     private CancellationTokenSource _stop = new();
     /// <summary>The driver has asked for it and it is not all there yet. What an earlier evening has begun counts too.</summary>
@@ -72,40 +72,49 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
     }
 
     /// <summary>Once per second: a game has the line, the drive and the processor for itself.</summary>
-    public void Look(bool gameRuns)
+    /// <param name="gameRuns">Only asked while something is to be fetched.</param>
+    public void Look(Func<bool> gameRuns)
     {
         if (!_isWanted || _isReady) return;
-        if (!gameRuns && Work.IsCompleted) InTurn(FetchAsync);
-        if (!gameRuns) return;
+        if (!gameRuns())
+        {
+            if (Work.IsCompleted) InTurn(FetchAsync);
+            return;
+        }
         _stop.Cancel();
-        Tell(EarsStep.Waiting, AfterTheGame);
+        Tell(EarsStep.Waiting, "A game is running. It goes on when you have finished.");
     }
 
     /// <summary>What has arrived stays for the next start.</summary>
     public void Dispose() => _stop.Cancel();
 
-    /// <summary>One thing after the other: whatever is new ends what was going on.</summary>
+    /// <summary>One thing after the other: whatever is new ends what was going on. Any thread.</summary>
     private void InTurn(Func<CancellationToken, Task> job)
     {
-        _stop.Cancel();
-        var (before, stop) = (Work, _stop = new CancellationTokenSource());
-        Work = Task.Run(async () =>
+        lock (_gate)
         {
-            await before.ConfigureAwait(false);
-            try
-            {
-                await job(stop.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // Whoever has ended it has said why.
-            }
-            catch (Exception error)
-            {
-                Log.Error("free ears", error);
-                GiveUp(error is IOException or UnauthorizedAccessException ? Lacks > 0 ? "The drive is full. Make some room and try again." : "Windows could not save the files. Please try again." : "That did not work. The log says why.");
-            }
-        });
+            _stop.Cancel();
+            _stop = new CancellationTokenSource();
+            Work = RunAsync(Work, job, _stop.Token);
+        }
+    }
+
+    private async Task RunAsync(Task before, Func<CancellationToken, Task> job, CancellationToken stop)
+    {
+        await before.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            await job(stop).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Whoever has ended it has said why.
+        }
+        catch (Exception error)
+        {
+            Log.Error("free ears", error);
+            GiveUp(error is not (IOException or UnauthorizedAccessException) ? "That did not work. The log says why." : Lacks > 0 ? "The drive is full. Make some room and try again." : "Windows could not save the files. Please try again.");
+        }
     }
 
     private async Task FetchAsync(CancellationToken stop)

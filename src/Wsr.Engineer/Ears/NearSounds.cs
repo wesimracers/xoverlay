@@ -16,6 +16,8 @@ internal static class NearSounds
     /// <summary>By the first two letters of the language: the words as they are heard, and what was said.</summary>
     private static readonly Lazy<Dictionary<string, List<(string[] Heard, string Said)>>> Lists = new(Load);
 
+    internal static IReadOnlyList<(string[] Heard, string Said)> For(Language language) => Lists.Value[language.Code()[..2]];
+
     private readonly record struct Word(string Text, int Start, int End);
 
     /// <summary>Another reading of the words from one place to another.</summary>
@@ -27,7 +29,7 @@ internal static class NearSounds
         if (IsClear(text, language)) return text;
         var words = WordsOf(text);
         var known = names.SelectMany(WordsOf).Select(word => word.Text).ToHashSet();
-        var changes = Lists.Value[language.Code()[..2]].Where(pair => !pair.Heard.All(known.Contains)).SelectMany(pair => Places(words, pair.Heard).Select(at => new Change(at, at + pair.Heard.Length, pair.Said))).Take(MostPlaces).ToArray();
+        var changes = For(language).Where(pair => !pair.Heard.All(known.Contains)).SelectMany(pair => Places(words, pair.Heard).Select(at => new Change(at, at + pair.Heard.Length, pair.Said))).Take(MostPlaces).ToArray();
         return Enumerable.Range(1, Math.Min(MostChanges, changes.Length)).SelectMany(count => Choose(changes, count)).Select(some => Apply(text, words, some)).FirstOrDefault(tried => IsClear(tried, language)) ?? text;
     }
 

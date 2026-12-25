@@ -42,7 +42,7 @@ public sealed class OtherAiServicesTests
 
         Assert.Equal("windows", parts.Voice.Part!.Provider);
         Assert.Equal("", parts.Voice.Missing);
-        Assert.Equal("To answer you, the engineer needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.", parts.Missing);
+        Assert.Equal("For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.", parts.Missing);
         Assert.Equal(Deaf, parts.Ears.Missing);
     }
 
