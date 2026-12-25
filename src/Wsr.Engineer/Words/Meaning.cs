@@ -183,7 +183,7 @@ internal static class Meaning
             if (key == "tyre" || !(Proves.TryGetValue(text, out var claim) || Proves.TryGetValue($"{string.Join(' ', Parts(fact.Path)[^2..])} {text}", out claim))) claim = Proves.GetValueOrDefault($"{key} {text}");
             return claim | fact.Path switch
             {
-                "session.last_lap" when text == "yes" => Claim.FinalLap, "damage.flat_tyre" => Claim.Punctured, "damage.engine" => Claim.EngineTrouble,
+                "session.last_lap" when text == "yes" => Claim.FinalLap, "damage.flat_tyre" => Claim.Punctured | Claim.BoxNow, "damage.engine" => Claim.EngineTrouble,
                 "stop.new_tyres_cost_no_time" => Claim.TakeTyres,
                 _ when IsTyre(fact.Path) && fact.Path.Split('.', '_')[0] is "stop" or "pit" or "plan" => text == "keep" ? Claim.KeepTyres : Claim.TakeTyres,
                 _ => fact.Path.StartsWith("penalty.", StringComparison.Ordinal) ? Claim.HasPenalty : Claim.None,
@@ -243,7 +243,8 @@ internal static class Meaning
         return subject;
     }
 
-    private static bool IsTyre(string path) => path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind";
+    /// <summary>Its text is a kind of tyre. Of the flat one it is the wheel.</summary>
+    private static bool IsTyre(string path) => path != "damage.flat_tyre" && (path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind");
 
     /// <summary>Of a list of blocks, "corner_1", "target_corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
     private static string[] Parts(string path)

@@ -694,6 +694,12 @@ pt    any  Não tenho previsão do tempo.
 es    any  No tengo previsión del tiempo.
 
 [answer.damage] 1
+? damage.flat_tyre
+en    any  Your {damage.flat_tyre} is flat. Come in.
+pt-BR any  Pneu {damage.flat_tyre} furado. Vem para o box.
+pt-PT any  Pneu {damage.flat_tyre} furado. Vem às boxes.
+es-ES any  Neumático {damage.flat_tyre} pinchado. Entra en boxes.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Entra a los pits.
 ? damage.repair=yes
 en    any  The car has to be repaired. The game asks for a stop.
 pt-BR any  O carro precisa de conserto. O jogo pede uma parada.

@@ -165,6 +165,12 @@ pt-BR any  Bandeira de reparo. Box nesta volta.
 pt-PT any  Bandeira de reparação. Box nesta volta.
 es    any  Bandera de reparación. Box en esta vuelta.
 
+[tyre.flat] 0 damage.flat_tyre
+en    any  Your {damage.flat_tyre} is flat. Box this lap.
+pt    any  Pneu {damage.flat_tyre} furado. Box nesta volta.
+es-ES any  Neumático {damage.flat_tyre} pinchado. Box en esta vuelta.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Box en esta vuelta.
+
 [flag.disqualified] 0 me.flag=disqualified
 en    any  We are disqualified. Bring it in.
 pt-BR any  Fomos desclassificados. Pode entrar.

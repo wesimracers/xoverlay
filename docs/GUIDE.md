@@ -50,6 +50,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | `!` beside a name | You marked this driver |
 | `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
+| `SET TO 47 %` | In Le Mans Ultimate: what to set in its pit menu. It asks what shall be in the car after the stop, not what to add. The number beside FUEL, `0.97`, is the fuel ratio with which fuel and energy end together |
 | `TAP` say again | What a short press of your talk button does now |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
@@ -181,7 +182,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Before and after a race
 
-**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
+**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. Le Mans Ultimate and rFactor 2 say how long a race is only when it has begun, so there the plans come at the green flag. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 

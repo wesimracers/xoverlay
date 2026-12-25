@@ -3,7 +3,10 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
@@ -85,6 +88,26 @@ public sealed class DirectorReasonTests
         }
 
         void Cross(int cars, Trust trust, bool active = true) => Planted.Set(weather, nameof(WeatherTrend.Crossover), new Crossover { Active = active, Better = TyreKind.Wet, Gain = 1.2f, Cars = cars, Trust = trust });
+    }
+
+    /// <summary>
+    /// LMU and rFactor 2 tell that the air is out of a tyre. He heard nothing, and when he asked for damage: "No damage that the game reports."
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void A_flat_tyre_is_told_at_once_and_is_the_answer_to_a_question_about_damage(Sim sim)
+    {
+        var race = new DirectorRace(Lonely with { Sim = sim });
+        race.Game = frame =>
+        {
+            frame.Known |= KnownFacts.Punctures | KnownFacts.BodyDamage;
+            frame.Player.Trouble = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? CarTrouble.FlatLeftFront : CarTrouble.None;
+        };
+        race.To(Lap + 2, 0.5f);
+        Assert.Equal(["Your front left is flat. Box this lap."], race.Line.Heard.Where(heard => heard.Call.Name == "tyre.flat").Select(heard => heard.Text));
+        var asked = race.Director.Facts("answer.damage", race.Race, new PictureRules(new Units(true, true), false, true), new CallSubject(-1));
+        Assert.Equal("Your front left is flat. Come in.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.damage", asked)!.Text);
     }
 
     /// <summary>
