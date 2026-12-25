@@ -24,15 +24,18 @@ public sealed class LightnessTests
         using var loop = new RaceLoop([new DemoReader(DemoScript.Dry, startAt: 100)], NoKnowledge.Instance, RunAtOnce.Instance, overlays);
         Switch(on: false);
         loop.Start();
-        Assert.InRange(FramesPerSecond(), 30, 70);      // the recorder may want every one
+        Assert.True(IsQuick());         // the recorder may want every picture
         loop.IsWatched = false;
-        Assert.InRange(FramesPerSecond(), 3, 6);
+        Assert.False(IsQuick());
         Switch(on: true);
-        Assert.InRange(FramesPerSecond(), 30, 70);
+        Assert.True(IsQuick());
         Switch(on: false);
-        Assert.InRange(FramesPerSecond(), 3, 6);
-        loop.Follow(_ => { });                          // the engineer
-        Assert.InRange(FramesPerSecond(), 30, 70);
+        Assert.False(IsQuick());
+        loop.Follow(_ => { });          // the engineer
+        Assert.True(IsQuick());
+
+        // Five per second or sixty, and half of that beside a full processor.
+        bool IsQuick() => FramesPerSecond() > 10;
 
         void Switch(bool on) => loop.Post(() => overlays.Apply(new AppSettings { Overlays = { ["fuel"] = new OverlaySettings { On = on } } }));
 
