@@ -1,0 +1,69 @@
+using System.Runtime.InteropServices;
+
+namespace Wsr.Engineer.Ears;
+
+/// <summary>
+/// Noise is no sentence. Out of an engine, a click or nothing at all the recogniser makes a word now and then: "Yeah.", "Okay.", "Thank you."
+/// Any of them could answer a question of the engineer or tell him that a call was heard. So a press without a voice in it is not even
+/// listened to, and what may be invented is believed only when it was heard clearly. Then he asks again, which costs the driver less.
+/// <para>The limits are from 1,800 noises, of which 524 became words, and 1,467 spoken sentences, a third of them with an engine only 6 dB
+/// below the voice: no noise is left, and of 1,033 sentences that are understood 3 have to be said again.</para>
+/// </summary>
+public static class Noise
+{
+    /// <summary>What noises turn into, and a "nope" or a "pior" that was not understood. A real one is heard much more clearly.</summary>
+    private static readonly HashSet<string> Invented = [.. "yeah yep yup sure uh um mm mmm mhm hm hmm mm-hmm uh-huh oh ah ha okay ok thank you well wait what it is it's but i'm h t th w u m p".Split(' ')];
+
+    private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f;
+
+    /// <summary>A voice rises above what was there before it, and be it for one short word. An engine that runs, a hiss or a silent microphone does not.</summary>
+    /// <param name="pcm">Everything since the button went down, <see cref="LocalEars.Rate"/>.</param>
+    public static bool MayBeSpeech(ReadOnlySpan<byte> pcm)
+    {
+        const int part = LocalEars.Rate / 50, shortestWord = 3;
+        // Twice as much swing, 6 dB.
+        const double rise = 2;
+        var sound = MemoryMarshal.Cast<byte, short>(pcm);
+        var parts = new double[sound.Length / part];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            foreach (var sample in sound.Slice(i * part, part)) parts[i] += (double)sample * sample;
+            parts[i] = Math.Sqrt(parts[i] / part);
+        }
+        if (parts.Length == 0) return false;
+        var background = Math.Max(1, parts.Order().ElementAt(parts.Length * 15 / 100));
+        return parts.Count(loudness => loudness > background * rise) >= shortestWord;
+    }
+
+    /// <summary>
+    /// The library keeps all the memory that its longest sound has needed, and a minute in one piece takes more than a gigabyte. So a long one
+    /// is heard in parts, and each ends where it is quietest: there somebody takes a breath, and no word is torn.
+    /// </summary>
+    /// <param name="sound">Samples, <see cref="LocalEars.Rate"/>.</param>
+    public static IEnumerable<Range> PartsOf(float[] sound)
+    {
+        const int longest = LocalEars.Rate * 8, breath = LocalEars.Rate / 5, step = breath / 10, leastLeft = LocalEars.Rate / 2;
+        var from = 0;
+        while (sound.Length - from > longest)
+        {
+            var begin = from;
+            var quietest = Enumerable.Range(0, (longest / 2 - leastLeft) / step).Select(i => begin + (longest / 2) + (i * step)).MinBy(at => sound.AsSpan(at, breath).ToArray().Sum(sample => sample * sample));
+            from = quietest + (breath / 2);
+            yield return begin..from;
+        }
+        yield return from..sound.Length;
+    }
+
+    /// <summary>0 to 1: how likely the pieces of all words are together.</summary>
+    /// <param name="likely">Of each piece.</param>
+    public static float CertaintyOf(ReadOnlySpan<float> likely)
+    {
+        var sum = 0f;
+        foreach (var one in likely) sum += MathF.Log(Math.Max(one, 0.0001f));
+        return likely.Length == 0 ? 0 : MathF.Exp(sum / likely.Length);
+    }
+
+    /// <summary>It is better to ask again than to believe this.</summary>
+    public static bool IsInvented(string text, float certainty) =>
+        certainty < (text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).All(word => Invented.Contains(word.Trim('.', ',', '!', '?', '\u2026', '\u00BF', '\u00A1').ToLowerInvariant())) ? BeyondDoubt : ClearEnough);
+}
