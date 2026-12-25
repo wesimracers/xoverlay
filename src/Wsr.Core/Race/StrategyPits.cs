@@ -223,9 +223,7 @@ internal sealed class StrategyPits(RaceState race)
     /// <summary>Until three cars have shown it today, earlier races and the start values count too.</summary>
     private void Weigh()
     {
-        var entry = race.Track.PitEntry;
-        var way = race.Track.PitExit - entry;
-        var lane = (way - MathF.Floor(way)) * race.Track.Length / race.Info.Track.PitSpeedLimit;
+        var lane = LapPlace.Ahead(race.Track.PitEntry, race.Track.PitExit) * race.Track.Length / race.Info.Track.PitSpeedLimit;
         var usual = _before?.Drive ?? (lane is > 5 and < 90 ? lane + BrakeAndLaunch : UsualDrive);
         Drive = Blend(_drives, usual, _before is null ? 1 : 2);
         (WayIn, WayOut) = (Blend(_waysIn, _before?.WayIn ?? UsualWayIn, _before is null ? 1 : 3), Blend(_waysOut, _before?.WayOut ?? UsualWayOut, _before is null ? 1 : 3));
