@@ -10,7 +10,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **One panel for right now.** It shows the single thing that matters in this minute: a faster class coming, your box, a slippery corner, a duel, the stop window.
 
-**A race engineer.** He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything. English, Portuguese and Spanish.
+**A race engineer.** After every lap in practice he tells you which corner cost you most, reminds you right before it, and says whether it worked; in a race he tells you the gaps and how they move. He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything. English, Portuguese and Spanish.
 
 **Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
 
