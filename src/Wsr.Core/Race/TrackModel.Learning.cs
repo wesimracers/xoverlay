@@ -280,7 +280,25 @@ public sealed partial class TrackModel
             var turn = OwnText.TurnIn(name.Name);
             if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }
+        if (known.Length == 0) CountOn(corners);
         return corners;
+    }
+
+    /// <summary>
+    /// On a track that is on no list the driver has said which number a corner has, and the counted ones follow him: no number stands twice, and none out of its order. Where there are more
+    /// bends than numbers the mildest ones get none.
+    /// </summary>
+    private static void CountOn(Corner[] corners)
+    {
+        if (!corners.Any(corner => OwnText.TurnIn(corner.Own) > 0)) return;
+        for (int from = 0, last = 0, to = 0; to <= corners.Length; to++)
+        {
+            var his = to < corners.Length ? OwnText.TurnIn(corners[to].Own) : int.MaxValue;
+            if (his == 0) continue;
+            var counted = Enumerable.Range(from, to - from).Where(i => corners[i].Official > 0).OrderByDescending(i => corners[i].Turn).Take(his - last - 1).Order().ToList();
+            for (var i = from; i < to; i++) corners[i] = corners[i] with { Official = counted.IndexOf(i) is >= 0 and var place ? last + 1 + place : 0 };
+            (from, last) = (to + 1, his);
+        }
     }
 
     /// <summary>
