@@ -33,22 +33,12 @@ public static class TableParts
         return 1;
     }
 
-    /// <summary>The newest lap is known and counts. Else its time says nothing about who is quick.</summary>
-    public static bool LastCounts(RaceState race, int car)
-    {
-        var laps = race.Laps[car];
-        return laps.Last > 0 && !(laps.All is [.., var newest] && (newest.Marks & LapMarks.Invalid) != 0 && newest.Time.Equals(laps.Last));
-    }
-
-    /// <summary>The best lap that counts, the one the game ranks by. Our own lap book also keeps a better one that was cut.</summary>
-    public static float BestLap(RaceState race, int car) => race.Frame.Cars[car].BestLap is > 0 and var best ? best : race.Laps[car].Best;
-
     /// <summary>The car with the best last lap of a class, -1 when nobody has one.</summary>
     public static int FastestLast(RaceState race, ClassTable table)
     {
         var fastest = -1;
         foreach (ref readonly var row in table.Rows)
-            if (LastCounts(race, row.Car) && (fastest < 0 || race.Laps[row.Car].Last < race.Laps[fastest].Last)) fastest = row.Car;
+            if (race.Laps[row.Car].LastCounts && (fastest < 0 || race.Laps[row.Car].Last < race.Laps[fastest].Last)) fastest = row.Car;
         return fastest;
     }
 
@@ -269,7 +259,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
             case "rating": Rating(cell); break;
             case "gained": Gained(cell); break;
             case "best":
-                var best = TableParts.BestLap(_race, car);
+                var best = _race.Laps.BestOf(car);
                 // The game has none for him: in iRacing one point is enough to spoil a lap, and for half of a recorded race nobody could see that this one does not count.
                 if (best > 0 && !(_race.Frame.Cars[car].BestLap > 0)) TableParts.Struck(list, style, cell, best, 1);
                 else TableParts.Time(list, style, cell, best, 1, _quiet);
@@ -306,7 +296,7 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     private void Last(Box cell)
     {
         var last = _race.Laps[car].Last;
-        if (last > 0 && !TableParts.LastCounts(_race, car)) TableParts.Struck(list, style, cell, last, 1);
+        if (last > 0 && !_race.Laps[car].LastCounts) TableParts.Struck(list, style, cell, last, 1);
         else TableParts.Time(list, style, cell, last, 1, _quiet, Fastest ? BestOf.Class : BestOf.Nobody);
     }
 

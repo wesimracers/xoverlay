@@ -81,6 +81,9 @@ public sealed class StandingsBoard : RaceModule
     /// <summary>The place of a car in its class, 0 when nobody knows. Not the same as in the frame, which holds what the game said last.</summary>
     public int PlaceOf(int car) => (uint)car < (uint)_cars.Length ? _cars[car].ClassPlace : 0;
 
+    /// <summary>Its place in class on the grid, 0 when nobody knows: we came later.</summary>
+    public int StartOf(int car) => _cars[car].Start;
+
     /// <summary>Row of a car, or false when it is not classified.</summary>
     public bool TryRow(int car, out StandingRow row)
     {
@@ -197,7 +200,7 @@ public sealed class StandingsBoard : RaceModule
         if (a != b) return a < b;
         if (Race.Session.IsRace && Waits(mine) != Waits(theirs)) return Waits(theirs);
         if (Race.Session.IsRace) return _cars[car].Distance > _cars[other].Distance || double.IsNaN(_cars[other].Distance);
-        return BestOf(car) < BestOf(other) || float.IsNaN(BestOf(other));
+        return Race.Laps.BestOf(car) < Race.Laps.BestOf(other) || float.IsNaN(Race.Laps.BestOf(other));
     }
 
     /// <summary>
@@ -230,8 +233,6 @@ public sealed class StandingsBoard : RaceModule
 
     private static int PlaceOf(in CarSample sample) => sample.ClassPosition > 0 ? sample.ClassPosition : sample.Position > 0 ? sample.Position : int.MaxValue;
 
-    private float BestOf(int car) => Frame.Cars[car].BestLap > 0 ? Frame.Cars[car].BestLap : Race.Laps[car].Best;
-
     private void Fill(ClassTable table)
     {
         var rows = table.Buffer.AsSpan(0, table.Count);
@@ -253,12 +254,12 @@ public sealed class StandingsBoard : RaceModule
                 (row.LapsDown, row.GapToLeader) = (LapsBetween(row.Car, leader), Behind(row.Car, leader));
                 if (Frame.Sim == Sim.IRacing && !Race.Settings.LiveGaps) KeepInOrder(rows[..(i + 1)], leader);
             }
-            else if (i > 0 && !Race.Session.IsRace) (row.GapToLeader, row.Interval) = (BestOf(row.Car) - BestOf(leader), BestOf(row.Car) - BestOf(rows[i - 1].Car));
+            else if (i > 0 && !Race.Session.IsRace) (row.GapToLeader, row.Interval) = (Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(leader), Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(rows[i - 1].Car));
         }
         for (var i = 1; racing && i < rows.Length; i++)
         {
             rows[i].Interval = Behind(rows[i].Car, rows[i - 1].Car);
-            rows[i].IntervalLaps = (int)(rows[i].Interval / LapOf(rows[i].Car));
+            rows[i].IntervalLaps = (int)(rows[i].Interval / Race.Pace.LapOf(rows[i].Car));
         }
     }
 
@@ -393,7 +394,7 @@ public sealed class StandingsBoard : RaceModule
         // Every place counts for its own moment: between two timing tables of LMU and rFactor 2 only the player's car moves on, and at
         // the flag the race of a car stands still. A little below 0 the two are side by side and the game still has the old order.
         var seconds = (float)(mine.SeenAt - theirs.SeenAt) + way;
-        if (laps >= 0) seconds = Since(car, ahead, seconds) + (laps == 0 ? 0 : laps * LapOf(car));
+        if (laps >= 0) seconds = Since(car, ahead, seconds) + (laps == 0 ? 0 : laps * Race.Pace.LapOf(car));
         return seconds < -SideBySide ? float.NaN : Math.Max(0, seconds);
     }
 
@@ -414,9 +415,6 @@ public sealed class StandingsBoard : RaceModule
         var nearer = Math.Max(0, since - way);
         return since - Math.Clamp(1.5f * (nearer - (way * 0.05f) - 0.2f), 0, nearer);
     }
-
-    /// <summary>A normal lap. The last one may have ended in the pits.</summary>
-    private float LapOf(int car) => Race.Pace[car].Now is > 0 and var pace ? pace : Race.Curves.Seconds(car, 0, 0.5f).Value + Race.Curves.Seconds(car, 0.5f, 0).Value;
 
     private int LapsBetween(int car, int leader)
     {

@@ -40,6 +40,19 @@ public sealed class StrategyBrainTests
         Assert.Contains(answer.Plan, answer.Options);
     }
 
+    /// <summary>The crews fill whole litres. So there is one number for strip, panel, voice and the order in the game, and nobody rounds it again.</summary>
+    [Theory]
+    [InlineData(2.87f)]
+    [InlineData(3.0003f)]
+    [InlineData(3.41f)]
+    public void What_is_planned_can_be_filled(float perLap)
+    {
+        var input = At(11, 50, 20);
+        var stop = Assert.Single(_brain.Solve(input with { Fuel = input.Fuel with { PerLap = perLap, Level = (20 * perLap) + 0.5f, Need = 20 * perLap } }).Plan!.Stops);
+        Assert.Equal(MathF.Round(stop.Fuel), stop.Fuel);
+        Assert.InRange(stop.Fuel, (20 * perLap) - 0.1f, (20 * perLap) + 1.6f);
+    }
+
     [Theory]
     [InlineData(360)]
     [InlineData(860)]

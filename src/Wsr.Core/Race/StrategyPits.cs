@@ -45,8 +45,6 @@ internal sealed class StrategyPits(RaceState race)
 
     private readonly List<float> _drives = [], _waysIn = [], _waysOut = [];
     private readonly Dictionary<int, List<float>> _stands = [];
-    /// <summary>What an empty tank and four tyres usually take in every class.</summary>
-    private readonly Dictionary<int, (float Fill, float Four)> _usual = [];
     private LaneNote? _before;
     private CrewNote _crews = new([]);
     private CrewRule? _rule;
@@ -94,7 +92,6 @@ internal sealed class StrategyPits(RaceState race)
         _waysIn.Clear();
         _waysOut.Clear();
         _stands.Clear();
-        _usual.Clear();
         (_before, _crews, _rule, _car, _info, _me, _hasNews) = (null, new([]), null, "", null, -1, false);
         (Drive, WayIn, WayOut, Known, Crew) = (UsualDrive, UsualWayIn, UsualWayOut, 0, new());
         ForgetVisit();
@@ -142,28 +139,20 @@ internal sealed class StrategyPits(RaceState race)
 
     private bool IsNow(CrewRule rule) => rule.Tag == race.Info.Rules.SeriesTag && rule.Official == race.Info.Rules.Official;
 
-    /// <summary>iRacing: seconds for a whole tank and for four tyres, as long as nobody has seen this crew at work.</summary>
-    /// <param name="name">Of the car, with that of its class where it is known.</param>
-    internal static (float Fill, float Four) UsualCrew(string seriesTag, string name)
-    {
-        var kind = 0;
-        while (!StrategyClass.IsOneOf(name, Crews[kind].Names)) kind++;
-        return (seriesTag == "NEC" ? SlowFill : Crews[kind].Fill, seriesTag == "DTM" ? QuickTyres : Crews[kind].Four);
-    }
-
-    /// <summary>The same for the class of any car. The other games do not tell it: there it is what most of them take.</summary>
-    public (float Fill, float Four) UsualFor(int car)
+    /// <summary>Seconds that the class of a car needs for a whole tank and for four tyres in iRacing, as long as nobody has seen its crew at work. The other games do not tell it: there it is what most of them take.</summary>
+    public (float Fill, float Four) UsualCrew(int car)
     {
         if (race.Info.Sim != Sim.IRacing || race.Info.Driver(car) is not { } driver) return (40, 20);
-        if (!_usual.TryGetValue(driver.ClassId, out var known)) _usual[driver.ClassId] = known = UsualCrew(race.Info.Rules.SeriesTag, StrategyClass.NameOf(driver));
-        return known;
+        var (kind, tag) = (0, race.Info.Rules.SeriesTag);
+        while (!StrategyClass.IsOneOf(driver.ClassName, Crews[kind].Names) && !StrategyClass.IsOneOf(driver.CarPath, Crews[kind].Names)) kind++;
+        return (tag == "NEC" ? SlowFill : Crews[kind].Fill, tag == "DTM" ? QuickTyres : Crews[kind].Four);
     }
 
-    /// <summary>He stood half as long again as fuel and tyres take one after the other: that had another reason. True as well when nobody saw how long.</summary>
-    public bool StoodTooLong(int car, in PitStop stop)
+    /// <summary>Seconds, half as much again as fuel and tyres take one after the other. A stop that took longer had another reason.</summary>
+    public float LongestStand(int car)
     {
-        var (fill, four) = UsualFor(car);
-        return !(stop.StandSeconds < 1.5f * (fill + four));
+        var (fill, four) = UsualCrew(car);
+        return 1.5f * (fill + four);
     }
 
     private PitTimes Usual()
@@ -174,7 +163,7 @@ internal sealed class StrategyPits(RaceState race)
         var tag = race.Info.Rules.SeriesTag;
         if (race.Info.Sim == Sim.IRacing)
         {
-            var (fill, four) = UsualCrew(tag, name);
+            var (fill, four) = UsualCrew(race.Me);
             return new PitTimes { LitresPerSecond = tank / fill, FourTyres = four, TwoTyres = four / 2, DriverChange = 30, TyresBesideFuel = EventRules.BothAtOnce(tag) };
         }
         // LMU: the game's own table for LMP3 and GT3, the rules of its balance for GTE, and LMP2 as others have measured it.
@@ -188,7 +177,7 @@ internal sealed class StrategyPits(RaceState race)
     /// <param name="wasFull">It came in with an empty tank and needs a whole one: near the end of a race everybody takes only what is missing.</param>
     public void TakeStop(int car, in PitStop stop, bool wasFull)
     {
-        if (stop.DriveThrough || StoodTooLong(car, stop) || !(stop.LaneSeconds > stop.StandSeconds))
+        if (stop.DriveThrough || !(stop.StandSeconds < LongestStand(car)) || !(stop.LaneSeconds > stop.StandSeconds))
         {
             if (car == race.Me) ForgetVisit();
             return;
@@ -212,7 +201,7 @@ internal sealed class StrategyPits(RaceState race)
     {
         var laps = race.Laps[car].All;
         var usual = race.Pace[car].Typical;
-        if (laps.IsEmpty || race.Pits[car].Stops is not [.., var stop] || stop.DriveThrough || stop.Neutralised || StoodTooLong(car, stop) || !(usual > 0)) return;
+        if (laps.IsEmpty || race.Pits[car].Stops is not [.., var stop] || stop.DriveThrough || stop.Neutralised || !(stop.StandSeconds < LongestStand(car)) || !(usual > 0)) return;
         // With the line in the lane they are two laps, else only one.
         var (time, count) = (0f, 0);
         for (var i = laps.Length - 1; i >= 0 && laps[i].Number >= stop.Lap; i--)
