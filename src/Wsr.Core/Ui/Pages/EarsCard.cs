@@ -21,7 +21,7 @@ public sealed record EarsState(EarsStep Step, string Text = "", float Share = 0,
 /// <summary>The free ears of this PC, as the page needs them. The app implements it; everything returns at once.</summary>
 public interface IEarsDesk
 {
-    /// <summary>MB that the app needs with them at most. Usually it is 800, more after a long sentence.</summary>
+    /// <summary>MB that the app needs with them at most. Usually it is 700, with the former ones 800, and more after a long sentence.</summary>
     const int NeedsMb = 1000;
 
     EarsState State { get; }
@@ -75,7 +75,7 @@ internal static class EarsCard
         var brain = AiService.All.FirstOrDefault(service => !service.Listens && app.Service<ISecretStore>().Has(service.Id));
         TalkCard.Say(ui, Shapes.Microphone, UiTheme.Accent, 1, "He cannot hear you yet: get his free ears",
             (brain is null ? "" : $"{brain.Name} lets him think, but it cannot hear. ") + "With them you hold a button and ask him about your fuel, the gaps or your stop. He hears you on this PC, without a key and without internet, and your voice stays here. "
-            + "It costs nothing but a download of 500 MB and about 800 MB of memory while you drive.", () =>
+            + "It costs nothing but a download of 500 MB and about 650 MB of memory while you drive.", () =>
             {
                 changed = DrawGet(ui, app, desk);
                 ui.Paragraph("Or paste a key for ChatGPT, Gemini or Grok below: then that service hears you.", UiTheme.Soft, ui.Small);
@@ -133,7 +133,7 @@ internal static class EarsCard
         var (isReady, isStopped) = (desk.State.Step == EarsStep.Ready, desk.State.Step == EarsStep.Stopped);
         if (!AreHere(app))
         {
-            if (isOther || ui.Filter.Length > 0) Offer(isOther ? $"{other} hears you" : "Free ears", "Free ears on this PC cost nothing, and your voice stays here. A download of 500 MB, and about 800 MB of memory while you drive.", Get);
+            if (isOther || ui.Filter.Length > 0) Offer(isOther ? $"{other} hears you" : "Free ears", "Free ears on this PC cost nothing, and your voice stays here. A download of 500 MB, and about 650 MB of memory while you drive.", Get);
             return false;
         }
         if (isOther && ui.RowButton($"{other} hears you now", "His ears on this PC are free, and your voice stays here.", "Use them", also: words))
@@ -141,7 +141,7 @@ internal static class EarsCard
             engineer.Ears = new() { Provider = "pc" };
             return true;
         }
-        var isRemoved = ui.RowButton(isReady && desk.HasFormer ? "His better ears are on this PC" : "His free ears are on this PC", "They take about 800 MB of memory while you drive.", "Remove", also: words);
+        var isRemoved = ui.RowButton(isReady && desk.HasFormer ? "His better ears are on this PC" : "His free ears are on this PC", $"They take about {(isReady ? 650 : 800)} MB of memory while you drive.", "Remove", also: words);
         if (!isReady) Offer("There are better ears now", "They understand more of what you say, above all when you mumble or speak English with an accent. A download of 500 MB, and until it is here he goes on with those he has.", "Get his better ears");
         else if (desk.HasFormer && ui.RowButton("His former ears are still here", "He does not use them. If he understands you worse than before, remove the better ones: then he listens with these again.", "Remove", also: words)) desk.RemoveFormer();
         if (!isRemoved) return false;

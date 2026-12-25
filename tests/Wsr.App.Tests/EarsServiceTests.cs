@@ -103,6 +103,18 @@ public sealed class EarsServiceTests : WithFolder
     }
 
     [Fact]
+    public void What_is_left_of_a_download_of_the_former_ears_does_not_stay_for_ever()
+    {
+        var place = Path.Combine(_folder, "former");
+        Directory.CreateDirectory(place);
+        File.WriteAllText(Path.Combine(place, "encoder.int8.onnx.part"), "half of it");
+        var former = new EarsStore(new FakeWeb(), place, EarsParts.Former, _clock);
+        using var service = new EarsService(new EarsSurroundings { GameRuns = () => false, HasSession = () => false, InUse = () => true }, new EarsStore(new FakeWeb(), _folder, [], _clock), _ => new Quiet(), _clock, former);
+        Assert.True(SpinWait.SpinUntil(() => !Directory.Exists(place), 10_000));
+        Assert.False(((IEarsDesk)service).HasFormer);
+    }
+
+    [Fact]
     public void Nobody_wakes_them_when_somebody_else_listens_or_no_button_asks_them()
     {
         (_session, _listensHere) = (true, false);
