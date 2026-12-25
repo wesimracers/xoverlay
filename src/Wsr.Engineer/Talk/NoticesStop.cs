@@ -66,6 +66,13 @@ internal sealed class StopNotice() : Notice("stops")
         var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
         // The strategist may plan into the reserve, also without any stop to the flag. He is overruled only when there is nothing left at all.
         var empty = race.Fuel.RunsDry(toTheLastDrop: true) || race.Energy.RunsDry(toTheLastDrop: true);
+        // "Box this lap" says somebody else then, and it is for the penalty alone.
+        if (ServesFirst(race) && !empty)
+        {
+            Drop();
+            (Waiting, _told) = (false, -1);
+            return;
+        }
         var isDue = empty || (next >= 0 && next <= lap && race.Strategy.CallsIn) || (plan is null && (race.Fuel.RunsDry(toTheLastDrop: false) || race.Energy.RunsDry(toTheLastDrop: false)));
         // Whoever comes in while the pits are closed gets a penalty, also when he was told "next lap" a lap ago. There may still be time for them to open.
         var isOpen = race.Frame.PitsOpen;

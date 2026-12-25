@@ -15,7 +15,7 @@ public sealed class RaceState
     /// <summary>After a reset the numbers of the game jump around for a moment. Nothing is learned or shown during this time.</summary>
     public const double SettleSeconds = 6;
     /// <summary>What a game hands out of a replay is calm at once.</summary>
-    internal double Settles { get; init; } = SettleSeconds;
+    internal double Settles => IsFilm ? 0.5 : SettleSeconds;
 
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
@@ -82,6 +82,8 @@ public sealed class RaceState
     public IKnowledge Knowledge { get; }
     /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
     public RaceSettings Settings { get; set; } = new();
+    /// <summary>Another setup is on trial and he has not said yet how it feels: so long no screen shows him his own lap times. The setup lab says so.</summary>
+    public bool FeelsFirst { get; set; }
     public Frame Frame { get; private set; } = new();
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>
@@ -110,6 +112,11 @@ public sealed class RaceState
     public ResourcePlan Energy { get; }
     /// <summary>Of the two the one that runs out first.</summary>
     public ResourcePlan Scarcer => Energy.Limiting ? Energy : Fuel;
+    /// <summary>
+    /// Litres for one percent of virtual energy, so that both end together: "fuel ratio" in the garage and in the pit menu of LMU, which takes no litres for
+    /// such a car. Rounded up to what can be set, because fuel that ends first costs a lap of the stint. NaN when the car has no energy or nobody knows yet.
+    /// </summary>
+    public float FuelRatio => Energy.Available && Fuel.PerLap > 0 && Energy.PerLap > 0 ? MathF.Ceiling((Fuel.PerLap / Energy.PerLap * 100) - 0.01f) / 100 : float.NaN;
     public WeatherTrend Weather { get; }
     public DeltaBoard Delta { get; }
     public DrivingAnalysis Driving { get; }
@@ -131,6 +138,9 @@ public sealed class RaceState
 
     /// <summary>It is fed from a recording: what it says was so then and is over.</summary>
     public bool IsPast { get; init; }
+
+    /// <summary>The game plays a replay from a file and hands out the cars in the picture: no tank, no tyres, so there will never be a plan.</summary>
+    public bool IsFilm { get; init; }
 
     /// <summary>Something is being worked out in the background, see <see cref="InBackground"/>.</summary>
     public bool IsThinking => Volatile.Read(ref _open) > 0;

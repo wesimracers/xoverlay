@@ -103,6 +103,16 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.StartsWith("L25|P5|0.8 s behind GT3", rows[2]);
     }
 
+    /// <summary>The engineer waits twenty seconds with such a call, and what stands here on yellow is his.</summary>
+    [Fact]
+    public void A_stop_that_the_plan_has_only_just_thought_of_is_no_call_yet()
+    {
+        var now = Moment with { Lap = 24, CallsIn = false };
+        Assert.Equal("ANY LAP 24\u201327", Rows(now)[0]);
+        Assert.Equal("BOX L24", Rows(now with { Window = (24, 24) })[0]);
+        Assert.DoesNotContain(Draw(now).Commands.ToArray(), command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution && command.Box.Y < 20);
+    }
+
     /// <summary>In the first laps of a full-course yellow a stop would cost a penalty, and the voice says "stay out".</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
@@ -111,6 +121,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         var last = Moment with { Lap = 24 };
         Assert.Equal(("BOX THIS LAP", 2), (Rows(last)[0], Calls(last)));
         Assert.Equal(("PITS CLOSED", 0), (Rows(last with { PitsClosed = true })[0], Calls(last with { PitsClosed = true })));
+        // Behind a closed lane the strategist calls nobody in, see StrategyDesk.CallsIn.
+        Assert.Equal("PITS CLOSED", Rows(last with { PitsClosed = true, CallsIn = false })[0]);
         // It only matters on the lap of the stop.
         Assert.Equal("ANY LAP 22–27", Rows(Moment with { PitsClosed = true })[0]);
     }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Wsr.Core.Net;
 
@@ -10,13 +9,13 @@ namespace Wsr.Engineer.Ai.OpenAi;
 /// </summary>
 internal static class OpenAiErrors
 {
-    public static readonly AiError OwnLimit = new(AiErrorKind.LimitReached, "own_limit", "Your own spending limit is reached. You can raise it in the engineer settings.", null, false);
+    public static readonly AiError OwnLimit = AiFaults.OwnLimit().Error;
     public static readonly AiError NoConnection = new(AiErrorKind.Network, "network", "No connection to OpenAI. Please check your internet connection.", null, true);
     public static readonly AiError CutOff = new(AiErrorKind.Network, "cut_off", "The connection to OpenAI broke off in the middle.", null, true);
     public static readonly AiError TooSlow = new(AiErrorKind.Timeout, "timeout", "OpenAI took too long to answer.", null, true);
     public static readonly AiError Unreadable = new(AiErrorKind.Unknown, "unreadable", "OpenAI answered something this app cannot read. Please try again.", null, true);
     public static readonly AiError SignInAgain = new(AiErrorKind.SignInNeeded, "sign_in", "Your ChatGPT sign-in has ended. Please sign in again.", null, false);
-    public static readonly AiError NoKey = new(AiErrorKind.BadKey, "no_key", "There is no OpenAI key yet, or it holds a character that cannot be part of one. Copy it again into the settings.", null, false);
+    public static readonly AiError NoKey = new(AiErrorKind.BadKey, "no_key", "There is no OpenAI key yet, or it holds a character that cannot be part of one. Copy it again on the engineer page.", null, false);
 
     /// <param name="Code">The most exact word the service gives; empty when it gives none.</param>
     /// <param name="Param">Which part of our request it means.</param>
@@ -66,26 +65,17 @@ internal static class OpenAiErrors
         _ => NoConnection,
     };
 
-    /// <summary>"Retry-After-Ms" goes first, then "Retry-After" as seconds or as a date. Null when neither makes sense.</summary>
-    public static TimeSpan? Wait(WebAnswer answer, DateTimeOffset now)
-    {
-        if (double.TryParse(answer.Header("retry-after-ms"), NumberStyles.Float, CultureInfo.InvariantCulture, out var ms) && ms is >= 0 and < 1e9) return TimeSpan.FromMilliseconds(ms);
-        var text = answer.Header("retry-after");
-        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds is >= 0 and < 1e6) return TimeSpan.FromSeconds(seconds);
-        return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) && at > now ? at - now : null;
-    }
-
     private readonly record struct Known(AiErrorKind Kind, string Text, bool Retryable = false);
 
     private static readonly Known
-        BadKey = new(AiErrorKind.BadKey, "OpenAI does not accept this key. Check it in the settings, or make a new one."),
+        BadKey = new(AiErrorKind.BadKey, "OpenAI does not accept this key. Check it on the engineer page, or make a new one."),
         NotAllowed = new(AiErrorKind.BadKey, "This OpenAI key is not allowed to do this. Give it more rights on the OpenAI page, or make a new one."),
         Overloaded = new(AiErrorKind.Overloaded, "OpenAI is overloaded right now. It usually works again after a short while.", Retryable: true),
         TooFast = new(AiErrorKind.RateLimited, "OpenAI asks us to slow down for a moment.", Retryable: true),
         Refused = new(AiErrorKind.Refused, "OpenAI does not want to answer this."),
         OurFault = new(AiErrorKind.BadRequest, "OpenAI did not accept the request. This is a fault in the app, please report it."),
-        NoVoice = new(AiErrorKind.BadRequest, "OpenAI does not know this voice. Choose another one in the settings."),
-        NoModel = new(AiErrorKind.BadRequest, "OpenAI does not offer this model to your account. Choose another one in the settings.");
+        NoVoice = new(AiErrorKind.BadRequest, "OpenAI does not know this voice. Choose another one on the engineer page."),
+        NoModel = new(AiErrorKind.BadRequest, "OpenAI does not offer this model to your account. Choose another one on the engineer page.");
 
     /// <summary>Empty credit and reached limits come with the same status as "too fast" (429), so the word decides before the number.</summary>
     private static Known? ByWord(string word) => word switch

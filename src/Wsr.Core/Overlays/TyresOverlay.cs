@@ -26,11 +26,10 @@ public sealed class TyresOverlay : Overlay
     public override OverlaySpec Spec { get; } = new()
     {
         Id = "tyres", Title = "Tyres", Purpose = "Are your tyres hot, cold or worn?", Rate = 1, InGarageByDefault = true, Audience = Audience.NotRivals,
-        Options = [new SwitchOption("pressure", "Pressures", "LMU and rFactor 2 only. iRacing does not tell them while you drive.", true)],
+        Options = [new SwitchOption("pressure", "Pressures", "LMU and rFactor 2 only. iRacing does not tell them while you drive.", false)],
     };
 
-    /// <summary>What a replay from a file does not hold of the tank it does not hold of the tyres either.</summary>
-    public override bool HasData(OverlayContext context) => !context.Race.Fuel.IsMissing;
+    public override bool HasData(OverlayContext context) => !context.Race.IsFilm;
 
     // ---- sizes ----
 

@@ -241,6 +241,30 @@ public sealed class GarageTalkTests
         Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("test.", StringComparison.Ordinal));
     }
 
+    /// <summary>Practice ends in the middle of a test, and then comes the race: there he hears and sees all his times, and nobody asks him about a setup.</summary>
+    [Fact]
+    public void In_the_race_after_it_an_open_test_waits()
+    {
+        var stage = AtFirstChange();
+        DoTheList(stage);
+        Assert.True(stage.Race.FeelsFirst);
+        var from = stage.Line.Heard.Count;
+        stage.NextSession(SessionKind.Race);
+        Assert.False(stage.Race.FeelsFirst);
+        stage.GoOut();
+        stage.Live(4.2 * stage.UsualLap);
+        Say(stage, "What was my last lap?", "answer.last-lap");
+        Assert.DoesNotContain(stage.Director.Calls.All, remark => remark.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
+        stage.ComeIn();
+        stage.Live(60);
+        Assert.DoesNotContain(stage.Said.Skip(from), call => call.StartsWith("test.", StringComparison.Ordinal));
+
+        stage.NextSession();
+        Run(stage);
+        Hear(stage, "test.feeling");
+        Assert.True(stage.Race.FeelsFirst);
+    }
+
     /// <summary>The game goes on to the next session while he is speaking.</summary>
     [Fact]
     public void A_session_that_ends_in_the_middle_of_his_sentence_does_not_leave_him_without_a_word()

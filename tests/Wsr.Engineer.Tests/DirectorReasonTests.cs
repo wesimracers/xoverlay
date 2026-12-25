@@ -3,7 +3,10 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
@@ -85,6 +88,48 @@ public sealed class DirectorReasonTests
         }
 
         void Cross(int cars, Trust trust, bool active = true) => Planted.Set(weather, nameof(WeatherTrend.Crossover), new Crossover { Active = active, Better = TyreKind.Wet, Gain = 1.2f, Cars = cars, Trust = trust });
+    }
+
+    /// <summary>
+    /// LMU and rFactor 2 tell that the air is out of a tyre. He heard nothing, and when he asked for damage: "No damage that the game reports."
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void A_flat_tyre_is_told_at_once_and_is_the_answer_to_a_question_about_damage(Sim sim)
+    {
+        var race = new DirectorRace(Lonely with { Sim = sim });
+        race.Game = frame =>
+        {
+            frame.Known |= KnownFacts.Punctures | KnownFacts.BodyDamage;
+            frame.Player.Trouble = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? CarTrouble.FlatLeftFront : CarTrouble.None;
+        };
+        race.To(Lap + 2, 0.5f);
+        Assert.Equal(["Your front left is flat. Box this lap."], race.Line.Heard.Where(heard => heard.Call.Name == "tyre.flat").Select(heard => heard.Text));
+        var asked = race.Director.Facts("answer.damage", race.Race, new PictureRules(new Units(true, true), false, true), new CallSubject(-1));
+        Assert.Equal("Your front left is flat. Come in.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.damage", asked)!.Text);
+    }
+
+    /// <summary>
+    /// LMU punishes cuts and no incident points: its limit is the incident limit of that game. The numbers were there, on the screen too, and nobody ever said a word about them.
+    /// </summary>
+    [Theory]
+    [InlineData(4.25f, 0.3f, "Track limits, zero point seven five points left.")]
+    [InlineData(2.5f, 0.7f, "Track limits, gone by lap twenty at this rate, I think.")]
+    [InlineData(2.5f, 0.3f, "")]
+    public void In_LMU_the_limit_he_hears_of_is_that_for_cuts(float points, float chance, string words)
+    {
+        var race = new DirectorRace(Lonely with { Sim = Sim.LeMansUltimate });
+        race.Info = race.Info with { Rules = race.Info.Rules with { TrackLimitAt = 5 } };
+        race.Game = frame => frame.PlayerCar.TrackLimitPoints = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? points : 0;
+        race.Modules = state =>
+        {
+            if (state.Me < 0 || state.Frame.PlayerCar.Lap < Lap) return;
+            Planted.Set(state.Incidents, nameof(IncidentBook.PenaltyChance), chance);
+            Planted.Set(state.Incidents, nameof(IncidentBook.GoneAtLap), Reading.Estimated(20));
+        };
+        race.To(Lap + 3, 0.5f);
+        Assert.Equal(words, string.Join(' ', race.Line.Heard.Where(heard => heard.Call.Name is "limits.count" or "points.budget").Select(heard => heard.Text)));
     }
 
     [Theory]
@@ -244,6 +289,50 @@ public sealed class DirectorReasonTests
         Assert.Equal("Traction control is on seven. Normally four.", race.Line.Heard[^1].Text);
         race.Run(600);
         Assert.Equal(1, race.Times("cockpit.forgotten"));
+    }
+
+    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet.</summary>
+    [Theory]
+    [InlineData(TalkLevel.Normal, 1)]
+    [InlineData(TalkLevel.Quiet, 0)]
+    public void In_a_race_he_says_where_the_leaders_are_quicker(TalkLevel level, int times)
+    {
+        const float slow = 0.6f, length = 0.05f;
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => settings.Engineer.TalkLevel = level);
+        race.Run(1500);
+        Assert.True(race.Times("coach.leaders") == times, race.Story());
+        if (times == 0) return;
+        var said = race.Line.Heard.First(heard => heard.Call.Name == "coach.leaders");
+        Assert.StartsWith("You lose ", said.Text, StringComparison.Ordinal);
+        Assert.Equal(slow + (length / 2), said.Call.Facts.Facts.First(fact => fact.Path == "leaders_1.where").Where.Fraction, 0.001f);
+    }
+
+    /// <summary>In the three hours of a real race others were on slicks two laps before the driver, and nobody told him.</summary>
+    [Fact]
+    public void He_says_who_of_his_class_has_tried_the_other_tyres()
+    {
+        // A wet track, and he is on wets. The others of his class are the cars 5 and 7 to 10.
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = Sim.LeMansUltimate, Weather = [new(0, 4, 0)], RaceSeconds = 4200 });
+        var onSlicks = new List<int>();
+        race.Game = frame => { foreach (var car in onSlicks) frame.Cars[car].Tyre = 'M'; };
+        race.Run(600);
+        Assert.DoesNotContain("rival.tyres", race.Said);
+        onSlicks.Add(7);
+        race.Run(130);
+        // Another class has other tyres and another crossover.
+        onSlicks.Add(3);
+        // One more is no news: he knows that somebody tries it.
+        onSlicks.Add(9);
+        race.Run(130);
+        Assert.Equal(["Car " + race.Info.Drivers[7]!.CarNumber], race.Line.Heard.Where(heard => heard.Call.Name == "rival.tyres").Select(heard => $"Car {heard.Call.Facts.Facts.First(fact => fact.Path == "switched_1.car").Text}"));
+        onSlicks.Add(10);
+        race.Run(130);
+        Assert.Equal("Three cars are on slicks now.", race.Line.Heard.Last(heard => heard.Call.Name == "rival.tyres").Text);
+        race.Run(300);
+        // He is on slicks himself, and whoever comes after him is no news, although one is still on wets.
+        onSlicks.AddRange([race.Race.Me, 5]);
+        race.Run(400);
+        Assert.Equal(2, race.Times("rival.tyres"));
     }
 
     [Fact]
@@ -409,7 +498,6 @@ public sealed class DirectorReasonTests
         Assert.InRange(finish.From - line, 0, 1.5);
         Assert.Matches(@"^That's the flag\. .*P [a-z]+\.$", finish.Text);
     }
-
 
     [Theory]
     [InlineData(5, 6)]

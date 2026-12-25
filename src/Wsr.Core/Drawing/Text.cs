@@ -42,7 +42,6 @@ public sealed class SizedFont
     public int LineHeight => Ascent + Descent;
     /// <summary>Height of capitals and digits in whole pixels.</summary>
     public int CapHeight { get; }
-    /// <summary>Bytes held by the letter pictures.</summary>
 
     /// <summary>The letter at this place, and on to the next one. Half a letter becomes a question mark.</summary>
     private static int Next(ReadOnlySpan<char> text, ref int at)
@@ -275,7 +274,6 @@ public sealed class FontSet(IReadOnlyList<IFontSource> sources, string defaultFa
     }
 
     public SizedFont ById(int id) => _byId[id];
-
 
     private IFontFace? Find(string family, int weight)
     {

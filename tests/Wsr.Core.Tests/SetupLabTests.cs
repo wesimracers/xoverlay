@@ -89,16 +89,20 @@ public sealed class SetupLabTests
         evening.Load(Other);
         evening.Load(Fixed);
         Start(evening, [Complete(evening.View, "race_v3")]);
-        evening.Drive(3);
+        // In the first run there is nothing to compare yet.
+        evening.Drive(3, each: _ => Assert.False(evening.Stage.Race.FeelsFirst));
         evening.Load(Other);
         evening.Drive(3, 57);
         Assert.Equal(TestPhase.Ask, evening.View.Test!.Phase);
+        Assert.True(evening.Stage.Race.FeelsFirst);
         Assert.Empty(evening.View.Results);
         Assert.Empty(evening.Lab.ForAi().Results);
         Assert.Null(evening.Lab.ForAi().Test!.Found);
         evening.Press(Same);
         Assert.Single(evening.View.Results);
         Assert.NotNull(evening.Lab.ForAi().Test!.Found);
+        evening.Lab.Follow(evening.Stage.Race);
+        Assert.False(evening.Stage.Race.FeelsFirst);
     }
 
     [Fact]

@@ -156,16 +156,27 @@ es    any  {penalty.kind}. Box en esta vuelta.
 en    any  {penalty.kind}. Box this lap.
 pt    any  {penalty.kind}. Box nesta volta.
 es    any  {penalty.kind}. Box en esta vuelta.
-? me.flag=black
+? me.flag=black penalty.kind=black_flag
 en    any  Black flag. Box this lap.
 pt    any  Bandeira preta. Box nesta volta.
 es    any  Bandera negra. Box en esta vuelta.
+? me.flag=black
+en    any  Penalty to serve. Box this lap.
+pt-BR any  Punição para cumprir. Box nesta volta.
+pt-PT any  Penalização para cumprir. Box nesta volta.
+es    any  Sanción por cumplir. Box en esta vuelta.
 
 [flag.repair] 0 me.flag=repair
 en    any  Repair flag. Box this lap.
 pt-BR any  Bandeira de reparo. Box nesta volta.
 pt-PT any  Bandeira de reparação. Box nesta volta.
 es    any  Bandera de reparación. Box en esta vuelta.
+
+[tyre.flat] 0 damage.flat_tyre
+en    any  Your {damage.flat_tyre} is flat. Box this lap.
+pt    any  Pneu {damage.flat_tyre} furado. Box nesta volta.
+es-ES any  Neumático {damage.flat_tyre} pinchado. Box en esta vuelta.
+es-419 any  Llanta {damage.flat_tyre} ponchada. Box en esta vuelta.
 
 [flag.disqualified] 0 me.flag=disqualified
 en    any  We are disqualified. Bring it in.
@@ -360,6 +371,36 @@ es-ES tough El de delante ha salido de boxes, {ahead.gap_s}. A por él.
 es-419 calm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale {ahead.gap_s} delante de ti.
 es-419 warm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale {ahead.gap_s} delante de ti. Inténtalo.
 es-419 tough El de adelante salió de boxes, {ahead.gap_s}. Ve por él.
+
+# Who of his class has tried the other tyres.
+[rival.tyres] 2
+? switched.tyre=dry switched.cars
+en    any  {switched.cars} are on slicks now.
+pt    any  {switched.cars} já estão de slicks.
+es    any  {switched.cars} ya van con slicks.
+? switched_1.tyre=dry switched_1.car switched_2.car
+en    any  {switched_1.car} and {switched_2.car} are on slicks now.
+pt    any  O {switched_1.car} e o {switched_2.car} já estão de slicks.
+es    any  El {switched_1.car} y el {switched_2.car} ya van con slicks.
+? switched_1.tyre=dry switched_1.car
+en    any  {switched_1.car} is on slicks now.
+pt    any  O {switched_1.car} já está de slicks.
+es    any  El {switched_1.car} ya va con slicks.
+? switched.tyre=wet switched.cars
+en    any  {switched.cars} are on wets now.
+pt    any  {switched.cars} já estão com pneus de chuva.
+es-ES any  {switched.cars} ya van con neumáticos de lluvia.
+es-419 any  {switched.cars} ya van con llantas de lluvia.
+? switched_1.tyre=wet switched_1.car switched_2.car
+en    any  {switched_1.car} and {switched_2.car} are on wets now.
+pt    any  O {switched_1.car} e o {switched_2.car} já estão com pneus de chuva.
+es-ES any  El {switched_1.car} y el {switched_2.car} ya van con neumáticos de lluvia.
+es-419 any  El {switched_1.car} y el {switched_2.car} ya van con llantas de lluvia.
+? switched_1.tyre=wet switched_1.car
+en    any  {switched_1.car} is on wets now.
+pt    any  O {switched_1.car} já está com pneus de chuva.
+es-ES any  El {switched_1.car} ya va con neumáticos de lluvia.
+es-419 any  El {switched_1.car} ya va con llantas de lluvia.
 
 [rival.retired] 3 event.what=retired event.car
 en    any  {event.car} is out of the race.
@@ -825,6 +866,31 @@ es    warm  Vuelta rápida de la clase, {me.best_lap_time}. Tremendo. | Es la vu
 es    tough Vuelta rápida de la clase, {me.best_lap_time}. Ahora la carrera.
 
 [limits.count] 3
+? limits.track_limit_left_points
+en    calm  Track limits, {limits.track_limit_left_points} left. | Track limits at {limits.track_limit_points}. {limits.track_limit_left_points} left before the penalty.
+en    warm  {limits.track_limit_left_points} left on track limits. Easy. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Leave yourself some margin.
+en    tough {limits.track_limit_left_points} left on track limits. Clean it up. | Track limits at {limits.track_limit_points}, {limits.track_limit_left_points} left before the penalty. Clean it up.
+pt-BR calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a punição.
+pt-BR warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Deixa uma margem.
+pt-BR tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Pilota limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a punição. Pilota limpo.
+pt-PT calm  Limites de pista, [falta/faltam] {limits.track_limit_left_points}. | Limites de pista em {limits.track_limit_points}. [Falta/Faltam] {limits.track_limit_left_points} para a penalização.
+pt-PT warm  [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Com calma. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Deixa uma margem.
+pt-PT tough [Falta/Faltam] {limits.track_limit_left_points} nos limites de pista. Conduz limpo. | Limites de pista em {limits.track_limit_points}, [falta/faltam] {limits.track_limit_left_points} para a penalização. Conduz limpo.
+es    calm  Límites de pista, [queda/quedan] {limits.track_limit_left_points}. | Límites de pista en {limits.track_limit_points}. [Queda/Quedan] {limits.track_limit_left_points} para la sanción.
+es    warm  [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Con calma. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Deja algo de margen.
+es    tough [Queda/Quedan] {limits.track_limit_left_points} de límites de pista. Corre limpio. | Límites de pista en {limits.track_limit_points}, [queda/quedan] {limits.track_limit_left_points} para la sanción. Corre limpio.
+en    calm  You have {limits.track_limit_left_points} left on track limits. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty.
+en    warm  {limits.track_limit_left_points} left on track limits. No rush. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No rush.
+en    tough {limits.track_limit_left_points} left on track limits. No mistakes. | You have {limits.track_limit_points} for track limits, {limits.track_limit_left_points} before the penalty. No mistakes.
+pt-BR calm  Você ainda tem {limits.track_limit_left_points} nos limites de pista.
+pt-BR warm  [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem pressa.
+pt-BR tough [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem erro.
+pt-PT calm  Ainda tens {limits.track_limit_left_points} nos limites de pista.
+pt-PT warm  [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem pressa.
+pt-PT tough [Resta/Restam] {limits.track_limit_left_points} nos limites de pista. Sem erros.
+es    calm  Te [queda/quedan] {limits.track_limit_left_points} de límites de pista.
+es    warm  Te [queda/quedan] {limits.track_limit_left_points} de límites de pista. Sin prisa.
+es    tough Te [queda/quedan] {limits.track_limit_left_points} de límites de pista. Sin errores.
 ? limits.left_points
 en    calm  Incidents at {limits.points}, {limits.left_points} left. | Incidents at {limits.points}. {limits.left_points} left before the penalty.
 en    warm  {limits.left_points} left before the penalty. Easy. | Incidents at {limits.points}, {limits.left_points} left before the penalty. Take it easy for a bit.
@@ -920,6 +986,31 @@ pt-PT tough {corner.where}, {corner.lost_s} de perda. Trabalha nisso.
 es    calm  {corner.where}, {corner.lost_s} de pérdida.
 es    warm  Fíjate {corner.where}, hay {corner.lost_s} ahí.
 es    tough {corner.where}, {corner.lost_s} de pérdida. Trabájalo.
+
+# From the times of all cars, so also where the game tells nothing of pedals and steering.
+[coach.leaders] 3
+? leaders_1.where leaders_2.where leaders.lost_s_per_lap
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    warm  {leaders.lost_s_per_lap} to find {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where} and {leaders_2.where}. | {leaders.lost_s_per_lap} lost to the leaders, {leaders_1.where} and {leaders_2.where}.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdeu {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-PT any   Perdes {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdes {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+es    any   Pierdes {leaders.lost_s_per_lap} {leaders_1.where} y {leaders_2.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes, {leaders_1.where} y {leaders_2.where}.
+? leaders_1.where leaders.lost_s_per_lap
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}.
+en    warm  There's {leaders.lost_s_per_lap} to find {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. That's there to find.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. Fix it.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá pra achar.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+pt-PT calm  Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-PT warm  Há {leaders.lost_s_per_lap} para encontrar {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá para encontrar.
+pt-PT tough Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+es    calm  Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}.
+es    warm  Hay {leaders.lost_s_per_lap} por encontrar {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Ahí hay tiempo.
+es    tough Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Corrígelo.
 
 [target.corner] 4
 ? against_target.is=own_best target_corner.cause=brakes_later target_corner.lost_s target_corner.where target_corner.brake_later_m

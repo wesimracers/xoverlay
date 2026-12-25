@@ -47,7 +47,7 @@ public sealed partial class StrategyDesk
         {
             Lap = lap, Share = isRacing ? Race.Curves.ShareOfLap(me, car.LapFraction) : 0, Exit = Race.Curves.ShareOfLap(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
             Gone = (float)gone, Minutes = (float)(Race.Session.TimeLimit > 0 ? Race.Session.TimeLimit : lengths[0].Laps * pace) / 60, IsAhead = !isRacing || !_begun, Lengths = lengths,
-            Fuel = fuel, Energy = SupplyOf(Race.Energy, isRacing, lengths), HasEnergy = Race.Energy.Available, SavingPrice = _saving.Price,
+            Fuel = fuel, Energy = SupplyOf(Race.Energy, isRacing, lengths), HasEnergy = Race.Energy.Available, FillsUpTo = Info.Sim.FillsUpTo(), SavingPrice = _saving.Price,
             TyreAge = isRacing ? Math.Max(0, Race.Tyres.Laps >= 0 ? Race.Tyres.Laps : Race.Pits[me].StintLaps) : 0, TyreLife = Race.Tyres.LapsLeft.Value, NewTyreLife = LifeOfNewTyres(),
             Fade = fade.IsKnown ? fade.Value : StrategyClass.Of(StrategyClass.NameOf(driver)).Fade * pace / 95, FadeKnown = fade.IsKnown,
             Tyre = Race.Tyres.Mark(me), Dry = MarkOf(TyreKind.Dry, driver.ClassId), Wet = 'W', Sets = Frame.Player.TyreSetsLeft,

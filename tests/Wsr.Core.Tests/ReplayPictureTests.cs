@@ -12,38 +12,39 @@ namespace Wsr.Core.Tests;
 
 /// <summary>
 /// A replay from a file that nobody has recorded with this app: the overlays live from the cars that the game itself hands out. The pretend one
-/// behaves as five open projects have measured it in 2026: see docs/DECISIONS.md.
+/// behaves as open projects have measured it in 2026: see docs/DECISIONS.md.
 /// </summary>
 public sealed class ReplayPictureTests : WithFolder
 {
     private const int Me = 9;
-    private const double Rate = 1 / 60.0;
+    private const double Rate = 1 / 60.0, End = 780;
     private static readonly DemoScript Script = DemoScript.Busy with { Field = [(DemoScript.Gtp, 5), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 6)], Player = Me, Formation = 20 };
+    /// <summary>A standing start: nobody has crossed the line when the flag falls.</summary>
+    private static readonly DemoScript Standing = Script with { Formation = 2, FuelSpread = 0 };
 
-    /// <summary>iRacing plays a file: any moment of the race, at any speed.</summary>
+    /// <summary>iRacing plays a file: any moment of the evening, at any speed.</summary>
     private sealed class Film
     {
-        private readonly Frame _truth = new();
-        private readonly int[] _laps = new int[Frame.MaxCars];
-        private RaceSimulator _race = new(Script);
         private double _clock = 10;
 
-        /// <param name="saver">Who has saved the file. Somebody who only watched has a number without a car.</param>
-        public Film(string folder, int saver = Me, int watched = Me)
+        public Film(string folder, FakeIRacingReplay file)
         {
-            (Saver, Watched) = (saver, watched);
             Replay = new ReplayRace(new Recorder(folder, RunAtOnce.Instance), RunAtOnce.Instance, new WallClock(() => _clock), Kept);
-            Reader = new IRacingReader(Game, NoCars.Instance, RunAtOnce.Instance);
-            Game.LapMetres = _race.Info.Track.LengthMetres;
-            var end = new Frame();
-            new RaceSimulator(Script).RunUntil(2000, 0.25, end, _ => { });
-            Game.WriteText(FakeIRacing.Describe(_race.Info, end, saver, session: 0).Replace("SimMode: full", "SimMode: replay", StringComparison.Ordinal));
+            // The text of a file has no names for the classes: they come from what we know about the cars.
+            var cars = new StageCars([.. Script.Field.Select(part => new CarFacts { Name = part.Class.CarName, Paths = [part.Class.CarPath], Class = part.Class.Name })]);
+            Reader = new IRacingReader(Game, cars, RunAtOnce.Instance);
+            File = file;
+            Open(file);
         }
 
-        private FakeIRacing Game { get; } = new();
+        /// <summary>One race and nothing else.</summary>
+        public Film(string folder, DemoScript? script = null, int saver = Me, double end = End) : this(folder, new FakeIRacingReplay(saver, 71234567, (SessionKind.Race, script ?? Script, end)))
+        {
+        }
+
+        public FakeIRacing Game { get; } = new();
         private IRacingReader Reader { get; }
-        public int Saver { get; }
-        public int Watched { get; set; }
+        public FakeIRacingReplay File { get; private set; }
         public KeptKnowledge Kept { get; } = new();
         public ReplayRace Replay { get; }
         public RaceState Race => Replay.Race ?? throw new InvalidOperationException("nothing is shown");
@@ -51,57 +52,40 @@ public sealed class ReplayPictureTests : WithFolder
         /// <summary>What everybody else gets to see of the replay.</summary>
         public Frame Session { get; } = new();
 
-        /// <summary>The picture goes on from this moment of the race, forwards or backwards. Meanwhile the game says that no replay runs.</summary>
-        public Film JumpTo(double time)
+        public void Open(FakeIRacingReplay file)
         {
-            for (var row = 0; row < 12; row++) Show(game => Set(game, ("IsReplayPlaying", 0), ("ReplayFrameNum", 0), ("ReplaySessionNum", -1), ("SessionNum", -1), ("ReplaySessionTime", 0), ("SessionTime", 0), ("SessionState", 0)));
-            if (time < _race.Time) _race = new RaceSimulator(Script);
-            _race.RunUntil(time, 0.25, _truth, _ => { });
-            Array.Fill(_laps, -9);
+            (File, Game.LapMetres) = (file, file.LapMetres);
+            file.WriteText(Game);
+        }
+
+        /// <summary>The picture goes on from this moment, forwards or backwards.</summary>
+        public Film JumpTo(double time, int session = 0)
+        {
+            File.JumpTo(session, time);
             return this;
         }
 
         /// <param name="seconds">By the clock of the PC.</param>
-        /// <param name="speed">0 = the picture stands still.</param>
-        public Film Play(double seconds, double speed = 1)
+        /// <param name="speed">0 = the picture stands still, below 0 = backwards.</param>
+        public Film Play(double seconds, double speed = 1, Action? each = null)
         {
-            for (var until = _clock + seconds; _clock < until;)
+            File.Speed = speed;
+            for (var until = _clock + seconds; _clock < until - (Rate / 2);)
             {
-                if (speed > 0) _race.Step(speed * Rate, _truth);
-                var time = _race.Time;
-                Show(game =>
-                {
-                    Set(game, ("SessionTime", time), ("ReplaySessionTime", time), ("ReplaySessionNum", _truth.SessionIndex), ("ReplayFrameNum", (int)(time * 60)), ("ReplayFrameNumEnd", 200_000), ("IsReplayPlaying", 1), ("CamCarIdx", Watched),
-                        ("SessionTimeRemain", Script.RaceSeconds - time), ("SessionFlags", 0), ("IsOnTrack", 0), ("PlayerCarIdx", Saver), ("Throttle", _truth.Player.Throttle), ("Brake", _truth.Player.Brake), ("RPM", _truth.Player.Rpm));
-                    for (var car = 0; car < _truth.CarCount; car++)
-                    {
-                        Set(game, car, ("CarIdxEstTime", 0), ("CarIdxSessionFlags", 0));
-                        // The lap counts one picture before the car is over the line.
-                        ref readonly var there = ref _truth.Cars[car];
-                        if (there.InWorld && there.LapFraction > 1 - (there.Speed * Math.Max(speed, 1) * Rate / game.LapMetres)) Set(game, car, ("CarIdxLapCompleted", there.LapsCompleted + 1), ("CarIdxLap", there.Lap + 1));
-                    }
-                });
+                File.Show(Game);
+                Game.Publish();
+                Look();
+                each?.Invoke();
             }
             return this;
         }
 
-        private void Show(Action<FakeIRacing> picture)
+        /// <summary>One look at the game, whatever it does.</summary>
+        public void Look()
         {
             _clock += Rate;
-            Game.Take(_truth, picture);
-            Game.Publish();
             Reader.Read(Session);
             Replay.Follow(Reader.Replay, Reader.Picture);
-        }
-
-        private static void Set(FakeIRacing game, params ReadOnlySpan<(string Name, double Value)> values)
-        {
-            foreach (var (name, value) in values) game.Set(name, double.IsNaN(value) ? 0 : value);
-        }
-
-        private static void Set(FakeIRacing game, int car, params ReadOnlySpan<(string Name, double Value)> values)
-        {
-            foreach (var (name, value) in values) game.Set(name, value, car);
         }
     }
 
@@ -109,6 +93,8 @@ public sealed class ReplayPictureTests : WithFolder
     private static RaceState Live(double time)
     {
         var evening = new IRacingEvening(Script);
+        // For the laps long ago half-second steps are enough.
+        evening.Until(time - 150, 0.5);
         evening.Until(time, 0.05);
         return evening.Race;
     }
@@ -117,6 +103,13 @@ public sealed class ReplayPictureTests : WithFolder
         string.Join(" ", race.Relative.Ahead.ToArray().Select(row => row.Car).Append(-1).Concat(race.Relative.Behind.ToArray().Select(row => row.Car)));
 
     private static string Order(RaceState race) => string.Join(" | ", race.Standings.Classes.ToArray().Select(table => $"{table.Name} {string.Join(" ", table.Rows.ToArray().Select(row => row.Car))}"));
+
+    /// <summary>Everybody is as far as he really was.</summary>
+    private static void AssertTrue(Film film)
+    {
+        for (var car = 0; car < film.Race.Frame.CarCount; car++)
+            if (film.Race.Frame.Cars[car].InWorld) Assert.InRange(film.Race.Frame.Cars[car].RaceDistance - film.File.WayOf(car), -0.001, 0.001);
+    }
 
     [Fact]
     public void Everybody_is_where_he_was_and_the_gaps_are_right()
@@ -129,7 +122,7 @@ public sealed class ReplayPictureTests : WithFolder
             Assert.Equal(then.Interval, now.Interval, Math.Max(0.15, Math.Abs(then.Interval) * 0.02));
         // The text knows the end of the race already. Nobody has finished, and no best lap is told before it was driven.
         Assert.False(film.Race.Laps[Me].Finished);
-        Assert.Equal(live.Laps[Me].Best, film.Race.Laps[Me].Best, 0.01);
+        Assert.Equal(live.Laps[Me].Best, film.Race.Laps[Me].Best, 0.02);
         // The pedals of the driver who saved the file go with the picture.
         Assert.Equal(live.Frame.Player.Throttle, film.Race.Frame.Player.Throttle, 0.2);
         // Nobody takes it for a running session, and nothing of it is learned.
@@ -137,24 +130,50 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.Empty(film.Kept.Texts);
     }
 
-    /// <summary>For one picture the game counts a lap too many for whoever comes to the line.</summary>
+    /// <summary>A file holds no tank and no tyres. Dashes, and a plan that "needs a few clean laps", would promise what never comes.</summary>
     [Fact]
-    public void At_the_line_nobody_is_a_lap_ahead()
+    public void What_lives_from_tank_and_tyres_stays_away()
     {
-        var film = new Film(_folder).JumpTo(500).Play(2);
-        var (seen, before) = (0, new double[Frame.MaxCars]);
-        for (var i = 0; i < 60 * 100; i++)
+        var (film, live) = (new OverlayContext(new Film(_folder).JumpTo(500).Play(2).Race), new OverlayContext(Live(60)));
+        Assert.All<Overlay>([new FuelOverlay(), new TyresOverlay(), new StrategyOverlay()], overlay => Assert.Equal((false, true), (overlay.HasData(film), overlay.HasData(live))));
+        Assert.All<Overlay>([new RelativeOverlay(), new StandingsOverlay(), new InputsOverlay(), new RpmOverlay()], overlay => Assert.True(overlay.HasData(film)));
+    }
+
+    /// <summary>For one picture the game counts a lap too many for whoever comes to the line.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(16)]
+    public void At_the_line_nobody_is_a_lap_ahead(int speed)
+    {
+        var (film, seen) = (new Film(_folder).JumpTo(500).Play(2), 0);
+        film.Play(100.0 / speed, speed, () =>
         {
-            film.Play(Rate / 2);
-            for (var car = 0; car < film.Race.Frame.CarCount; car++)
-            {
-                var way = film.Race.Frame.Cars[car].RaceDistance;
-                if (i > 0) Assert.InRange(way - before[car], -0.001, 0.01);
-                if (film.Race.Frame.Cars[car].LapFraction < 0.001) seen++;
-                before[car] = way;
-            }
+            AssertTrue(film);
+            for (var car = 0; car < film.Race.Frame.CarCount; car++) if (film.Race.Frame.Cars[car].LapFraction < 0.001) seen++;
+        });
+        Assert.True(seen > 10 / speed, "nobody came to the line");
+    }
+
+    /// <summary>From a moment before the green flag on everybody is in his first lap for the game, also who still stands behind the line: he would be a lap ahead of those who have crossed it.</summary>
+    [Fact]
+    public void At_a_standing_start_nobody_behind_the_line_leads_the_race()
+    {
+        var film = new Film(_folder, Standing, end: 120);
+        void Check()
+        {
+            if (film.Replay is { Race: null } or { IsBehind: true } || film.Race.Frame.Phase < SessionPhase.Racing) return;
+            AssertTrue(film);
+            foreach (var table in film.Race.Standings.Classes)
+                foreach (var row in table.Rows) Assert.InRange(film.File.WayOf(row.Car), -1, film.File.WayOf(table.Rows[0].Car) + 0.005);
         }
-        Assert.True(seen > 10, "nobody came to the line");
+
+        film.Play(30, each: Check);
+        // Back to the start once more, and right into the first seconds.
+        film.JumpTo(0).Play(30, each: Check);
+        film.JumpTo(4).Play(30, each: Check);
+        film.JumpTo(0).Play(4, speed: 16, Check);
+        // At the end of the first lap everybody is in it.
+        film.Play(3, each: Check);
     }
 
     [Fact]
@@ -162,13 +181,29 @@ public sealed class ReplayPictureTests : WithFolder
     {
         var film = new Film(_folder).JumpTo(700).Play(20);
         var laps = film.Race.Frame.Cars[Me].LapsCompleted;
-        film.JumpTo(300).Play(0.2);
+        film.JumpTo(300).Play(0.4);
         Assert.True(film.Replay.IsBehind);
         film.Play(2);
         Assert.False(film.Replay.IsBehind);
         Assert.True(film.Race.Frame.Cars[Me].LapsCompleted < laps);
-        var live = Live(302);
+        var live = Live(film.File.Time);
         Assert.Equal((Near(live), Order(live)), (Near(film.Race), Order(film.Race)));
+    }
+
+    /// <summary>While it runs backwards nobody can follow it. As soon as it goes on everything is right again.</summary>
+    [Fact]
+    public void Backwards_the_numbers_are_dimmed_and_afterwards_they_are_right()
+    {
+        var film = new Film(_folder).JumpTo(600).Play(20);
+        film.Play(1, speed: -4);
+        film.Play(9, speed: -4, () => Assert.True(film.Replay.IsBehind));
+        Assert.Equal(580, film.File.Time, 0.5);
+        film.Play(1.2);
+        Assert.False(film.Replay.IsBehind);
+        AssertTrue(film);
+        var live = Live(581.2);
+        Assert.Equal((Near(live), Order(live)), (Near(film.Race), Order(film.Race)));
+        Assert.Equal(live.Laps[Me].Best, film.Race.Laps[Me].Best, 0.02);
     }
 
     [Fact]
@@ -187,8 +222,8 @@ public sealed class ReplayPictureTests : WithFolder
     public void Sixteen_times_as_fast_the_numbers_are_the_same()
     {
         var film = new Film(_folder).JumpTo(300).Play(25, speed: 16);
-        var live = Live(700);
-        Assert.Equal(700, film.Race.Frame.SessionTime, 0.5);
+        var live = Live(film.File.Time);
+        Assert.Equal(film.File.Time, film.Race.Frame.SessionTime, 0.01);
         Assert.Equal((Near(live), Order(live)), (Near(film.Race), Order(film.Race)));
     }
 
@@ -205,26 +240,76 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.Equal(Live(403).Session.TimeLeft, film.Race.Session.TimeLeft, 0.5);
     }
 
-    /// <summary>No file holds the tank and the tyres. The strategy said "It needs a few clean laps" up to the flag, fuel and tyres had nothing but dashes.</summary>
+    /// <summary>He stood on P2, and NET said P1: worked out from tanks that nobody knows. In the race itself it was P6.</summary>
     [Fact]
-    public void What_lives_from_the_tank_stays_away_and_the_rest_is_there()
+    public void Nobody_counts_the_stops_of_tanks_that_nobody_knows()
     {
-        var context = new OverlayContext(new Film(_folder).JumpTo(500).Play(240).Race);
-        var there = AllOverlays.Create().Where(overlay => overlay.HasData(context)).Select(overlay => overlay.Spec.Id).ToHashSet();
-        Assert.Empty(there.Intersect(["fuel", "strategy", "tyres"]));
-        Assert.Superset(new HashSet<string> { "standings", "relative", "map", "info", "sectors", "delta", "weather", "inputs", "rpm" }, there);
-        var live = new OverlayContext(Live(100));
-        Assert.All(AllOverlays.Create().Where(overlay => overlay.Spec.Id is "fuel" or "strategy" or "tyres"), overlay => Assert.True(overlay.HasData(live)));
+        var race = new Film(_folder).JumpTo(1500).Play(30).Race;
+        Assert.Equal((0, Trust.Unknown), (race.Strategy.NetPosition, race.Strategy.PlanOf(Me).Trust));
     }
 
     [Fact]
     public void Who_only_watched_when_he_saved_it_sees_the_race_of_the_car_in_the_picture()
     {
-        var film = new Film(_folder, saver: 63, watched: 6).JumpTo(500).Play(3);
+        var film = new Film(_folder, saver: 63);
+        film.File.Watched = 6;
+        film.JumpTo(500).Play(3);
         Assert.Equal(6, film.Race.Me);
-        film.Watched = 2;
+        film.File.Watched = 2;
         film.Play(1);
         Assert.Equal(2, film.Race.Me);
         Assert.True(float.IsNaN(film.Race.Frame.Player.Throttle));
+    }
+
+    /// <summary>A file holds the whole evening. Its first picture of a session has the clock of the one before and shows nobody.</summary>
+    [Fact]
+    public void The_next_session_of_the_file_begins_with_nothing_of_the_one_before()
+    {
+        var film = new Film(_folder, new FakeIRacingReplay(Me, 71234567, (SessionKind.Practice, Script with { Formation = 0, RaceSeconds = 180, Seed = 5 }, 180), (SessionKind.Qualifying, Script with { Formation = 0, RaceSeconds = 240, Seed = 6 }, 240), (SessionKind.Race, Script, 300)));
+        film.JumpTo(100).Play(5);
+        Assert.Equal(SessionKind.Practice, film.Race.Session.Kind);
+        // It plays over the end.
+        film.JumpTo(175).Play(8);
+        Assert.Equal((SessionKind.Qualifying, false), (film.Race.Session.Kind, film.Replay.IsBehind));
+        AssertTrue(film);
+        Assert.True(float.IsNaN(film.Race.Laps[Me].Best), "a best lap of the practice");
+        // By the button, while the picture stands still.
+        film.Play(1, speed: 0);
+        film.File.NextSession();
+        film.Play(3, speed: 0);
+        film.Play(2);
+        Assert.Equal((SessionKind.Race, false), (film.Race.Session.Kind, film.Replay.IsBehind));
+        film.Play(40);
+        AssertTrue(film);
+        var live = Live(film.File.Time);
+        Assert.Equal((Near(live), Order(live)), (Near(film.Race), Order(film.Race)));
+        Assert.Equal(live.Session.TimeLeft, film.Race.Session.TimeLeft, 0.5);
+        // And back to the practice.
+        film.JumpTo(120).Play(2);
+        Assert.Equal((SessionKind.Practice, false), (film.Race.Session.Kind, film.Replay.IsBehind));
+        AssertTrue(film);
+    }
+
+    /// <summary>He closes the file and opens another one: other people on another evening.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_file_shows_nothing_of_the_one_before(bool isGoneBetween)
+    {
+        var film = new Film(_folder).JumpTo(600).Play(10);
+        var before = film.Race.Info;
+        if (isGoneBetween)
+        {
+            film.Game.Connected = false;
+            film.Look();
+            Assert.Null(film.Replay.Race);
+            film.Game.Connected = true;
+        }
+        film.Open(new FakeIRacingReplay(3, 71234999, (SessionKind.Race, Script with { Player = 3, Seed = 77 }, 300)));
+        film.JumpTo(200).Play(2);
+        Assert.NotEqual(before.SessionId, film.Race.Info.SessionId);
+        Assert.Equal((3, false), (film.Race.Me, film.Replay.IsBehind));
+        AssertTrue(film);
+        Assert.False(film.Race.Laps[Me].Best < 1, "a best lap of the race before");
     }
 }

@@ -27,7 +27,7 @@ public static class Lookups
             Text(OneCorner, $"{Corners} the places where he loses most")),
         Tool("test_plan", "What if: asks the strategist about one plan. The place after the stop, what it costs against the best plan, and what would make it the better one. Also lists the agreed plans.",
             Whole("stop_in_laps", "0 = at the end of this lap, -1 = no more stop"), Choice("tyres", "", "keep", "dry", "wet", "best"),
-            Whole("fuel", "litres, or percent for cars limited by energy; -1 = as much as is best")),
+            Whole("fuel", "litres, or percent for cars with energy, as the driver sets it: what to add, or in Le Mans Ultimate what is in the car after the stop; -1 = as much as is best")),
         Tool("get_weather", "Track and air, rain, wind, whether slicks or wets are quicker now, slippery or damp parts of the lap, and the forecast where there is one.",
             Whole("minutes_ahead", "0 = only now, up to 120")),
         Tool("get_settings", "In-car settings: how they are now, what the driver has changed in this session, and what he normally uses.", Choice("which", "", "all", "changed")),

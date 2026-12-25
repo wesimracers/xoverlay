@@ -16,7 +16,7 @@ public enum NowKind : byte
     /// Measured = metres of a way he has driven before.
     /// </summary>
     PitLane,
-    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
+    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres and Before = percent of energy, both as <see cref="PlannedStop.InMenuOf"/>.</summary>
     BoxThisLap,
     /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
@@ -178,7 +178,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         topic = NowTopic.None;
         var stop = Race.Pits.Mine;
         // In practice nobody hurries him out of his box.
-        if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && Race.Session.Kind is not (SessionKind.Race or SessionKind.Qualifying))) return false;
+        if (stop.Step == StopStep.None || (stop.Step is StopStep.Go or StopStep.Optional && !Race.Session.IsForPlaces)) return false;
         var value = stop.Step switch { StopStep.In => InSteps(stop.ToBox), StopStep.Out => InSteps(stop.ToExit), _ => MathF.Ceiling(stop.WorkLeft) };
         topic = topic with { Kind = NowKind.PitLane, Car = Race.Me, Value = value, Trust = stop.Step == StopStep.In && Race.Pits.KnowsTheWay ? Trust.Measured : Trust.Estimated };
         return true;
@@ -196,14 +196,15 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
         var planned = Race.Strategy is { CallsIn: true, Plan.Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
         if (planned == default && !RunsDry()) return false;
+        var (litres, percent) = planned.InMenuOf(Info.Sim);
         topic = topic with
         {
             Kind = NowKind.BoxThisLap, Car = me, Seconds = MathF.Ceiling(seconds), Trust = planned == default ? Trust.Measured : Trust.Estimated,
-            Value = Amount(planned.Fuel, Race.Fuel), Before = Amount(planned.Energy, Race.Energy),
+            Value = Amount(litres, Race.Fuel), Before = Amount(percent, Race.Energy),
         };
         return true;
 
-        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToAdd > 0 ? plan.ToAdd : float.NaN;
+        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToSet > 0 ? plan.ToSet : float.NaN;
     }
 
     /// <summary>
@@ -400,8 +401,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var (first, last) = Race.Strategy.Window;
-        // On its last lap there is nothing to choose any more: "any lap 27–27" beside "box this lap" would be two answers.
-        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last;
+        // On its last lap there is nothing to choose any more, nor when he is called in: "any lap 24–27" beside "box this lap" would be two answers.
+        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last && !Race.Strategy.CallsIn;
         // Until it closes it stands in the quiet line.
         _windowTold = isOpen && (_windowTold || IsTold(NowKind.StopWindow));
         if (!isOpen || _windowTold) return false;

@@ -153,6 +153,23 @@ public sealed class CockpitPictureTests
         Assert.Equal($"BOX THIS LAP | 16.4 gal | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay(), look: new LookSettings { MetricUnits = false })));
     }
 
+    /// <summary>Everything he has to set in the pit menu of LMU: energy, fuel ratio, tyres.</summary>
+    [Theory]
+    [InlineData(Trust.Estimated, "NRG 47% | fuel ratio 0.98, with new tyres")]
+    [InlineData(Trust.Measured, "NRG 47% | the energy does not last another lap")]
+    public void In_LMU_the_call_for_the_box_shows_the_level_after_the_stop(Trust trust, string words)
+    {
+        var stage = new CockpitStage(Sim.LeMansUltimate).Calm().Topic(NowTopic.None with { Kind = NowKind.BoxThisLap, Car = 7, Seconds = 25, Before = 47, Trust = trust });
+        stage.Plan((24, 24), new StopOption { Stops = [new PlannedStop(24, 9, 7, 'M') { FuelAfter = 46, EnergyAfter = 47 }] });
+        foreach (var (plan, use) in new[] { (stage.Race.Fuel, 2.87f), (stage.Race.Energy, 2.95f) })
+        {
+            TablesStage.Put(plan, nameof(ResourcePlan.Available), true);
+            TablesStage.Put(plan, nameof(ResourcePlan.PerLap), use);
+            TablesStage.Put(plan, nameof(ResourcePlan.LapsLeft), 3 / use);
+        }
+        Assert.Equal($"BOX THIS LAP | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
+    }
+
     /// <summary>With everybody's stops counted the rival may be far behind on the road. "P14 is in reach" would make no sense to the driver in P7.</summary>
     [Fact]
     public void A_rival_whom_only_the_stops_bring_near_is_told_like_that()
