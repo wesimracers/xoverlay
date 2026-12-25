@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using Wsr.Core.Model;
 
@@ -106,7 +107,7 @@ public sealed partial class PitBook : RaceModule
 
     public CarPits this[int car] => _cars[car];
 
-    /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
+    /// <summary>The crew works on the player's car. iRacing can show the service as active until the car leaves: here it ends with the work he came for.</summary>
     public bool CrewAtWork { get; private set; }
 
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
@@ -312,7 +313,7 @@ public sealed partial class PitBook : RaceModule
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);
         if (car != Race.Me) return;
         (_changed, _wasDriver) = (PitService.None, (Frame.Known & KnownFacts.PitRequest) != 0);
-        _stoodAt = _readyAt = _movedAt = double.NaN;
+        _stoodAt = _readyAt = _movedAt = _tyresFrom = _lastPairFrom = double.NaN;
         for (var wheel = 0; wheel < _tread.Length; wheel++) _tread[wheel] = sample.SeenAt - watch.SeenAt < Hole ? Tread(wheel) : float.NaN;
     }
 
@@ -409,7 +410,7 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>
     /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. The work is done
-    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is. While a
+    /// when the game says so, or when the list is empty and the wheels must be on, but never before a required repair is. While a
     /// teammate sits in the car we do not see the list: what is gone from it when the player is back has been done meanwhile.
     /// </summary>
     private void WatchCrew(int me, PlayerSample player)
@@ -424,8 +425,13 @@ public sealed partial class PitBook : RaceModule
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
         if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
         _wanted = wishes;
+        var begun = BitOperations.PopCount((uint)_changed);
+        if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
+        if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
+        // The last wheels are off as the list runs empty, and when they are on again the game says. Where it goes on much longer than they can take it is for something he may leave.
+        var wheels = _changed != PitService.None && TyresLeft(player) > (player.OptionalRepairSeconds > 0 ? 0 : -SlowerCrew);
         // A towed car stands in its box at once, but the crew waits until the time of the tow is over.
-        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known)));
+        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known || wheels)));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {

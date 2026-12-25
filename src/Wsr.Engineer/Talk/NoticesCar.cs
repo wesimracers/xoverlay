@@ -261,9 +261,7 @@ internal sealed class RuleNotice() : Notice("own-rules")
             case OwnRuleKind.CarefulFromPoints: return race.Incidents.Points >= rule.Value && (_trouble || race.Now - _pressing > Presses);
             case OwnRuleKind.StopNoLaterThanLap: return lap >= rule.Value - 1 && lap <= rule.Value && race.Pits[race.Me].RealStops == 0 && !race.Pits[race.Me].InLane;
             default:
-                lasts = float.NaN;
-                for (var i = 0; i < race.Track.Corners.Count; i++)
-                    if (race.Track.PlaceAt(race.Track.Corners[i].Apex).Turn == rule.Value) lasts = SecondsTo(race, race.Track.Corners[i].BrakingStart) - TooLate;
+                lasts = race.Track.CornerWith(rule.Value) is { } corner ? SecondsTo(race, corner.BrakingStart) - TooLate : float.NaN;
                 return lasts is > 0 and < BeforeTurn && (IsNext(race.Relative.Ahead) || IsNext(race.Relative.Behind));
         }
 

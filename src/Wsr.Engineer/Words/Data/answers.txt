@@ -162,6 +162,18 @@ pt-BR any  {ahead.gap_s} na frente, ninguém atrás.
 pt-PT any  {ahead.gap_s} à frente, ninguém atrás.
 es-ES any  {ahead.gap_s} delante, nadie detrás.
 es-419 any  {ahead.gap_s} adelante, nadie atrás.
+? ahead.pits=lane behind.gap_s
+en    any  Car ahead is in the pits, {behind.gap_s} behind.
+pt-BR any  O da frente está nos boxes, {behind.gap_s} atrás.
+pt-PT any  O da frente está nas boxes, {behind.gap_s} atrás.
+es-ES any  El de delante está en boxes, {behind.gap_s} detrás.
+es-419 any  El de adelante está en boxes, {behind.gap_s} atrás.
+? behind.pits=lane ahead.gap_s
+en    any  {ahead.gap_s} ahead, car behind is in the pits.
+pt-BR any  {ahead.gap_s} na frente, o de trás está nos boxes.
+pt-PT any  {ahead.gap_s} à frente, o de trás está nas boxes.
+es-ES any  {ahead.gap_s} delante, el de detrás está en boxes.
+es-419 any  {ahead.gap_s} adelante, el de atrás está en boxes.
 ? ahead.gap_s behind.gap_s
 en    any  {ahead.gap_s} ahead, {behind.gap_s} behind.
 pt-BR any  {ahead.gap_s} na frente, {behind.gap_s} atrás.
