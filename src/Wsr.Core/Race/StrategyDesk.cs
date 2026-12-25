@@ -166,7 +166,7 @@ public sealed partial class StrategyDesk : RaceModule
     private long _seen;
     private Steady<int> _lap;
     private int _total, _safe, _yellows, _made, _stopLap;
-    private bool _running, _begun;
+    private bool _running, _begun, _closed;
 
     public StrategyDesk(RaceState race) : base(race)
     {
@@ -189,10 +189,12 @@ public sealed partial class StrategyDesk : RaceModule
     /// </summary>
     public StopOption? Plan { get; private set; }
     /// <summary>
-    /// The plan wants him in on this lap. When it has just thought of that, it has to stand for a while: in a recorded race the comparison of wet and dry
+    /// The plan wants him in on this lap, and the pits are open. When it has just thought of that, it has to stand for a while: in a recorded race the comparison of wet and dry
     /// tyres turned round for nine seconds, he was called in just before the pits, and half a minute later he heard "next lap".
     /// </summary>
-    public bool CallsIn => Race.Me >= 0 && Plan is { Stops: [var next, ..] } && next.Lap <= Frame.PlayerCar.Lap && !(Race.Now - _sudden < Stands);
+    public bool CallsIn => Race.Me >= 0 && Frame.PitsOpen && Plan is { Stops: [var next, ..] } && next.Lap <= Frame.PlayerCar.Lap && !(Race.Now - _sudden < Stands);
+    /// <summary>The plan was made for the pits as they are now. In the seconds after they have opened it still is the one from behind the closed lane: "next lap".</summary>
+    public bool KnowsTheLane => _input?.Closed != Frame.PitsOpen;
     /// <summary>
     /// The other kind of tyre is faster now, but the track goes the other way and the plan does not take it: some laps later it is slower again.
     /// Whoever hears "wets are faster now" as the first one on slicks comes in, and three laps later all the others have slicks.
@@ -322,7 +324,7 @@ public sealed partial class StrategyDesk : RaceModule
         _saving.Reset();
         _sun.Clear();
         (_agreed, _input, _nextLook, _lastRun, _dueAt, _sudden, _seen, _sunSeen) = ([], null, 0, double.NegativeInfinity, double.NaN, double.NaN, Race.Events.LastNumber, double.NegativeInfinity);
-        (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun) = (default, -1, -1, 0, -1, -1, false, false);
+        (_lap, _total, _safe, _yellows, _made, _stopLap, _running, _begun, _closed) = (default, -1, -1, 0, -1, -1, false, false, false);
         (_reckoned, _likelierSince) = (-1, int.MaxValue);
         (PitLoss, Saving, Letters, _kind, _kindSince) = (Reading.Unknown, null, [], Model.TyreKind.Unknown, double.NegativeInfinity);
         Take(new StrategyAnswer());
@@ -348,6 +350,9 @@ public sealed partial class StrategyDesk : RaceModule
         Listen();
         // The app was gone, or the game stood still: anything may have happened.
         if (Race.Session.Away > 0) ThinkAgain();
+        // Behind the safety car the pits open in the middle of a lap.
+        if (_closed == Frame.PitsOpen) ThinkAgain();
+        _closed = !Frame.PitsOpen;
         var me = Race.Me;
         if (me >= 0 && Race.Pits[me].InLane) _pits.Watch();
         _field.Lifts.Watch();
