@@ -50,12 +50,12 @@ public sealed class FactsPlansTests : IDisposable
         var (corner, damp, wetness) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!, Race.Frame.Weather.Wetness);
         _undo.Add(() => (Race.Frame.Weather.Wetness, _) = (wetness, Damp(0)));
         Race.Frame.Weather.Wetness = 2;
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
         Damp(1UL << (int)(corner.Apex * FieldScout.Parts));
-        Assert.Matches("^Slicks are faster now, by one point two seconds a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
+        Assert.Matches("^Slicks are faster now, by about one point two a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
         // When half of the lap is wet, no corner is worth naming.
         Damp(0xFFFFF);
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
+        Assert.Equal("Slicks are faster now, by about one point two a lap.", Advice());
 
         int Damp(ulong parts)
         {
