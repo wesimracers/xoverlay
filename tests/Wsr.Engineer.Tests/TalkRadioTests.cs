@@ -260,6 +260,16 @@ public sealed class TalkRadioTests
         Assert.Equal("You are {me.place} at the moment. The car behind is {behind.gap_s} away.", stage.Quick.Requests[2].History.OfType<EngineerSaid>().Single().Text);
     }
 
+    /// <summary>Who has no AI was often only misheard. Then he sees that, and does not think that he needs a key.</summary>
+    [Fact]
+    public void Without_a_brain_the_card_shows_what_was_heard_when_nothing_of_it_was_understood()
+    {
+        var stage = new TalkStage(prepare: stage => stage.HasQuick = false);
+        stage.Ask("The flat gun is a hint.").UntilSilent();
+        Assert.Equal(["I don't know that."], stage.Speaker.Said);
+        Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
+    }
+
     [Fact]
     public void Who_is_wrong_twice_says_that_he_does_not_know()
     {
