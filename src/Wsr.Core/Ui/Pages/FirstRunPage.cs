@@ -168,7 +168,7 @@ public sealed class FirstRunPage : Page
                 _at++;
             }
             else if (_talks && _keyBox.Waits) ui.Toast("One question is open: whose key is this?");
-            else Finish(app);
+            else Finish(ui, app);
         }
         var other = importing ? "No, start fresh" : last ? "" : "Skip the rest";
         if (other.Length > 0)
@@ -236,11 +236,16 @@ public sealed class FirstRunPage : Page
         if (note.Length > 0) ui.Toast(note);
     }
 
-    private void Finish(IAppModel app)
+    private void Finish(Ui ui, IAppModel app)
     {
         var engineer = app.Settings.Engineer;
         engineer.On = _talks;
-        if (_talks) engineer.WarningAccepted = EngineerPage.WarningVersion;
+        if (_talks)
+        {
+            engineer.WarningAccepted = EngineerPage.WarningVersion;
+            // There the first line says how he can talk with him. Whoever only knows that he talks would look for it for hours.
+            ui.GoTo = "Engineer";
+        }
         Close(app);
     }
 
@@ -470,8 +475,7 @@ public sealed class FirstRunPage : Page
             using (ui.Card(EngineerPage.FirstKey, $"This can wait. {EngineerPage.WithoutKey}")) _keyBox.Draw(ui, app);
             return;
         }
-        var note = app.Service<IEngineerDesk>().KeyNote(brain.Id);
-        using (ui.Card($"Key of {brain.Name}", note.Length > 0 ? note : "Saved. You can change it on the page Engineer."))
+        using (ui.Card($"Key of {brain.Name}", EngineerPage.WhatItDoes(app, brain)))
             if (EngineerPage.DrawVoice(ui, app, app.Settings.Engineer) | EngineerPage.DrawNames(ui, app.Settings.Engineer)) app.Save();
     }
 }

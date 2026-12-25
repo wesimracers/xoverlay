@@ -21,8 +21,6 @@ internal sealed record EarsSurroundings
     public required Func<bool> HasSession { get; init; }
     /// <summary>The engineer may talk, and these are his ears. Any thread.</summary>
     public required Func<bool> InUse { get; init; }
-    /// <summary>On the thread of the window.</summary>
-    public required Action<Action> Post { get; init; }
     /// <summary>Bytes that programs can still get, also where Windows may not put anything on the drive.</summary>
     public Func<ulong> FreeMemory { get; init; } = static () =>
     {
@@ -46,14 +44,10 @@ internal sealed class EarsService : IAppService, IEarsDesk
     /// takes their memory first, but every question would fetch it back from the drive, and the game would stand still for that.
     /// </summary>
     private const ulong Room = 1500UL << 20, LastRoom = 600UL << 20;
-    /// <summary>Milliseconds of a try: the longest one, what is still recorded after the button is up, and until an answer comes.</summary>
-    private const int LongestTry = 20_000, Tail = 250, LongestWait = 60_000;
     private readonly EarsSurroundings _with;
     private readonly EarsStore _store;
-    private readonly Microphone _microphone;
     private readonly TimeProvider _clock;
     private volatile AppSettings _settings = new();
-    private TaskCompletionSource? _letGo;
     /// <summary>Timestamps, 0 = never.</summary>
     private long _neededAt, _startedAt;
     /// <summary>Starts in a row that nobody has asked for and that were in vain. Each one reads all the files, so the pauses get longer.</summary>
@@ -61,15 +55,15 @@ internal sealed class EarsService : IAppService, IEarsDesk
     private string _trouble = "";
 
     /// <param name="folder">Of this Windows user alone. Shared data is copied from one folder to the other, and nobody shall wait for these files at the start.</param>
-    public EarsService(EarsSurroundings with, IWeb web, ISoundSystem sound, string folder)
-        : this(with, sound, new EarsStore(web, Path.Combine(folder, Folder), EarsParts.All, TimeProvider.System), static folder => new EarsProcess(folder), TimeProvider.System)
+    public EarsService(EarsSurroundings with, IWeb web, string folder)
+        : this(with, new EarsStore(web, Path.Combine(folder, Folder), EarsParts.All, TimeProvider.System), static folder => new EarsProcess(folder), TimeProvider.System)
     {
     }
 
     /// <summary>For tests, with files, a helper and a clock of their own.</summary>
-    internal EarsService(EarsSurroundings with, ISoundSystem sound, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock)
+    internal EarsService(EarsSurroundings with, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock)
     {
-        (_with, _microphone, _store, _clock) = (with, new Microphone(sound), store, clock);
+        (_with, _store, _clock) = (with, store, clock);
         Local = new LocalEars(store, start, Obstacle, clock);
     }
 
@@ -147,51 +141,5 @@ internal sealed class EarsService : IAppService, IEarsDesk
         // As long as it runs, Windows does not let go of the files.
         Local.Sleep();
         _store.Remove();
-    }
-
-    public bool IsListening => _letGo is { Task.IsCompleted: false };
-    public string Heard { get; private set; } = "";
-
-    public void Listen(bool on)
-    {
-        if (on == IsListening) return;
-        if (on) _ = TryAsync(_letGo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-        else _letGo!.TrySetResult();
-        Heard = on ? "" : "One moment.";
-    }
-
-    /// <summary>The same way as over the radio: the same microphone, the same ears.</summary>
-    /// <param name="letGo">Completes when the button is up. The newest try is the one that counts.</param>
-    private async Task TryAsync(TaskCompletionSource letGo)
-    {
-        string heard;
-        try
-        {
-            var engineer = _settings.Engineer;
-            var session = await Local.OpenAsync("", engineer.Language, [], CancellationToken.None).ConfigureAwait(false);
-            using (_microphone.Record(engineer.Microphone, Local.SampleRate, session.Send))
-            {
-                await Task.WhenAny(letGo.Task, Task.Delay(LongestTry)).ConfigureAwait(false);
-                await Task.Delay(Tail).ConfigureAwait(false);
-            }
-            using var patience = new CancellationTokenSource(LongestWait);
-            var text = await session.FinishAsync(patience.Token).ConfigureAwait(false);
-            heard = text.Length > 0 ? $"He has heard: \"{text}\"" : _microphone.Problem is { Length: > 0 } problem ? problem : "He has heard nothing that he could understand. Hold the button while you speak, and try again.";
-        }
-        catch (AiException error)
-        {
-            heard = error.Error.Message;
-        }
-        catch (Exception error)
-        {
-            if (error is not OperationCanceledException) Log.Error("trying the free ears", error);
-            heard = "That took too long. Please try again.";
-        }
-        letGo.TrySetResult();
-        _with.Post(() =>
-        {
-            if (_letGo == letGo) Heard = heard;
-            MainWindow.Current?.Refresh();
-        });
     }
 }

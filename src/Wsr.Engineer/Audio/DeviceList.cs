@@ -10,8 +10,12 @@ internal sealed class DeviceList(Func<IReadOnlyList<AudioDevice>> ask)
 {
     private const int KeepFor = 2000;
     private volatile IReadOnlyList<AudioDevice> _known = [];
+    private volatile bool _isKnown;
     private long _next;
     private int _asking;
+
+    /// <summary>Windows has answered at least once.</summary>
+    public bool IsKnown => _isKnown;
 
     public IReadOnlyList<AudioDevice> Get()
     {
@@ -24,7 +28,7 @@ internal sealed class DeviceList(Func<IReadOnlyList<AudioDevice>> ask)
     {
         try
         {
-            _known = ask();
+            (_known, _isKnown) = (ask(), true);
         }
         catch (Exception error)
         {

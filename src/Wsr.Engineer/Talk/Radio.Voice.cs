@@ -10,7 +10,7 @@ public sealed partial class Radio
 {
     /// <summary>Headings on the card.</summary>
     private const string Engineer = "ENGINEER", Driver = "YOU";
-    private const string Moment = "radio.checking";
+    private const string Moment = "radio.checking", Hallo = "radio.hello";
     // In seconds.
     /// <summary>An answer waits at most so long for the end of a corner.</summary>
     private const double LongestHold = 3;
@@ -60,7 +60,7 @@ public sealed partial class Radio
     /// <summary>For the settings page: one sentence in the chosen voice, however long that takes.</summary>
     public void Hello() => Post(() => Go(() =>
     {
-        var line = _phrases.Say("radio.hello", NoFacts)!;
+        var line = _phrases.Say(Hallo, NoFacts)!;
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
@@ -119,6 +119,8 @@ public sealed partial class Radio
             speech.Facts.AddRange(line.Facts);
             speech.Begin();
             Show(shown.Length > 0 ? shown : line.Text, shown.Length > 0 ? "" : Engineer);
+            // What belongs to the last press of the button: his answer, or why there is none.
+            if (call.Name is not (Moment or Hallo) && (question is not null || call.Name.StartsWith("radio.", StringComparison.Ordinal))) _talk = _talk with { Answer = CardText.Of(line.Text, _language), Trouble = _talk.Heard.Length == 0 && IsDeaf(call.Name) ? shown : "" };
             Settle();
             // "Go" and "three, two, one" belong to their moment.
             if (double.IsNaN(patience)) patience = urgency switch { 0 => call.Name.StartsWith("stop.", StringComparison.Ordinal) ? 0 : 0.4, 1 => 1.2, _ => Math.Clamp(call.Room - line.Seconds, 0.2, 0.8) };
@@ -150,6 +152,9 @@ public sealed partial class Radio
     }
 
     private FactSheet NoFacts => new(_setup.Rules.Units, sendNames: false);
+
+    /// <summary>He has not heard the driver, and the reason is one that the driver can put right.</summary>
+    private static bool IsDeaf(string call) => call is "radio.no-hearing" or "radio.no-sound" or "radio.ears-lost" or "radio.offline" or "radio.limit";
 
     /// <summary>One of the sentences about the radio itself.</summary>
     /// <param name="shown">What the card says instead: the reason, and what to do.</param>

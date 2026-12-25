@@ -124,11 +124,20 @@ es-ES any  No te he entendido.
 es-419 any  Eso no lo entendí.
 es-419 any  No te entendí.
 
+# He tries whether he is heard, with no game running.
+[radio.only-usual] 1
+en    any  I hear you, but I don't know that. Ask me about your fuel.
+pt-BR any  Estou te ouvindo, mas isso eu não sei. Me pergunta do combustível.
+pt-PT any  Ouço-te, mas isso não sei. Pergunta-me pelo combustível.
+es-ES any  Te oigo, pero eso no lo sé. Pregúntame por el combustible.
+es-419 any  Te escucho, pero eso no lo sé. Pregúntame por el combustible.
+
 [radio.no-game] 1
-en    any  There is no game running. Ask me again on the track.
-pt-BR any  Não tem nenhum jogo aberto. Me pergunta de novo na pista.
-pt-PT any  Não há nenhum jogo aberto. Pergunta-me outra vez em pista.
-es    any  No hay ningún juego abierto. Pregúntame otra vez en la pista.
+en    any  I hear you. No game is running: ask me again on the track.
+pt-BR any  Estou te ouvindo. Não tem jogo aberto: me pergunta de novo na pista.
+pt-PT any  Ouço-te. Não há nenhum jogo aberto: pergunta-me outra vez em pista.
+es-ES any  Te oigo. No hay ningún juego abierto: pregúntame otra vez en la pista.
+es-419 any  Te escucho. No hay ningún juego abierto: pregúntame otra vez en la pista.
 
 [radio.correction] 0
 en    any  Correction. I got that wrong.
@@ -170,11 +179,11 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't hear you yet. The settings show what to do.
-pt-BR any  Ainda não consigo te ouvir. As configurações mostram o que fazer.
-pt-PT any  Ainda não te consigo ouvir. As definições mostram o que fazer.
-es-ES any  Aún no puedo oírte. Los ajustes dicen qué hacer.
-es-419 any  Aún no puedo oírte. La configuración dice qué hacer.
+en    any  I can't hear you yet. My page shows the next step.
+pt-BR any  Ainda não consigo te ouvir. Minha página mostra o próximo passo.
+pt-PT any  Ainda não te consigo ouvir. A minha página mostra o próximo passo.
+es-ES any  Aún no puedo oírte. Mi página muestra el siguiente paso.
+es-419 any  Aún no puedo oírte. Mi página muestra el siguiente paso.
 
 # The recogniser on this PC has fallen over. It starts again by itself.
 [radio.ears-lost] 1

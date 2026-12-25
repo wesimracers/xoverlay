@@ -74,16 +74,11 @@ public sealed partial class ButtonsPage
         _ui.Changed();
     }
 
-    /// <summary>Saves, with a new line or without. A controller that gets its first job is remembered from now on.</summary>
+    /// <summary>Saves, with a new line or without.</summary>
     private void Store(bool always, Mapping? added)
     {
         if (added is not null) ListOf(always).Add(added);
-        if (Line is { } line && InputId.TryParse(line.Input, out var input) && !Settings.Devices.Exists(device => device.Id == input.Device) && _now.Controllers.FirstOrDefault(controller => controller.Entry.Id == input.Device) is { } fresh)
-        {
-            var entry = new InputDevice { Id = fresh.Entry.Id, Name = fresh.Entry.Name };
-            DeviceMatcher.Learn(entry, fresh.Found);
-            Settings.Devices.Add(entry);
-        }
+        if (Line is { } line) _now.Remember(Settings, line.Input);
         _app.Save();
     }
 

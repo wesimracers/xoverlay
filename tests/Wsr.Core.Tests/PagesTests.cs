@@ -651,7 +651,7 @@ public sealed class PagesTests
         stage.Key(UiKey.Enter);
         Assert.Equal(ClaudeKey, app.Secrets["anthropic"]);
         Assert.Equal(["anthropic"], app.Tried);
-        Assert.True(stage.Shows("Claude") && stage.Shows("Thinks. Key saved."));
+        Assert.True(stage.Shows("Claude") && stage.Shows("Key saved. He thinks with it, but it cannot hear you"));
         Assert.DoesNotContain("sk-ant", stage.Read() + JsonSerializer.Serialize(app.Settings, SettingsJson.Default.AppSettings), StringComparison.Ordinal);
     }
 
@@ -774,8 +774,17 @@ public sealed class PagesTests
         stage.Click("Next").Click("I understand, start");
         Assert.True(app.Settings.General.FirstRunDone);
         Assert.Equal(EngineerPage.WarningVersion, app.Settings.Engineer.WarningAccepted);
-        // It is over: one step back does not ask everything again.
-        Assert.True(stage.Key(UiKey.Z, ctrl: true).Shows("Ready when you are") && stage.Shows("There is nothing to undo"));
+        // He wants to talk with him, so he sees what is missing for that. It is over: one step back does not ask everything again.
+        Assert.True(stage.Key(UiKey.Z, ctrl: true).Shows("Step 1 of 3") && stage.Shows("There is nothing to undo"));
+    }
+
+    [Fact]
+    public void Whoever_does_without_the_engineer_begins_on_Home()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Wait();
+        stage.Click("Next").Click("Not now").Click("Start");
+        Assert.True(stage.Shows("Ready when you are") && !app.Settings.Engineer.On, stage.Read());
     }
 
     [Fact]

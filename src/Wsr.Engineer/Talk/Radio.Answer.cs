@@ -31,6 +31,7 @@ public sealed partial class Radio
 
     private async Task AnswerAsync(Question question)
     {
+        _talk = new LastTalk(question.Text, "", "");
         Show(question.Text, Driver);
         Settle();
         try
@@ -80,6 +81,7 @@ public sealed partial class Radio
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
             Show(speech.Text, Engineer);
+            _talk = _talk with { Answer = _card.Text };
             Give(speech, sentence.Text);
         }
     }
@@ -138,7 +140,20 @@ public sealed partial class Radio
         if (_question != question) return;
         if (Hearing.Nearest(question.Text, _language) is { } topic && await DirectAsync(new Heard(HeardKind.Question, topic) { IsLast = true }, question)) return;
         // Often it was only misheard, and then he says it once more.
-        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.unknown" : "radio.not-understood", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
+        if (!isApologised) await FixedAsync(_thinker.CanThink ? "radio.unknown" : await IsRacingAsync() ? "radio.not-understood" : "radio.only-usual", missing.Length > 0 ? $"He has heard: \"{question.Text}\" {missing}" : "");
+    }
+
+    /// <summary>A game runs. Without one somebody tries whether he is heard, and "I didn't get that" would be the wrong answer to "one, two, three".</summary>
+    private async Task<bool> IsRacingAsync()
+    {
+        try
+        {
+            return await _race.AskAsync(static race => race.Live, _gone.Token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return true;
+        }
     }
 
     /// <summary>On the race thread, which answers within one frame. When it does not, something is badly wrong there, and a brain may still know it.</summary>

@@ -339,10 +339,19 @@ internal sealed class StageMicrophone(TalkStage stage) : IMicrophone
 /// <summary>The race thread of the stage answers at its next step.</summary>
 internal sealed class StageRace(TalkStage stage) : IRaceAccess
 {
-    public RaceState State { get; } = new(NoKnowledge.Instance);
+    public RaceState State { get; } = Running();
+    /// <summary>A game runs.</summary>
+    public bool Runs { get => State.Live; set => Planted.Set(State, nameof(RaceState.Live), value); }
     /// <summary>Seconds until it has a moment. Infinity: it hangs.</summary>
     public double Delay { get; set; } = 0.016;
     public double Clock => stage.Now;
+
+    private static RaceState Running()
+    {
+        var state = new RaceState(NoKnowledge.Instance);
+        Planted.Set(state, nameof(RaceState.Live), true);
+        return state;
+    }
 
     public void Follow(Action<RaceState>? everyFrame)
     {
