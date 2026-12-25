@@ -75,7 +75,7 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
         var asks = words.Any(Says.Race);
         // As long as it goes on nobody can tell how it was.
         if ((!asks && !IsAsking(race)) || (race.Session.IsRace && !IsOver(race))) return false;
-        if (!asks && words.Any(Says.No | Says.Wait) && (words.Has & ~(Says.No | Says.NotNow | Says.Wait | Says.Not)) == 0 && words.Unknown == 0)
+        if (!asks && words.Any(Says.No | Says.Wait) && (words.Has & ~(Says.No | Says.Wait | Says.Not)) == 0 && words.Unknown == 0)
         {
             // "Not now." He knows where to find him.
             _askedAt = double.NegativeInfinity;

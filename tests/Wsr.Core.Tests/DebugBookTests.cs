@@ -285,40 +285,6 @@ public sealed class DebugBookTests : WithFolder
         Assert.Single(File.ReadAllLines(Path.Combine(OnlyFolder, "overlays.txt")), line => line.Length == 8 && line[2] == ':');
     }
 
-    /// <summary>The overlays follow the picture, and the game does not say which session it shows.</summary>
-    [Fact]
-    public void Beside_a_saved_replay_the_texts_on_the_screen_are_kept_too()
-    {
-        var (book, evening) = (Book(), new IRacingEvening());
-        book.Set(true, 5000);
-        Replay(400, 0.05);
-        Assert.EndsWith("_iracing", OnlyFolder, StringComparison.Ordinal);
-        Assert.Equal(["18:00:10", "18:00:15"], TimesIn(OnlyFolder));
-
-        // He has driven, and watches one again for longer than anybody would still talk about his race.
-        Drive(book, evening, 5);
-        Replay(1000, 1);
-        End(book);
-        Assert.Equal(["iracing", "race", "iracing"], Folders.Select(name => name[(name.LastIndexOf('_') + 1)..]));
-        Assert.InRange(TimesIn(Path.Combine(Root, Folders[2])).Length, 60, 90);
-
-        void Replay(int rows, double step)
-        {
-            var (race, frame) = (new RaceState(NoKnowledge.Instance), new Frame());
-            for (var row = 0; row < rows; row++)
-            {
-                evening.Step(step);
-                _clock.Advance(step);
-                (frame.SessionTime, frame.Clock) = (row, evening.Race.Now);
-                race.Update(frame, RaceInfo.Empty);
-                book.Look(evening.Reader, hasNews: true);
-                book.Follow(race, () => Screen($"row {row}"));
-            }
-        }
-
-        static string[] TimesIn(string folder) => [.. File.ReadAllLines(Path.Combine(folder, "overlays.txt")).Where(line => line.Length == 8 && line[2] == ':')];
-    }
-
     /// <summary>He sits before his page and tries whether he is heard.</summary>
     [Fact]
     public void Without_a_game_the_first_word_opens_a_folder_and_the_log_alone_does_not()
@@ -450,7 +416,7 @@ public sealed class DebugBookTests : WithFolder
         book.Set(false, 5000);
         Assert.Single(Directory.GetFiles(Assert.Single(Directory.GetDirectories(place)), "talk.txt"));
 
-        void Count(string line) => told += line.Contains(" error debug: ", StringComparison.Ordinal) ? 1 : 0;
+        void Count(string line) => told += line.Contains(_folder, StringComparison.Ordinal) ? 1 : 0;
     }
 
     [Fact]

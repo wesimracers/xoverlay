@@ -50,7 +50,6 @@ public sealed partial class Director
     private readonly Notice[] _notices;
     private readonly StopNotice _stops = new();
     private readonly WeatherNotice _weather = new();
-    private readonly TipNotice _tips = new();
     private readonly GarageNotice _garage = new();
     private readonly PitCardNotice _card;
     /// <summary>The talk about the setup, and about the race that is over. Null when nobody keeps the setups.</summary>
@@ -88,7 +87,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), _tips, new GapNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TipNotice(), new GapNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -133,11 +132,7 @@ public sealed partial class Director
         if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
         if (_call is not null && _remark is not { Urgency: 0 } && _line.State == LineState.Listening) Stop("the driver speaks");
         _garage.HasToWait = _desk?.IsAtWork(race) == true;
-<<<<<<< HEAD
         WatchOrder(race);
-=======
-        _tips.TellsTimes = !IsOff(race, settings.Engineer, TipNotice.LapTimes);
->>>>>>> b/eng-talk
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
@@ -295,12 +290,10 @@ public sealed partial class Director
         if (_desk?.KeepsTimesBack == true && TellsTimes(remark.Call)) return "a setup test was running: first he feels, then he hears times";
         if (settings.LeaveFlagsToGame && race.Frame.Sim == Sim.LeMansUltimate && notice.GameSaysIt(remark)) return "left to the voice of the game";
         if (!notice.MayBeSilenced(remark)) return null;
-        if (IsOff(race, settings, notice.Kind) || IsOff(race, settings, notice.KindOf(remark))) return "switched off by the driver";
+        if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
         return remark.Urgency <= 1 ? null : _quiet || _now < _quietUntil ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
-
-    private static bool IsOff(RaceState race, EngineerSettings settings, string kind) => race.Orders.Muted.Contains(kind) || settings.SilentKinds.Contains(kind);
 
     private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal) || call.StartsWith("tip.", StringComparison.Ordinal);
 
@@ -334,8 +327,6 @@ public sealed partial class Director
         // What was made ready is too long for this place. There may be shorter words, and here is better than a corner later.
         if (float.IsNaN(room) && !urgent && remark.Needs > Shortest && _moment.Why.Length == 0 && _now >= remark.NotShorterBefore) (room, remark.NotShorterBefore) = (_moment.Room(remark.Urgency, Shortest + _lead, notice.IsAboutTraffic), _now + 1);
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
-        var isAnswer = float.IsNaN(room) && notice.IsAnswer(remark) && !(_moment.Busy && _now - remark.Clock < AnswerWithin);
-        if (isAnswer) room = _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds : _lead;
         if (float.IsNaN(room) && remark.Call == "flag.last-lap" && remark.Until - _now < LastChance && !_moment.Busy) room = InAMoment + _lead;
         if (float.IsNaN(room))
         {
@@ -352,7 +343,7 @@ public sealed partial class Director
             return false;
         }
         remark.Needs = line.Seconds;
-        if (!urgent && !isAnswer && line.Seconds + _lead > room) return Await(race, settings, notice, remark);
+        if (!urgent && line.Seconds + _lead > room) return Await(race, settings, notice, remark);
         if (counts) _credit--;
         if (free && !urgent) _toldInBox++;
         Say(race, call, notice, remark);
@@ -517,8 +508,8 @@ public sealed partial class Director
         }
         if (!spoken.Whole)
         {
-            // The driver has something else in mind now: the rest of a longer answer is of no interest any more. But not the answer that has taken its place.
-            if (_for is null && _stopped != MakesRoom) _answers.Clear();
+            // The driver has something else in mind now: the rest of a longer answer is of no interest any more.
+            if (_for is null) _answers.Clear();
             if (_stopped is null) _cut = (_for, _remark, _now, took - _lead);
             WasCut(race, spoken.Text, _stopped ?? (spoken.Text.Length == 0 ? "the voice did not come" : "the driver cut him off"));
             return;
