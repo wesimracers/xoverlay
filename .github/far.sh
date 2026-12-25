@@ -1,9 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u
-P=tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64/Wsr.Pretender.exe
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 5 -Name nothing
-$P iracing at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 35 -Name live; wait
-$P iracing replay=yes at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 35 -Name replay; wait
-$P lmu at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game lmu -Seconds 35 -Name practice; wait
-ls -la tools/result; cp -r tools/result out/look
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; echo ONE; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-500 | tail -30; echo TWO; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-500 | tail -30; echo CORE; dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-500 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-500 | tail -30; echo THREE; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-500 | tail -30
