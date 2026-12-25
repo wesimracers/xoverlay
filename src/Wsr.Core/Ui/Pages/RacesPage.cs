@@ -308,10 +308,11 @@ public sealed class RacesPage : Page
         var names = NamesOf(memory.Sessions);
         if (ui.Filter.Length == 0)
         {
-            // Old telemetry also tells about tracks that no session here has a name for. Cars are not counted: some things are kept for a whole class.
-            var learned = places.Where(place => place.Track != KnowledgeStore.AnyTrack).ToList();
-            ui.Paragraph(learned.Count == 0 ? "The app does not know any track yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"The app has learned {Many(learned.Sum(place => place.Files), "thing")} about {Many(learned.DistinctBy(place => place.Track).Count(), "track")}. It learns pace, fuel use, tyre wear, corners and your habits.", UiTheme.Text);
+            // Old telemetry also tells about tracks and cars that no session here has a name for.
+            var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
+            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Many(tracks, "track")}", (0, _) => $" about {Many(cars, "car")}", _ => $" about {Many(tracks, "track")} and {Many(cars, "car")}" };
+            ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
+                : $"From your sessions the app has learned {Many(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
