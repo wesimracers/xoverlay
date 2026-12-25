@@ -372,7 +372,7 @@ internal enum Trouble : byte
 /// <summary>A voice that hears and speaks, in real time. Word for word or in its own words.</summary>
 internal sealed class StageVoice(TalkStage stage) : ILiveVoice
 {
-    public string Provider => "stage";
+    public string Provider { get; set; } = "stage";
     public LiveVoiceTraits Traits => new(24_000, StageSpeaker.Rate, Exact, Bills);
 
     public bool Exact { get; set; }

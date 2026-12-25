@@ -42,24 +42,10 @@ public sealed class PlacesTests
     public void Columns_options_and_looks_are_the_same_in_every_game()
     {
         var settings = TwoGames();
-        settings.Change(Relative, Sim.LeMansUltimate, now => (now.Rate, now.X, now.Options["ahead"]) = (2, 5, "4"));
+        settings.Change(Relative, Sim.LeMansUltimate, now => (now.TextSize, now.X, now.Options["ahead"]) = (1.3f, 5, "4"));
         foreach (var game in (Sim[])[Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2])
-            Assert.Equal((2, "4"), (settings.Overlay(Relative, null, game).Rate, settings.Overlay(Relative, null, game).Options["ahead"]));
+            Assert.Equal((1.3f, "4"), (settings.Overlay(Relative, null, game).TextSize, settings.Overlay(Relative, null, game).Options["ahead"]));
         Assert.Equal(100, settings.Overlay(Relative).X);
-    }
-
-    /// <summary>A table that is made larger in one game would lie over its neighbours in the other.</summary>
-    [Fact]
-    public void What_is_made_larger_in_one_game_keeps_its_size_in_the_other()
-    {
-        var settings = TwoGames();
-        settings.Change(Relative, Sim.LeMansUltimate, now => now.TextSize = 1.3f);
-        settings.Change(Fuel, Sim.IRacing, now => now.TextSize = 0.8f);
-        Assert.Equal((1, 1.3f), (settings.Overlay(Relative, null, Sim.IRacing).TextSize, settings.Overlay(Relative, null, Sim.LeMansUltimate).TextSize));
-        Assert.Equal((0.8f, 1), (settings.Overlay(Fuel, null, Sim.IRacing).TextSize, settings.Overlay(Fuel, null, Sim.LeMansUltimate).TextSize));
-        // The third game begins with a copy of the first one.
-        settings.Meet(Sim.RFactor2);
-        Assert.Equal(0.8f, settings.Copy().Overlay(Fuel, null, Sim.RFactor2).TextSize);
     }
 
     [Fact]
