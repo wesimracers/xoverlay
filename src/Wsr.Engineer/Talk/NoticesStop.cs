@@ -181,7 +181,9 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// which one the game has taken an order.
     /// </summary>
     private int _toldFor, _warnedFor, _remindedFor, _refusedFor, _setFor;
-    /// <summary>When the order of the game was last enough for the flag, and when it was last what we have asked for.</summary>
+    /// <summary>How much that was.</summary>
+    private float _setFuel;
+    /// <summary>When the order of the game was last enough for the flag, and when it was last what he has confirmed.</summary>
     private double _enoughAt, _asSetAt;
     /// <summary>On what and with how much he believes he goes out again, and since when that is not clearly wrong any more.</summary>
     private TyreKind _toldKind;
@@ -197,7 +199,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// <summary>What becomes of his press he must hear, and that the tank will be empty before the flag.</summary>
     public override bool MayBeSilenced(Remark remark) => remark.Urgency > 1 && remark.Call is not (TooLittle or TooLittleTold);
 
-    public override void Reset() => (_order, _state, _toldFor, _warnedFor, _remindedFor, _refusedFor, _setFor, _toldKind, _toldFuel, _fuelIsRight, _enoughAt, _asSetAt) = (null, PitDeskState.Nothing, -1, -1, -1, -1, -1, TyreKind.Unknown, 0, 0, 0, 0);
+    public override void Reset() => (_order, _state, _toldFor, _warnedFor, _remindedFor, _refusedFor, _setFor, _toldKind, _toldFuel, _setFuel, _fuelIsRight, _enoughAt, _asSetAt) = (null, PitDeskState.Nothing, -1, -1, -1, -1, -1, TyreKind.Unknown, 0, 0, 0, 0, 0);
 
     /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
     public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].RealStops;
@@ -210,7 +212,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             // The desk is cleared some seconds later, and he may hear of it only then.
             Taken = pits.Proposal?.Facts ?? Taken;
             // He has pressed and waits for it, however long it takes until there is a place for it.
-            if (_state == PitDeskState.Set) (_setFor, _asSetAt) = (race.Me < 0 ? -1 : race.Pits[race.Me].RealStops, race.Now);
+            if (_state == PitDeskState.Set) (_setFor, _setFuel) = pits.Proposal?.Order.FuelLitres is { } litres && race.Me >= 0 ? (race.Pits[race.Me].RealStops, litres) : (-1, 0);
             if (_state == PitDeskState.Set) Want(race, "pit.set", 90, urgency: 1);
             if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
         }
@@ -231,9 +233,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             if (isNews) Want(race, "pit.tell", 100);
             return;
         }
-        if (IsSet(race, order)) _asSetAt = race.Now;
-        // The automatic fuel of the game has put its own amount back, and he believes that all is set.
-        else if (_setFor == stop && race.Now - _asSetAt > Settled && (race.Frame.Player.PitRequest & PitService.AutoFuel) != 0)
+        if (IsTakenBack(race, stop))
         {
             _setFor = -1;
             Want(race, "pit.failed", 90, urgency: 1);
@@ -270,6 +270,14 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
         if (isIn) Want(race, call, 10, latest: 0, urgency: 0);
         else Want(race, call, SecondsToPits(race) - TooNear, urgency: 2);
         return true;
+    }
+
+    /// <summary>After he has pressed the automatic fuel of iRacing has put its own amount back, and he believes that all is set.</summary>
+    private bool IsTakenBack(RaceState race, int stop)
+    {
+        var player = race.Frame.Player;
+        if (_setFor != stop || MathF.Abs(player.PitFuelRequest - _setFuel) < WorthChanging) _asSetAt = race.Now;
+        return race.Now - _asSetAt > Settled && (player.PitRequest & PitService.AutoFuel) != 0;
     }
 
     private void Propose(RaceState race, (float Fuel, PitService Services, int Tyre) order) =>

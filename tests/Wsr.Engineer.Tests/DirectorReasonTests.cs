@@ -118,6 +118,35 @@ public sealed class DirectorReasonTests
         Assert.All(calls.Split(' ', StringSplitOptions.RemoveEmptyEntries), call => Assert.Single(said, one => one == call));
     }
 
+    /// <summary>In three recorded races his points ended in a drive-through of 17 to 30 seconds. In one of them he heard "four left", and then nothing while the last ones went on four laps.</summary>
+    [Fact]
+    public void The_last_points_are_counted_down()
+    {
+        var race = new DirectorRace(Lonely) { Plan = OneStop };
+        var (points, lap) = (21, 1);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Incidents, nameof(IncidentBook.Points), points);
+            Planted.Set(state.Incidents, nameof(IncidentBook.NextPenaltyAt), points < 25 ? 25 : 35);
+        };
+        Assert.Equal("four", Left(21));
+        // Of every single one he does not want to hear.
+        Assert.Null(Left(22));
+        Assert.Equal("two", Left(23));
+        Assert.Equal("one", Left(24));
+        // The penalty has come, and the next one has a limit too.
+        Assert.Null(Left(28));
+        Assert.Equal("three", Left(32));
+
+        string? Left(int now)
+        {
+            points = now;
+            var before = race.Times("limits.count");
+            race.To(lap += 2, 0.02f);
+            return race.Times("limits.count") == before ? null : race.Line.Heard.Last(heard => heard.Call.Name == "limits.count").Text.Split(" point")[^2].Split(' ')[^1];
+        }
+    }
+
     /// <summary>No game says how long a repair takes before he stands in his box, so he gets the limit to compare it with: 0.3 s a lap, for the forty laps after his stop.</summary>
     [Fact]
     public void With_the_loss_he_hears_what_a_repair_may_cost()

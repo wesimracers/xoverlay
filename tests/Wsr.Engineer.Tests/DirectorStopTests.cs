@@ -790,7 +790,9 @@ public sealed class DirectorStopTests
         litres = 40;
         Assert.True(race.Director.Handle(new AppCommand(CommandKind.Confirm), race.Race));
         race.Run(10);
+        // It is not taken back when the plan wants a little more in the meantime.
         if (takesBack) litres = 52;
+        else race.Plan = new StopOption { Stops = [new PlannedStop(6, 46, float.NaN, 'D')] };
         race.Run(50);
         Assert.True((1, times) == (race.Times("pit.set"), race.Times("pit.failed")), race.Story());
         if (takesBack) Assert.StartsWith("Auto fuel keeps its own amount.", race.Line.Heard.Single(heard => heard.Call.Name == "pit.failed").Text);

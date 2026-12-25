@@ -307,26 +307,35 @@ internal sealed class SavingNotice() : Notice("saving")
     }
 }
 
-/// <summary>Incident points are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
+/// <summary>
+/// Incident points are a budget like fuel: once when they will probably run out, and when they nearly have: with four, two and one left. The drive-through at the
+/// end of them was the greatest loss in three recorded races.
+/// </summary>
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
-    private bool _likely, _few;
+    /// <summary>So few are gone with one trip over the grass, or with a spin.</summary>
+    private const int NearlyNone = 2, NotYet = IncidentBook.OneContact * 2;
+    private bool _likely;
+    /// <summary>How many were left when he was told last.</summary>
+    private int _left;
 
-    public override void Reset() => _likely = _few = false;
+    public override void Reset() => (_likely, _left) = (false, NotYet);
 
     public override void Look(RaceState race)
     {
         var points = race.Incidents;
+        // After a penalty the next limit counts.
+        if (points.Left > _left) _left = NotYet;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= IncidentBook.OneContact) Want(race, "limits.count", AsLongAsTrue);
-        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
+        else if (points.Left is > 0 and <= IncidentBook.OneContact && points.Left * 2 <= _left) Want(race, "limits.count", AsLongAsTrue, urgency: points.Left <= NearlyNone ? 2 : 3);
+        else if (!_likely && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }
 
     protected override void Over(RaceState race, Remark remark)
     {
-        _few |= remark.Call == "limits.count";
+        if (remark.Call == "limits.count") _left = race.Incidents.Left;
         _likely = true;
     }
 }
