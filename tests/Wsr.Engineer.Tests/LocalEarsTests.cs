@@ -1,0 +1,323 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Text;
+using Wsr.Core.Ui.Pages;
+using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ears;
+using Wsr.Engineer.Garage;
+using Wsr.Engineer.Words;
+using Wsr.Tests;
+
+namespace Wsr.Engineer.Tests;
+
+/// <summary>The free ears with a pretend helper: what the driver gets when it answers, falls over, hangs or never comes.</summary>
+public sealed class LocalEarsTests : WithFolder
+{
+    private readonly FakeWeb _web = new();
+    private readonly ConcurrentQueue<PretendHelper> _started = new();
+    private readonly EarsStore _store;
+    private readonly LocalEars _ears;
+    private string _obstacle = "";
+    /// <summary>What the next helper does, else it hears "box this lap".</summary>
+    private readonly Queue<Action<Stream, Stream>> _scripts = new();
+
+    public LocalEarsTests()
+    {
+        _store = new EarsStore(_web, Path.Combine(_folder, "ears"), [], TimeProvider.System);
+        _ears = Ears(TimeProvider.System);
+    }
+
+    private LocalEars Ears(TimeProvider clock) => new(_store, _ =>
+    {
+        var helper = new PretendHelper(_scripts.TryDequeue(out var script) ? script : Hears("Box this lap."));
+        _started.Enqueue(helper);
+        return helper;
+    }, () => _obstacle, clock);
+
+    public override void Dispose()
+    {
+        _ears.Dispose();
+        base.Dispose();
+    }
+
+    /// <summary>A helper that works, and says one text after the other.</summary>
+    private static Action<Stream, Stream> Hears(params string[] texts) => (input, output) =>
+    {
+        EarsLine.Write(output, EarsLine.Ready, []);
+        foreach (var text in texts)
+        {
+            if (EarsLine.Read(input) is not { Kind: EarsLine.Sound }) return;
+            Say(output, text);
+        }
+        EarsLine.Read(input);
+    };
+
+    private static void Say(Stream output, string text, float certainty = 0.95f) => EarsLine.Write(output, EarsLine.Text, [.. MemoryMarshal.AsBytes(new[] { certainty }.AsSpan()), .. Encoding.UTF8.GetBytes(text)]);
+
+    /// <summary>Silence, and then somebody speaks.</summary>
+    internal static byte[] Voice(double seconds = 1)
+    {
+        var sound = new short[(int)(seconds * LocalEars.Rate)];
+        for (var i = sound.Length / 3; i < sound.Length; i++) sound[i] = (short)(8000 * Math.Sin(i * 0.2));
+        return MemoryMarshal.AsBytes(sound.AsSpan()).ToArray();
+    }
+
+    private static async Task<string> AskAsync(LocalEars ears, byte[]? sound = null, string language = "en", CancellationToken stop = default)
+    {
+        await using var session = await ears.OpenAsync("", language, [], stop);
+        foreach (var piece in (sound ?? Voice()).Chunk(640)) session.Send(piece);
+        return await session.FinishAsync(stop).WaitAsync(TimeSpan.FromSeconds(20), stop);
+    }
+
+    private static async Task<AiError> FailsAsync(LocalEars ears) => (await Assert.ThrowsAsync<AiException>(() => AskAsync(ears))).Error;
+
+    [Fact]
+    public async Task They_sleep_until_somebody_asks_and_the_question_waits_until_they_are_awake()
+    {
+        using var loaded = new ManualResetEventSlim();
+        _scripts.Enqueue((input, output) =>
+        {
+            loaded.Wait();
+            Hears("Box this lap?", "gap ahead")(input, output);
+        });
+        Assert.False(_ears.IsAwake);
+        var question = AskAsync(_ears);
+        Assert.True(_ears.IsAwake);
+        await Task.Delay(50);
+        Assert.False(question.IsCompleted);
+        loaded.Set();
+        Assert.Equal("Box this lap?", await question);
+        Assert.Equal("gap ahead", await AskAsync(_ears));
+        Assert.Single(_started);
+        _ears.Sleep();
+        Assert.Equal((false, true), (_ears.IsAwake, _started.First().IsGone));
+    }
+
+    [Fact]
+    public async Task What_keeps_them_from_listening_is_said_in_words()
+    {
+        _obstacle = "Too little memory.";
+        Assert.Equal(("ears_off", "Too little memory.", false), await FailsAsync(_ears) is var off ? (off.Code, off.Message, off.Retryable) : default);
+        _store.Remove();
+        await _store.Work;
+        Assert.Equal("no_ears", (await FailsAsync(_ears)).Code);
+        Assert.Empty(_started);
+    }
+
+    [Fact]
+    public async Task A_helper_that_falls_over_costs_one_question_and_the_next_one_gets_a_fresh_one()
+    {
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+        });
+        Assert.Equal(("ears_lost", true), await FailsAsync(_ears) is var lost ? (lost.Code, lost.Retryable) : default);
+        Assert.False(_ears.IsAwake);
+        Assert.Equal("Box this lap.", await AskAsync(_ears));
+        Assert.Equal(2, _started.Count);
+    }
+
+    [Fact]
+    public async Task Over_the_radio_the_driver_does_not_even_have_to_ask_again()
+    {
+        _scripts.Enqueue((_, _) => { });
+        var voice = new CascadeVoice(_ears, "", new NoMouth());
+        await using var talk = await voice.ConnectAsync(new LiveVoiceRequest("", "", "en", "", "", []), default);
+        await talk.BeginListenAsync(default, default);
+        talk.Send(Voice());
+        await talk.EndListenAsync(answer: true, default);
+        await foreach (var news in talk.EventsAsync(default))
+        {
+            Assert.Equal("Box this lap.", Assert.IsType<LiveHeard>(news).Text);
+            break;
+        }
+        Assert.Equal(2, _started.Count);
+    }
+
+    [Fact]
+    public async Task A_helper_that_hangs_is_ended_and_he_says_so()
+    {
+        var clock = new FakeTime(running: 0);
+        using var ears = Ears(clock);
+        using var asked = new ManualResetEventSlim();
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            asked.Set();
+            EarsLine.Read(input);
+        });
+        var question = FailsAsync(ears);
+        asked.Wait();
+        await clock.Until(() => question.IsCompleted, step: 1);
+        Assert.Equal("ears_lost", (await question).Code);
+        Assert.True(_started.Single().IsGone);
+        Assert.InRange(clock.Seconds, 20, 30);
+    }
+
+    [Fact]
+    public async Task Damaged_files_are_thrown_away_and_he_knows_what_to_do()
+    {
+        _scripts.Enqueue((_, output) => EarsLine.Write(output, EarsLine.Damaged, []));
+        var error = await FailsAsync(_ears);
+        Assert.Equal(("ears_off", false), (error.Code, error.Retryable));
+        Assert.Contains("get them again", error.Message, StringComparison.Ordinal);
+        await _store.Work;
+        Assert.Equal(EarsStep.Stopped, _store.State.Step);
+        Assert.False(_ears.IsThere);
+    }
+
+    [Fact]
+    public async Task When_Windows_does_not_let_it_start_he_hears_why()
+    {
+        using var ears = new LocalEars(_store, _ => throw new Win32Exception(5), () => "", TimeProvider.System);
+        Assert.Contains("Windows does not let", (await FailsAsync(ears)).Message, StringComparison.Ordinal);
+        Assert.False(ears.IsAwake);
+    }
+
+    [Fact]
+    public async Task Of_several_questions_each_gets_its_own_answer_and_nobody_works_on_those_that_were_given_up()
+    {
+        using var go = new ManualResetEventSlim();
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            while (EarsLine.Read(input) is { Content: var sound })
+            {
+                go.Wait();
+                Say(output, $"question of {sound.Length} bytes");
+            }
+        });
+        using var over = new CancellationTokenSource();
+        var first = AskAsync(_ears, Voice(1));
+        var second = AskAsync(_ears, Voice(2), stop: over.Token);
+        var third = AskAsync(_ears, Voice(3));
+        await over.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        go.Set();
+        Assert.Equal(("question of 32000 bytes", "question of 96000 bytes"), (await first, await third));
+    }
+
+    [Theory]
+    [InlineData("Yeah.", 0.7f, "")]
+    [InlineData("Okay.", 0.8f, "")]
+    [InlineData("Thank you.", 0.75f, "")]
+    [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
+    [InlineData("Obrigado.", 0.99f, "Obrigado.")]
+    [InlineData("I'm not sure", 0.3f, "")]
+    // "Nope" and "pior", when they are not understood.
+    [InlineData("Yep.", 0.8f, "")]
+    [InlineData("Sure.", 0.75f, "")]
+    // No noise has ever said this one.
+    [InlineData("No.", 0.55f, "No.")]
+    [InlineData("Remind me on lap twenty.", 0.7f, "Remind me on lap twenty.")]
+    public async Task A_word_that_noise_becomes_counts_only_when_it_was_clearly_heard(string text, float certainty, string heard)
+    {
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            Say(output, text, certainty);
+            EarsLine.Read(input);
+        });
+        Assert.Equal(heard, await AskAsync(_ears));
+    }
+
+    [Fact]
+    public async Task Without_a_voice_in_it_nothing_is_even_listened_to()
+    {
+        var chance = new Random(5);
+        var hiss = new short[LocalEars.Rate * 2];
+        for (var i = 0; i < hiss.Length; i++) hiss[i] = (short)chance.Next(-900, 900);
+        // An engine at constant speed: loud, with its overtones, but the same from beginning to end.
+        var engine = hiss.Select((sample, i) => (short)((sample / 4) + (5000 * Math.Sin(i * 0.17)) + (3000 * Math.Sin(i * 0.34)) + (2000 * Math.Sin(i * 0.085)))).ToArray();
+        foreach (var sound in new[] { [], new short[LocalEars.Rate], hiss, engine }) Assert.Equal("", await AskAsync(_ears, MemoryMarshal.AsBytes(sound.AsSpan()).ToArray()));
+        // Somebody who speaks beside the engine is heard.
+        for (var i = engine.Length / 2; i < engine.Length * 3 / 4; i++) engine[i] = (short)Math.Clamp(engine[i] * 3, short.MinValue, short.MaxValue);
+        Assert.Equal("Box this lap.", await AskAsync(_ears, MemoryMarshal.AsBytes(engine.AsSpan()).ToArray()));
+    }
+
+    [Theory]
+    [InlineData("en", "Tell me when the fuel is below five flaps.", "Tell me when the fuel is below five laps.")]
+    [InlineData("en", "What's my best lot?", "What's my best lap?")]
+    [InlineData("en", "Thanks and the jack behind.", "Thanks and the gap behind.")]
+    [InlineData("en", "What about third year in turn five?", "What about third gear in turn five?")]
+    [InlineData("pt-BR", "Me avisa na volta 10.", "Me avisa na volta 10.")]
+    [InlineData("pt-BR", "Me avisa em 10 votos.", "Me avisa em 10 voltas.")]
+    [InlineData("pt-BR", "Paro nesta bota?", "Paro nesta volta?")]
+    [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
+    [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]
+    [InlineData("es-ES", "El coche subirá mucho en la entrada de la curva 3.", "El coche subvira mucho en la entrada de la curva 3.")]
+    [InlineData("es-419", "¿Cómo van las chantas?", "¿Cómo van las llantas?")]
+    // A brain gets what was heard, as long as nobody here understands it.
+    [InlineData("en", "Is a lot of fuel left for the later part?", "Is a lot of fuel left for the later part?")]
+    public async Task Words_that_only_sound_alike_are_put_right_where_that_makes_sense(string language, string heard, string meant)
+    {
+        _scripts.Enqueue(Hears(heard));
+        Assert.Equal(meant, await AskAsync(_ears, language: language));
+    }
+
+    /// <summary>What a driver has really said must come through as it is, above all what only a brain can answer.</summary>
+    [Theory]
+    [InlineData("heard.txt")]
+    [InlineData("said.txt")]
+    [InlineData("for-a-brain.txt")]
+    public void What_was_really_said_is_never_changed(string sentences) =>
+        Assert.Empty(Words.Picture.Lines(sentences).Select(line => (Said: line[1], Now: NearSounds.Repair(line[1], Languages.Parse(line[0]), []))).Where(line => line.Now != line.Said));
+
+    [Fact]
+    public void The_name_of_a_rival_or_a_corner_is_never_taken_for_another_word()
+    {
+        const string said = "How far behind is the jack?";
+        Assert.Equal("How far behind is the gap?", NearSounds.Repair(said, Language.English, []));
+        Assert.Equal(said, NearSounds.Repair(said, Language.English, ["Jack Example", "Fox Corner"]));
+    }
+
+    /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>
+    [Fact]
+    public void No_near_sound_answers_a_question_of_the_engineer()
+    {
+        foreach (var language in Enum.GetValues<Language>())
+            foreach (var (heard, said) in NearSounds.For(language)) Assert.True((Answers(said, language) & ~Answers(string.Join(' ', heard), language)) == 0, $"{language}: {string.Join(' ', heard)} = {said}");
+
+        static Says Answers(string words, Language language) => GarageWords.Read(words, language) is { } read ? read.Has & (Says.Yes | Says.Better | Says.Worse | Says.Same | Says.Done) : Says.None;
+    }
+
+    /// <summary>What it is told to do runs on a thread of its own, as in the real one.</summary>
+    private sealed class PretendHelper : IEarsHelper
+    {
+        private readonly AnonymousPipeServerStream _in = new(PipeDirection.Out), _out = new(PipeDirection.In);
+
+        public PretendHelper(Action<Stream, Stream> script)
+        {
+            var (input, output) = (new AnonymousPipeClientStream(PipeDirection.In, _in.ClientSafePipeHandle), new AnonymousPipeClientStream(PipeDirection.Out, _out.ClientSafePipeHandle));
+            new Thread(() =>
+            {
+                try
+                {
+                    script(input, output);
+                }
+                catch (IOException)
+                {
+                }
+                input.Dispose();
+                output.Dispose();
+            }) { IsBackground = true }.Start();
+        }
+
+        public Stream Input => _in;
+        public Stream Output => _out;
+        public (TimeSpan, float) Cost => (TimeSpan.FromSeconds(1), 900);
+        public bool IsGone { get; private set; }
+
+        public void Dispose()
+        {
+            IsGone = true;
+            // The end of the input ends the script, and that ends the output.
+            _in.Dispose();
+        }
+    }
+}
