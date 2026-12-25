@@ -42,24 +42,10 @@ public sealed class PlacesTests
     public void Columns_options_and_looks_are_the_same_in_every_game()
     {
         var settings = TwoGames();
-        settings.Change(Relative, Sim.LeMansUltimate, now => (now.Rate, now.X, now.Options["ahead"]) = (2, 5, "4"));
+        settings.Change(Relative, Sim.LeMansUltimate, now => (now.TextSize, now.X, now.Options["ahead"]) = (1.3f, 5, "4"));
         foreach (var game in (Sim[])[Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2])
-            Assert.Equal((2, "4"), (settings.Overlay(Relative, null, game).Rate, settings.Overlay(Relative, null, game).Options["ahead"]));
+            Assert.Equal((1.3f, "4"), (settings.Overlay(Relative, null, game).TextSize, settings.Overlay(Relative, null, game).Options["ahead"]));
         Assert.Equal(100, settings.Overlay(Relative).X);
-    }
-
-    /// <summary>A table that is made larger in one game would lie over its neighbours in the other.</summary>
-    [Fact]
-    public void What_is_made_larger_in_one_game_keeps_its_size_in_the_other()
-    {
-        var settings = TwoGames();
-        settings.Change(Relative, Sim.LeMansUltimate, now => now.TextSize = 1.3f);
-        settings.Change(Fuel, Sim.IRacing, now => now.TextSize = 0.8f);
-        Assert.Equal((1, 1.3f), (settings.Overlay(Relative, null, Sim.IRacing).TextSize, settings.Overlay(Relative, null, Sim.LeMansUltimate).TextSize));
-        Assert.Equal((0.8f, 1), (settings.Overlay(Fuel, null, Sim.IRacing).TextSize, settings.Overlay(Fuel, null, Sim.LeMansUltimate).TextSize));
-        // The third game begins with a copy of the first one.
-        settings.Meet(Sim.RFactor2);
-        Assert.Equal(0.8f, settings.Copy().Overlay(Fuel, null, Sim.RFactor2).TextSize);
     }
 
     [Fact]
@@ -107,43 +93,11 @@ public sealed class PlacesTests
         Assert.Equal((1, true), (settings.Overlay(Relative, layout, Sim.LeMansUltimate).X, settings.Overlay(Fuel, layout, Sim.LeMansUltimate).On));
     }
 
-    /// <summary>A layout that a wheel button switches on in both games.</summary>
     [Fact]
-    public void In_a_layout_for_both_games_nothing_moves_in_one_that_was_moved_in_the_other()
+    public void The_command_to_arrange_names_the_game()
     {
-        var settings = TwoGames();
-        settings.Change(Relative, Sim.LeMansUltimate, now => now.X = 700);
-        var layout = new LayoutSettings { Name = "Night" };
-        settings.Layouts.Add(layout);
-        int X(Sim game) => settings.Overlay(Relative, settings.Layouts[0], game).X;
-
-        settings.Change(Relative, Sim.IRacing, now => (now.X, now.TextSize, now.Rate) = (5, 1.5f, 2), layout);
-        Assert.Equal((5, 700), (X(Sim.IRacing), X(Sim.LeMansUltimate)));
-        settings.Change(Relative, Sim.LeMansUltimate, now => (now.X, now.On) = (900, false), layout);
-        Assert.Equal((5, 900), (X(Sim.IRacing), X(Sim.LeMansUltimate)));
-        // What is no place counts in both, and the normal layout knows nothing of all this.
-        Assert.Equal((1.5f, 2, true), (settings.Overlay(Relative, layout, Sim.IRacing).TextSize, settings.Overlay(Relative, layout, Sim.LeMansUltimate).Rate, settings.Overlay(Relative, layout, Sim.IRacing).On));
-        Assert.Equal((100, 700), (settings.Overlay(Relative, null, Sim.IRacing).X, settings.Overlay(Relative, null, Sim.LeMansUltimate).X));
-        // A third game begins where it was moved last, and before any game runs the places are those of the first one.
-        settings.Meet(Sim.RFactor2);
-        settings = settings.Copy();
-        Assert.Equal((900, 5), (X(Sim.RFactor2), X(Sim.None)));
-
-        settings.SamePlaces = true;
-        settings.Change(Relative, Sim.IRacing, now => now.X = 40, settings.Layouts[0]);
-        Assert.Equal((40, 40), (X(Sim.IRacing), X(Sim.LeMansUltimate)));
-        settings.SamePlaces = false;
-        Assert.Equal((5, 900), (X(Sim.IRacing), X(Sim.LeMansUltimate)));
-        settings.Layouts[0].Forget(Relative.Id);
-        Assert.Equal((100, 700), (X(Sim.IRacing), X(Sim.LeMansUltimate)));
-    }
-
-    [Fact]
-    public void The_command_to_arrange_names_the_game_and_the_layout()
-    {
-        foreach (var game in Enum.GetValues<Sim>())
-            foreach (var layout in (string[])["", "Night", "<3", "a > b"]) Assert.Equal((game, layout), AppCommand.PlacesIn(AppCommand.PlacesOf(game, layout)));
-        Assert.Equal((Sim.None, ""), AppCommand.PlacesIn(""));
-        Assert.Equal((Sim.None, "Night"), AppCommand.PlacesIn("Night"));
+        foreach (var game in Enum.GetValues<Sim>()) Assert.Equal(game, AppCommand.GameIn(AppCommand.PlacesOf(game)));
+        Assert.Equal(Sim.None, AppCommand.GameIn("Night"));
+        Assert.Equal(Sim.None, AppCommand.GameIn(""));
     }
 }

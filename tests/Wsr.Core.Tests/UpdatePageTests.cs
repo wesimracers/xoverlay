@@ -84,15 +84,6 @@ public sealed class UpdatePageTests
     }
 
     [Fact]
-    public void Nobody_says_that_all_is_well_before_somebody_has_looked()
-    {
-        Assert.True(Open().Stage.Shows("All is well"));
-        var (stage, _) = Open(desk => desk.CheckUp = null);
-        Assert.True(stage.Shows("are looked at while you do not drive.") && !stage.Shows("All is well"), stage.Read());
-        Assert.True(stage.Open("Home").Shows("Ready when you are"));
-    }
-
-    [Fact]
     public void The_report_can_only_be_copied_where_it_can_be_read()
     {
         var (stage, desk) = Open(desk => desk.Report = "wesimracers 1.3.4, installed\nWindows 10.0.26100");
@@ -133,15 +124,20 @@ public sealed class UpdatePageTests
 
     // ---- sharing with other Windows users ----
 
+    /// <summary>Everybody with an account on this PC can let him in, and a button in those settings can start a program.</summary>
     [Fact]
-    public void Whoever_was_let_in_by_somebody_is_offered_those_settings_first()
+    public void Whoever_was_let_in_by_somebody_uses_those_settings_only_when_he_says_so()
     {
-        var app = new StandInApp { OtherUsers = [new("1", "Maria"), new("2", "Tom")], SharedBy = [new("1", "Maria")] };
-        var stage = new Stage(app, [new FirstRunPage()]);
-        Assert.True(stage.Shows("You can use those of Maria, with everything the app has learned."));
-        stage.Click("Next");
-        // Maria has not let Tom in, and that is not for this user to change.
-        Assert.Equal(["1"], app.Now.With);
+        foreach (var (answer, goesOn) in new[] { ("", "Next"), ("", "Skip the rest"), ("Shared", "Next"), ("Shared", "Skip the rest") })
+        {
+            var app = new StandInApp { OtherUsers = [new("1", "Maria"), new("2", "Tom")], SharedBy = [new("1", "Maria")] };
+            var stage = new Stage(app, [new FirstRunPage()]);
+            Assert.True(stage.Shows("You can use those of Maria, with everything the app has learned. A button can start a program, so only with somebody you trust."));
+            if (answer.Length > 0) stage.Click(answer);
+            stage.Click(goesOn);
+            // Maria has not let Tom in, and that is not for this user to change.
+            Assert.Equal(answer.Length > 0 ? new[] { "1" } : [], app.Now.With);
+        }
     }
 
     [Fact]

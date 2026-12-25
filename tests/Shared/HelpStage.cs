@@ -30,7 +30,7 @@ internal sealed class StandInDesk : IHelpDesk
     public bool? StartsWithWindows { get; set; } = false;
     public void StartWithWindows(bool on) => StartsWithWindows = on;
 
-    public CheckUp? CheckUp { get; set; } = CheckUp.Fine;
+    public CheckUp CheckUp { get; set; } = CheckUp.Fine;
     public string Report { get; set; } = "wesimracers 1.3.4+3f2a1bc, installed\nWindows 10.0.26100, 12 processor cores, 32 GB memory";
     public bool Crashed { get; set; }
     public void ForgetCrash() => Asked.Add("forget");
