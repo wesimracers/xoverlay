@@ -25,6 +25,11 @@ public sealed class QuietTests
     [InlineData("rundll32")]
     [InlineData("CHXSmartScreen")]
     [InlineData("bdeunlock")]
+    // They ask for the password of a locked stick or drive, for the account of an app, or say that the password of Windows ends soon.
+    [InlineData("EhStorAuthn")]
+    [InlineData("fveprompt")]
+    [InlineData("AccountsControlHost")]
+    [InlineData("wlrmdr")]
     [InlineData("Taskmgr")]
     [InlineData("EasyAntiCheat_EOS")]
     public void Security_questions_and_emergency_tools_are_never_touched(string program)

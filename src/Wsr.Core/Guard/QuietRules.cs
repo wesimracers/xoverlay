@@ -30,7 +30,7 @@ public static class QuietRules
     private static readonly HashSet<string> Untouchable = new(StringComparer.OrdinalIgnoreCase)
     {
         "consent", "CredentialUIBroker", "CredDialogHost", "LogonUI", "LockApp", "SecurityHealthHost", "SecurityHealthSystray", "SecHealthUI", "MsMpEng", "smartscreen", "CHXSmartScreen",
-        "bdeunlock", "Microsoft.AAD.BrokerPlugin", "UserOOBEBroker",
+        "bdeunlock", "fveprompt", "fvenotify", "EhStorAuthn", "Microsoft.AAD.BrokerPlugin", "UserOOBEBroker", "AccountsControlHost", "BioEnrollmentHost", "wlrmdr",
         // The firewall asks through the first one, in older versions of Windows through the second one.
         "PickerHost", "rundll32",
         "Taskmgr", "WerFault", "WerFaultSecure", "TextInputHost", "osk", "Narrator", "Magnify", "AtBroker", "dwm", "csrss", "winlogon",
