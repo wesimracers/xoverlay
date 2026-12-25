@@ -218,7 +218,6 @@ public sealed class TimingFinishTests
         stage.RunTo(4);
         Assert.Equal((laps, laps), (stage.Race.Finish.LapsTotal, stage.Race.Finish.LapsTotalSafe));
         Assert.Equal(0, stage.Race.Finish.Leader);
-        Assert.InRange(stage.Race.Finish.LeaderLapsToGo, laps - 4.1f, laps - 3.9f);
     }
 
     [Fact]

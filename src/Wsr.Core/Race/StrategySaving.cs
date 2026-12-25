@@ -19,7 +19,7 @@ internal sealed class StrategySaving(RaceState race)
     /// <summary>Seconds in which laps of others belong to the same minutes.</summary>
     private const double SameMinutes = 200;
     /// <summary>Litres that lifting a metre earlier saves on a long straight, metres that are never exceeded, straights worth lifting on, and how many of them.</summary>
-    private const float LitresPerMetre = 0.0006f, LongestLift = 150, ShortestStraight = 300;
+    private const float LitresPerMetre = 0.0006f, LongestLift = 150;
     private const int Straights = 4;
 
     private const float LeastPrice = 0.3f, HighestPrice = 30;
@@ -119,7 +119,7 @@ internal sealed class StrategySaving(RaceState race)
     /// <summary>The longest straights first, the same metres before each corner behind them.</summary>
     private (float Metres, IReadOnlyList<int> At) LiftFor(float perLap)
     {
-        var straights = Straight.Of(race.Track, ShortestStraight, Straights);
+        var straights = Straight.Of(race.Track, Straights);
         if (straights.Length == 0) return (float.NaN, []);
         var litres = race.Energy.Limiting ? perLap * race.Fuel.PerLap / race.Energy.PerLap : perLap;
         return (Math.Min(LongestLift, litres / LitresPerMetre / straights.Length), [.. straights.Select(straight => straight.Corner)]);

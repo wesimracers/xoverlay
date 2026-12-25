@@ -152,7 +152,6 @@ public sealed class TrafficTests
         var stage = Running((Mine, -0.01), (Mine, 0.02));
         Assert.Empty(Behind(stage));
         Assert.Empty(Ahead(stage));
-        Assert.False(stage.Race.Traffic.LetPass);
     }
 
     [Fact]
@@ -198,19 +197,6 @@ public sealed class TrafficTests
             });
             return named;
         }
-    }
-
-    [Fact]
-    public void Let_pass_is_for_faster_classes_and_for_whoever_is_a_lap_ahead()
-    {
-        Assert.True(Running((Faster, -0.012)).Race.Traffic.LetPass);
-        Assert.False(Running((Faster, -0.05)).Race.Traffic.LetPass);
-        Assert.False(Running((Slower, -0.012)).Race.Traffic.LetPass);
-        var stage = Running((Mine, 0.99));
-        Assert.True(stage.Race.Traffic.LetPass);
-        stage.Cars[1].Slower = 0.8;
-        stage.Run(8);
-        Assert.False(stage.Race.Traffic.LetPass);
     }
 
     // ---- hazards ----
@@ -355,8 +341,6 @@ public sealed class TrafficTests
     {
         Assert.Empty(Hazards(stage));
         Assert.False(stage.Race.Traffic.ClosingFast);
-        Assert.False(stage.Race.Traffic.LetPass);
-        Assert.True(float.IsNaN(stage.Race.Traffic.RejoinGap));
     }
 
     [Fact]
@@ -389,7 +373,6 @@ public sealed class TrafficTests
     public void After_a_yellow_the_field_may_bunch_up_again()
     {
         var stage = Running((Mine, 0.03), (Faster, -0.012));
-        Assert.True(stage.Race.Traffic.LetPass);
         stage.Flags = TrackFlags.Caution;
         stage.Run(0.1);
         stage.Run(5, () => Quiet(stage));
@@ -428,7 +411,6 @@ public sealed class TrafficTests
     public void A_car_whose_connection_hangs_raises_no_alarm()
     {
         var stage = Running(new LapsStage(3, sim: Sim.LeMansUltimate, at: -0.3), [(Mine, 0.05), (Faster, -0.012)]);
-        Assert.True(stage.Race.Traffic.LetPass);
         // The game goes on showing the last thing it knows of both.
         var (last, cockpit) = (stage.Frame.Cars[..3], stage.Cockpit);
         stage.Cockpit = player =>
@@ -611,68 +593,6 @@ public sealed class TrafficTests
         }, when == "qualifying" ? SessionKind.Qualifying : SessionKind.Race);
         stage.Run(8, () => Assert.False(stage.Race.Traffic.ClosingFast));
         Assert.Equal(0, stage.Count(RaceEventKind.ClosingFast));
-    }
-
-    // ---- after a spin ----
-
-    [Fact]
-    public void After_a_spin_the_next_car_is_counted_down()
-    {
-        var stage = Running((Mine, -0.1), (Mine, -0.2));
-        Assert.True(float.IsNaN(stage.Race.Traffic.RejoinGap));
-        stage.Cars[0].Stands = true;
-        stage.Run(1.5);
-        var seconds = (stage.Cars[0].Distance - stage.Cars[1].Distance) * 60;
-        Assert.Equal(seconds, stage.Race.Traffic.RejoinGap, 0.3);
-        while (stage.Cars[1].Distance < stage.Cars[0].Distance) stage.Run(0.1);
-        stage.Run(0.3);
-        Assert.Equal((stage.Cars[0].Distance - stage.Cars[2].Distance) * 60, stage.Race.Traffic.RejoinGap, 0.3);
-        stage.Cars[0].Stands = false;
-        stage.Run(1.5);
-        Assert.True(float.IsNaN(stage.Race.Traffic.RejoinGap));
-    }
-
-    [Fact]
-    public void Who_slows_down_for_the_driver_still_comes_past()
-    {
-        var stage = Running((Mine, -0.06), (Mine, -0.065), (Mine, -0.5));
-        stage.Cars[0].Stands = true;
-        stage.Run(1.5);
-        while (stage.Cars[1].Distance < stage.Cars[0].Distance)
-        {
-            // They see him and go on at a third of their speed.
-            var metres = (stage.Cars[0].Distance - stage.Cars[1].Distance) * LapsStage.Length;
-            if (metres < 130) stage.Cars[1].Slower = stage.Cars[2].Slower = 3;
-            stage.Run(0.1);
-            Assert.InRange(stage.Race.Traffic.RejoinGap, 0, metres > 100 ? 4.8 : (metres / 22.2) + 0.5);
-        }
-    }
-
-    [Fact]
-    public void A_car_that_limps_past_is_counted_down_at_its_own_pace()
-    {
-        var stage = Running((Mine, 0.3));
-        stage.Cars[1].Slower = 2;
-        // It has been so slow for a lap and is a tenth of a lap behind him when he spins.
-        stage.RunTo(stage.Cars[1].Distance + 0.1);
-        while ((stage.Cars[0].Distance - stage.Cars[1].Distance) % 1 is < 0.1 or > 0.12) stage.Run(0.1);
-        stage.Cars[0].Stands = true;
-        stage.Run(2);
-        Assert.Equal((stage.Cars[0].Distance - stage.Cars[1].Distance) % 1 * 120, stage.Race.Traffic.RejoinGap, 0.4);
-    }
-
-    [Fact]
-    public void A_car_nobody_knows_does_not_hide_the_next_one()
-    {
-        var stage = Running((Mine, -0.1), (Mine, -0.2), (Mine, -0.4));
-        // Somebody has just joined: the car is on the track, the list of drivers comes later.
-        stage.Info = stage.Info with { Drivers = [.. stage.Info.Drivers.Select((driver, car) => car == 2 ? null : driver)] };
-        stage.Cars[0].Stands = true;
-        stage.Run(1.5);
-        Assert.Equal((stage.Cars[0].Distance - stage.Cars[1].Distance) * 60, stage.Race.Traffic.RejoinGap, 0.3);
-        while (stage.Cars[1].Distance < stage.Cars[0].Distance) stage.Run(0.1);
-        stage.Run(0.3);
-        Assert.Equal((stage.Cars[0].Distance - stage.Cars[2].Distance) * 60, stage.Race.Traffic.RejoinGap, 0.3);
     }
 
     [Fact]

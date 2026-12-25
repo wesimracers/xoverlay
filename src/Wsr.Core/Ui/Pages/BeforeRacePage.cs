@@ -37,6 +37,7 @@ public sealed class BeforeRacePage : Page
         if (ui.Filter.Length > 0)
         {
             DrawRules(ui, app, now);
+            DrawTellMe(ui, app);
             return;
         }
         ui.PageTitle(Title);
@@ -48,6 +49,7 @@ public sealed class BeforeRacePage : Page
         if (now.Stage is not (RaceStage.NoCar or RaceStage.Over)) DrawPlans(ui, app, now);
         if (now.Trouble.Count > 0) DrawTrouble(ui, app, now);
         DrawRules(ui, app, now);
+        DrawTellMe(ui, app);
         if (!asks && now.Needs.Count > 0) DrawNeeds(ui, now, asks);
     }
 
@@ -60,9 +62,7 @@ public sealed class BeforeRacePage : Page
         var (icon, color, title, text) = trouble is null ? Headline(now) : (Shapes.Warning, UiTheme.Warn, $"{trouble.Title}.", trouble.Text);
         var side = ui.Px(76);
         var top = ui.Rest;
-        var circle = new Box(top.X, top.Y + ui.Px(2), ui.Px(56), ui.Px(56));
-        ui.List.Fill(circle, color.WithAlpha(0.14f), circle.Width / 2f);
-        ui.List.Shape(circle.Inset(ui.Px(14)), icon, color);
+        ui.Sign(top, icon, color);
         var columns = ui.Split(side - ui.Px(16), Math.Max(1, ui.Width - side));
         using (columns.Next()) ui.Take(ui.Px(60));
         using (columns.Next())
@@ -251,7 +251,7 @@ public sealed class BeforeRacePage : Page
         }
         if (now.Plans.Count < 2) return;
         ui.Space(4);
-        ui.Paragraph("The letters stay for the whole race, only the laps move. In the car \"Plan B\" is enough.", UiTheme.Soft, ui.Small);
+        ui.Paragraph("The letters stay for the whole race, only the laps move. So the engineer only has to say \"Plan B\".", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>"No stop", "One stop, on lap 24", "Two stops, on laps 16 and 32".</summary>
@@ -292,25 +292,12 @@ public sealed class BeforeRacePage : Page
             if ((here && now.TrackKey.Length == 0) || (kind == OwnRuleKind.CarefulFromPoints && now.PointsLimit < 0)) continue;
             var rule = rules.Find(rule => rule.Kind == kind && rule.HoldsAt(now.TrackKey));
             var (title, start, most) = AboutRule(kind, now);
-            // Switched off, the whole rule is its title.
-            if (!ui.Matches(title)) continue;
-            var on = rule is not null;
-            var top = ui.Rest;
-            var columns = ui.Split(Math.Max(1, ui.Width - ui.Px(16 + 48)), ui.Px(48));
-            using (columns.Next())
-            {
-                if (rule is null) ui.Row($"{title} {start}", "", 0, out _);
-                else if (ui.Slider(title, ref rule.Value, 1, Math.Max(most, rule.Value))) app.Save(ui.SameStep);
-            }
-            using (columns.Next())
-            using (ui.Scope("on"))
-                if (ui.ToggleAt(ui.Take(ui.Px(44)) with { X = top.Right - ui.Px(42) }, title, ref on))
-                {
-                    if (rule is null) rules.Add(new OwnRule { Kind = kind, Value = start, Track = here ? now.TrackKey : "" });
-                    else rules.Remove(rule);
-                    app.Save();
-                }
-            columns.Done();
+            float? value = rule?.Value;
+            if (!DrawWish(ui, title, ref value, start, 1, Math.Max(most, value ?? 0), 1, "")) continue;
+            if (value is not { } number) rules.Remove(rule!);
+            else if (rule is null) rules.Add(new OwnRule { Kind = kind, Value = start, Track = here ? now.TrackKey : "" });
+            else rule.Value = (int)number;
+            app.Save(ui.SameStep);
         }
         if (now.TrackKey.Length == 0) ui.Paragraph("Rules for a turn or for your stop belong to a track. They can be made when you sit in the car.", UiTheme.Soft, ui.Small);
     }
@@ -322,4 +309,47 @@ public sealed class BeforeRacePage : Page
         OwnRuleKind.LeaveRoomAtTurn => ("Leave room at turn", 1, now.Turns > 0 ? now.Turns : 25),
         _ => ("Stop no later than lap", now.Plans is [var plan, ..] && plan.Plan.Stops is [var stop, ..] ? stop.Lap + 2 : now.Laps > 0 ? Math.Max(1, now.Laps * 2 / 3) : 25, 120),
     };
+
+    // ---- what he wants to hear ----
+
+    private static void DrawTellMe(Ui ui, IAppModel app)
+    {
+        var wishes = app.Settings.Race.TellMe;
+        using var card = ui.Card("Tell me in every race", app.Settings.Engineer.On ? "Your PC watches for it, also without an AI. \"No, leave it\" after one of them stops it for this race."
+            : "The engineer would tell you this, but he is switched off.");
+        foreach (var kind in Enum.GetValues<TellMeKind>())
+        {
+            var wish = wishes.Find(wish => wish.Kind == kind);
+            var (title, unit, start, most) = kind switch
+            {
+                TellMeKind.AheadWithin => ("When the car ahead is within", "s", 2, 10), TellMeKind.BehindWithin => ("When the car behind is within", "s", 2, 10),
+                TellMeKind.AheadEvery => ("The gap ahead every", "laps", 5, 30), TellMeKind.BehindEvery => ("The gap behind every", "laps", 5, 30), _ => ("When the fuel is down to", "laps", 4, 20),
+            };
+            float? value = wish?.Value;
+            if (!DrawWish(ui, title, ref value, start, unit == "s" ? 0.5f : 1, most, unit == "s" ? 0.5f : 1, unit)) continue;
+            if (value is not { } number) wishes.Remove(wish!);
+            else if (wish is null) wishes.Add(new TellMe { Kind = kind, Value = number });
+            else wish.Value = number;
+            app.Save(ui.SameStep);
+        }
+    }
+
+    /// <summary>A line with a switch, and with a number as long as it is on. Switched off, the whole wish is its title. True when something has changed.</summary>
+    /// <param name="value">Null = switched off.</param>
+    private static bool DrawWish(Ui ui, string title, ref float? value, float start, float least, float most, float step, string unit)
+    {
+        if (!ui.Matches(title)) return false;
+        var (changed, on, top) = (false, value is not null, ui.Rest);
+        var columns = ui.Split(Math.Max(1, ui.Width - ui.Px(16 + 48)), ui.Px(48));
+        using (columns.Next())
+        {
+            if (value is not { } number) ui.Row($"{title} {start:0.#} {unit}".TrimEnd(), "", 0, out _);
+            else if (ui.Slider(title, ref number, least, most, step, unit)) (value, changed) = (number, true);
+        }
+        using (columns.Next())
+        using (ui.Scope("on"))
+            if (ui.ToggleAt(ui.Take(ui.Px(44)) with { X = top.Right - ui.Px(42) }, title, ref on)) (value, changed) = (on ? start : null, true);
+        columns.Done();
+        return changed;
+    }
 }

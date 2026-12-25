@@ -52,6 +52,18 @@ public sealed class TalkRadioTests
     }
 
     [Fact]
+    public void While_the_driver_speaks_to_his_chat_it_is_as_if_he_spoke_to_the_engineer()
+    {
+        var (stage, dictates) = (new TalkStage(), false);
+        stage.Radio.IsTaken = () => dictates;
+        Assert.Equal(LineState.Silent, stage.Radio.State);
+        dictates = true;
+        Assert.Equal(LineState.Listening, stage.Radio.State);
+        // His own microphone stays closed.
+        Assert.Equal(0, stage.Microphone.Open);
+    }
+
+    [Fact]
     public void Pressing_again_while_he_thinks_answers_only_the_second_question()
     {
         var stage = new TalkStage();
@@ -123,7 +135,11 @@ public sealed class TalkRadioTests
     public void When_nobody_can_hear_him_he_says_so_and_the_card_explains_it()
     {
         var stage = new TalkStage(prepare: stage => stage.HasVoice = false);
-        stage.Ask(Hard).UntilSilent();
+        stage.Down(Hard);
+        stage.Run(1);
+        Assert.False(stage.Radio.Card.Listening);
+        stage.Up();
+        stage.UntilSilent();
 
         Assert.Equal(["I can't listen yet. Choose a service in the settings."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
@@ -549,7 +565,7 @@ public sealed class TalkRadioTests
         var questions = 0;
         for (var minute = 1; minute <= hours * 60; minute++)
         {
-            if (minute % 4 == 0) stage.Radio.Say(new Call("gap.ahead", stage.Facts));
+            if (minute % 4 == 0) stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
             if (minute % 10 == 5)
             {
                 stage.Ask(Hard).UntilSilent();

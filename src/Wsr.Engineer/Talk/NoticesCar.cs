@@ -18,8 +18,6 @@ internal sealed class FlagNotice() : Notice("flags")
     private double _overAt;
 
     public override bool Counts => false;
-    /// <summary>Seconds after the line he leaves the car, and the race is what he wants to hear about.</summary>
-    public override bool InGarage => Waits is { Call: "flag.finish" or "race.bill" };
     public override bool GameSaysIt(Remark remark) => remark.Call is not ("flag.last-lap" or "flag.finish" or "race.bill");
     public override bool AnyWords => false;
 
@@ -84,8 +82,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
     {
         if (!IsRacing(race)) return;
         var status = race.Status[race.Me];
-        // Who stands in the pits already is not called in: he hears of it when he drives off without the repair.
-        var repair = status == CarStatus.MustRepair && !race.Pits[race.Me].InLane;
+        var repair = status == CarStatus.MustRepair;
         if (repair && !_repair) (_givenOn, _reminders) = (LapOf(race), 0);
         if (repair && !_repair) Want(race, "flag.repair", NewsFor);
         _repair = repair;
@@ -306,18 +303,21 @@ internal sealed class SwitchNotice() : Notice("switches")
     protected override void Over(RaceState race, Remark remark) => _told = race.Cockpit.Forgotten;
 }
 
-/// <summary>On the grid, only when something is wrong: fuel is missing for a race that needs no stop, or other pit rules than last time. The panel shows the same.</summary>
+/// <summary>
+/// On the grid, only when something is wrong: fuel is missing for a race that needs no stop, the setup is made for something else, or
+/// other pit rules than last time. The panel shows the same.
+/// </summary>
 internal sealed class CheckNotice() : Notice("checks")
 {
     private const double Settled = 10;
     private double _since;
-    private bool _fuel, _rules;
+    private bool _fuel, _setup, _rules;
 
     public override double Every => 2;
     public override bool Counts => false;
     public override bool AnyWords => false;
 
-    public override void Reset() => (_since, _fuel, _rules) = (double.NaN, false, false);
+    public override void Reset() => (_since, _fuel, _setup, _rules) = (double.NaN, false, false, false);
 
     public override void Look(RaceState race)
     {
@@ -329,6 +329,8 @@ internal sealed class CheckNotice() : Notice("checks")
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
         if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
+        // In the formation lap it is too late for another one.
+        else if (!_setup && race.Session.Phase != SessionPhase.Formation && GridCheck.WrongSetup(race).Length > 0) Want(race, "check.setup", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;
@@ -337,5 +339,5 @@ internal sealed class CheckNotice() : Notice("checks")
         }
     }
 
-    protected override void Over(RaceState race, Remark remark) => _fuel |= remark.Call == "check.fuel";
+    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup) = (_fuel | remark.Call == "check.fuel", _setup | remark.Call == "check.setup");
 }

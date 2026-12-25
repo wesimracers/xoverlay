@@ -137,7 +137,7 @@ public sealed class NowOverlay : Overlay
                 var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, MathF.Ceiling(style.Units.Volume(topic.Value)))} {style.Units.VolumeUnit}");
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", litres);
                 if (!float.IsNaN(topic.Before)) return Format.Line(detail, $"with {Format.Number(number, topic.Before)}% energy");
-                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : stop.Tyres == TyreMark.Unknown ? "keep these tyres" : "with new tyres";
+                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : race.Strategy.TakesTyres(stop) ? "with new tyres" : "keep these tyres";
             case NowKind.FasterBehind or NowKind.SlowerAhead:
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);
@@ -266,7 +266,7 @@ public sealed class NowOverlay : Overlay
         list.Shape(SignPlace(style, line), sign, tint ?? ink);
         var right = line.Right - (2 * style.Unit);
         var width = number.IsEmpty ? 0 : Wide(style.Hero, number) + (3 * style.Unit);
-        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink, TextAlign.Left);
+        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink);
         list.Text(Box.FromEdges(right - width, line.Y, right, line.Bottom), number, style.Hero, ink, TextAlign.Right);
     }
 
@@ -302,17 +302,17 @@ public sealed class NowOverlay : Overlay
         list.Text(Lowered(style, Box.FromEdges(right - width, line.Y, right, line.Bottom), style.Key), place, style.Key, theme.Text, TextAlign.Right);
         right -= width + (2 * style.Unit);
         var left = TextLeft(style, line);
-        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink, TextAlign.Left) + (2 * style.Unit);
+        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
         list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
 
     /// <summary>In the largest size that fits: without its end a word could be taken for another one.</summary>
-    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color, TextAlign align)
+    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color)
     {
         var font = style.Hero.Measure(text) <= box.Width ? style.Hero : style.Key.Measure(text) <= box.Width ? style.Key : style.ValueBold;
-        list.Text(box, text, font, color, align);
+        list.Text(box, text, font, color);
         return Wide(font, text);
     }
 
@@ -451,7 +451,7 @@ public sealed class NowOverlay : Overlay
         list.Text(room, Goal(buffer, race, style.Units, _goal), style.Value, theme.Text);
     }
 
-    /// <summary>Why he shall drive like that: "P4 is coming", "35 s / 53 s".</summary>
+    /// <summary>Why he shall drive like that: "P4 is coming", "P14 after the stops", "35 s / 53 s".</summary>
     internal static ReadOnlySpan<char> Goal(Span<char> buffer, RaceState race, Units units, in PaceGoal goal)
     {
         Span<char> one = stackalloc char[12], two = stackalloc char[12];
@@ -462,6 +462,7 @@ public sealed class NowOverlay : Overlay
             case GoalKind.Save: return Format.Line(buffer, $"{Format.Number(one, units.Volume(goal.Amount), 2)} {units.VolumeUnit} a lap");
             case GoalKind.Push when goal.Car >= 0 && race.Standings.PlaceOf(goal.Car) is > 0 and var place:
                 if (race.Strategy.PlanOf(goal.Car).LapsUntilStop is >= 0 and < 5.5f and var laps) return Format.Line(buffer, $"P{place} stops in {(int)MathF.Round(laps)}");
+                if (race.Strategy.MeetsAfterStops(goal)) return Format.Line(buffer, $"P{place} after the stops");
                 return Format.Line(buffer, $"P{place} is {(goal.Reason == GoalReason.CarAheadIsInReach ? "in reach" : "coming")}");
             case GoalKind.Hold when goal.Reason == GoalReason.PointsNearlyGone: return "one contact is a penalty";
             case GoalKind.Hold:

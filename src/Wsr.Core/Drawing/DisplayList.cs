@@ -65,7 +65,7 @@ public sealed class DisplayList
         return Count - 1;
     }
 
-    public void Complete(int place, Box box, Rgba color, float radius = 0)
+    public void Complete(int place, Box box, Rgba color, float radius)
     {
         ref var command = ref _commands[place];
         command.Box = box;

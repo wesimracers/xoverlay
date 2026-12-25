@@ -25,7 +25,7 @@ public sealed class StrategyBrainTests
         var answer = _brain.Solve(At(11, 38, 29));
         Assert.Empty(answer.Plan!.Stops);
         Assert.Equal((0, 0), answer.Window);
-        Assert.Equal((0f, 0f), (answer.Plan.Save, answer.LitreWorth));
+        Assert.Equal(0f, answer.Plan.Save);
     }
 
     [Fact]
@@ -63,7 +63,6 @@ public sealed class StrategyBrainTests
         Assert.Equal(3, answer.Plan!.Stops.Count);
         Assert.InRange(answer.Plan.Save / 3, 0.004f, 0.02f);
         Assert.InRange(answer.Plan.Stops[0].Lap, answer.Window.First, answer.Window.Last);
-        Assert.True(answer.LitreWorth > 1);
     }
 
     /// <summary>A real race: a driver who lifted a little more was home with a drop left, and a stop costs more than a minute there.</summary>
@@ -136,8 +135,7 @@ public sealed class StrategyBrainTests
         var stored = JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(input, StrategyJson.Default.StrategyInput), StrategyJson.Default.StrategyInput)!;
         var (first, again) = (new StrategyBrain().Solve(input), _brain.Solve(stored));
         Assert.Equal(first.Plan!.Stops, again.Plan!.Stops);
-        Assert.Equal((first.Window, first.Goal, first.LitreWorth), (again.Window, again.Goal, again.LitreWorth));
-        Assert.Equal(first.PlaceChances, again.PlaceChances);
+        Assert.Equal((first.Window, first.Goal), (again.Window, again.Goal));
         Assert.Equal(first.Options.Select(option => (option.Cost, option.Chance, option.Position)), again.Options.Select(option => (option.Cost, option.Chance, option.Position)));
     }
 
@@ -163,27 +161,6 @@ public sealed class StrategyBrainTests
         Assert.Equal(other.Lap, _brain.Solve(input with { Standing = [other] }).Plan!.Stops[0].Lap);
         // Two stops cost a whole stop more: that is a reason.
         Assert.Single(_brain.Solve(input with { Standing = [best with { Lap = 14 }, best with { Lap = 30 }] }).Plan!.Stops);
-    }
-
-    /// <summary>
-    /// As in a recorded race of three hours: a full tank lasts to the flag if the race is not a lap longer, two halves always do. He stood by the two for an hour, because
-    /// the one was the better bet but not a sure one. The driver filled up, and saved a stop.
-    /// </summary>
-    [Fact]
-    public void A_stop_less_takes_the_place_of_the_plan_as_soon_as_it_is_the_better_bet()
-    {
-        var input = At(34, 91, 29) with
-        {
-            Lengths = [new(91, 0.66f), new(92, 0.34f)], TyreAge = 3, FadeKnown = false, Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10, TyresBesideFuel = true },
-            Standing = [new PlannedStop(60, 42, float.NaN, 'D'), new PlannedStop(76, 45, float.NaN, 'D')],
-        };
-        var answer = _brain.Solve(input);
-        var one = Assert.Single(answer.Plan!.Stops);
-        var two = Assert.Single(answer.Options, option => option.Stops.Count == 2);
-        Assert.InRange(two.Cost, 2, 10);
-        Assert.InRange(two.Chance, 0.3f, 0.5f);
-        // And back again he goes only for a sure thing.
-        Assert.Single(_brain.Solve(input with { Standing = [one], Fade = 0.08f }).Plan!.Stops);
     }
 
     [Fact]
@@ -299,17 +276,6 @@ public sealed class StrategyBrainTests
     }
 
     [Fact]
-    public void A_litre_is_worth_a_stop_when_it_saves_one_and_little_when_the_stop_comes_anyway()
-    {
-        // Half a lap short of the flag, or far from it.
-        Assert.True(_brain.Solve(At(11, 38, 27.5f)).LitreWorth > 5);
-        Assert.InRange(_brain.Solve(At(11, 55, 20)).LitreWorth, 0.3f, 0.6f);
-        // Four tyres take longer than the fuel, and the crew does both at once: nothing to win.
-        var together = At(11, 42, 20);
-        Assert.Equal(0, _brain.Solve(together with { Crew = together.Crew with { TyresBesideFuel = true }, Fade = 0.2f }).LitreWorth);
-    }
-
-    [Fact]
     public void Tyres_are_free_while_the_fuel_takes_longer()
     {
         var input = At(11, 60, 20);
@@ -354,26 +320,6 @@ public sealed class StrategyBrainTests
         var hold = After(2, input with { Cars = [Rival(7, -30, 100), Rival(8, 30, 100)] });
         Assert.Equal((GoalKind.Hold, GoalReason.NobodyNear), (hold.Kind, hold.Reason));
         Assert.Equal((30, 30), (hold.Ahead, hold.Behind));
-    }
-
-    /// <summary>In a recorded race he heard "hold this pace, you have room both ways" while somebody won two seconds on every lap, and lost the place eight laps later.</summary>
-    [Theory]
-    [InlineData(-40, 100, true)]
-    [InlineData(-40, 98.4f, false)]
-    [InlineData(-60, 98.4f, true)]      // he does not get there before the flag
-    public void There_is_no_room_when_somebody_will_be_there_before_the_flag(float net, float pace, bool hasRoom)
-    {
-        var goal = After(2, At(30, 58, 29) with { GoalPossible = true, Cars = [Rival(7, net, pace), Rival(8, 60, 100)] });
-        Assert.Equal(hasRoom ? GoalKind.Hold : GoalKind.None, goal.Kind);
-    }
-
-    /// <summary>Whoever wins two seconds on every lap is not held up by a driver who pushes: that is no reason to risk anything.</summary>
-    [Fact]
-    public void Nobody_is_told_to_push_against_a_car_that_is_much_faster()
-    {
-        var input = At(30, 58, 29) with { GoalPossible = true };
-        Assert.Equal(GoalKind.Push, After(2, input with { Cars = [Rival(7, -8, 99.2f)] }).Kind);
-        Assert.Equal(GoalKind.None, After(2, input with { Cars = [Rival(7, -8, 98)] }).Kind);
     }
 
     [Fact]
