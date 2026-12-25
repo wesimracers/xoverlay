@@ -389,7 +389,7 @@ internal sealed partial class Blocks
         {
             case OwnRuleKind.CalmUntilLap: Sheet.Word("kind", "calm").Add("until_lap", rule.Value, FactKind.LapNumber); break;
             case OwnRuleKind.CarefulFromPoints: Sheet.Word("kind", "careful").Add("from_points", rule.Value, FactKind.Points); break;
-            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", new Place(PlaceKind.Turn, rule.Value, "", float.NaN)); break;
+            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", race.Track.PlaceOf(rule.Value)); break;
             case OwnRuleKind.StopNoLaterThanLap: Sheet.Word("kind", "stop").Add("until_lap", rule.Value, FactKind.LapNumber); break;
         }
     }
@@ -408,12 +408,10 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
-            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
-            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }

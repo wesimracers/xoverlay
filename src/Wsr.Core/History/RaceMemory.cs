@@ -90,11 +90,18 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>Without the one that is running: it has an entry too, but until the driver has finished only for the case that the PC fails.</summary>
     IReadOnlyList<SessionRecord> IPastRaces.Sessions => _race is { Live: true } && !_hasResult ? [.. History.All.Where(session => !IsRunning(session))] : History.All;
     bool IPastRaces.IsComplete => History.IsComplete;
-    SessionRecord? IPastRaces.Open(string id) => History.Open(id);
+    SessionRecord? IPastRaces.Open(string id) => History.Open(id) is { } found ? WithNames(found) : null;
     RecorderStatus IPastRaces.Recording => Recorder.Status;
     public string Recordings => Recorder.Folder;
     public string Reports => Path.Combine(_folder, "reports");
     public bool HasReports => _hasReports;
+
+    /// <summary>A corner that he has named since is called by its name here too, on the pages and by the engineer.</summary>
+    private SessionRecord WithNames(SessionRecord race) => CornerNames.Load(Knowledge, race.Sim, race.TrackKey) is not { Count: > 0 } names ? race : race with
+    {
+        Marks = [.. race.Marks.Select(mark => mark with { Place = CornerNames.Today(mark.Place, names) })],
+        Bills = [.. race.Bills.Select(bill => bill with { Places = [.. bill.Places.Select(place => CornerNames.Today(place, names))] })],
+    };
 
     /// <summary>Bytes of all recordings, 0 until they have been counted.</summary>
     public long Recorded => Files.Values.Sum();
@@ -260,6 +267,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     private void GoOn(RaceState race, RecordingAbout began)
     {
         _notes.Began(began.At, began.Clock);
+        race.Track.Rename();
         (_seenEvent, _nextEntry) = (race.Events.LastNumber, 0);
     }
 
@@ -333,7 +341,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     int IRaceArchive.Version => History.Version;
 
-    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session))];
+    public IReadOnlyList<SessionRecord> Newest(int count) => [.. History.NewestWhole(count).Where(session => _hasResult || !IsRunning(session)).Select(WithNames)];
 
     public bool IsSettled(SessionRecord session) => !IsRunning(session) || (_hasResult && _race!.Now - _homeSince > FlagFor);
 

@@ -525,22 +525,6 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
-    public void Whoever_wants_to_know_when_few_laps_are_left_hears_how_many_there_are_then()
-    {
-        var race = OnTrack();
-        var left = (int)race.Race.Finish.LapsToGo;
-        Assert.True(race.Director.Handle(Hearing.Understand($"Me avisa quando faltarem {left} voltas.", Language.Brazil), race.Race));
-        race.Run(8);
-        const string copied = "Copy. I'll tell you with ";
-        var said = race.Line.Heard.Last(heard => heard.Call.Name == "order.set").Text;
-        Assert.StartsWith(copied, said, StringComparison.Ordinal);
-        race.To(race.Race.Frame.PlayerCar.Lap + 1, 0.5f);
-        // The same number of laps as it was read back.
-        Assert.Contains(said[copied.Length..^1], Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.laps").Text, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(race.Race.Orders.Open);
-    }
-
-    [Fact]
     public void An_order_is_told_although_he_has_just_asked_for_the_same()
     {
         var race = OnTrack();

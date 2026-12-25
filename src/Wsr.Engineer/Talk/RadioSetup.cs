@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 
@@ -19,12 +21,29 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
     public Func<bool> MaySpend { get; init; } = static () => true;
 
     /// <summary>Hears the driver and speaks the answers. Null when nobody can hear him.</summary>
-    public ILiveVoice? Line { get; init; } = Parts.Listener is null ? null : Parts.Voice.Part ?? new CascadeVoice(Parts.Ears.Part, Parts.Ears.Model, new NoMouth());
+    public ILiveVoice? Line { get; init; } = Parts.Voice.Part is { } voice and not CascadeVoice ? voice
+        : Parts.Ears.Part is not { } ears ? null
+        : Parts.Voice.Part ?? new CascadeVoice(ears, Parts.Ears.Model, new Nobody());
 
     /// <summary>He speaks. Otherwise his words only stand on the screen.</summary>
     public bool Speaks => Parts.Mouth.Part is not null;
 
     public bool WindowsSpeaks => Parts.Mouth.Part?.Provider == Windows.Provider;
+
+    /// <summary>For a driver who only reads.</summary>
+    private sealed class Nobody : ITextToSpeech
+    {
+        public string Provider => "none";
+        public int SampleRate => 24_000;
+        public IReadOnlyList<VoiceInfo> Voices => [];
+        public bool Exact => true;
+
+        public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
 }
 
 /// <param name="Picture">The situation in about a page. On the race thread.</param>
@@ -42,6 +61,9 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
 
     /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
     public bool HasGarage { get; init; }
+
+    /// <summary>What the driver's own words for his car mean.</summary>
+    public Func<IReadOnlyList<OwnWord>> Words { get; init; } = static () => [];
 
     /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
     public bool IsOver { get; init; }

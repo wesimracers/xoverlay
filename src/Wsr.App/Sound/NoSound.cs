@@ -8,17 +8,15 @@ namespace Wsr.App.Sound;
 /// Plays into nothing, as fast as a real speaker, and hears only silence. For trial runs of the whole app on machines without
 /// a sound card: started with --no-sound.
 /// </summary>
-/// <param name="spoken">A folder with sound files, from --spoken: every time the microphone is opened somebody says the next one of them. Null = nobody says a word.</param>
-internal sealed class NoSound(string? spoken = null) : ISoundSystem
+internal sealed class NoSound : ISoundSystem
 {
-    private readonly Queue<string> _spoken = new(spoken is null ? [] : Directory.GetFiles(spoken, "*.wav").Order());
     private static readonly AudioDevice Nowhere = new("nowhere", "Nowhere", Default: true);
 
     public IReadOnlyList<AudioDevice> Speakers() => [Nowhere];
     public IReadOnlyList<AudioDevice> Microphones() => [Nowhere];
     public string DefaultSpeaker() => Nowhere.Id;
     public IOpenSpeaker OpenSpeaker(string deviceId) => new Hole();
-    public IOpenMicrophone OpenMicrophone(string deviceId, int sampleRate) => new Pretended(sampleRate, _spoken.TryDequeue(out var file) ? Wav.Read(File.ReadAllBytes(file)).Pcm : default);
+    public IOpenMicrophone OpenMicrophone(string deviceId, int sampleRate) => new Deaf(sampleRate);
 
     private static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -62,19 +60,14 @@ internal sealed class NoSound(string? spoken = null) : ISoundSystem
         }
     }
 
-    /// <param name="said">With the same rate.</param>
-    private sealed class Pretended(int sampleRate, ReadOnlyMemory<byte> said) : IOpenMicrophone
+    private sealed class Deaf(int sampleRate) : IOpenMicrophone
     {
         private double _read = Now;
 
         public void Read(SoundHandler onSound)
         {
             var now = Now;
-            var sound = new byte[(int)((now - _read) * sampleRate) * 2];
-            var part = said[..Math.Min(sound.Length, said.Length)];
-            part.CopyTo(sound);
-            said = said[part.Length..];
-            onSound(sound);
+            onSound(new byte[(int)((now - _read) * sampleRate) * 2]);
             _read = now;
         }
 

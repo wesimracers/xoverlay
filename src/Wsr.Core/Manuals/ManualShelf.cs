@@ -215,8 +215,18 @@ public sealed partial class ManualShelf(string folder, ICarLibrary cars, IWeb we
         else Add(manual with { Problem = PdfText.ProblemOf(outcome), Changes = last is null || outcome != PdfOutcome.Good ? [] : ManualText.Changes(TextOf(last), TextOf(manual)) });
     }
 
-    private Task<WebAnswer> GetAsync(string address, string mark) =>
-        web.FollowAsync(mark.Length > 0 ? WebCall.Get(address, new WebHeader("If-None-Match", mark)) : WebCall.Get(address), CancellationToken.None);
+    /// <summary>Pages move, sometimes. A few steps are followed, never to an address without encryption.</summary>
+    private async Task<WebAnswer> GetAsync(string address, string mark)
+    {
+        for (var steps = 0; ; steps++)
+        {
+            var answer = await web.SendAsync(mark.Length > 0 ? WebCall.Get(address, new WebHeader("If-None-Match", mark)) : WebCall.Get(address), CancellationToken.None).ConfigureAwait(false);
+            var hasMoved = steps < 3 && answer.Status is 301 or 302 or 307 or 308;
+            if (!hasMoved || !Uri.TryCreate(new Uri(address), answer.Header("Location"), out var next) || next.Scheme != Uri.UriSchemeHttps) return answer;
+            answer.Dispose();
+            address = next.AbsoluteUri;
+        }
+    }
 
     private async Task SaveAsync(WebAnswer answer, string path)
     {
