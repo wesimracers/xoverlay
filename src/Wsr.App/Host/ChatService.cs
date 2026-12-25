@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Wsr.App.Pulse;
 using Wsr.App.Windows;
 using Wsr.Core.Chat;
+using Wsr.Core.Doctor;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -21,6 +22,12 @@ namespace Wsr.App.Host;
 /// <param name="EngineerBusy">The engineer talks, listens or is about to: the chat is quiet. Any thread.</param>
 internal sealed record ChatSound(IMicrophone Microphone, Func<EngineerSettings, (ISpeechToText Ears, string Model)?> Ears, ILocalVoice Voice, ISpeaker Speaker, Func<bool> EngineerBusy)
 {
+    /// <summary>For the switch "Debug": that something was heard or said here explains why the engineer waited. What it was is not kept.</summary>
+    public DebugBook Book { get; init; } = DebugBook.None;
+
+    /// <param name="what">In our own words, never those of the chat.</param>
+    public void Keep(string what, string why = "") => Book.Say("CHAT", what, why);
+
     /// <summary>Quieter than the engineer, so that the driver knows at once who it is.</summary>
     public void Prepare(EngineerSettings engineer) => Speaker.Configure(engineer.Speaker, engineer.Volume * 0.75f, radio: false);
 }
@@ -95,11 +102,10 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         sound.Prepare(engineer);
         using var talk = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var givingWay = GiveWayAsync(talk);
-        var done = false;
+        var (began, done) = (false, false);
         try
         {
             var voice = await VoiceForAsync(engineer, talk.Token).ConfigureAwait(false);
-            var began = false;
             await foreach (var piece in sound.Voice.SpeakAsync(text, "", voice, engineer.Language, talk.Token).ConfigureAwait(false))
             {
                 sound.Speaker.Play(piece.Span, sound.Voice.SampleRate);
@@ -119,6 +125,7 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         finally
         {
             if (!done) sound.Speaker.Stop();
+            if (began) sound.Keep(done ? "(a message was read to him)" : "(a message was read to him, and cut off)");
             await talk.CancelAsync().ConfigureAwait(false);
             await givingWay.ConfigureAwait(false);
         }
@@ -167,6 +174,7 @@ internal sealed class ChatRecording : IChatRecording
 {
     private readonly Channel<byte[]> _sound = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
     private readonly CancellationTokenSource _stop = new();
+    private readonly ChatSound _with;
     private readonly ISpeaker _speaker;
     private readonly IMicrophone _source;
     private readonly IDisposable _microphone;
@@ -176,7 +184,7 @@ internal sealed class ChatRecording : IChatRecording
     /// <summary>The click tells a driver who cannot look that the microphone is open.</summary>
     public ChatRecording(ChatSound sound, ISpeechToText ears, string model, EngineerSettings engineer)
     {
-        (_speaker, _source, _ears) = (sound.Speaker, sound.Microphone, ears);
+        (_with, _speaker, _source, _ears) = (sound, sound.Speaker, sound.Microphone, ears);
         _microphone = _source.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
         _speaker.Click(down: true);
         _heard = HearAsync(ears, model, engineer.Language);
@@ -211,9 +219,10 @@ internal sealed class ChatRecording : IChatRecording
                 _ => "The service that listens did not answer. Please try again.",
             };
         }
-        if (text.Length > 0) return text;
         // A dead microphone explains all the rest.
-        if (_source.Problem.Length > 0) trouble = _source.Problem;
+        if (text.Length == 0 && _source.Problem.Length > 0) trouble = _source.Problem;
+        _with.Keep(text.Length > 0 ? "(he has spoken an answer for his chat)" : "(he has spoken an answer for his chat, and nothing was understood)", trouble);
+        if (text.Length > 0) return text;
         return trouble.Length == 0 ? "" : throw new ChatException(trouble);
     }
 

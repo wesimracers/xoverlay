@@ -52,7 +52,7 @@ public sealed class RpmOverlay : Overlay
         }
         var level = (share - WakesAt) / (1 - WakesAt) * Blocks;
         if (!(level <= _lit) || level < _lit - 1 - Play) _lit = Math.Clamp((int)MathF.Ceiling(level), 0, Blocks);
-        const int gap = 2;
+        var gap = Math.Max(1, style.Unit * 2 / 3);
         var (top, bottom) = (list.Height / 7, list.Height - (list.Height / 7));
         for (var i = 0; i < Blocks; i++)
         {

@@ -60,7 +60,8 @@ public sealed class TrackTests
         var (track, sim) = (evening.Race.Track, evening.Truth);
         Assert.InRange(sim.Distance(0), -0.01, 0);
         evening.RunLaps(1.1);
-        Assert.Equal((400, 0), (track.Outline.Count, track.Corners.Count));
+        // The shape alone shows the corners, and nobody knows yet where he brakes for them.
+        Assert.Equal((400, 11, false), (track.Outline.Count, track.Corners.Count, track.Ready));
         // Where he rolled along on the formation lap he brakes hard now.
         evening.RunLaps(1.95, _ => Assert.Equal((true, QuietStretch.Unknown), (float.IsNaN(track.SecondsToBraking), track.NextQuiet(3))));
         Assert.True(sim.Time > 188 + 80);
@@ -110,8 +111,8 @@ public sealed class TrackTests
         Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.TrackPaceDocument));
         var qualifying = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         qualifying.Run(20);
-        // The shape of any lap is good enough for a map, its corners are not.
-        Assert.Equal((false, 0, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
+        // The shape of any lap is good enough for a map and for the numbers on it. Where he brakes it does not show.
+        Assert.Equal((false, 11, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
         qualifying.RunLaps(2.1);
         Assert.False(qualifying.Race.Track.Ready);
         qualifying.Race.End();
@@ -235,25 +236,24 @@ public sealed class TrackTests
     }
 
     [Fact]
-    public void As_many_corners_as_the_game_counts_are_no_proof_for_their_numbers()
+    public void A_track_on_no_list_has_its_corners_counted()
     {
-        // Road America: the game counts fourteen, and so do we, but turn 2 is a kink and the Carousel two bends. This track is on no list.
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = Small });
         evening.RunLaps(4.1);
         var track = evening.Race.Track;
         Assert.Equal((true, 3, 3), (track.Ready, track.Corners.Count, evening.Info.Track.TurnCount));
-        Assert.All(track.Corners, corner => Assert.Equal((0, PlaceKind.Share), (corner.Official, track.PlaceAt(corner.Apex).Kind)));
+        Assert.All(track.Corners, corner => Assert.Equal((corner.Number, PlaceKind.Turn, corner.Number), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Turn)));
     }
 
     [Fact]
-    public void Without_a_certain_number_a_place_is_a_share_of_the_lap()
+    public void Where_the_game_counts_otherwise_the_numbers_of_the_circuit_stand()
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         evening.Info = evening.Info with { Track = evening.Info.Track with { TurnCount = 12 } };
         evening.RunLaps(3.1);
         var track = evening.Race.Track;
         var corner = track.Corners[5];
-        Assert.Equal((0, PlaceKind.Share, ""), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Name));
+        Assert.Equal((6, PlaceKind.Turn, ""), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Name));
     }
 
     [Fact]
