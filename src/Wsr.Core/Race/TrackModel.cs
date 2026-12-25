@@ -180,8 +180,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public Corner? CornerWith(int turn)
     {
         // Asked on every frame: "foreach" over a list that is only known as one would cost memory.
-        for (var i = 0; i < Corners.Count; i++)
-            if (Corners[i].Official == turn) return Corners[i];
+        for (var i = 0; i < Turns.Count; i++)
+            if (Turns[i].Official == turn) return Turns[i];
         return null;
     }
 

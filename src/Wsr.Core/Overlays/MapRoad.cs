@@ -13,7 +13,7 @@ internal sealed class MapRoad
     private const float Straight = 0.05f, Dense = 2;
     /// <summary>Pixels that stay free at the edges of the window.</summary>
     private const int Edge = 2;
-    /// <summary>Share of the lap: a turn that seems to have moved less is where it was. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
+    /// <summary>Share of the lap: so close to the middle of a turn its number is right, however short the turn is. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
     private const float SamePlace = 0.01f, SameRoad = 0.6f;
     private IReadOnlyList<TrackPoint> _outline = [];
     private (int Width, int Height, string Turned, float Margin) _room;
@@ -214,12 +214,16 @@ internal sealed class MapRoad
         _numbers = _beside.Count;
     }
 
-    /// <summary>The bend of this turn where its number stands, null when none is there any more.</summary>
+    /// <summary>
+    /// The bend of this turn where its number stands, null when none is there any more. The tightest and the slowest place of a long bend can be far from each other: the number is
+    /// right anywhere in it, as long as no other turn is nearer.
+    /// </summary>
     private static Corner? Bend(IReadOnlyList<Corner> corners, (int Turn, float Place) number)
     {
+        Corner? nearest = null;
         for (var i = 0; i < corners.Count; i++)
-            if (corners[i].Official == number.Turn && LapPlace.Apart(corners[i].Apex, number.Place) < SamePlace) return corners[i];
-        return null;
+            if (corners[i].Official > 0 && (nearest is null || LapPlace.Apart(corners[i].Apex, number.Place) < LapPlace.Apart(nearest.Apex, number.Place))) nearest = corners[i];
+        return nearest?.Official == number.Turn && (LapPlace.Apart(nearest.Apex, number.Place) < SamePlace || LapPlace.Ahead(nearest.Entry, number.Place) <= LapPlace.Ahead(nearest.Entry, nearest.Exit)) ? nearest : null;
     }
 
     /// <summary>One turn for everybody can be two or three bends of ours: the largest of them has the number.</summary>

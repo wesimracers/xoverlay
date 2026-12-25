@@ -60,7 +60,9 @@ public sealed class TrackTests
         var (track, sim) = (evening.Race.Track, evening.Truth);
         Assert.InRange(sim.Distance(0), -0.01, 0);
         evening.RunLaps(1.1);
-        Assert.Equal((400, 0), (track.Outline.Count, track.Corners.Count));
+        // The road and its corners, but nothing about how he takes them.
+        Assert.Equal((400, 11, false), (track.Outline.Count, track.Corners.Count, track.Ready));
+        Assert.Null(track.Pace);
         // Where he rolled along on the formation lap he brakes hard now.
         evening.RunLaps(1.95, _ => Assert.Equal((true, QuietStretch.Unknown), (float.IsNaN(track.SecondsToBraking), track.NextQuiet(3))));
         Assert.True(sim.Time > 188 + 80);
@@ -110,8 +112,9 @@ public sealed class TrackTests
         Assert.Null(shelf.Load(new KnowledgeKey("lap-dry", Sim.IRacing, "demo-park", DemoScript.Gtp.CarPath), TrackJson.Default.TrackPaceDocument));
         var qualifying = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         qualifying.Run(20);
-        // The shape of any lap is good enough for a map, its corners are not.
-        Assert.Equal((false, 0, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
+        // The shape of any lap is good enough for a map with the numbers of its corners, but not for a word about how he drives them.
+        Assert.Equal((false, 11, 400), (qualifying.Race.Track.Ready, qualifying.Race.Track.Corners.Count, qualifying.Race.Track.Outline.Count));
+        Assert.Null(qualifying.Race.Track.Pace);
         qualifying.RunLaps(2.1);
         Assert.False(qualifying.Race.Track.Ready);
         qualifying.Race.End();
@@ -234,26 +237,45 @@ public sealed class TrackTests
         Assert.Equal(19, TrackTurns.Of(Sim.LeMansUltimate, new TrackInfo { Name = "circuit de spa-francorchamps" }).Length);
     }
 
+    /// <summary>He sees the numbers on the map, and the engineer means the same corners: that helps even where the drivers of a mod count otherwise.</summary>
     [Fact]
-    public void As_many_corners_as_the_game_counts_are_no_proof_for_their_numbers()
+    public void On_a_track_that_is_on_no_list_the_corners_are_counted_from_the_line()
     {
-        // Road America: the game counts fourteen, and so do we, but turn 2 is a kink and the Carousel two bends. This track is on no list.
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = Small });
         evening.RunLaps(4.1);
         var track = evening.Race.Track;
         Assert.Equal((true, 3, 3), (track.Ready, track.Corners.Count, evening.Info.Track.TurnCount));
-        Assert.All(track.Corners, corner => Assert.Equal((0, PlaceKind.Share), (corner.Official, track.PlaceAt(corner.Apex).Kind)));
+        Assert.Equal([1, 2, 3], track.Corners.Select(corner => corner.Official));
+        Assert.All(track.Corners, corner => Assert.Equal((PlaceKind.Turn, corner.Official, ""), (track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Turn, track.PlaceAt(corner.Apex).Name)));
     }
 
+    /// <summary>The game counts fewer turns than we have found bends: then it means the largest ones.</summary>
     [Fact]
-    public void Without_a_certain_number_a_place_is_a_share_of_the_lap()
+    public void Of_more_bends_than_the_game_counts_the_smallest_have_no_number()
+    {
+        var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = Small });
+        evening.Info = evening.Info with { Track = evening.Info.Track with { TurnCount = 2 } };
+        evening.RunLaps(3.1);
+        var track = evening.Race.Track;
+        var least = track.Corners.MinBy(corner => corner.Turn)!;
+        Assert.Equal(track.Corners.Where(corner => corner != least).Select((_, i) => i + 1), track.Corners.Where(corner => corner != least).Select(corner => corner.Official));
+        Assert.Equal(0, least.Official);
+        // It lies behind one that has a number, or before the first.
+        Assert.NotEqual(PlaceKind.Unknown, track.PlaceAt(least.Apex).Kind);
+    }
+
+    /// <summary>Some games count a kink more or less than everybody else: the numbers of the circuit are still the ones that people use. Only what he says himself counts more, and no number is there twice.</summary>
+    [Fact]
+    public void Where_the_game_counts_otherwise_than_the_circuit_the_numbers_of_the_circuit_stay()
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp));
         evening.Info = evening.Info with { Track = evening.Info.Track with { TurnCount = 12 } };
         evening.RunLaps(3.1);
         var track = evening.Race.Track;
-        var corner = track.Corners[5];
-        Assert.Equal((0, PlaceKind.Share, ""), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Name));
+        Assert.Equal(Enumerable.Range(1, 11), track.Corners.Select(corner => corner.Official));
+        track.Call(track.Corners[5].Apex, "7");
+        Assert.Equal([1, 2, 3, 4, 5, 7, 0, 8, 9, 10, 11], track.Corners.Select(corner => corner.Official));
+        Assert.Equal(track.Corners[5].Apex, track.PlaceOf(7).Fraction);
     }
 
     [Fact]

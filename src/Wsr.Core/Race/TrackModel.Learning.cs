@@ -280,7 +280,23 @@ public sealed partial class TrackModel
             var turn = OwnText.TurnIn(name.Name);
             if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }
+        MakeRoom(corners, goesOn: known.Length == 0);
         return corners;
+    }
+
+    /// <summary>He knows better which number a corner has: no other one has it as well.</summary>
+    /// <param name="goesOn">The others were only counted by us: from his number on we count from there, and what finds no number before it has none.</param>
+    private static void MakeRoom(Corner[] corners, bool goesOn)
+    {
+        var his = Array.ConvertAll(corners, corner => OwnText.TurnIn(corner.Own));
+        if (Array.TrueForAll(his, turn => turn == 0)) return;
+        var next = 1;
+        for (var i = 0; i < corners.Length; i++)
+        {
+            if (his[i] > 0) next = his[i] + 1;
+            else if (corners[i].Official > 0 && goesOn) corners[i] = corners[i] with { Official = Array.Find(his[i..], turn => turn > 0) is var until && (until == 0 || next < until) ? next++ : 0 };
+            else if (his.Contains(corners[i].Official)) corners[i] = corners[i] with { Official = 0 };
+        }
     }
 
     /// <summary>
