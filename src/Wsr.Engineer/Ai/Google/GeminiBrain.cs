@@ -45,7 +45,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
             schema.WriteTo(json);
             json.WriteEndObject();
         }
-        if (request.Tools.Count > 0) json.WriteTools(request.Tools);
+        if (request.Tools.Count > 0) WriteTools(json, request.Tools);
         json.WriteStartArray("input");
         history();
         json.WriteEndArray();
@@ -70,7 +70,7 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
                 json.WriteString("call_id", result.CallId);
                 if (result.IsError) json.WriteBoolean("is_error", true);
                 json.WriteStartArray("result");
-                json.WriteText(result.ResultJson);
+                WriteText(json, result.ResultJson);
                 json.WriteEndArray();
                 json.WriteEndObject();
             }
@@ -94,8 +94,16 @@ internal sealed class GeminiBrain(IWeb web, ICredentials credentials, ISpending 
         json.WriteStartObject();
         json.WriteString("type", kind);
         json.WriteStartArray("content");
-        foreach (var text in texts) json.WriteText(text);
+        foreach (var text in texts) WriteText(json, text);
         json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void WriteText(Utf8JsonWriter json, string text)
+    {
+        json.WriteStartObject();
+        json.WriteString("type", "text");
+        json.WriteString("text", text);
         json.WriteEndObject();
     }
 

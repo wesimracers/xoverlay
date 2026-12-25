@@ -9,6 +9,104 @@ using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
+/// <summary>A clock that stands still until a test moves it, so that hours pass in milliseconds.</summary>
+internal sealed class FakeTime : TimeProvider
+{
+    private readonly List<Alarm> _alarms = [];
+    private DateTimeOffset _now = new(2026, 12, 24, 18, 0, 0, TimeSpan.Zero);
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override long GetTimestamp() => GetUtcNow().Ticks;
+    public double Seconds => GetTimestamp() / (double)TimestampFrequency;
+
+    /// <summary>Timers that are running now.</summary>
+    public int Running
+    {
+        get
+        {
+            lock (_alarms) return _alarms.Count(alarm => alarm.Due < DateTimeOffset.MaxValue);
+        }
+    }
+
+    public override DateTimeOffset GetUtcNow()
+    {
+        lock (_alarms) return _now;
+    }
+
+    public void Set(DateTimeOffset now)
+    {
+        lock (_alarms) _now = now;
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var alarm = new Alarm(this, callback, state);
+        alarm.Change(dueTime, period);
+        lock (_alarms) _alarms.Add(alarm);
+        return alarm;
+    }
+
+    public void Advance(double seconds)
+    {
+        var end = GetUtcNow().AddSeconds(seconds);
+        while (true)
+        {
+            Alarm? next;
+            lock (_alarms)
+            {
+                next = _alarms.Where(alarm => alarm.Due <= end).MinBy(alarm => alarm.Due);
+                _now = next is null ? end : next.Due > _now ? next.Due : _now;
+                if (next is not null) next.Due = DateTimeOffset.MaxValue;
+            }
+            if (next is null) return;
+            next.Ring();
+        }
+    }
+
+    /// <summary>
+    /// Lets others work until something is true, and time pass in small steps. With <paramref name="step"/> 0 the clock stands
+    /// still: right for everything that must happen at once, and exact on a busy machine.
+    /// </summary>
+    public async Task Until(Func<bool> condition, double step = 0.1, int most = 3000)
+    {
+        // While our clock stands still, waiting longer changes nothing but the chance of a starved thread.
+        var started = Environment.TickCount64;
+        for (var i = 0; i < most || (step == 0 && Environment.TickCount64 - started < 20_000); i++)
+        {
+            if (condition()) return;
+            // First without moving the clock: most things only need another thread to run.
+            if (i % 3 == 2) Advance(step);
+            await Task.Delay(i < 30 ? 0 : 1);
+            if (i < 30) await Task.Yield();
+        }
+        Assert.Fail("It never happened.");
+    }
+
+    private sealed class Alarm(FakeTime time, TimerCallback callback, object? state) : ITimer
+    {
+        public DateTimeOffset Due = DateTimeOffset.MaxValue;
+
+        public void Ring() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (time._alarms) Due = dueTime == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : time._now + dueTime;
+            return true;
+        }
+
+        public void Dispose()
+        {
+            lock (time._alarms) time._alarms.Remove(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return default;
+        }
+    }
+}
+
 /// <summary>Writes down what a service reports.</summary>
 internal sealed class Reports : IChatSink
 {
