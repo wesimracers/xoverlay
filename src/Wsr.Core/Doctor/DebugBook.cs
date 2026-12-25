@@ -65,6 +65,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private string _recorded = "", _shown = "";
     private long _most = long.MaxValue;
     private double _nextRoom;
+    /// <summary>The number of the last fault. That the disk is full is news once, and not with every try.</summary>
+    private int _fault;
 
     public string Folder => folder;
 
@@ -136,6 +138,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     {
         CloseLook();
         foreach (var chapter in Chapters()) Remove(chapter.Path, patient: true);
+        // He may have done it because there was no room.
+        _nextRoom = 0;
         Try(() => Count());
     });
 
@@ -231,7 +235,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     private void Open()
     {
-        (_writes, _isLost, _chapter, _nextRoom) = (true, false, ("", "", false), 0);
+        (_writes, _isLost, _chapter, _nextRoom, _fault) = (true, false, ("", "", false), 0, 0);
         Try(() => Count());
     }
 
@@ -360,7 +364,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            Log.Error("debug", error);
+            if (error.HResult != _fault) Log.Error("debug", error);
+            _fault = error.HResult;
             Stop("The files could not be written. Is the disk full?", TriesAgain);
         }
     }
