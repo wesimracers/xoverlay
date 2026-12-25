@@ -22,7 +22,10 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 internal sealed class OverlayHost : IDisposable
 {
     private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
-    private const double BudgetSeconds = 0.0015, OutOfTheCar = 2, LookEvery = 2;
+    private const double OutOfTheCar = 2, LookEvery = 2;
+    /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one, unless it has to run smoothly: painted so many steps apart or less.</summary>
+    private static readonly long Budget = Stopwatch.Frequency / 1000;
+    private const int Smooth = 2;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
@@ -202,10 +205,11 @@ internal sealed class OverlayHost : IDisposable
         if (step == _lastStep) return;
         _lastStep = step;
         FollowSession(clock);
-        var started = Stopwatch.GetTimestamp();
+        var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
-            var item = _items[(_first + i) % _items.Count];
+            var place = (begin + i) % _items.Count;
+            var item = _items[place];
             var context = ContextOf(item.Overlay);
             if (_late && context.Race.IsPast)
             {
@@ -223,10 +227,14 @@ internal sealed class OverlayHost : IDisposable
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < StepsPerSecond * 4) continue;
+            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > Budget)
+            {
+                // The first one that has to wait begins the next step.
+                if (_first == begin) _first = place;
+                continue;
+            }
             Paint(item, context, step);
-            if (Stopwatch.GetElapsedTime(started).TotalSeconds < BudgetSeconds) continue;
-            _first = (_first + i + 1) % _items.Count;
-            break;
+            isFirst = false;
         }
         if (clock >= _nextCost) CountCosts(clock);
     }
@@ -250,7 +258,7 @@ internal sealed class OverlayHost : IDisposable
         item.LastPaint = step;
         try
         {
-            // Asked here and not in there: with its three answers to the mouse the method makes an object with every call.
+            // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
             if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
             var (now, before) = item.NextLists();
@@ -282,7 +290,8 @@ internal sealed class OverlayHost : IDisposable
             Log.Warn($"overlay {item.Overlay.Spec.Id} was switched off after repeated errors");
             item.Window?.Show(false);
         }
-        item.Ticks += Stopwatch.GetTimestamp() - started;
+        item.Took = Stopwatch.GetTimestamp() - started;
+        item.Ticks += item.Took;
     }
 
     private static void DrawEditFrame(DisplayList list, Item item)
@@ -342,7 +351,8 @@ internal sealed class OverlayHost : IDisposable
         /// <summary>The next picture is painted as a whole. / What stands there is not from the moment that the game shows.</summary>
         public bool Fresh = true, IsDim;
         public int Errors, Paints, Pixels;
-        public long Ticks;
+        /// <summary>What it cost since the costs were counted, and the last time.</summary>
+        public long Ticks, Took;
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;

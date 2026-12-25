@@ -2,8 +2,11 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Wsr.App.Host;
 using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
@@ -42,6 +45,48 @@ public sealed class LightnessTests
                 Thread.Sleep(20);
             }
             return loop.Status.FramesPerSecond;
+        }
+    }
+
+    /// <summary>Heavy tables that are all due at once used to hold up the race thread together, on a slow PC for several milliseconds.</summary>
+    [Fact]
+    public void Heavy_overlays_come_one_after_the_other_and_the_quick_ones_never_wait_for_them()
+    {
+        var (race, simulator, frame) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry), new Frame());
+        var quick = new Busy("quick", 30, milliseconds: 0);
+        Busy[] heavy = [new("one", 2, 3), new("two", 2, 3), new("three", 1, 3)];
+        using var host = new OverlayHost([heavy[0], quick, heavy[1], heavy[2]]);
+        host.Attach(race);
+        host.Apply(new AppSettings { Overlays = ((Overlay[])[quick, .. heavy]).ToDictionary(overlay => overlay.Spec.Id, _ => new OverlaySettings { On = true }) });
+        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
+        const int steps = 90;
+        var most = 0;
+        for (var step = 1; step <= steps; step++)
+        {
+            var before = heavy.Sum(overlay => overlay.Painted);
+            host.Step((step + 0.5) / 30);
+            most = Math.Max(most, heavy.Sum(overlay => overlay.Painted) - before);
+        }
+        Assert.Equal(1, most);
+        Assert.InRange(quick.Painted, steps - 3, steps);
+        Assert.InRange(heavy[0].Painted, 5, 7);
+        Assert.InRange(heavy[1].Painted, 5, 7);
+        Assert.InRange(heavy[2].Painted, 3, 4);
+    }
+
+    /// <summary>An overlay that needs so long for its picture.</summary>
+    private sealed class Busy(string id, int rate, double milliseconds) : Overlay
+    {
+        public int Painted { get; private set; }
+        public override OverlaySpec Spec { get; } = new() { Id = id, Title = id, Purpose = "", Rate = rate, OnByDefault = true, HoldsWhenBusy = false, FreeSize = (40, 20) };
+
+        public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (40, 20);
+
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
+        {
+            Painted++;
+            for (var watch = Stopwatch.StartNew(); watch.Elapsed.TotalMilliseconds < milliseconds;) Thread.SpinWait(50);
+            list.Fill(new Box(Painted % 30, 0, 5, 5), style.Theme.Text);
         }
     }
 
