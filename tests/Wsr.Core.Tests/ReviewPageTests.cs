@@ -295,6 +295,7 @@ public sealed class ReviewPageTests : WithFolder
         // Never less than it takes, and the same as on the overlays: 81 L are 21.398 gallons.
         stage.App.Settings.Look.MetricUnits = false;
         Assert.True(stage.Send(default).Shows("21.4 gal and new tyres"));
+        Assert.True(Before(ReviewStage.Grid() with { Plans = [('A', new StopOption { Stops = [new(38, 62.2f, float.NaN, 'D')] })] }).Shows("63 L and new tyres"));
     }
 
     [Fact]

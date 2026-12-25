@@ -11,8 +11,14 @@ internal sealed unsafe class RawInput : IDisposable
 {
     private const uint Input = 0xFF;
     private const ushort Desktop = 1, Mouse = 2, Keyboard = 6;
-    private readonly nint _window = User32.CreateUnseen("STATIC");
+    private readonly nint _window;
     private bool _keys, _mouse;
+
+    public RawInput()
+    {
+        const int onlyMessages = -3;
+        _window = User32.CreateWindowEx(0, "STATIC", "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
+    }
 
     public bool HearsKeys => _keys;
 

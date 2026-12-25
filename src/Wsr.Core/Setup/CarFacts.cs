@@ -29,7 +29,7 @@ public readonly record struct BalanceEffect(Direction Entry, Direction Middle, D
 /// <param name="MoreOversteer">HigherIsMore = more oversteer in that phase.</param>
 /// <param name="Step">Smallest step, NaN when unknown.</param>
 /// <param name="Off">The number that switches it off, NaN when it cannot be switched off.</param>
-public sealed record SettingFacts(string Id, string Name, Direction Amount, BalanceEffect MoreOversteer, float Step, float Min, float Max, float Off, string Effect)
+public sealed record SettingFacts(string Id, string Name, Direction Amount, BalanceEffect MoreOversteer, float Step, float Min, float Max, float Off, string Phase, string Effect)
 {
     /// <summary>"mm", "N/mm", "degrees", "clicks"; empty for plain numbers.</summary>
     public string Unit { get; init; } = "";

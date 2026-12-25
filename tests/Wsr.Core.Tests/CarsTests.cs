@@ -38,7 +38,7 @@ public sealed class CarsTests : WithFolder
             Assert.True(car.ManualUrl.Length == 0
                 || (car.ManualUrl.StartsWith("https://s100.iracing.com/", StringComparison.Ordinal) && car.ManualUrl.EndsWith(".pdf", StringComparison.Ordinal)), car.Name);
             Assert.All(car.Dials.Values, id => Assert.Contains(car.Settings, setting => setting.Id == id));
-            Assert.All(car.Settings, setting => Assert.True(setting.Name.Length > 0 && setting.Effect.EndsWith('.'), $"{car.Name}, {setting.Id}"));
+            Assert.All(car.Settings, setting => Assert.True(setting.Name.Length > 0 && setting.Effect.EndsWith('.') && setting.Phase.Length > 0, $"{car.Name}, {setting.Id}"));
         }
     }
 

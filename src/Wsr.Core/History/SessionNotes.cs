@@ -77,7 +77,7 @@ internal sealed class SessionNotes(Func<DateTimeOffset> now)
         if (race.Now < _nextLook) return;
         _nextLook = race.Now + 1;
         LookAtCars(race);
-        LookAtWeather(race);
+        LookAtWeather(frame.Weather);
         if (_me < 0) return;
         // Without a qualifying result only the first seconds show the grid.
         if (_started == 0 && race.Session is { IsRace: true, Racing: true }) _started = race.Info.QualifyingClassPosition.GetValueOrDefault(_me, race.Session is { SawStart: true, TimeGone: < 5 } ? _cars[_me].ClassPlace : 0);
@@ -141,15 +141,14 @@ internal sealed class SessionNotes(Func<DateTimeOffset> now)
         return !(race.Frame.Cars[car].RaceDistance >= his.Number);
     }
 
-    private void LookAtWeather(RaceState race)
+    private void LookAtWeather(in WeatherSample weather)
     {
-        var weather = race.Frame.Weather;
         // Compared so that a first known value replaces "unknown".
         if (!(weather.TrackTemp >= _temperature.Low)) _temperature.Low = weather.TrackTemp;
         if (!(weather.TrackTemp <= _temperature.High)) _temperature.High = weather.TrackTemp;
         if (!float.IsNaN(weather.AirTemp)) _temperature.Air = weather.AirTemp;
         if (weather.Wetness > 0) _wetness = (_wetness.Low == 0 ? weather.Wetness : Math.Min(_wetness.Low, weather.Wetness), Math.Max(_wetness.High, weather.Wetness));
-        _rain |= race.Weather.Raining;
+        _rain |= weather.Rain > 0.01f;
     }
 
     /// <param name="other">The car that the game names, or -1.</param>

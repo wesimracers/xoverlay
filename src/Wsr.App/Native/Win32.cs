@@ -92,14 +92,8 @@ internal static unsafe partial class User32
     /// <summary>A window that only gets messages. Nobody ever sees it.</summary>
     public static nint CreateUnseen(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure)
     {
-        RegisterWindow(kind, procedure);
-        return CreateUnseen(kind);
-    }
-
-    /// <summary>The same of a kind that Windows knows already.</summary>
-    public static nint CreateUnseen(string kind)
-    {
         const int onlyMessages = -3;
+        RegisterWindow(kind, procedure);
         return CreateWindowEx(0, kind, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
     }
 
@@ -298,6 +292,10 @@ internal static partial class Kernel32
 
     [LibraryImport("kernel32")]
     public static partial int SetThreadPriority(nint thread, int priority);
+
+    /// <summary>Windows lifts a thread a little for the moment when it wakes. Not any more after this, with <paramref name="never"/> = 1.</summary>
+    [LibraryImport("kernel32")]
+    public static partial int SetThreadPriorityBoost(nint thread, int never);
 
     [LibraryImport("kernel32")]
     public static unsafe partial int SetThreadInformation(nint thread, int kind, void* information, uint size);
