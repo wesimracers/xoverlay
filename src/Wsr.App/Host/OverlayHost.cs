@@ -23,8 +23,9 @@ internal sealed class OverlayHost : IDisposable
 {
     private const int StepsPerSecond = 30, ErrorsBeforeOff = 20;
     private const double OutOfTheCar = 2, LookEvery = 2;
-    /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one, unless it has to run smoothly: painted so many steps apart or less.</summary>
+    /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
+    /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
     private const int Smooth = 2;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
