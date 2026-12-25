@@ -10,7 +10,7 @@ namespace Wsr.Engineer.Ai.OpenAi;
 /// </summary>
 internal static class OpenAiErrors
 {
-    public static readonly AiError OwnLimit = new(AiErrorKind.LimitReached, "own_limit", "Your own spending limit is reached. You can raise it in the engineer settings.", null, false);
+    public static readonly AiError OwnLimit = AiFaults.OwnLimit().Error;
     public static readonly AiError NoConnection = new(AiErrorKind.Network, "network", "No connection to OpenAI. Please check your internet connection.", null, true);
     public static readonly AiError CutOff = new(AiErrorKind.Network, "cut_off", "The connection to OpenAI broke off in the middle.", null, true);
     public static readonly AiError TooSlow = new(AiErrorKind.Timeout, "timeout", "OpenAI took too long to answer.", null, true);

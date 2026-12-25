@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Wsr.Core.Util;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Ai;
 
@@ -341,15 +342,8 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
         /// <summary>The first sentence can be heard while the others are being made. A short one stays with the next, alone it sounds chopped off.</summary>
         private static IEnumerable<string> SentencesOf(string text)
         {
-            var from = 0;
-            for (var i = 0; i < text.Length - 1; i++)
-            {
-                // "1.5" has no space behind the point, and "J. Smith" is one name.
-                if (text[i] is not ('.' or '!' or '?' or '…') || !char.IsWhiteSpace(text[i + 1]) || i - from < 25 || (char.IsUpper(text[i - 1]) && !char.IsLetter(text[i - 2]))) continue;
-                yield return text[from..(i + 1)].Trim();
-                from = i + 1;
-            }
-            if (text[from..].Trim() is { Length: > 0 } rest) yield return rest;
+            var stream = new SentenceStream();
+            return [.. stream.Add(text), stream.End()];
         }
     }
 }
