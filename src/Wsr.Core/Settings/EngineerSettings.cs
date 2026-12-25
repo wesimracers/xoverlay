@@ -11,6 +11,9 @@ public enum TalkLevel : byte
 
 public enum Character : byte { CalmPro, Motivator, ToughCoach }
 
+/// <summary>Who changes the program when the driver wants it: the AI with his key, or his own Claude Code on this PC.</summary>
+public enum WorkshopWorker : byte { Key, ClaudeCode }
+
 public enum SpeakPlace : byte
 {
     /// <summary>Right after a corner plus the chosen delay.</summary>
@@ -70,6 +73,7 @@ public sealed class EngineerSettings
     public float SessionLimit;
     /// <summary>US dollars for one order to the workshop, after which it asks whether to go on. 0 = it never asks.</summary>
     public float WorkshopLimit = 5;
+    public WorkshopWorker WorkshopWorker = WorkshopWorker.Key;
     public bool RadioSound = true;
     /// <summary>0..1.</summary>
     public float Volume = 0.9f;

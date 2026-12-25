@@ -52,7 +52,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         his.Flush();
         using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false, static () => false, Path.Combine(_folder, "settings.json"));
         Assert.Equal(289, tools.ToFetch);
-        var source = await tools.PrepareAsync([], static (_, _) => { }, CancellationToken.None);
+        var source = await tools.PrepareAsync([], asItIs: false, static (_, _) => { }, CancellationToken.None);
         Assert.Equal(0, tools.ToFetch);
         Tell("tools and source are there");
 
@@ -77,7 +77,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         // A build that is stopped in the middle leaves half files behind. The next order begins without them, and has the change of the one before.
         source.Keep(Path.Combine(_folder, "change"));
         using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8))) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tools.MakeAsync(1, stop.Token));
-        source = await tools.PrepareAsync([Path.Combine(_folder, "change")], static (_, _) => { }, CancellationToken.None);
+        source = await tools.PrepareAsync([Path.Combine(_folder, "change")], asItIs: false, static (_, _) => { }, CancellationToken.None);
         Assert.Empty(Directory.EnumerateDirectories(Path.Combine(source.Folder, "src"), "obj", SearchOption.AllDirectories));
         Assert.Contains("\"MINE\",", source.Read(file), StringComparison.Ordinal);
         Tell("stopped and laid out again");
@@ -99,6 +99,10 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         var (place, data) = (new ProgramFile(Path.Combine(_folder, "app", "wesimracers.exe")), Path.Combine(_folder, "data"));
         Directory.CreateDirectory(Path.GetDirectoryName(place.Path)!);
         File.Copy(first.Text, place.Path);
+        var known = new SettingsStore(data);
+        known.Master.General.FirstRunDone = true;
+        known.Commit();
+        known.Flush();
         using var old = Start();
         var memory = UpdateMemory.Load(data);
         Assert.Equal("", UpdateService.TakeOwn(place, memory, second.Text, _ => true));
@@ -140,7 +144,8 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
             }
             await Task.Delay(8000);
             Assert.True(trial.HasExited);
-            Assert.Single(Process.GetProcessesByName("wesimracers"));
+            // He may be in a game by now: it is there, and shows no window.
+            Assert.Equal(0, Assert.Single(Process.GetProcessesByName("wesimracers")).MainWindowHandle);
             Tell($"{way}: the one before is back and runs");
             using var asks = Process.Start(new ProcessStartInfo(place.Path, ["--close"]) { UseShellExecute = false })!;
             await asks.WaitForExitAsync();

@@ -84,7 +84,7 @@ internal static class Program
         if (only is null) return 0;
         Log.Open(Path.Combine(OwnFolder, "logs"));
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
-        if (GoesBack()) return 0;
+        if (GoesBack(withWindow: !args.Contains(Background))) return 0;
         if (IsTest) IRacingFolder.Place = Path.Combine(OwnFolder, "Documents", "iRacing");
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
@@ -223,7 +223,7 @@ internal static class Program
     {
         try
         {
-            if (UpdateMemory.Load(OwnFolder).GivesUp(Version)) StartAfterThis(Environment.ProcessPath!);
+            if (UpdateMemory.Load(OwnFolder).GivesUp(Version)) StartAfterThis(Environment.ProcessPath!, withWindow: false);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -232,7 +232,7 @@ internal static class Program
     }
 
     /// <summary>A new version that has failed twice makes room for the one before.</summary>
-    private static bool GoesBack()
+    private static bool GoesBack(bool withWindow)
     {
         var program = new ProgramFile(Environment.ProcessPath!);
         try
@@ -248,7 +248,7 @@ internal static class Program
             Log.Error("going back to the version before", error);
             return false;
         }
-        return StartAfterThis(program.Path);
+        return StartAfterThis(program.Path, withWindow);
     }
 
     /// <summary>Whether Windows lets this program file run at all: it starts, says hello and ends.</summary>
@@ -269,7 +269,8 @@ internal static class Program
     }
 
     /// <summary>Starts a program file that waits until this one has ended. False when Windows does not allow it.</summary>
-    public static bool StartAfterThis(string program) => Run(program, [After, Environment.ProcessId.ToString(), .. TestFolder]);
+    /// <param name="withWindow">False = only the icon beside the clock: he may be in a game.</param>
+    public static bool StartAfterThis(string program, bool withWindow) => Run(program, [After, Environment.ProcessId.ToString(), .. withWindow ? [] : new[] { Background }, .. TestFolder]);
 
     private static bool Run(string program, IEnumerable<string> args)
     {
