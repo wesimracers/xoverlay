@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
-using Wsr.Core.Doctor;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
@@ -22,8 +21,6 @@ internal sealed record EarsSurroundings
     public required Func<bool> HasSession { get; init; }
     /// <summary>The engineer may talk, and these are his ears. Any thread.</summary>
     public required Func<bool> InUse { get; init; }
-    /// <summary>What the switch "Debug" keeps of them.</summary>
-    public DebugBook Book { get; init; } = DebugBook.None;
     /// <summary>Bytes that programs can still get, also where Windows may not put anything on the drive.</summary>
     public Func<ulong> FreeMemory { get; init; } = static () =>
     {
@@ -67,7 +64,7 @@ internal sealed class EarsService : IAppService, IEarsDesk
     internal EarsService(EarsSurroundings with, EarsStore store, Func<string, IEarsHelper> start, TimeProvider clock)
     {
         (_with, _store, _clock) = (with, store, clock);
-        Local = new LocalEars(store, start, Obstacle, clock) { Book = with.Book };
+        Local = new LocalEars(store, start, Obstacle, clock);
     }
 
     public LocalEars Local { get; }
