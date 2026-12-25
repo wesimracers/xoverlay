@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/evening tools/tmp
+mkdir -p out/target tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,57 +106,38 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/evening.ps1 <<'EOF_FIRST'
+cat > tools/tmp/target.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
-$names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFactor2' }
-function Play($kind, $more) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep 11 }
-function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
-$user = (Resolve-Path 'out/user').Path
-# A real Windows user with iRacing, a shop's downloads of today and one from last month. The app is installed for real.
-$docs = "$env:USERPROFILE/Documents"; $down = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $down | Out-Null
-Copy-Item "$user/Documents/*" $docs -Recurse -Force
-Copy-Item $App "$down/wesimracers.exe" -Force
-Write-Output "setup folders: $((Get-ChildItem "$docs/iRacing/setups" -Directory).Name -join ', ')"
-$first = Get-ChildItem "$user/Downloads" -File | Select-Object -First 3
-$first | ForEach-Object { Copy-Item $_.FullName $down; Write-Output "there before: $($_.Name)" }
-Start-Process "$down/wesimracers.exe"; Wait-Window | Out-Null
-Click 'Next'; Start-Sleep 4; Wait-Window | Out-Null
-for ($i = 0; $i -lt 6; $i++) { $names2 = @(Nodes | ForEach-Object { $_.Current.Name }); if ($names2 -contains 'I understand, start') { Click 'I understand, start'; break } elseif ($names2 -contains 'No, start fresh') { Click 'No, start fresh' } else { Click 'Next' } }
-Start-Sleep 1; Shot 'home'; List 'home after the first start'
-Start-Sleep 4; List 'home some seconds later'; Shot 'home-later'
-# the downloads
-Get-ChildItem "$user/Downloads" -File | Select-Object -Skip 3 | ForEach-Object { Copy-Item $_.FullName $down }
-Start-Sleep 6; Shot 'home-downloads'; List 'home with downloads'
-Click 'Yes, sort my setups'; Start-Sleep 8; Shot 'home-sorted'; List 'home sorted'
-Click 'Answer'; Start-Sleep 1; Shot 'shops'; List 'shops'
-Write-Output "in place: $((Get-ChildItem "$docs/iRacing/setups" -Recurse -File | ForEach-Object { $_.FullName.Substring("$docs/iRacing/setups".Length + 1) }) -join ' | ')"
-# a first practice in iRacing, with all that comes by itself
-Play 'iracing' @('scene=dry', 'at=200', 'minutes=4'); Shot 'race'
-Start-Process "$env:LOCALAPPDATA/Programs/wesimracers/wesimracers.exe"; Start-Sleep 2
-foreach ($page in 'Home', 'Before the race', 'Setup', 'Races') { Click $page; Start-Sleep 1; Shot "race-$page"; List "$page during a race" }
-End-Game; Start-Sleep 2; foreach ($page in 'Home', 'After the race', 'Races') { Click $page; Start-Sleep 1; Shot "later-$page"; List "$page after it" }
-# help, start with Windows, and away with it
-Click 'General'; Click 'Start with Windows'; Start-Sleep 1; Write-Output "run: $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).wesimracers)"
-Click 'Help and updates'; Start-Sleep 1; Shot 'help'; Click 'Read the report'; Start-Sleep 1; List 'help'; Shot 'report'
-Write-Output "installed apps: $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\wesimracers' -ErrorAction SilentlyContinue | Select-Object DisplayName, DisplayVersion, Publisher, EstimatedSize | ConvertTo-Json -Compress))"
-Write-Output "start menu: $(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/wesimracers.lnk")"
-Wheel -30 1000 500; Click 'Remove from this PC'; Start-Sleep 3; Shot 'remove'
-Write-Output "question: $([W]::Text([W]::GetForegroundWindow()))"
-Key 13; Start-Sleep 4; Shot 'removed'; Write-Output "then: $([W]::Text([W]::GetForegroundWindow()))"; Key 13; Start-Sleep 3
-Write-Output "running: $((Get-Process wesimracers -ErrorAction SilentlyContinue).Path)"
-Write-Output "program folder there: $(Test-Path "$env:LOCALAPPDATA/Programs/wesimracers"); start menu: $(Test-Path "$env:APPDATA/Microsoft/Windows/Start Menu/Programs/wesimracers.lnk"); run: $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).wesimracers); listed: $(Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\wesimracers'); data: $(Test-Path "$env:LOCALAPPDATA/wesimracers")"
-Get-ChildItem "$env:LOCALAPPDATA/wesimracers" -Recurse -File | ForEach-Object { $_.FullName.Substring("$env:LOCALAPPDATA/wesimracers".Length + 1) }
-Get-Content "$env:LOCALAPPDATA/wesimracers/logs/*.log"
+$data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
+@{ general = @{ firstRunDone = $true }; overlays = @{ relative = @{ on = $true }; fuel = @{ on = $true }; delta = @{ on = $true }; now = @{ on = $true } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Wait-Window | Out-Null; Start-Sleep 2
+Click 'Target lap'; Start-Sleep 1; Shot 'before-any-car'; List 'target lap before any car'
+Click 'Home'; Start-Sleep 1
+Play 'iracing' @("coach=$data/Documents", 'leaves=170', 'at=0', 'minutes=8') 12; Shot 'on-track'
+function ToFront { Start-Process $App -ArgumentList '--data', "`"$data`""; Start-Sleep 3; [W]::MoveWindow((Window), 700, 100, 1180, 820, $true) | Out-Null; [W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1 }
+ToFront; List 'home on the first lap'; Click 'Target lap'; Start-Sleep 1; Shot 'first-lap'; List 'target lap on the first lap'
+$e = @(Nodes | Where-Object { $_.Current.Name -eq 'In the overlay Inputs' })[0]; for ($i = 0; $i -lt 30 -and $e.Current.IsOffscreen; $i++) { Wheel 2 1300 600; $e = @(Nodes | Where-Object { $_.Current.Name -eq 'In the overlay Inputs' })[0] }
+$r = $e.Current.BoundingRectangle; ClickAt ([int]($r.Right - 25)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 1; Shot 'inputs-on'; Overlays | Where-Object { $_ -like '*Inputs*' }
+$e = @(Nodes | Where-Object { $_.Current.Name -eq 'Ticks before the braking point' })[0]; for ($i = 0; $i -lt 30 -and $e.Current.IsOffscreen; $i++) { Wheel 2 1300 600; $e = @(Nodes | Where-Object { $_.Current.Name -eq 'Ticks before the braking point' })[0] }
+$r = $e.Current.BoundingRectangle; ClickAt ([int]($r.Right - 25)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 1; Shot 'ticks-on'; List 'both switched on'
+Start-Sleep 95; Top; Shot 'after-laps'; List 'target lap after some laps'; Wheel 8 1300 600; Shot 'after-laps-2'
+Click 'Setup'; Start-Sleep 1; Shot 'setup'; List 'setup in the practice'; Click 'Before the race'; Start-Sleep 1; Shot 'before'; List 'before the race in practice'
+[W]::MoveWindow((Window), 1500, 700, 860, 560, $true) | Out-Null; [W]::SetForegroundWindow($script:running.MainWindowHandle) | Out-Null; Start-Sleep 2
+1..5 | ForEach-Object { Shot "driving-$_"; Start-Sleep -Milliseconds 900 }
+Start-Sleep 45; ToFront; Click 'Target lap'; Start-Sleep 1; Shot 'faster-lap'; List 'after the faster lap has come'
+End-Game; ToFront; Click 'Target lap'; Start-Sleep 1; Shot 'after-the-game'; List 'target lap after the game'; Click 'Races'; Start-Sleep 1; Click 'All'; Start-Sleep 1; Shot 'races-all'; List 'races, all'
+Get-Process wesimracers -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App } | Stop-Process; Start-Sleep 2; Get-Content "$data/logs/*.log" | Where-Object { $_ -notmatch 'something begins' }
+Remove-Item "$data/recordings" -Recurse -Force -ErrorAction SilentlyContinue
 EOF_FIRST
 true
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/evening.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/evening  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/target.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/target  2>&1
 rm -rf out/user out/app
