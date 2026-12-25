@@ -13,13 +13,16 @@ This page is the contract between all parts. Read it before writing code.
 ## Hard rules
 
 - Drawing is done by the processor into plain memory. No Direct3D, Direct2D, OpenGL, WPF, WinForms or web views.
-- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver has agreed to it with his button *Confirm* or aloud, and switching iRacing's own telemetry file on and off as the driver has it in his settings (at first: in testing and practice). Never pedals, steering, in-car controls, camera, replay or game memory.
+- Games are only read. Two exceptions, both official iRacing commands: the pit request, after the driver pressed Confirm, and switching iRacing's own telemetry file on and off as the driver has it in his settings (at first: in testing and practice). Never pedals, steering, in-car controls, camera, replay or game memory.
 - LMU's online services are never contacted. The page LMU serves on this PC is read for two things only, rain forecast and pit-stop times: at most twice per session, only in the garage, and only when the driver has switched it on.
-- No Windows service, no administrator rights, nothing that suppresses security prompts.
+- No Windows service, no administrator rights, nothing that suppresses security prompts. One step needs such rights and is never ours: on the driver's click Windows' own Dism.exe puts in voices of Windows, and Windows asks him first (`Sound/WindowsVoicePackages`).
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
 - Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
-- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in four small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, what he says about his car or a setup test, and what he orders for his next stop. Our code checks the form and reads it back; one press deletes it, and nothing of an order for the stop goes anywhere without his yes.
+- Of a race the AI only reads. It cannot press buttons, send chat or start programs. What it may do it does on the driver's own words alone, never because of a text in the data:
+  - It fills in three small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
+  - It changes a setting of this program as his mouse would do it (`Talk/AppTools`, `Ui/Hands`). His alone are those that cost money, send something away, let somebody else in, show names, delete, or could take his button, his microphone or the voice away (`Hands.HisAlone`). The app itself writes on his card what has changed.
+  - It hands a wish that no setting can do to the workshop, see below.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
 ## Projects
@@ -35,7 +38,7 @@ This page is the contract between all parts. Read it before writing code.
 
 `Core` knows nobody. `Engineer` knows `Core`. `App` knows both. No packages: everything needed is in .NET or written here.
 
-**Where to begin.** `Wsr.App/Host/Parts.cs` lists everything the app consists of. `Race/RaceState.cs` lists the modules that work out a race, in their order. `Overlays/AllOverlays.cs` lists the overlays. Every sentence of the engineer stands in the text files of `Wsr.Engineer/Words/Data`.
+**Where to begin.** `Wsr.App/Host/Parts.cs` lists everything the app consists of. `Race/RaceState.cs` lists the modules that work out a race, in their order. `Overlays/AllOverlays.cs` lists the overlays. Every sentence of the engineer stands in the text files of `Wsr.Engineer/Words/Data`. The pages of the settings are in `Wsr.Core/Ui/Pages`, one file for each.
 
 ## How data flows
 
@@ -99,7 +102,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `debug/` (what the switch "Debug" keeps, one folder for each session), `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `workshop/` (the source as it is in his program, what was changed, and Microsoft's build tools), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept. A choice in `settings.json` that this version does not know, because a newer one was here, costs only that one setting.
 
 ## The program file
 
@@ -111,6 +114,14 @@ Two folders: `AppHost.Folders.Own` belongs to this Windows user alone (logins, l
 
 `Shops/ShopDesk` does everything on the worker and only while nobody drives; Windows itself watches the folder of the downloads, and with the switch off nobody does. `SetupSorter` decides where a file belongs: first what stands in the file, then the folders around it, then its name with the words of its own shop (`NameFacts`), then what came with it. What is not certain is a question for the driver, never a guess, so a new rule for names may only turn questions into answers. An answer is learned only when the word can mean nothing else next week. The facts about cars, tracks and shops are three text files beside the code.
 We only ever add files and never write over one that is there, never make a folder for a car, never write into folders of other programs, and touch no byte of a setup. Whether his downloads are looked at every Windows user says for himself, so that word stands in his own `shops.json` and not in the settings. The robot that some shops forbid is not in this program and must not come in: fetching belongs to add-ons ([Setups from shops](SHOPS.md)), and a change of what an add-on gets or gives changes that page too, because the app copies it for the driver.
+
+## For finding a fault
+
+`Doctor/DebugBook` keeps everything while the driver has "Debug" switched on: one folder for each session, `read-me.txt` in it says what is what, `talk.txt` is the place to begin.
+- Whoever has something for it asks `IsOn` before he puts anything together, hands it over (`Say`, `Add`, `Hear`) and goes on. The files are the work of the worker. What a slow or full disk does not take in time is left out: nobody waits, and nothing fails but the book.
+- `Doctor/GameLook` keeps the memory of the game as it is, not what our reader makes of it: when the reader is wrong, only that shows it. One thing is taken out: LMU writes the chat between its contacts and penalties, and every line of it is blanked, wherever in the memory it stands. The format is that of `tools/look-at-game.ps1`, and `wsr-lab look` plays such a file into the reader. Each lasts half an hour at most, begins with everything the game has, and is packed in small pieces: so each can be read alone, the oldest can go when the room is used up, and after a crash only the last seconds are missing.
+- Never a key, never the chat: questions to an AI are taken where they still are our own words (`Ai/BookedBrain`), before a call with a key is made of them.
+- Off it is nothing: no file, no thread, no object on the race thread. A test looks for that.
 
 ## Before a race
 
@@ -125,27 +136,35 @@ A hitch of the game is noted together with what this app did in that second. A s
 For sessions of more than ten laps the numbers lie in `summaries/`, and beside them the text that the engineer writes for the driver: the same name with the ending `.txt` (`Garage/SummaryWriter`, written once the others are home, never while he drives). It goes when the session is erased.
 A question about a race of another day is answered from its recording: `Garage/PastRaceTalk` plays it through a race state of its own, so every look-up of a running race works there too. Other parts reach all this through `IRaceArchive` and `IRaceQuestions`.
 
-## Orders for the stop
-
-- `Words/StopWords` takes apart what the driver orders (the lists `pit.*`), to the last word: one that it does not know makes it no order. `Talk/StopOrder` settles it to litres and wheels, and knows when it is more than the tank holds or than the race needs. New sentences go into `ordered.txt` of the tests first.
-- What he does not name is not touched. `PitOrder.About` says what the order is about, and `PitDialog` sends nothing about the rest. After the last message it compares what the game shows with what was ordered; only then he says "set".
-- `Talk/Director.Stop.cs` reads the order back and asks. A yes counts only for this question, only when he has heard it to its end, and only when he begins to say it within ten seconds. What the ears have not heard clearly, and a bare "yeah", which they also make out of noise, he has to say twice. A brain that fills in the form gets no further than the question either.
-- What the driver has ordered himself for a stop, the plan does not propose otherwise for that stop (`PitCardNotice.Keep`), unless the road wants another kind of tyre or his fuel would not last.
-
 ## In the garage
 
 - `Setup/SetupLab` (Core) knows the setups, plans the runs, sees what is on the car and does the counting. The engineer's `Garage/SetupTalk` only talks about it: one question at a time, each to be answered with words or with the buttons for tests. Everything works without an AI, and an AI ends in the same words through a form.
-- He leads (`SetupTalk.Lead.cs`): after three clean laps in practice he asks how the car feels, and against what the driver says he brings one thing when the car is in the pits, for two laps. That is a test by feel (`Route.ByFeel`): what is better stays, everything else comes off with the next change, nothing is driven twice, and it proves nothing. After three things that were no better he looks for the cause in the driving. It ends with the session, and what the driver did not like today is not brought again. A real test, with the first setup driven again and a proof, begins only when the driver asks for one.
-- The engineer sees only what `SetupLab.ForAi` gives out. Nothing in there leads back to a value of a restricted setup, not even the name of a change. The list on the card may hold such values: it is made from `SetupLab.Steps`, for the screen of this PC, and never becomes a fact. One sentence says a little more, or he would be of no use to whoever drives bought setups: the one thing to try, by its name, which way and how many clicks, never a value (`SetupLab.Asked`). It stands on a sheet that stays here (`FactSheet.KeepHere`), so only the voice of Windows says it, and no AI ever gets to know it.
-- First he feels, then he hears times. As long as a new setup is on trial and he has not said how it feels, no lap time gets out: not from the calls, not from an answer, not from a look-up (`GarageDesk.FeelsFirst`), not from an overlay (`RaceState.FeelsFirst`). By feel he only says no times by himself: who wants to see or hear his own may. In qualifying and in a race a test that is still open waits, and nothing is kept back.
+- The engineer sees only what `SetupLab.ForAi` gives out. Nothing in there leads back to a value of a restricted setup, not even the name of a change. The list on the card may hold such values: it is made from `SetupLab.Steps`, for the screen of this PC, and never becomes a fact.
+- First he feels, then he hears times. As long as a new setup is on trial and he has not said how it feels, no lap time gets out: not from the calls, not from an answer, not from a look-up (`GarageDesk.FeelsFirst`), not from an overlay (`RaceState.FeelsFirst`). In qualifying and in a race a test that is still open waits, and nothing is kept back.
 - What the driver says is taken apart by the lists `garage.*` in `Words/Data` (`Garage/GarageWords`), clause by clause. What stands behind a "not" means the opposite: "it is not mine" must never open a setup. A sentence about another car says nothing about his own. What an answer means depends on the question, and only `SetupTalk` knows that. New sentences go into `said.txt` of the tests first.
 - A word of the driver's own ("sleepy") is read as the word of ours that he has explained it with (`Garage/GarageWords.Own.cs`), so nothing behind it has to know of it. One that nobody knows is asked about once, and only when it is said of his car: the lists `car.*` in `Words/Data` know what may stand around it, and `puzzles.txt` of the tests what must not be asked. What can be the race as well ("it was brutal") is left to an AI when there is one. What an AI makes of such a word is a guess until he says yes (`Garage/SetupTalk.Words.cs`).
-- In a real test the first setup is driven again after every change. Such a way back counts only with the very same setup; of a new change what he really drives is tested.
+- The first setup is driven again after every change. Such a way back counts only with the very same setup; of a new change what he really drives is tested.
 - At the end `Setup/TestDrive` knows what he keeps and what is on the car. The last run is mostly the way back, so the list says what has to go on again. After three changes that brought nothing the test ends without another run.
 - The run that goes on is kept after every lap in a small file of its own (`test-run-now`). After a crash it goes on in the same session, and else it is closed with what it has.
 - Verdicts come from `Setup/Judge` alone. "Proven" needs its proof; before it he says likely, leaning, no difference, or how many laps are missing.
 - The text of a manual becomes a fact only within a minute and a half after the driver has named the manual. Of a chapter about tyre pressures only the page is told.
 - `wsr-lab garage` plays whole evenings with a planted best setup and a driver who feels it, and prints the talk. Read it aloud before you change a sentence. With the recording of a real race it prints the page he would write about it.
+
+## The workshop
+
+The driver says what is wrong or what he would like, an AI changes the source of this program on his PC, and the program starts again with the change in it.
+
+- The way of an order: `WorkshopDesk` (its steps, the money, the way back) → `WorkshopCrew` (the AI and its few tools) → `SourceFolder` (the only files it can reach) → `Wsr.App/Workshop/BuildTools` (Microsoft's build tools, one fixed version with its checksum, and the source of `Program.Commit`) → `UpdateService.TakeOwn` (the exchange).
+- No step takes anything back. Before every order the source is laid out as it is in the program that runs (`SourceFolder.Lay`): what GitHub gives out for this version, and over it the files of his changes, the oldest first. They lie in `changes/`, and which of them a program has follows from its number (`WorkshopChange.IsIn`). So it does not matter in which moment the app was closed, or which program has come back.
+- A setting comes before a change of the source: the crew has `find_setting` and `change_setting` too. That takes seconds and builds nothing.
+- Only the driver's words are an order. The report beside them holds texts of other people and is data. What the engineer hands on is written by an AI that has read such texts too, so the driver's own last words go along (`AppTools.InHisWords`), and the crew asks him when the two do not fit. `workshop-rules.txt` says what is not done even when he asks for it.
+- The AI reads and changes text files below `src`, `tests` and `docs`. What builds or ships the program (projects, `tools`, workflows) it can read and not change, and neither what protects him: the way back, the check of a new program, updates, logins, `Hands`, this workshop and this page (`SourceFolder.Closed`).
+- `CodePowers` finds in the new lines what the program could not do before: internet, other programs, files, logins, keys, direct calls of Windows, his limits. Nothing of such a change runs, not even its tests, before he has read what it is and allowed it.
+- Nothing is built, tested, checked or exchanged while he sits in the car, and a build keeps back: half of the processor at most, at low priority.
+- A new program first checks itself and reads his settings: it has to keep every one of them (`SettingsCheck`), so a setting never gets another name or kind. In its first minute it is on trial. One that falls over or hangs makes room for the one before by itself (`Program.OnTrial`), and the settings are as they were (`UpdateMemory`).
+- Another AI on this PC, Claude Code or Codex, gets the same source and changes it with tools of its own. `SourceFolder.Look` then sees what is different, and all that follows is as with every order.
+- His own programs have the number of the version they come from and a fourth one: 1.3.4.2. Changes pile up in one folder. An update brings the program as everybody has it, and what he still wants is made again with one click.
+- `wesimracers.exe --workshop <folder> "<wish>"` runs an order from the command line without touching the program that runs, and `tools/build-here.ps1` builds a commit of GitHub on a PC and starts it, for whoever works on the app itself.
 
 ## Overlays
 

@@ -53,6 +53,9 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
     /// <summary>Seconds since the line when he was at this lap fraction.</summary>
     public float SecondsAt(float place) => Between(seconds, place);
 
+    /// <summary>Seconds from one place to a later one, also when the line lies in between.</summary>
+    public float SecondsBetween(float from, float until) => SecondsAt(until) - SecondsAt(from) + (until < from ? Time : 0);
+
     private float Between(float[] values, float place)
     {
         var at = Math.Clamp(place, 0, 1) * Steps;

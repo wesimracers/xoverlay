@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 
@@ -24,7 +25,7 @@ public interface IVoiceEngine : IDisposable
 /// </summary>
 public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines) : ILocalVoice
 {
-    private const string Install = "Windows has no voice for this language. Add one in Windows Settings > Time & language > Speech > Add voices.";
+    private const string Install = $"{VoicesState.NoVoice} The page Engineer has a button for it, under How he talks.";
     private readonly object _gate = new();
     /// <summary>The thread that hangs in an engine, for each of them.</summary>
     private readonly Worker?[] _stuck = new Worker?[engines.Count];
@@ -51,6 +52,16 @@ public sealed class LocalVoice(params IReadOnlyList<Func<IVoiceEngine>> engines)
                 Give(null);
             }
             return _voices;
+        }
+    }
+
+    /// <summary>There may be other voices now: the next look asks Windows again.</summary>
+    public void LookAgain()
+    {
+        lock (_gate)
+        {
+            if (_worker is { } worker) Replace(worker);
+            Volatile.Write(ref _nextLook, 0);
         }
     }
 

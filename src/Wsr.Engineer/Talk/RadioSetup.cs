@@ -47,6 +47,9 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
     /// <summary>What the driver's own words for his car mean.</summary>
     public Func<IReadOnlyList<OwnWord>> Words { get; init; } = static () => [];
 
+    /// <summary>The brains can change the program itself when he asks for it, see <see cref="AppTools"/>.</summary>
+    public bool HasHands { get; init; }
+
     /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
     public bool IsOver { get; init; }
 }
