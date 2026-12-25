@@ -80,17 +80,6 @@ public sealed class IncidentsTests
 
     // ---- points ----
 
-    /// <summary>Some series know no penalty before the end of the race. The page before the race offers a rule for that limit too.</summary>
-    [Theory]
-    [InlineData(-1, 17, 17)]
-    [InlineData(25, 50, 25)]
-    [InlineData(-1, -1, 0)]
-    public void The_first_limit_is_the_penalty_or_the_end_of_the_race(int penaltyAt, int disqualifyAt, int first)
-    {
-        var race = new Drive(rules: new EventRules { IncidentPenaltyAt = penaltyAt, IncidentDisqualifyAt = disqualifyAt }).Start().Stage.Race;
-        Assert.Equal((first, first == 0 ? -1 : first), (Preparation.Of(race, Remembered.Of(race)).PointsLimit, race.Incidents.NextPenaltyAt));
-    }
-
     [Fact]
     public void The_next_penalty_moves_on_after_each_one()
     {

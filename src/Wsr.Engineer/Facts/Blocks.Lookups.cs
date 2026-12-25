@@ -375,15 +375,15 @@ internal sealed partial class Blocks
     /// </summary>
     internal static void InTwoNumbers(FactSheet sheet, RaceBill bill, bool hasWon)
     {
-        const float worthIt = 1;
+        const float much = 0.25f, worthIt = 1;
         if (!(MathF.Abs(bill.Gap) >= worthIt)) return;
         if (bill.Gap < 0)
         {
             if (hasWon) sheet.Add("won_by", -bill.Gap, FactKind.Seconds);
             return;
         }
-        var most = bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds);
-        if (bill.MissesTooMuch() || !(most.Seconds >= worthIt) || most.Part is BillPart.LapToLap or BillPart.Yellow or BillPart.NotSeen) return;
+        var (unseen, most) = (bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen), bill.Lines.Where(line => !line.IsEstimate).MaxBy(line => line.Seconds));
+        if (Math.Max(unseen.MyCount, unseen.TheirCount) > bill.Laps * much || !(most.Seconds >= worthIt) || most.Part is BillPart.LapToLap or BillPart.Yellow or BillPart.NotSeen) return;
         sheet.Add("behind", bill.Gap, FactKind.Seconds).Add($"lost_{WordFor(most.Part)}", most.Seconds, FactKind.Seconds);
     }
 

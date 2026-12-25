@@ -19,11 +19,6 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
 
-    /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
-    /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
-    /// <param name="textSize">Of this overlay, beside that of all.</param>
-    public static int SizeOf(float valuePixels, LookSettings look, float textSize = 1) => Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * textSize), 11, 120);
-
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
     public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
@@ -34,7 +29,8 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
-        var size = SizeOf(valuePixels, look, settings.TextSize);
+        // A wrong number in the file must not make windows larger than the screen.
+        var size = Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * settings.TextSize), 11, 120);
         var start = spec.StartSize(settings.Options);
         Size = (settings.Width > 0 ? settings.Width : (int)(start.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(start.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);

@@ -158,7 +158,7 @@ internal sealed class FuelNotice() : Notice("fuel")
         else if (outlook == Outlook.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
         else if (outlook == Outlook.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
         // Only as an answer to "short", and as urgent: until then he lifts and loses time.
-        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].RealStops), urgency: 2);
+        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length), urgency: 2);
         else Drop();
     }
 
@@ -182,7 +182,7 @@ internal sealed class FuelNotice() : Notice("fuel")
 
     /// <summary>"Good to the end": he has come home without another stop.</summary>
     public override Verdict? Judge(RaceState race, Remark remark) =>
-        race.Me < 0 ? null : race.Pits[race.Me].RealStops > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
+        race.Me < 0 ? null : race.Pits[race.Me].Stops.Length > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
 }
 
 /// <summary>Is the car hurt? Asked by himself only when a stop is near and something has touched the car since the last one.</summary>
@@ -200,12 +200,14 @@ internal sealed class DamageNotice() : Notice("damage")
             Drop();
             return;
         }
-        var (check, pits) = (race.Driving.Health, race.Pits[race.Me]);
-        if (check.Trust == Trust.Unknown || check.SinceLap <= pits.LastStopLap || next.Lap - LapOf(race) > LapsBefore || _toldFor == pits.RealStops) Drop();
+        var check = race.Driving.Health;
+        var stops = race.Pits[race.Me].Stops;
+        var since = stops is [.., var last] ? last.Lap : 0;
+        if (check.Trust == Trust.Unknown || check.SinceLap <= since || next.Lap - LapOf(race) > LapsBefore || _toldFor == stops.Length) Drop();
         else Want(race, "answer.damage", AsLongAsTrue, urgency: 3);
     }
 
-    protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].RealStops;
+    protected override void Over(RaceState race, Remark remark) => _toldFor = race.Pits[race.Me].Stops.Length;
 }
 
 /// <summary>The rules he made for himself before the race: read back when one is about to be broken, at most twice.</summary>
@@ -259,7 +261,7 @@ internal sealed class RuleNotice() : Notice("own-rules")
         {
             case OwnRuleKind.CalmUntilLap: return lap <= rule.Value && (_trouble || race.Now - _pressing > Presses);
             case OwnRuleKind.CarefulFromPoints: return race.Incidents.Points >= rule.Value && (_trouble || race.Now - _pressing > Presses);
-            case OwnRuleKind.StopNoLaterThanLap: return lap >= rule.Value - 1 && lap <= rule.Value && race.Pits[race.Me].RealStops == 0 && !race.Pits[race.Me].InLane;
+            case OwnRuleKind.StopNoLaterThanLap: return lap >= rule.Value - 1 && lap <= rule.Value && race.Pits[race.Me].Stops.Length == 0 && !race.Pits[race.Me].InLane;
             default:
                 lasts = float.NaN;
                 for (var i = 0; i < race.Track.Corners.Count; i++)
