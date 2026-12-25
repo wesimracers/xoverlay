@@ -262,6 +262,33 @@ public sealed class TimingStandingsTests
         }
     }
 
+    /// <summary>Seen in a public race: a car was gone when the green flag came and back seven seconds later, still before the line and on "its first lap". It led its class for eight seconds, everybody else 94 seconds behind.</summary>
+    [Fact]
+    public void Who_comes_back_before_the_line_just_after_the_green_flag_has_not_driven_a_lap()
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(4));
+        var late = stage.Cars[3];
+        (late.Distance, late.Laps, late.Slower, late.Away) = (-0.045, -1, 4, true);
+        stage.Run(7);
+        (late.Away, late.Laps) = (false, 0);
+        stage.Run(0.5);
+        stage.Run(3, IsLast);
+        Assert.InRange(late.Distance, -0.04, -0.001);
+        // Over the line iRacing gives him one more and takes it back.
+        stage.RunTo(0.001, 3);
+        late.Laps = 1;
+        stage.Run(5, IsLast);
+        late.Laps = null;
+        stage.Run(5, IsLast);
+
+        void IsLast()
+        {
+            if (!double.IsNaN(stage.Race.Frame.Cars[3].RaceDistance)) Assert.Equal(late.Distance, stage.Race.Frame.Cars[3].RaceDistance, 0.03);
+            Assert.Equal([0, 1, 2, 3], Order(stage.Race.Standings.Mine!));
+            Assert.True(Row(stage, 2).GapToLeader < 3, $"{Row(stage, 2).GapToLeader:F1} s behind the first car");
+        }
+    }
+
     /// <summary>A towed car stands in its box at once. Where the boxes lie before the line it had won most of a lap: it led its class until everybody had come past, again and again in the three hours.</summary>
     [Fact]
     public void Who_is_towed_to_a_box_before_the_line_has_not_won_places()

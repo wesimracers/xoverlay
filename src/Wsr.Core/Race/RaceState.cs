@@ -211,7 +211,9 @@ public sealed class RaceState
         var rollsBack = from + 1 - to is >= 0 and < roll && now - since < unseen;
         if (!(MathF.Abs(way) < atOnce && (now - since < unseen || MathF.Abs(way) * length < metre))) own.Laps = GameCounts;
         else if (own.Laps != GameCounts && MathF.Round(from - to) is not 0 and var over) own = (own.Laps + (int)over, now);
-        if (own.Laps == GameCounts && sample.LapsCompleted < 0) own = (sample.LapFraction < justOver ? 0 : -1, now);
+        // Who was away at the green flag comes back on his first lap at once. So far nobody has come since then.
+        var tooFar = sample is { LapsCompleted: 0, LapFraction: > 0.5f } && sample.LapFraction * length > TrafficTrail.FastestCar * Session.TimeGone;
+        if (own.Laps == GameCounts && (sample.LapsCompleted < 0 || tooFar)) own = (sample.LapFraction < justOver ? 0 : -1, now);
         if (own.Laps >= 0 && now - own.At > takenBack && (own.Laps > 0 || sample.LapsCompleted > 0)) own.Laps = GameCounts;
         if (own.Laps != GameCounts)
         {
