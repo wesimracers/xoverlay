@@ -145,6 +145,8 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: < 1 } || !plan.Available || plan.LapsKnown < EnoughLaps || race.Strategy.Plan is not { Stops.Count: 0 } || race.Strategy.Goal.Kind == GoalKind.Save)
         {
             _outlook = Outlook.Unknown;
+            // Then he also waits to hear that it is enough.
+            if (race.Strategy.Goal is { Kind: GoalKind.Save, Reason: GoalReason.SavingReachesTheFlag }) _shortOn = LapOf(race);
             if (Waits is not { Call: "fuel.low" or "energy.low" }) Drop();
             return;
         }
@@ -153,8 +155,8 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (race.Now - _since < Settled || outlook == Outlook.Enough) Drop();
         else if (outlook == Outlook.Short && (_shortOn < 0 || (LapOf(race) - _shortOn >= AgainAfter && -plan.Margin > _short + Worse))) Want(race, Name(race, "fuel.short", "energy.short"), AsLongAsTrue);
         else if (outlook == Outlook.Tight && _shortOn < 0) Want(race, Name(race, "fuel.tight", "energy.tight"), AsLongAsTrue);
-        // Only as an answer to "short".
-        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length));
+        // Only as an answer to "short", and as urgent: until then he lifts and loses time.
+        else if (outlook == Outlook.ToSpare && _shortOn >= 0) Want(race, Name(race, "fuel.good", "energy.good"), AsLongAsTrue, forecast: new(race.Finish.SecondsToGo + 60, Low: race.Pits[race.Me].Stops.Length), urgency: 2);
         else Drop();
     }
 
