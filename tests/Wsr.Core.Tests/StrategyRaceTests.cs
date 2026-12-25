@@ -87,6 +87,25 @@ public sealed class StrategyRaceTests
         Assert.Equal(1, stops);
     }
 
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void Nobody_is_asked_to_save_while_his_tank_is_filled(Sim sim)
+    {
+        var goal = typeof(StrategyDesk).GetProperty(nameof(StrategyDesk.Goal))!;
+        var (onTheWay, served) = (0, 0);
+        Play(DemoScript.Dry with { Sim = sim }, 3000, null, (race, _) =>
+        {
+            if (!race.Pits[race.Me].InLane) return;
+            var isServed = race.Pits.Mine.Step >= StopStep.Work;
+            if (isServed) served++;
+            else onTheWay++;
+            Assert.Equal(!isServed && onTheWay > 1, race.Strategy.Goal.Kind == GoalKind.Save);
+            if (served == 0) goal.SetValue(race.Strategy, new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, race.Frame.PlayerCar.Lap));
+        });
+        Assert.True(onTheWay > 5 && served > 10, $"{onTheWay} {served}");
+    }
+
     /// <summary>On the first lap on wet tyres nobody knows what they use. What the laps before have shown is still a better plan than none.</summary>
     [Fact]
     public void The_plan_stays_after_a_change_to_other_tyres()
