@@ -105,6 +105,33 @@ public sealed class SizesTests : WithFolder
         }
     }
 
+    /// <summary>He has fitted them into his scene in OBS, which has a look of its own. The phone had his. What he does with the overlays on his screen changes nothing on either.</summary>
+    [Fact]
+    public void The_overlays_for_viewers_and_on_the_phone_keep_their_size_too()
+    {
+        System.IO.File.WriteAllText(File, """
+            {
+              "format": 1, "look": { "textSize": 0.8 }, "overlays": { "info": { "on": true } },
+              "stream": { "page": { "on": true, "look": { "textSize": 1.5 }, "overlays": { "info": { "on": true, "textSize": 1.2 } } }, "phone": { "on": true, "overlays": { "info": { "on": true } } } }
+            }
+            """);
+        var settings = new SettingsStore(_folder).Current;
+        settings.MakeLarger(3);
+        var (viewers, phone) = (settings.Stream.Page.Overlays["info"], settings.Stream.Phone.Overlays["info"]);
+        Assert.Equal(1.8f, viewers.TextSize, 0.0001f);
+        Assert.Equal(0.8f, phone.TextSize, 0.0001f);
+        Assert.Equal(2.4f, settings.Overlays["info"].TextSize, 0.0001f);
+        Assert.Equal(1, settings.Stream.Page.Look.TextSize);
+        // What the version before drew for them.
+        Assert.Equal((809, 359), (WidthOf(viewers), WidthOf(phone)));
+
+        static int WidthOf(OverlaySettings one)
+        {
+            var overlay = new InfoOverlay();
+            return overlay.Measure(Race.Value, new OverlayStyle(overlay.Spec, one, Look, Race.Value.Race.Info, CockpitStage.Fonts, 20)).Width;
+        }
+    }
+
     /// <summary>He goes back, or another Windows user of the same folder has not updated yet.</summary>
     [Fact]
     public void An_earlier_version_that_reads_the_file_afterwards_shows_the_same_and_nothing_grows_with_every_start()

@@ -153,15 +153,21 @@ public sealed class AppSettings
 
     /// <summary>
     /// The size of all overlays together, as earlier versions had it, goes into that of every single one, and the width that the panel Now had among its options into the one that every overlay has: one
-    /// number says how large an overlay is, and on the screen nothing changes. An older version that reads the file afterwards shows the same size.
+    /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size.
     /// </summary>
     internal void TakeEarlierSizes()
     {
         const string now = "now", width = "width";
-        if (Look.TextSize is > 0 and < float.PositiveInfinity) MakeLarger(Look.TextSize);
-        Look.TextSize = 1;
-        if (Format < 2)
-            foreach (var (_, size) in Sizes()) size.Wide = 0;
+        // The phone is a screen of his own and has his look, viewers have another one.
+        foreach (var (look, sizes) in new (LookSettings, IEnumerable<OverlaySize>)[] { (Look, Sizes().Select(static one => one.Size).Concat(Stream.Phone.Overlays.Values)), (Stream.Page.Look, Stream.Page.Overlays.Values) })
+        {
+            foreach (var size in sizes)
+            {
+                if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
+                if (Format < 2) size.Wide = 0;
+            }
+            look.TextSize = 1;
+        }
         Format = 2;
         foreach (var (overlays, places) in Layouts.Select(static layout => (layout.Overlays, layout.Places)).Append((Overlays, Places)))
         {
