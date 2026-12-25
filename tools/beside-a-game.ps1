@@ -20,7 +20,7 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     New-Item -ItemType Directory -Force $data | Out-Null
     $on = @{}
     foreach ($id in 'relative', 'standings', 'rpm', 'fuel', 'tyres', 'weather', 'sectors', 'info', 'delta', 'inputs', 'now', 'strategy', 'map', 'alerts', 'engineer') { $on[$id] = @{ on = $true } }
-    @{ general = @{ firstRunDone = $true; startHidden = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+    @{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
     Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$program.exe" -Force
     $running = Start-Process "$Game/$program.exe" -ArgumentList $name, 'at=1200', 'minutes=5', "log=$data/game.txt" -PassThru
     Start-Sleep 5
@@ -48,7 +48,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $data = "$Out/coach"
 New-Item -ItemType Directory -Force $data | Out-Null
 $target = @{ sound = $true; soundInRaces = $true; onlyTheWorst = $false; pace = 'likeTheTarget' }
-@{ general = @{ firstRunDone = $true; startHidden = $true }; overlays = @{ inputs = @{ on = $true } }; race = @{ target = $target }; engineer = @{ speakerDelays = @{ nowhere = 0 } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+@{ general = @{ firstRunDone = $true }; overlays = @{ inputs = @{ on = $true } }; race = @{ target = $target }; engineer = @{ speakerDelays = @{ nowhere = 0 } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
 $running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', "coach=$data/Documents", 'leaves=150', 'at=0', 'minutes=6', "log=$data/game.txt" -PassThru
 Start-Sleep 4
 $p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background', '--no-sound' -PassThru
