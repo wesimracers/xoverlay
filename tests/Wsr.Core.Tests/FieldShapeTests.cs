@@ -177,4 +177,25 @@ public sealed class FieldShapeTests
         Assert.True(evening.Track.Ready);
         Assert.InRange(changes, 0, 2);
     }
+
+    /// <summary>In iRacing the road comes from his own laps, and with each of them it is known a little better. As long as nobody would see a difference the picture stays as it is.</summary>
+    [Fact]
+    public void From_lap_to_lap_of_his_own_the_map_stays_as_it_is()
+    {
+        var evening = new TrackEvening(DemoScript.Dry with { Field = [(DemoScript.Gtp, 1)], Player = 0, Formation = 10, Noise = 0.02f });
+        var (context, fonts) = (new OverlayContext(evening.Race), new FontSet([new BuiltInFonts()], BuiltInFonts.Family));
+        var style = new OverlayStyle(_map.Spec, new OverlaySettings(), new LookSettings(), evening.Info, fonts, 15);
+        ulong last = 0;
+        var changes = new List<double>();
+        for (var laps = 1.1; laps < 9; laps += 0.05)
+        {
+            evening.RunLaps(laps);
+            var list = new DisplayList();
+            list.Begin(384, 272, style.Background);
+            _map.Compose(context, style, list);
+            if (list.StillHash != last) changes.Add(laps);
+            last = list.StillHash;
+        }
+        Assert.InRange(Assert.Single(changes), 1, 1.2);
+    }
 }
