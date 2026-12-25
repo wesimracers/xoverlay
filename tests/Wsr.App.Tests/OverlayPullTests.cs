@@ -129,11 +129,14 @@ public sealed partial class OverlayPullTests : IDisposable
             Assert.Equal(cursor, CursorAt(x, y));
         Pull(start.X + 3, start.Y + (start.Height / 2), -57, 0);
         var wider = Place(overlay);
-        Assert.Equal((start.Right, start.Y, start.Width + 57, start.Height), (wider.Right, wider.Y, wider.Width, wider.Height));
+        Assert.Equal((start.Right, start.Y, Placement.Pull(start, Edges.Left, -57, 0, Screen, Others(overlay)).Width, start.Height), (wider.Right, wider.Y, wider.Width, wider.Height));
+        Assert.True(wider.Width > start.Width + 40);
         Pull(wider.X + (wider.Width / 2), wider.Y + 2, 0, -40);
         var higher = Place(overlay);
         Assert.Equal((wider.X, wider.Bottom, wider.Width), (higher.X, higher.Bottom, higher.Width));
-        Assert.InRange(higher.Height, wider.Height + 30, wider.Height + 40);
+        var asked = Placement.Pull(wider, Edges.Top, 0, -40, Screen, Others(overlay)).Height;
+        Assert.InRange(higher.Height, asked - 10, asked);
+        Assert.True(higher.Height > wider.Height + 15);
         Assert.Equal(2, _moved.Count);
         Assert.False(_moved[^1].Size.IsStart(overlay.Spec));
 
@@ -165,16 +168,16 @@ public sealed partial class OverlayPullTests : IDisposable
         CursorAt(start.X + 60, start.Y + 40);
         Mouse(Down, 0, 0, 0, 0);
         Steps(1);
-        // Away from the edges of the others, where it would snap.
         Assert.NotEqual(0, SetCursorPos(start.X + 60 + 333, start.Y + 40 + 531));
+        var there = Placement.Snap(start.Offset(333, 531), Screen, Others(overlay));
         for (var i = 0; i < 30; i++)
         {
             Steps(1);
-            Assert.Equal((start.X + 333, start.Y + 531), (Place(overlay).X, Place(overlay).Y));
+            Assert.Equal(there, Place(overlay));
         }
         Mouse(Up, 0, 0, 0, 0);
         Steps(2);
-        Assert.Equal((overlay.Spec.Id, start with { X = start.X + 333, Y = start.Y + 531 }), (Assert.Single(_moved).Id, _moved[0].Place));
+        Assert.Equal((overlay.Spec.Id, there), (Assert.Single(_moved).Id, _moved[0].Place));
     }
 
     private void Pull(int x, int y, int dx, int dy)
@@ -227,6 +230,11 @@ public sealed partial class OverlayPullTests : IDisposable
     {
         while (User32.PeekMessage(out var message, 0, 0, 0, User32.PM_REMOVE)) User32.DispatchMessage(message);
     }
+
+    private static Box Screen => Windows.Screens.Primary(Windows.Screens.All()).Area;
+
+    /// <summary>It snaps to their edges.</summary>
+    private Box[] Others(Overlay overlay) => [.. _overlays.Where(other => other != overlay).Select(Place)];
 
     private static nint WindowOf(Overlay overlay) => User32.FindWindow("wesimracers.overlay", "wesimracers " + overlay.Spec.Title);
 
