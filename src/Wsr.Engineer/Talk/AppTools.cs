@@ -91,7 +91,7 @@ public static class AppTools
         return changed.Complaint.Length > 0 ? $"Not done. {changed.Complaint}" : $"Done. It was {changed.Was} and is {changed.Now} now.";
     }
 
-    private static string Line(PageSetting setting) => $"{setting.Id} = {setting.Value} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();
+    private static string Line(PageSetting setting) => $"{setting.Id}{(setting.Value.Length > 0 ? $" = {setting.Value}" : "")} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();
 
     private static string Given(ToolCall call, string name) => AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given) ? given.Text(name) : "";
 }
