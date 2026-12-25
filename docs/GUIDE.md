@@ -124,7 +124,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 - Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
 - Portuguese from Portugal he understands worse than the other languages.
 - If you got his ears with an earlier version, the page offers better ones. He understands more with them, above all when you mumble or speak English with an accent. The former ones may stay: remove the better ones, and he uses them again.
-- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
+- While you drive the ears need about 650 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
 
 **With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. He goes on with the free Windows voice until you choose another one beside the key. What he does not know by heart the AI thinks about. Claude only thinks: with that key alone he does not hear you, so he needs his free ears too.
 
@@ -137,6 +137,8 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Free ears and Windows | – | yes | yes |
 
 Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
+
+**Which AI thinks, and how hard**, you choose on the page *Engineer* under *His brain*: the company, the model, the effort, and for models that can do it an answer without thinking, or a faster one for more money. With a Claude key it starts with Sonnet at medium effort, with the others with their model of the same class. Below it stands what an answer really takes and costs. *Another AI while I drive* is for a quicker one at the wheel. The workshop uses the same AI until you choose another one there.
 
 **He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own: only what is important and a word after your best laps; in practice something after every lap and in a race about two calls a lap when there is something to tell; or everything he has. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
 
