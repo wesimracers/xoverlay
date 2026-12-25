@@ -347,9 +347,6 @@ public struct WeatherSample
     public float AirTemp, TrackTemp;
     /// <summary>0 unknown, 1 dry, 2 mostly dry, 3 very lightly wet, 4 lightly wet, 5 moderately wet, 6 very wet, 7 extremely wet.</summary>
     public byte Wetness;
-    /// <summary>From this step on the road counts as wet: cars slide at other places then, brake elsewhere, and passing costs something else.</summary>
-    public const byte WetFrom = 3;
-    public readonly bool IsWet => Wetness >= WetFrom;
     /// <summary>Race control allows wet tyres.</summary>
     public bool DeclaredWet;
     /// <summary>Rain intensity 0..1.</summary>

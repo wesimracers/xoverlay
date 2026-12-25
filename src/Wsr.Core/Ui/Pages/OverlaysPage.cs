@@ -1,3 +1,4 @@
+using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -169,10 +170,7 @@ public sealed class OverlaysPage : Page
         ui.Space(8);
         var foot = ui.Take(ui.Px(36));
         ui.LinkAt(foot.X + ui.Px(12), foot.Y, foot.Height, layouts.Count == 0 ? OwnLayout : "Add a layout", out var add);
-        if (!add) return;
-        AddLayout(app);
-        // Its name, and the way back to the normal one, stand above the list.
-        ui.ScrollTo = 0;
+        if (add) AddLayout(app);
     }
 
     private void DrawEntry(Ui ui, Edited it, bool chosen)

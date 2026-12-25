@@ -7,8 +7,11 @@ namespace Wsr.Core.Ui.Pages;
 /// <summary>When something comes by itself: the same questions and the same sentence for a layout of the overlays and for a profile of the buttons.</summary>
 internal static class WhenRows
 {
-    private static readonly (SessionKind Kind, string InWords)[] Sessions =
-        [(SessionKind.Testing, "in testing"), (SessionKind.Practice, "in practice"), (SessionKind.Qualifying, "in qualifying"), (SessionKind.WarmUp, "in the warm-up"), (SessionKind.Race, "in the race")];
+    private static readonly (SessionKind Kind, string Title, string InWords)[] Sessions =
+    [
+        (SessionKind.Testing, "Testing", "in testing"), (SessionKind.Practice, "Practice", "in practice"), (SessionKind.Qualifying, "Qualifying", "in qualifying"), (SessionKind.WarmUp, "Warm-up", "in the warm-up"),
+        (SessionKind.Race, "Race", "in the race"),
+    ];
 
     /// <param name="noGame">What it means that no game is chosen.</param>
     /// <param name="here">The car that is driven now, and its class: as the game writes it and as people say it. Only the running game knows the first.</param>
@@ -18,7 +21,7 @@ internal static class WhenRows
         const string none = "None chosen: in all of them.";
         var changed = ui.Choice("Game", ref when.Game, [(Sim.None, noGame), .. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(sim => (sim, sim.Name()))]);
         ui.Row("Only in these sessions", none, 0, out _);
-        changed |= Choose(ui, "sessions", when.Sessions, [.. Sessions.Select(session => (session.Kind, session.Kind.Name()))]);
+        changed |= Choose(ui, "sessions", when.Sessions, [.. Sessions.Select(session => (session.Kind, session.Title))]);
         var cars = here.Where(car => car.Value.Length > 0).Concat(when.Cars.Select(car => (car, nameOf(car)))).DistinctBy(car => car.Item1).ToArray();
         ui.Row("Only in these cars", cars.Length == 0 ? "Get into a car, then you can choose it here." : none, 0, out _);
         return cars.Length > 0 && Choose(ui, "cars", when.Cars, cars) || changed;

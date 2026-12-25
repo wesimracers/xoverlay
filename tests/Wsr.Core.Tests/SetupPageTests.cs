@@ -77,29 +77,6 @@ public sealed class SetupPageTests
         Assert.Contains("Likely better", window.Text, StringComparison.Ordinal);
     }
 
-    /// <summary>"Start" stands below the plan. Whoever has scrolled down to it would look at the end of a list while the thing to do, and later the question, stands above it.</summary>
-    [Fact]
-    public void What_to_do_now_is_in_sight_whenever_it_changes()
-    {
-        var evening = Two();
-        // The slider is on the right side of its line: a long evening has many runs.
-        var window = new SetupWindow(evening, 860, 560).Click("How long will you drive?", right: 470);
-        Down("Start").Click("Start");
-        Assert.InRange(evening.View.Test!.Runs.Count, 9, 99);
-        Assert.Contains("Drive 3 clean laps", window.Text, StringComparison.Ordinal);
-        window.ScrollDown();
-        evening.Drive(3);
-        Assert.Contains("Load race_v3", window.Wait().Text, StringComparison.Ordinal);
-        Down("End the test").Click("End the test");
-        Assert.Contains("What shall we test?", window.Text, StringComparison.Ordinal);
-
-        SetupWindow Down(string to)
-        {
-            for (var i = 0; i < 10 && !window.Text.Contains(to, StringComparison.Ordinal); i++) window.ScrollDown();
-            return window;
-        }
-    }
-
     [Fact]
     public void Every_answer_of_the_wheel_can_also_be_clicked()
     {

@@ -218,7 +218,8 @@ public sealed class SetupLab : ITestBench
         var count = 0;
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (car != race.Me && race.SameClass(car, race.Me) && race.Pace[car].Now is > 0 and var pace) all[count++] = pace;
-        return count < 3 ? float.NaN : PaceBook.MedianOf(all[..count]);
+        all[..count].Sort();
+        return count < 3 ? float.NaN : all[count / 2];
     }
 
     private void TakePasses(RaceState race)

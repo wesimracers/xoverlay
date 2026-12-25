@@ -140,7 +140,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         var gallons = _stage.Style(Overlay, look: new LookSettings { MetricUnits = false });
         // 62 L are 16.38 gal: less than what is needed would end the race.
         Assert.Contains("16.4 gal|M", ViewsStage.Rows(Draw(Moment, gallons))[1]);
-        var rows = Rows(Moment with { Plan = Plan(new PlannedStop(24, 30, 64, 'M')) });
+        Assert.Contains("|63 L|", Rows(Moment with { Plan = Plan(Stop(24, 62.2f)) })[1]);
+        var rows = Rows(Moment with { Plan = Plan(new PlannedStop(24, 30, 63.3f, 'M')) });
         Assert.Contains("NRG|64%|M", rows[1]);
         Assert.DoesNotContain(rows, row => row.Contains("30 L"));
     }

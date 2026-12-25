@@ -1,7 +1,15 @@
 set -o pipefail
 mkdir -p out
-export REPORT=$PWD/out/nonsense PARTS=4
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300
-for part in 0 1 2 3; do PART=$part timeout 1500 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryNonsense" > out/t$part.txt 2>&1 & done; wait; true
-for f in out/t*.txt; do tail -n 4 $f; done | cut -c1-300
-cat out/nonsense* | cut -c1-600
+
+dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
+dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+if echo 'iracing:64:all-cpulimit' | grep -q pads; then
+  dotnet publish tools/Pad -c Release -o pad -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+  powershell -Command "Invoke-WebRequest 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe' -OutFile vigem.exe; (Start-Process ./vigem.exe -ArgumentList '/quiet','/norestart' -PassThru -Wait).ExitCode"
+fi
+ls -la out/app
+powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
+powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-cpulimit' -Settle 45 -Seconds 60 -Lines 14 -Profile ''
+rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
+

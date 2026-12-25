@@ -152,7 +152,7 @@ public sealed partial class StrategyDesk
     private RainAhead RainOf(float pace)
     {
         const float worthPlanning = 0.2f, longest = 1200;
-        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.IsWet || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
+        if (Race.Weather.ForecastTrust != Trust.Estimated || Frame.Weather.Wetness > 2 || Race.Tyres.Kind(Race.Me) == TyreKind.Wet) return new RainAhead(0, float.NaN, float.NaN);
         foreach (var point in Race.Weather.Forecast)
         {
             if (point.Chance < worthPlanning || point.To <= Frame.SessionTime) continue;

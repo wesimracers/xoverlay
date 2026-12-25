@@ -112,8 +112,7 @@ public sealed partial class WeatherTrend : RaceModule
         FeelWind(weather);
         NameRubber(weather.Rubber);
         var rain = weather.Rain > (Raining ? 0.001f : 0.01f);
-        // A shower comes and goes: it has stopped only after a minute without a drop.
-        if (!float.IsNaN(weather.Rain) && _rain.Take(rain, Race.Now, rain ? AMoment : OneMinute, out _)) Race.Events.Add(rain ? RaceEventKind.RainStarted : RaceEventKind.RainStopped);
+        _rain.Take(rain, Race.Now, rain ? AMoment : OneMinute, out _);
         if (weather.Wetness > 0 && _wetness.Take(weather.Wetness, Race.Now, AMoment, out var before))
             (_wetterAt, _drierAt) = weather.Wetness > before ? (Race.Now, double.NaN) : (double.NaN, Race.Now);
         // After the flag everybody rolls home: that says nothing about the track.
@@ -140,7 +139,7 @@ public sealed partial class WeatherTrend : RaceModule
             return;
         }
         Rubber = "";
-        for (var session = Math.Min(Frame.SessionIndex, Info.Sessions.Count - 1); session >= 0; session--)
+        for (var session = Frame.SessionIndex; session >= 0; session--)
         {
             if (!Info.RubberText.TryGetValue(session, out var text) || text.Length == 0) continue;
             var carried = text.EndsWith("carry over", StringComparison.OrdinalIgnoreCase);

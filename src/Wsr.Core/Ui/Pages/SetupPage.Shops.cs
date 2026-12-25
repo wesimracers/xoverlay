@@ -165,7 +165,7 @@ public sealed partial class SetupPage
     internal static void DrawBatch(Ui ui, ShopDesk shops, PlacedView placed, string text, string where = "")
     {
         using var scope = ui.Scope(placed.Id.ToString());
-        if (ui.RowButton(text, Format.Capital($"{(placed.From.Length > 0 ? $"from {placed.From}, " : "")}{where}{AfterRacePage.When(placed.At)}"), "Undo", ButtonLook.Quiet)) Ask(ui, () => shops.TakeBack(placed.Id));
+        if (ui.RowButton(text, Sentence($"{(placed.From.Length > 0 ? $"from {placed.From}, " : "")}{where}{AfterRacePage.When(placed.At)}"), "Undo", ButtonLook.Quiet)) Ask(ui, () => shops.TakeBack(placed.Id));
     }
 
     // ---- shops ----
@@ -257,7 +257,7 @@ public sealed partial class SetupPage
             }
         }
         var isWaiting = one.AddOn.NeedsLogin && !one.HasLogin;
-        var said = one.IsRunning ? "Fetching now." : one.Result.Length > 0 ? one.Started == default ? one.Result : $"{Format.Capital(AfterRacePage.When(one.Started))}: {one.Result}" : isWaiting ? "Enter the login first." : "It has not run yet.";
+        var said = one.IsRunning ? "Fetching now." : one.Result.Length > 0 ? one.Started == default ? one.Result : $"{Sentence(AfterRacePage.When(one.Started))}: {one.Result}" : isWaiting ? "Enter the login first." : "It has not run yet.";
         if (ui.RowButton("This week", shops.MayFetch || one.IsRunning ? said : $"{said} It waits until no game runs.", one.IsRunning ? "Stop" : "Fetch now", enabled: one.IsRunning || (shops.MayFetch && !isWaiting && !shops.View.AddOns.Any(other => other.IsRunning))))
             Ask(ui, one.IsRunning ? shops.StopFetching : () => shops.Fetch(id));
         foreach (var line in one.Said) ui.Paragraph(line, UiTheme.Soft, ui.Small);

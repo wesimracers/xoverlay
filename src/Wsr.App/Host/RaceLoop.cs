@@ -173,6 +173,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+            ProbeGc();
             if (started < _nextStatus) continue;
             Publish(started);
             CleanUpInTime();
@@ -183,6 +184,15 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _race.End();
         });
         Try("closing overlays", _overlays.Dispose);
+    }
+
+    private int _probeGcs;
+    private void ProbeGc()
+    {
+        if (GC.CollectionCount(0) is var gcs && gcs == _probeGcs) return;
+        var memory = GC.GetGCMemoryInfo(GCKind.Any);
+        Log.Info($"PROBE gc {gcs - _probeGcs} gen {memory.Generation} pause {memory.PauseDurations[0].TotalMilliseconds:F2} ms, promoted {memory.PromotedBytes / 1024} KB, heap {memory.HeapSizeBytes / 1048576.0:F1} MB, all pauses {GC.GetTotalPauseDuration().TotalMilliseconds:F1} ms, worker busy {_worker is Worker { IsBusyNow: true }}");
+        _probeGcs = gcs;
     }
 
     private void Wait()

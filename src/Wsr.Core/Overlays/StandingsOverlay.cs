@@ -234,7 +234,7 @@ public sealed class StandingsOverlay : Overlay
         Span<char> buffer = stackalloc char[16];
         for (var n = 0; n < best.Length; n++)
             foreach (ref readonly var row in table.Rows)
-                if (!best[..n].Contains(row.Car) && race.Laps[row.Car].LastCounts && (best[n] < 0 || race.Laps[row.Car].Last < race.Laps[best[n]].Last)) best[n] = row.Car;
+                if (!best[..n].Contains(row.Car) && TableParts.LastCounts(race, row.Car) && (best[n] < 0 || race.Laps[row.Car].Last < race.Laps[best[n]].Last)) best[n] = row.Car;
         var left = style.BarWidth + style.Unit;
         var width = (list.Width - left - style.Unit) / best.Length;
         for (var n = 0; n < best.Length; n++)
@@ -327,7 +327,7 @@ public sealed class StandingsOverlay : Overlay
         Span<char> buffer = stackalloc char[16];
         // Who has finished has done that many laps, whatever the game goes on counting.
         var lap = race.Laps[car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[car].Lap : 0;
-        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, race.Laps.BestOf(car), 2), style.Value, color, TextAlign.Right);
+        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, TableParts.BestLap(race, car), 2), style.Value, color, TextAlign.Right);
         else if (lap > 0) list.Text(cell, Format.Line(buffer, $"L{lap}"), style.Value, color, TextAlign.Right);
     }
 
