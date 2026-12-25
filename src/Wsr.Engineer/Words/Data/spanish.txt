@@ -491,6 +491,8 @@ hear.start = desde donde sali | de donde sali | donde sali | desde donde he sali
 hear.lapnow = en que vuelta estamos | en que vuelta estoy | en que vuelta vamos | en que vuelta voy | que vuelta es esta | cuantas vueltas llevo | cuantas vueltas llevamos | cuantas vueltas he dado | cuantas vueltas hemos dado
 hear.wholeads = quien va lider | quien va de lider | quien lidera | quien es el lider | quien va primero | quien va en cabeza | quien esta en cabeza | quien esta liderando
 hear.fastrepair = fast repair | fast repairs | reparacion rapida | reparaciones rapidas
+hear.refill = cuanto cargo | cuanto cargamos | cuanto echo | cuanto echamos | cuanto meto | cuanto metemos | cuanto pongo | cuanto ponemos | cuanto reposto | cuanto repostamos | cuanto combustible cargo | cuanto combustible echo | cuanto combustible meto | cuanto combustible pongo | cuanta gasolina echo | cuanta gasolina meto | cuanta gasolina pongo
+  | cuanta nafta cargo | cuanta energia cargo | cuanta energia pongo | cuanta energia meto | que pongo en la parada | que ajusto en la parada | que cargo en la parada | que ponemos en la parada | fuel ratio | repostar | repostaje | recargar
 hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas | deci me | decime | avises | des | repitas | recuerdes
   | dar me | darme
 hear.when = cuando | si | en cuanto

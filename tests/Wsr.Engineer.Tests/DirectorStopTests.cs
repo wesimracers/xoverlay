@@ -935,6 +935,27 @@ public sealed class DirectorStopTests
         Assert.Equal([call, "fuel.good"], race.Said);
     }
 
+    /// <summary>
+    /// "Save 0.2 litres" is no word for the radio as long as they are in the reserve. In an invented race of two hours they were not: 0.4 litres were missing for the last twenty
+    /// laps, the overlay showed it, he said nothing, and the car stopped with the flag in sight.
+    /// </summary>
+    [Theory]
+    [InlineData(0.2f, "")]
+    [InlineData(-0.2f, "goal.save")]
+    public void Less_than_half_a_litre_is_worth_a_word_when_the_tank_does_not_last_without_it(float left, string call)
+    {
+        var race = new DirectorRace { Plan = new StopOption() };
+        race.To(5, 0.05f);
+        race.Modules = state =>
+        {
+            var toGo = state.Finish.LapsToGo;
+            Planted.Set(state.Fuel, nameof(ResourcePlan.Level), (state.Fuel.PerLap * toGo) + left);
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Goal), new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.4f / toGo, 5));
+        };
+        race.Run(200);
+        Assert.Equal(call.Length > 0 ? [call] : [], race.Said);
+    }
+
     [Fact]
     public void Nobody_is_told_to_save_fuel_twice()
     {

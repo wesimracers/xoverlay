@@ -471,6 +471,9 @@ hear.start = where did i start | where i started | where did we start | where i 
 hear.lapnow = what lap are we on | what lap am i on | which lap are we on | which lap am i on | what lap is it | which lap is it | what lap is this | which lap is this | current lap | how many laps have i done | how many laps have we done
 hear.wholeads = who is leading | who leads | who is the leader | who is in the lead | who is first | who is p one | who is in p one
 hear.fastrepair = fast repair | fast repairs | quick repair
+hear.refill = how much do i add | how much do we add | how much do i need to add | how much am i adding | how much are we adding | how much do i put in | how much do we put in | how much do i take | how much do we take | how much do i refuel | how much do we refuel | how much do i fill | how much do i fill in | how much do i fill up
+  | how much fuel do i add | how much fuel do we add | how much fuel do i need to add | how much fuel do i put in | how much fuel do we put in | how much fuel do i take | how much fuel do we take | how much fuel at the stop | how much energy do i add | how much energy do i put in | how much energy do i take | how much energy do i set
+  | how much energy do i need to set | how much energy at the stop | what do i put in | what do we put in | what do i set | what do i need to set | what do i set for the stop | what do i set in the pit menu | what do i take at the stop | what do we take at the stop | what do we do at the stop | fuel ratio | refuel | refill
 hear.tell = tell me | let me know | warn me | remind me | alert me | give me | inform me | call me | say | telling me | reminding me | shout | tell | giving me | warning me
 hear.when = when | if | once | as soon as | when it | when we
 hear.every = every | each | every single

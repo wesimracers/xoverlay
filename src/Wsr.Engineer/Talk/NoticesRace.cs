@@ -9,7 +9,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
-    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word: they are in the reserve.</summary>
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word when they are in the reserve.</summary>
     private const float MuchMore = 1.5f, Hardly = 0.5f;
     private GoalKind _told;
     private int _toldOn;
@@ -27,7 +27,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly;
+        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly && race.Scarcer.Level >= race.Scarcer.PerLap * race.Finish.LapsToGo;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
         var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
         if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon || isHair || !IsWhereHeSays(race, goal)) Drop();

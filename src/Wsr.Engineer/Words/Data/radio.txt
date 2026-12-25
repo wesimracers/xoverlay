@@ -419,6 +419,29 @@ pt-BR any  Só {pit.tyres}, sem abastecer. | Para a parada: só {pit.tyres}, sem
 pt-PT any  Só {pit.tyres}, sem abastecer. | Para a paragem: só {pit.tyres}, sem abastecer.
 es    any  Solo {pit.tyres}, sin repostar. | Para la parada: solo {pit.tyres}, sin repostar.
 
+# "How much do I add?" Without a plan it is what it takes to the finish.
+[answer.refill] 1
+= pit.tell
+? pit.fill_to_pct
+en    any  Energy to {pit.fill_to_pct}.
+pt-BR any  Energia em {pit.fill_to_pct}.
+pt-PT any  Energia a {pit.fill_to_pct}.
+es    any  Energía al {pit.fill_to_pct}.
+? pit.fill_to_l
+en    any  Fuel to {pit.fill_to_l}.
+pt    any  Combustível até {pit.fill_to_l}.
+es    any  Combustible hasta {pit.fill_to_l}.
+? pit.add_l
+en    any  {pit.add_l} to the end.
+pt-BR any  {pit.add_l} até o fim.
+pt-PT any  {pit.add_l} até ao fim.
+es    any  {pit.add_l} hasta el final.
+?
+en    any  I have no stop planned.
+pt-BR any  Não tenho nenhuma parada planejada.
+pt-PT any  Não tenho nenhuma paragem planeada.
+es    any  No tengo ninguna parada prevista.
+
 [pit.set] 2
 ? pit.add_l
 en    any  Pit stop is set, {pit.add_l}.

@@ -503,6 +503,9 @@ hear.start = de onde eu larguei | de onde larguei | onde eu larguei | onde largu
 hear.lapnow = em que volta estamos | em que volta estou | em que volta eu estou | em que volta a gente esta | que volta é essa | que volta é esta | qual volta é essa | quantas voltas eu fiz | quantas voltas ja fiz | quantas voltas eu ja fiz | quantas voltas fizemos | quantas voltas ja demos
 hear.wholeads = quem esta liderando | quem lidera | quem é o lider | quem esta na lideranca | quem esta em primeiro | quem vai em primeiro
 hear.fastrepair = fast repair | fast repairs | reparo rapido | reparos rapidos | conserto rapido | reparacao rapida | reparacoes rapidas
+hear.refill = quanto eu coloco | quanto coloco | quanto a gente coloca | quanto eu boto | quanto boto | quanto a gente bota | quanto eu abasteco | quanto abasteco | quanto abastecemos | quanto meto | quanto metemos | quanto ponho | quanto pomos | quanto combustivel eu coloco | quanto combustivel coloco | quanto combustivel meto | quanto combustivel metemos
+  | quanto de combustivel eu coloco | quanto de combustivel coloco | quanto de combustivel eu boto | quanta energia eu coloco | quanta energia coloco | quanta energia meto | quanto de energia eu coloco | quanto de energia coloco | o que eu coloco na parada | o que coloco na parada | o que eu ajusto na parada | o que ajusto na parada
+  | o que ponho na paragem | o que meto na paragem | o que ajusto na paragem | fuel ratio | abastecer | reabastecer | abastecimento | reabastecimento
 hear.tell = digas | avisa | me avisa | avise | me avise | me fala | fala | me diz | diz | me lembra | lembra | me lembre | me informa | avisa me | lembra me | diz me | me passa | passa | informa | falar | avisar | dizer | lembrar | me da | da me | me manda | manda
   | me conta | conta | me dar | dizer me | dar me
 hear.when = quando | se | assim que | na hora que
