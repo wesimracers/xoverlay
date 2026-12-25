@@ -126,6 +126,35 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal(["starts other programs", "deletes or replaces files"], _source.NewPowers());
     }
 
+    // ---- the tools ----
+
+    [Fact]
+    public void Out_of_the_many_lines_of_the_tools_it_gets_what_counts()
+    {
+        var root = Path.Combine(Folder);
+        string[] build =
+        [
+            "  Determining projects to restore...", $"{root}{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}A.cs(5,9): error CS1002: ; expected [{root}{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}A.csproj]",
+            $"{root}{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}A.cs(5,9): error CS1002: ; expected [{root}{Path.DirectorySeparatorChar}src{Path.DirectorySeparatorChar}A.csproj::TargetFramework=net10.0]", "    1 Error(s)",
+        ];
+        Assert.Equal("src/A.cs(5,9): error CS1002: ; expected", ToolTalk.Errors(build, root));
+        Assert.Equal("", ToolTalk.Errors(["Build succeeded."], root));
+        string[] tests =
+        [
+            "  Passed A.One [3 ms]", "  Failed A.Two [5 ms]", "  Error Message:", "   Expected: 3", "Actual:   2", "  Stack Trace:", "     at A.Two() in A.cs:line 3", "   at System.Reflection.MethodBaseInvoker.Invoke()", "  Passed A.Three [1 ms]",
+            "Test Run Failed.", "Total tests: 3", "     Passed: 2", "     Failed: 1",
+        ];
+        Assert.Equal("Failed A.Two [5 ms]\nError Message:\nExpected: 3\nActual:   2\nStack Trace:\nat A.Two() in A.cs:line 3\nPassed: 2\nFailed: 1", ToolTalk.Tests(tests).ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>What an AI writes there goes into a command line.</summary>
+    [Theory]
+    [InlineData("Standings|Relative", "FullyQualifiedName~Standings|FullyQualifiedName~Relative")]
+    [InlineData("A_b.C ", "FullyQualifiedName~A_b.C")]
+    [InlineData("\" & del * | --logger x", "FullyQualifiedName~del|FullyQualifiedName~loggerx")]
+    [InlineData("&&", "")]
+    public void Names_of_tests_are_only_names(string names, string filter) => Assert.Equal(filter, ToolTalk.Filter(names));
+
     // ---- the work ----
 
     private WorkshopCrew Crew() => new(_brain, "model", _source, _bench, "THE CONTRACT");

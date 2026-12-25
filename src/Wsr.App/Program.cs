@@ -21,7 +21,11 @@ internal static class Program
     /// <summary>Milliseconds. An app that ends still writes down what it has learned, and disks can be slow.</summary>
     private const int LongestEnd = 20_000;
 
-    public static Version Version { get; } = typeof(Program).Assembly.GetName().Version is { } full ? new Version(full.Major, full.Minor, full.Build) : new Version(0, 0, 0);
+    /// <summary>"1.4.0", or "1.4.0.2" for the second program that the workshop has made out of it on this PC: newer than what everybody has, older than the next update.</summary>
+    public static Version Version { get; } = typeof(Program).Assembly.GetName().Version is { } full ? VersionOf(full.Major, full.Minor, full.Build, full.Revision) : new Version(0, 0, 0);
+
+    /// <summary>The name that the source has on GitHub, 40 letters. Empty for a program that was built from something else.</summary>
+    public static string Commit { get; } = CommitIn(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "");
 
     /// <summary>"1.4.0+3f2a1bc": the version and the beginning of the name that its source has on GitHub.</summary>
     public static string FullVersion { get; } = Shortened(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "");
@@ -148,7 +152,16 @@ internal static class Program
     {
         if (!File.Exists(program)) return null;
         var info = FileVersionInfo.GetVersionInfo(program);
-        return new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+        return VersionOf(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+    }
+
+    private static Version VersionOf(int major, int minor, int build, int own) => own > 0 ? new Version(major, minor, build, own) : new Version(major, minor, build);
+
+    internal static string CommitIn(string version)
+    {
+        var name = version[(version.IndexOf('+') + 1)..];
+        if (name.IndexOf('.') is > 0 and var end) name = name[..end];
+        return name.Length == 40 && name.All(char.IsAsciiHexDigitLower) ? name : "";
     }
 
     /// <summary>True when no other copy runs in this Windows session any more.</summary>

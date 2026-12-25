@@ -15,6 +15,16 @@ public sealed class WorkshopDeskTests : WithFolder
     private bool _drives, _hasAi = true;
     private decimal _spent;
     private string _refuses = "", _report = "[relative] 1 | 2";
+    private readonly FakeTime _clock = new();
+
+    private static async Task WaitFor(Func<bool> happens)
+    {
+        for (var tries = 0; !happens(); tries++)
+        {
+            Assert.True(tries < 500);
+            await Task.Delay(10);
+        }
+    }
 
     public WorkshopDeskTests()
     {
@@ -34,7 +44,7 @@ public sealed class WorkshopDeskTests : WithFolder
             return _refuses;
         },
         Post = static work => work(),
-    }, _tools, _folder, commit, number, new FakeTime());
+    }, _tools, _folder, commit, number, _clock);
 
     private string Source => File.ReadAllText(Path.Combine(_folder, "source", File1));
 
@@ -52,6 +62,12 @@ public sealed class WorkshopDeskTests : WithFolder
         Assert.Equal(("Claude", 300), (desk.Worker, desk.ToFetch));
         Changes("rows = 2", "rows = 3", "Three rows.");
         desk.Order("Three rows, please", withReport: true);
+        // Nothing is built beside somebody who drives. When it is ready he has just got in again.
+        await WaitFor(() => desk.State.Text.Contains("out of the car", StringComparison.Ordinal));
+        Assert.Equal((WorkshopStep.Works, 0), (desk.State.Step, _tools.Built));
+        _tools.WhenMade = () => _drives = true;
+        _drives = false;
+        _clock.Advance(2);
         await desk.Work;
         Assert.Equal((WorkshopStep.Ready, "", "rows = 3;\n"), (desk.State.Step, desk.State.Powers, Source));
         // He drives: the program that runs goes on.
@@ -225,6 +241,8 @@ public sealed class WorkshopDeskTests : WithFolder
     {
         public Queue<BenchResult> Made { get; } = [];
         public string Fault { get; set; } = "";
+        public Action WhenMade { get; set; } = static () => { };
+        public int Built { get; private set; }
         public int ToFetch => 300;
 
         public Task<SourceFolder> PrepareAsync(Action<string, float> tells, CancellationToken stop)
@@ -233,8 +251,18 @@ public sealed class WorkshopDeskTests : WithFolder
             return Fault.Length > 0 ? throw new WorkshopException(Fault) : Task.FromResult(new SourceFolder(folder));
         }
 
-        public Task<BenchResult> BuildAsync(CancellationToken stop) => Task.FromResult(new BenchResult(true, ""));
+        public Task<BenchResult> BuildAsync(CancellationToken stop)
+        {
+            Built++;
+            return Task.FromResult(new BenchResult(true, ""));
+        }
+
         public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop) => Task.FromResult(new BenchResult(true, ""));
-        public Task<BenchResult> MakeAsync(int number, CancellationToken stop) => Task.FromResult(Made.TryDequeue(out var result) ? result : new(true, $"program {number}"));
+
+        public Task<BenchResult> MakeAsync(int number, CancellationToken stop)
+        {
+            WhenMade();
+            return Task.FromResult(Made.TryDequeue(out var result) ? result : new(true, $"program {number}"));
+        }
     }
 }

@@ -1,0 +1,26 @@
+using Wsr.Core.Ui.Pages;
+
+namespace Wsr.Tests;
+
+/// <summary>The workshop in whatever state a test wants to see.</summary>
+internal sealed class StandInWorkshop : IWorkshopDesk
+{
+    public WorkshopState State { get; set; } = new(WorkshopStep.Idle);
+    public string Worker { get; set; } = "Claude";
+    public int ToFetch { get; set; } = 289;
+    public string Said { get; set; } = "";
+    public List<WorkshopChange> All { get; } = [];
+    public IReadOnlyList<WorkshopChange> Changes => All;
+    public WorkshopChange? Fresh { get; set; }
+    /// <summary>What the page has asked for.</summary>
+    public List<string> Asked { get; } = [];
+
+    public void Order(string wish, bool withReport) => Asked.Add($"order {withReport}: {wish}");
+    public void Answer(string words) => Asked.Add($"answer: {words}");
+    public void GoOn() => Asked.Add("go on");
+    public void Stop() => Asked.Add("stop");
+    public void Take() => Asked.Add("take");
+    public void Undo() => Asked.Add("undo");
+    public void Seen() => Asked.Add("seen");
+    public string ForAnotherAi(string wish) => $"Another AI, please: {wish}";
+}

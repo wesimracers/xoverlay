@@ -135,7 +135,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             // Whatever a broken order has left.
             _source.TakeBack();
             var report = withReport ? await _with.Report(wish).ConfigureAwait(false) : "";
-            _crew = new WorkshopCrew(brain, chosen.Model, _source, _tools, await File.ReadAllTextAsync(Path.Combine(_source.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false));
+            _crew = new WorkshopCrew(brain, chosen.Model, _source, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false));
             _crew.Does += what => Show(State with { Step = WorkshopStep.Works, Text = $"{what}.", Cost = Cost, Share = 0 });
             _crew.Order(wish, report + LastChange());
             await GoOnAsync(wish, stop).ConfigureAwait(false);
@@ -195,6 +195,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             Show(new(WorkshopStep.Fetches, "Looking what is there."));
             _source = await _tools.PrepareAsync((what, share) => Show(new(WorkshopStep.Fetches, what, share)), stop).ConfigureAwait(false);
             _source.Restore(AsideOf(newest));
+            await OutOfTheCarAsync(stop).ConfigureAwait(false);
             Show(new(WorkshopStep.Builds, "The program is built without this change."));
             var made = await _tools.MakeAsync(++_memory.Number, stop).ConfigureAwait(false);
             _with.Post(() =>
@@ -252,6 +253,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
                     Say(result.Words, stop);
                     return;
             }
+            await OutOfTheCarAsync(stop).ConfigureAwait(false);
             Show(new(WorkshopStep.Builds, "The program is built and checks itself. This takes about a minute.", Cost: Cost));
             var made = await _tools.MakeAsync(++_memory.Number, stop).ConfigureAwait(false);
             if (made.Works)
@@ -266,6 +268,16 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
                 return;
             }
             _crew.Note($"The finished program does not pass its own check:\n{made.Text}\nRepair that, then call done again.");
+        }
+    }
+
+    /// <summary>A build takes half of the processor, and the check of the program shows a window: nothing of that beside somebody who drives.</summary>
+    private async Task OutOfTheCarAsync(CancellationToken stop)
+    {
+        while (_with.Drives())
+        {
+            Show(new(WorkshopStep.Works, "It goes on when you are out of the car.", Cost: Cost));
+            await Task.Delay(TimeSpan.FromSeconds(1), _clock, stop).ConfigureAwait(false);
         }
     }
 
@@ -335,4 +347,20 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
     }
 
     private void Save() => SafeFile.Write(Path.Combine(_folder, MemoryFile), JsonSerializer.SerializeToUtf8Bytes(_memory, WorkshopJson.Default.WorkshopMemory));
+
+    /// <summary>The tools as the AI gets them: only while he does not drive.</summary>
+    private sealed class Bench(WorkshopDesk desk) : IWorkbench
+    {
+        public async Task<BenchResult> BuildAsync(CancellationToken stop)
+        {
+            await desk.OutOfTheCarAsync(stop).ConfigureAwait(false);
+            return await desk._tools.BuildAsync(stop).ConfigureAwait(false);
+        }
+
+        public async Task<BenchResult> TestAsync(string project, string names, CancellationToken stop)
+        {
+            await desk.OutOfTheCarAsync(stop).ConfigureAwait(false);
+            return await desk._tools.TestAsync(project, names, stop).ConfigureAwait(false);
+        }
+    }
 }

@@ -13,7 +13,8 @@ namespace Wsr.Engineer.Ears;
 /// </summary>
 /// <param name="folder">Theirs alone.</param>
 /// <param name="freeSpace">Tests have a small drive.</param>
-public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownload> downloads, TimeProvider clock, Func<string, long>? freeSpace = null) : IDisposable
+/// <param name="called">In the log: the workshop fetches its tools in the same way.</param>
+public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownload> downloads, TimeProvider clock, Func<string, long>? freeSpace = null, string called = "free ears") : IDisposable
 {
     private const string Arriving = ".part";
     /// <summary>Bytes that stay free on the drive.</summary>
@@ -67,7 +68,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
     /// <summary>One of the files is gone or is not what it was. Only this one has to come again, when the driver wants it.</summary>
     public void Spoiled(string name)
     {
-        Log.Warn($"free ears: {name} is damaged or gone");
+        Log.Warn($"{called}: {name} is damaged or gone");
         (_isWanted, _isReady) = (false, false);
         InTurn(_ =>
         {
@@ -119,7 +120,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         }
         catch (Exception error)
         {
-            Log.Error("free ears", error);
+            Log.Error(called, error);
             GiveUp(error is not (IOException or UnauthorizedAccessException) ? "That did not work. The log says why." : Lacks > 0 ? "The drive is full. Make some room and try again." : "Windows could not save the files. Please try again.");
         }
     }
@@ -139,7 +140,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
             }
             catch (WebFault fault) when (fault.Kind is WebFaultKind.NoConnection or WebFaultKind.Timeout or WebFaultKind.Closed)
             {
-                Log.Info($"free ears: {fault.Message}");
+                Log.Info($"{called}: {fault.Message}");
             }
             catch (WebFault fault)
             {
@@ -189,7 +190,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
             throw new WebFault(WebFaultKind.Closed, "The server does not go on where it was.");
         }
         if (!goesOn && answer.Status != 200) throw new WebFault(WebFaultKind.Other, $"The server does not give out the files (answer {answer.Status}). Please try again another day.");
-        if (goesOn) Log.Info($"free ears: {download.File.Name} goes on after {from >> 20} MB");
+        if (goesOn) Log.Info($"{called}: {download.File.Name} goes on after {from >> 20} MB");
         else file.SetLength(0);
         file.Seek(0, SeekOrigin.End);
         var (buffer, told) = (new byte[64 << 10], -1L);

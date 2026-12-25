@@ -141,6 +141,23 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         return NotAllowed;
     }
 
+    /// <summary>
+    /// A program that was made on this PC, and has checked itself, takes the place of this one. It counts as a new version on trial: when it does not start
+    /// twice, this one comes back by itself. Returns why it did not work, empty = this version ends now.
+    /// </summary>
+    public string TakeOwn(string file)
+    {
+        if (Program.VersionOf(file) is not { } next || !Works(() => File.Copy(file, _program.Next, overwrite: true))) return "The new program could not be put beside this one. You keep the one you have.";
+        if (!Works(() =>
+        {
+            _memory.Tries(next);
+            _program.TakeNext();
+        })) return "The program file could not be exchanged. You keep the one you have.";
+        if (Leave(_program.Path)) return "";
+        Works(() => _program.TakePrevious(keep: false));
+        return NotAllowed;
+    }
+
     public void GoBack()
     {
         if (GameRuns) return;

@@ -179,8 +179,8 @@ public sealed class WorkshopPage : Page
         foreach (var change in desk.Changes)
             using (ui.Scope($"{change.Number}"))
             {
-                var title = $"{change.Day:d MMM}: {change.Words}";
-                var help = $"You said: {change.Wish}{(change.Cost.Length > 0 ? $" ({change.Cost})" : "")}{(change.IsBack ? " Taken back." : change.IsGone ? " Not in this version." : "")}";
+                var title = $"{change.Day:d MMM}{(change.Cost.Length > 0 ? $", {change.Cost}" : "")}{(change.IsBack ? ", taken back" : change.IsGone ? ", not in this version" : "")}";
+                var help = $"{change.Words} You said: \"{change.Wish}\"";
                 var idle = desk.State.Step == WorkshopStep.Idle;
                 if (change == newest) { if (ui.RowButton(title, help, "Undo", enabled: idle)) desk.Undo(); }
                 else if (change.IsGone && desk.Worker.Length > 0) { if (ui.RowButton(title, help, "Make it again", enabled: idle)) desk.Order(change.Wish, withReport: false); }
