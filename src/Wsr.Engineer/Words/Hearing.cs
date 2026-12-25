@@ -76,6 +76,7 @@ public static class Hearing
         Refill = 0x8_0000_0000_0000,
         /// <summary>Of a hybrid car. The virtual energy of LMU is something else.</summary>
         Battery = 0x10_0000_0000_0000,
+        Penalty = 0x20_0000_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -86,7 +87,7 @@ public static class Hearing
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"), (Word.Home, "to-the-end"), (Word.Home | Word.Laps, "to-the-end"), (Word.Home | Word.Fuel, "fuel"), (Word.Home | Word.Energy, "energy"),
         (Word.Tyres, "tyres"), (Word.Tyres | Word.Laps, "tyres"), (Word.Position, "position"), (Word.Start, "start"), (Word.Start | Word.Position, "start"), (Word.LapNow, "lap-now"), (Word.WhoLeads, "who-leads"), (Word.FastRepair, "fast-repair"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
-        (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"), (Word.Battery, "battery"),
+        (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"), (Word.Battery, "battery"), (Word.Penalty, "penalty"), (Word.Penalty | Word.Pit, "penalty"),
         (Word.Pit, "pit"), (Word.Refill, "refill"), (Word.Refill | Word.Pit, "refill"), (Word.Refill | Word.Fuel, "refill"), (Word.Refill | Word.Energy, "refill"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
         (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),
     ];

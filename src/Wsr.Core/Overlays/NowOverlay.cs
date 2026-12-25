@@ -460,7 +460,7 @@ public sealed class NowOverlay : Overlay
         switch (goal.Kind)
         {
             case GoalKind.Save when float.IsNaN(goal.Amount): return "";
-            case GoalKind.Save when race.Energy.Limiting: return Format.Line(buffer, $"{Format.Number(one, goal.Amount, 1)}% a lap");
+            case GoalKind.Save when race.Energy.Limiting: return Format.Line(buffer, $"{Format.Number(one, goal.Amount, 2)}% a lap");
             case GoalKind.Save: return Format.Line(buffer, $"{Format.Number(one, units.Volume(goal.Amount), 2)} {units.VolumeUnit} a lap");
             case GoalKind.Push when goal.Car >= 0 && race.Standings.PlaceOf(goal.Car) is > 0 and var place:
                 if (race.Strategy.PlanOf(goal.Car).LapsUntilStop is >= 0 and < 5.5f and var laps) return Format.Line(buffer, $"P{place} stops in {(int)MathF.Round(laps)}");

@@ -442,6 +442,7 @@ hear.behind = atras | tras | de tras | carro de tras | o de tras | atras de mim 
 hear.leader = lider | primeiro | primeiro colocado | ponteiro
 hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | combustivel no tanque
 hear.energy = energia | energia virtual
+hear.penalty = punicao | punicoes | penalizacao | penalizacoes | penalidade | punicao para cumprir | penalizacao para cumprir | drive through | stop and go
 hear.battery = bateria | carga da bateria | nivel da bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
   | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima
@@ -471,7 +472,7 @@ hear.coming = estou entrando | estou a entrar | estou parando | estou a parar | 
   | ^ entrando | entrando agora | entrando nessa volta | entrando nesta volta | entrando no box | entrando nos boxes | parando agora | parando nessa volta
 hear.rejoin = onde eu saio | se eu parar agora | se parar agora | se paro agora | volto em | saio em | se eu entrar agora | se entrar agora | volto onde | se eu parar | saio onde | onde eu volto | onde volto | onde saio
   | onde é que saio se parar agora | onde é que saio | onde é que volto
-hear.incidents = incidentes | pontos de incidente | pontos | limites de pista | incidente | punicoes | x
+hear.incidents = incidentes | pontos de incidente | pontos | limites de pista | incidente | x
 hear.again = repete | repete isso | de novo | fala de novo | o que voce disse | o que disseste | como é | nao entendi | nao ouvi | outra vez | repete por favor | diz outra vez | nao percebi | pode repetir | podes repetir | repetir
   | ^ como $ | ^ que $ | ^ o que $ | ^ ha $ | nao escutei | nao te escutei | nao te ouvi | nao te entendi | nao te percebi | diz de novo | o que é que disseste | o que foi que voce disse
 hear.happened = o que é que se passou | o que se passou | tomei punicao | por que eu tomei punicao | porque eu tomei punicao | por que tomei punicao | porque tomei punicao | o que foi isso | o que foi aquilo | o que aconteceu | o que houve | que punicao é essa | por que a punicao | por que essa punicao | punicao por que | porque a penalizacao | que penalizacao é essa | que bandeira é essa | o que eu fiz | o que fiz

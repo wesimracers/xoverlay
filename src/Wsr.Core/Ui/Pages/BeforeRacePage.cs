@@ -226,7 +226,7 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Your plans");
         if (now.Plans.Count == 0)
         {
-            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or too little is known yet."
+            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: at the start nobody knew yet what a lap needs. What he wants now stands in the overlay Strategy."
                 : now.Sim is Sim.LeMansUltimate or Sim.RFactor2 ? $"They appear here when the race begins. Before that {now.Sim.Name()} does not say how long it is."
                 : "They appear here as soon as it is known what a lap needs and how long the race is.");
             return;

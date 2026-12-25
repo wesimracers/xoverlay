@@ -7,7 +7,10 @@ using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
-/// <summary>A driver who presses everything at the worst moment, and a voice that comes and goes: nothing breaks, and he still answers afterwards.</summary>
+/// <summary>
+/// A driver who presses everything at the worst moment, a voice that comes and goes, and a game that plays a replay in between, as LMU and rFactor 2
+/// show it, with nobody in it: nothing breaks, and he still answers afterwards.
+/// </summary>
 public sealed class DirectorFuzzTests
 {
     private static readonly string[] Topics = [.. Phrases.Calls.Where(call => call.StartsWith("answer.", StringComparison.Ordinal)).Select(call => call[7..])];
@@ -26,9 +29,14 @@ public sealed class DirectorFuzzTests
             (settings.Engineer.TalkLevel, settings.Engineer.Character) = ((TalkLevel)random.Next(3), (Character)random.Next(3));
             (settings.Engineer.Language, settings.Engineer.LeaveFlagsToGame) = (Languages[random.Next(5)], random.Next(2) == 0);
         }) { Alone = false, Modules = Planted.Strategy };
-        var (listens, broken) = (0.0, 0.0);
+        var (listens, broken, replay) = (0.0, 0.0, 0.0);
+        race.Game = frame =>
+        {
+            if (frame.SessionTime < replay) ShowNobody(frame);
+        };
         race.Then = state =>
         {
+            if (random.Next(2000) == 0) replay = state.Now + random.Next(60);
             if (race.Line.Listening && state.Now > listens)
             {
                 race.Line.Listening = false;
@@ -47,12 +55,19 @@ public sealed class DirectorFuzzTests
         race.Run(1100, 0.1);
         Assert.All((Notice[])Planted.Inside(race.Director, "_notices"), notice => Assert.True(notice.Faults == 0, notice.Kind));
 
-        (race.Then, race.Line.Listening, race.Line.Broken) = (null, false, false);
+        (race.Game, race.Then, race.Line.Listening, race.Line.Broken) = (null, null, false, false);
         race.Run(12);
         var before = race.Line.Heard.Count;
         Assert.True(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "position"), race.Race));
         race.Run(12);
         Assert.True(race.Line.Heard.Count > before, "he does not answer any more");
+    }
+
+    private static void ShowNobody(Frame frame)
+    {
+        var (sim, tick, clock, time, session) = (frame.Sim, frame.Tick, frame.Clock, frame.SessionTime, frame.SessionId);
+        frame.Clear();
+        (frame.Sim, frame.Tick, frame.Clock, frame.SessionTime, frame.SessionId, frame.Player.InReplay) = (sim, tick, clock, time, session, true);
     }
 
     private static void Press(Random random, DirectorRace race, RaceState state)

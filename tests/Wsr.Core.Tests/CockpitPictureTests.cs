@@ -170,6 +170,18 @@ public sealed class CockpitPictureTests
         Assert.Equal($"BOX THIS LAP | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
     }
 
+    /// <summary>One percent of energy over twenty laps: "SAVE 0.0% a lap" helps nobody.</summary>
+    [Fact]
+    public void In_LMU_the_little_he_has_to_save_is_no_zero()
+    {
+        var stage = new CockpitStage(Sim.LeMansUltimate).Calm().Topic(NowTopic.None);
+        stage.Plan(new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.048f, 24));
+        TablesStage.Put(stage.Race.Energy, nameof(ResourcePlan.Available), true);
+        TablesStage.Put(stage.Race.Energy, nameof(ResourcePlan.LapsLeft), 19f);
+        TablesStage.Put(stage.Race.Fuel, nameof(ResourcePlan.LapsLeft), 21f);
+        Assert.StartsWith("SAVE | 0.05% a lap", CockpitStage.TextsOf(stage.Draw(new NowOverlay())), StringComparison.Ordinal);
+    }
+
     /// <summary>With everybody's stops counted the rival may be far behind on the road. "P14 is in reach" would make no sense to the driver in P7.</summary>
     [Fact]
     public void A_rival_whom_only_the_stops_bring_near_is_told_like_that()

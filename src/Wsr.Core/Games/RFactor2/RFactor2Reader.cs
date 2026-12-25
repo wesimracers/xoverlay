@@ -38,8 +38,8 @@ public sealed class RFactor2Reader(IGameMemory instrumentMemory, IGameMemory tim
 
     private protected override int InstrumentRows => Math.Clamp(BinaryPrimitives.ReadInt32LittleEndian(instrumentMemory.Bytes[InstrumentCount..]), 0, Rows);
 
-    private protected override string WhenSilent => "rFactor 2 needs a small free plugin to talk to us: put rFactor2SharedMemoryMapPlugin64.dll into its folder Bin64\\Plugins, "
-        + "switch it on in the game under Settings, Plugins, and start the game again.";
+    private protected override string WhenSilent => "rFactor 2 needs a small free plugin to talk to us: rFactor2SharedMemoryMapPlugin64.dll, from github.com/TheIronWolfModding. "
+        + "Put it into the folder Bin64\\Plugins of the game, switch it on in the game under Settings, Plugins, and start the game again.";
 
     private protected override bool HasMemory => timingMemory.IsOpen && instrumentMemory.IsOpen && timingMemory.Bytes.Length >= TimingStart + (Rows * RowAt.Bytes) && instrumentMemory.Bytes.Length >= InstrumentStart + (Rows * CarAt.Bytes);
 

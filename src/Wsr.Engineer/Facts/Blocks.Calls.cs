@@ -110,6 +110,7 @@ internal sealed partial class Blocks
         // "What was that" asks for the last thing that happened, not for a penalty of an hour ago.
         if (call == "answer.what-was-that" && subject.Event.Kind != RaceEventKind.PenaltyGiven && (subject.Event.Kind != RaceEventKind.None || !HasMe || race.Status.OpenPenalties(race.Me) <= 0)) return;
         Penalty();
+        if (call == "answer.penalty" && HasMe && race.Status.OpenPenalties(race.Me) == 0) Sheet.Word("open", "no");
         if (subject.Event.Kind == RaceEventKind.PenaltyServed) Sheet.Drop("penalty.served").Word("served", "yes");
     }
 

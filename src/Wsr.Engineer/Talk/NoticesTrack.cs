@@ -107,6 +107,7 @@ internal sealed class TrapNotice() : Notice("traps")
 
     public override void Look(RaceState race)
     {
+        if (race.Me < 0) return;
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
         if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;

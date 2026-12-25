@@ -1164,3 +1164,13 @@ pt-BR | como está a bateria? | battery
 pt-PT | quanta bateria tenho? | battery
 es-ES | ¿cómo va la batería? | battery
 es-419 | ¿cuánta batería tengo? | battery
+en | do I have a penalty? | penalty
+en | any penalties | penalty
+en | do we have a penalty to serve? | penalty
+en | how many penalty points do I have? | incidents
+pt-BR | eu tenho punição? | penalty
+pt-BR | a gente tem alguma punição? | penalty
+pt-PT | tenho alguma penalização? | penalty
+es-ES | ¿tengo una sanción? | penalty
+es-ES | ¿tengo alguna sanción? | penalty
+es-419 | ¿tenemos sanciones? | penalty

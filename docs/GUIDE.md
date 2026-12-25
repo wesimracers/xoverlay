@@ -24,7 +24,7 @@ Download `wesimracers.exe` and start it. It asks whether to install itself for y
 |---|---|
 | iRacing | Nothing |
 | Le Mans Ultimate | Settings, Gameplay, *Enable Plugins*. Then start LMU again |
-| rFactor 2 | The free plugin `rFactor2SharedMemoryMapPlugin64.dll` in `Bin64\Plugins`. The app says so when it is missing |
+| rFactor 2 | The free plugin `rFactor2SharedMemoryMapPlugin64.dll` in `Bin64\Plugins`, [from its own page](https://github.com/TheIronWolfModding/rF2SharedMemoryMapPlugin). The app says so when it is missing |
 
 Drive in a window without a border. In exclusive full screen no overlay of any program can be seen.
 

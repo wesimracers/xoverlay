@@ -698,6 +698,34 @@ en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
 es    any  No tengo previsión del tiempo.
 
+[answer.penalty] 1
+? penalty.open=yes penalty.kind penalty.reason penalty.sure=no
+en    any  Yes, a {penalty.kind}, probably {penalty.reason}.
+pt    any  Sim, {penalty.kind}, provavelmente {penalty.reason}.
+es    any  Sí, {penalty.kind}, probablemente {penalty.reason}.
+? penalty.open=yes penalty.kind penalty.reason
+en    any  Yes, a {penalty.kind} {penalty.reason}.
+pt    any  Sim, {penalty.kind} {penalty.reason}.
+es    any  Sí, {penalty.kind} {penalty.reason}.
+? penalty.open=yes penalty.kind
+en    any  Yes, a {penalty.kind}.
+pt    any  Sim, {penalty.kind}.
+es    any  Sí, {penalty.kind}.
+? penalty.open=yes
+en    any  Yes, we have a penalty to serve.
+pt-BR any  Sim, temos uma punição para cumprir.
+pt-PT any  Sim, temos uma penalização para cumprir.
+es    any  Sí, tenemos una sanción que cumplir.
+? penalty.open=no
+en    any  No, nothing to serve.
+pt    any  Não, nada para cumprir.
+es    any  No, nada que cumplir.
+?
+en    any  This game doesn't tell me about penalties.
+pt-BR any  Esse jogo não me informa as punições.
+pt-PT any  Este jogo não me diz nada sobre penalizações.
+es    any  Este juego no me informa de las sanciones.
+
 [answer.battery] 1
 ? hybrid.battery_pct
 en    any  The battery is at {hybrid.battery_pct}.
