@@ -151,14 +151,31 @@ public sealed class ChatScreenTests
         Assert.Equal([("discord", "secret-token")], chat.Kept);
     }
 
+    /// <summary>His old app had an id of its own at Twitch. A version without one asks him for that, and offers a sign-in only where it can work.</summary>
     [Fact]
-    public void Without_a_registration_the_page_says_so_and_offers_no_sign_in()
+    public void Without_a_registration_the_page_asks_for_an_id_of_his_own()
     {
-        var page = Open(new StandInChat(new ChatView { TwitchClosed = true, PulsoidClosed = true, Services = new Dictionary<ChatPlatform, PartStatus> { [ChatPlatform.Twitch] = new("Twitch", Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.") } }));
+        var chat = new StandInChat(new ChatView { TwitchWantsId = true, TwitchClosed = true, TwitchNeedsLogin = true, PulsoidWantsId = true, PulsoidClosed = true });
+        var page = Open(chat);
         page.App.Settings.Chat.Twitch = true;
+        page.App.Settings.Switch(page.App.Overlays.Single(overlay => overlay is HeartOverlay).Spec, true);
         page.Send(default);
-        Assert.Contains("This version is not registered at Twitch yet, so its chat cannot be opened.", page.Texts);
+        Assert.Contains("1. Register an app of your own at Twitch", page.Texts);
+        Assert.Contains("1. Register an app of your own at Pulsoid", page.Texts);
         Assert.DoesNotContain(page.Texts, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
+        Click(page, "Paste it here").Type(" abc123xyz\u200B ").Key(UiKey.Enter);
+        Assert.Equal("abc123xyz", page.App.Settings.Chat.TwitchClient);
+
+        chat.View = chat.View with { TwitchClosed = false, PulsoidClosed = false };
+        page.Send(default);
+        Assert.Contains("abc123xyz", page.Texts);
+        Assert.Contains("Sign in with Twitch", page.Texts);
+        Assert.Contains("Sign in with Pulsoid", page.Texts);
+        Assert.DoesNotContain("1. Register an app of your own at Twitch", page.Texts);
+        // A version that is registered needs nothing of that.
+        chat.View = chat.View with { TwitchWantsId = false, PulsoidWantsId = false };
+        page.Send(default);
+        Assert.DoesNotContain("Client ID of your own app", page.Texts);
     }
 
     [Fact]

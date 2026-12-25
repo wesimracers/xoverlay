@@ -19,7 +19,7 @@ public sealed class ChatTwitchTests : IDisposable
 
     public void Dispose() => _stop.Dispose();
 
-    private TwitchAccount Account => TwitchAccount.Load(_web, _secrets, "app", _time)!;
+    private TwitchAccount Account => TwitchAccount.Load(_web, _secrets, _time)!;
 
     private static string Message(string id, string text, string user = "200", string more = "") => $$"""
         {"metadata":{"message_id":"m-{{id}}","message_type":"notification","subscription_type":"channel.chat.message"},"payload":{"event":{

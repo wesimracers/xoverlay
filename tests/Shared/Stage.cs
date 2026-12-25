@@ -53,6 +53,8 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     }
 
     public IReadOnlyList<string> Folders { get; set; } = [];
+    public string OldChat { get; set; } = "";
+    string IOldApps.Chat => OldChat;
     public List<DriverMark> Marks { get; } = [];
     public void Keep(IReadOnlyList<DriverMark> marks) => Marks.AddRange(marks);
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => (new ButtonSettings { ActiveProfile = "Racing", Profiles = [new() { Name = "Racing", Mappings = [new(), new()] }] }, ["The mouse wheel needs a new assignment."]);
