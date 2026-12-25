@@ -58,12 +58,12 @@ public sealed class GarageRaceTests : WithFolder
         _director.Watch(_race);
     });
 
-    /// <summary>To the flag, and out of the car.</summary>
+    /// <summary>To the flag, and out of the car, as quickly as in the recorded races.</summary>
     private void Race()
     {
-        for (var i = 0; i < 400 && !(_race.Me >= 0 && _race.Laps[_race.Me].Finished); i++) Run(10);
+        for (var i = 0; i < 4000 && !(_race.Me >= 0 && _race.Laps[_race.Me].Finished); i++) Run(1);
         Assert.True(_race.Laps[_race.Me].Finished);
-        Run(20);
+        Run(8);
         _isOut = true;
         _line.Heard.Clear();
     }

@@ -438,6 +438,56 @@ public sealed class FactsPictureTests
         if (sheet.Find("ahead.gap_s") is { } gap) Assert.InRange(gap.Value, 0, 8);
     }
 
+    /// <summary>On twelve recorded evenings every seventh "closing" or "growing" was the opposite of what the gap did on that very lap.</summary>
+    [Fact]
+    public void What_a_gap_does_is_only_told_while_it_does_not_do_the_opposite()
+    {
+        var play = new FactsRace(DemoScript.Busy with { Player = 4, RaceSeconds = 3600 });
+        var (told, wrong) = (0, new List<string>());
+        for (var at = 600; at < 3400; at += 7)
+        {
+            play.To(at);
+            var (sheet, race) = (play.Whole(), play.Race);
+            foreach (var (block, step) in ((string, int)[])[("ahead", -1), ("behind", 1)])
+            {
+                var trend = sheet.Text(block + ".gap_trend");
+                if (trend is not ("closing" or "growing") || sheet.Find(block + ".gap_s") is not { } gap) continue;
+                var other = new RaceOrder(race).Next(race.Me, step);
+                var (front, back) = step < 0 ? (other, race.Me) : (race.Me, other);
+                Span<LapGap> line = stackalloc LapGap[1];
+                if (GapHistory.Read(race, front, back, line) == 0) continue;
+                told++;
+                if ((gap.Value - line[0].Seconds) * (trend == "growing" ? 1 : -1) < -0.26) wrong.Add($"{at} s: {block} {gap.Value:F1} s, {line[0].Seconds:F1} s at the line, {trend}");
+            }
+        }
+        Assert.True(told > 200 && wrong.Count == 0, $"{told} told, {wrong.Count} wrong: {string.Join("; ", wrong.Take(4))}");
+    }
+
+    /// <summary>With the leader more than half a lap away the voice said up to six seconds more than the table.</summary>
+    [Fact]
+    public void The_gap_to_a_car_far_away_is_the_one_in_the_standings()
+    {
+        var play = new FactsRace(DemoScript.Busy with { Player = 19 });
+        var (asked, worst) = (0, 0f);
+        for (var at = 600; at < 3300; at += 30)
+        {
+            play.To(at);
+            var (race, leader) = (play.Race, new RaceOrder(play.Race).Leader);
+            if (RacePicture.For("answer.gap-leader", race, FactsRace.Rules, new CallSubject(-1)).Find("leader.gap_s") is not { } gap || (race.Relative.TryRow(leader, out var road) && road.LapsApart == 0)) continue;
+            asked++;
+            worst = Math.Max(worst, Math.Abs(gap.Value - race.Standings.LiveGap(race.Me, leader)));
+        }
+        Assert.True(asked > 20 && worst < 0.06, $"{asked} asked, {worst:F2} s off");
+    }
+
+    /// <summary>iRacing puts a number behind a name that somebody else has, too: one of seven has it. "That's Ann Smith twelve" sounds like car twelve.</summary>
+    [Theory]
+    [InlineData("Ann Smith12", "Ann Smith")]
+    [InlineData("José Peña2", "José Peña")]
+    [InlineData("Driver 7", "Driver 7")]
+    [InlineData("77", "77")]
+    public void The_number_behind_a_name_is_not_a_part_of_it(string name, string spoken) => Assert.Equal(spoken, new FactSheet(new Units(true, true), true).Block("ahead").Name("name", name).Text("ahead.name"));
+
     [Fact]
     public void Two_look_ups_join_the_picture_and_a_new_car_ahead_takes_all_of_his_block()
     {

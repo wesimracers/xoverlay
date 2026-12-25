@@ -186,6 +186,21 @@ public sealed class CockpitNowTests
         Assert.True(calls.Select(call => Math.Floor(call.Lap)).Distinct().Count() <= 2);
     }
 
+    /// <summary>In a recorded race the panel wanted him in the pits on the last lap, for one litre. He lifted a little and came home.</summary>
+    [Fact]
+    public void On_the_last_lap_nobody_is_called_in()
+    {
+        const int laps = 8;
+        var stage = Running();
+        stage.LapLimit = laps;
+        // On every lap he uses three litres, and at the flag four tenths are missing.
+        stage.Cockpit = player => (player.Speed, player.FuelLitres) = (SpeedOf(stage), (float)(3 * (laps - stage.Cars[0].Distance)) - 0.4f);
+        stage.RunTo(laps - 0.97);
+        Assert.InRange(stage.Race.Finish.LapsToGo, 0.9f, 1);
+        Assert.True(stage.Race.Fuel.LapsLeft < 0.9f);
+        stage.Run(56, () => Assert.Equal(NowKind.None, Now(stage).Kind));
+    }
+
     /// <summary>
     /// In qualifying the tank is nearly empty on purpose: a call at the end of his fast lap would cost him just that lap. And who
     /// watches the stream may be a rival: flags are for everybody, the tank is not.
