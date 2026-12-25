@@ -88,10 +88,10 @@ internal sealed class TrackOutline
         }
     }
 
-    /// <summary>The line of a car ends here: its last points count less and less.</summary>
+    /// <summary>The line of a car ends here: its last points count less and less. A short one says nothing: it may be a car that rolls to the side.</summary>
     private void End(int car, int passed)
     {
-        for (var back = 1; back <= Math.Min(passed, Soft); back++) Add(_open[(car * Soft) + ((passed - back) % Soft)], Math.Min(back, passed - back + 1) / (float)(Soft + 1));
+        for (var back = 1; back <= Soft && passed > Soft; back++) Add(_open[(car * Soft) + ((passed - back) % Soft)], Math.Min(back, passed - back + 1) / (float)(Soft + 1));
     }
 
     private void Add(in (int Point, float X, float Y) open, float share)

@@ -14,7 +14,7 @@ public sealed record Corner
     public int Number { get; init; }
     /// <summary>
     /// The number to show and to say, the same everywhere in the app. It comes from our list of circuits; for a track that is not on it from counting, and then it can differ from
-    /// what others say. 0 only where the circuit itself gives none to a bend between two numbered ones. The two halves of one turn have the same.
+    /// what others say. 0 only for a bend that the circuit itself, or the count of the game, leaves out. The two halves of one turn have the same.
     /// </summary>
     public int Official { get; init; }
     /// <summary>Empty when no name is known.</summary>
