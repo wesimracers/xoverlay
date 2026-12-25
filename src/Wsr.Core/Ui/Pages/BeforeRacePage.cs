@@ -226,16 +226,14 @@ public sealed class BeforeRacePage : Page
         using var card = ui.Card("Your plans");
         if (now.Plans.Count == 0)
         {
-            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or too little is known yet."
-                : now.Sim is Sim.LeMansUltimate or Sim.RFactor2 ? $"They appear here when the race begins. Before that {now.Sim.Name()} does not say how long it is."
-                : "They appear here as soon as it is known what a lap needs and how long the race is.");
+            ui.Paragraph(now.Stage == RaceStage.Racing ? "None: no stop is needed, or too little is known yet." : "They appear here as soon as it is known what a lap needs and how long the race is.");
             return;
         }
         var units = new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius);
         foreach (var (letter, plan) in now.Plans)
         {
             var (left, right) = (ui.Px(52), ui.Px(112));
-            var (stops, details, cost) = (StopsIn(plan), DetailsOf(plan, now, units), plan.Cost < 0.5f ? "the quickest" : $"{plan.Cost:F0} s slower");
+            var (stops, details, cost) = (StopsIn(plan), DetailsOf(plan, units), plan.Cost < 0.5f ? "the quickest" : $"{plan.Cost:F0} s slower");
             var width = ui.Width - left - right;
             var lines = details.Length == 0 ? 0 : ui.CountLines(details, ui.Small, width);
             var row = ui.Take(Math.Max(ui.Px(50), ui.Px(30) + (lines * ui.Px(18)) + ui.Px(6)));
@@ -260,18 +258,13 @@ public sealed class BeforeRacePage : Page
         : $"{(plan.Stops.Count < Numbers.Length ? Numbers[plan.Stops.Count] : $"{plan.Stops.Count}")} {(plan.Stops.Count == 1 ? "stop, on lap" : "stops, on laps")} {Format.List([.. plan.Stops.Select(stop => $"{stop.Lap}")])}";
 
     /// <summary>What happens at the stops, and what would have to happen for this plan.</summary>
-    private static string DetailsOf(StopOption plan, Preparation now, Units units)
+    private static string DetailsOf(StopOption plan, Units units)
     {
-        var stops = plan.Stops.Select(stop =>
+        var stops = plan.Stops.Select(stop => Format.List([.. new[]
         {
-            var (litres, percent) = stop.InMenuOf(now.Sim);
-            return Format.List([.. new[]
-            {
-                percent > 0 ? $"energy to {percent:F0} %" : "", percent > 0 && now.FuelRatio > 0 ? $"fuel ratio {now.FuelRatio:F2}" : "",
-                litres > 0 ? $"{(now.Sim.FillsUpTo() ? "fuel to " : "")}{units.Refill(litres).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "",
-                TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
-            }.Where(part => part.Length > 0)]);
-        });
+            stop.Fuel > 0 ? $"{units.Refill(stop.Fuel).ToString(units.Metric ? "0" : "0.0")} {units.VolumeUnit}" : "", stop.Energy > 0 ? $"{stop.Energy:F0} % energy" : "",
+            TyreMark.KindOf(stop.Tyres) switch { TyreKind.Wet => "wet tyres", TyreKind.Dry => "new tyres", _ => "" },
+        }.Where(part => part.Length > 0)]));
         var hinge = plan.Hinge switch
         {
             { Kind: HingeKind.CautionWithinLaps, Value: var laps } => $"better with a full-course yellow within {laps:F0} laps",

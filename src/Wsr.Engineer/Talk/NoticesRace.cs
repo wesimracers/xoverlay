@@ -9,7 +9,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
-    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word when they are in the reserve.</summary>
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word: they are in the reserve.</summary>
     private const float MuchMore = 1.5f, Hardly = 0.5f;
     private GoalKind _told;
     private int _toldOn;
@@ -27,7 +27,7 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
-        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly && race.Scarcer.Level >= race.Scarcer.PerLap * race.Finish.LapsToGo;
+        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
         var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
         if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon || isHair || !IsWhereHeSays(race, goal)) Drop();
@@ -307,23 +307,19 @@ internal sealed class SavingNotice() : Notice("saving")
     }
 }
 
-/// <summary>Incident points, in LMU those for track limits, are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
+/// <summary>Incident points are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
     private bool _likely, _few;
-    private float _cuts;
 
-    public override void Reset() => (_likely, _few, _cuts) = (false, false, 0);
+    public override void Reset() => _likely = _few = false;
 
     public override void Look(RaceState race)
     {
         var points = race.Incidents;
-        // LMU begins to count again when the penalty has been served.
-        if (points.TrackLimitPoints < _cuts) _likely = _few = false;
-        _cuts = points.TrackLimitPoints;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.IsNearlyGone) Want(race, "limits.count", AsLongAsTrue);
+        else if (!_few && points.Left is >= 0 and <= IncidentBook.OneContact) Want(race, "limits.count", AsLongAsTrue);
         else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }

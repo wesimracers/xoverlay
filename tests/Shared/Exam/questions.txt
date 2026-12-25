@@ -207,7 +207,7 @@ a pt-BR  Combustível para {fuel.left_laps}. Box nesta volta.
 a pt-PT  Combustível para {fuel.left_laps}. Box nesta volta.
 a es     Combustible para {fuel.left_laps}. Box esta vuelta.
 
-[F4] G2 | stop.add_l|fuel.add_l|pit.add_l
+[F4] G2 | stop.add_l|fuel.add_l
 q en     How much do I add?
 q pt-BR  Quanto eu coloco?
 q pt-PT  Quanto meto?

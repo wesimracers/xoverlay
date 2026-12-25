@@ -162,7 +162,7 @@ public sealed class StrategyOverlay : Overlay
         else if (stop is { } planned && !old)
         {
             Back(now, race, style, list, second, planned.Lap - now.Lap, best: true);
-            Service(planned, race.Info.Sim, now.TyresAreFree, style, list, second);
+            Service(planned, now.TyresAreFree, style, list, second);
             Back(now, race, style, list, third, here ? 1 : 0, best: false);
         }
         else Back(now, race, style, list, second, 0, best: false);
@@ -205,8 +205,8 @@ public sealed class StrategyOverlay : Overlay
         return float.IsFinite(back.GapAhead) ? Format.Line(buffer, $"{Format.Number(number, back.GapAhead, 1)} s behind {cars}") : Format.Line(buffer, $"behind {cars}");
     }
 
-    /// <summary>What to set for the stop, at the right edge: "62 L  M", in LMU "NRG 94%  M" or "TO 62 L  M". Rounded up: a little too little is far too little.</summary>
-    private static void Service(in PlannedStop stop, Sim sim, bool tyresAreFree, OverlayStyle style, DisplayList list, Box row)
+    /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
+    private static void Service(in PlannedStop stop, bool tyresAreFree, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, right) = (style.Theme, row.Right);
         Span<char> buffer = stackalloc char[16], number = stackalloc char[16];
@@ -218,10 +218,12 @@ public sealed class StrategyOverlay : Overlay
             list.Shape(new Box(right, row.Y + ((row.Height - size) / 2), size, size), Shapes.Tyre, theme.Label);
         }
         right -= 3 * style.Unit;
-        var (litres, percent) = stop.InMenuOf(sim);
-        if (!(litres > 0 || percent > 0)) return;
-        right -= Right(percent > 0 ? Format.Line(buffer, $"{Format.Number(number, percent)}%") : Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(litres), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text) + style.Unit;
-        Right(percent > 0 ? "NRG" : sim.FillsUpTo() ? "TO" : "", style.Label, theme.Label);
+        if (stop.Energy > 0)
+        {
+            right -= Right(Format.Line(buffer, $"{Format.Number(number, stop.Energy)}%"), style.ValueBold, theme.Text) + style.Unit;
+            Right("NRG", style.Label, theme.Label);
+        }
+        else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(stop.Fuel), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
 
         int Right(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {
@@ -446,6 +448,8 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.LastLap => "last lap",
                 OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
+                OrderWhen.LapsLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} laps to go"),
+                OrderWhen.MinutesLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} min to go"),
                 _ => "reminder",
             }, ref used);
         }

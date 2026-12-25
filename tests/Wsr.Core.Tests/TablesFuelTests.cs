@@ -28,7 +28,6 @@ public sealed class TablesFuelTests
         TablesStage.Put(plan, nameof(ResourcePlan.Margin), left - toGo);
         TablesStage.Put(plan, nameof(ResourcePlan.SaveTarget), target);
         TablesStage.Put(plan, nameof(ResourcePlan.ToAdd), add);
-        TablesStage.Put(plan, nameof(ResourcePlan.ToSet), add);
     }
 
     private static TablePicture Draw(OverlayContext context, LookSettings? look = null) => TablesStage.Draw(new FuelOverlay(), context, look: look);
@@ -269,7 +268,7 @@ public sealed class TablesFuelTests
         var context = Tank(11.4f, 24, sim: Sim.LeMansUltimate);
         Fill(context.Race.Energy, 9.8f, 24, add: 38);
         var picture = Draw(context);
-        Assert.Equal("FUEL 11.4 24.0 1.00 2.91 2.87", picture.Lines[1]);
+        Assert.Equal("FUEL 11.4 24.0 24 L 2.91 2.87", picture.Lines[1]);
         Assert.Equal("NRG 9.8 24.0 38 % 2.91 2.87", picture.Lines[2]);
         Assert.Equal("STOP BY L27", picture.Lines[^1]);
         Assert.Equal((picture.Style.Hero, picture.Style.Key), (picture.Find("9.8").Font, picture.Find("11.4").Font));
@@ -281,29 +280,6 @@ public sealed class TablesFuelTests
         Fill(context.Race.Energy, float.NaN, float.NaN);
         picture.Again();
         Assert.Equal(0, picture.Count(DrawKind.Shape, picture.Style.Theme.Key));
-    }
-
-    /// <summary>
-    /// Its pit menu asks what shall be in the car after the stop. The overlay said "ADD 7 %" to a driver with 41 % left: he set 7 %, got nothing and had to come in twice more.
-    /// Of a car with virtual energy the menu takes no litres, but a fuel ratio.
-    /// </summary>
-    [Fact]
-    public void In_LMU_it_says_what_has_to_be_set_in_the_pit_menu()
-    {
-        var stop = new PlannedStop(26, 9, 7, 'M') { FuelAfter = 46, EnergyAfter = 47 };
-        var context = Tank(11.4f, 24, sim: Sim.LeMansUltimate);
-        Fill(context.Race.Energy, 9.8f, 24, add: 38);
-        TablesStage.Put(context.Race.Energy, nameof(ResourcePlan.PerLap), 2.95f);
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [stop] });
-        var picture = Draw(context);
-        Assert.Equal(("LAPS LEFT TO GO SET TO LAST AVG", "FUEL 11.4 24.0 0.98 2.91 2.87", "NRG 9.8 24.0 47 % 2.91 2.95"), (picture.Lines[0], picture.Lines[1], picture.Lines[2]));
-        // A prototype of LMP2 has only fuel, and rFactor 2 fills in what is asked for.
-        context = Tank(11.4f, 24, sim: Sim.LeMansUltimate, type: "LMP2");
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [stop with { Energy = float.NaN }] });
-        Assert.Equal("11.4 24.0 46 L 2.91 2.87", Draw(context).Lines[1][^24..]);
-        context = Tank(11.4f, 24, sim: Sim.RFactor2);
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [stop with { Energy = float.NaN }] });
-        Assert.Equal(("LAPS LEFT TO GO ADD LAST AVG", "11.4 24.0 9 L 2.91 2.87"), (Draw(context).Lines[0], Draw(context).Lines[1]));
     }
 
     [Theory]

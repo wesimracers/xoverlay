@@ -78,7 +78,7 @@ public sealed partial class Director
         _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)));
         _notices =
         [
-            _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
+            _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
             new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];

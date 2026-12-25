@@ -147,12 +147,6 @@ public sealed class LmuReader : EngineReader
     private protected override char MarkOf(ReadOnlySpan<byte> car, int wheel) => Raw.Text(car, CarAt.FrontCompoundName, 18).IsEmpty ? TyreMark.Unknown
         : car[CarAt.Wheels + (wheel * WheelAt.Bytes) + WheelAt.Compound] switch { 0 => 'S', 1 => 'M', 2 => 'H', 3 => 'W', _ => base.MarkOf(car, wheel) };
 
-    /// <summary>
-    /// It says that the car leaves from the moment it stands in its box until it is let go, and never that the crew works. Two others have seen that in real stops, one of
-    /// them also in 146 stops of its replay files. In the garage it says the same when the driver is about to go out.
-    /// </summary>
-    private protected override bool CrewWorks(ReadOnlySpan<byte> row) => row[RowAt.PitState] is AtWork or Leaving && !Raw.Flag(row, RowAt.InGarage);
-
     private protected override void TakeMoreOf(ref CarSample sample, Grid.Entry entry, ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments)
     {
         entry.Changed |= entry.Model.Take(Raw.Text(instruments, CarAt.Model, 30));

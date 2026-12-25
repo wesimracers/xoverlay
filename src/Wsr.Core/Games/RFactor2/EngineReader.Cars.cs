@@ -10,16 +10,16 @@ public abstract partial class EngineReader
     private const double AlmostALap = 1 - 1e-9;
     /// <summary>A car farther away cannot be beside us before the next timing table.</summary>
     private const float NearMetres = 40;
-    /// <summary>What the game says about a stop: asked for, the crew works, and leaving the box. 2 is on the way to it. LMU has other habits, see <see cref="CrewWorks"/>.</summary>
-    private protected const byte Asked = 1, AtWork = 3, Leaving = 4;
+    /// <summary>What the game says about a stop: asked for, driving to the box, the crew works, and leaving it.</summary>
+    private const byte Asked = 1, AtWork = 3, Leaving = 4;
     /// <summary>Who drives a car: nobody, the driver at this PC, the computer, somebody at another PC, or a replay.</summary>
     private const int Nobody = -1, Driver = 0, Computer = 1, Remote = 2, InReplay = 3;
     private readonly int[] _order = new int[Frame.MaxCars];
     private readonly int[] _limitVotes = new int[128];
-    private int _ownPhase, _ownControl, _pitLimit = -1;
+    private int _ownPhase, _ownControl, _ownPitState, _pitLimit = -1;
     private double _ownLapStart;
     private float _pitBox = float.NaN;
-    private bool _blue, _marksLane, _crewWorks;
+    private bool _blue, _marksLane;
 
     /// <param name="own">Where the player's row begins, -1 = he has none.</param>
     private void TakeCars(ReadOnlySpan<byte> rows, int own)
@@ -46,7 +46,7 @@ public abstract partial class EngineReader
     private void TakeOwnRow(int car, ReadOnlySpan<byte> row)
     {
         (_me, _ownControl) = (car, (sbyte)row[RowAt.Control]);
-        (_ownPhase, _crewWorks, _ownLapStart) = (row[RowAt.Phase], CrewWorks(row), Raw.Double(row, RowAt.LapStart));
+        (_ownPhase, _ownPitState, _ownLapStart) = (row[RowAt.Phase], row[RowAt.PitState], Raw.Double(row, RowAt.LapStart));
         _blue = row[RowAt.Flag] == 6;
         var box = Raw.Single(row, RowAt.PitBox);
         if (box.Equals(_pitBox)) return;
@@ -95,9 +95,6 @@ public abstract partial class EngineReader
         else if (TryCopy(Instruments(entry.CarRow), _other)) TakeInstruments(ref sample, entry, row, _other);
         _factsOld |= entry.Changed;
     }
-
-    /// <summary>The crew has the car in its hands.</summary>
-    private protected virtual bool CrewWorks(ReadOnlySpan<byte> row) => row[RowAt.PitState] == AtWork;
 
     /// <summary>What only this game says about a car.</summary>
     private protected virtual void TakeMoreOf(ref CarSample sample, Grid.Entry entry, ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments)
@@ -282,7 +279,7 @@ public abstract partial class EngineReader
         (me.X, me.Z) = (Raw.Number(_mine, CarAt.Position), Raw.Number(_mine, CarAt.Position + 16));
         if (isHere) me.FuelFraction = player.FuelFraction;
         player.InPitStall = me.Spot == TrackSpot.PitStall;
-        player.PitServiceActive = player.InPitStall && _crewWorks;
+        player.PitServiceActive = player.InPitStall && _ownPitState == AtWork;
         if (!me.OnPitRoad) LookBeside(player);
     }
 

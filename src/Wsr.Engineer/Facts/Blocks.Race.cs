@@ -142,13 +142,12 @@ internal sealed partial class Blocks
         if (incidents.DisqualifyAt >= 0) Sheet.Add("disqualified_at_points", incidents.DisqualifyAt, FactKind.Points);
         Put("track_limit_points", incidents.TrackLimitPoints, FactKind.Points, 2);
         Put("track_limit_penalty_at_points", incidents.TrackLimitAt, FactKind.Points, 2);
-        Put("track_limit_left_points", incidents.TrackLimitLeft, FactKind.Points, 2);
         // Gone after the flag is not gone.
         if (incidents.GoneAtLap.IsKnown && race.Finish.LapsTotal > 0 && incidents.GoneAtLap.Value <= race.Finish.LapsTotal)
             Put("gone_on_lap", MathF.Floor(incidents.GoneAtLap.Value), FactKind.LapNumber, 0, incidents.GoneAtLap.Trust);
         Put("penalty_chance", incidents.PenaltyChance, FactKind.Share, 0, Trust.Estimated);
-        // The corner that has cost him most of them today. One accident is no habit. LMU has no incident points: there one cut counts as much as the other.
-        var today = incidents.Session.Where(one => one is { Points: > 0 } or { Points: < 0, CloseCall: false, Cause: IncidentCause.OffTrack }).Select(one => (Points: Math.Abs(one.Points), Place: race.Track.PlaceAt(one.Fraction))).ToList();
+        // The corner that has cost him most of them today. One accident is no habit.
+        var today = incidents.Session.Where(one => one.Points > 0).Select(one => (one.Points, Place: race.Track.PlaceAt(one.Fraction))).ToList();
         foreach (var same in today.GroupBy(one => (one.Place.Kind, one.Place.Turn, one.Place.Name)))
             if (same.First().Place.HasName() && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
     }

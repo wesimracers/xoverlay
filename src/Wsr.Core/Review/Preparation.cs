@@ -17,9 +17,6 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
 {
     public static readonly Preparation Empty = new(RaceStage.NoCar, "", "", 0, "", [], float.NaN, [], 0);
 
-    public Sim Sim { get; init; }
-    /// <summary>See <see cref="RaceState.FuelRatio"/>.</summary>
-    public float FuelRatio { get; init; } = float.NaN;
     /// <summary>Laps of the race as far as anybody can tell beforehand, 0 when nobody can.</summary>
     public int Laps { get; init; }
     /// <summary>Where it has gone wrong again and again on other evenings, strongest first, each with its place in words.</summary>
@@ -33,7 +30,7 @@ public sealed record Preparation(RaceStage Stage, string TrackKey, string Track,
         var limit = race.Incidents.Points < 0 ? -1 : Math.Max(0, IncidentBook.NextLimit(0, info.Rules));
         return new(stage, info.Track.Key, SessionNotes.TrackName(info.Track), info.Track.TurnCount, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : driver.CarName, Readiness.Of(race, earlier), Readiness.LapOf(race, driver), race.Strategy.Letters, limit)
         {
-            Sim = info.Sim, FuelRatio = race.FuelRatio, Laps = LapsOf(info, Readiness.LapOf(race, driver)),
+            Laps = LapsOf(info, Readiness.LapOf(race, driver)),
             Trouble = [.. race.Incidents.HotSpots.Where(spot => spot.Proven).Select(spot => (SessionNumbers.WordsFor(race, spot.Fraction), spot))],
         };
     }

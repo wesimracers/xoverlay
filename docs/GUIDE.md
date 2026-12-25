@@ -50,7 +50,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | `!` beside a name | You marked this driver |
 | `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
-| `SET TO 47 %` | In Le Mans Ultimate: what to set in its pit menu. It asks what shall be in the car after the stop, not what to add. The number beside FUEL, `0.97`, is the fuel ratio with which fuel and energy end together |
+| `NRG` 61% | Le Mans Ultimate: the virtual energy this car has left, grey when that is some seconds old |
 | `TAP` say again | What a short press of your talk button does now |
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
@@ -112,9 +112,15 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
+**Without any key** he tells you what you must know, with a Windows voice and without internet. He answers buttons too: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Talk with him for free.** Click *Get his free ears* on the page *Engineer*, once 680 MB. From then on he hears you on this PC, without a key and without internet, and your voice stays here. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
+
+- Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
+- Portuguese from Portugal he understands worse than the other languages.
+- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
+
+**With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. What he does not know by heart the AI thinks about.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -122,17 +128,20 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Claude | yes | – | – |
 | Gemini | yes | yes | yes |
 | Grok | yes | yes | yes |
+| Free ears and Windows | – | yes | yes |
 
 Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
 **He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own. "Not this again" switches one kind of call off. Say "not now", and he is quiet for three minutes; "be quiet" holds until you say "talk to me". When he calls you in and you want to stay out, say "one more lap": he does not ask twice.
+
+**He finds your lost time, in a race too.** From the positions of all cars he works out where the three best of your class are quicker, and names the two places that cost you most: "You lose half a second to the leaders, in turn three and after turn nine." He does so once in a while, never the same again within twelve laps; "Where am I losing time?" gets the answer at any moment. When the track dries or gets wet he also tells you who of your class is the first on the other tyres.
 
 **Every number is checked** before you hear it. What he does not know he does not say. *Why? Show the numbers* puts on the screen what a sentence rests on.
 
 Good things to try:
 
 - "What if I stop now?" · "Can I skip a stop?" · "When do I catch him?"
-- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds."
+- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds." · "Tell me when there are ten laps left."
 - "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.
@@ -148,7 +157,7 @@ He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin
 
 Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
 
-**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times. After three clear comparisons in a car, on any tracks, *Results* also says which kind of setup was the better one for a race: the one with more or the one with less understeer.
+**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times. Until then the overlays keep yours back too: `LATER` stands in their place. After three clear comparisons in a car, on any tracks, *Results* also says which kind of setup was the better one for a race: the one with more or the one with less understeer.
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
 
@@ -182,7 +191,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Before and after a race
 
-**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. Le Mans Ultimate and rFactor 2 say how long a race is only when it has begun, so there the plans come at the green flag. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
+**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 

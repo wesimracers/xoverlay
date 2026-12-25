@@ -15,15 +15,15 @@ internal sealed partial class StrategyBrain
     private StopOption OptionOf(Idea idea, PlanQuestion? own = null)
     {
         var stops = new PlannedStop[idea.Likely.Length];
-        var (fuel, energy) = (new Tank(_in.Fuel, idea.Save, _in.Share, _in.FillsUpTo), new Tank(_in.Energy, idea.Save, _in.Share, _in.FillsUpTo));
+        var (fuel, energy) = (new Tank(_in.Fuel, idea.Save, _in.Share), new Tank(_in.Energy, idea.Save, _in.Share));
         var laps = _in.Lengths.Max(length => length.Laps) - _in.Lap;
         for (var i = 0; i < stops.Length; i++)
         {
             var (stop, isLast) = (idea.Likely[i], i == stops.Length - 1);
             var litres = fuel.Fill(stop, isLast, laps, i == 0 ? own?.Fuel : null);
-            var percent = _in.HasEnergy ? energy.Fill(stop, isLast, laps, i == 0 ? own?.Energy : null) : (Add: float.NaN, After: float.NaN);
+            var percent = _in.HasEnergy ? energy.Fill(stop, isLast, laps, i == 0 ? own?.Energy : null) : float.NaN;
             var until = isLast ? _worlds[0].Laps : idea.Likely[i + 1].After;
-            stops[i] = new PlannedStop(_in.Lap + stop.After, litres.Add, percent.Add, stop.Tyres == 0 && WillBeDry(stop.After, until) ? _in.Dry : MarkOf(stop.Tyres)) { FuelAfter = litres.After, EnergyAfter = percent.After };
+            stops[i] = new PlannedStop(_in.Lap + stop.After, litres, percent, stop.Tyres == 0 && WillBeDry(stop.After, until) ? _in.Dry : MarkOf(stop.Tyres));
         }
         return new StopOption { Stops = stops, Save = idea.Save * (EnergyIsScarcer ? _in.Energy.PerLap : _in.Fuel.PerLap) };
     }
@@ -36,11 +36,7 @@ internal sealed partial class StrategyBrain
         if (_in.HasEnergy && question.Energy is { } percent) range = Math.Min(range, After(_in.Energy, percent));
         return float.IsFinite(range) ? (int)(range + Hair) : null;
 
-        float After(in Supply supply, float named)
-        {
-            var left = Math.Max(0, AtTheLine(supply, supply.Reserve, supply.PerLap) - (first * supply.PerLap));
-            return Math.Min(supply.Capacity - supply.Reserve, _in.FillsUpTo ? Math.Max(left, named - supply.Reserve) : left + named) / supply.PerLap;
-        }
+        float After(in Supply supply, float added) => Math.Min(supply.Capacity - supply.Reserve, Math.Max(0, AtTheLine(supply, supply.Reserve, supply.PerLap) - (first * supply.PerLap)) + added) / supply.PerLap;
     }
 
     private bool EnergyIsScarcer => _in.HasEnergy && _in.Energy.Level / _in.Energy.PerLap < _in.Fuel.Level / _in.Fuel.PerLap;
@@ -61,27 +57,26 @@ internal sealed partial class StrategyBrain
     }
 
     /// <summary>Follows fuel or energy through the plan.</summary>
-    private struct Tank(Supply supply, float save, float share, bool fillsUpTo)
+    private struct Tank(Supply supply, float save, float share)
     {
         private readonly float _use = supply.PerLap * (1 - save);
         private float _level = supply.Level + (supply.PerLap * (1 - save) * share), _filled;
         private int _driven = -1;
 
         /// <summary>
-        /// What to add at this stop, and what is in the car then: up to the brim when not even one lap more would fit, else what the stint takes. Beside
-        /// energy that ends first a full tank would only be weight. At the last stop it is what the longest race that is still likely may need.
+        /// What to add at this stop: up to the brim when not even one lap more would fit, else what the stint takes. Beside energy that ends
+        /// first a full tank would only be weight. At the last stop it is what the longest race that is still likely may need.
         /// </summary>
-        public (float Add, float After) Fill(in Stop stop, bool isLast, int laps, float? named)
+        public float Fill(in Stop stop, bool isLast, int laps, float? named)
         {
             _level = Math.Max(0, _level - (_use * (stop.After - _driven)));
             _driven = stop.After;
             var room = Math.Max(0, supply.Capacity - _level);
             var wanted = ((stop.Range + 1) * _use) + supply.Reserve > supply.Capacity ? room : (stop.Range * _use) + supply.Reserve - _level;
             if (isLast && supply.Need > 0) wanted = Math.Max(wanted, supply.Need - _filled - ((supply.PerLap - _use) * laps));
-            if (named is >= 0 and var his) wanted = fillsUpTo ? his - _level : his;
-            var (add, after) = (MathF.Ceiling(Math.Clamp(wanted, 0, room) - Hair), MathF.Ceiling(Math.Clamp(_level + wanted, 0, supply.Capacity) - Hair));
+            var add = MathF.Ceiling(Math.Clamp(named is >= 0 and var his ? his : wanted, 0, room) - Hair);
             (_level, _filled) = (Math.Min(_level + add, supply.Capacity), _filled + add);
-            return (add, after);
+            return add;
         }
     }
 

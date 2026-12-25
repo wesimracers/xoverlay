@@ -61,8 +61,6 @@ internal sealed record StrategyInput
     public Supply Fuel { get; init; }
     public Supply Energy { get; init; }
     public bool HasEnergy { get; init; }
-    /// <summary>The pit menu asks for the level after the stop, see <see cref="Names.FillsUpTo"/>.</summary>
-    public bool FillsUpTo { get; init; }
     /// <summary>What saving costs this driver, as a multiple of what it usually costs.</summary>
     public float SavingPrice { get; init; } = 1;
 
