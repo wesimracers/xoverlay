@@ -158,6 +158,7 @@ internal static class PageSheet
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
+        ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("target", at => Open(at, "Target lap")),
         ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
