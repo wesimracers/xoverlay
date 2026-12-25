@@ -93,7 +93,7 @@ internal sealed class FightNotice() : Notice("fights")
         var about = new Facts.CallSubject(topic.Car, topic.Place);
         if (topic.Kind == NowKind.NotYourRace) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[topic.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));
         else if (race.Now - _since < FightsFor) return;
-        else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
+        else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].RealStops));
         // That he fights for a place he knows himself.
         else if (topic.Place.HasName()) Want(race, "race.yours", NewsFor, about);
     }
@@ -121,7 +121,7 @@ internal sealed class FightNotice() : Notice("fights")
     public override Verdict? Judge(RaceState race, Remark remark)
     {
         var (car, before) = (remark.Subject.Car, remark.Forecast!.Value.Low);
-        if (remark.Call != "race.not-yours") return race.Pits[car].Stops.Length > before ? true : race.Laps[car].Finished ? false : null;
+        if (remark.Call != "race.not-yours") return race.Pits[car].RealStops > before ? true : race.Laps[car].Finished ? false : null;
         var now = race.Frame.Cars[car].RaceDistance - race.Frame.PlayerCar.RaceDistance;
         return !race.Laps[race.Me].Finished || double.IsNaN(now) ? null : now > 0 == before > 0;
     }
@@ -207,12 +207,12 @@ internal sealed class RivalNotice() : Notice("rivals")
     {
         if (car < 0 || Waits is not null) return;
         var plan = PlanOf(race, car);
-        var stops = race.Pits[car].Stops;
+        var pits = race.Pits[car];
         switch (NewsOf(race, car, plan))
         {
             case "rival.damaged": Want(race, "rival.damaged", 180, new(car)); break;
-            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(plan.MustStopIn) + 1)); break;
-            case "rival.saving": Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: stops.Length, High: stops[^1].Lap - (stops is [.., var before, _] ? before.Lap : 0))); break;
+            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: pits.RealStops, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(plan.MustStopIn) + 1)); break;
+            case "rival.saving": Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: pits.RealStops, High: pits.LastStopLap - (pits.Stops is [.., var before, _] ? before.Lap : 0))); break;
         }
     }
 
@@ -220,7 +220,7 @@ internal sealed class RivalNotice() : Notice("rivals")
     private string NewsOf(RaceState race, int car, in RivalPlan plan) =>
         plan.Damaged && GapTo(race, car) < Matters && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
         : plan.MustStopIn <= SoonOut && float.MinNumber(race.Fuel.LapsLeft, race.Energy.LapsLeft) - plan.MustStopIn > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
-        : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].Stops.Length > 0 ? "rival.saving" : "";
+        : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].RealStops > 0 ? "rival.saving" : "";
 
     /// <summary>Lifting before the corners can also be a tyre that he looks after.</summary>
     public override bool StartsSilent(Remark remark) => remark.Call == "rival.saving";
@@ -238,7 +238,7 @@ internal sealed class RivalNotice() : Notice("rivals")
     public override Verdict? Judge(RaceState race, Remark remark)
     {
         var (car, forecast) = (remark.Subject.Car, remark.Forecast!.Value);
-        var hasStopped = race.Pits[car].Stops.Length > forecast.Low;
+        var hasStopped = race.Pits[car].RealStops > forecast.Low;
         if (remark.Call == "rival.saving") return hasStopped && race.Pits[car].Stops is [.., var older, var newest] ? newest.Lap - older.Lap > forecast.High : null;
         return hasStopped || race.Pits[car].InLane ? true : race.Frame.Cars[car].LapsCompleted > forecast.High ? new Verdict(false, "he stayed out", 1) : null;
     }

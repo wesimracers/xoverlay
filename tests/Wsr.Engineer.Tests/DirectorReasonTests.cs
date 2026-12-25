@@ -133,6 +133,25 @@ public sealed class DirectorReasonTests
         Assert.Matches("^You lose about three tenths a lap. A repair pays (under|if it takes less than) about twelve seconds.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text);
     }
 
+    /// <summary>A contact, and then the penalty for it: while he drove through nobody has looked at the car.</summary>
+    [Theory]
+    [InlineData("damage", "answer.damage")]
+    [InlineData("own rule", "rule.due")]
+    public void A_drive_through_is_no_stop(string reason, string call)
+    {
+        var race = new DirectorRace(Lonely);
+        if (reason == "own rule") race.Race.Settings = new RaceSettings { OwnRules = [new OwnRule { Kind = OwnRuleKind.StopNoLaterThanLap, Value = Lap + 1 }] };
+        race.Modules = state =>
+        {
+            if (state.Me < 0 || state.Frame.PlayerCar.Lap < Lap) return;
+            if (state.Pits[state.Me].Stops.IsEmpty) state.Pits[state.Me].Add(new PitStop(Lap - 1, 300, 25, 0, 'D', 'D', false, 0, float.NaN, false, float.NaN, float.NaN));
+            Plant(race, reason);
+        };
+        race.To(Lap, 0.02f);
+        race.Run(100);
+        Assert.Contains(call, race.Said);
+    }
+
     [Theory]
     [InlineData(10, "")]
     [InlineData(70, "tyres.switch")]

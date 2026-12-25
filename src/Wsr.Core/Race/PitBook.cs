@@ -27,6 +27,8 @@ public sealed class CarPits
     public ReadOnlySpan<PitStop> Stops => CollectionsMarshal.AsSpan(_stops);
     /// <summary>Real stops so far: as the game counts them (LMU, rFactor 2), else what we saw. -1 when we did not see everything.</summary>
     public int Count { get; internal set; } = -1;
+    /// <summary>Those of the <see cref="Stops"/> that were no drive-through: for whoever only asks whether there has been another one.</summary>
+    public int RealStops { get; private set; }
     /// <summary>We have watched this car since the green flag. False = <see cref="Stops"/> is only what we saw, and <see cref="StintLaps"/> is -1 until its next stop.</summary>
     public bool Complete { get; internal set; }
     public bool InLane { get; internal set; }
@@ -36,7 +38,7 @@ public sealed class CarPits
     /// <summary>Seconds in the pit lane: running while in it, then the length of the latest visit.</summary>
     public float LaneSeconds { get; internal set; } = float.NaN;
     /// <summary>Lap of the latest real stop, -1 when none.</summary>
-    public int LastStopLap { get; internal set; } = -1;
+    public int LastStopLap { get; private set; } = -1;
     /// <summary>Laps completed since the last stop, or since the start. A tow or a stay in the garage begins a new stint too, a drive-through does not.</summary>
     public int StintLaps { get; internal set; }
 
@@ -53,7 +55,11 @@ public sealed class CarPits
     /// <summary>Seconds the car has not moved, 0 while it moves.</summary>
     internal float Still;
 
-    internal void Add(in PitStop stop) => _stops.Add(stop);
+    internal void Add(in PitStop stop)
+    {
+        _stops.Add(stop);
+        if (!stop.DriveThrough) (LastStopLap, RealStops) = (stop.Lap, RealStops + 1);
+    }
 
     internal void Clear()
     {
@@ -64,6 +70,7 @@ public sealed class CarPits
         LaneSeconds = float.NaN;
         LastStopLap = StintFrom = TyresFrom = -1;
         StintLaps = -1;
+        RealStops = 0;
         FuelIn = EnergyIn = Still = 0;
     }
 }
@@ -233,7 +240,7 @@ public sealed partial class PitBook : RaceModule
 
         (watch.SeenAt, watch.Place, watch.Laps) = (now, sample.LapFraction, sample.LapsCompleted);
         if (sample.LapsCompleted >= 0) pits.StintLaps = pits.StintFrom < 0 ? -1 : Math.Max(0, sample.LapsCompleted - pits.StintFrom);
-        pits.Count = sample.PitStops >= 0 ? sample.PitStops : pits.Complete ? watch.RealStops : -1;
+        pits.Count = sample.PitStops >= 0 ? sample.PitStops : pits.Complete ? pits.RealStops : -1;
     }
 
     /// <summary>
@@ -350,11 +357,6 @@ public sealed partial class PitBook : RaceModule
         }
         if (mine && watch.Driven && !stop.DriveThrough) Lost = LossOf(stop);
         if (watch.Driven) pits.Add(stop);
-        if (watch.Driven && !stop.DriveThrough)
-        {
-            pits.LastStopLap = watch.Lap;
-            watch.RealStops++;
-        }
         // A drive-through leaves fuel and tyres as they were. After a tow or a stay in the garage nobody knows: new ones are likely.
         if (!watch.Driven || !stop.DriveThrough)
         {
@@ -437,7 +439,7 @@ public sealed partial class PitBook : RaceModule
         /// <summary>It was rolling when it was last measured.</summary>
         public bool Rolled;
         public float Place, StillPlace, Fuel, Energy;
-        public int RealStops, Laps;
+        public int Laps;
         // ---- the visit ----
         /// <summary>A visit is going on; it is told when it is no flicker; it is driven when the car came in from the track by itself.</summary>
         public bool Open, Told, Driven, Neutralised;
