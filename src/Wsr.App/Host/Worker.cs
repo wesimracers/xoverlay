@@ -6,8 +6,9 @@ using Wsr.Core.Util;
 namespace Wsr.App.Host;
 
 /// <summary>
-/// The background thread. Windows runs it only when nobody else needs the processor, on the slow, economical cores where
-/// there are some. Handing it a job takes no lock: the race thread would wait for a thread that Windows lets starve.
+/// The background thread, on the slow, economical cores where there are some. It waits until a core is free and takes none away from the game. But
+/// its priority is no lower than that of others: while .NET cleans up memory everything of ours stands still, also the thread that Windows asks about
+/// every key, and beside a game that takes every core a low priority gets no turn. Then all of them stood still for up to four seconds.
 /// </summary>
 internal sealed unsafe class Worker : IWorker, IDisposable
 {
@@ -23,9 +24,7 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     public Worker()
     {
         _thread = new Thread(Work) { Name = "worker", IsBackground = true };
-        // Only now the lowest priority: starting waits for the first step of the new thread, and on a busy PC that would come seconds later.
         _thread.Start();
-        Hurry(false);
     }
 
     /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
@@ -38,6 +37,8 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         }
     }
 
+    public bool IsBusyNow => Volatile.Read(ref _busy) < 0;
+
     public void Run(Action job)
     {
         if (_stop) return;
@@ -45,14 +46,11 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         _wake.Set();
     }
 
-    public void Hurry(bool on)
-    {
-        _hurries = on;
-        _thread.Priority = on ? ThreadPriority.Normal : ThreadPriority.Lowest;
-    }
+    public void Hurry(bool on) => _hurries = on;
 
     private void Work()
     {
+        Kernel32.SetThreadPriorityBoost(Kernel32.GetCurrentThread(), never: 1);
         var saves = false;
         do
         {

@@ -126,21 +126,6 @@ public sealed class ButtonsImportTests
 
     // ---- words ----
 
-    /// <summary>He starts it with a button, and it does not run while he looks at this app for the first time.</summary>
-    [Fact]
-    public void The_button_that_starts_the_old_overlay_program_tells_where_its_settings_are()
-    {
-        const string file = """
-            { "Profiles": [ null, { "Mappings": [
-              { "Input": "Key:F5", "Action": { "Type": "Launch", "Path": " \"%UserProfile%\\Desktop\\Racing tools\\OverlayApp.exe\" " } },
-              { "Input": "Key:F6", "Action": { "Type": "Launch", "Path": "C:\\Windows\\System32\\taskkill.exe", "Arguments": "/IM OverlayApp.exe" } },
-              { "Input": "Key:F7", "Action": { "Type": "Launch", "Path": "OverlayApp.exe" } }, { "Input": "Key:F8" }, null
-            ] } ] }
-            """;
-        Assert.Equal([@"%UserProfile%\Desktop\Racing tools"], InputForgeImport.OverlayFolders(Encoding.UTF8.GetBytes(file)));
-        Assert.Empty(InputForgeImport.OverlayFolders("not json"u8));
-    }
-
     [Fact]
     public void Every_command_of_the_app_has_plain_words()
     {

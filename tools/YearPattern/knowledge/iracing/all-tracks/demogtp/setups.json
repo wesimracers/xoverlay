@@ -1,0 +1,8 @@
+{
+  "Setups": [
+    {"Print":2199492962544404174,"Name":"demo.sto","Told":"Unknown","From":0,"IsCopy":false,"Build":"2026.12.16.02","First":"2026-12-25T04:06:09.9674516+00:00","Last":"2026-12-25T04:06:09.9674516+00:00","Laps":0,"Sheet":{"CarPath":"demogtp","Name":"demo.sto","UpdateCount":3,"Origin":"Unknown","Values":{"Chassis/LeftFront/CornerWeight":"2822 N","Chassis/LeftFront/Camber":"-2.9 deg","Chassis/Rear/WingAngle":"10 deg"},"Positions":{}}}
+  ],
+  "GameBuild": "2026.12.16.02",
+  "SavedAt": "2026-12-25T04:06:09.967942+00:00",
+  "Format": 1
+}
