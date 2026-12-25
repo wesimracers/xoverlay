@@ -170,7 +170,7 @@ public sealed class MemoryPageTests : WithFolder
         var memory = Memory();
         foreach (var track in (string[])["iracing-1", "iracing-2"]) memory.Knowledge.Save(new KnowledgeKey("pace", Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         var window = Open(memory);
-        Assert.True(window.Shows("The app has learned 2 things about 2 tracks. It learns pace, fuel use, tyre wear, corners and your habits."));
+        Assert.True(window.Shows("From your sessions the app has learned 2 things about 2 tracks and 1 car: pace, fuel use, tyre wear, corners, your habits."));
         window.Click("All tracks");
         window.Click("Sebring", window.FindAll("Sebring").Count - 1);
         window.Click("Erase", 1);                   // the first one is for all sessions
@@ -178,17 +178,17 @@ public sealed class MemoryPageTests : WithFolder
         Assert.Equal("iracing-1", Assert.Single(memory.Knowledge.Places).Track);
     }
 
-    /// <summary>On the first evening old telemetry has told about a track, and no session here has a name for it. What is kept about a car alone is no track.</summary>
+    /// <summary>On the first evening old telemetry has told about a car and a track, and no session here has a name for them.</summary>
     [Fact]
     public void What_old_telemetry_has_taught_is_counted_without_a_session()
     {
         var memory = new RaceMemory(_folder, RunAtOnce.Instance);
         void Learn(string topic, string track) => memory.Knowledge.Save(new KnowledgeKey(topic, Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         Learn("tyres", "");
-        Assert.True(Open(memory).Shows("The app does not know any track yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."));
+        Assert.True(Open(memory).Shows("From your sessions the app has learned 1 thing about 1 car: pace, fuel use, tyre wear, corners, your habits."));
         Learn("pace", "iracing-1");
         Learn("fuel", "iracing-1");
-        Assert.True(Open(memory).Shows("The app has learned 2 things about 1 track. It learns pace, fuel use, tyre wear, corners and your habits."));
+        Assert.True(Open(memory).Shows("From your sessions the app has learned 3 things about 1 track and 1 car: pace, fuel use, tyre wear, corners, your habits."));
     }
 
     [Theory]

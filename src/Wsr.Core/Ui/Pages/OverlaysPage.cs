@@ -48,11 +48,10 @@ public sealed class OverlaysPage : Page
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
 
         /// <summary>Changes and saves it. In a layout an overlay gets its own copy with the first change.</summary>
-        /// <param name="isShape">Another shape: it begins with its own size, wherever it is seen.</param>
-        public void Change(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
+        public void Change(Action<OverlaySettings> change, bool sameStep = false)
         {
-            app.Settings.Change(spec, game, change, layout);
-            if (isShape) app.Settings.ForgetSize(spec, layout);
+            if (layout is null) app.Settings.Change(spec, game, change);
+            else change(Own ? layout.Overlays[spec.Id] : layout.Overlays[spec.Id] = Now.Copy());
             app.Save(sameStep);
         }
 
@@ -77,12 +76,15 @@ public sealed class OverlaysPage : Page
         /// <summary>Everything as designed, but where it is and whether it is on stay. In a layout: as in the normal one.</summary>
         public void Reset()
         {
-            if (Own) layout!.Forget(spec.Id);
+            if (Own) layout!.Overlays.Remove(spec.Id);
             else
             {
-                app.Settings.Change(spec, game, now => (now.Width, now.Height, now.TextSize) = (0, 0, 1));
-                var first = OverlayPlace.Of(app.Settings.EditOverlay(spec));
-                first.PutInto(app.Settings.Overlays[spec.Id] = new() { ShowInGarage = spec.InGarageByDefault });
+                app.Settings.Change(spec, game, now => (now.Width, now.Height) = (0, 0));
+                var first = app.Settings.EditOverlay(spec);
+                app.Settings.Overlays[spec.Id] = new()
+                {
+                    On = first.On, Placed = first.Placed, Monitor = first.Monitor, Anchor = first.Anchor, X = first.X, Y = first.Y, Width = first.Width, Height = first.Height, ShowInGarage = spec.InGarageByDefault,
+                };
             }
             app.Save();
         }
@@ -103,13 +105,13 @@ public sealed class OverlaysPage : Page
         }
         var layout = app.Settings.Layouts.Find(known => known.Name == _layout);
         if (layout is null) (_layout, _editsRule) = ("", false);
-        var game = layout?.When.Game is Sim.None or null ? GameOf(app) : layout.When.Game;
+        var game = GameOf(app);
         var head = ui.Rest with { Height = ui.Px(40) };
         ui.PageTitle("Overlays");
         var text = MoveText(app.Status);
         var width = ui.ButtonWidth(text, -1);
         if (ui.ButtonAt(new Box(head.Right - width, head.Y + ui.Px(3), width, ui.Px(34)), text, ButtonLook.Primary))
-            Move(ui, app, AppCommand.PlacesOf(game, layout?.Name ?? ""));
+            Move(ui, app, layout?.Name ?? AppCommand.PlacesOf(game));
         if (app.Status.Arranging) ui.Notice(MoveHelp(app.Status, app.Overlays.Any(overlay => app.Settings.Overlay(overlay.Spec, layout, game).On)), UiTheme.Accent, Shapes.Info);
         if (app.Overlays.Count == 0) return;
 
@@ -138,20 +140,23 @@ public sealed class OverlaysPage : Page
         return _game != Sim.None ? _game : running != Sim.None ? running : app.Settings.FirstGame;
     }
 
+    private const string SamePlaces = "Same places in all games", OwnPlaces = "Own places in every game";
+
     /// <summary>In every game the driver has other windows on his screen, so each one keeps its own places. The rest is the same in all.</summary>
     private void DrawGames(Ui ui, IAppModel app, Sim game)
     {
-        const string same = "Same places in all games";
         var settings = app.Settings;
-        if (settings.Places.Count == 0) return;
-        List<(Sim, string)> names = settings.SamePlaces ? [(Sim.None, same), (settings.FirstGame, "Own places in every game")]
-            : [.. settings.Places.Keys.Prepend(settings.FirstGame).Select(known => (known, $"Places in {known.Name()}")), (Sim.None, same)];
+        // Before the first game there is nothing to tell apart.
+        if (settings.FirstGame == Sim.None) return;
+        List<(Sim, string)> names = settings.SamePlaces ? [(Sim.None, SamePlaces), (settings.FirstGame, OwnPlaces)]
+            : [.. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(known => (known, $"Places in {known.Name()}")), (Sim.None, SamePlaces)];
         var chosen = settings.SamePlaces ? Sim.None : settings.HasOwnPlaces(game) ? game : settings.FirstGame;
         if (!ui.ChoiceAt(ui.Take(ui.Px(44)) with { Height = ui.Px(32) }, "The game whose places you see", ref chosen, names)) return;
         // What stands on the screen now belongs to the choice before.
         if (app.Status.Arranging) app.Do(new AppCommand(CommandKind.EditLayout));
         _game = chosen;
-        if (settings.SamePlaces == (chosen == Sim.None)) return;
+        // The places of a game can be prepared before he has ever played it.
+        if (settings.SamePlaces == (chosen == Sim.None) && !settings.Meet(chosen)) return;
         settings.SamePlaces = chosen == Sim.None;
         app.Save();
     }
@@ -159,7 +164,7 @@ public sealed class OverlaysPage : Page
     private void DrawList(Ui ui, IAppModel app, LayoutSettings? layout, Sim game)
     {
         var layouts = app.Settings.Layouts;
-        if (layout?.When.Game is Sim.None or null) DrawGames(ui, app, game);
+        if (layout is null) DrawGames(ui, app, game);
         if (layouts.Count > 0) DrawLayoutChoice(ui, app, layout);
         using (ui.OneStop("overlays"))
             foreach (var overlay in app.Overlays) DrawEntry(ui, new Edited(app, layout, game, overlay.Spec), !_editsRule && overlay.Spec.Id == (_chosen.Length > 0 ? _chosen : app.Overlays[0].Spec.Id));
@@ -178,7 +183,7 @@ public sealed class OverlaysPage : Page
         if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
     }
 
-    private const string OwnLayout = "Own layout for a game or car";
+    private const string OwnLayout = "Own layout for a car or session";
 
     private void AddLayout(IAppModel app)
     {
@@ -302,12 +307,7 @@ public sealed class OverlaysPage : Page
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
         if (touch.Focused) ui.FocusRing(place, ui.Px(3));
         if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
-        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key)
-        {
-            Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
-            // The picture above shows them as they were.
-            ui.Changed();
-        }
+        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key) Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
         for (var i = 0; i < columns.Length; i++)
         {
             var chosen = columns[i].Spec.Id == _column;
@@ -333,9 +333,7 @@ public sealed class OverlaysPage : Page
         while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
         var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
         ui.List.Fill(new Box(place.X + line - ui.Px(1), place.Y - ui.Px(4), ui.Px(3), place.Height + ui.Px(8)), UiTheme.Accent, ui.Px(1));
-        if (ui.Happened.Kind != UiEventKind.Up) return;
-        it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
-        ui.Changed();
+        if (ui.Happened.Kind == UiEventKind.Up) it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
     }
 
     /// <summary>Arrow keys choose the column beside the present one, with Alt they move it.</summary>
@@ -422,7 +420,8 @@ public sealed class OverlaysPage : Page
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
-            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
+                if (option.Id == spec.OtherSize.Option) (changed.Width, changed.Height) = (0, 0);
+            }, ui.SameStep);
         }
         var percent = (int)MathF.Round(now.TextSize * 100);
         if (ui.Slider("Size", ref percent, 60, 200, "%", "Compared with the other overlays.")) it.Change(changed => changed.TextSize = percent / 100f, ui.SameStep);
@@ -532,6 +531,7 @@ public sealed class OverlaysPage : Page
         }
         string NameOf(string car) => app.Service<CarLibrary>().Find(car)?.Name ?? car;
         var rule = when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 } ? "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons)." : $"It comes by itself {WhenRows.InWords(when, NameOf)}.";
+        if (when is { Game: Sim.None, Cars.Count: 0 } && !settings.SamePlaces) rule += " What you move in it is at the same place in every game. Choose a game when it shall be for one only.";
         using (ui.Card("When it comes by itself", rule)) changed |= WhenRows.Draw(ui, when, "Any game", [(app.Status.CarPath, app.Status.Car)], NameOf);
         if (ui.Button("Remove this layout"))
         {
@@ -561,6 +561,12 @@ public sealed class OverlaysPage : Page
         using (ui.Card())
         {
             if (ui.Button(MoveText(app.Status))) Move(ui, app);
+            var same = app.Settings.SamePlaces;
+            if (ui.Choice("Places on the screen", ref same, [(false, OwnPlaces), (true, SamePlaces)], "In iRacing, Le Mans Ultimate and rFactor 2. Which ones you see and move is chosen at the top of the page Overlays."))
+            {
+                app.Settings.SamePlaces = same;
+                app.Save();
+            }
             if (ui.Button(OwnLayout))
             {
                 AddLayout(app);
