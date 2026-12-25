@@ -36,8 +36,7 @@ internal sealed class GarageStage
     private readonly bool _isFixed;
 
     /// <param name="setup">The values of the garage, as the game writes them.</param>
-    /// <param name="begins">What the driver does as soon as the session is there. Null = he looks round the garage.</param>
-    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, KeptKnowledge? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false, Func<CarOfManual, string>? manual = null, Action<GarageStage>? begins = null)
+    public GarageStage(Dictionary<string, string> setup, Sim sim = Sim.IRacing, SessionKind kind = SessionKind.Testing, Action<AppSettings>? set = null, KeptKnowledge? shelf = null, string car = "demogt3", ICarLibrary? cars = null, bool hears = true, bool isFixed = false, Func<CarOfManual, string>? manual = null)
     {
         (Values, _isFixed) = (setup, isFixed);
         Settings.Engineer.On = true;
@@ -55,8 +54,7 @@ internal sealed class GarageStage
             Sim = sim, SessionId = 1, Version = 1, GameBuild = "2026.12.16.02", EventKey = "", Sessions = [new SessionItem(0, kind, kind.ToString(), 7200, -1)], Setup = Sheet(car),
             PlayerCar = Lap.Value.Info.PlayerCar with { Path = car }, Rules = Lap.Value.Info.Rules with { FixedSetup = isFixed },
         };
-        if (begins is null) Live(8);
-        else begins(this);
+        Live(8);
     }
 
     public AppSettings Settings { get; } = new();
@@ -80,8 +78,6 @@ internal sealed class GarageStage
     public double Learns { get; set; } = 0.4;
 
     public bool Drives { get; private set; }
-    /// <summary>He has sat down in the car, and it stands in its box.</summary>
-    public bool Sits { get; set; }
     public float UsualLap => Lap.Value.Seconds;
 
     /// <summary>Lap times as he drove them.</summary>
@@ -179,7 +175,7 @@ internal sealed class GarageStage
     /// <summary>Out of the garage.</summary>
     public void GoOut()
     {
-        (Drives, Sits, _laps, _line, _lapSeconds, _distance, _wentOut) = (true, false, 0, double.NaN, 0, Math.Floor(_distance) + 0.02, _time);
+        (Drives, _laps, _line, _lapSeconds, _distance, _wentOut) = (true, 0, double.NaN, 0, Math.Floor(_distance) + 0.02, _time);
         if (!_isLate) return;
         Live(8);
         ShowSetup();
@@ -188,7 +184,7 @@ internal sealed class GarageStage
     /// <summary>Back to the garage with the escape key, or at the end of the lap.</summary>
     public void ComeIn()
     {
-        (Drives, Sits, _lastLap, _showAt, _line) = (false, false, float.NaN, double.NaN, double.NaN);
+        (Drives, _lastLap, _showAt, _line) = (false, float.NaN, double.NaN, double.NaN);
         Live(1);
     }
 
@@ -274,8 +270,7 @@ internal sealed class GarageStage
             Spot = !Drives ? TrackSpot.PitStall : isInLane ? TrackSpot.PitLane : TrackSpot.OnTrack, OnPitRoad = !Drives || isInLane, SeenAt = _time, LapFraction = place,
             LapsCompleted = (int)Math.Floor(_distance), Lap = (int)Math.Floor(_distance) + 1, LastLap = _lastLap, Tyre = 'D', Speed = Drives ? player.Speed : 0, Gear = player.Gear, Rpm = player.Rpm,
         };
-        if (Sits) player.Speed = 0;
-        (player.Driving, player.InGarage, player.InPitStall, player.FuelLitres, player.Beside) = (Drives || Sits, !Drives && !Sits, !Drives, 50, SideBySide.Clear);
+        (player.Driving, player.InGarage, player.InPitStall, player.FuelLitres, player.Beside) = (Drives, !Drives, !Drives, 50, SideBySide.Clear);
     }
 
     /// <summary>Out of the box and into the lane, slowly: where the tyres do not slip the app learns how far the wheel turns the car.</summary>

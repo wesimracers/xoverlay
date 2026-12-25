@@ -361,6 +361,7 @@ public sealed class TalkStepsTests
 
     /// <summary>He is understood and there is an answer, but nothing comes out of the speaker: then it is not done, and the page says so.</summary>
     [Theory]
+    [InlineData("Windows has no voice for this language. Add one in Windows Settings > Time & language > Speech > Add voices.", "Open the speech settings of Windows", "ms-settings:speech")]
     [InlineData("wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it.", "Open the volume settings of Windows", "ms-settings:apps-volume")]
     [InlineData("No speaker or headset found. Plug one in, or switch it on in the Windows sound settings.", "Open the sound settings of Windows", "ms-settings:sound")]
     public void Whoever_cannot_hear_his_answer_is_told_why_with_the_way_out(string mute, string link, string place)
@@ -375,20 +376,6 @@ public sealed class TalkStepsTests
         Assert.Equal([place], stage.Links);
         _app.Mute = "";
         Assert.True(stage.Send(default).Shows("He hears you") && !stage.Shows("may not") && !stage.Shows("Step "), stage.Read());
-    }
-
-    /// <summary>"Windows voice is better than nothing, but should also install portuguese and spanish": the button stands where he learns that nobody speaks his language.</summary>
-    [Fact]
-    public void Without_a_voice_for_his_language_there_is_a_button_that_gets_one()
-    {
-        var voices = new StandInVoices { State = new(VoicesStep.Missing, "Portuguese and Spanish", 160) };
-        _app.Extras.Insert(0, voices);
-        var stage = Page(There);
-        _app.Mute = $"{VoicesState.NoVoice} The page Engineer has a button for it, under How he talks.";
-        _app.Talk = new(TalkPhase.Silent, "Como está o combustível?", "I hear you. No game is running: ask me again on the track.");
-        Assert.True(stage.Send(default).Shows("He hears you, but you may not hear him") && stage.Shows("Voices for Portuguese and Spanish"), stage.Read());
-        stage.Click("Install");
-        Assert.Equal(["install"], voices.Asked);
     }
 
     [Theory]

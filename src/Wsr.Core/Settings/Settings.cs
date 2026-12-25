@@ -133,12 +133,11 @@ public sealed class AppSettings
             if (places.TryGetValue(spec.Id, out var place)) (place.Width, place.Height) = (0, 0);
     }
 
-    /// <summary>On or off everywhere at once: in all games, and in every layout that has its own version of it.</summary>
+    /// <summary>On or off in all games at once.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {
         EditOverlay(spec).On = on;
-        foreach (var own in Layouts.Select(layout => layout.Overlays.GetValueOrDefault(spec.Id)).OfType<OverlaySettings>()) own.On = on;
-        foreach (var places in Places.Values.Concat(Layouts.SelectMany(layout => layout.Places.Values)))
+        foreach (var places in Places.Values)
             if (places.TryGetValue(spec.Id, out var place)) place.On = on;
     }
 
@@ -188,10 +187,8 @@ public sealed class LimitSettings
     /// <summary>Share of the whole processor in percent. Above it, overlays update less often.</summary>
     public float MaxCpuPercent = 5;
     public int MaxMemoryMb = 4096;
-    /// <summary>Keep everything that helps to find a fault, see <see cref="Doctor.DebugBook"/>, and write into the log what the app and every overlay cost.</summary>
+    /// <summary>Write into the log what the app and every overlay cost, see <see cref="Doctor.CostDiary"/>.</summary>
     public bool Debug;
-    /// <summary>For what it keeps.</summary>
-    public int DebugMaxMb = 5000;
 }
 
 /// <summary>The point of the monitor an overlay hangs on; it grows away from it.</summary>

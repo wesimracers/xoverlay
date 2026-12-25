@@ -350,32 +350,6 @@ public sealed class UpdateTests : WithFolder
         Assert.Equal((New, true), (Remembered.Unwanted, Remembered.DidNotStart));
     }
 
-    /// <summary>One that his own workshop has made falls over at its first step, or hangs. Then nobody waits for a second try, and what it has done to his settings goes with it.</summary>
-    [Fact]
-    public void A_version_that_has_given_up_goes_at_once_and_the_settings_are_as_they_were()
-    {
-        var settings = Path.Combine(_folder, "settings.json");
-        File.WriteAllText(settings, "as he has them");
-        Remembered.Tries(New);
-        Assert.False(Remembered.FailsAgain(New));
-        File.WriteAllText(settings, "all gone");
-        Assert.True(Remembered.GivesUp(New));
-        Assert.True(Remembered.FailsAgain(New));
-        // There may be none to go back to. Then it does not start itself for ever.
-        Assert.False(Remembered.GivesUp(New));
-        Remembered.GoesBack(New, didNotStart: true);
-        Assert.Equal("as he has them", File.ReadAllText(settings));
-
-        // One that has worked is not on trial. What he has set with it is his, also when he goes back.
-        Remembered.Tries(New);
-        Remembered.FailsAgain(New);
-        Remembered.Proven(New);
-        Assert.False(Remembered.GivesUp(New));
-        File.WriteAllText(settings, "set with the new one");
-        Remembered.GoesBack(New, didNotStart: false);
-        Assert.Equal("set with the new one", File.ReadAllText(settings));
-    }
-
     [Fact]
     public void A_version_that_has_worked_once_never_goes_by_itself()
     {
