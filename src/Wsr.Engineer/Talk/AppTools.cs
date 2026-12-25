@@ -85,7 +85,8 @@ public static class AppTools
     }
 
     /// <summary>The same two in plain text, for the workshop.</summary>
-    public static async Task<string> TextAsync(ToolCall call, IAppHands hands, CancellationToken stop)
+    /// <param name="tells">What has changed, as the app itself writes it down.</param>
+    public static async Task<string> TextAsync(ToolCall call, IAppHands hands, Action<string> tells, CancellationToken stop)
     {
         if (call.Name == Find)
         {
@@ -93,16 +94,24 @@ public static class AppTools
             return found.Count > 0 ? string.Join('\n', found.Take(MostFound).Select(Line)) : $"Nothing found. Settings are in: {places}";
         }
         var changed = await hands.SetAsync(Given(call, "setting"), Given(call, "value"), stop).ConfigureAwait(false);
-        return changed.Complaint.Length > 0 ? $"Not done. {changed.Complaint}" : $"Done. It was {changed.Was} and is {changed.Now} now.";
+        if (changed.Complaint.Length > 0) return $"Not done. {changed.Complaint}";
+        tells(Told(call, changed.Was, changed.Now));
+        return $"Done. It was {changed.Was} and is {changed.Now} now.";
     }
 
     /// <summary>What the app itself writes down about a change, whatever a brain says of it: "Relative / Cars ahead: 7, it was 5". Empty = nothing has changed.</summary>
     internal static string Told(ToolCall call, FactSheet sheet)
     {
         if (call.Name == Repair && Of("workshop").Length > 0) return $"The workshop is at work: {Given(call, "wish")}";
-        return call.Name == Change && Of("done").Length > 0 ? $"{Given(call, "setting") switch { var id => id[(id.IndexOf(" / ", StringComparison.Ordinal) is > 0 and var page ? page + 3 : 0)..] }}: {Of("now")}, it was {Of("was")}" : "";
+        return call.Name == Change && Of("done").Length > 0 ? Told(call, Of("was"), Of("now")) : "";
 
         string Of(string key) => sheet.Facts.FirstOrDefault(fact => fact.Path.EndsWith($".{key}", StringComparison.Ordinal)).Text ?? "";
+    }
+
+    private static string Told(ToolCall call, string was, string now)
+    {
+        var id = Given(call, "setting");
+        return $"{id[(id.IndexOf(" / ", StringComparison.Ordinal) is > 0 and var page ? page + 3 : 0)..]}: {now}, it was {was}";
     }
 
     private static string Line(PageSetting setting) => $"{setting.Id}{(setting.Value.Length > 0 ? $" = {setting.Value}" : "")} (can be: {setting.Allowed}) {setting.Help}".TrimEnd();

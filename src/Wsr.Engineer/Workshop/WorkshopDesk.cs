@@ -178,7 +178,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         // Once the programs have changed places there is nothing to stop any more.
         if (State.Step == WorkshopStep.Idle || _memory.Expected > 0) return;
         _stop.Cancel();
-        Finish("Stopped. Nothing is changed.");
+        Finish("Stopped. The program stays as it is.");
     }
 
     public void Hand(string wish)
@@ -320,7 +320,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
                         Say(result.Words, stop);
                         return;
                 }
-                _words = result.Words;
+                _words = result.Words + Settings;
             }
             else if (_crew is null && _source!.Look() is { Length: > 0 } wrong)
             {
@@ -341,7 +341,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             }
             if (++failures > MostFailures)
             {
-                Say("The new program did not pass its own check, so nothing is changed. Please say it once more in other words.", stop);
+                Say("The new program did not pass its own check, so the one you have stays as it is. Please say it once more in other words.", stop);
                 return;
             }
             _crew.Note($"The finished program does not work:\n{fault}\nRepair that, then call done again.");
@@ -400,12 +400,15 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             catch (Exception error)
             {
                 if (error is not (AiException or WorkshopException)) Log.Error("workshop", error);
-                Say(error is AiException or WorkshopException ? error.Message : "That did not work. The log says why. Nothing is changed.", stop);
+                Say(error is AiException or WorkshopException ? error.Message : "That did not work. The log says why. The program stays as it is.", stop);
             }
         }, CancellationToken.None);
     }
 
     private bool MaySpend() => _with.MaySpend() && (_allowed <= 0 || _with.Spent() - _spentBefore < _allowed);
+
+    /// <summary>What it has set counts at once and stays, whatever becomes of the order.</summary>
+    private string Settings => _crew?.Settings is { Length: > 0 } set ? $" Settings that are different now: {set}." : "";
 
     private string Cost => _with.Spent() - _spentBefore is >= 0.005m and var spent ? FormattableString.Invariant($"${spent:F2}") : "";
 
@@ -437,7 +440,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 
     private void Finish(string said)
     {
-        (Said, State, Wish, _crew, _ready, _memory.Open) = (said, new(WorkshopStep.Idle), "", null, null, "");
+        (Said, State, Wish, _crew, _ready, _memory.Open) = (said + Settings, new(WorkshopStep.Idle), "", null, null, "");
         Save();
         _with.Changed();
     }
