@@ -243,7 +243,6 @@ internal sealed class EngineerShift : IAsyncDisposable
         var note = EngineerCard.Empty with { Text = text, Clock = _with.Race.Clock };
         OnRaceThread(_ => _with.Screen.Card = note);
         _with.Tell(text);
-        _with.Book.Say("YOU", "(pressed a button for him)", text);
     }
 
     /// <summary>After this nothing is heard and nothing is open.</summary>
