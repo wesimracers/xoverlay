@@ -171,7 +171,7 @@ public sealed partial class StrategyDesk
             ref readonly var sample = ref Frame.Cars[car];
             var (plan, pace) = (_field.PlanOf(car), _field.PaceOf(car));
             if (!sample.InWorld || !(pace > 0)) continue;
-            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, Race.Curves.ShareOfLap(car, sample.LapFraction), Race.Curves.ShareOfLap(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
+            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted + sample.Miscount, Race.Curves.ShareOfLap(car, sample.LapFraction), Race.Curves.ShareOfLap(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
                 plan.MustStopIn, _field.NextStopLoss(car), plan.NetGap));
         }
         return [.. cars];
