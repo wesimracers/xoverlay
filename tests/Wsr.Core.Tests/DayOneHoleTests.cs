@@ -421,6 +421,25 @@ public sealed class DayOneHoleTests
         Assert.True(stage.Laps(2).Finished);
     }
 
+    /// <summary>The app falls over on the last lap and is back when most have gone home. How they stood before says nothing: the places the game has given them since are the result.</summary>
+    [Theory]
+    [InlineData(-1)]
+    // Some seconds later the list of results tells the laps too.
+    [InlineData(9)]
+    public void Whoever_went_home_while_nobody_looked_has_the_place_that_the_game_gives_him(int laps)
+    {
+        var stage = LapsStage.Started(5);
+        stage.RunTo(8.6);
+        Assert.Equal([1, 2, 3, 4, 5], Enumerable.Range(0, 5).Select(stage.Race.Standings.PlaceOf));
+        Miss(stage, 40);
+        stage.Phase = SessionPhase.Checkered;
+        int[] result = [1, 3, 4, 2, 5];
+        for (var car = 0; car < 5; car++) (stage.Cars[car].Place, stage.Cars[car].ClassPlace) = (result[car], result[car]);
+        foreach (var car in stage.Cars[1..4]) (car.Away, car.Reported, car.Laps) = (true, true, laps);
+        stage.Run(20);
+        Assert.Equal(result, Enumerable.Range(0, 5).Select(stage.Race.Standings.PlaceOf));
+    }
+
     // ---- gaps and fuel ----
 
     private static float GapOf(LapsStage stage, int car) => stage.Race.Standings.TryRow(car, out var row) ? row.GapToLeader : throw new InvalidOperationException($"Car {car} is not there.");

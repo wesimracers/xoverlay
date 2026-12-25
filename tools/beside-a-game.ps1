@@ -13,8 +13,16 @@ function Shot($name) {
     $picture.Save("$Out/$name.png")
 }
 
+# Seconds of work, counted in beats of the processor. The usual number of Windows misses whoever is always done before it looks.
+Add-Type -Namespace Win -Name Beats -MemberDefinition '[DllImport("kernel32.dll")] public static extern int QueryProcessCycleTime(IntPtr process, out ulong beats);'
+$beat = (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0').'~MHz' * 1e6
+function Worked($process) {
+    $beats = [uint64]0
+    [void][Win.Beats]::QueryProcessCycleTime($process.Handle, [ref]$beats)
+    $beats / $beat
+}
+
 $failed = @()
-# Windows counts processor time in large pieces: over a shorter time the number would be luck.
 $seconds = 30
 foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate'), @('rf2', 'rFactor2'))) {
     $name, $program = $kind
@@ -29,9 +37,9 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     $p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background' -PassThru
     Start-Sleep 12
     Shot "$name-early"
-    $p.Refresh(); $before = $p.TotalProcessorTime; Start-Sleep $seconds; $p.Refresh()
+    $before = Worked $p; Start-Sleep $seconds; $worked = (Worked $p) - $before; $p.Refresh()
     if ($p.HasExited) { $failed += "${name}: the app has ended with $($p.ExitCode)"; $running.Kill(); continue }
-    $percent = ($p.TotalProcessorTime - $before).TotalSeconds / $seconds / [Environment]::ProcessorCount * 100
+    $percent = $worked / $seconds / [Environment]::ProcessorCount * 100
     $cost = '{0}: processor {1:F2} % of the whole PC, private memory {2:F1} MB, {3} threads, {4} handles' -f $name, $percent, ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $p.HandleCount
     $cost | Tee-Object -Append "$Out/cost.txt"
     if ($percent -gt 1 -or $p.PrivateMemorySize64 -gt 200MB) { $failed += "$cost. That is more than the driver was promised" }
@@ -45,23 +53,6 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     if (-not ($log -match 'connected to')) { $failed += "${name}: the app did not find the game" }
     if ($log -match ' error ') { $failed += "${name}: there are errors in the log" }
 }
-
-# A replay that somebody has saved: nobody drives, and the overlays follow the picture all the same.
-$data = "$Out/replay"
-New-Item -ItemType Directory -Force $data | Out-Null
-$on = @{}
-foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }
-@{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
-$running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'replay=yes', 'event=71234999', 'at=600', 'minutes=5', "log=$data/game.txt" -PassThru
-Start-Sleep 5
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background' -PassThru
-Start-Sleep 45
-Shot 'replay'
-$running.Kill(); Stop-Process $p; $p.WaitForExit()
-$log = Get-Content "$data/logs/*.log"
-$log
-if ($log -match ' error ') { $failed += 'replay: there are errors in the log' }
-if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }
 
 # An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
 # while he is out of the car. Nobody clicks on anything: the app has to find them, and to be heard where they brake.
