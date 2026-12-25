@@ -53,7 +53,6 @@ internal sealed unsafe class Worker : IWorker, IDisposable
             while (_jobs.TryDequeue(out var job))
             {
                 Volatile.Write(ref _busy, _busy - Stopwatch.GetTimestamp());
-                var probe = Probe.Begin();
                 try
                 {
                     job();
@@ -63,7 +62,6 @@ internal sealed unsafe class Worker : IWorker, IDisposable
                     Log.Error("background work", error);
                 }
                 Volatile.Write(ref _busy, _busy + Stopwatch.GetTimestamp());
-                Probe.Other("worker " + job.Method.Name + " " + (job.Target?.GetType().Name ?? ""), probe);
             }
         }
         while (!_stop);
