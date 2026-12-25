@@ -16,10 +16,10 @@ public sealed class TablesTyresTests
         private readonly OverlayContext _context;
 
         /// <summary>A game that measures all the time.</summary>
-        public Tyres(Sim sim = Sim.LeMansUltimate, LookSettings? look = null)
+        public Tyres(Sim sim = Sim.LeMansUltimate, LookSettings? look = null, string pressures = "off")
         {
             _context = TablesStage.Alone(sim, show: Show);
-            Picture = TablesStage.Draw(new TyresOverlay(), _context, look: look);
+            Picture = TablesStage.Draw(new TyresOverlay(), _context, TablesStage.With(("pressure", pressures)), look);
         }
 
         public TablePicture Picture { get; }
@@ -99,11 +99,14 @@ public sealed class TablesTyresTests
     }
 
     [Fact]
-    public void Pressures_are_shown_where_the_game_measures_them()
+    public void Pressures_are_shown_to_whoever_wants_them_where_the_game_measures_them()
     {
-        Assert.DoesNotContain(new Tyres().Picture.Texts, text => text.Text.Contains("kPa", StringComparison.Ordinal));
-        Assert.Equal(4, new Tyres { Pressure = 168.4f }.Next().Texts.Count(text => text.Text == "168 kPa"));
-        Assert.Equal(4, new Tyres(look: new LookSettings { MetricUnits = false }) { Pressure = 168.4f }.Next().Texts.Count(text => text.Text == "24.4 psi"));
+        // The driver has said that they do not matter for now.
+        Assert.False(new TyresOverlay().Spec.Options.OfType<SwitchOption>().Single(option => option.Id == "pressure").Default);
+        Assert.DoesNotContain(new Tyres { Pressure = 168.4f }.Next().Texts, text => text.Text.Contains("kPa", StringComparison.Ordinal));
+        Assert.DoesNotContain(new Tyres(pressures: "on").Picture.Texts, text => text.Text.Contains("kPa", StringComparison.Ordinal));
+        Assert.Equal(4, new Tyres(pressures: "on") { Pressure = 168.4f }.Next().Texts.Count(text => text.Text == "168 kPa"));
+        Assert.Equal(4, new Tyres(look: new LookSettings { MetricUnits = false }, pressures: "on") { Pressure = 168.4f }.Next().Texts.Count(text => text.Text == "24.4 psi"));
     }
 
     [Fact]

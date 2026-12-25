@@ -267,6 +267,20 @@ public sealed class TablesStandingsTests
         Assert.Equal([expected], picture.Lines);
     }
 
+    /// <summary>The virtual energy of everybody, as he has asked for it. Whoever is out of sight keeps the last number, in grey, and a class without it has nothing there.</summary>
+    [Fact]
+    public void In_LMU_the_energy_of_every_car_stands_there()
+    {
+        var context = TablesStage.Alone(Sim.LeMansUltimate, show: frame => frame.Cars[0].EnergyFraction = 0.614f);
+        var picture = TablesStage.Draw(new StandingsOverlay(), context);
+        Assert.Equal(("61%", picture.Style.Theme.Key), (Cell(picture, "7", "energy").Text, Cell(picture, "7", "energy").Color));
+        context.Race.Frame.SessionTime += 6;
+        picture.Again();
+        Assert.Equal(("61%", picture.Style.Theme.Off), (Cell(picture, "7", "energy").Text, Cell(picture, "7", "energy").Color));
+        Assert.Null(Cell(TablesStage.Draw(new StandingsOverlay(), TablesStage.Alone(Sim.LeMansUltimate)), "7", "energy").Text);
+        Assert.All((Overlay[])[new StandingsOverlay(), new RelativeOverlay()], table => Assert.Equal(Audience.NotRivals, table.Spec.Columns.Single(column => column.Id == "energy").Audience));
+    }
+
     [Fact]
     public void His_own_stop_stands_there_too_until_he_can_go_to_the_end()
     {
