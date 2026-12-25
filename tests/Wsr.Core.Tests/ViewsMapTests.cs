@@ -472,7 +472,8 @@ public sealed class ViewsMapTests
             _overlay = new MapOverlay();
             foreach (var shape in new[] { "map", "strip" })
             {
-                var commands = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape)).Commands.ToArray();
+                // The ring of a stop that would cost him two seconds is right among them.
+                var commands = Map(new TrackView { Outline = Circle, Corners = [], StopLoss = random.Next(2) == 0 ? null : 2 }, ("shape", shape)).Commands.ToArray();
                 for (var one = 0; one < commands.Length; one++)
                 {
                     if (commands[one].Kind != DrawKind.Text) continue;
