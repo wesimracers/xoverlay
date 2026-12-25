@@ -685,6 +685,15 @@ public sealed class PagesTests
         prepare?.Invoke(app);
     });
 
+    /// <summary>His settings file was broken, and so the app asks him like somebody new.</summary>
+    [Fact]
+    public void Whoever_has_lost_his_settings_reads_why_before_he_is_asked_again()
+    {
+        var stage = new Stage(New(app => app.Status = AppStatus.Empty with { Problem = "Your settings could not be read." }), Pages()).Wait();
+        Assert.True(stage.Shows("Pick your overlays") && stage.Shows("Your settings could not be read."));
+        Assert.False(stage.Click("Next").Shows("Your settings could not be read."));
+    }
+
     [Fact]
     public void Alone_on_a_new_PC_there_are_two_questions()
     {
