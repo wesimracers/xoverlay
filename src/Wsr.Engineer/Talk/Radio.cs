@@ -50,13 +50,13 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     // From here on only the loop.
     private RadioSetup _setup;
-    private Language _language;
+    private volatile Language _language;
     private SpeakingTime _time;
     private Phrases _phrases;
     private Clips _clips;
     private Thinker _thinker;
     private Story _story = new();
-    private bool _shortening;
+    private bool _shortening, _hasChangedOver;
     private double _quietSince, _droveAt = double.NegativeInfinity, _lineLostAt = double.NegativeInfinity;
 
     public Radio(ISpeaker speaker, IMicrophone microphone, IRaceAccess race, RadioSetup setup, TimeProvider? clock = null, SynchronizationContext? loop = null)
@@ -74,6 +74,12 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     /// <summary>The note he has spoken, with its sample rate.</summary>
     public event Action<ReadOnlyMemory<byte>, int>? Noted;
+
+    /// <summary>The language he speaks, "pt-BR". Any thread.</summary>
+    public string LanguageNow => _language.Code();
+
+    /// <summary>The driver has spoken another one of his languages, and he goes on in it: his settings shall know. When he is silent again, on the loop.</summary>
+    public event Action<string>? ChangedOver;
 
     /// <summary>The talk button was only touched.</summary>
     public event Action? Tapped;
@@ -129,6 +135,11 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (_inCar) _droveAt = Now;
         if (_inCar && _clips.WantsStock) Go(StockAsync);
         if (_state != LineState.Silent) return;
+        if (_hasChangedOver && _promised is null)
+        {
+            _hasChangedOver = false;
+            ChangedOver?.Invoke(_language.Code());
+        }
         // A line of ears and mouth opens nothing by itself, so it may always be there.
         var stays = _setup is { Speaks: true, Line.Traits.BillsWhileOpen: false } || (_setup.Settings.StayConnected && _setup.MaySpend() && Now - _droveAt < KeepLineAfterDriving);
         if (_link is { } link && (link.EndsSoon || (!stays && Now - _quietSince > KeepLine))) CloseLine();

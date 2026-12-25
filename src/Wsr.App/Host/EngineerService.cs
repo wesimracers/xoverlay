@@ -41,7 +41,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>The questions about sessions that are over, by the id of the session.</summary>
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
-    private string _choices = "";
+    private string _choices = "", _language = "";
     private int _windowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
@@ -163,16 +163,18 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
-            engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
+            engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
             settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
-        if (_shift is null || choices != _choices)
+        if (_shift is null || choices != _choices || engineer.Language != _language)
         {
-            _choices = choices;
+            // He has gone over to the language of the driver, and the settings have followed him: nothing has to be interrupted for that.
+            var isHisOwn = choices == _choices && _shift?.LanguageNow == engineer.Language;
+            (_choices, _language) = (choices, engineer.Language);
             var parts = _parts = _services.Make(engineer);
             var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf) { BoughtLaps = settings.Race.Target.BoughtAllowed };
             var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
-            if (_shift is { } running) running.Use(setup);
-            else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
+            if (_shift is null) _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
+            else if (!isHisOwn) _shift.Use(setup);
         }
         _shift.MayTalk = engineer.WarningAccepted >= EngineerPage.WarningVersion;
     }

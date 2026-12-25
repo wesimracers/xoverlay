@@ -109,8 +109,9 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The voice the driver has chosen, otherwise one for his language. The first three of every list are meant for the three characters.</summary>
     public static string VoiceNameFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
     {
-        if (voices.Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         var fitting = Fitting(voices, settings.Language);
+        // He has chosen George, and then he speaks Portuguese: George is for English.
+        if ((fitting.Count == 0 ? voices : fitting).Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         return fitting.Count == 0 ? "" : fitting[Math.Min((int)settings.Character, fitting.Count - 1)].Name;
     }
 

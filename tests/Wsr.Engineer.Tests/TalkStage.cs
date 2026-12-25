@@ -563,16 +563,21 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
 {
     public string Provider => provider;
     public int SampleRate => StageSpeaker.Rate;
-    public IReadOnlyList<VoiceInfo> Voices => [];
+    /// <summary>Empty = it speaks everything.</summary>
+    public IReadOnlyList<VoiceInfo> Voices { get; set; } = [];
     public bool Exact { get; set; } = true;
     public double FirstSound { get; set; } = 0.5;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "xai", "test").Error;
     public List<string> Made { get; } = [];
 
+    /// <summary>The language and the voice of each sentence.</summary>
+    public List<(string Language, string Voice)> Spoke { get; } = [];
+
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         Made.Add(text);
+        Spoke.Add((language, voice));
         await stage.Wait(FirstSound, stop);
         switch (OnSentence())
         {

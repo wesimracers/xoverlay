@@ -92,6 +92,7 @@ internal sealed class EngineerShift : IAsyncDisposable
             OnRaceThread(ShowCard);
             with.Shown();
         };
+        _radio.ChangedOver += language => _with.Change(all => all.Engineer.Language = language);
         _pits.Changed += () => OnRaceThread(ShowCard);
         _director.SwitchedOff += kind => _with.Change(all =>
         {
@@ -103,6 +104,9 @@ internal sealed class EngineerShift : IAsyncDisposable
     private Knowledge Knows => _with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows;
 
     public LineState State => _radio.State;
+
+    /// <summary>The one he speaks now.</summary>
+    public string LanguageNow => _radio.LanguageNow;
 
     /// <summary>What came of the last press of the talk button.</summary>
     public LastTalk Talk => _radio.Talk;
