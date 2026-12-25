@@ -14,7 +14,7 @@ public sealed class AlertsOverlay : Overlay
     /// <summary>In the order in which one wins against the others, until the driver chooses another one.</summary>
     private static readonly (string Id, string Title)[] Kinds =
     [
-        ("red", "Red flag"), ("penalty", "Penalty or damage flag"), ("hazard", "Stopped or slow car ahead"), ("closing", "Closing in fast"), ("caution", "Caution over the whole track"),
+        ("red", "Red flag"), ("penalty", "Penalty or damage flag"), ("hazard", "Stopped or slow car ahead"), ("closing", "Closing fast"), ("caution", "Caution over the whole track"),
         ("yellow", "Yellow flag"), ("debris", "Debris"), ("blue", "Blue flag"), ("last-lap", "Last lap"), ("fuel", "Little fuel or energy"),
     ];
     /// <summary>

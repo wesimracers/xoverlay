@@ -234,7 +234,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
 
     // ---- check and report ----
 
-    public CheckUp CheckUp => _doctor.Result;
+    public CheckUp? CheckUp => _doctor.Result;
 
     public bool Crashed => Program.Crash.Last is not null;
 
