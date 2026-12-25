@@ -32,7 +32,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
+The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign and the window opens where you closed it last, on the same screen; right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 

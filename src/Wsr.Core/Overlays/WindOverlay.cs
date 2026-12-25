@@ -38,8 +38,12 @@ public sealed class WindOverlay : Overlay
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
     {
         var number = style.Switch("number") ? Wide(style.ValueBold, "100") + Wide(style.Label, style.Units.SpeedUnit) + (3 * style.Unit) : 0;
-        // An even height, so that the two round halves of the background meet without a seam.
-        if (IsFlat(style) && (style.RowHeight + style.Unit + 1) / 2 * 2 is var high) return (high + number, high);
+        if (IsFlat(style))
+        {
+            // Even, so that the two round halves of the background meet without a seam.
+            var high = (style.RowHeight + style.Unit + 1) / 2 * 2;
+            return (high + number, high);
+        }
         var whole = 2 * SizesOf(style).Half;
         return (Math.Max(whole, number), whole + (number > 0 ? style.RowHeight - style.Unit : 0));
     }
@@ -52,7 +56,8 @@ public sealed class WindOverlay : Overlay
     private static (int Car, int Pointer, float Way, int Half) SizesOf(OverlayStyle style)
     {
         var size = style.Value.Size;
-        // Not less than 0.2 cm on the glass, whatever the text size. That is 11 pixels on a dense monitor, and not all of them say how dense they are.
+        // Never less than 0.2 cm on the glass, or the pointer looks like a part of the car. On a dense monitor that is 11 pixels, and less than that nobody gets who
+        // has one that does not say how dense it is. Beside large letters it is more, so that the picture stays the same.
         var gap = MathF.Ceiling(Math.Max(Math.Max(12, 2.2f * style.Millimetre), size * 0.5f));
         // Even, so that the middle of both lies between two pixels and none of the gap is lost.
         var (car, pointer) = ((int)(size * 1.05f) * 2, (int)(size * 0.8f) * 2);
@@ -75,12 +80,13 @@ public sealed class WindOverlay : Overlay
         var (car, pointer, way, half) = SizesOf(style);
         var x = list.Width / 2;
         list.Shape(new Box(x - (car / 2), half - (car / 2), car, car), Car, theme.Label);
+        // It stands where the wind comes from.
         var (sin, cos) = MathF.SinCos(_from);
-        if (!float.IsNaN(_from)) Point(style, list, new Box(x + (int)MathF.Round(way * sin) - (pointer / 2), half - (int)MathF.Round(way * cos) - (pointer / 2), pointer, pointer));
+        Point(style, list, new Box(x + (int)MathF.Round(way * sin) - (pointer / 2), half - (int)MathF.Round(way * cos) - (pointer / 2), pointer, pointer));
         if (hasNumber) Speed(style, list, new Box(0, (2 * half) - style.Unit, list.Width, style.RowHeight - style.Unit));
     }
 
-    /// <summary>It stands where the wind comes from and shows where it blows.</summary>
+    /// <summary>Shows where it blows, when anything does.</summary>
     private void Point(OverlayStyle style, DisplayList list, Box place)
     {
         if (float.IsNaN(_from)) return;
