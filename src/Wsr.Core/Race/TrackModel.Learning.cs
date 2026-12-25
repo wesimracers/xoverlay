@@ -35,14 +35,6 @@ public sealed partial class TrackModel
     private (float Laps, long From) _stretch, _raced;
     private long _seen;
     private bool _drafting, _recalled;
-    /// <summary>The shape in which corners were looked for. / The corners in use come from it: nobody has driven them for us yet.</summary>
-    private IReadOnlyList<TrackPoint> _read = [];
-    private bool _isRead;
-    /// <summary>The kinks of <see cref="Turns"/>, and the shape and the bends for which they were looked for.</summary>
-    private Corner[] _kinks = [];
-    private (IReadOnlyList<TrackPoint> Shape, IReadOnlyList<RoadBend> Bends) _kinksOf;
-    /// <summary>The numbers that were given by counting, and where.</summary>
-    private readonly List<(float Place, bool Left, int Number)> _counted = [];
 
     private Road RoadNow => _wet ? _wetRoad : _dryRoad;
 
@@ -96,7 +88,7 @@ public sealed partial class TrackModel
         _raced = _stretch.From == now || rolls ? (0, now) : (_raced.Laps + way, _raced.From);
         if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (now, Frame.SessionTime);
         Trace.Keep = _lineCount > 1 ? _lines[(_lineCount - 2) % _lines.Length].Sample - BeforeTheLap : _stretch.From;
-        if ((_bends.Count > 0 && !_isRead) || _drafting) return;
+        if (_bends.Count > 0 || _drafting) return;
         Trace.Keep = Math.Min(Trace.Keep, Math.Min(_stretch.From, _raced.From));
         const float whole = 1.002f;
         // Behind the safety car and before the start drivers weave: that shows the way, but no corners and no braking.
@@ -145,31 +137,13 @@ public sealed partial class TrackModel
         Race.InBackground(() => Study(samples, length, [], [], turns), lesson =>
         {
             _drafting = false;
-            if (lesson is null || (_bends.Count > 0 && !_isRead)) return;
+            if (lesson is null || _bends.Count > 0) return;
             _outline.Take(lesson.Lap);
-            if (!corners || lesson.Bends.Count == 0) return;
+            if (!corners) return;
             RoadNow.Add(lesson.Lap, lesson.Normal);
             Use(lesson.Bends);
             RoadNow.Laps.Clear();
         }, () => _drafting = false);
-    }
-
-    /// <summary>Until the driver has been round himself the shape of the road shows where its corners are: others may have drawn it, or an earlier evening.</summary>
-    private void ReadShape()
-    {
-        _read = Outline;
-        var (shape, length, turns) = (Outline, Length, _turns);
-        Race.InBackground(() =>
-        {
-            var bends = TrackCorners.Find(TrackCorners.CurveOf(shape, length), length / TrackLap.StepsFor(length));
-            return TrackCorners.Choose(bends, TrackTurns.Fit(turns, bends, length / TrackLap.StepsFor(length)), normal: null);
-        }, bends =>
-        {
-            if (bends.Count == 0 || (_bends.Count > 0 && !_isRead)) return;
-            _fromLastTime = TrackCorners.Shown(bends, TrackLap.StepsFor(length));
-            Use(bends);
-            _isRead = true;
-        });
     }
 
     private static Lesson? Study(ArraySegment<TraceSample> samples, float length, TrackLap[] recent, TrackLap[] before, KnownTurn[] turns)
@@ -213,7 +187,7 @@ public sealed partial class TrackModel
     /// <summary>From now on these are the corners.</summary>
     private void Use(IReadOnlyList<RoadBend> bends)
     {
-        (_bends, _isRead) = (bends, false);
+        _bends = bends;
         Version++;
         NameAndTime();
     }
@@ -249,19 +223,6 @@ public sealed partial class TrackModel
         }
         _fromLastTime = Named([.. _fromLastTime]);
         Corners = RoadNow.Corners is { Count: > 0 } now ? now : _dryRoad.Corners is { Count: > 0 } dry ? dry : _wetRoad.Corners is { Count: > 0 } wet ? wet : _fromLastTime;
-        Turns = WithKinks();
-    }
-
-    private IReadOnlyList<Corner> WithKinks()
-    {
-        if (_turns.Length == 0 || Outline.Count == 0 || Corners.Count == 0 || Corners.Count != _bends.Count) return Corners;
-        if (!ReferenceEquals(_kinksOf.Shape, Outline) || !ReferenceEquals(_kinksOf.Bends, _bends))
-        {
-            var steps = TrackLap.StepsFor(Length);
-            var found = TrackCorners.Kinks(TrackCorners.CurveOf(Outline, Length), Length / steps, _bends, _turns);
-            (_kinksOf, _kinks) = ((Outline, _bends), [.. TrackCorners.Shown([.. found.Select(kink => kink.Bend)], steps).Zip(found, (corner, kink) => corner with { Number = 0, Official = kink.Turn.Number, Name = kink.Turn.Name })]);
-        }
-        return _kinks.Length == 0 ? Corners : [.. Corners.Concat(_kinks).OrderBy(corner => corner.Apex)];
     }
 
     private Corner[] Named(Corner[] corners)
@@ -269,59 +230,21 @@ public sealed partial class TrackModel
         if (corners.Length != _bends.Count) return corners;
         var count = Info.Track.TurnCount;
         var known = TrackTurns.Fit(_turns, _bends, Length / TrackLap.StepsFor(Length));
-        // Where the game counts otherwise than the circuit, its drivers may see other numbers. Then what he says himself counts more.
+        // Where the game counts otherwise than the circuit, its drivers see other numbers. Then only the names are certain.
         var agreed = known.Length > 0 && (count <= 0 || _turns.Max(turn => turn.Number) == count);
-        var counted = known.Length > 0 ? [] : Count();
-        for (var i = 0; i < corners.Length; i++) corners[i] = corners[i] with { Official = known.Length > 0 ? known[i]?.Number ?? 0 : counted[i], Name = (known.Length > 0 ? known[i]?.Name : null) ?? "", Own = "" };
+        for (var i = 0; i < corners.Length; i++)
+        {
+            corners[i] = corners[i] with { Official = agreed ? known[i]?.Number ?? 0 : 0, Name = (known.Length > 0 ? known[i]?.Name : null) ?? "", Own = "" };
+        }
         foreach (var name in _names)
         {
             var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => LapPlace.Apart(corners[i].Apex, name.At)).FirstOrDefault(-1);
             if (here < 0) continue;
+            // Where the circuit has no numbers his own count.
             var turn = OwnText.TurnIn(name.Name);
             if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }
-        MakeRoom(corners, goesOn: known.Length == 0);
         return corners;
-    }
-
-    /// <summary>He knows better which number a corner has: no other one has it as well.</summary>
-    /// <param name="goesOn">The others were only counted by us: from his number on we count from there, and what finds no number before it has none.</param>
-    private static void MakeRoom(Corner[] corners, bool goesOn)
-    {
-        var his = Array.ConvertAll(corners, corner => OwnText.TurnIn(corner.Own));
-        if (Array.TrueForAll(his, turn => turn == 0)) return;
-        var next = 1;
-        for (var i = 0; i < corners.Length; i++)
-        {
-            if (his[i] > 0) next = his[i] + 1;
-            else if (corners[i].Official > 0 && goesOn) corners[i] = corners[i] with { Official = Array.Find(his[i..], turn => turn > 0) is var until && (until == 0 || next < until) ? next++ : 0 };
-            else if (his.Contains(corners[i].Official)) corners[i] = corners[i] with { Official = 0 };
-        }
-    }
-
-    /// <summary>
-    /// The numbers of the bends of a track that is on no list, in driving order. Where the game says how many turns there are and we have found more, the largest ones are meant.
-    /// Every lap shows the road a little differently: as long as all numbers find their corner again and no real corner is without one, they stay as they are.
-    /// </summary>
-    private int[] Count()
-    {
-        const float near = 0.01f;
-        var (numbers, steps, most) = (new int[_bends.Count], (float)TrackLap.StepsFor(Length), Info.Track.TurnCount);
-        foreach (var (place, left, number) in _counted)
-        {
-            var here = Enumerable.Range(0, numbers.Length).Where(i => numbers[i] == 0 && _bends[i].Left == left && LapPlace.Ahead((_bends[i].Start / steps) - near, place) < ((_bends[i].End - _bends[i].Start) / steps) + (2 * near))
-                .OrderBy(i => LapPlace.Apart(_bends[i].Tightest / steps, place)).FirstOrDefault(-1);
-            if (here >= 0) numbers[here] = number;
-        }
-        if (_counted.Count > 0 && numbers.Count(number => number > 0) == _counted.Count && !_bends.Where((bend, i) => numbers[i] == 0 && MathF.Abs(bend.Degrees) >= TrackCorners.RealCorner).Any()) return numbers;
-        _counted.Clear();
-        var meant = Enumerable.Range(0, numbers.Length).OrderByDescending(i => MathF.Abs(_bends[i].Degrees)).Take(most > 0 ? most : numbers.Length).ToHashSet();
-        for (var i = 0; i < numbers.Length; i++)
-        {
-            numbers[i] = meant.Contains(i) ? _counted.Count + 1 : 0;
-            if (numbers[i] > 0) _counted.Add((_bends[i].Tightest / steps, _bends[i].Left, numbers[i]));
-        }
-        return numbers;
     }
 
     // ---- what the driver calls them ----
@@ -371,10 +294,9 @@ public sealed partial class TrackModel
         _wetRoad.Clear();
         _laps.Clear();
         Trace.Reset();
-        (_bends, _found, _turns, _names, _fromLastTime, Corners, Turns, _kinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
-        (_restsOn, _lineCount, _stretch, _raced, _read) = (0, 0, default, default, []);
-        _counted.Clear();
-        Ready = _wet = _drafting = _recalled = _areNamesKept = _isRead = false;
+        (_bends, _found, _turns, _names, _fromLastTime, Corners) = ([], [], [], [], [], []);
+        (_restsOn, _lineCount, _stretch, _raced) = (0, 0, default, default);
+        Ready = _wet = _drafting = _recalled = _areNamesKept = false;
         (Here, SecondsToBraking) = (float.NaN, float.NaN);
         _seen = Race.Events.LastNumber;
         Version++;

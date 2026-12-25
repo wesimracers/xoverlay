@@ -20,7 +20,7 @@ namespace Wsr.App.Host;
 internal sealed class OverlayHost : IDisposable
 {
     private const int ErrorsBeforeOff = 20;
-    private const double OutOfTheCar = 2, LookEvery = 2, LongestWait = 0.5;
+    private const double OutOfTheCar = 2, LookEvery = 2;
     /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
     private static readonly long Budget = Stopwatch.Frequency / 1000;
     /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
@@ -180,7 +180,10 @@ internal sealed class OverlayHost : IDisposable
         var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
+            var before = item.Settings.On;
             item.Settings = settings.Overlay(item.Overlay.Spec, layout, Game);
+            // The last word counts. What a button has switched on would stay although he switches it off in the settings.
+            if (item.Settings.On != before) _byButton.Remove(item.Overlay.Spec.Id);
             var screen = Placement.Home(item.Settings, _screens, game);
             var context = Drawn(item.Overlay);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, context.Race.Info, _fonts, screen.ValuePixels(settings.Look));
@@ -239,8 +242,6 @@ internal sealed class OverlayHost : IDisposable
             LayOut();
         }
         FollowSession(clock);
-        // Between two readings of the game whatever glides goes on by our clock. The clock of a replay stands still with its picture.
-        _shown.Late = _shown.Race.IsPast ? 0 : Math.Clamp(clock - _shown.Race.Now, 0, LongestWait);
         var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
         {
@@ -280,12 +281,12 @@ internal sealed class OverlayHost : IDisposable
     {
         if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
-        if (Hidden) return false;
-        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
         var race = context.Race;
         var player = race.Frame.Player;
-        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(context)) return false;
-        if (_settings.Look.HideInPitBox && player.InPitStall) return false;
+        if (Hidden || !item.Overlay.HasData(context) || (_settings.Look.HideInPitBox && player.InPitStall)) return false;
+        // It has nothing to do with his car, so any session and any replay will do. But it goes with the game: nobody wants it on his desktop for the rest of the evening.
+        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
+        if (!race.Live || race.Me < 0) return false;
         // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
         return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
     }
@@ -307,9 +308,8 @@ internal sealed class OverlayHost : IDisposable
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
-                if (!item.Fresh && now.StandsOnSame(before)) Painter.PaintMoving(window.Surface, before, now, _fonts, item.Backdrop);
-                else Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes, item.Backdrop);
-                window.Present(_dirty.Joined(OverlayWindow.PieceCosts));
+                Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                window.Present(_dirty.Boxes);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
@@ -403,8 +403,6 @@ internal sealed class OverlayHost : IDisposable
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
-        /// <summary>What stands still in it.</summary>
-        public Backdrop Backdrop { get; } = new();
 
         public (DisplayList Now, DisplayList Before) NextLists()
         {
@@ -473,7 +471,6 @@ internal sealed class OverlayHost : IDisposable
         public void Dispose()
         {
             CloseSign();
-            Backdrop.Dispose();
             Window?.Dispose();
             Window = null;
         }
