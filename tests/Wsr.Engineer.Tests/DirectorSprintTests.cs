@@ -57,7 +57,7 @@ public sealed class DirectorSprintTests
     public void Each_level_has_its_own_measure()
     {
         string[] Calls(TalkLevel level) => [.. Play(level).Said.Distinct()];
-        Assert.DoesNotContain(Calls(TalkLevel.Quiet), name => name is "start.place" or "laps.left");
+        Assert.DoesNotContain(Calls(TalkLevel.Quiet), name => name is "start.place" or "laps.left" or "race.close");
         Assert.Contains("traffic.first", Calls(TalkLevel.Quiet));
         Assert.Contains("start.place", Calls(TalkLevel.Normal));
         Assert.Contains("laps.left", Calls(TalkLevel.Normal));

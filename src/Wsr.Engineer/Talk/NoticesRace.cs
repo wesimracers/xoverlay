@@ -68,18 +68,21 @@ internal sealed class FightNotice() : Notice("fights")
     private const float SureEnough = 0.75f;
     private readonly double[] _toldAt = new double[Frame.MaxCars], _newest = new double[PerHour];
     private int _rival, _oldest, _close;
+    /// <summary>What he has said of the last one: "the car behind", and the place. The same words about another car would sound like a mistake.</summary>
+    private (bool Behind, int Place) _said;
     private double _since;
 
     /// <summary>What a rival will probably do next.</summary>
     internal Func<RaceState, int, RivalPlan> PlanOf { get; init; } = static (race, car) => race.Strategy.PlanOf(car);
 
     public override bool IsAboutTraffic => true;
+    public override TalkLevel From(int urgency) => Waits is { Call: "race.close" } ? TalkLevel.Normal : base.From(urgency);
 
     public override void Reset()
     {
         Array.Fill(_toldAt, double.NegativeInfinity);
         Array.Fill(_newest, double.NegativeInfinity);
-        (_rival, _oldest, _close) = (-1, 0, 0);
+        (_rival, _oldest, _close, _said) = (-1, 0, 0, default);
     }
 
     public override void Look(RaceState race)
@@ -101,10 +104,13 @@ internal sealed class FightNotice() : Notice("fights")
         else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].RealStops));
         // That he fights for a place he knows himself. Only in the crowd of a short race he may not know which of them it is.
         else if (topic.Place.HasName()) Want(race, "race.yours", NewsFor, about);
-        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);
+        else if (_close < InSprint && IsSprint(race) && IsNextToHim(race, topic.Car) && Words(race, topic.Car) != _said && race.Session.TimeGone > Math.Max(AfterTheStart, LapTime(race) * 1.5) && race.Finish.LapsToGo > TooLate) Want(race, "race.close", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
+
+    private static (bool Behind, int Place) Words(RaceState race, int car) =>
+        (race.Frame.Cars[car].RaceDistance < race.Frame.PlayerCar.RaceDistance, Math.Min(race.Standings.PlaceOf(car), race.Standings.PlaceOf(race.Me)));
 
     /// <summary>The next one in front or behind: in a crowd the nearest one of his class can be three places away.</summary>
     private static bool IsNextToHim(RaceState race, int car) => car == Neighbour(race, -1) || car == Neighbour(race, 1);
@@ -123,7 +129,7 @@ internal sealed class FightNotice() : Notice("fights")
     {
         _toldAt[remark.Subject.Car] = race.Now;
         if (remark.Fate != Fate.Said) return;
-        if (remark.Call == "race.close") _close++;
+        if (remark.Call == "race.close") (_close, _said) = (_close + 1, Words(race, remark.Subject.Car));
         _newest[_oldest] = race.Now;
         _oldest = (_oldest + 1) % PerHour;
     }

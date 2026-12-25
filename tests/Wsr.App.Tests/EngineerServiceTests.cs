@@ -315,7 +315,7 @@ public sealed class EngineerServiceTests
         // Longer than a touch.
         Thread.Sleep(400);
         room.Service.Handle(new AppCommand(CommandKind.Talk, Released: true));
-        room.Until(() => room.Voice.Spoken.Count > 0 && !room.Service.IsBusy, "his answer");
+        room.Until(() => !room.Voice.Spoken.IsEmpty && !room.Service.IsBusy, "his answer");
         Assert.Equal((0, TalkPhase.Silent), (desk.Loudness, room.Service.Talk.Phase));
     }
 

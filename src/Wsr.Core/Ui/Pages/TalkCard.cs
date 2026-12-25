@@ -34,7 +34,7 @@ internal sealed class TalkCard
     public bool Draw(Ui ui, IAppModel app)
     {
         var (desk, buttons) = (app.Service<IEngineerDesk>(), app.Service<IButtonDesk>());
-        var (talk, line) = (desk.Talk, TalkButton.Of(app.Settings.Buttons));
+        var (talk, line) = (desk.Talk, TalkButton.Of(app.Settings.Buttons, buttons.Now.Profile));
         var step = NextStep(app, desk, talk, line);
         RefreshEvery = talk.Phase == TalkPhase.Listening ? Quickly : 1;
         var isChoosing = buttons.Now.Listening == ListenFor.Input;
@@ -127,7 +127,7 @@ internal sealed class TalkCard
             const string escape = "Key:Escape";
             var settings = app.Settings.Buttons;
             if (button.Length == 0) _wrong = "Nothing came. Is the wheel switched on and connected?";
-            else if (button == escape || TalkButton.Of(settings)?.Input == button) return;
+            else if (button == escape || TalkButton.Of(settings, buttons.Now.Profile)?.Input == button) return;
             else if (TalkButton.Problem(settings, button) is { } problem) _wrong = problem;
             else if (TalkButton.TakenFor(settings, button, ButtonWords.Jobs(app.Overlays.Select(overlay => (overlay.Spec.Id, overlay.Spec.Title)), app.Settings.Layouts.Select(layout => layout.Name))) is { Length: > 0 } job) _taken = (button, job);
             else Set(ui, app, buttons, button);
@@ -139,7 +139,7 @@ internal sealed class TalkCard
     {
         (_taken, _wrong) = (Nothing, "");
         buttons.Now.Remember(app.Settings.Buttons, button);
-        TalkButton.Set(app.Settings.Buttons, button);
+        TalkButton.Set(app.Settings.Buttons, button, buttons.Now.Profile);
         app.Save();
         ui.Changed();
     }

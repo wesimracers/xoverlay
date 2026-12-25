@@ -194,7 +194,9 @@ public sealed class EngineerPage : Page
         var (note, crew) = (desk.KeyNote(service.Id), desk.Crew);
         var saved = note.Length > 0 ? note : "Key saved.";
         if (service.Listens) return $"{service.Does}. {saved} {service.Note}".TrimEnd();
-        return $"{saved} He thinks with it, but it cannot hear you and it cannot speak. {(EarsCard.Hears(app) ? crew.Ears.Length == 0 || crew.Ears == EarsCard.Name ? "His free ears hear you" : $"{crew.Ears} hears you" : "To hear you he needs his free ears or a key for ChatGPT, Gemini or Grok")}{(crew.Voice.Length > 0 ? $", and he speaks with the {(crew.Voice.StartsWith("Windows", StringComparison.Ordinal) ? "voice of Windows" : $"voice of {crew.Voice}")}" : "")}.";
+        var hears = !EarsCard.Hears(app) ? "To hear you he needs his free ears or a key for ChatGPT, Gemini or Grok." : crew.Ears.Length == 0 || crew.Ears == EarsCard.Name ? "His free ears hear you." : $"{crew.Ears} hears you.";
+        var speaks = crew.Voice.Length == 0 ? "" : crew.Voice.StartsWith("Windows", StringComparison.Ordinal) ? " He speaks with the voice of Windows." : $" He speaks with the voice of {crew.Voice}.";
+        return $"{saved} He thinks with it, but it cannot hear you and it cannot speak. {hears}{speaks}";
     }
 
     // ---- how he talks ----

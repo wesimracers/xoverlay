@@ -174,9 +174,9 @@ public sealed partial class NewcomerTests : IDisposable
     [Fact]
     public void A_button_for_talking_says_when_nobody_could_hear()
     {
-        Assert.True(Look(app => app.Crew = new Crew("Windows voice", "", "", "", "")).Shows("Needs a key."));
+        Assert.True(Look(app => app.Crew = new Crew("Windows voice", "", "", "", "")).Shows("He cannot hear you yet."));
         Assert.True(Look(app => app.Settings.Engineer.On = false).Shows("The engineer is off."));
-        Assert.False(Look(app => app.Crew = new Crew("Windows voice", "Gemini", "", "", "")).Shows("Needs a key."));
+        Assert.False(Look(app => app.Crew = new Crew("Windows voice", "Gemini", "", "", "")).Shows("He cannot hear you yet."));
 
         Stage Look(Action<StandInApp> prepare) => Open("Buttons", prepare).ScrollTo("Talk to the engineer", 600, 480);
     }

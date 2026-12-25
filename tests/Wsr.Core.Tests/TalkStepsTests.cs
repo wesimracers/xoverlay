@@ -86,9 +86,9 @@ public sealed class TalkStepsTests
         Assert.True(stage.Shows("He cannot hear you yet") && stage.Shows("Claude lets him think, but it cannot hear."), stage.Read());
         Assert.True(stage.Shows("He thinks with it, but it cannot hear you and it cannot speak. To hear you he needs his free ears"), stage.Read());
         (_ears.State, _app.Crew) = (There, _app.Crew with { Ears = "This PC" });
-        Assert.True(stage.Send(default).Shows("His free ears hear you, and he speaks with the voice of Windows."), stage.Read());
+        Assert.True(stage.Send(default).Shows("His free ears hear you. He speaks with the voice of Windows."), stage.Read());
         _app.Crew = _app.Crew with { Ears = "Gemini", Voice = "Grok" };
-        Assert.True(stage.Send(default).Shows("Gemini hears you, and he speaks with the voice of Grok."), stage.Read());
+        Assert.True(stage.Send(default).Shows("Gemini hears you. He speaks with the voice of Grok."), stage.Read());
     }
 
     [Fact]
@@ -224,6 +224,18 @@ public sealed class TalkStepsTests
         Assert.True(stage.Open("Engineer").Shows("Choose the button you hold to talk"));
         _app.Settings.Buttons.Profiles[0].Mappings.Add(new Mapping { Input = "Key:F9", Action = new() { Kind = ActionKind.App, Command = "talk" } });
         Assert.True(stage.Send(default).Shows("Hold F9 and say something"), stage.Read());
+    }
+
+    /// <summary>The one that he has in the profile for another game does nothing now, and "hold it and say something" would be a riddle.</summary>
+    [Fact]
+    public void A_button_of_another_profile_does_not_count()
+    {
+        var stage = Page(There, button: "");
+        _app.Settings.Buttons.Profiles.Add(new ButtonProfile { Name = "Rain", Mappings = [new Mapping { Input = Wheel, Action = new() { Kind = ActionKind.App, Command = "talk" } }] });
+        _wheel.Now = _wheel.Now with { Profile = "Default" };
+        Assert.True(stage.Send(default).Shows("Choose the button you hold to talk"), stage.Read());
+        _wheel.Now = _wheel.Now with { Profile = "Rain" };
+        Assert.True(stage.Send(default).Shows("Hold Button 8"), stage.Read());
     }
 
     [Fact]
