@@ -10,15 +10,8 @@ using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
-/// <summary>There is only one clipboard: nobody else may use it meanwhile.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class OneClipboard
-{
-    public const string Name = "one clipboard";
-}
-
 /// <summary>What the pages before and after the race need from Windows.</summary>
-[Collection(OneClipboard.Name)]
+[Collection(Alone.Name)]
 public sealed unsafe class ReviewWindowsTests
 {
     [Fact]

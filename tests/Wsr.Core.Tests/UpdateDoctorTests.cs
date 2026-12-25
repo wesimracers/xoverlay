@@ -12,8 +12,6 @@ namespace Wsr.Core.Tests;
 /// <summary>The look around before a race: right when it speaks, silent when it is not sure. And the report that holds nothing private.</summary>
 public sealed class UpdateDoctorTests
 {
-    private static readonly DateTimeOffset Now = new(2027, 1, 12, 18, 0, 0, TimeSpan.Zero);
-
     private static CheckUp Look(params Finding?[] findings) => CheckUp.Of([() => findings]);
 
     // ---- one line ----
