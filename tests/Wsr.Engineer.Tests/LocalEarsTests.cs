@@ -317,9 +317,11 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("pt-BR", "Me avisa quando faltarem 10 votos.", "Me avisa quando faltarem 10 voltas.")]
     [InlineData("pt-BR", "Me lembro na rota 22.", "Me lembra na volta 22.")]
     [InlineData("pt-BR", "Paro nesta bota?", "Paro nesta volta?")]
+    [InlineData("pt-BR", "Foque nesta volta.", "Box nesta volta.")]
     [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
     [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]
     [InlineData("es-ES", "El coche subirá mucho en la entrada de la curva 3.", "El coche subvira mucho en la entrada de la curva 3.")]
+    [InlineData("es-ES", "Boxen esta vuelta.", "Box en esta vuelta.")]
     [InlineData("es-419", "¿Cómo van las chantas?", "¿Cómo van las llantas?")]
     // A brain gets what was heard, as long as nobody here understands it.
     [InlineData("en", "Is a lot of fuel left for the later part?", "Is a lot of fuel left for the later part?")]
