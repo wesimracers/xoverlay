@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
+using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Model;
@@ -12,9 +13,6 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
 
-/// <summary>What one overlay costs, for the debug page.</summary>
-internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSecond, int PaintsPerSecond, int PixelsPerSecond);
-
 /// <summary>
 /// Shows the overlays. Everything runs on the race thread. One clock of 30 steps per second drives all of them; each one
 /// paints on a divisor of it, only what changed, in one batch. Windows are created once per session and stay.
@@ -22,11 +20,7 @@ internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSec
 internal sealed class OverlayHost : IDisposable
 {
     private const int ErrorsBeforeOff = 20;
-    private const double OutOfTheCar = 2, LookEvery = 2;
-    /// <summary>A millisecond for all overlays of one step. What finds no room comes with the next one.</summary>
-    private static readonly long Budget = Stopwatch.Frequency / 1000;
-    /// <summary>What is painted every second step or with every one has to run smoothly and never waits for room.</summary>
-    private const int Smooth = 2;
+    private const double BudgetSeconds = 0.0015, OutOfTheCar = 2, LookEvery = 2;
     private readonly List<Item> _items = [];
     private readonly FontSet _fonts;
     private readonly GdiFontSource _systemFonts = new();
@@ -66,6 +60,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Longest time in milliseconds the race thread may sleep.</summary>
     public uint WaitAtMost => _items.Exists(item => item.Window is { Visible: true }) ? 33u : uint.MaxValue;
 
+    /// <summary>Of the last second. A new list every second, for any thread.</summary>
     public IReadOnlyList<OverlayCost> Costs { get; private set; } = [];
 
     /// <summary>1 = normal, higher = every overlay paints that many times less often (processor limit reached).</summary>
@@ -102,17 +97,6 @@ internal sealed class OverlayHost : IDisposable
 
     /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
     public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
-
-    /// <summary>By the settings or by a button, whether it is on the screen now or not.</summary>
-    public bool AnyOn
-    {
-        get
-        {
-            foreach (var item in _items)
-                if (IsOn(item)) return true;
-            return false;
-        }
-    }
 
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
@@ -206,11 +190,10 @@ internal sealed class OverlayHost : IDisposable
         if (step == _lastStep) return;
         _lastStep = step;
         FollowSession(clock);
-        var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
+        var started = Stopwatch.GetTimestamp();
         for (var i = 0; i < _items.Count; i++)
         {
-            var place = (begin + i) % _items.Count;
-            var item = _items[place];
+            var item = _items[(_first + i) % _items.Count];
             var context = ContextOf(item.Overlay);
             if (_late && context.Race.IsPast)
             {
@@ -228,14 +211,10 @@ internal sealed class OverlayHost : IDisposable
             var due = step - item.LastPaint >= every && (step % every == 0 || step - item.LastPaint > every);
             if (!due && !item.IsDim && item.Window is { Visible: true }) continue;
             if (item.Overlay.Spec.HoldsWhenBusy && _settings.Look.CalmWhenBusy && context.Race is { IsPast: false, Track.Busy: true } && !_editing && step - item.LastPaint < Overlay.StepsPerSecond * 4) continue;
-            if (!isFirst && (every > Smooth || item.Window is null) && Stopwatch.GetTimestamp() - started + item.Took > Budget)
-            {
-                // The first one that has to wait begins the next step.
-                if (_first == begin) _first = place;
-                continue;
-            }
             Paint(item, context, step);
-            isFirst = false;
+            if (Stopwatch.GetElapsedTime(started).TotalSeconds < BudgetSeconds) continue;
+            _first = (_first + i + 1) % _items.Count;
+            break;
         }
         if (clock >= _nextCost) CountCosts(clock);
     }
@@ -259,8 +238,7 @@ internal sealed class OverlayHost : IDisposable
         item.LastPaint = step;
         try
         {
-            // Asked here and not in there: what the window has to know about the mouse would be a new object for every picture.
-            if (item.Window is null) item.OpenWindow(this, _settings.Look);
+            item.EnsureWindow(this, _settings.Look);
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
@@ -291,8 +269,7 @@ internal sealed class OverlayHost : IDisposable
             Log.Warn($"overlay {item.Overlay.Spec.Id} was switched off after repeated errors");
             item.Window?.Show(false);
         }
-        item.Took = Stopwatch.GetTimestamp() - started;
-        item.Ticks += item.Took;
+        item.Ticks += Stopwatch.GetTimestamp() - started;
     }
 
     private static void DrawEditFrame(DisplayList list, Item item)
@@ -352,8 +329,7 @@ internal sealed class OverlayHost : IDisposable
         /// <summary>The next picture is painted as a whole. / What stands there is not from the moment that the game shows.</summary>
         public bool Fresh = true, IsDim;
         public int Errors, Paints, Pixels;
-        /// <summary>What it cost since the costs were counted, and the last time.</summary>
-        public long Ticks, Took;
+        public long Ticks;
 
         /// <summary>What was painted last.</summary>
         public DisplayList Picture => _now;
@@ -383,8 +359,9 @@ internal sealed class OverlayHost : IDisposable
         private (Glass, bool, bool) KindFor(LookSettings look) =>
             (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
-        public void OpenWindow(OverlayHost host, LookSettings look)
+        public void EnsureWindow(OverlayHost host, LookSettings look)
         {
+            if (Window is not null) return;
             _kind = KindFor(look);
             Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
             {

@@ -30,7 +30,7 @@ internal sealed record RaceInputs(RaceSettings Settings, IReadOnlyList<Order> Or
         if (withSettings) race.Settings = Settings;
         if (before is null ? Forecast.Count > 0 : !Forecast.SequenceEqual(before.Forecast)) race.Weather.Take(Forecast);
         foreach (var gone in race.Orders.Open.Except(Orders).ToList()) race.Orders.Remove(gone);
-        foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.Add(added);
+        foreach (var added in Orders.Except(race.Orders.Open).ToList()) race.Orders.GiveBack(added);
         foreach (var kind in Muted) race.Orders.Mute(kind);
     }
 
