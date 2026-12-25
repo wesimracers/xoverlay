@@ -30,7 +30,7 @@ pt = vota/bota/voto/votar/rota #/rova #/roba #=volta | na roda #/na boca #/na ro
 es = que dan/que haran/quedar=quedan | puerta=vuelta | puertas/cuentas/huevos/huertas=vueltas | vine la/dine la=dime la | en la cuenta=en la vuelta | para ahora/faro ahora/parola/panora=paro ahora | paroya=paro ya
   | para en esta/vale en esta=paro en esta | vuelta para/vuelta par/vuelta parte/vuelta aparte=vuelta paro | entra ahora=entro ahora | dentro de esta/entra en esta=entro en esta | dentro a=entro a | cuando le entro=cuándo entro
   | al hospit=a los pits | chantas=llantas | las bombas/las comas=las gomas | cuotas/jugadas/bodas/cuadas/guadas/bugas=ruedas | pitts/pisos/pis/spitz=pits | cuando hice/cuanto dice=cuánto hice
-  | cueto me saca/pueto me saca/puto me saca=cuánto me saca | saca al=saca el | cueto=cuánto | a me quedar/me quedo=me queda | cuanto hasta=a cuánto está | escuchan/escucha=escuché | note escucha=no te escuché
+  | cueto me saca/pueto me saca/puto me saca=cuánto me saca | saca al=saca el | cueto=cuánto | a me quedar=me queda | cuanto hasta=a cuánto está | escuchan/escucha=escuché | note escucha=no te escuché
   | o te entendi/va te entendi=no te entendí | me odies/me otes/me otis/meotes=me oyes | subira/subida/su vida/su mira/subir=subvira | capo/rap=gap | dimelgap/dimelgab/adime el gap=dime el gap | cuando coro=cuándo paro
   | repite so=repite eso | entra boxes=entro a boxes | llobler=llover | relaje/relajes=reglaje | lluve=llover | hazen llover/hacen llover/haz a lluvia=va a llover | vas a parar=va a parar | viene julia=viene lluvia | vox=box
   | hemos perdido=me he perdido | avisa me=avísame | recuerda me=recuérdame | moro/modo=morro | trumpa/tumba=trompa | reta/ruta=recta

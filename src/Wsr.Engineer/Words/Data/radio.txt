@@ -111,6 +111,19 @@ pt-PT any  Não sei dizer.
 es    any  Eso no lo sé.
 es    any  No te sé decir.
 
+# Without a brain he knows many questions by heart. The others he does not understand, and "I don't know that" would be no answer to "I'm staying out".
+[radio.not-understood] 1
+en    any  I didn't get that.
+en    any  That one I didn't get.
+pt-BR any  Não entendi essa.
+pt-BR any  Essa eu não entendi.
+pt-PT any  Essa não percebi.
+pt-PT any  Não percebi essa.
+es-ES any  Eso no lo he entendido.
+es-ES any  No te he entendido.
+es-419 any  Eso no lo entendí.
+es-419 any  No te entendí.
+
 [radio.no-game] 1
 en    any  There is no game running. Ask me again on the track.
 pt-BR any  Não tem nenhum jogo aberto. Me pergunta de novo na pista.

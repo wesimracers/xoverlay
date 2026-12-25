@@ -341,7 +341,8 @@ public sealed class LocalEarsTests : WithFolder
     public void No_near_sound_answers_a_question_of_the_engineer()
     {
         foreach (var language in Enum.GetValues<Language>())
-            foreach (var (heard, said) in NearSounds.For(language)) Assert.True((Answers(said, language) & ~Answers(string.Join(' ', heard), language)) == 0, $"{language}: {string.Join(' ', heard)} = {said}");
+            foreach (var (heard, said) in NearSounds.For(language))
+                Assert.True((Answers(said, language) & ~Answers(string.Join(' ', heard), language)) == 0 && Hearing.Understand(said, language).Kind != HeardKind.Reply, $"{language}: {string.Join(' ', heard)} = {said}");
 
         static Says Answers(string words, Language language) => GarageWords.Read(words, language) is { } read ? read.Has & (Says.Yes | Says.Better | Says.Worse | Says.Same | Says.Done) : Says.None;
     }
