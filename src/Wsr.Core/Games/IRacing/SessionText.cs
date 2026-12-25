@@ -186,7 +186,7 @@ internal sealed class SessionText(ICarLibrary cars)
                     case "SessionLaps": laps = lines.Whole(); break;
                     case "SessionTime": time = lines.Number(); break;
                     case "SessionType": type = Text(lines); break;
-                    case "SessionName": name = Text(lines); break;
+                    case "SessionName": name = Text(lines) is { Length: > 1 } loud ? loud[0] + loud[1..].ToLowerInvariant() : ""; break;    // "OPEN QUALIFY"
                     case "SessionTrackRubberState": surface = Text(lines); break;
                 }
             }
