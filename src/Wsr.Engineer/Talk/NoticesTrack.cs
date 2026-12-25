@@ -271,6 +271,12 @@ internal sealed class WeatherNotice() : Notice("weather")
     public override void Look(RaceState race)
     {
         if (race.Me < 0) return;
+        // On the last lap nobody can do anything about it any more.
+        if (race.Session.IsRace && (race.Finish.LastLap || race.Laps[race.Me].Finished))
+        {
+            Drop();
+            return;
+        }
         var trend = race.Weather.Track;
         if (trend != TrackTrend.Unknown && trend != _trend) (_trend, _trendSince) = (trend, race.Now);
         if (_believes == TrackTrend.Unknown || (trend == TrackTrend.Steady && race.Now - _trendSince > LongSteady)) _believes = trend;

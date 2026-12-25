@@ -401,9 +401,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
 
     /// <summary>
     /// Chance that a car that misses so much of a tank comes in for it. The player's own plan tells something about his class: who misses as
-    /// much as he does will do as he does. But nobody comes in for a drop that he can save, and only of a tank that was full at the start of
-    /// the stint anybody knows what it misses: whoever has stopped has taken enough. In a recorded race the player came in for a drop, and so
-    /// the leader, who missed nothing, was to do the same.
+    /// much as he does will do as he does. But nobody comes in for a drop that he can save, and what a tank misses is known only of his own and
+    /// of one that was full at the start of the stint: whoever has stopped has taken enough. In a recorded race the player came in for a drop, and
+    /// so the leader, who missed nothing, was to do the same.
     /// </summary>
     /// <param name="laps">Laps he still drives.</param>
     private float StopsAgain(int car, float missing, float laps)
@@ -416,8 +416,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         if (_ownStops is { } own && race.SameClass(car, race.Me) && _ownNeed - own.Count is > -1 and < 1 and var without)
         {
             // What he will do without another stop, and what he would rather come in for.
-            stretch = Math.Max(stretch, without + Alike);
-            if (seesEnergy || (_filled[car] >= 1 && (pit.Complete || pit.Count > 0))) stretch = Math.Min(stretch, Math.Max(without + 1 - Alike, Math.Min(saved, ADrop)));
+            var (most, comesFor) = (Math.Max(stretch, without + Alike), without + 1 - Alike);
+            if (car == race.Me) stretch = Math.Min(most, comesFor);
+            else stretch = seesEnergy || (_filled[car] >= 1 && (pit.Complete || pit.Count > 0)) ? Math.Min(most, Math.Max(comesFor, Math.Min(saved, ADrop))) : most;
         }
         return StrategyGap.Below(missing - stretch, doubt);
     }
