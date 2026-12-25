@@ -540,7 +540,7 @@ garage.try = probar | pruebo | intentar | intento | probemos | y si pruebo | y s
 garage.later = mas tarde | mas adentro | despues | mas profundo
 garage.earlier = antes | mas temprano | mas pronto
 garage.question = por que | ^ porque | ^ como | ^ cual | ^ cuales | ^ cuanto | ^ donde | ^ quien | ^ que | deberia | debo | que es | que hago | que cambio | como puedo | como hago | y si | explica | explicame
-garage.not = no | ni | sin | nunca | menos | dejo de | ya no
+garage.not = no | ni | sin | nunca | menos | dejo de | dejado de | ya no
 garage.denies = no | ni | nunca
 garage.others = estoy * nervios~ | pista * resbal~ | pista * sin agarre | pista * sin grip | pista no tiene * agarre | pista no tiene * grip | resbala * la pista | agarre en la pista | grip en la pista | safety car | quien | su coche | su auto | ese coche | ese auto | aquel coche | aquel auto | el de delante | el de adelante | el de atras | el de detras | coche de delante | coche de atras | coche de detras | auto de adelante | auto de atras | alguien | todos | lider | otro coche | otro auto | otros coches | otros autos | los demas | delante de mi | adelante mio | detras de mi | atras mio | el tipo | ese tipo | ese piloto
 # "Medio tonta" is a little, and not the middle of the corner.

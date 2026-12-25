@@ -261,6 +261,8 @@ public sealed class OwnWordsTests
     [InlineData("en", "It doesn't understeer any more.")]
     [InlineData("pt-BR", "Não sai mais de frente.")]
     [InlineData("es-ES", "Ya no subvira.")]
+    [InlineData("es-ES", "Ha dejado de subvirar.")]
+    [InlineData("pt-BR", "Não tá mais traseiro.")]
     public void What_is_over_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language))!.HasComplaint);
 
     /// <summary>Whatever he calls it himself, the driver can say it back to him.</summary>
