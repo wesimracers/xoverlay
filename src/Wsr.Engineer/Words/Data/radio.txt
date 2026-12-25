@@ -151,21 +151,18 @@ es    any  Ese botón no lo puedo pulsar yo. Te toca a ti.
 en    any  Correction. I got that wrong.
 pt-BR any  Correção. Eu errei essa.
 pt-PT any  Correção. Enganei-me nessa.
-es-ES any  Corrección. Me he equivocado en eso.
-es-419 any  Corrección. Me equivoqué en eso.
+es    any  Corrección. Me equivoqué en eso.
 
 [radio.old-data] 2
 en    any  The game stopped sending. My numbers are old.
 pt-BR any  O jogo parou de enviar dados. Meus números estão velhos.
 pt-PT any  O jogo deixou de enviar dados. Os meus números são antigos.
-es-ES any  El juego ha dejado de enviar datos. Mis números son viejos.
-es-419 any  El juego dejó de enviar datos. Mis números son viejos.
+es    any  El juego dejó de enviar datos. Mis números son viejos.
 
 [radio.data-back] 2
 en    any  Data is back.
 pt    any  Os dados voltaram.
-es-ES any  Los datos han vuelto.
-es-419 any  Los datos volvieron.
+es    any  Los datos han vuelto.
 
 [radio.offline] 2
 en    any  The AI isn't answering. I keep going with the basics.
@@ -177,8 +174,7 @@ es    any  La IA no responde. Sigo con lo básico.
 en    any  The AI is back. Ask me anything again.
 pt-BR any  A IA voltou. Pode perguntar tudo de novo.
 pt-PT any  A IA voltou. Já podes perguntar tudo outra vez.
-es-ES any  La IA ha vuelto. Ya puedes preguntarme de todo.
-es-419 any  La IA volvió. Ya puedes preguntarme de todo.
+es    any  La IA ha vuelto. Ya puedes preguntarme de todo.
 
 [radio.limit] 2
 en    any  Your spending limit is reached. I keep going with the basics.
@@ -400,8 +396,7 @@ es    any  Parada preparada.
 en    any  The game didn't take it. Set it yourself, please.
 pt-BR any  O jogo não aceitou. Ajusta você, por favor.
 pt-PT any  O jogo não aceitou. Ajusta tu, por favor.
-es-ES any  El juego no lo ha aceptado. Ajústalo tú, por favor.
-es-419 any  El juego no lo aceptó. Ajústalo tú, por favor.
+es    any  El juego no lo aceptó. Ajústalo tú, por favor.
 
 [plan.letter] 1
 ? plan.letter=a

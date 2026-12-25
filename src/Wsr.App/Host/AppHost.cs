@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Buttons;
+using Wsr.Core.Doctor;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Shops;
@@ -26,6 +27,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly SettingsStore _store;
     private readonly Dictionary<Type, object> _services = [];
     private readonly Usage _usage = new();
+    private readonly CostDiary _costs = new();
     private readonly uint _taskbarCreated;
     private readonly nint _window;
     private readonly Tray _tray;
@@ -67,6 +69,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     /// <summary>The window's own objects, for names, sizes and previews. Those on the screen belong to the race thread.</summary>
     public IReadOnlyList<Overlay> Overlays { get; } = AllOverlays.Create();
     public bool FirstStart => !_store.Current.General.FirstRunDone;
+    /// <summary>For a report: what the app has cost lately, as long as the driver wants it written down.</summary>
+    public string Costs => _store.Current.Limits.Debug ? _costs.Last : "";
 
     public void Save(bool sameStep = false)
     {
@@ -220,7 +224,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
         _usage.Measure();
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
-        _parts.Loop.Post(() => _parts.Overlays.Slower = _usage.SlowdownFor(_store.Current.Limits));
+        var slower = _usage.SlowdownFor(_store.Current.Limits);
+        _parts.Loop.Post(() => _parts.Overlays.Slower = slower);
+        if (_store.Current.Limits.Debug
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {

@@ -235,7 +235,7 @@ en |  | behind.gap_trend=growing | Ruiz is falling back, {behind.gap_s} now.
 en |  | ahead.gap_trend=steady | The gap to Moreau hasn't really moved, still {ahead.gap_s}.
 en |  | ahead.faster=him | Moreau is the quicker car right now, by {ahead.faster_by_s_per_lap}.
 en |  | behind.faster=me | You're faster than Ruiz by {behind.faster_by_s_per_lap}, no pressure.
-en |  | weather.track=dry weather.rain=no weather.forecast=dry | The track is dry and there's no rain on the way.
+en |  | weather.track=dry weather.rain=no | The track is dry and there's no rain on the way.
 en |  | weather.trend=drying | The track keeps drying, {weather.track_c} on the surface.
 en |  | stop.call=box | Come in at the end of this lap, please. We're adding {fuel.add_l}.
 en |  | stop.call=stay_out | We keep going for now. Stop is planned for {stop.on_lap}.
@@ -279,7 +279,7 @@ en |  | behind.faster=me | Ruiz is slower than you by {behind.faster_by_s_per_la
 en |  | stop.call=box | In this lap, box box. {fuel.add_l} going in.
 en |  | stop.call=stay_out | Don't come in yet, the window opens on {stop.from_lap}.
 en |  | weather.trend=drying | The track is getting drier, keep an eye on the lines.
-en |  | weather.rain=no weather.forecast=dry weather.track=dry | It's dry out there and no rain expected.
+en |  | weather.rain=no weather.track=dry | It's dry out there and no rain expected.
 en |  |  | You'll need to save fuel, we're {fuel.short_laps} short.
 en |  |  | Good lap, {me.last_lap_time}. You're {me.place}.
 en |  | ahead.gap_trend=closing behind.gap_trend=closing | You're catching Moreau at {ahead.gap_s}, but Ruiz is catching you at {behind.gap_s}.
@@ -407,7 +407,7 @@ en | How far off the lead am I? |  | {leader.gap_s} behind Weber.
 en | What's this car behind me? |  | Different class, an LMP2. {road_behind.gap_s} back.
 en | What's coming up? |  | GT3 traffic, you'll reach it soon, it's {road_ahead.gap_s} ahead.
 en | How many points have I got left? |  | {limits.left_points}, you've picked up {limits.points}.
-en | Weather? | weather.rain=no weather.forecast=dry weather.track=dry | Dry, no rain on the way. {weather.track_c} on the track, {weather.air_c} in the air.
+en | Weather? | weather.rain=no weather.track=dry | Dry, no rain on the way. {weather.track_c} on the track, {weather.air_c} in the air.
 en | Is it drying? | weather.trend=wetter | No, it's getting wetter out there.
 en |  | ahead.gap_trend=closing ahead.faster=me | You're flying. Moreau is within {ahead.gap_s} and you're quicker.
 en |  | behind.gap_trend=closing | Mirrors. Ruiz has the gap down to {behind.gap_s}.
@@ -475,7 +475,7 @@ en | Do I need to save? |  | Yes. We're {fuel.short_laps} short, so lift and coa
 en | What are we putting in? |  | {fuel.add_l}, that's the plan for this stop.
 en | How long have I been on these? |  | {tyres.used_laps} now, and they should go another {tyres.good_for_laps}.
 en | What if I come in right now? |  | You'd be {stop.now_place}, {stop.now_ahead_gap_s} off the car in front.
-en |  | stop.call=box stop.tyres=keep | In this lap, in this lap. Fuel only, {fuel.add_l}.
+en |  | stop.call=box | In this lap, in this lap. Fuel only, {fuel.add_l}.
 en | Anyone about to lap me? |  | An LMP2 is {road_behind.gap_s} back on the road, let him by when he's alongside.
 en | How long since Ruiz stopped? |  | He's {behind.stint_laps} into this stint, you're on {me.stint_laps}.
 en | How many laps are left? |  | {session.to_go_laps}, give or take.
@@ -694,7 +694,7 @@ pt-BR | Qual minha posição? |  | Você está em {me.place} na classe e {me.pla
 pt-BR | Última volta? |  | Sua última volta foi {me.last_lap_time}. A melhor é {me.best_lap_time}.
 pt-BR | Como tá meu ritmo? | behind.faster=him | Seu ritmo é de {me.pace_lap_time}. O Ruiz é {behind.faster_by_s_per_lap} mais rápido.
 pt-BR | Quantas voltas faltam? |  | Faltam {session.to_go_laps}, cerca de {session.left_min}.
-pt-BR | Vai chover? | weather.rain=no weather.forecast=dry weather.trend=steady | Sem previsão de chuva, a pista continua igual.
+pt-BR | Vai chover? | weather.rain=no weather.trend=steady | Sem previsão de chuva, a pista continua igual.
 pt-BR | A pista está secando? | weather.trend=drying | Sim, está secando. A temperatura da pista é de {weather.track_c}.
 pt-BR | Quantos incidentes eu tenho? |  | Você tem {limits.points} de incidente, faltam {limits.left_points} para a punição.
 pt-BR | Quem está atrás de mim? | behind.gap_trend=closing | É o Ruiz, carro 41, {behind.gap_s} atrás e chegando rápido.
@@ -767,7 +767,7 @@ pt-BR |  | behind.faster=me | O Ruiz está mais lento que você, {behind.faster_
 pt-BR |  | stop.call=box | Box agora, box agora. {fuel.add_l} de combustível.
 pt-BR |  | stop.call=stay_out | Não entra ainda, a janela abre na {stop.from_lap}.
 pt-BR |  | weather.trend=drying | A pista está ficando mais seca, fica de olho no trilho.
-pt-BR |  | weather.rain=no weather.forecast=dry weather.track=dry | Está seco e não há previsão de chuva.
+pt-BR |  | weather.rain=no weather.track=dry | Está seco e não há previsão de chuva.
 pt-BR |  |  | Vai ter que economizar, estamos {fuel.short_laps} abaixo do necessário.
 pt-BR |  |  | Boa volta, {me.last_lap_time}. Você é {me.place}.
 pt-BR |  | ahead.gap_trend=closing behind.gap_trend=closing | Você está pegando o Moreau, {ahead.gap_s}, mas o Ruiz está te pegando, {behind.gap_s}.
@@ -964,7 +964,7 @@ pt-BR | Preciso economizar? |  | Precisa. Faltam {fuel.short_laps}, então tira 
 pt-BR | Quanto a gente vai colocar? |  | {fuel.add_l}, esse é o plano pra essa parada.
 pt-BR | Há quanto tempo eu tô nesses pneus? |  | Há {tyres.used_laps}, e devem ir mais {tyres.good_for_laps}.
 pt-BR | E se eu entrar já? |  | Você ficaria em {stop.now_place}, a {stop.now_ahead_gap_s} do carro da frente.
-pt-BR |  | stop.call=box stop.tyres=keep | Entra nessa volta, entra nessa volta. Só combustível, {fuel.add_l}.
+pt-BR |  | stop.call=box | Entra nessa volta, entra nessa volta. Só combustível, {fuel.add_l}.
 pt-BR | Vem alguém me dar volta? |  | Tem um LMP2 {road_behind.gap_s} atrás de você na pista, deixa ele passar quando encostar.
 pt-BR | Há quanto tempo o Ruiz parou? |  | Ele tá com {behind.stint_laps} nesse stint, você com {me.stint_laps}.
 pt-BR | Quantas voltas ainda? |  | {session.to_go_laps}, por aí.
@@ -1100,7 +1100,7 @@ pt-PT | Em que posição vou? |  | Vais em {me.place} na classe, {me.place_all} 
 pt-PT | Quanto fiz? |  | Fizeste {me.last_lap_time}, a tua melhor volta é {me.best_lap_time}.
 pt-PT | Que ritmo tenho? | behind.faster=him | Estás a rodar em {me.pace_lap_time}. O Ruiz é mais rápido do que tu, {behind.faster_by_s_per_lap}.
 pt-PT | Quanto falta? |  | Faltam {session.to_go_laps}, uns {session.left_min}.
-pt-PT | Vem aí chuva? | weather.rain=no weather.forecast=dry weather.trend=steady | Não se espera chuva e a pista mantém-se igual.
+pt-PT | Vem aí chuva? | weather.rain=no weather.trend=steady | Não se espera chuva e a pista mantém-se igual.
 pt-PT | A pista está a secar? | weather.trend=drying | Está a secar, com {weather.track_c} no asfalto.
 pt-PT | Quantos pontos tenho? |  | Levas {limits.points} de incidente, ficam-te {limits.left_points} até à penalização.
 pt-PT | Quem vem atrás? | behind.gap_trend=closing | É o Ruiz no carro 41, a {behind.gap_s} e a aproximar-se.
@@ -1129,7 +1129,7 @@ pt-PT |  | behind.gap_trend=growing | O Ruiz está a ficar para trás, {behind.g
 pt-PT |  | ahead.gap_trend=steady | A distância para o Moreau não se alterou, {ahead.gap_s}.
 pt-PT |  | ahead.faster=him | O Moreau está mais rápido do que tu, {ahead.faster_by_s_per_lap}.
 pt-PT |  | behind.faster=me | És mais rápido do que o Ruiz, {behind.faster_by_s_per_lap}.
-pt-PT |  | weather.track=dry weather.rain=no weather.forecast=dry | A pista está seca e não vem chuva.
+pt-PT |  | weather.track=dry weather.rain=no | A pista está seca e não vem chuva.
 pt-PT |  | weather.trend=drying | A pista continua a secar, {weather.track_c} no asfalto.
 pt-PT |  | stop.call=box | Entra nas boxes no fim desta volta. Vamos meter {fuel.add_l}.
 pt-PT |  | stop.call=stay_out | Continua em pista. A paragem está prevista para a {stop.on_lap}.
@@ -1174,7 +1174,7 @@ pt-PT |  | behind.faster=me | O Ruiz é mais lento do que tu, {behind.faster_by_
 pt-PT |  | stop.call=box | Box agora, box agora. {fuel.add_l} de combustível.
 pt-PT |  | stop.call=stay_out | Não entres ainda, a janela abre na {stop.from_lap}.
 pt-PT |  | weather.trend=drying | A pista está a ficar mais seca, atenção à trajetória.
-pt-PT |  | weather.rain=no weather.forecast=dry weather.track=dry | Está seco e não há previsão de chuva.
+pt-PT |  | weather.rain=no weather.track=dry | Está seco e não há previsão de chuva.
 pt-PT |  |  | Vais ter de poupar, faltam {fuel.short_laps} de combustível.
 pt-PT |  |  | Boa volta, {me.last_lap_time}. Estás em {me.place}.
 pt-PT |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás a apanhar o Moreau, {ahead.gap_s}, mas o Ruiz está a apanhar-te, {behind.gap_s}.
@@ -1365,7 +1365,7 @@ pt-PT | Tenho de poupar? |  | Tens. Faltam {fuel.short_laps}, por isso levanta o
 pt-PT | Quanto vamos pôr? |  | {fuel.add_l}, é esse o plano para esta paragem.
 pt-PT | Há quanto tempo estou com estes pneus? |  | Há {tyres.used_laps}, e devem dar mais {tyres.good_for_laps}.
 pt-PT | E se entrar já? |  | Ficavas em {stop.now_place}, a {stop.now_ahead_gap_s} do carro da frente.
-pt-PT |  | stop.call=box stop.tyres=keep | Entra nesta volta, entra nesta volta. Só combustível, {fuel.add_l}.
+pt-PT |  | stop.call=box | Entra nesta volta, entra nesta volta. Só combustível, {fuel.add_l}.
 pt-PT | Há quanto tempo parou o Ruiz? |  | Ele leva {behind.stint_laps} neste stint, tu levas {me.stint_laps}.
 pt-PT | Quantas voltas ainda? |  | {session.to_go_laps}, mais coisa menos coisa.
 pt-PT | Estou bem de limites de pista? |  | Já gastaste {limits.points} dos teus {limits.limit_points}.
@@ -1564,7 +1564,7 @@ es-ES | ¿En qué posición voy? |  | Eres {me.place} en la clase y {me.place_al
 es-ES | ¿Qué tiempo he hecho? |  | Has hecho {me.last_lap_time}. Tu mejor vuelta es {me.best_lap_time}.
 es-ES | ¿Qué tal mi ritmo? | behind.faster=him | Estás rodando en {me.pace_lap_time}. Ruiz es {behind.faster_by_s_per_lap} más rápido.
 es-ES | ¿Cuánto queda? |  | Quedan {session.to_go_laps}, unos {session.left_min}.
-es-ES | ¿Va a llover? | weather.rain=no weather.forecast=dry weather.trend=steady | No se espera lluvia y la pista sigue igual.
+es-ES | ¿Va a llover? | weather.rain=no weather.trend=steady | No se espera lluvia y la pista sigue igual.
 es-ES | ¿Se seca la pista? | weather.trend=drying | Sí, se está secando. La pista está a {weather.track_c}.
 es-ES | ¿Cuántos puntos llevo? |  | Llevas {limits.points} de incidentes, te quedan {limits.left_points} hasta la sanción.
 es-ES | ¿Quién viene detrás? | behind.gap_trend=closing | Es Ruiz con el coche 41, a {behind.gap_s} y acercándose.
@@ -1593,7 +1593,7 @@ es-ES |  | behind.gap_trend=growing | Ruiz se está quedando atrás, ya son {beh
 es-ES |  | ahead.gap_trend=steady | La diferencia con Moreau apenas cambia, {ahead.gap_s}.
 es-ES |  | ahead.faster=him | Moreau está siendo más rápido que tú, {ahead.faster_by_s_per_lap}.
 es-ES |  | behind.faster=me | Eres más rápido que Ruiz, {behind.faster_by_s_per_lap}.
-es-ES |  | weather.track=dry weather.rain=no weather.forecast=dry | La pista está seca y no viene lluvia.
+es-ES |  | weather.track=dry weather.rain=no | La pista está seca y no viene lluvia.
 es-ES |  | weather.trend=drying | La pista sigue secándose, {weather.track_c} en el asfalto.
 es-ES |  | stop.call=box | Entra a boxes al final de esta vuelta. Vamos a echar {fuel.add_l}.
 es-ES |  | stop.call=stay_out | Sigue en pista. La parada está prevista para la {stop.on_lap}.
@@ -1638,7 +1638,7 @@ es-ES |  | behind.faster=me | Ruiz es más lento que tú, {behind.faster_by_s_pe
 es-ES |  | stop.call=box | Box ahora, box ahora. {fuel.add_l} de combustible.
 es-ES |  | stop.call=stay_out | No entres todavía, la ventana abre en la {stop.from_lap}.
 es-ES |  | weather.trend=drying | La pista está cada vez más seca, ojo con la trazada.
-es-ES |  | weather.rain=no weather.forecast=dry weather.track=dry | Está seco y no se espera lluvia.
+es-ES |  | weather.rain=no weather.track=dry | Está seco y no se espera lluvia.
 es-ES |  |  | Habrá que ahorrar, nos faltan {fuel.short_laps} de combustible.
 es-ES |  |  | Buena vuelta, {me.last_lap_time}. Vas {me.place}.
 es-ES |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás alcanzando a Moreau, {ahead.gap_s}, pero Ruiz te está alcanzando a ti, {behind.gap_s}.
@@ -1828,7 +1828,7 @@ es-ES | ¿Tengo que ahorrar? |  | Sí. Faltan {fuel.short_laps}, así que levant
 es-ES | ¿Cuánto vamos a meter? |  | {fuel.add_l}, ese es el plan para esta parada.
 es-ES | ¿Cuánto llevo con estos neumáticos? |  | Llevas {tyres.used_laps}, y deberían dar otras {tyres.good_for_laps}.
 es-ES | ¿Y si entro ya? |  | Quedarías {stop.now_place}, a {stop.now_ahead_gap_s} del coche de delante.
-es-ES |  | stop.call=box stop.tyres=keep | Entra en esta vuelta, entra en esta vuelta. Solo gasolina, {fuel.add_l}.
+es-ES |  | stop.call=box | Entra en esta vuelta, entra en esta vuelta. Solo gasolina, {fuel.add_l}.
 es-ES | ¿Cuánto hace que paró Ruiz? |  | Él lleva {behind.stint_laps} en este stint, tú llevas {me.stint_laps}.
 es-ES | ¿Cuántas vueltas quedan? |  | {session.to_go_laps}, más o menos.
 es-ES | ¿Voy bien de límites de pista? |  | Ya has gastado {limits.points} de tus {limits.limit_points}.
@@ -2016,7 +2016,7 @@ es-419 |  | behind.faster=me | Ruiz va más lento que tú, {behind.faster_by_s_p
 es-419 |  | stop.call=box | Box ya, box ya. {fuel.add_l} de combustible.
 es-419 |  | stop.call=stay_out | No entres todavía, la ventana abre en la {stop.from_lap}.
 es-419 |  | weather.trend=drying | La pista está cada vez más seca, cuida la trazada.
-es-419 |  | weather.rain=no weather.forecast=dry weather.track=dry | Está seco y no se espera lluvia.
+es-419 |  | weather.rain=no weather.track=dry | Está seco y no se espera lluvia.
 es-419 |  |  | Hay que ahorrar, nos faltan {fuel.short_laps} de combustible.
 es-419 |  |  | Buena vuelta, {me.last_lap_time}. Vas {me.place}.
 es-419 |  | ahead.gap_trend=closing behind.gap_trend=closing | Estás alcanzando a Moreau, {ahead.gap_s}, pero Ruiz te está alcanzando a ti, {behind.gap_s}.
@@ -2205,7 +2205,7 @@ es-419 | ¿Tengo que ahorrar? |  | Sí. Faltan {fuel.short_laps}, así que levan
 es-419 | ¿Cuánto vamos a cargar? |  | {fuel.add_l}, ese es el plan para esta parada.
 es-419 | ¿Cuánto llevo con estas llantas? |  | Llevas {tyres.used_laps}, y deberían dar otras {tyres.good_for_laps}.
 es-419 | ¿Y si entro ya? |  | Quedarías {stop.now_place}, a {stop.now_ahead_gap_s} del auto de adelante.
-es-419 |  | stop.call=box stop.tyres=keep | Entra en esta vuelta, entra en esta vuelta. Nada más combustible, {fuel.add_l}.
+es-419 |  | stop.call=box | Entra en esta vuelta, entra en esta vuelta. Nada más combustible, {fuel.add_l}.
 es-419 | ¿Hace cuánto paró Ruiz? |  | Él lleva {behind.stint_laps} en este stint, tú llevas {me.stint_laps}.
 es-419 | ¿Cuántas vueltas quedan? |  | {session.to_go_laps}, más o menos.
 es-419 | ¿Voy bien de límites de pista? |  | Ya gastaste {limits.points} de tus {limits.limit_points}.

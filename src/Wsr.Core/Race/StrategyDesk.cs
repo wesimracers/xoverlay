@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Text.Json;
+
 namespace Wsr.Core.Race;
 
 /// <summary>Where a car would come back on track after a stop, and who would be around it.</summary>
@@ -179,8 +182,17 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<float> PlaceChances { get; private set; } = [];
     /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
     public float LitreWorth { get; private set; } = float.NaN;
-    /// <summary>What the newest plan was made from, as JSON of a few kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
-    public byte[] Reasons => _input is null ? [] : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput);
+    /// <summary>What the newest plan was made from, as packed JSON of about two kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
+    public byte[] Reasons
+    {
+        get
+        {
+            if (_input is null) return [];
+            using var packed = new MemoryStream();
+            using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) JsonSerializer.Serialize(gzip, _input, StrategyJson.Default.StrategyInput);
+            return packed.ToArray();
+        }
+    }
 
     /// <summary>
     /// The letter of the idea that a plan follows: as many stops in the whole race, and from now on on the same kinds of tyres.
