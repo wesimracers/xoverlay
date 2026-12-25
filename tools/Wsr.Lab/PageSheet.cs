@@ -157,12 +157,6 @@ internal static class PageSheet
         ("setup-test", at => Open(at, "Setup").ScrollTo("Start", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("Start")),
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
-        ("setup-words", at => Open(at, "Setup", app =>
-        {
-            var lab = app.Service<SetupLab>();
-            lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Exit);
-            lab.LearnWord("nervosa", Feeling.Snappy, FeelingPhase.Everywhere);
-        }).Click("Results").Turn(at, 9).ScrollTo("Add a word", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("Add a word").Turn(at, 9)),
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("target", at => Open(at, "Target lap")),
@@ -170,15 +164,6 @@ internal static class PageSheet
         ("target-help", at => Open(at, "Target lap", app => (app.Settings.Race.Target.Sound, app.Settings.EditOverlay(new InputsOverlay().Spec).On) = (true, true)).ScrollTo("The last tick comes too late?", (int)(600 * at.Scale), (int)(480 * at.Scale)).Click("The last tick comes too late?")),
         ("target-alone", at => Against(at, laps: 0, TargetPages.Coach)),
         ("target-own", at => Against(at, laps: 5, TargetPages.Own)),
-        ("target-names", at =>
-        {
-            var stage = Against(at, laps: 5, TargetPages.Coach);
-            var watch = stage.App.Service<TargetWatch>();
-            var worst = watch.Now.Rows.OrderByDescending(row => row.Compared?.Worth).ToList();
-            watch.Call(worst[1], "Karussell");
-            watch.Call(worst[0], "Where I always go wide");
-            return stage.Send(default).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3);
-        }),
         ("target-none", at => Open(at, "Target lap", app =>
         {
             app.Extras.Insert(0, new StandInLaps { Problem = "Your folder MON (Monza) holds a lap file, but it is from Road America. It belongs in ROA." });
