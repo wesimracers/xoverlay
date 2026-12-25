@@ -70,6 +70,7 @@ internal static class Program
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
         if (GoesBack()) return 0;
         if (IsTest) IRacingFolder.Place = Path.Combine(OwnFolder, "Documents", "iRacing");
+        Probe.File = Path.Combine(OwnFolder, "probe.txt");
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
         {
