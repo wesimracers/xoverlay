@@ -24,24 +24,24 @@ es    warm  Entendido.
 [radio.checking] 1
 en    any  One moment.
 en    any  Let me look.
-en    any  Give me a second.
+en    any  Good question, let me see.
 en    any  Hang on, checking.
-en    any  Good question, one second.
+en    any  Bear with me.
 pt-BR any  Um momento.
 pt-BR any  Deixa eu ver.
-pt-BR any  Me dá um segundo.
-pt-BR any  Espera, estou olhando.
-pt-BR any  Boa pergunta, um segundo.
+pt-BR any  Boa pergunta, deixa eu ver.
+pt-BR any  Peraí, estou vendo.
+pt-BR any  Só um instante.
 pt-PT any  Um momento.
-pt-PT any  Deixa ver.
-pt-PT any  Dá-me um segundo.
+pt-PT any  Deixa-me ver.
+pt-PT any  Boa pergunta, deixa-me ver.
 pt-PT any  Espera, estou a ver.
-pt-PT any  Boa pergunta, um segundo.
+pt-PT any  Só um instante.
 es    any  Un momento.
 es    any  Déjame ver.
-es    any  Dame un segundo.
+es    any  Buena pregunta, déjame ver.
 es    any  Espera, lo miro.
-es    any  Buena pregunta, un segundo.
+es    any  Un instante.
 
 [radio.check] 1
 en    calm  Loud and clear.

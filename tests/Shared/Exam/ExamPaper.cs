@@ -44,7 +44,8 @@ internal sealed record ExamQuestion(string Name, string Scene, IReadOnlyList<str
             {
                 var words = match.Groups[2].Value.Split('|').Select(choice => choice.Split('=')).ToArray();
                 var at = Array.FindIndex(words, choice => choice[0] == sheet.Text(match.Groups[1].Value));
-                known &= at >= 0 && step < words.Length;
+                // As quick as each other means that nobody can tell who is quicker: then neither is wrong.
+                known &= at >= 0 && step < words.Length && !(step > 0 && words[at][0] == "equal");
                 return known ? words[(at + step) % words.Length][1] : "";
             });
             if (known && SampleFacts.Paths(chosen).All(sheet.Has)) yield return chosen;

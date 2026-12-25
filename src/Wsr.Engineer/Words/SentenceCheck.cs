@@ -77,7 +77,10 @@ public sealed partial class SentenceCheck
     private readonly Speaker _speaker;
     private readonly Lexicon _lexicon;
     private readonly Pattern[] _otherCar;
-    private readonly FactIndex _facts;
+    private readonly FactIndex _all;
+    private readonly FactSheet _sheet;
+    /// <summary>What this sentence is held against: the facts, and of a list of cars those it names.</summary>
+    private FactIndex _facts;
     private readonly List<FoundNumber> _asked = [];
     private readonly double _lapSeconds;
     private readonly bool _isOurs, _hasChange;
@@ -99,14 +102,15 @@ public sealed partial class SentenceCheck
         _speaker = Speaker.For(language);
         _lexicon = Lexicon.For(language);
         _otherCar = _lexicon.Patterns("him");
-        _facts = new FactIndex(sheet, _lexicon);
+        _sheet = sheet;
+        _all = _facts = new FactIndex(sheet, _lexicon, isOurs ? null : new HashSet<string>());
         _hasChange = _facts.HasChange;
         _lapSeconds = sheet.Facts.FirstOrDefault(fact => fact.Kind == FactKind.LapTime && fact.Path.StartsWith("me.", StringComparison.Ordinal)).Value;
         foreach (var clause in new Sentence(question, _lexicon, _facts).Clauses)
         {
             _before |= Look(clause, _before, answers: true).About;
             _askedWhoIsFaster |= Find(clause.Items, "hear.who") is not null && ClaimsOf(clause.Items).Exists(claim => claim.Meaning == Claim.FasterNow);
-            _isLesson |= !isOurs && Find(clause.Items, "explains") is not null;
+            _isLesson |= !isOurs && Find(clause.Items, "explains") is not null && Find(clause.Items, "the-target") is null && Find(clause.Items, "penalty") is null;
             _asksGap |= clause.Items.Exists(item => _lexicon["gaps"].Contains(item.Word));
             foreach (var item in clause.Items) if (item.Number is { } number) _asked.Add(number);
         }

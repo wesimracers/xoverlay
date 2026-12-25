@@ -52,8 +52,8 @@ public sealed partial class SentenceCheck
         new("says.pace", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "me.pace_lap_time", 0.3),
         new("says.track", static (entry, _) => entry.Fact.Path is "weather.track_c" or "weather.track_f", 1.5),
         new("says.air", static (entry, _) => entry.Fact.Path is "weather.air_c" or "weather.air_f", 1.5),
-        new("says.rain-in", static (entry, _) => entry.Subject == (Subject.Rain | Subject.Opens) || entry.Subject == Subject.Rain, 3, 0.2),
-        new("says.rain-ends", static (entry, _) => entry.Subject == (Subject.Rain | Subject.Closes), 3, 0.2),
+        new("says.rain-in", static (entry, _) => entry.Fact.Path == "weather.rain_in_min", 3, 0.2),
+        new("says.rain-ends", static (entry, _) => entry.Fact.Path is "weather.rain_ends_in_min" or "weather.rain_for_at_least_min", 3, 0.2),
         new("says.rain-chance", static (entry, _) => entry.Subject == (Subject.Rain | Subject.Chance), 5),
         new("says.points-left", static (entry, _) => entry.Fact.Path == "limits.left_points"),
         new("says.points", static (entry, whose) => !whose.IsHis && entry.Fact.Path == "limits.points"),
@@ -71,14 +71,14 @@ public sealed partial class SentenceCheck
     /// <summary>With one of these a number of laps or litres is not what is in the car now.</summary>
     private const Subject OtherAmounts = Subject.Short | Subject.Spare | Subject.Save | Subject.Add | Subject.Tank | Subject.Target;
 
-    /// <summary>Tyres with so much rubber are not gone.</summary>
-    private const float StillGood = 60;
+    /// <summary>Tyres with so much rubber are not gone, in percent. And no lap takes so many minutes.</summary>
+    private const float StillGood = 60, LongestLap = 12;
 
     /// <summary>What is said without a number, and what shows that it is not so.</summary>
     private static readonly (string Words, Func<FactIndex, bool> IsWrong)[] Statements =
     [
         ("says.leading", static facts => facts.ValueOf("me.place") > 1),
-        ("says.final-lap", static facts => facts.ValueOf("session.to_go_laps") > 1.5f && !facts.Is("session.last_lap", "yes")),
+        ("says.final-lap", static facts => (facts.ValueOf("session.to_go_laps") > 1.5f || (float.IsNaN(facts.ValueOf("session.to_go_laps")) && facts.ValueOf("session.left_min") > LongestLap)) && !facts.Is("session.last_lap", "yes")),
         ("says.over", static facts => !facts.Shows(Claim.RaceOver) && (facts.Entries.Exists(entry => entry.Fact.Path == "session.phase") || facts.ValueOf("session.to_go_laps") > 1.5f)),
         ("says.green", static facts => facts.Shows(Claim.Caution | Claim.RedFlag | Claim.Yellow) && !facts.Shows(Claim.Green)),
         ("says.neutral", static facts => facts.Shows(Claim.Green) && !facts.Shows(Claim.Caution | Claim.RedFlag | Claim.Yellow)),
@@ -120,6 +120,8 @@ public sealed partial class SentenceCheck
     private Checked CheckFreely(string sentence, bool brief)
     {
         var problems = new List<Problem>();
+        sentence = CornerNumbers.Put(sentence, _sheet.Corners, _language);
+        _facts = FactIndex.RowsNamed(_sheet, sentence, _lexicon) is { Count: > 0 } rows ? new FactIndex(_sheet, _lexicon, rows) : _all;
         var (text, filled) = Slots.Fill(sentence, _facts, _speaker, _lexicon, problems, brief);
         if (problems.Count > 0) return new Checked("", [], problems);
         var read = new Sentence(text, _lexicon, _facts, filled);

@@ -228,15 +228,14 @@ internal sealed partial class Blocks
     /// <summary>LMU has a forecast, and the driver has not allowed us to read it.</summary>
     private bool HasSwitchForForecast => Frame.Sim == Sim.LeMansUltimate && !race.Settings.LmuLocalPage;
 
-    public void WeatherAhead(int minutes)
+    /// <returns>How many parts of the forecast there are.</returns>
+    public int WeatherToCome(int minutes = 120, int most = ForecastSeen)
     {
-        Weather();
-        Word("rubber", race.Weather.Rubber);
-        var until = Frame.SessionTime + (Math.Clamp(minutes, 0, 120) * 60);
+        var until = Frame.SessionTime + (minutes * 60);
         var number = 0;
         foreach (var point in race.Weather.Forecast)
         {
-            if (point.To <= Frame.SessionTime || point.From > until || number == 8) continue;
+            if (point.To <= Frame.SessionTime || point.From > until || number == most) continue;
             Sheet.Block($"forecast_{++number}");
             Put("from", (float)Math.Max(0, point.From - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
             if (point.HasEnd) Put("until", (float)(point.To - Frame.SessionTime), FactKind.Minutes, 0, Trust.Estimated);
@@ -244,6 +243,14 @@ internal sealed partial class Blocks
             Word("rain", point.Rain switch { >= 0.6f => "heavy", >= 0.25f => "medium", > 0 => "light", _ => null });
             Yes("read_by_the_driver", point.FromDriver);
         }
+        return number;
+    }
+
+    public void WeatherAhead(int minutes)
+    {
+        Weather();
+        Word("rubber", race.Weather.Rubber);
+        var number = WeatherToCome(Math.Clamp(minutes, 0, 120), most: 8);
         if (minutes > 0 && number == 0)
             Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen."
                 : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Le Mans Ultimate." : "There is no forecast.");
