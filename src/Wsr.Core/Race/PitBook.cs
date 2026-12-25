@@ -282,7 +282,9 @@ public sealed partial class PitBook : RaceModule
         var open = Race.Session.IsRace ? Race.Session.Racing && !Race.Laps[car].Finished : Race.Session.Phase < SessionPhase.Checkered;
         (watch.Open, watch.Told, watch.Driven) = (true, false, drove && open);
         (watch.EnteredAt, watch.Shown, watch.OutAt) = (seen ? at : double.NaN, 0, double.NaN);
-        (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (sample.Lap, sample.Tyre, 0, false);
+        // Who came in unseen can be behind the line by now. On nearly every track the way in lies before it: he came on the lap before.
+        var isBehindTheLine = !(sample.SeenAt - watch.SeenAt < Hole) && sample.LapFraction < 0.5f && !(Race.Track.PitEntry < sample.LapFraction);
+        (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (isBehindTheLine ? sample.Lap - 1 : sample.Lap, sample.Tyre, 0, false);
         watch.Stops = _cars[car].Count;
         (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);

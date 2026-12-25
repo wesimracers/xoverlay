@@ -8,6 +8,8 @@ using Wsr.Core.Games;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Race;
+using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Audio;
@@ -18,6 +20,8 @@ namespace Wsr.App.Tests;
 [Collection(WholeRaces.Name)]
 public sealed class RaceNightTests
 {
+    private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 1 };
+
     [Fact]
     public void When_the_game_can_no_longer_be_read_its_last_numbers_do_not_stay_on_the_screen()
     {
@@ -46,6 +50,43 @@ public sealed class RaceNightTests
                     saved++;
                 });
         Assert.Equal(40, saved);
+    }
+
+    /// <summary>It fell over and was started again at once: Windows is still clearing the old one away, and holds its recording for a moment longer.</summary>
+    [Fact]
+    public void The_recording_goes_on_in_the_same_file_although_the_old_app_is_not_quite_gone()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+        var (race, frame, simulator) = (new RaceState(NoKnowledge.Instance), new Frame(), new RaceSimulator(Small));
+        try
+        {
+            using (var before = new Recorder(folder, RunAtOnce.Instance)) Drive(before, 30);
+            var file = Assert.Single(Directory.GetFiles(folder));
+            var old = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.Read | FileShare.Delete);
+            _ = Task.Delay(700).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
+            using (var after = new Recorder(folder, RunAtOnce.Instance))
+            {
+                after.GoOn(race, simulator.Info.SessionId, Path.GetFileName(file), new FileInfo(file).Length, 300);
+                Drive(after, 60);
+            }
+            Assert.Equal(file, Assert.Single(Directory.GetFiles(folder)));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        void Drive(Recorder recorder, double until)
+        {
+            recorder.Set(on: true, long.MaxValue);
+            simulator.RunUntil(until, 0.1, frame, _ =>
+            {
+                recorder.Before(race, frame, simulator.Info);
+                race.Update(frame, simulator.Info);
+                recorder.After(race);
+            });
+            recorder.End();
+        }
     }
 
     /// <summary>The app is started again in the middle of the race: its overlays wait for what the background thread finds.</summary>
@@ -116,7 +157,7 @@ public sealed class RaceNightTests
 
     private sealed class ShakyGame : IGameReader
     {
-        private readonly RaceSimulator _race = new(new DemoScript { Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 1 });
+        private readonly RaceSimulator _race = new(Small);
         private long _last = Stopwatch.GetTimestamp();
 
         public volatile bool FallsOver;

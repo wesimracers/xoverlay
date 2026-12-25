@@ -272,10 +272,11 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
         FileStream? file = null;
         try
         {
-            file = new FileStream(Path.Combine(folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete);
-            _parts = [.. RecordingFile.Parts(file).Where(place => place.Kind is PartKind.About or PartKind.Learned).Select(place => RecordingFile.Read(file, place))];
+            // An app that has fallen over a moment ago may still hold it: Windows takes its time to clear that away.
+            SafeFile.Patiently(() => file = new FileStream(Path.Combine(folder, name), FileMode.Open, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete));
+            _parts = [.. RecordingFile.Parts(file!).Where(place => place.Kind is PartKind.About or PartKind.Learned).Select(place => RecordingFile.Read(file!, place))];
             _startedAt = RecordingFile.ValueOf(_parts[0], RecordingJson.Default.RecordingAbout).At;
-            file.SetLength(goodBytes);
+            file!.SetLength(goodBytes);
             file.Position = goodBytes;
             (_file, _written, _session, _name) = (file, _parts.Count, session, "");
             (_marked, _failed, _status) = (RecordingFolder.IsMarked(name), false, RecorderStatus.Idle);

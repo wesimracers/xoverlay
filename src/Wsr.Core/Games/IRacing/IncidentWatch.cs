@@ -9,6 +9,8 @@ namespace Wsr.Core.Games.IRacing;
 internal sealed class IncidentWatch
 {
     private const double SaidBefore = 0.5, WaitForWord = 0.2;
+    /// <summary>So many points at once are no incident but a row that makes no sense. In what is learned about this track it would stand for ever.</summary>
+    private const int Absurd = 100;
     private double _saidAt, _countedAt;
     private int _points, _added, _said;
 
@@ -21,7 +23,7 @@ internal sealed class IncidentWatch
     {
         word &= 0xFF;
         if (word != 0 && Weight(word) >= Weight(_said)) (_said, _saidAt) = (word, time);
-        if (_points >= 0 && points > _points)
+        if (_points >= 0 && points - _points is > 0 and < Absurd)
         {
             if (_added == 0) _countedAt = time;
             _added += points - _points;
