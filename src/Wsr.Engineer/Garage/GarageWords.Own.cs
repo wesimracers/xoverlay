@@ -30,7 +30,7 @@ public sealed partial record GarageWords
         this with { Complaint = means == Feeling.NoGrip ? At(means, Has) : means, Where = Where == FeelingPhase.Everywhere ? where : Where, Denies = false, Puzzle = "", Defines = "", Own = null, FromBrain = false };
 
     /// <summary>What slides or has no grip, at the end that he names: "the front has no grip" is a front that slides.</summary>
-    internal static Feeling At(Feeling feeling, Says has) => (has & (Says.Front | Says.Rear)) switch { Says.Front => Feeling.Understeer, Says.Rear => Feeling.Oversteer, _ => feeling };
+    internal static Feeling At(Feeling feeling, Says has) => (has & Ends) switch { Says.Front => Feeling.Understeer, Says.Rear => Feeling.Oversteer, _ => feeling };
 
     /// <summary>What he answers when he was asked what a word means: there "the front", "the second one" and "both" say enough. Good = it is no answer.</summary>
     internal Feeling Meant
@@ -59,7 +59,9 @@ public sealed partial record GarageWords
         foreach (var clause in new Sentence(said, lexicon).Clauses)
         {
             var items = clause.Items;
-            if (clause.Starts) line.Clear();
+            // "It feels... sleepy" is one sentence.
+            var pause = line.Count > 0 ? said[line[^1].End..items[0].Start] : "";
+            if (clause.Starts && !pause.Contains("..", StringComparison.Ordinal) && !pause.Contains('\u2026', StringComparison.Ordinal)) line.Clear();
             else line.Add(Break);
             var start = line.Count;
             line.AddRange(items);
@@ -150,8 +152,7 @@ public sealed partial record GarageWords
         var isBeforePart = Is("car.part", at + length);
         var i = at - 1;
         while (Is("car.so", i)) i--;
-        // An "and" parts the sentence. In English a "so" does too, and there it goes on: "it feels so ...".
-        if (i > 0 && line[i] == Break && Is("car.feels", i - 1)) i--;
+        i = GoesOnFrom(i);
         if (IsStart(i)) return Of.Nobody;
         if (!Is("car.feels", i) && !(isBeforePart && Is("car.aux", i)))
         {
@@ -179,6 +180,17 @@ public sealed partial record GarageWords
             if (IsStart(before)) return true;
             if (Is("car.of", before) || said[line[before].Start] is '\'' or '\u2019') return IsStart(before - 1) || Is("car.part", before - 1) || Is("car.tyres", before - 1);
             return line[before].Word.Length == 0 || IsAround(line[before], lexicon) || Longest(line, before, lexicon).Length > 0;
+        }
+
+        // An "and" parts the sentence. In English a "so" does too, but "it feels so ..." goes on, and so does "it feels kind of, I don't know, ...": there he looks for his word.
+        int GoesOnFrom(int cut)
+        {
+            if (cut <= 0 || line[cut] != Break) return cut;
+            var last = cut - 1;
+            while (Is("car.so", last)) last--;
+            if (Is("car.feels", last)) return last;
+            var before = line.FindLastIndex(cut - 1, item => item == Break);
+            return Array.Exists(lexicon.Patterns("car.aside"), pattern => pattern.Match(line, before + 1, []) == cut) ? GoesOnFrom(before) : cut;
         }
 
         // "Eu acho que tá ..." begins anew behind the "que".

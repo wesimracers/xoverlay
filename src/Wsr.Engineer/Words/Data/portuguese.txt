@@ -491,13 +491,13 @@ garage.nothing = nada | esta bom | carro esta bom | esta tudo bem | esta tudo ce
 # The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
 garage.understeer = sai de frente | sa~ mais de frente | foge mais de frente | saindo de frente | saida de frente | sair de frente | sa~ de frente | subesterc~ | subvira~ | nao vira | nao quer virar | nao esta virando | espalha~ | frente escorrega~ | escorrega~ de frente
   | foge de frente | fugindo de frente | frente fugindo | frente escapa~ | escapa~ de frente | frente foge | frente nao segura | falta frente | sem frente | frente sai~ | frente saindo | frente vai embora | frente indo embora
-  | nao aponta | abre a trajetoria | abre demais | frente desliza~ | desliza~ de frente | frente nao agarra | frente nao morde | falta de frente | nao tem frente | frente esta fugindo | perde a frente | carro empurra
+  | nao aponta | abre a trajetoria | abre demais | frente desliza~ | desliza~ de frente | frente nao agarra | nao sinto a frente | nao confio na frente | frente nao morde | falta de frente | nao tem frente | frente esta fugindo | perde a frente | carro empurra
   | carro * empurrando | empurra de frente | frente * nao segura | frente * nao agarra | nao segura na frente | nao segura a frente
   | mais a frente do que a traseira | mais a frente que a traseira | mais na frente do que atras | mais na frente do que na traseira
 garage.oversteer = sai de traseira | sa~ mais de traseira | foge mais de traseira | escapa~ mais de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
   | traseira foge | traseira * passar * frente | traseira * ultrapassar * frente | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
   | sai a traseira | sai atras | saindo atras | rabeia~ | rabeando | traseira desgarra~ | desgarra~ de traseira | traseira desliza~ | desliza~ de traseira | roda facil | gira demais | roda demais | sai de tras | escorrega~ de tras
-  | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida | traseira * nao segura | traseira * nao agarra | nao segura atras | nao segura a traseira
+  | nao confio na traseira | soltando | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida | traseira * nao segura | traseira * nao agarra | nao segura atras | nao segura a traseira
   | mais a traseira do que a frente | mais a traseira que a frente | mais atras do que na frente | mais na traseira do que na frente
 garage.front = frente | dianteira | dianteiro | dianteiras | dianteiros | bico
 garage.rear = traseira | traseiro | traseiras | traseiros | atras | tras | rabo
@@ -584,6 +584,8 @@ car.a = um | uma | o | a
 car.like = como | tipo | feito
 car.that = que
 car.or = ou
+# He looks for the word: "tá, sei lá, boba".
+car.aside = sabe | sei la | nao sei | nao sei como dizer | nao sei explicar | como é que eu digo | como eu digo | como dizer | como vou dizer | como hei de dizer | digamos | vamos dizer | ne | tipo | assim | hum | uh | eh | ah
 # He takes back what he has just said.
 car.slip = digo | ou melhor | alias | desculpa
 car.we = eu
@@ -601,6 +603,7 @@ car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | mara
   | doido | doida | tarde | cedo | frio | fria | quente | calor | escuro | noite | dia | divertido | divertida | chato | chata | cansativo | caro | cara | barato | novo | nova | velho | velha | usado | usada | gasto | gasta | gastos | gastas | careca | carecas | pronto | pronta | hora
   | corrida | volta | voltas | sessao | treino | jogo | pista | curva | verdade | certo | errado | importante | vazio | cheio | aberto | fechado | parado | quebrado | quebrada | partido | partida | destruido | destruida | danificado | batido | batida | redondo | redondinho | voando | ligado | desligado | conectado | desconectado | legalizado | tremendo | vibrando | puxando | puxa | segunda | sexta | sabado | domingo
   | maravilha | melhorzinho | melhorzinha | esquentando | esfriando | ventando | valendo | osso | alugado | emprestado | avariado | avariada
+  | espanha
   | foguete | sonho | piada | monstro | funcionando | carregando | acabando | chovendo
   | amanha | possivel | combinado | melhorando | piorando | nenhum | nenhuma | alguma | algum | outro | outra | jantar | mulher | casa | cerveja | cafe | trabalho | esperado
   | estavel | estabilidade | colado | colada | grudado | grudada | plantado | confortavel | neutro | neutra | afiado | afiada | suave | razoavel | justo | controlavel | calmo | calma | firme

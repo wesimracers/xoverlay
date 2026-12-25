@@ -25,6 +25,16 @@ en | The car is a pig. | pig
 en | It handles like a sofa. | sofa
 en | The car sleeps on exit. | sleeps
 en | It snakes under braking. | snakes
+en | It just feels, I don't know, sleepy. | sleepy
+en | It's kind of, you know, sleepy. | it sleepy
+en | The car feels... sleepy. | sleepy
+en | I feel, I don't know, sleepy. | -
+en | The race was, you know, sleepy. | -
+en | It's good, but sleepy. | alone sleepy
+en | It handles like a shopping cart. | -
+en | It's a bit pushy. | -
+en | It's getting darker. | -
+en | The car is brand new. | -
 en | The front end is sleepy. | sleepy
 en | The car's rear is sleepy. | sleepy
 en | It's pointy. | it pointy
@@ -93,6 +103,9 @@ en | The steering wheel is vibrating. | -
 en | The car feels better. | -
 en | It's loose. | -
 en | my grandmother's rocking chair crossing a stormy ocean feels similar | -
+pt-BR | Tá, sei lá, meio boba. | boba
+pt-BR | O carro tá... como é que eu digo... bobo. | bobo
+pt-BR | Tá esquentando. | -
 pt-BR | Ficou boba. | boba
 pt-BR | o carro ficou bobo na entrada | bobo
 pt-BR | Tá boba. | boba
@@ -152,6 +165,9 @@ es-ES | La trasera está medio tonta. | tonta
 es-ES | parece un barco | barco
 es-ES | He notado el coche dormido. | dormido
 es-ES | El coche se duerme en la salida. | duerme
+es-ES | Está, no sé, tonto. | tonto
+es-ES | El coche va... cómo decirlo... dormido. | dormido
+es-ES | El coche va de lujo. | -
 es-ES | Lo siento dormido. | dormido
 es-ES | nerviosa | alone nerviosa
 es-ES | Lo siento. | -

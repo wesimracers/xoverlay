@@ -193,6 +193,15 @@ public sealed class OwnWordsTests
     [InlineData("en", "The rear wants to overtake the front.", Feeling.Oversteer)]
     [InlineData("en", "It's a bit pushy.", Feeling.Understeer)]
     [InlineData("en", "The rear wanders.", Feeling.Oversteer)]
+    [InlineData("en", "I don't trust the rear.", Feeling.Oversteer)]
+    [InlineData("en", "I can't feel the front.", Feeling.Understeer)]
+    [InlineData("en", "It's all over the shop.", Feeling.NoGrip)]
+    [InlineData("en", "Andersteer.", Feeling.Understeer)]
+    [InlineData("pt-BR", "Não confio na traseira.", Feeling.Oversteer)]
+    [InlineData("pt-BR", "Tá soltando.", Feeling.Oversteer)]
+    [InlineData("pt-PT", "Não sinto a frente.", Feeling.Understeer)]
+    [InlineData("es-ES", "No me fío de la trasera.", Feeling.Oversteer)]
+    [InlineData("es-419", "No siento la trompa.", Feeling.Understeer)]
     [InlineData("en", "All of it.", Feeling.NoGrip)]
     [InlineData("pt-PT", "Foge tudo.", Feeling.NoGrip)]
     [InlineData("es-ES", "Se va todo.", Feeling.NoGrip)]
@@ -264,6 +273,7 @@ public sealed class OwnWordsTests
     [InlineData("es-ES", "La pista está resbaladiza.")]
     [InlineData("es-ES", "Estoy salvando gasolina.")]
     [InlineData("en", "I slide back to eighth.")]
+    [InlineData("en", "It handles like a shopping cart.")]
     public void What_is_not_about_the_car_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language)) is { HasComplaint: true });
 
     /// <summary>He has written nonsense on the page: "the car" is still the car, and "better" an answer.</summary>

@@ -356,6 +356,19 @@ public sealed class OwnWordsTalkTests
         Assert.StartsWith("Got it. Dopey means oversteer. Before or after you touch the throttle?", Tell(stage, "The rear."), StringComparison.Ordinal);
     }
 
+    /// <summary>Whoever looks for his word says "I don't know" in between. That is not the answer "nothing".</summary>
+    [Theory]
+    [InlineData("en", "Let's test the setup, I have 45 minutes.", "It just feels, I don't know, sleepy.", "What do you mean by sleepy")]
+    [InlineData("pt-BR", "Vamos testar o acerto, tenho 45 minutos.", "Ele tá, sei lá, meio bobo.", "O que você quer dizer com bobo")]
+    [InlineData("es-ES", "Quiero probar el reglaje, tengo 45 minutos.", "No sé... está dormido.", "¿Qué quieres decir con dormido")]
+    public void Looking_for_the_word_is_no_answer(string language, string wish, string said, string question)
+    {
+        var stage = Garage(language);
+        Tell(stage, wish);
+        Assert.Equal("setup.complaint", stage.Said.Last());
+        Assert.StartsWith(question, Tell(stage, said), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void In_a_test_he_still_wants_to_know_whether_it_was_better()
     {
