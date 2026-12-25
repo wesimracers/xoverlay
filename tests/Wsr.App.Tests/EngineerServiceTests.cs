@@ -614,7 +614,8 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     public int Frames { get; private set; }
     public Action<RaceState>? Follower => _follower;
     public ConcurrentQueue<Exception> Faults { get; } = new();
-    public double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    /// <summary>It goes on behind the laps that were driven before: on a PC that has just been switched on Windows' own clock stands at two minutes, and then the session would begin anew.</summary>
+    public double Clock => 1000 + (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
 
     public void Follow(Action<RaceState>? everyFrame)
     {
