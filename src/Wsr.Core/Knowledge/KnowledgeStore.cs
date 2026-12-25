@@ -90,7 +90,7 @@ public sealed class KnowledgeStore : IKnowledge
         }
         var document = Read(entry.Json, type);
         _entries[path] = entry with { State = document is null ? State.LeftAlone : State.Open };
-        if (document is null && entry.State != State.LeftAlone) Log.Warn($"knowledge: {key.Topic} could not be read or is newer than this app, it is left alone");
+        if (document is null) Log.Warn($"knowledge: {key.Topic} could not be read or is newer than this app, it is left alone");
         return document;
     }
 

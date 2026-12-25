@@ -209,16 +209,16 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     }
 
     /// <summary>
-    /// Fuel or energy lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that. The strategist
-    /// may count with a driver who saves; without him the reserve stays in the tank. On the last lap the flag is as near as the pits.
+    /// Fuel or energy lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that: on the last lap
+    /// nothing is won in the pits. The strategist may count with a driver who saves; without him the reserve stays in the tank.
     /// In qualifying it is that way on purpose, and a call at the end of a fast lap would cost just that lap.
     /// </summary>
     private bool RunsDry(float way)
     {
+        var lastLap = 1.05f - Frame.PlayerCar.LapFraction;
         return Race.Session.Kind != SessionKind.Qualifying && (Ends(Race.Fuel) || Ends(Race.Energy));
 
-        bool Ends(ResourcePlan plan) => plan.Available && (Race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) is var laps && laps < way + 1
-            && !(Race.Finish.LapsToGo <= Math.Max(laps, 1.05f - Frame.PlayerCar.LapFraction));
+        bool Ends(ResourcePlan plan) => plan.Available && (Race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) is var laps && laps < way + 1 && !(Race.Finish.LapsToGo <= Math.Max(laps, lastLap));
     }
 
     // ---- what comes towards him ----

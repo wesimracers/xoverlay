@@ -46,8 +46,10 @@ public sealed class CarPits
     internal float FuelIn, EnergyIn;
     /// <summary>Session time the car left the lane after its latest visit, NaN while it is in or never was.</summary>
     internal double LeftAt = double.NaN;
-    /// <summary>The pit flag is on: Unsure = it may still be a flicker, Visiting = it is not.</summary>
-    internal bool Unsure, Visiting;
+    /// <summary>In the lane, or out of it for less than a second: this stop is not in the book yet, and every plan still holds it.</summary>
+    public bool Visiting { get; internal set; }
+    /// <summary>The pit flag is on, but it may still be a flicker.</summary>
+    internal bool Unsure;
     /// <summary>Seconds the car has not moved, 0 while it moves.</summary>
     internal float Still;
 
@@ -258,7 +260,7 @@ public sealed partial class PitBook : RaceModule
     private float BestPace(int car, in CarSample sample)
     {
         const int oneOfThemIsClean = 4;
-        var best = float.MinNumber(Race.Laps[car].Guess, sample.BestLap);
+        var best = float.MinNumber(Race.Laps[car].Best, sample.BestLap);
         if (sample.LapsCompleted >= oneOfThemIsClean) return best;
         for (var other = 0; other < Frame.CarCount; other++)
             if (Info.Driver(other)?.ClassId == Info.Driver(car)?.ClassId) best = float.MinNumber(best, Frame.Cars[other].BestLap);
@@ -282,9 +284,8 @@ public sealed partial class PitBook : RaceModule
         var open = Race.Session.IsRace ? Race.Session.Racing && !Race.Laps[car].Finished : Race.Session.Phase < SessionPhase.Checkered;
         (watch.Open, watch.Told, watch.Driven) = (true, false, drove && open);
         (watch.EnteredAt, watch.Shown, watch.OutAt) = (seen ? at : double.NaN, 0, double.NaN);
-        // Who came in unseen can be behind the line by now. On nearly every track the way in lies before it: he came on the lap before. When he seems to have
-        // gone backwards iRacing has not counted that lap yet, and still says the right one.
-        var isBehindTheLine = !(sample.SeenAt - watch.SeenAt < Hole) && sample.LapFraction < 0.5f && !(Race.Track.PitEntry < sample.LapFraction) && !(Way(watch, sample) < 0);
+        // Who came in unseen can be behind the line by now. On nearly every track the way in lies before it: he came on the lap before.
+        var isBehindTheLine = !(sample.SeenAt - watch.SeenAt < Hole) && sample.LapFraction < 0.5f && !(Race.Track.PitEntry < sample.LapFraction);
         (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (isBehindTheLine ? sample.Lap - 1 : sample.Lap, sample.Tyre, 0, false);
         watch.Stops = _cars[car].Count;
         (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);

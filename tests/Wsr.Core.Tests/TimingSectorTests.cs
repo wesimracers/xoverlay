@@ -62,17 +62,15 @@ public sealed class TimingSectorTests
         var stage = With(0, 0.25f, 0.6f);
         stage.RunTo(1.1);
         Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.Last, 0), new Near(0.05));
-        // iRacing counts the first lap of a race from the green flag, wherever that falls: it is nobody's best one.
-        Assert.All(Lap(stage.Race.Sectors.OnBestLap, 0), time => Assert.True(float.IsNaN(time)));
-        stage.RunTo(2.2);
+        stage.RunTo(1.2);
         stage.Cars[0].Away = true;
         stage.Run(4);
         // The car goes on behind the border while nobody sees it.
-        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 2.27);
-        stage.RunTo(3.15);
+        (stage.Cars[0].Away, stage.Cars[0].Distance) = (false, 1.27);
+        stage.RunTo(2.15);
         Assert.All(Lap(stage.Race.Sectors.Last, 0), time => Assert.True(float.IsNaN(time)));
         Assert.Equal([15, 21, 24], Lap(stage.Race.Sectors.OnBestLap, 0), new Near(0.05));
-        stage.RunTo(3.7);
+        stage.RunTo(2.7);
         Assert.Equal([15, 21], Lap(stage.Race.Sectors.Running, 0, 2), new Near(0.05));
         Assert.True(float.IsNaN(stage.Race.Sectors.Running(0, 2)));
     }

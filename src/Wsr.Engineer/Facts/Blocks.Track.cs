@@ -177,14 +177,6 @@ internal sealed partial class Blocks
     // ---- driving ----
 
     /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
-    /// <summary>What he calls corners himself, so that a brain knows what "Karussell" is when he says it.</summary>
-    public void CornerNames()
-    {
-        const int most = 400;
-        var names = string.Join(", ", race.Track.Corners.Where(corner => corner.Own.Length > 0 && corner.Called == corner.Own).Select(corner => corner.Official > 0 ? $"{corner.Own} = turn {corner.Official}" : corner.Own));
-        if (names.Length > 0) Sheet.Block("corners").Read("his_names_for_them", names, most);
-    }
-
     /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
     public void Corner(int corner = 0)
     {

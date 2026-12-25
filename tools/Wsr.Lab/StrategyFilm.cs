@@ -115,14 +115,13 @@ internal sealed class StrategyFilm
         RaceSeconds = race[^1].Facts.SessionTime - race[0].Facts.SessionTime;
         var length = race[0].Facts.TimeRemaining > 0 ? Math.Round(race[0].Facts.TimeRemaining / 60) * 60 : double.NaN;
         _frames.RemoveAll(frame => frame.Facts.SessionId != race[0].Facts.SessionId);
-        // The old app did not write down all of this. Where several classes race together, tyres are changed beside the fuel.
+        // The old app did not write down all of this.
         if (_frames.Select(frame => frame.Info.PlayerCar).MaxBy(car => float.MaxNumber(0, car.TankLitres)) is { TankLitres: > 0 } tank) (_tank, _whole) = (tank.TankLitres, tank.WholeTankLitres);
-        var tag = race[^1].Info.Drivers.Where(driver => driver is { IsPaceCar: false }).DistinctBy(driver => driver!.ClassId).Count() > 1 ? "IMSA" : "";
         for (var i = 0; i < _frames.Count; i++)
         {
             var (facts, cars, info) = _frames[i];
             var sessions = info.Sessions.Select(session => session with { TimeLimit = length }).ToArray();
-            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank, WholeTankLitres = _whole }, Rules = info.Rules with { SeriesTag = tag } });
+            _frames[i] = (facts, cars, info with { Sessions = sessions, PlayerCar = info.PlayerCar with { TankLitres = _tank, WholeTankLitres = _whole } });
         }
         // Cars of a class use about the same, and each of them has used less than it could have: one of the lowest numbers is nearest to the truth.
         var classId = race[^1].Info.Driver(Player)?.ClassId;

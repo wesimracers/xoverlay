@@ -30,18 +30,6 @@ public sealed partial class Ui
         return (T)known;
     }
 
-    /// <summary>Cards in pairs where the window has room for two, else one below the other.</summary>
-    public void Cards(IReadOnlyList<Action> cards)
-    {
-        foreach (var row in cards.Chunk(Width >= Px(760) ? 2 : 1))
-        {
-            var columns = row.Length == 1 ? Split(1) : Split(1, 1);
-            foreach (var draw in row)
-                using (columns.Next()) draw();
-            columns.Done();
-        }
-    }
-
     /// <summary>A line that shows and hides what hardly anybody needs. The search always looks inside.</summary>
     public bool More(string title = "More")
     {

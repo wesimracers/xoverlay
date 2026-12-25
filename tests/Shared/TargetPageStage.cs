@@ -27,8 +27,7 @@ internal static class TargetPages
     /// <param name="target">False = there is no lap to drive against.</param>
     public static TargetWatch Watch(int laps, bool bought = true, bool target = true)
     {
-        var (stage, luck) = (new TargetStage(perSecond: 20), new Random(7));
-        var watch = new TargetWatch(work => work(stage.Race));
+        var (stage, watch, luck) = (new TargetStage(perSecond: 20), new TargetWatch(), new Random(7));
         var best = TargetStage.Lap(TargetStage.AtTheLimit());
         if (target) stage.Race.Target.Choose(new TargetLap(best.Length, best.Seconds.ToArray(), best.Throttle.ToArray(), best.Brake.ToArray(), best.Gear.ToArray()) { Speed = best.Speed, Source = bought ? TargetSource.LapFile : TargetSource.OwnBest, Bought = bought });
         for (var lap = 0; lap < Math.Max(1, laps); lap++) stage.Drive(TargetStage.Lap(TargetStage.Human(Driver(), luck, 0.6f), 1.03f), each: _ => watch.Follow(stage.Race));

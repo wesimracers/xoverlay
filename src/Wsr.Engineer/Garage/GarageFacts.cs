@@ -83,7 +83,7 @@ internal static class GarageFacts
     public static string NameOf(Feeling feeling) => feeling switch
     {
         Feeling.Understeer => "understeer", Feeling.Oversteer => "oversteer", Feeling.Snappy => "snappy", Feeling.SlowToReact => "slow_to_react", Feeling.UnstableBraking => "unstable_braking", Feeling.LocksFront => "locks_front",
-        Feeling.LocksRear => "locks_rear", Feeling.NoTraction => "no_traction", Feeling.Bottoms => "bottoms", Feeling.Bouncy => "bouncy", Feeling.NoGrip => "no_grip", Feeling.Better => "better", Feeling.Worse => "worse", Feeling.Same => "same", _ => "good",
+        Feeling.LocksRear => "locks_rear", Feeling.NoTraction => "no_traction", Feeling.Bottoms => "bottoms", Feeling.Bouncy => "bouncy", Feeling.Better => "better", Feeling.Worse => "worse", Feeling.Same => "same", _ => "good",
     };
 
     public static string NameOf(FeelingPhase phase) => phase switch
