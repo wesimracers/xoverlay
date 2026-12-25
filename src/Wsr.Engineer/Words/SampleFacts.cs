@@ -38,6 +38,7 @@ public static class SampleFacts
         ("corner.phase", ["braking", "middle", "exit", "braking", "middle", "exit"]), ("feel.phase", ["entry", "middle", "exit", "braking", "kerbs", "straight"]), ("feel.what", ["understeer", "oversteer", "snappy", "no_grip", "bouncy", "locks_front"]), ("word.said", ["sleepy", "boba", "nerviosa", "sleepy", "boba", "nerviosa"]),
         ("race.track", ["Demo Park", "Lime Rock Park", "Interlagos", "Spa", "Monza", "Demo Park"]), ("test.from", ["4", "8", "52.0", "Soft", "12", "0.4"]), ("test.to", ["3", "7", "50.0", "Medium", "15", "0.8"]), ("test.shows", ["50.2", "76", "1.95", "49", "51.5", "60"]), ("pit.fuel_ratio", ["0.97", "1.02", "0.90", "1", "0.88", "1.1"]), ("pit.tyres", ["dry", "wet", "soft", "medium", "hard", "new"]),
         ("tip.is", ["brakes_a_touch_early_1", "slow_inside_2", "late_throttle_3", "lifts_1", "slow_exit_2", "rolls_3"]), ("tip.do", ["brake_later_1", "more_speed_2", "throttle_earlier_3", "keep_down_1", "brake_later_2", "more_speed_3"]),
+        ("tip.briefly", ["brake_later_1", "more_speed_2", "throttle_earlier_1", "keep_down_2", "brake_later_1", "more_speed_2"]),
     ];
 
     private static readonly (string Setting, string Way)[] Changes = [("front-bar", "soften"), ("rear-wing", "lower"), ("front-ride-height", "raise"), ("diff-preload", "increase"), ("brake-bias", "rearward"), ("rear-spring", "stiffen")];

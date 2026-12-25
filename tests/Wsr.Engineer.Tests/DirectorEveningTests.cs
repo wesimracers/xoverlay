@@ -14,16 +14,16 @@ public sealed class DirectorEveningTests
 {
     private const string Table =
         """
+         3 after T1   P five now, two places up.
          4 after T9   Many make mistakes in turn eleven today.
          7 after T1   Stop any time from lap eight to lap twelve.
-         7 after T4   Thirty-six one.
-         7 after T11  Next car ahead, four seconds.
          8 after T3   Thirty-four two, four tenths better.
          9 after T1   Car ahead, four point one.
          9 after T6   Push. The car behind is a threat.
-        10 after T9   Car behind drops back, two point one.
-        11 after T1   Thirty-three litres and slicks. Press confirm.
-        11 after T4   Car ahead, four point two.
+        10 after T1   One point two behind, you pull away.
+        11 after T1   Still two point eight ahead, you're closing.
+        11 after T4   Thirty-three litres and slicks. Press confirm.
+        11 after T6   Your best, thirty-four flat.
         12 after T3   Fuel for this lap only. Box.
         12 after T9   Fuel for this lap only. Box.
         12 after T11  Three.
@@ -38,12 +38,9 @@ public sealed class DirectorEveningTests
         15 after T1   You're P eleven now, one place up.
         15 after T6   Low grip from the straight after turn six.
         16 after T1   Car behind is back out, a tenth.
-        16 after T11  Car behind, one point nine.
-        18 after T3   One point five off your best.
-        18 after T11  Next car behind, four seconds.
+        17 after T1   Next car behind, one point eight.
         19 after T1   We have a penalty: black flag.
-        19 after T6   Turn seven, more speed in the middle.
-        20 after T1   One point four ahead, you're closing.
+        20 after T1   One point four ahead, less than before.
         20 after T6   Black flag. Box this lap.
         21 after T1   Penalty served. Back to your pace.
         23 after T1   Last lap. Bring it home.

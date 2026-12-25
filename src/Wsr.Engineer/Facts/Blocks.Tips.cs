@@ -8,6 +8,8 @@ public sealed record LapTalk
     /// <summary>Seconds, NaN when nobody speaks of the lap; and how much slower it was than his best one before it, below 0 = quicker, NaN when it is the first.</summary>
     public float Time { get; init; } = float.NaN;
     public float Off { get; init; } = float.NaN;
+    /// <summary>And than the lap before, NaN when he has not heard of that one.</summary>
+    public float Since { get; init; } = float.NaN;
     /// <summary>False = the game does not count it.</summary>
     public bool Counts { get; init; } = true;
     /// <summary>The quickest of his class so far.</summary>
@@ -34,7 +36,7 @@ internal sealed partial class Blocks
     private void LapJustEnded(LapTalk? talk)
     {
         // The first laps are always much slower than the next ones: that is no progress to count.
-        const float progress = 2;
+        const float progress = 2, same = 0.1f;
         Sheet.Block("lap");
         if (talk is null || !(talk.Time > 0)) return;
         Put("time", talk.Time, FactKind.LapTime);
@@ -42,7 +44,12 @@ internal sealed partial class Blocks
         else if (float.IsNaN(talk.Off)) Sheet.Word("first", "yes");
         else if (talk.Off < 0) Sheet.Word("best", talk.OfClass ? "of_class" : "yes");
         else if (talk.Off < FeltSeconds) Sheet.Word("level", "yes");
+        // The first time he hears it he does not know the minute yet.
+        if (talk.Counts && float.IsNaN(talk.Off)) Put("whole_time", talk.Time, FactKind.LapTime);
         if (MathF.Abs(talk.Off) >= FeltSeconds && talk.Off > -progress) Put(talk.Off < 0 ? "better" : "off", MathF.Abs(talk.Off), FactKind.Seconds, 1);
+        else if (talk.Off is < 0 and > -FeltSeconds) Sheet.Word("just", "yes");
+        // How far off he is he has just heard: a driver who drives the same again does not want to hear it again.
+        if (talk.Off >= FeltSeconds && MathF.Abs(talk.Since) < same) Sheet.Word("again", "yes");
     }
 
     /// <summary>The corner, and one thing to do there. Metres come in steps of five and never more of them at once than a driver dares.</summary>
@@ -56,7 +63,8 @@ internal sealed partial class Blocks
         var corner = loss.Corner;
         At("corner", talk.Place);
         At("where", talk.Place);
-        Put("lost", loss.IsSlip ? loss.Now : corner.Worth, FactKind.Seconds, 1);
+        // What it has cost on the lap he has just driven: that he can see on his delta too.
+        Put("lost", loss.Now, FactKind.Seconds, 1);
         Yes("again", talk.Again);
         Put("gained", talk.Gained, FactKind.Seconds, 1);
         Put("left", talk.Left, FactKind.Seconds, 1);
@@ -65,16 +73,15 @@ internal sealed partial class Blocks
             Sheet.Word(loss.Spoiled ? "wide" : "slip", "yes");
             return;
         }
-        var (does, shall) = corner.Cause switch
+        // What he shall do there, and which of the ways to say it is the shortest one.
+        var (does, shall, briefly) = corner.Cause switch
         {
-            TargetCause.BrakesLater => (corner.BrakesLater < touch ? "brakes_a_touch_early" : "brakes_early", "brake_later"), TargetCause.CarriesSpeed => ("slow_inside", "more_speed"),
-            TargetCause.ThrottleEarlier => (corner.RollsLess >= rolls ? "rolls" : "late_throttle", "throttle_earlier"), TargetCause.LiftsLater => ("lifts", "keep_down"), TargetCause.SpeedOnTheStraight => ("slow_exit", ""), _ => ("", ""),
+            TargetCause.BrakesLater => (corner.BrakesLater < touch ? "brakes_a_touch_early" : "brakes_early", "brake_later", 1), TargetCause.CarriesSpeed => ("slow_inside", "more_speed", 2),
+            TargetCause.ThrottleEarlier => (corner.RollsLess >= rolls ? "rolls" : "late_throttle", "throttle_earlier", 1), TargetCause.LiftsLater => ("lifts", "keep_down", 2),
+            TargetCause.SpeedOnTheStraight => ("slow_exit", "", 0), _ => ("", "", 0),
         };
-        if (does.Length > 0)
-        {
-            Sheet.Word("is", $"{does}_{(talk.Turn % Ways) + 1}");
-            if (shall.Length > 0 && !talk.Later) Sheet.Word("do", $"{shall}_{(talk.Turn % Ways) + 1}");
-        }
+        if (does.Length > 0) Sheet.Word("is", $"{does}_{(talk.Turn % Ways) + 1}");
+        if (shall.Length > 0 && !talk.Later) Sheet.Word("do", $"{shall}_{(talk.Turn % Ways) + 1}").Word("briefly", $"{shall}_{briefly}");
         if (corner.Cause == TargetCause.BrakesLater) Metres("brake_later", corner.BrakesLater, loss.Against.Source == TargetSource.OwnBest ? dares : daresOfOthers);
         if (corner.Cause == TargetCause.ThrottleEarlier) Metres("throttle_earlier", corner.ThrottleEarlier, dose);
         if (corner.Cause == TargetCause.OtherGear && corner.HisGear > 0) Sheet.Add("gear", corner.HisGear, FactKind.Gear);

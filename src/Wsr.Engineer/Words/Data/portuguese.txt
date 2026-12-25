@@ -217,7 +217,7 @@ steady = estavel | estabiliz~ | se mantem | se mantem em | mantem a #sec | mante
   | esta igual | pista * igual | a mesma coisa | continua a #sec | segue a #sec | continua em #sec | segue em #sec | continua nos #sec | sem novidade~ | nao ha novidade~ | nao ha mudanca~ | nao ha alteraco~ | nada de novo | nao tem mudanca~ | nao tem novidade~
 # These say nothing of all that, although shorter words of the other lists are in them: of what a sentence claims, and of what it is about.
 no-subject = sem combustivel | melhor que @ | melhor do que @ | melhor que voce | melhor do que voce | melhor que tu | melhor do que tu | esta melhor | ir ate o fim | ir ate ao fim | tens o carro mais rapido | voce tem o carro mais rapido | daqui para frente | daqui para a frente | por volta de | perto da volta # | cerca da volta # | por volta da volta #
-no-claim = jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
+no-claim = depois da largada | desde a largada | boa largada | jogo parou | jogo deixou | parou de enviar | deixou de enviar | desde que parou | desde que paraste | desde que voce parou | desde que ele parou | na chegada * box | chegada ao box | chegada a box | chegada no box | =chegar na marca | =chegar a marca | =chegar no box | =tirar a posicao | =tirar o lugar | =aumentar o ritmo | =aumentar a velocidade | =diminuir o ritmo | =diminuir a velocidade | =abrir a curva | =abrir a traj~ | =abrir o volante | =abrir a entrada | =abrir a saida | =abrir caminho | =alcancar o limite | =alcancar a temperatura | no alcance | ao alcance | ao * alcance | alcance de | =encostar o carro | =encostar no box
   | foge da zebra | foge das zebras | foge da sujeira | foge da linha | =tirar o pe | =perder a traseira | =perder aderencia | =chegar ao fim | =chegar a janela | =chegar no fim
 gaining = =tirar | tem te ganho | =ganhar | =recuperar
 losing = =perder | =deixar # | =ceder
@@ -679,15 +679,16 @@ racing-words = box | nos boxes/nas boxes | stint | undercut | overcut | splash a
   | retomada/aceleração | largada/arranque | relargada/recomeço | ar sujo | vácuo/cone de aspiração | safety car | full course yellow | bandeira azul | bandeira amarela | retardatário/dobrado | líder da classe | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go
   | pontos de incidente | limites de pista | energia virtual | litros | janela de parada/janela de paragem | acerto/afinação | asa traseira | terceira mola | diferencial | pré-carga | batente
 
-# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. Brazil / Portugal.
-say = brakes a touch early 1=você freia um tiquinho cedo / travas um nadinha cedo | brakes a touch early 2=um tiquinho cedo no freio / um nadinha cedo no travão | brakes a touch early 3=tá freando um pouco cedo / estás a travar um pouco cedo
-  | brakes early 1=você freia cedo / travas cedo | brakes early 2=cedo demais no freio / cedo demais no travão | brakes early 3=tá freando cedo / estás a travar cedo
-  | slow inside 1=lento no meio / lento a meio | slow inside 2=você tá lento no meio / estás lento a meio | slow inside 3=falta velocidade no meio / falta velocidade a meio
-  | late throttle 1=tarde no acelerador | late throttle 2=você acelera tarde / aceleras tarde | late throttle 3=tá demorando pra acelerar / demoras a acelerar
+# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. Brazil / Portugal. "Sai lento" and "tira o pé" are
+# orders in Brazil: what he does begins with "você" or "tá", or says "demais".
+say = brakes a touch early 1=você freia um tiquinho cedo / travas um nadinha cedo | brakes a touch early 2=tá um tiquinho cedo no freio / estás um nadinha cedo no travão | brakes a touch early 3=tá freando um pouco cedo / estás a travar um pouco cedo
+  | brakes early 1=você freia cedo demais / travas cedo demais | brakes early 2=cedo demais no freio / cedo demais no travão | brakes early 3=tá freando cedo / estás a travar cedo
+  | slow inside 1=lento demais no meio / lento demais a meio | slow inside 2=você tá lento no meio / estás lento a meio | slow inside 3=falta velocidade no meio / falta velocidade a meio
+  | late throttle 1=tarde demais no acelerador | late throttle 2=você acelera tarde / aceleras tarde | late throttle 3=tá demorando pra acelerar / demoras a acelerar
   | rolls 1=muito tempo sem pedal / muito tempo sem pedais | rolls 2=você deixa rolar demais / deixas rolar demais | rolls 3=tá rolando demais / o carro rola demais
-  | lifts 1=você tira o pé antes de frear / levantas o pé antes de travar | lifts 2=você alivia cedo / alivias cedo | lifts 3=tira o pé cedo demais / levantas o pé cedo demais
-  | slow exit 1=lento na saída | slow exit 2=você perde na saída / perdes na saída | slow exit 3=sai lento pra reta / sais lento para a reta
+  | lifts 1=você tira o pé antes de frear / levantas o pé antes de travar | lifts 2=você alivia cedo / alivias cedo | lifts 3=você tira o pé cedo demais / levantas o pé cedo demais
+  | slow exit 1=lento demais na saída | slow exit 2=você perde tempo na saída / perdes tempo na saída | slow exit 3=você sai lento pra reta / sais lento para a reta
   | brake later 1=freia mais tarde / trava mais tarde | brake later 2=mais tarde no freio / mais tarde no travão | brake later 3=freia mais lá dentro / trava mais lá dentro
   | more speed 1=mais velocidade no meio / mais velocidade a meio | more speed 2=deixa rolar | more speed 3=leva mais velocidade
-  | throttle earlier 1=acelera antes / acelera mais cedo | throttle earlier 2=antes no acelerador / mais cedo no acelerador | throttle earlier 3=volta antes pro acelerador / volta mais cedo ao acelerador
-  | keep down 1=pé embaixo até o freio / a fundo até ao travão | keep down 2=não tira o pé antes / não levantes antes de travar | keep down 3=só tira o pé pra frear / só levantas para travar
+  | throttle earlier 1=acelera antes / acelera mais cedo | throttle earlier 2=mais cedo no acelerador | throttle earlier 3=volta antes pro acelerador / volta mais cedo ao acelerador
+  | keep down 1=pé embaixo até a freada / a fundo até à travagem | keep down 2=não tira o pé antes / não levantes antes de travar | keep down 3=só tira o pé pra frear / só levantas para travar
