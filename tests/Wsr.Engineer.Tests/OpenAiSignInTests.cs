@@ -15,7 +15,7 @@ public sealed class OpenAiSignInTests : IDisposable
     private static readonly RSA OpenAi = RSA.Create(1024);
     private readonly FakeWeb _web = new();
     private readonly MemorySecrets _secrets = new();
-    private readonly ManualClock _clock = new();
+    private readonly FakeTime _clock = new();
     private readonly DotNetWeb _browser = new();
     private readonly List<Dictionary<string, string>> _asked = [];
     private readonly List<ChatGptSignIn> _all = [];
