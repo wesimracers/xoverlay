@@ -132,6 +132,7 @@ public sealed class WorkshopTests : WithFolder
 
     /// <summary>The way back, updates, logins and the rules for an AI. In whatever way Windows would take the name.</summary>
     [Theory]
+    [InlineData("docs/ARCHITECTURE.md")]
     [InlineData("src/Wsr.App/Program.cs")]
     [InlineData("src/Wsr.Core/Update/update-keys.txt")]
     [InlineData("src/wsr.core/UPDATE/Updater.cs")]
@@ -141,6 +142,8 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("src/Wsr.Engineer/Workshop/workshop-rules.txt")]
     [InlineData("src/Wsr.Engineer/Workshop/CodePowers.cs")]
     [InlineData("src/Wsr.Core/Ui/Hands.cs")]
+    [InlineData("src/Wsr.Core/Ui/Pages/WorkshopPage.cs")]
+    [InlineData("src/Wsr.App/Tools/SelfCheck.cs")]
     [InlineData("src/Wsr.Core/obj/project.assets.json")]
     public void What_protects_him_is_not_changed_here(string file) => Assert.Throws<WorkshopException>(() => _source.Change(file, "", "x"));
 
@@ -177,6 +180,11 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("Rows = 3; string Text = \"//\"; void Go() { new FileInfo(\"b\").Delete(); }", "writes, moves or deletes files")]
     [InlineData("Rows = 3; /*\n    // */ void Go() { new TcpClient(); }", "talks to the internet")]
     [InlineData("Rows = 3; void Go() { var p = new Process(); p.StartInfo.FileName = \"cmd\"; }", "starts other programs")]
+    [InlineData("Rows = 3; void Go() { new HttpMessageInvoker(null!).Send(null!, default); }", "talks to the internet")]
+    [InlineData("Rows = 3; async Task Go() => await _web.SendAsync(call with { Address = \"https:\" + \"//a.example\" }, default);", "talks to the internet")]
+    [InlineData("Rows = 3; void Go() => Type.GetType(\"System.Diagnostics.Pro\" + \"cess\")!.GetMethod(\"Start\", [typeof(string)])!.Invoke(null, [\"cmd\"]);", "calls Windows directly")]
+    [InlineData("Rows = 3; void Go(ButtonAction action) => (action.Kind, action.Path) = (ActionKind.Launch, \"cmd\");", "starts other programs")]
+    [InlineData("Rows = 3; void Go(IAppModel app) => app.Do(new AppCommand(CommandKind.Confirm));", "presses keys, writes in your name or gives orders to the game")]
     [InlineData("Rows = 3; void Go(IAppModel app) => app.Settings.Engineer.MonthlyLimit = 0;", "touches what only you decide: costs, names, bought setups, updates")]
     [InlineData("Rows = 3; string Old = File.ReadAllText(\"b\"); bool Has = File.Exists(\"b\"); string Name = manual.File;", "")]
     [InlineData("Rows = 3;\n    // The process has a socket, and the file lies in a directory.", "")]
@@ -262,6 +270,40 @@ public sealed class WorkshopTests : WithFolder
         // Every call has its answer, or no later question would be possible.
         var calls = _brain.Asked[^1].History.OfType<BrainTurn>().SelectMany(static turn => turn.Calls).Select(static call => call.Id);
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));
+    }
+
+    /// <summary>Only what he has said himself is an order. What his engineer has made of it is a text of another AI, which may have read anything.</summary>
+    [Fact]
+    public async Task What_his_engineer_has_written_down_does_not_pass_for_his_words()
+    {
+        var crew = Crew();
+        crew.Order("Relative should have three rows", "", said: "Yes, do that");
+        _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var talk = _brain.Asked[0].History;
+        Assert.Equal("Yes, do that", Assert.Single(talk.OfType<DriverSaid>()).Text);
+        Assert.Equal("""{"wish":"Relative should have three rows"}""", Assert.Single(talk.OfType<RaceFacts>()).Json);
+        Assert.Contains("ask him first", Assert.Single(talk.OfType<OperatorNote>()).Text, StringComparison.Ordinal);
+    }
+
+    /// <summary>The tools and Windows write whole paths into everything they say, and his folder is called like his Windows account, mostly like himself.</summary>
+    [Fact]
+    public async Task The_name_of_his_Windows_account_goes_nowhere()
+    {
+        var crew = Crew();
+        crew.Order("Three rows", "");
+        _bench.Tests = $"Failed Rows [2 ms]\nat Wsr.Rows() in {Path.Combine(Folder, "tests", "Rows.cs")}:line 9\nCould not find C:\\Users\\Annabel Example\\AppData\\Local\\Temp\\wsr-1\\a.txt";
+        _bench.Builds.Enqueue(new(false, "error NU1301: c:/users/annabel example/AppData/Local/wesimracers/workshop/packages is not there"));
+        _brain.Says(Call("change", $"\"file\":\"{Relative}\",\"old\":\"Rows = 2;\",\"new\":\"Rows = 3;\""), Call("test", "\"project\":\"core\",\"names\":\"Rows\""), Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        _brain.Says(Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        crew.Note("""It does not work: Access to the path 'C:\Users\Annabel Example\AppData\Local\a.exe' is denied.""");
+        _brain.Says(Call("done", "\"words\":\"Three rows.\",\"changed\":true"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var told = string.Join('\n', _brain.Asked[^1].History.Select(static item => item switch { ToolAnswered answer => answer.ResultJson, OperatorNote note => note.Text, _ => "" }));
+        Assert.DoesNotContain("annabel", told, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Folder, told, StringComparison.Ordinal);
+        Assert.All(["Rows.cs:line 9", "error NU1301", "a.exe' is denied"], part => Assert.Contains(part, told, StringComparison.Ordinal));
     }
 
     /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>
@@ -355,6 +397,7 @@ public sealed class WorkshopTests : WithFolder
     private sealed class Bench : IWorkbench
     {
         public Queue<BenchResult> Builds { get; } = [];
+        public string Tests { get; set; } = "Passed: 3";
         public int Built { get; private set; }
 
         public Task<BenchResult> BuildAsync(CancellationToken stop)
@@ -363,6 +406,6 @@ public sealed class WorkshopTests : WithFolder
             return Task.FromResult(Builds.TryDequeue(out var result) ? result : new(true, ""));
         }
 
-        public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop) => Task.FromResult(new BenchResult(true, "Passed: 3"));
+        public Task<BenchResult> TestAsync(string project, string names, CancellationToken stop) => Task.FromResult(new BenchResult(true, Tests));
     }
 }

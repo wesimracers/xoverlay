@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Talk;
 
@@ -39,7 +40,7 @@ public sealed record WorkResult(WorkOutcome Outcome, string Words);
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
 /// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
+public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -64,24 +65,36 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
     private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
+    private readonly List<string> _set = [];
     private int _rounds, _letters;
     private bool _isProven = true;
+
+    /// <summary>The settings that it has changed, not in its words but as the app has seen it: "Relative / Cars ahead: 7, it was 5". Empty = none.</summary>
+    public string Settings => string.Join(", ", _set);
 
     /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
     public event Action<string>? Does;
 
     /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
-    public void Order(string words, string report)
+    /// <param name="said">See <see cref="Core.Ui.Pages.IWorkshopDesk.Order"/>.</param>
+    public void Order(string words, string report, string said = "")
     {
         if (report.Length > 0) Say(new RaceFacts(Json("report", report)));
-        Say(new DriverSaid(words));
+        if (said.Length == 0)
+        {
+            Say(new DriverSaid(words));
+            return;
+        }
+        Say(new RaceFacts(Json("wish", words)));
+        Say(new OperatorNote("What follows the driver has said on the radio, maybe as the answer to a question. His engineer, an AI too, has written down as \"wish\" what he wants. Do that. Only when his own words cannot mean it, ask him first."));
+        Say(new DriverSaid(said));
     }
 
     /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>
     public void Answer(string words) => Say(new DriverSaid(words));
 
     /// <summary>Something the app has found out about the work.</summary>
-    public void Note(string words) => Say(new OperatorNote(words));
+    public void Note(string words) => Say(new OperatorNote(Nameless(words)));
 
     /// <param name="maySpend">Asked before every answer that costs money.</param>
     /// <exception cref="AiException">The service is not there, or does not take the key.</exception>
@@ -128,7 +141,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
                 }
                 catch (Exception error) when (error is WorkshopException or IOException or UnauthorizedAccessException)
                 {
-                    (text, isWrong) = (error.Message, true);
+                    (text, isWrong) = (Nameless(error.Message), true);
                 }
                 if (!isWrong && call.Name is "ask" or "done") end = _end;
             }
@@ -148,7 +161,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         {
             case AppTools.Find or AppTools.Change when hands is not null:
                 Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
-                return await AppTools.TextAsync(call, hands, stop).ConfigureAwait(false);
+                return await AppTools.TextAsync(call, hands, _set.Add, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));
@@ -189,8 +202,14 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         }
 
         static string Or(string text, string other) => text.Length > 0 ? text : other;
-        static string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : result.Text;
+        string Told(BenchResult result) => result.Works && result.Text.Length == 0 ? "All right." : Nameless(result.Text);
     }
+
+    /// <summary>In the paths of this PC stands the name of his Windows account, and folders are often called like people. The tools and Windows write such paths into everything.</summary>
+    private string Nameless(string text) => Home().Replace(text.Replace(source.Folder + Path.DirectorySeparatorChar, "", StringComparison.OrdinalIgnoreCase), "~");
+
+    [GeneratedRegex(@"[a-z]:[\\/]+users[\\/]+[^\\/\r\n]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Home();
 
     private async Task<BenchResult> BuildAsync(CancellationToken stop)
     {

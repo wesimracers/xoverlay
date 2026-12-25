@@ -15,10 +15,15 @@ public sealed class DirectorEveningTests
     private const string Table =
         """
          4 after T9   Many make mistakes in turn eleven today.
-         7 after T3   Many make mistakes in turn four today.
-         7 after T11  Stop any time from lap eight to lap twelve.
+         7 after T1   Stop any time from lap eight to lap twelve.
+         7 after T4   Thirty-six one.
+         7 after T11  Next car ahead, four seconds.
+         8 after T3   Thirty-four two, four tenths better.
+         9 after T1   Car ahead still four point one.
          9 after T6   Push. The car behind is a threat.
+        10 after T9   Car behind drops back, two point one.
         11 after T1   Thirty-three litres and slicks. Press confirm.
+        11 after T4   Car ahead, four point two.
         12 after T3   Fuel for this lap only. Box.
         12 after T9   Fuel for this lap only. Box.
         12 after T11  Three.
@@ -29,20 +34,27 @@ public sealed class DirectorEveningTests
         13 after T1   Out in P fourteen.
         13 after T6   You lost eight seconds waiting at the box.
         14 after T1   Car behind is back out, four point eight.
+        14 after T4   Car ahead, two point two.
+        15 after T1   You're P eleven now, one place up.
         15 after T6   Low grip from the straight after turn six.
-        16 after T1   Car behind is back out, two tenths.
-        19 after T6   We have a penalty: black flag.
+        16 after T1   Car behind is back out, a tenth.
+        16 after T11  Car behind, one point nine.
+        18 after T3   Thirty-five five.
+        18 after T11  Next car behind, four seconds.
+        19 after T1   We have a penalty: black flag.
+        19 after T6   Turn seven, more speed in the middle.
+        20 after T1   One point four ahead, you're closing.
         20 after T6   Black flag. Box this lap.
-        21 after T1   Penalty served.
-        23 after T1   Last lap.
+        21 after T1   Penalty served. Back to your pace.
+        23 after T1   Last lap. Bring it home.
         24 after T11  That's the flag. We finish P twelve.
-        24 after T3   Fifty seconds behind the winner. Pace cost you the most, thirty-nine seconds.
+        24 after T1   Fifty seconds behind the winner. Pace cost you the most, thirty-nine seconds.
         """;
 
     [Fact]
     public void Half_an_hour_with_traps_a_slippery_place_a_bad_stop_and_a_penalty()
     {
-        var race = new DirectorRace(Planted.Trouble, knowledge: new KeptKnowledge()) { Alone = false };
+        var race = new DirectorRace(Planted.Trouble, settings => settings.Engineer.SilentKinds.Clear(), new KeptKnowledge()) { Alone = false };
         race.Modules = Planted.Strategy;
         var (said, spoke, from) = (new StringBuilder(), false, "");
         race.Then = state =>
