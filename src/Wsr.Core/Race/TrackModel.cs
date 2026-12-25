@@ -119,6 +119,9 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     /// <summary>The next stretch, on this lap or the next, in which speech of this length fits. Learned from clean laps.</summary>
     public QuietStretch NextQuiet(float seconds) => LooksAhead(out var pace, out var slower, out var earlier) ? pace.NextCalm(Here, seconds, Busy, slower, earlier) : QuietStretch.Unknown;
 
+    /// <summary>The stretch right before this place, when speech of this length fits in it, see <see cref="NextQuiet"/>.</summary>
+    public QuietStretch LastQuiet(float before, float seconds) => LooksAhead(out var pace, out var slower, out var earlier) ? pace.LastCalm(Here, before, seconds, Busy, slower, earlier) : QuietStretch.Unknown;
+
     /// <summary>Lap fractions where cars leave the track for the pit lane and come back, seen from any car; NaN until then.</summary>
     public float PitEntry => _lane.Entry;
     public float PitExit => _lane.Exit;

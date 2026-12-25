@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
 
@@ -143,7 +144,7 @@ public sealed class AudioVoiceTests
         var installed = new List<VoiceInfo> { Voice("Zira", "en-US") };
         var voice = new LocalVoice(() => new FakeEngine(24000, [.. installed]));
         var failure = await Assert.ThrowsAsync<AiException>(() => Say(voice, "box nesta volta", "pt-BR"));
-        Assert.Contains("Add voices", failure.Message, StringComparison.Ordinal);
+        Assert.StartsWith(VoicesState.NoVoice, failure.Message, StringComparison.Ordinal);
         failure = await Assert.ThrowsAsync<AiException>(() => Say(new LocalVoice(), "box", "en"));
         Assert.Equal("no-voice", failure.Error.Code);
         // He adds one and tries again.

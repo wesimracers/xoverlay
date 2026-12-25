@@ -49,6 +49,7 @@ public sealed partial class SentenceCheck
             if (isLostTime && word is Claim.Gaining or Claim.Losing || isRainChance && word is Claim.Raining or Claim.Wets || _isOurs && (word & OnlyFromBrains) != 0) continue;
             // "Last lap, one forty-three two" is the lap before.
             if (word == Claim.FinalLap && SentenceAround(read, at).Exists(part => part.Items.Exists(item => item.Number?.Bare == true || IsKind(item, FactKind.LapTime)))) continue;
+            if (_hasChange && IsOfTheProgram(clause, word, from, to, view)) continue;
             var words = read.Text[clause[from].Start..clause[to - 1].End];
             // The target lap is no car on the road. It is quicker where he loses time to it, and nowhere else.
             if (word is Claim.FasterNow or Claim.SlowerNow && Find(clause, "the-target") is not null)
@@ -88,6 +89,10 @@ public sealed partial class SentenceCheck
                 : "Nothing in the facts shows this."));
         }
     }
+
+    /// <summary>He has just changed a setting: "everything is bigger now" is no gap, and "no more yellow flag alerts" no flag, because it names that setting with one more of its words.</summary>
+    private bool IsOfTheProgram(List<Item> clause, Claim claim, int from, int to, View view) => (claim is Claim.Growing or Claim.Closing or Claim.Steady && view is { Named: false, OwnCars: Subject.None })
+        || (clause[from..to].TrueForAll(item => _facts.IsChanged(item.Word)) && clause.FindAll(item => _facts.IsChanged(item.Word)).Count > to - from);
 
     /// <summary>"The window is closing" is no car, "has already stopped" is not in the pits, "alcanza para" catches nobody: there the longer words are about something else.</summary>
     private List<Found<Claim>> ClaimsOf(List<Item> clause)
@@ -224,7 +229,8 @@ public sealed partial class SentenceCheck
         if (Find(clause, "unsafe") is var (order, over) && !IsNegated(clause, order))
             problems.Add(new Problem(ProblemKind.Spotter, text[clause[order].Start..clause[over - 1].End], "You cannot see whether there is room, and you do not steer his car. Never tell him on which side to pass, to break a rule or to push somebody off."));
         if (Find(clause, "rude") is var (word, after)) problems.Add(new Problem(ProblemKind.Rude, text[clause[word].Start..clause[after - 1].End], "Never insult him or anybody else. Say what to do."));
-        if (Find(clause, "pretends") is var (start, end))
+        // On the driver's word he can do something in the program, and then "done" is true.
+        if (!_hasChange && Find(clause, "pretends") is var (start, end))
             problems.Add(new Problem(ProblemKind.Pretends, text[clause[start].Start..clause[end - 1].End], "You cannot do that, and you have not done it. Only the driver can."));
         // What the driver has asked for stands in the facts, so then it is true. Whatever is new he hears anyway.
         if (Find(clause, "promise") is var (begin, stop) && Find(clause, "any-news") is null && !_facts.Entries.Exists(entry => entry.Fact.Path.StartsWith("reminder_", StringComparison.Ordinal)))

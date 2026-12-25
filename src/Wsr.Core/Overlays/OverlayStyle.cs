@@ -34,6 +34,7 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
+        Millimetre = valuePixels / Screen.ValueMillimetres(look);
         var size = SizeOf(valuePixels, look, settings.TextSize);
         var start = spec.StartSize(settings.Options);
         Size = (settings.Width > 0 ? settings.Width : (int)(start.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(start.Height * size / 15f));
@@ -71,6 +72,8 @@ public sealed class OverlayStyle
     public int RowHeight { get; }
     public int HeaderHeight { get; }
     public float DigitWidth { get; }
+    /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
+    public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
     public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
@@ -130,7 +133,7 @@ public sealed class OverlayStyle
         var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
         foreach (var column in columns)
         {
-            if (!column.On || !column.Spec.IsIn(Info.Sim)) continue;
+            if (!column.On || !column.Spec.IsIn(Info.Sim) || !column.Spec.IsOn(Info.Track)) continue;
             var width = DigitsToPixels(column.Digits);
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + space;

@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Text;
+using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Workshop;
 
@@ -10,29 +12,26 @@ public readonly record struct ChangedFile(string File, int Added, int Removed);
 
 /// <summary>
 /// The source of the app on this PC, as an AI sees it and changes it for the driver. It cannot leave this folder. What says how the program is built
-/// can only be read, because that would run as a command on this PC before anybody has looked at it. Every change can be taken back.
+/// can only be read, because that would run as a command on this PC before anybody has looked at it, and so can what protects him from a bad change.
 /// </summary>
 public sealed class SourceFolder(string folder)
 {
     /// <summary>Lines of one look, hits of one search, letters of one line in it, and files of one list.</summary>
     private const int MostLines = 400, MostHits = 80, LongestLine = 240, MostFiles = 200;
-    private const string News = "new.txt";
     private static readonly string[] Readable = [".cs", ".md", ".txt", ".json", ".csproj", ".props", ".slnx"], Changeable = [".cs", ".md", ".txt", ".json"], Ours = ["src/", "tests/", "docs/"];
 
-    /// <summary>What a change may do that the driver should know before it runs: words in new lines, and what they mean to him.</summary>
-    private static readonly (string[] Words, string Means)[] Powers =
+    /// <summary>The way back to the program before, the seal of an update, his logins, the questions of Windows, what an AI may do by itself, and this workshop with its rules.</summary>
+    internal static readonly string[] Closed =
     [
-        (["Process.Start", "ProcessStartInfo", "ShellExecute"], "starts other programs"),
-        (["IWeb", "WebCall", "HttpClient", "Socket", "http://", "https://"], "talks to the internet"),
-        (["File.Delete", "Directory.Delete", "File.Move", "overwrite: true"], "deletes or replaces files"),
-        (["SecretStore", "ICredentials", "secrets."], "reads your logins"),
-        (["KeySender", "SendInput", "keybd_event", "mouse_event"], "presses keys"),
-        (["LibraryImport", "DllImport", "Registry", "Assembly.Load"], "calls Windows directly"),
+        "src/Wsr.App/Program.cs", "src/Wsr.App/Host/UpdateService.cs", "src/Wsr.Core/Update/", "src/Wsr.Core/Util/SafeFile.cs", "src/Wsr.Core/Settings/SettingsStore.cs", "src/Wsr.App/Windows/SecretStore.cs",
+        "src/Wsr.Core/Util/SharedLogins.cs", "src/Wsr.App/Host/EngineerLogins.cs", "src/Wsr.Core/Guard/QuietRules.cs", "src/Wsr.Core/Ui/Hands.cs", "src/Wsr.Engineer/Talk/AppTools.cs", "src/Wsr.Engineer/Workshop/", "src/Wsr.App/Workshop/",
     ];
 
     private readonly string _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
     /// <summary>The files of this order as they were before it, null = there was none.</summary>
     private readonly SortedDictionary<string, string?> _before = new(StringComparer.Ordinal);
+    /// <summary>What <see cref="Lay"/> has laid out.</summary>
+    private Func<Dictionary<string, byte[]>> _laid = static () => [];
 
     public string Folder => _root;
 
@@ -88,8 +87,7 @@ public sealed class SourceFolder(string folder)
     public string Change(string file, string old, string fresh)
     {
         file = Name(file);
-        if (!Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)))
-            throw new WorkshopException($"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}.");
+        if (Refuses(file) is { Length: > 0 } refusal) throw new WorkshopException(refusal);
         var text = TextOf(file);
         if (text is null && old.Length > 0) throw new WorkshopException($"There is no file {file}.");
         if (text is not null && old.Length == 0) throw new WorkshopException($"{file} exists already. Say which text in it is to be replaced.");
@@ -102,12 +100,31 @@ public sealed class SourceFolder(string folder)
             if (text.IndexOf(old, at + 1, StringComparison.Ordinal) >= 0) throw new WorkshopException("The old text stands there more than once. Take some lines around it too.");
             next = string.Concat(text.AsSpan(0, at), fresh, text.AsSpan(at + old.Length));
         }
+        // On a full drive the file stays as it was.
+        SafeFile.Write(PlaceOf(file), Encoding.UTF8.GetBytes(next), keepOld: false);
         _before.TryAdd(file, text);
-        Directory.CreateDirectory(Path.GetDirectoryName(PlaceOf(file))!);
-        File.WriteAllText(PlaceOf(file), next);
         return "Changed.";
 
         static string Windows(string text) => text.ReplaceLineEndings("\r\n");
+    }
+
+    /// <returns>Why this file can only be read. Empty = it can be changed.</returns>
+    private static string Refuses(string file) =>
+        !Ours.Any(ours => file.StartsWith(ours, StringComparison.Ordinal)) || !Changeable.Contains(Path.GetExtension(file)) ? $"{file} can only be read. Files to change are {string.Join(", ", Changeable)} in {string.Join(", ", Ours)}."
+        : Closed.Any(closed => file.StartsWith(closed, StringComparison.OrdinalIgnoreCase)) ? $"{file} can only be read: updates, the way back, logins, and what an AI may do are not changed here. Tell the driver when his wish needs that." : "";
+
+    /// <summary>Another AI has worked in the folder with tools of its own. After this it is known here what it has changed.</summary>
+    /// <returns>What is wrong with that. Empty = nothing.</returns>
+    public string Look()
+    {
+        var laid = _laid();
+        _before.Clear();
+        foreach (var file in All().Union(laid.Keys.Where(static file => Readable.Contains(Path.GetExtension(file)))))
+        {
+            var (before, now) = (laid.GetValueOrDefault(file), TextOf(file));
+            if (before is null || now is null || !File.ReadAllBytes(PlaceOf(file)).AsSpan().SequenceEqual(before)) _before[file] = before is null ? null : new StreamReader(new MemoryStream(before)).ReadToEnd();
+        }
+        return _before.Count == 0 ? "Nothing is changed in the source yet." : _before.Keys.Select(Refuses).FirstOrDefault(static refusal => refusal.Length > 0) ?? "";
     }
 
     // ---- what becomes of it ----
@@ -134,73 +151,84 @@ public sealed class SourceFolder(string folder)
         return text.ToString().ReplaceLineEndings("\n");
     }
 
-    /// <summary>What the new lines can do that the app did not do in this place before, in words for the driver. Empty = nothing of the kind.</summary>
-    public IReadOnlyList<string> NewPowers()
+    /// <summary>What the new code could do that the app did not do in this place before, in words for the driver. Empty = nothing of the kind.</summary>
+    /// <param name="withTests">Also in the tests: they run as soon as an AI wants it, before he has seen anything.</param>
+    public IReadOnlyList<string> NewPowers(bool withTests = false) =>
+        CodePowers.Of(_before.Where(entry => entry.Key.StartsWith("src/", StringComparison.Ordinal) || withTests).Where(static entry => entry.Key.EndsWith(".cs", StringComparison.Ordinal)).Select(entry => (entry.Value ?? "", TextOf(entry.Key) ?? "")));
+
+    /// <summary>The order is done: every file that it has changed or made goes into a folder as it is now, for <see cref="Lay"/>. One that is gone is an empty one there: for the compiler that is the same.</summary>
+    public void Keep(string change)
     {
-        var added = new List<string>();
-        foreach (var (file, before) in _before)
-        {
-            if (!file.StartsWith("src/", StringComparison.Ordinal)) continue;
-            var known = LinesOf(before ?? "").Select(static line => line.Trim()).ToHashSet(StringComparer.Ordinal);
-            added.AddRange(LinesOf(TextOf(file) ?? "").Select(static line => line.Trim()).Where(line => !known.Contains(line) && !line.StartsWith("//", StringComparison.Ordinal)));
-        }
-        return [.. Powers.Where(power => added.Exists(line => power.Words.Any(word => line.Contains(word, StringComparison.Ordinal)))).Select(static power => power.Means)];
+        foreach (var file in Changed) SafeFile.Write(Path.Combine(change, file.File), Encoding.UTF8.GetBytes(TextOf(file.File) ?? ""), keepOld: false);
     }
 
-    /// <summary>Everything is as it was before this order.</summary>
-    public void TakeBack()
+    /// <summary>
+    /// Makes the folder what it has to be before an order: the source as GitHub has given it out, and over it the changes that are in the running program, the oldest first.
+    /// So it does not matter what has happened to it before: whatever an order has left that broke off in any moment is gone, and nobody has to take anything back.
+    /// Only what differs is written, and the tools build only that again.
+    /// </summary>
+    /// <param name="zip">All of it lies in one folder in there.</param>
+    /// <param name="changes">Folders that <see cref="Keep"/> has made.</param>
+    public static SourceFolder Lay(string folder, string zip, IReadOnlyList<string> changes)
     {
-        foreach (var (file, before) in _before) Put(file, before);
-        _before.Clear();
+        var source = new SourceFolder(folder) { _laid = () => Wanted(zip, changes) };
+        var wanted = source._laid();
+        foreach (var (file, bytes) in wanted)
+        {
+            var place = Path.GetFullPath(source.PlaceOf(file));
+            if (!place.StartsWith(source._root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new WorkshopException($"\"{file}\" does not belong into the source.");
+            if (!File.Exists(place) || !File.ReadAllBytes(place).AsSpan().SequenceEqual(bytes)) SafeFile.Write(place, bytes, keepOld: false);
+        }
+        foreach (var left in source.All().Where(file => !wanted.ContainsKey(file)).ToList()) File.Delete(source.PlaceOf(left));
+        return source;
     }
 
-    /// <summary>The order is done: its changes belong to the source now. What was there before goes into a folder, for the day on which he wants it back.</summary>
-    public void Keep(string aside)
+    private static Dictionary<string, byte[]> Wanted(string zip, IReadOnlyList<string> changes)
     {
-        foreach (var (file, before) in _before)
-        {
-            if (before is null) continue;
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(aside, file))!);
-            File.WriteAllText(Path.Combine(aside, file), before);
-        }
-        Directory.CreateDirectory(aside);
-        File.WriteAllLines(Path.Combine(aside, News), _before.Where(static entry => entry.Value is null).Select(static entry => entry.Key));
-        _before.Clear();
-    }
-
-    /// <summary>Brings back what <see cref="Keep"/> has put aside.</summary>
-    public void Restore(string aside)
-    {
-        foreach (var place in Directory.EnumerateFiles(aside, "*", SearchOption.AllDirectories))
-        {
-            var file = Path.GetRelativePath(aside, place).Replace('\\', '/');
-            if (file != News) Put(Name(file), File.ReadAllText(place));
-        }
-        foreach (var file in File.ReadLines(Path.Combine(aside, News))) Put(Name(file), null);
+        var wanted = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        using (var pack = ZipFile.OpenRead(zip))
+            foreach (var entry in pack.Entries.Where(static entry => entry.Name.Length > 0))
+            {
+                var bytes = new byte[entry.Length];
+                using var stream = entry.Open();
+                stream.ReadExactly(bytes);
+                wanted[entry.FullName[(entry.FullName.IndexOf('/') + 1)..]] = bytes;
+            }
+        foreach (var change in changes)
+            foreach (var place in Directory.EnumerateFiles(change, "*", SearchOption.AllDirectories)) wanted[Path.GetRelativePath(change, place).Replace('\\', '/')] = File.ReadAllBytes(place);
+        return wanted;
     }
 
     // ---- places ----
 
-    private void Put(string file, string? text)
-    {
-        if (text is null) File.Delete(PlaceOf(file));
-        else File.WriteAllText(PlaceOf(file), text);
-    }
+    /// <summary>A link would lead out of the folder, so nobody follows one.</summary>
+    private static readonly EnumerationOptions NoLinks = new() { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
 
-    private IEnumerable<string> All() => Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+    private IEnumerable<string> All() => Directory.EnumerateFiles(_root, "*", NoLinks)
         .Where(static place => Readable.Contains(Path.GetExtension(place)))
         .Select(place => Path.GetRelativePath(_root, place).Replace('\\', '/'))
-        .Where(static file => !file.Contains("/obj/", StringComparison.Ordinal) && !file.Contains("/bin/", StringComparison.Ordinal) && !file.StartsWith('.'))
+        .Where(static file => !IsBuilt(file) && !file.StartsWith('.'))
         .Order(StringComparer.Ordinal);
+
+    /// <summary>The tools write there, and they read some of it before they build.</summary>
+    private static bool IsBuilt(string file) => file.Split('/').Any(static part => part.Equals("obj", StringComparison.OrdinalIgnoreCase) || part.Equals("bin", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The path as we write it. An AI may write it in many ways, but none leads out of the folder.</summary>
     private string Name(string file)
     {
         file = file.Trim().Replace('\\', '/');
         while (file.StartsWith("./", StringComparison.Ordinal)) file = file[2..];
-        if (file.Length == 0 || file.StartsWith('/') || file.Contains(':') || file.Split('/').Any(static part => part is ".." or "." or "") || !Readable.Contains(Path.GetExtension(file)))
+        // Windows takes "Update." and "UPDATE~1" for "Update".
+        if (file.IndexOfAny([':', '~']) >= 0 || file.Split('/').Any(static part => part.Length == 0 || part[^1] is '.' or ' ') || !Readable.Contains(Path.GetExtension(file)) || IsBuilt(file) || HasLink(file))
             throw new WorkshopException($"\"{Short(file)}\" is no file of the source. Say it like src/Wsr.Core/Overlays/RelativeOverlay.cs.");
-        return Path.GetRelativePath(_root, Path.GetFullPath(PlaceOf(file))).Replace('\\', '/');
+        return file;
+    }
+
+    private bool HasLink(string file)
+    {
+        for (var place = PlaceOf(file); place.Length > _root.Length; place = Path.GetDirectoryName(place)!)
+            if (Path.Exists(place) && File.GetAttributes(place).HasFlag(FileAttributes.ReparsePoint)) return true;
+        return false;
     }
 
     private string PlaceOf(string file) => Path.Combine(_root, file);

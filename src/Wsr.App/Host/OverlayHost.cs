@@ -148,10 +148,12 @@ internal sealed class OverlayHost : IDisposable
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
-    public List<ShownText> Shown()
+    /// <param name="everything">For files that stay with him: only the chat stays out then, because others have written it.</param>
+    public List<ShownText> Shown(bool everything = false)
     {
         var hasBought = Context.Race.Target.Lap is { Bought: true };
-        return [.. _items.Where(item => item.Window is { Visible: true } && item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)).SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
+        return [.. _items.Where(item => item.Window is { Visible: true } && (everything ? item.Overlay is not ChatOverlay : item.Overlay.Spec.Audience != Audience.DriverOnly && !(hasBought && item.Overlay is DeltaOverlay or InputsOverlay)))
+            .SelectMany(item => ShownText.In(item.Overlay.Spec.Id, item.Picture))];
     }
 
     public void Apply(AppSettings settings)
@@ -178,7 +180,10 @@ internal sealed class OverlayHost : IDisposable
         var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
+            var before = item.Settings.On;
             item.Settings = settings.Overlay(item.Overlay.Spec, layout, Game);
+            // The last word counts. What a button has switched on would stay although he switches it off in the settings.
+            if (item.Settings.On != before) _byButton.Remove(item.Overlay.Spec.Id);
             var screen = Placement.Home(item.Settings, _screens, game);
             var context = Drawn(item.Overlay);
             item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, context.Race.Info, _fonts, screen.ValuePixels(settings.Look));
@@ -214,7 +219,7 @@ internal sealed class OverlayHost : IDisposable
         LayOut();
     }
 
-    /// <summary>In the garage a table shows everybody who is there, and at the start of a session that is nobody.</summary>
+    /// <summary>A car shows its energy for the first time when it is on track, and Fuel gets a second line. Who sits in the car keeps his sizes, so that is looked for in the garage.</summary>
     private bool HasGrown(double clock)
     {
         if (clock < _nextLook) return false;
@@ -276,12 +281,12 @@ internal sealed class OverlayHost : IDisposable
     {
         if (!IsOn(item) || item.Errors >= ErrorsBeforeOff) return false;
         if (_editing) return true;
-        if (Hidden) return false;
-        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return true;
         var race = context.Race;
         var player = race.Frame.Player;
-        if (!race.Live || race.Me < 0 || !item.Overlay.HasData(context)) return false;
-        if (_settings.Look.HideInPitBox && player.InPitStall) return false;
+        if (Hidden || !item.Overlay.HasData(context) || (_settings.Look.HideInPitBox && player.InPitStall)) return false;
+        // It has nothing to do with his car, so any session and any replay will do. But it goes with the game: nobody wants it on his desktop for the rest of the evening.
+        if (item.Overlay.Spec.WorksWithoutGame && item.Settings.ShowInGarage) return race.Live || _shown.Race.Live;
+        if (!race.Live || race.Me < 0) return false;
         // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
         return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
     }

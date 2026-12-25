@@ -14,7 +14,8 @@ $short = $Commit.Substring(0, 8)
 $dotnet = "$Root\dotnet\dotnet.exe"
 $source = "$Root\src\$short"
 $out = "$Root\builds\$short"
-$data = "$env:LOCALAPPDATA\wesimracers"
+# The settings lie in the folder of this Windows user, or in the one that several share.
+$data = "$env:LOCALAPPDATA\wesimracers", "$env:ProgramData\wesimracers"
 New-Item -ItemType Directory -Force "$Root\src", "$Root\builds", "$Root\backup" | Out-Null
 
 if (-not (Test-Path $dotnet)) {
@@ -69,18 +70,23 @@ public static class Seat
 }
 '@
 # The check shows a small window for a moment: not in front of a game.
-if (-not $BuildOnly -and [Seat]::IsTaken()) { 'built, but neither checked nor started: somebody sits in the car. Run the same line again afterwards.'; return }
+if ([Seat]::IsTaken()) { 'built, but neither checked nor started: somebody sits in the car. Run the same line again afterwards.'; return }
 
+# What an earlier one has said is no proof for this one.
+Remove-Item "$out-check" -Recurse -Force -ErrorAction SilentlyContinue
 Start-Process "$out\wesimracers.exe" -ArgumentList '--check', "`"$out-check`"" -Wait
 $check = Get-Content "$out-check\check.txt" -Encoding UTF8
 "check: $(@($check | Where-Object { $_ -like 'OK*' }).Count) fine"
 $check | Where-Object { $_ -notlike 'OK*' }
-if ($check -like 'PROBLEM*') { throw "The check of $short found a problem. The running app stays." }
+# One that has died in the middle says in its last line what it was trying.
+if ($check -match '^(PROBLEM|TRYING)') { throw "The check of $short found a problem. The running app stays." }
 if ($BuildOnly) { return }
 
 $before = @(Get-Process wesimracers -ErrorAction SilentlyContinue)
 $old = $before | Select-Object -First 1 -ExpandProperty Path
-if (Test-Path "$data\settings.json") { Copy-Item "$data\settings.json" "$Root\backup\settings-$(Get-Date -Format yyMMdd-HHmmss).json" }
+foreach ($place in $data) {
+    if (Test-Path "$place\settings.json") { Copy-Item "$place\settings.json" "$Root\backup\settings-$(Get-Date -Format yyMMdd-HHmmss)-$(if ($place -like "$env:ProgramData*") { 'shared' } else { 'own' }).json" }
+}
 if ($before) {
     # It is asked to close, never killed: it writes down what it has learned.
     if ((Start-Process "$out\wesimracers.exe" -ArgumentList '--close' -Wait -PassThru).ExitCode -ne 0) { throw 'The running app did not close. It was left alone.' }
