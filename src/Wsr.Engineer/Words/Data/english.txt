@@ -422,6 +422,7 @@ hear.behind = behind | you have # on @ | you have got # on @ | behind me | car b
 hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
+hear.battery = battery | battery level | battery charge | charge of the battery | state of charge
 hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining
 hear.tyres = tyres | how old are my tyres | how old are the tyres | how old are these tyres | tyre wear | tyre | rubber | tread | wear
 hear.position = position | place | where am i | where are we | what p | which place | what place | our position | standing

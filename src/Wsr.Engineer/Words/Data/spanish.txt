@@ -435,7 +435,8 @@ hear.behind = detras | atras | de detras | de atras | el de detras | el de atras
   | me esta alcanzando | me esta cogiendo | me esta pillando | me esta recortando | me coge $ | me pilla $ | se me acerca | se esta acercando | se acerca | me estoy escapando | me escapo
 hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina | me alcanza la nafta | me alcanza la gasolina | me alcanza el combustible | nos alcanza el combustible
-hear.energy = energia | energia virtual | bateria
+hear.energy = energia | energia virtual
+hear.battery = bateria | carga de la bateria | nivel de la bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
   | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
   | falta mucho | queda mucho

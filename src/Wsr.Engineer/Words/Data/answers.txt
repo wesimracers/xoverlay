@@ -698,6 +698,18 @@ en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
 es    any  No tengo previsión del tiempo.
 
+[answer.battery] 1
+? hybrid.battery_pct
+en    any  The battery is at {hybrid.battery_pct}.
+pt-BR any  A bateria está em {hybrid.battery_pct}.
+pt-PT any  A bateria está a {hybrid.battery_pct}.
+es    any  La batería está al {hybrid.battery_pct}.
+?
+en    any  I see no battery in this car.
+pt    any  Não vejo bateria neste carro.
+es-ES any  No veo ninguna batería en este coche.
+es-419 any  No veo ninguna batería en este auto.
+
 [answer.damage] 1
 ? damage.flat_tyre
 en    any  Your {damage.flat_tyre} is flat. Come in.

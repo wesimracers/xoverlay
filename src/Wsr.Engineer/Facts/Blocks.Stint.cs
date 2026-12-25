@@ -22,6 +22,13 @@ internal sealed partial class Blocks
         Ratio();
     }
 
+    /// <summary>The charge of a car with an electric motor. It is something else than the virtual energy, which counts the fuel too.</summary>
+    public void Hybrid()
+    {
+        Sheet.Block("hybrid");
+        if (HasMe) Put("battery", Frame.Player.BatteryFraction, FactKind.Share);
+    }
+
     /// <summary>What an LMU driver sets instead of litres when his car has virtual energy.</summary>
     private void Ratio()
     {

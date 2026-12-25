@@ -42,6 +42,7 @@ internal sealed partial class Blocks
         ["hazard"] = static (blocks, _, _, in subject) => blocks.Hazard(subject),
         ["fuel"] = static (blocks, _, call, in _) => blocks.FuelFor(call),
         ["energy"] = static (blocks, _, call, in _) => blocks.EnergyFor(call),
+        ["hybrid"] = static (blocks, _, _, in _) => blocks.Hybrid(),
         ["tyres"] = static (blocks, _, _, in _) => blocks.Tyres(),
         ["stall"] = static (blocks, _, _, in _) => blocks.Stall(),
         ["stop"] = static (blocks, _, call, in _) => blocks.StopFor(call),

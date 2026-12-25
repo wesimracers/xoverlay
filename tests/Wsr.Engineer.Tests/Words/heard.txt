@@ -1158,3 +1158,9 @@ es-ES | ¿cuánta energía pongo? | refill
 es-419 | ¿cuánto cargo? | refill
 es-419 | ¿qué pongo en la parada? | refill
 es-ES | ¿cuánta gasolina tengo? | fuel
+en | how much battery do I have? | battery
+en | how's the battery | battery
+pt-BR | como está a bateria? | battery
+pt-PT | quanta bateria tenho? | battery
+es-ES | ¿cómo va la batería? | battery
+es-419 | ¿cuánta batería tengo? | battery
