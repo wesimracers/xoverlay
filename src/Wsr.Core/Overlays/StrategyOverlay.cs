@@ -223,12 +223,7 @@ public sealed class StrategyOverlay : Overlay
             right -= Right(Format.Line(buffer, $"{Format.Number(number, MathF.Ceiling(stop.Energy - 0.01f))}%"), style.ValueBold, theme.Text) + style.Unit;
             Right("NRG", style.Label, theme.Label);
         }
-        else if (stop.Fuel > 0)
-        {
-            var decimals = style.Units.Metric ? 0 : 1;
-            var step = decimals == 0 ? 1 : 10;
-            Right(Format.Line(buffer, $"{Format.Number(number, MathF.Ceiling((style.Units.Volume(stop.Fuel) * step) - 0.01f) / step, decimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
-        }
+        else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(stop.Fuel), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);
 
         int Right(ReadOnlySpan<char> text, SizedFont font, Rgba color)
         {

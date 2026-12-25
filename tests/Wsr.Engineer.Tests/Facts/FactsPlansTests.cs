@@ -116,6 +116,16 @@ public sealed class FactsPlansTests : IDisposable
         Assert.DoesNotContain(Play.Whole().Facts, fact => fact.Path is "fuel.target_l_per_lap" or "fuel.save_l_per_lap" or "goal.save_l_per_lap");
     }
 
+    /// <summary>70 litres are 18.49 gallons. Told as 18 he takes two litres too little; the overlays round up to 18.5, and so does the voice.</summary>
+    [Fact]
+    public void Gallons_to_fill_in_are_never_rounded_down()
+    {
+        PlantPlan(new PlannedStop(Lap + 4, 69.3f, float.NaN, 'D'));
+        var sheet = Play.Whole(FactsRace.Rules with { Units = new Units(false, false) });
+        Assert.Equal((18.5f, 70f), (sheet.Value("stop.add_gal"), Play.Whole().Value("stop.add_l")));
+        Assert.Equal("We add nineteen gallons.", new SentenceCheck(Language.English, sheet).Check("We add {stop.add_l}.").Text);
+    }
+
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()

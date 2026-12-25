@@ -154,12 +154,11 @@ public sealed class FuelOverlay : Overlay
         TableParts.Value(list, style, cell, Format.Number(buffer, laps, 1), float.IsNaN(laps) ? Trust.Unknown : trust, color, font);
     }
 
-    /// <summary>Rounded up. A game that counts in gallons takes tenths of them.</summary>
+    /// <summary>Rounded up.</summary>
     private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, float amount, Trust trust, Rgba color)
     {
-        var step = plan.Kind == ResourceKind.Fuel && !style.Units.Metric ? 10 : 1;
-        var rounded = MathF.Ceiling((InUnits(style, plan, amount) * step) - 0.01f) / step;
-        WithUnit(style, list, cell, rounded, step == 1 ? 0 : 1, Unit(style, plan), trust, amount > 0 ? color : style.Theme.Label, style.Key);
+        var isFuel = plan.Kind == ResourceKind.Fuel;
+        WithUnit(style, list, cell, isFuel ? style.Units.Refill(amount) : MathF.Ceiling(amount - 0.01f), isFuel ? style.Units.RefillDecimals : 0, Unit(style, plan), trust, amount > 0 ? color : style.Theme.Label, style.Key);
     }
 
     /// <summary>The unit is small and quiet, at the right edge, so that numbers stand below each other.</summary>

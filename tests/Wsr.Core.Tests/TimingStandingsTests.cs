@@ -186,23 +186,25 @@ public sealed class TimingStandingsTests
     /// the race by a lap, all others were ninety seconds behind, and everybody had lost a place.
     /// </summary>
     [Theory]
-    [InlineData(Sim.IRacing)]
-    [InlineData(Sim.LeMansUltimate)]
-    public void Who_rolls_back_over_the_line_does_not_lead_by_a_lap(Sim sim)
+    [InlineData(Sim.IRacing, 0)]
+    [InlineData(Sim.IRacing, 2)]
+    [InlineData(Sim.LeMansUltimate, 0)]     // our reader of LMU goes by the place and takes the lap back itself: then there is nothing left to put right
+    [InlineData(Sim.LeMansUltimate, 2)]
+    public void Who_rolls_back_over_the_line_does_not_lead_by_a_lap(Sim sim, int laps)
     {
         var stage = WithReferenceLaps(LapsStage.Started(4, sim));
-        stage.RunTo(0.05);
+        stage.RunTo(laps + 0.05);
         // Backwards, as fast as one runs.
-        (stage.Cars[1].Distance, stage.Cars[1].Laps, stage.Cars[1].Slower) = (0.002, 0, -20);
+        (stage.Cars[1].Distance, stage.Cars[1].Laps, stage.Cars[1].Slower) = (laps + 0.002, sim == Sim.IRacing ? laps : null, -20);
         stage.Run(6);
-        Assert.Equal((0, -0.003), (stage.Race.Frame.Cars[1].LapsCompleted, Math.Round(stage.Race.Frame.Cars[1].RaceDistance, 3)));
+        Assert.Equal((sim == Sim.IRacing ? laps : laps - 1, laps - 0.003), (stage.Race.Frame.Cars[1].LapsCompleted, Math.Round(stage.Race.Frame.Cars[1].RaceDistance, 3)));
         Assert.Equal([0, 2, 3, 1], Order(stage.Race.Standings.Mine!));
         Assert.True(Row(stage, 3).GapToLeader < 3, $"{Row(stage, 3).GapToLeader:F1} s behind the first car");
         Assert.Equal(0, stage.Race.Relative.Ahead.ToArray().Concat(stage.Race.Relative.Behind.ToArray()).Single(row => row.Car == 1).LapsApart);
-        // He gets going again: over the line, and the lap he has begun is his first one.
+        // He gets going again: over the line, and the lap he has begun is the same one.
         (stage.Cars[1].Slower, stage.Cars[1].Laps) = (1, null);
         stage.Run(10);
-        Assert.InRange(stage.Race.Frame.Cars[1].RaceDistance, 0.1, 0.2);
+        Assert.InRange(stage.Race.Frame.Cars[1].RaceDistance, laps + 0.1, laps + 0.2);
         Assert.Equal([0, 2, 3, 1], Order(stage.Race.Standings.Mine!));
     }
 

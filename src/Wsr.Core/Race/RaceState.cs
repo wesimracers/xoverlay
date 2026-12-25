@@ -18,7 +18,7 @@ public sealed class RaceState
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
     private readonly long[] _entries = new long[Frame.MaxCars];
-    /// <summary>The laps the game has counted for a car that has rolled back over the line, -1 for all others.</summary>
+    /// <summary>The laps iRacing has counted for a car that has rolled back over the line, -1 for all others.</summary>
     private readonly int[] _rolledBack = new int[Frame.MaxCars];
     private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
     private readonly IWorker _worker;
@@ -165,14 +165,15 @@ public sealed class RaceState
     }
 
     /// <summary>
-    /// Who spins or rolls back over the line keeps the lap he has just begun: with it he would lead the race by most of a lap, and everybody else
-    /// would seem that far behind. And whoever is over the line at the green flag, or starts from the pits behind it, has no lap yet.
+    /// iRacing's count of laps does not always fit to the place. Who spins or rolls back over the line keeps the lap he has just begun: with it he
+    /// would lead the race by most of a lap, and everybody else would seem that far behind. And whoever is over the line at the green flag, or
+    /// starts from the pits behind it, has no lap yet. Our readers of the other games count by the place itself.
     /// </summary>
     private sbyte MiscountOf(int car, in CarSample sample)
     {
-        const float roll = 0.01f;
-        if (!sample.InWorld || Frame.Phase < SessionPhase.Racing) _rolledBack[car] = -1;
-        else if (sample.LapsCompleted < 0) return (sbyte)(sample.LapFraction < 0.5f ? 1 : 0);
+        const float roll = 0.01f, justOver = 0.2f;
+        if (Frame.Sim != Sim.IRacing || !sample.InWorld || Frame.Phase < SessionPhase.Racing) _rolledBack[car] = -1;
+        else if (sample.LapsCompleted < 0) return (sbyte)(sample.LapFraction < justOver ? 1 : 0);
         else if (_before[car].Place + 1 - _now[car].Place is >= 0 and < roll && _now[car].At - _before[car].At < 2) _rolledBack[car] = sample.LapsCompleted;
         else if (sample.LapFraction < 0.5f || sample.LapsCompleted != _rolledBack[car]) _rolledBack[car] = -1;
         return (sbyte)(_rolledBack[car] >= 0 ? -1 : 0);
