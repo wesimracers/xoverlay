@@ -65,7 +65,7 @@ public sealed partial class TyreBook
             }
         }
         // In the pits nothing is decided yet.
-        if (!pits.InLane && !pits.Unsure && !pits.Visiting)
+        if (!pits.IsIn && !pits.Unsure)
         {
             if (Race.Now >= fitted.StopUntil) fitted.Outside = fitted.Shown.Value;
             else if (fitted.Shown.Value != fitted.Outside) Fit(car, ref fitted, fitted.Shown.Value, fitted.Unseen);

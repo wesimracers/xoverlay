@@ -150,7 +150,7 @@ public sealed class CarStatusBoard : RaceModule
     private void WatchStop(int car, ref State state, in CarSample sample, bool running)
     {
         var pits = Race.Pits[car];
-        if (pits.InLane || pits.Visiting) state.Stopped = false;
+        if (pits.IsIn) state.Stopped = false;
         else if (state.Stopped)
         {
             if (LapPlace.Apart(sample.LapFraction, state.StopPlace) * Race.Track.AboutLength < Underway) return;

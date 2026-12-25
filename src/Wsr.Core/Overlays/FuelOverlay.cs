@@ -54,6 +54,8 @@ public sealed class FuelOverlay : Overlay
     private static int Lines(RaceState race) =>
         race.Energy.Available || (race.Info.Sim == Sim.LeMansUltimate && (race.Info.Driver(race.Me) is not { } driver || ClassPlates.For(driver, PlateStyle.RealPlates, 1).Code is "HY" or "GT3")) ? 2 : 1;
 
+    public override bool HasData(OverlayContext context) => !context.Race.IsFilm;
+
     /// <summary>However few columns the driver keeps, the warnings below them have room.</summary>
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         (Math.Max(style.TableWidth, style.Switch("outlook") ? (int)style.Label.Measure("SHORT ~99.9 gal") + (7 * style.Unit) : 0),
@@ -110,7 +112,7 @@ public sealed class FuelOverlay : Overlay
     /// <summary>What the strategist wants to have set for the next stop, NaN when he has said nothing. In the pits it is what is still missing that counts.</summary>
     private static float Planned(RaceState race, ResourcePlan plan)
     {
-        if (race.Me < 0 || race.Pits[race.Me].InLane || race.Strategy.Plan is not { Stops: [var stop, ..] }) return float.NaN;
+        if (race.Me < 0 || race.Pits[race.Me].IsIn || race.Strategy.Plan is not { Stops: [var stop, ..] }) return float.NaN;
         var (litres, percent) = stop.InMenuOf(race.Info.Sim);
         return (plan.Kind == ResourceKind.Fuel ? litres : percent) is > 0 and var amount ? amount : float.NaN;
     }
@@ -269,7 +271,7 @@ public sealed class FuelOverlay : Overlay
         // On the last lap nobody comes in any more.
         if (race.Finish.EndsWithThisLap) return Sentence.Short;
         // While the crew fills up the last lap moves on by itself.
-        return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].InLane ? Sentence.Nothing : Sentence.StopThisLap;
+        return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].IsIn ? Sentence.Nothing : Sentence.StopThisLap;
     }
 
     /// <summary>All that has to be saved up to the flag: the amount that the engineer says.</summary>

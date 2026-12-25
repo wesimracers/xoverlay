@@ -15,7 +15,7 @@ public sealed class RaceState
     /// <summary>After a reset the numbers of the game jump around for a moment. Nothing is learned or shown during this time.</summary>
     public const double SettleSeconds = 6;
     /// <summary>What a game hands out of a replay is calm at once.</summary>
-    internal double Settles { get; init; } = SettleSeconds;
+    internal double Settles => IsFilm ? 0.5 : SettleSeconds;
 
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
@@ -131,6 +131,9 @@ public sealed class RaceState
 
     /// <summary>It is fed from a recording: what it says was so then and is over.</summary>
     public bool IsPast { get; init; }
+
+    /// <summary>The game plays a replay from a file and hands out the cars in the picture: no tank, no tyres, so there will never be a plan.</summary>
+    public bool IsFilm { get; init; }
 
     /// <summary>Something is being worked out in the background, see <see cref="InBackground"/>.</summary>
     public bool IsThinking => Volatile.Read(ref _open) > 0;
@@ -326,10 +329,10 @@ public sealed class RaceState
         return true;
     }
 
-    /// <summary>Same car class, both known.</summary>
     /// <summary>In a race before the green flag, and after his own flag or when it is over: the player only rolls.</summary>
     internal bool OnlyRolls => Session.IsRace && (Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Laps[Me].Finished);
 
+    /// <summary>Same car class, both known.</summary>
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
 
     /// <summary>

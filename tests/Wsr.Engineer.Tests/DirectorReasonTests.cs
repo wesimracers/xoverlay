@@ -529,7 +529,6 @@ public sealed class DirectorReasonTests
         Assert.Matches(@"^That's the flag\. .*P [a-z]+\.$", finish.Text);
     }
 
-
     [Theory]
     [InlineData(5, 6)]
     [InlineData(6, 5)]

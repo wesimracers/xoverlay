@@ -79,7 +79,7 @@ public sealed class OpenAiEars(IWeb web, ICredentials keys, ISpending spending, 
             Field("model", model);
             Field("languages[]", language.Split('-')[0]);
             // OpenAI refuses the whole call because of one word with a sign like this.
-            foreach (var word in words.Select(word => word.Trim()).Where(word => word.Length is > 0 and <= 60 && word.AsSpan().IndexOfAny("<>\r\n") < 0).Take(MostWords)) Field("keywords[]", word);
+            foreach (var word in words.Select(Spoken.Only).Where(word => word.Length is > 0 and <= 60).Take(MostWords)) Field("keywords[]", word);
             Write($"--{border}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"question.wav\"\r\nContent-Type: audio/wav\r\n\r\n");
             Wav.WriteHeader(form.GetSpan(Wav.HeaderLength), bytes, Rate);
             form.Advance(Wav.HeaderLength);
