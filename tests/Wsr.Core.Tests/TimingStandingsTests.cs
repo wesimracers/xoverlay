@@ -46,6 +46,13 @@ public sealed class TimingStandingsTests
 
     private static int[] Order(ClassTable table) => [.. table.Rows.ToArray().Select(row => row.Car)];
 
+    /// <summary>iRacing tells what a normal lap is, so there are gaps in the first lap too.</summary>
+    private static LapsStage WithReferenceLaps(LapsStage stage)
+    {
+        stage.Info = stage.Info with { Version = 2, Drivers = [.. stage.Info.Drivers.Select(static driver => driver! with { ReferenceLap = 60 })] };
+        return stage;
+    }
+
     /// <summary>The leader of a slower class starts his next lap while the car behind him still finishes this one: their newest times belong to different laps.</summary>
     [Fact]
     public void A_slower_class_is_compared_on_the_same_lap()
@@ -161,6 +168,59 @@ public sealed class TimingStandingsTests
         Assert.All(late.Race.Standings.Mine!.Rows.ToArray(), row => Assert.Null(row.PlacesGained));
     }
 
+    /// <summary>iRacing says the places of the grid two seconds after the green flag. By then two rows have changed places on the road: that is a place won, and not where they have started.</summary>
+    [Fact]
+    public void Who_has_won_places_before_the_game_says_the_first_ones_has_won_them()
+    {
+        var stage = LapsStage.Started(4);
+        (stage.Cars[2].Distance, stage.Cars[1].Distance) = (stage.Cars[1].Distance, stage.Cars[2].Distance);
+        stage.Run(2);
+        for (var i = 0; i < 4; i++) stage.Cars[i].ClassPlace = stage.Cars[i].Place = i + 1;
+        stage.Run(5);
+        Assert.Equal([0, 2, 1, 3], Order(stage.Race.Standings.Mine!));
+        Assert.Equal([0, 1, -1, 0], stage.Race.Standings.Mine!.Rows.ToArray().Select(row => row.PlacesGained!.Value));
+    }
+
+    /// <summary>
+    /// Seen at a real start: he is hit in the first row, rolls back over the line and still has the lap he has just begun. For the table he led
+    /// the race by a lap, all others were ninety seconds behind, and everybody had lost a place.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.IRacing, 0)]
+    [InlineData(Sim.IRacing, 2)]
+    [InlineData(Sim.LeMansUltimate, 0)]     // our reader of LMU goes by the place and takes the lap back itself: then there is nothing left to put right
+    [InlineData(Sim.LeMansUltimate, 2)]
+    public void Who_rolls_back_over_the_line_does_not_lead_by_a_lap(Sim sim, int laps)
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(4, sim));
+        stage.RunTo(laps + 0.05);
+        // Backwards, as fast as one runs.
+        (stage.Cars[1].Distance, stage.Cars[1].Laps, stage.Cars[1].Slower) = (laps + 0.002, sim == Sim.IRacing ? laps : null, -20);
+        stage.Run(6);
+        Assert.Equal((sim == Sim.IRacing ? laps : laps - 1, laps - 0.003), (stage.Race.Frame.Cars[1].LapsCompleted, Math.Round(stage.Race.Frame.Cars[1].RaceDistance, 3)));
+        Assert.Equal([0, 2, 3, 1], Order(stage.Race.Standings.Mine!));
+        Assert.True(Row(stage, 3).GapToLeader < 3, $"{Row(stage, 3).GapToLeader:F1} s behind the first car");
+        Assert.Equal(0, stage.Race.Relative.Ahead.ToArray().Concat(stage.Race.Relative.Behind.ToArray()).Single(row => row.Car == 1).LapsApart);
+        // He gets going again: over the line, and the lap he has begun is the same one.
+        (stage.Cars[1].Slower, stage.Cars[1].Laps) = (1, null);
+        stage.Run(10);
+        Assert.InRange(stage.Race.Frame.Cars[1].RaceDistance, laps + 0.1, laps + 0.2);
+        Assert.Equal([0, 2, 3, 1], Order(stage.Race.Standings.Mine!));
+    }
+
+    /// <summary>The green flag falls when the first rows are over the line, and iRacing counts their lap a second later. Who starts from the pits behind the line has none until he drives.</summary>
+    [Fact]
+    public void Who_is_over_the_line_before_his_lap_is_counted_is_not_a_lap_behind()
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(4));
+        stage.RunTo(0.015);
+        (stage.Cars[0].Laps, stage.Cars[1].Laps) = (-1, -1);
+        (stage.Cars[3].Distance, stage.Cars[3].Laps, stage.Cars[3].Stands, stage.Cars[3].OnPitRoad, stage.Cars[3].Spot) = (0.004, -1, true, true, TrackSpot.PitStall);
+        stage.Run(1);
+        Assert.Equal([0, 1, 2, 3], Order(stage.Race.Standings.Mine!));
+        Assert.All(stage.Race.Standings.Mine!.Rows.ToArray()[1..], row => Assert.True(row.GapToLeader < 3, $"{row.GapToLeader:F1} s"));
+    }
+
     [Fact]
     public void A_car_that_left_keeps_its_place_and_its_gap()
     {
@@ -179,6 +239,28 @@ public sealed class TimingStandingsTests
         stage.Cars[1].Reported = true;
         stage.Run(1);
         Assert.Equal(before, Row(stage, 1).GapToLeader);
+    }
+
+    /// <summary>As in all recorded races: some seconds after he has left his car behind the line iRacing has neither cars nor places any more. "Where did we finish?" "I don't have your position yet."</summary>
+    [Fact]
+    public void The_last_table_of_a_race_is_the_result_when_the_game_shows_nobody_any_more()
+    {
+        var stage = LapsStage.Started(3);
+        var scoring = new Scoring(stage);
+        stage.Run(400, scoring.Step);
+        stage.Phase = SessionPhase.Checkered;
+        stage.Run(140, scoring.Step);
+        Assert.True(stage.Race.Laps[2].Finished);
+        var before = Enumerable.Range(0, 3).Select(car => (Row(stage, car).ClassPosition, Row(stage, car).GapToLeader)).ToList();
+        // One of them still drives home.
+        foreach (var car in stage.Cars) (car.Away, car.Reported, car.Place, car.ClassPlace) = (car != stage.Cars[1], false, 0, 0);
+        stage.Run(30);
+        Assert.Equal(before, Enumerable.Range(0, 3).Select(car => (Row(stage, car).ClassPosition, Row(stage, car).GapToLeader)));
+        Assert.Equal([1, 2, 3], Enumerable.Range(0, 3).Select(stage.Race.Standings.PlaceOf));
+        // The next session begins with nobody.
+        stage.NextSession(SessionKind.Race, SessionPhase.Garage);
+        stage.Run(2);
+        Assert.False(stage.Race.Standings.TryRow(1, out _));
     }
 
     /// <summary>What was remembered eight laps ago for another lap must not come back for one that nobody saw.</summary>

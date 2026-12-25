@@ -204,6 +204,67 @@ public sealed class DirectorAnswerTests
         Assert.False(race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "the-meaning-of-life"), race.Race));
     }
 
+    /// <summary>What he says to that question.</summary>
+    private static string Answer(DirectorRace race, string topic)
+    {
+        var before = race.Line.Heard.Count;
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, topic), race.Race));
+        Assert.True(race.Until(() => race.Line.Heard.Skip(before).Any(heard => heard.Call.Name == "answer." + topic), 20), race.Story());
+        return race.Line.Heard.Skip(before).First(heard => heard.Call.Name == "answer." + topic).Text;
+    }
+
+    /// <summary>In two recorded races it was "no more stops" with a black flag to serve, and in every pit lane "I don't have a plan yet, I need a few clean laps".</summary>
+    [Fact]
+    public void Whoever_asks_for_the_next_stop_hears_of_the_penalty_first_and_in_the_pits_that_he_is_there()
+    {
+        var race = OnTrack();
+        race.Plan = new StopOption();
+        race.Run(1);
+        Assert.StartsWith("No more stops.", Answer(race, "pit"), StringComparison.Ordinal);
+        race.Game = frame => frame.PlayerCar.Flags |= CarFlags.Black;
+        race.Run(5);
+        Assert.Equal("Black flag. Box this lap.", Answer(race, "pit"));
+        race.Game = frame => frame.PlayerCar.Flags |= CarFlags.Repair;
+        race.Run(5);
+        Assert.Equal("Repair flag. Box this lap.", Answer(race, "pit"));
+        race.Game = null;
+        race.Truth.Order(race.Race.Me, race.Race.Frame.PlayerCar.Lap, 40, TyreKind.Unknown);
+        Assert.True(race.Until(() => race.Race.Pits[race.Race.Me].Standing, 400));
+        Assert.Equal("We're in the pits now.", Answer(race, "pit"));
+    }
+
+    /// <summary>In a recorded race "fuel for six and a half laps, box this lap" was the answer a second after he had driven out of the pits with a full tank.</summary>
+    [Fact]
+    public void Whoever_asks_for_his_fuel_right_after_a_stop_is_not_called_in_again()
+    {
+        var race = OnTrack();
+        var lap = race.Race.Frame.PlayerCar.Lap;
+        race.Truth.Order(race.Race.Me, lap, 40, TyreKind.Unknown);
+        // As the strategist does it: until the stop is in the book it is the next one.
+        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = state.Pits[state.Me].Stops.Length == 0 ? [new PlannedStop(lap, 40, float.NaN, TyreMark.Unknown)] : [] });
+        Assert.True(race.Until(() => race.Race.Pits[race.Race.Me].InLane, 400));
+        Assert.True(race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 200, 0.05));
+        Assert.Equal(0, race.Race.Pits[race.Race.Me].Stops.Length);
+        Assert.DoesNotContain("Box", Answer(race, "fuel"), StringComparison.Ordinal);
+    }
+
+    /// <summary>In five of ten recorded races somebody he asked for was in the pits just then: "I don't have the gap to the leader yet."</summary>
+    [Theory]
+    [InlineData("gap-ahead", -1, "Car ahead is in the pits.")]
+    [InlineData("gap-behind", 1, "Car behind is in the pits.")]
+    public void Whoever_asks_for_the_gap_to_a_car_in_the_pits_hears_that_it_is_there(string topic, int side, string answer)
+    {
+        var race = OnTrack(script: DirectorRace.Calm with { Player = 8 });
+        race.Modules = state =>
+        {
+            var rows = state.Standings.Mine!.Rows;
+            for (var i = 0; i < rows.Length; i++)
+                if (rows[i].Car == state.Me && i + side >= 0 && i + side < rows.Length) Planted.Set(state.Pits[rows[i + side].Car], nameof(CarPits.InLane), true);
+        };
+        race.Run(1);
+        Assert.Equal(answer, Answer(race, topic));
+    }
+
     [Fact]
     public void Nobody_who_asks_is_left_without_an_answer_even_when_nothing_is_known()
     {

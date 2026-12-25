@@ -129,6 +129,26 @@ public sealed class ResourcesWeatherTests
         Assert.Equal((false, TyreKind.Unknown), (Assert.Single(words).Crossover.Active, words[0].Crossover.Better));
     }
 
+    /// <summary>
+    /// As in a recorded race: a few started on slicks, and from the second lap on they were quicker than all the others. But he had compared them with each other
+    /// in the crowd of the first lap, one at the line and the next still at walking pace, and said that wets were six seconds faster until everybody had changed.
+    /// </summary>
+    [Fact]
+    public void A_few_who_started_on_slicks_are_judged_by_their_laps_and_not_by_the_crowd_of_the_first()
+    {
+        var stage = new LapsStage(16, at: -0.3) { Step = 0.25, Weather = Sky(4) };
+        for (var car = 0; car < stage.Cars.Length; car++) (stage.Cars[car].Tyre, stage.Cars[car].Distance) = (car % 4 == 2 ? 'D' : 'W', -0.3 - (car * 0.02));
+        stage.Run(12);
+        stage.Phase = SessionPhase.Racing;
+        stage.Run(560, () =>
+        {
+            for (var car = 0; car < stage.Cars.Length; car++)
+                stage.Cars[car].LapTime = (stage.Cars[car].Tyre == 'D' ? 58 : 61) + (0.1 * car) + (stage.Cars[car].Distance < 0.6 ? 40 : 0);
+            if (stage.Cars[0].Distance > 4.2) Assert.Equal(TyreKind.Dry, stage.Race.Weather.Crossover.Better);
+        });
+        Assert.InRange(stage.Race.Weather.Crossover.Gain, 2, 4);
+    }
+
     /// <summary>In practice and qualifying everybody rolls through some laps to cool his tyres. That says nothing about wet or dry.</summary>
     [Theory]
     [InlineData(SessionKind.Practice, 0, TyreKind.Unknown)]
@@ -278,6 +298,29 @@ public sealed class ResourcesWeatherTests
         var lap = 97f;
         stage.Run(700, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
         Assert.Equal(expected, stage.Race.Weather.Track);
+    }
+
+    /// <summary>From two recorded races in the rain: it dries for minutes, a shower comes, and two minutes later it is over. The word follows within two minutes, or it says the opposite of what he sees.</summary>
+    [Fact]
+    public void A_shower_turns_the_word_about_the_track_within_two_minutes()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        var lap = 108f;
+        Go(600, -0.09f, rain: 0);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
+        Go(120, 0.4f, rain: 0.2f);
+        Assert.Equal(TrackTrend.GettingWetter, stage.Race.Weather.Track);
+        Go(120, -0.14f, rain: 0);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
+        Go(180, 0, rain: 0.05f);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+
+        void Go(double seconds, float secondsPerMinute, float rain)
+        {
+            stage.Weather = Sky(4, rain);
+            stage.Run(seconds, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
+        }
     }
 
     [Fact]

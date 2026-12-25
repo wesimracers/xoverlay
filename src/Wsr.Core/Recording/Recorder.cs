@@ -370,7 +370,19 @@ public sealed class Recorder(string folder, IWorker worker, TimeProvider? time =
     {
         if (bytes < _mostBytes) RecordingFolder.MakeRoom(folder, _mostBytes - bytes, inUse);
         else Stop($"The recording has reached the limit of {_mostBytes >> 20} MB. You can raise it in the settings.", passes: false);
-        if (!_failed && SafeFile.FreeSpace(folder) < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.", passes: true);
+        if (!_failed && FreeSpace() < LeastFree) Stop("The race is not being recorded: less than 1 GB is free on this drive.", passes: true);
+    }
+
+    private long FreeSpace()
+    {
+        try
+        {
+            return new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return long.MaxValue;       // a network folder has no drive to ask
+        }
     }
 
     /// <summary>No more recording for now. The black box goes on.</summary>

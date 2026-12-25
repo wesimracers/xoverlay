@@ -44,10 +44,8 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        // Before anything else: it stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
-        if (args is [EarsHelper.Command]) return Leave(EarsHelper.Run());
         Shell32.OleInitialize(0);
-        return args switch
+        var result = args switch
         {
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
@@ -58,6 +56,10 @@ internal static class Program
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Leave(Start(args)),
         };
+        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and after
+        // an update or a restart the next copy waits for this one.
+        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), (uint)result);
+        return result;
     }
 
     /// <summary>All is saved. At an ordinary end Windows' voices would wait five seconds for a thread of theirs that is gone already, and so long would Windows wait that shuts down, or the new version after an update.</summary>
