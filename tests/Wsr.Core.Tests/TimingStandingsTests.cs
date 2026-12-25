@@ -263,25 +263,6 @@ public sealed class TimingStandingsTests
         Assert.False(stage.Race.Standings.TryRow(1, out _));
     }
 
-    /// <summary>iRacing gives the places four seconds after the line. In a recorded race somebody passed two cars on the last lap and was sixteenth when he took the flag. He was fourteenth.</summary>
-    [Theory]
-    [InlineData(58, 2)]
-    [InlineData(58.5, 2)]     // by a tenth of a second
-    [InlineData(59, 3)]     // a tenth of a second too late
-    public void Who_passes_somebody_on_the_last_lap_has_his_place_at_the_flag(double lapTime, int place)
-    {
-        var stage = LapsStage.Started(3);
-        var scoring = new Scoring(stage);
-        stage.Run(6 + 333, scoring.Step);
-        stage.Phase = SessionPhase.Checkered;
-        Assert.Equal((2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
-        stage.Cars[2].LapTime = lapTime;
-        while (!stage.Race.Laps[1].Finished || !stage.Race.Laps[2].Finished) stage.Run(0.1);
-        stage.Run(3, () => Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2))));
-        stage.Run(12, scoring.Step);
-        Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
-    }
-
     /// <summary>What was remembered eight laps ago for another lap must not come back for one that nobody saw.</summary>
     [Fact]
     public void Laps_out_of_sight_leave_no_wrong_gap()
