@@ -1,3 +1,5 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~Timing|FullyQualifiedName~Finish|FullyQualifiedName~Strategy|FullyQualifiedName~Incident|FullyQualifiedName~Door"; git checkout HEAD -- src/Wsr.Core/Race/RaceFinish.cs; sed -i "s/Lost(mine, driving - (mine.Pace \/ 2), 0, out _)/Lost(mine, driving, 0, out _)/" src/Wsr.Core/Race/RaceFinish.cs; dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~A_tank_that_just_lasts"
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
+for part in Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | tail -60 || bad=1; done
+[ -z "$bad" ]

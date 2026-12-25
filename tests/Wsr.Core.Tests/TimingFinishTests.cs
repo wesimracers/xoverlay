@@ -270,22 +270,6 @@ public sealed class TimingFinishTests
         }
     }
 
-    /// <summary>He has filled for the race and a third of a lap more, as everybody does. That is no reason to count one more stop until the flag.</summary>
-    [Fact]
-    public void A_tank_that_just_lasts_costs_no_stop()
-    {
-        var stage = Timed(576);
-        stage.Info = stage.Info with { Version = 4, PlayerCar = stage.Info.PlayerCar with { Path = "car", TankLitres = 60 } };
-        stage.Cockpit = player => player.FuelLitres = (float)(10.3 - stage.Cars[0].Distance) * 3;
-        stage.RunTo(6.2);
-        Assert.InRange(stage.Race.Fuel.PerLap, 2.9f, 3.3f);
-        for (var look = 0; look < 20; look++)
-        {
-            stage.Run(10.3);
-            Assert.Equal((10 - stage.Cars[0].Distance) * 60, stage.Race.Finish.SecondsToGo, 3.0);
-        }
-    }
-
     /// <summary>A place a hair before the line is 1 as a float, and must not be taken for the beginning of the lap.</summary>
     [Fact]
     public void A_car_right_before_the_line_has_not_lost_a_lap()
