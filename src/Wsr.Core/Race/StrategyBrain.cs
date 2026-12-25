@@ -11,7 +11,7 @@ internal sealed partial class StrategyBrain
 {
     /// <summary>Seconds: laps that cost less more than the best one belong to the window, and a new plan must be better by more than this.</summary>
     private const float AsGood = 2, WorthChanging = 2;
-    private const float SureEnough = 0.7f, LikelyEnough = 0.65f;
+    private const float SureEnough = 0.7f;
     /// <summary>Saving more than this share of fuel over a stint costs more than it brings. Over few laps a driver can do nearly twice as much.</summary>
     private const float LongSaving = 0.08f;
     private const int FewLaps = 5, ManyLaps = 20;
@@ -408,9 +408,7 @@ internal sealed partial class StrategyBrain
 
     /// <summary>
     /// The plan we stand by. Another one takes its place only when it is better by more than two seconds and likely so, or when the
-    /// old one cannot be done any more: advice that changes from lap to lap is none. A stop less need not be quite as certain: the one more is the
-    /// bet. In a recorded race the driver filled up instead of taking half a tank twice, and was right. But from an even chance on it would come and
-    /// go with every new guess at the length of the race.
+    /// old one cannot be done any more: advice that changes from lap to lap is none.
     /// </summary>
     private Idea StandBy(Idea best, List<Idea> normal, Idea? saving)
     {
@@ -420,7 +418,7 @@ internal sealed partial class StrategyBrain
         var same = (_in.StandingSave > 0 && saving is not null ? _saved : normal).Where(idea => HasAsMany(idea, standing.Length));
         var old = standing.Length > 0 && first < 0 ? Cheapest(same) : same.MinBy(idea => (Math.Abs(idea.First - first), idea.Cost));
         if (old is null || !(old.Cost < 1e6f)) return best;
-        if (old.Cost - best.Cost > WorthChanging && Better(Sample(best), Sample(old)) >= (best.Likely.Length < old.Likely.Length ? LikelyEnough : SureEnough)) return best;
+        if (old.Cost - best.Cost > WorthChanging && Better(Sample(best), Sample(old)) >= SureEnough) return best;
         // New tyres or not is often the same to a tenth of a second. What was said stays.
         if (standing.Length == 0 || TyresOf(TyreMark.KindOf(standing[0].Tyres)) is var tyres && old.Likely[0].Tyres == tyres) return old;
         return Make(old.Worlds, old.Likely.Length, old.First, old.Save, (old.Likely[0].Range, tyres)) is { } kept && kept.Cost - old.Cost < WorthChanging ? kept : old;

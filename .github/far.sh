@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning|wesimracers ->" | tail -4; ls -la out/app | head -5; out/app/wesimracers.exe --check out/check; echo "check ended with $?"; cat out/check/check.txt; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)"; sed "/^# An evening against a coach/,/^if (.exact -lt 6)/d" tools/beside-a-game.ps1 > beside.ps1; tail -2 beside.ps1; powershell -ExecutionPolicy Bypass -File beside.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games; echo "beside the games ended with $?"; rm -rf out/app
+dotnet build tests/Wsr.App.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" 2>&1 | grep -A12 -E "^  Failed |Passed: |QuietRace" | cut -c1-500; date -u

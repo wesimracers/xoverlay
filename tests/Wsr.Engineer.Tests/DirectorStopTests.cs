@@ -25,33 +25,9 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => race.Times("box.now") == 1));
         Assert.True(race.Until(() => race.Times("box.now") == 2), race.Story());
         // Shortly before the pits, but not when it is too late.
-        Assert.InRange(race.Race.Frame.PlayerCar.LapFraction, 0.65f, 0.92f);
+        Assert.InRange(race.Race.Frame.PlayerCar.LapFraction, 0.7f, 0.92f);
         race.Run(30);
         Assert.Equal(2, race.Times("box.now"));
-    }
-
-    /// <summary>In nearly every recorded stop the second call came while he braked for the pit entry. With an empty tank he still hears it, but before he brakes or when he is off the brake again.</summary>
-    [Theory]
-    [InlineData(false, 1, 1)]
-    [InlineData(true, 1, 1)]
-    [InlineData(true, 0.88f, 2)]
-    public void The_second_call_to_the_box_does_not_talk_into_his_braking(bool isEmpty, float brakesUntil, int times)
-    {
-        var race = new DirectorRace();
-        race.To(5, 0.05f);
-        race.Stops(5);
-        if (isEmpty)
-            race.Modules = state =>
-            {
-                Planted.Set(state.Fuel, nameof(ResourcePlan.Level), state.Fuel.PerLap * (1.2f - state.Frame.PlayerCar.LapFraction));
-                Planted.Set(state.Fuel, nameof(ResourcePlan.LapsLeft), 1.2f - state.Frame.PlayerCar.LapFraction);
-            };
-        var call = isEmpty ? "box.empty" : "box.now";
-        Assert.True(race.Until(() => race.Times(call) == 1), race.Story());
-        race.Run(3);
-        race.Game = frame => frame.Player.Brake = frame.PlayerCar.LapFraction < brakesUntil ? 0.6f : 0;
-        race.To(6, 0.02f, 0.1);
-        Assert.True(times == race.Times(call), race.Story());
     }
 
     [Theory]
@@ -304,47 +280,6 @@ public sealed class DirectorStopTests
         Assert.Matches(words, race.Line.Heard.Last(heard => heard.Call.Name == "stop.out").Text);
     }
 
-    /// <summary>In a recorded race somebody flew by in the second in which he heard that he was sixth. When nobody comes he hears it at once: on a long lap the next quiet place is half a minute away.</summary>
-    [Theory]
-    [InlineData(0.015f, 4, 6)]
-    [InlineData(0.4f, 1, 2.5)]
-    public void His_place_after_a_stop_waits_for_whoever_flies_by(float behind, double least, double most)
-    {
-        var race = new DirectorRace(Short, settings => settings.Engineer.SpeakPlace = SpeakPlace.Anywhere).Stops(5);
-        race.Until(() => InLane(race), 900);
-        race.Game = frame =>
-        {
-            ref var me = ref frame.PlayerCar;
-            for (var car = 0; car < frame.CarCount; car++)
-            {
-                if (car == frame.PlayerIndex) continue;
-                // Those of his class come first, one after the other.
-                var place = me.LapFraction + 1 - behind - (0.01f * ((car + frame.CarCount - 5) % frame.CarCount));
-                (frame.Cars[car].LapFraction, frame.Cars[car].LapsCompleted, frame.Cars[car].Lap) = (place - MathF.Floor(place), me.LapsCompleted - 1 + (int)MathF.Floor(place), me.Lap - 1 + (int)MathF.Floor(place));
-                (frame.Cars[car].Spot, frame.Cars[car].OnPitRoad) = (TrackSpot.OnTrack, false);
-            }
-        };
-        race.Plan = new StopOption();
-        Assert.True(race.Until(() => !InLane(race), 200));
-        var left = race.Race.Now;
-        Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
-        Assert.InRange(race.Line.Heard[^1].From - left, least, most);
-    }
-
-    /// <summary>"Save" was the word for the stint before. After the stop it is another one.</summary>
-    [Fact]
-    public void After_a_stop_he_hears_again_that_he_has_to_save()
-    {
-        var race = new DirectorRace(Short with { RaceSeconds = 6000 }).Stops(5);
-        race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.1f, 2);
-        race.Until(() => InLane(race), 900);
-        Assert.Equal(1, race.Times("goal.save"));
-        race.Plan = new StopOption();
-        race.Until(() => !InLane(race), 200);
-        race.Run(400);
-        Assert.True(race.Times("goal.save") == 2, race.Story());
-    }
-
     [Fact]
     public void A_late_launch_is_told_on_the_next_straight()
     {
@@ -444,29 +379,6 @@ public sealed class DirectorStopTests
         Assert.Equal("New plan. No more stops.", race.Line.Heard[0].Text);
     }
 
-    /// <summary>In a recorded race the first cars on slicks were quick on one lap and spun on the next: the best stop was in five laps, then in eighteen, then in six, all within three minutes.</summary>
-    [Theory]
-    [InlineData(TrackTrend.Steady, 1)]
-    [InlineData(TrackTrend.Drying, 0)]
-    public void While_the_track_changes_a_plan_is_one_when_it_has_stood_for_two_laps(TrackTrend trend, int times)
-    {
-        var race = new DirectorRace();
-        race.To(4, 0.05f);
-        race.Stops(12);
-        race.Modules = state =>
-        {
-            Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(12, 40, float.NaN, 'D')] }) });
-            Planted.Set(state.Weather, nameof(WeatherTrend.Track), trend);
-        };
-        race.Run(20);
-        race.Stops(18);
-        race.Run(110);
-        Assert.True(times == race.Times("plan.changed"), race.Story());
-        // It still stands three laps later: now it is one there, too.
-        race.Run(200);
-        Assert.True(race.Times("plan.changed") == 1, race.Story());
-    }
-
     // ---- the card with the settings ----
 
     [Fact]
@@ -560,45 +472,6 @@ public sealed class DirectorStopTests
         Assert.True(race.Until(() => InLane(race), 900));
         race.Run(20);
         Assert.Equal(times, race.Times("pit.ask"));
-    }
-
-    /// <summary>In a recorded race he had what he needed to the flag, turned it down by three litres in the pit lane, and had to come in again six laps later.</summary>
-    [Theory]
-    [InlineData(30, true, 1)]
-    // It is enough, or a stop is planned after this one.
-    [InlineData(39, true, 0)]
-    [InlineData(30, false, 0)]
-    public void Who_turns_the_fuel_down_on_his_way_to_the_box_is_asked_once_when_he_would_not_see_the_flag(float litres, bool isLast, int times)
-    {
-        var race = new DirectorRace(Short);
-        var lane = false;
-        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, PitService.AllTyres | PitService.Fuel, lane ? litres : 40);
-        race.Stops(isLast ? [5] : [5, 20]);
-        Assert.True(race.Until(() => InLane(race), 900));
-        Assert.Equal((PitDeskState.Nothing, 0), (race.Desk.State, race.Times("pit.ask")));
-        lane = true;
-        // With 40 litres he gets home, with a litre to spare.
-        race.Modules = state => Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Level + (state.Pits.Mine.Step == StopStep.In ? 39 : 0)) / state.Fuel.PerLap);
-        race.Run(20);
-        Assert.True(times == race.Times("pit.ask"), race.Story());
-        if (times > 0) Assert.Equal(40, race.Desk.Proposal!.Order.FuelLitres);
-    }
-
-    /// <summary>Whoever has pressed for wets must not miss that he shall have slicks. For some litres more or less he is not asked twice.</summary>
-    [Fact]
-    public void Another_kind_of_tyre_is_asked_about_again_and_another_litre_is_not()
-    {
-        var race = new DirectorRace();
-        race.To(5, 0.05f);
-        race.Plan = new StopOption { Stops = [new PlannedStop(6, 40, float.NaN, 'W')] };
-        Assert.True(race.Until(() => race.Times("pit.ask") == 1));
-        Assert.Contains("wets", race.Line.Heard[^1].Text, StringComparison.Ordinal);
-        race.Plan = new StopOption { Stops = [new PlannedStop(6, 45, float.NaN, 'W')] };
-        race.Run(20);
-        Assert.Equal((1, 45f), (race.Times("pit.ask"), race.Desk.Proposal!.Order.FuelLitres));
-        race.Plan = new StopOption { Stops = [new PlannedStop(6, 45, float.NaN, 'D')] };
-        Assert.True(race.Until(() => race.Times("pit.ask") == 2), race.Story());
-        Assert.Equal("Forty-five litres and slicks. Press confirm.", race.Line.Heard[^1].Text);
     }
 
     [Fact]

@@ -77,7 +77,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
-| Delta | Faster or slower than your best lap? |
+| Delta | Faster or slower than your best lap? With ~ it is compared with a lap that did not count, because there is no other yet |
 | Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
