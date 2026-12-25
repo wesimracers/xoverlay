@@ -264,7 +264,7 @@ public sealed class TalkRadioTests
     [Fact]
     public void Without_a_brain_the_card_shows_what_was_heard_when_nothing_of_it_was_understood()
     {
-        var stage = new TalkStage(prepare: stage => stage.HasQuick = false);
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep) = (false, false));
         stage.Ask("The flat gun is a hint.").UntilSilent();
         Assert.Equal(["I don't know that."], stage.Speaker.Said);
         Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
