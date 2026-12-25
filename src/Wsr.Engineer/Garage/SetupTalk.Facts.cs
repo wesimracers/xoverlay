@@ -7,12 +7,17 @@ namespace Wsr.Engineer.Garage;
 internal sealed partial class SetupTalk
 {
     private const string Choices = "keep the new version, once more, or the setup from before";
+    /// <summary>Letters.</summary>
+    private const int MostOfHisWords = 600;
 
     /// <summary>Adds the block "test", and "trial" for a corner. Nothing when there is neither a plan nor a test.</summary>
     public void Tell(FactSheet picture)
     {
         picture.Block("test");
-        if (_asks != Asks.Nothing) picture.Word("he_was_asked", _asks switch
+        // The AI reads his words in our language of complaints, so that it takes none of them for what it means elsewhere.
+        if (lab.Words is { Count: > 0 } own) picture.Read("his_words_for_the_car", string.Join(", ", own.OrderByDescending(word => word.Uses).Select(word => $"{word.Word} = {GarageFacts.NameOf(word.Means)} {GarageFacts.NameOf(word.Where)}".TrimEnd())), MostOfHisWords);
+        if (_word is { } puzzle) picture.Read("he_was_asked", $"what he means by {puzzle.Word}, for the front slides, the rear slides or something else", 120);
+        else if (_asks != Asks.Nothing) picture.Word("he_was_asked", _asks switch
         {
             Asks.Time => "how long he has for testing", Asks.Complaint => "what bothers him about the car", Asks.Where => EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere)?.Question ?? "where it happens",
             Asks.Origin => "whether the setup is his own or a bought one", Asks.Offer => _plan.Sure is null ? "whether to begin the quick test" : "quick tests for a direction, or one change properly for a proof", Asks.Something => "whether to test something against it",
