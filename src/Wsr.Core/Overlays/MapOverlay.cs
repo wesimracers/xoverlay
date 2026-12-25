@@ -54,6 +54,9 @@ public sealed class MapOverlay : Overlay
     private readonly CarGlide _glide = new();
     /// <summary>Who carried his place in the last picture.</summary>
     private readonly bool[] _carries = new bool[Frame.MaxCars];
+    /// <summary>The colours of everybody, and for whom they were looked up.</summary>
+    private readonly ClassPlate[] _plates = new ClassPlate[Frame.MaxCars];
+    private (RaceInfo? Info, OverlayStyle? Style, int Classes) _platesOf;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -169,7 +172,7 @@ public sealed class MapOverlay : Overlay
     // ---- cars, on the map and on the strip ----
 
     /// <summary>From below to the top: what matters more is never hidden by what matters less.</summary>
-    private enum Layer { OtherClasses, MyClass, Trouble, WithPlace }
+    private enum Layer : byte { None, OtherClasses, MyClass, Trouble, WithPlace }
 
     /// <summary>Who stands in his box is not on the way: thirty cars side by side would only hide the start line. The safety car waits in the pit lane for half of the race.</summary>
     private static bool IsOnTheMap(RaceState race, int car)
@@ -185,31 +188,33 @@ public sealed class MapOverlay : Overlay
     private void Cars(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, OverlayContext context, OverlayStyle style, DisplayList list, in Sizes sizes, (int Own, int Other) lanes)
     {
         var race = context.Race;
+        LookUpPlates(race, style);
         Span<int> rivals = stackalloc int[3];
         rivals = style.Switch("rivals") ? rivals[..Rivals(places, race, sizes.Plate, rivals)] : default;
+        Span<Layer> layers = stackalloc Layer[places.Length];
+        for (var car = 0; car < places.Length; car++)
+        {
+            layers[car] = float.IsNaN(places[car].X) || car == race.Me ? Layer.None : rivals.Contains(car) ? Layer.WithPlace
+                // The field is right behind the safety car.
+                : race.Info.Driver(car)!.IsPaceCar || race.Status.IsInTrouble(car) || IsPointed(car) ? Layer.Trouble : race.SameClass(car, race.Me) ? Layer.MyClass : Layer.OtherClasses;
+        }
         for (var layer = Layer.OtherClasses; layer <= Layer.WithPlace; layer++)
         {
             for (var car = 0; car < places.Length; car++)
             {
-                if (float.IsNaN(places[car].X) || car == race.Me) continue;
-                var (mine, pointed) = (race.SameClass(car, race.Me), context.Pointed.Car == car && race.Now < context.Pointed.Until);
-                if (race.Info.Driver(car)!.IsPaceCar)
-                {
-                    // The field is right behind it.
-                    if (layer == Layer.Trouble) SafetyCar(style, list, places[car], sizes);
-                    continue;
-                }
-                var isTrouble = race.Status.IsInTrouble(car);
-                if (layer != (rivals.Contains(car) ? Layer.WithPlace : isTrouble || pointed ? Layer.Trouble : mine ? Layer.MyClass : Layer.OtherClasses)) continue;
-                var plate = PlateOf(race, style, car);
+                if (layers[car] != layer) continue;
+                var (plate, mine, pointed) = (PlateOf(race, style, car), race.SameClass(car, race.Me), IsPointed(car));
                 if (layer == Layer.WithPlace) WithPlace(race.Standings.PlaceOf(car), plate, style, list, places[car], sizes, pointed);
-                else if (isTrouble) Trouble(style, list, places[car], sizes, pointed);
+                else if (race.Info.Driver(car)!.IsPaceCar) SafetyCar(style, list, places[car], sizes);
+                else if (race.Status.IsInTrouble(car)) Trouble(style, list, places[car], sizes, pointed);
                 else if (lanes == default) Dot(plate, style, list, places[car], mine ? sizes.Mine : sizes.Other, pointed);
                 else Tick(plate, style, list, places[car], mine ? lanes.Own : lanes.Other, sizes, pointed);
             }
         }
         if (ghost is { } back) Ghost(style, list, back, sizes);
         if (race.Me >= 0 && !float.IsNaN(places[race.Me].X)) Me(PlateOf(race, style, race.Me), style, list, places[race.Me], sizes);
+
+        bool IsPointed(int car) => context.Pointed.Car == car && race.Now < context.Pointed.Until;
     }
 
     /// <summary>
@@ -239,13 +244,18 @@ public sealed class MapOverlay : Overlay
         static bool Touch((float X, float Y) one, (float X, float Y) other, int size) => Math.Abs(one.X - other.X) < size && Math.Abs(one.Y - other.Y) < size;
     }
 
-    /// <summary>The colours of his class, grey in the pit lane.</summary>
-    private static ClassPlate PlateOf(RaceState race, OverlayStyle style, int car)
+    private void LookUpPlates(RaceState race, OverlayStyle style)
     {
-        var driver = race.Info.Driver(car)!;
-        var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, driver.ClassId));
-        return race.Frame.Cars[car].OnPitRoad ? plate with { Plate = style.Theme.Off, Ink = style.Theme.Off.ReadableInk } : plate;
+        var now = (race.Info, style, race.Standings.Classes.Length);
+        if (_platesOf == now) return;
+        _platesOf = now;
+        for (var car = 0; car < _plates.Length; car++)
+            if (race.Info.Driver(car) is { } driver) _plates[car] = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, driver.ClassId));
     }
+
+    /// <summary>The colours of his class, grey in the pit lane.</summary>
+    private ClassPlate PlateOf(RaceState race, OverlayStyle style, int car) =>
+        race.Frame.Cars[car].OnPitRoad ? _plates[car] with { Plate = style.Theme.Off, Ink = style.Theme.Off.ReadableInk } : _plates[car];
 
     /// <summary>His shape tells the class as well as his colour.</summary>
     private static void Dot(in ClassPlate plate, OverlayStyle style, DisplayList list, (float X, float Y) at, int size, bool pointed)
