@@ -17,7 +17,7 @@ public sealed class DirectorEveningTests
          4 after T9   Many make mistakes in turn eleven today.
          7 after T3   Many make mistakes in turn four today.
          7 after T11  Stop any time from lap eight to lap twelve.
-         9 after T1   Push. The car behind is a threat.
+         9 after T6   Push. The car behind is a threat.
         11 after T1   Thirty-three litres and slicks. Press confirm.
         12 after T3   Fuel for this lap only. Box.
         12 after T9   Fuel for this lap only. Box.
