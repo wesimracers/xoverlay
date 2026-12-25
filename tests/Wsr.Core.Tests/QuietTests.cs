@@ -64,7 +64,15 @@ public sealed class QuietTests
     [Fact]
     public void Other_overlays_the_task_switcher_and_unknown_programs_are_left_alone()
     {
-        foreach (var window in (StrangerWindow[])[Popup with { Overlay = true }, Popup with { Class = "XamlExplorerHostIslandWindow" }, Popup with { Program = "" }, Popup with { Program = "iRacingSim64DX11" }, Popup with { Program = "iracingui" }])
+        foreach (var window in (StrangerWindow[])[Popup with { Overlay = true }, Popup with { Class = "XamlExplorerHostIslandWindow" }, Popup with { Program = "explorer", Class = "EdgeUiInputTopWndClass" }, Popup with { Program = "" }, Popup with { Program = "iRacingSim64DX11" }, Popup with { Program = "iracingui" }])
             Assert.Equal(QuietDecision.Nothing, QuietRules.For(window, new ShieldSettings { BlockAll = true }, otherMonitor: true));
+    }
+
+    /// <summary>Whoever closes Explorer has no task bar any more.</summary>
+    [Fact]
+    public void Nobody_is_told_to_close_a_part_of_Windows()
+    {
+        Assert.Contains("Close it before the race", InterruptionAdvice.For("SomeUpdater", InterruptionResult.Hidden), StringComparison.Ordinal);
+        Assert.DoesNotContain("Close it", InterruptionAdvice.For("explorer", InterruptionResult.Hidden), StringComparison.Ordinal);
     }
 }
