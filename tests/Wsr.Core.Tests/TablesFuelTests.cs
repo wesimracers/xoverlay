@@ -323,6 +323,27 @@ public sealed class TablesFuelTests
         Assert.Equal(2, Draw(context).Lines.Length);
     }
 
+    /// <summary>For a second after the exit the plan still holds the stop that is over. In recorded races "ADD" went from 0 back to 33 litres for so long.</summary>
+    [Fact]
+    public void What_is_to_be_filled_in_does_not_come_back_when_he_leaves_the_pits()
+    {
+        var script = TablesStage.Script with { Field = [(Demo.DemoScript.Gt3, 4)], Player = 1, FuelAtStart = 0.25f };
+        var (inside, outside) = (0f, new List<float>());
+        TablePicture? picture = null;
+        TablesStage.Play(script, 1300, after: now =>
+        {
+            var pits = now.Race.Pits[1];
+            if (!pits.IsIn) return;
+            picture ??= Draw(now);
+            picture.Again();
+            var add = float.Parse(picture.Lines[1].Split(' ')[2]);
+            if (pits.InLane) inside = add;
+            else outside.Add(add);
+        });
+        Assert.NotEmpty(outside);
+        Assert.All(outside, add => Assert.Equal(inside, add, 1f));
+    }
+
     /// <summary>A whole race: what the overlay says two laps before the driver stops is what he then does.</summary>
     [Fact]
     public void The_last_lap_for_a_stop_is_the_one_on_which_the_invented_driver_runs_dry()

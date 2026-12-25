@@ -113,14 +113,17 @@ internal sealed partial class Blocks
         var (desk, plan, dry) = (race.Strategy, race.Strategy.Plan, RunsDry());
         Sheet.Block("stop");
         if (!HasRace) return;
-        if (IsOn && IsInPits)
+        if (IsOn && race.Pits[race.Me].IsIn)
         {
             Sheet.Word("now", "yes");
             return;
         }
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
-        if (IsOn && (plan is not null || dry is not null)) Sheet.Word("call", (dry is not null || NextStop?.Lap <= Mine.Lap) && Frame.PitsOpen ? "box" : "stay_out");
+        // Of a stop on this lap that the plan has only just thought of nobody can say yet whether it stands: neither come in nor stay out.
+        var isCalled = dry is not null || desk.CallsIn;
+        var isOpen = NextStop?.Lap <= Mine.Lap && !isCalled;
+        if (IsOn && (plan is not null || isCalled) && !isOpen) Sheet.Word("call", isCalled && Frame.PitsOpen ? "box" : "stay_out");
         Word("why", dry);
         if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
@@ -138,7 +141,7 @@ internal sealed partial class Blocks
     }
 
     /// <summary>What is used up before he comes round to the pits once more: then he comes in, whatever the plan says. The strategist may count with a driver who saves; without him the reserve stays in the tank.</summary>
-    private string? RunsDry() => IsOn && !IsInPits && race.Scarcer.RunsDry(toTheLastDrop: race.Strategy.Plan is not null) ? race.Energy.Limiting ? "energy" : "fuel" : null;
+    private string? RunsDry() => IsOn && !race.Pits[race.Me].IsIn && race.Scarcer.RunsDry(toTheLastDrop: race.Strategy.Plan is not null) ? race.Energy.Limiting ? "energy" : "fuel" : null;
 
     private void Planned(in PlannedStop stop)
     {

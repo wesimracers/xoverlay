@@ -289,7 +289,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var isExpected = needs >= 0.5f;
         plan = plan with { StopSoon = 0, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
         // Whether what he fills in now takes him to the flag, nobody knows before he is out again. The stop is in the book a second after he has left the lane.
-        if (race.Pits[car] is { InLane: true } or { Visiting: true }) return plan with { Trust = Trust.Unknown };
+        if (race.Pits[car].IsIn) return plan with { Trust = Trust.Unknown };
         // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
         var (last, doubt) = energy >= 0 || car == race.Me ? (left + place, EnergyDoubt) : LastLine(car);
         var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), StrategyGap.Below(Soon + 1 - last, doubt));

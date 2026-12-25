@@ -20,8 +20,6 @@ internal sealed partial class Blocks(RaceState race, PictureRules rules)
     private bool HasRace => race.Session.IsRace && !race.Finish.Finished && HasMe;
     /// <summary>The same from the green light on: there is something to win or to lose.</summary>
     private bool IsOn => InRace && HasRace;
-    /// <summary>His stop is going on. Until it is in the book the plan still says that he has to come in.</summary>
-    private bool IsInPits => race.Pits[race.Me] is { InLane: true } or { Visiting: true };
 
     private void Put(string key, float value, FactKind kind, int decimals = 0, Trust trust = Trust.Measured, float age = 0)
     {
