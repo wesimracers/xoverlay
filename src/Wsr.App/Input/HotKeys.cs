@@ -25,13 +25,7 @@ internal sealed unsafe class HotKeys : IDisposable
     public HotKeys(Action<InputId, bool> pressed)
     {
         (_instance, _pressed) = (this, pressed);
-        fixed (char* name = ClassName)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            User32.RegisterClassEx(type);
-        }
-        const int onlyMessages = -3;
-        _window = User32.CreateWindowEx(0, ClassName, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
+        _window = User32.CreateUnseen(ClassName, &Handler);
     }
 
     /// <summary>Combinations that another program already owns.</summary>

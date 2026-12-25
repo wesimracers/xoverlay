@@ -354,7 +354,7 @@ public sealed class ShopsWindowsTests : IDisposable
     public void The_app_sorts_sixty_downloads_while_they_arrive()
     {
         var settings = new SettingsStore(_stage.Own);
-        settings.Master.General.FirstRunDone = true;
+        (settings.Master.General.FirstRunDone, settings.Master.General.StartHidden) = (true, true);
         settings.Commit();
         settings.Flush();
         // With --data everything lies below one folder.

@@ -83,7 +83,7 @@ internal static class Program
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
         {
-            result = app.Run(openWindow: app.FirstStart || !args.Contains(Background));
+            result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
             Crash.End();
         }
         Log.Info("ended");
