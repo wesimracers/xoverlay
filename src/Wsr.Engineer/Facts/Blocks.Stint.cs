@@ -223,11 +223,8 @@ internal sealed partial class Blocks
     {
         Sheet.Block("saving");
         if (race.Strategy.Saving is not { } bill) return;
-        const int fewestLaps = 5;
-        const float worthSaying = 5;
-        // What is lost already is lost: only the laps to come decide.
-        if (bill.NormalLaps == 0 && bill.SavingLaps >= fewestLaps) Sheet.Word("is", "unknown");
-        else if (bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + worthSaying) Sheet.Word("is", "too_dear");
+        if (bill.NeedsNormalLaps) Sheet.Word("is", "unknown");
+        else if (bill.IsTooDear(race.Finish.LapsToGo)) Sheet.Word("is", "too_dear");
         Put("costs", bill.PerLap, FactKind.SecondsPerLap, 1, bill.Trust);
         Put("costs_so_far", bill.SoFar, FactKind.Seconds, 0, bill.Trust);
         Put("one_more_stop_costs", bill.ExtraStop, FactKind.Seconds, 0, Trust.Estimated);

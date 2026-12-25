@@ -142,7 +142,7 @@ public sealed class LookPage : Page
     private static string SizeInWords(IAppModel app, LookSettings look)
     {
         var screen = app.Service<IDesktop>().Screens[0];
-        var pixels = Math.Max(11, screen.ValuePixels(look) * look.TextSize);
+        var pixels = OverlayStyle.SizeOf(screen.ValuePixels(look), look);
         var pitch = look.ScreenInches > 0 || float.IsNaN(screen.Pitch) ? float.NaN : screen.Pitch;
         return float.IsNaN(pitch) ? "" : $"Digits are now {pixels * 0.7f * pitch:F1} mm tall on your {MathF.Sqrt(((float)screen.Area.Width * screen.Area.Width) + ((float)screen.Area.Height * screen.Area.Height)) * pitch / 25.4f:F0} inch monitor.";
     }

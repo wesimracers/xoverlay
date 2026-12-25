@@ -60,7 +60,7 @@ internal sealed class StopNotice() : Notice("stops")
             return;
         }
         // After a drive-through all he was told about the stop is still right.
-        if (StopsMade(race) is var made && made != _made) (_made, _window, _expects, _changes, _plan) = (made, (-1, -1), 0, 0, (-1, -1));
+        if (race.Pits[race.Me].RealStops is var made && made != _made) (_made, _window, _expects, _changes, _plan) = (made, (-1, -1), 0, 0, (-1, -1));
         var (lap, seconds) = (LapOf(race), SecondsToPits(race));
         var plan = IsOutLap(race) ? null : race.Strategy.Plan;
         var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
@@ -127,14 +127,6 @@ internal sealed class StopNotice() : Notice("stops")
 
     private static char LetterOf(RaceState race, StopOption plan) => StrategyDesk.LetterOf(plan, race.Strategy.Letters, race.Pits[race.Me].Count);
 
-    private static int StopsMade(RaceState race)
-    {
-        var made = 0;
-        foreach (ref readonly var stop in race.Pits[race.Me].Stops)
-            if (!stop.DriveThrough) made++;
-        return made;
-    }
-
     protected override void Over(RaceState race, Remark remark)
     {
         var plan = race.Strategy.Plan;
@@ -189,7 +181,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     public override void Reset() => (_order, _state, _toldFor, _remindedFor, _refusedFor, _toldKind, _toldFuel, _fuelIsRight) = (null, PitDeskState.Nothing, -1, -1, -1, TyreKind.Unknown, 0, 0);
 
     /// <summary>The driver does not want it: for this stop he is not asked again.</summary>
-    public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
+    public void Refuse(RaceState race) => _refusedFor = race.Me < 0 ? -1 : race.Pits[race.Me].RealStops;
 
     public override void Look(RaceState race)
     {
@@ -203,7 +195,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
             if (_state == PitDeskState.Failed) Want(race, "pit.failed", 90, urgency: 1);
         }
         if (Waits is { Call: "pit.set" or "pit.failed" }) return;
-        var stop = race.Me < 0 ? -1 : race.Pits[race.Me].Stops.Length;
+        var stop = race.Me < 0 ? -1 : race.Pits[race.Me].RealStops;
         // On the way to the box with neither fuel nor tyres, or too little for the flag: the last moment for one press.
         if (race.Pits.Mine.Step == StopStep.In && _remindedFor != stop && _refusedFor != stop && (race.Pits.NothingOrdered || OrdersTooLittle(race)) && !DrivesThrough(race))
         {
@@ -285,7 +277,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     protected override void Over(RaceState race, Remark remark)
     {
         if (remark.Call is not ("pit.ask" or "pit.tell")) return;
-        _toldFor = race.Pits[race.Me].Stops.Length;
+        _toldFor = race.Pits[race.Me].RealStops;
         if (race.Strategy.Plan is { Stops: [var next, ..] }) (_toldKind, _toldFuel, _fuelIsRight) = (KindAfter(race, next), OrderFor(race, next).Fuel, race.Now);
         if (remark.Urgency == 0) _remindedFor = _toldFor;
     }
