@@ -308,11 +308,10 @@ public sealed class RacesPage : Page
         var names = NamesOf(memory.Sessions);
         if (ui.Filter.Length == 0)
         {
-            // Old telemetry also tells about tracks and cars that no session here has a name for.
-            var (tracks, cars) = (places.Select(place => place.Track).Distinct().Count(track => track != KnowledgeStore.AnyTrack), places.Select(place => place.Car).Distinct().Count(car => car != KnowledgeStore.AnyCar));
-            var about = (tracks, cars) switch { (0, 0) => "", (_, 0) => $" about {Format.Count(tracks, "track")}", (0, _) => $" about {Format.Count(cars, "car")}", _ => $" about {Format.Count(tracks, "track")} and {Format.Count(cars, "car")}" };
-            ui.Paragraph(places.Count == 0 ? "The app has not learned anything yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
-                : $"From your sessions the app has learned {Format.Count(places.Sum(place => place.Files), "thing")}{about}: pace, fuel use, tyre wear, corners, your habits.", UiTheme.Text);
+            // Old telemetry also tells about tracks that no session here has a name for. Cars are not counted: some things are kept for a whole class.
+            var learned = places.Where(place => place.Track != KnowledgeStore.AnyTrack).ToList();
+            ui.Paragraph(learned.Count == 0 ? "The app does not know any track yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."
+                : $"The app has learned {Format.Count(learned.Sum(place => place.Files), "thing")} about {Format.Count(learned.DistinctBy(place => place.Track).Count(), "track")}. It learns pace, fuel use, tyre wear, corners and your habits.", UiTheme.Text);
             if (memory.Knowledge.LeftAlone is > 0 and var bad) ui.Paragraph($"{bad} files could not be read. They are left alone until you erase them here.", UiTheme.Warn);
         }
         if (places.Count == 0) return;
@@ -371,13 +370,14 @@ public sealed class RacesPage : Page
 
     private static string IdOf(SessionRecord session) => session.Id.Length == 0 ? Now : session.Id;
 
+    private static string KindOf(SessionKind kind) => kind switch { SessionKind.WarmUp => "Warm-up", SessionKind.Unknown => "Session", _ => kind.ToString() };
+
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
     /// <summary>What came out of a race. One that we did not see to its end has no result: the driver may have left it, or only the app. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
-        { Kind: SessionKind.Unknown } => "Session",
-        { Kind: not SessionKind.Race } => session.Kind.Name(),
+        { Kind: not SessionKind.Race } => KindOf(session.Kind),
         { End: SessionEnd.Disqualified } => "disqualified",
         { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
         { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",

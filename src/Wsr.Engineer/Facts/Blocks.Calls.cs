@@ -465,7 +465,8 @@ internal sealed partial class Blocks
     {
         Sheet.Block("pit");
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        ToAdd(stop);
+        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
+        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
     }
 

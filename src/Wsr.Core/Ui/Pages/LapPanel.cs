@@ -30,7 +30,8 @@ public sealed class LapPanel
 
     private sealed record Found(IReadOnlyList<RecordedSession> Drives, RecordedSession? Drive, IReadOnlyList<RecordedLap> Laps);
 
-    public void Draw(Ui ui, IAppModel app)
+    /// <returns>True when there are no files at all: then it matters whether the game writes any.</returns>
+    public bool Draw(Ui ui, IAppModel app)
     {
         // Whoever comes back to the page may have driven meanwhile.
         _isOld |= app.Status.Moving || ui.Host.Clock - _drawnAt > 3;
@@ -44,8 +45,8 @@ public sealed class LapPanel
         var wait = app.Status.Moving ? "This is read as soon as you stand." : _reading is not null ? "Reading. A long drive takes some seconds." : "";
         if (_found is not { Drive: { } drive } found)
         {
-            ui.Paragraph(wait.Length > 0 ? wait : "There are no files yet. When iRacing writes them, you choose on this page under \"Kept after a drive\". Le Mans Ultimate writes them when its own recording is switched on.", UiTheme.Soft);
-            return;
+            ui.Paragraph(wait.Length > 0 ? wait : "There are no files yet. When iRacing writes them, you choose below. Le Mans Ultimate writes them when its own recording is switched on.", UiTheme.Soft);
+            return wait.Length == 0;
         }
         var line = ui.Take(ui.Px(40)) with { Height = ui.Px(34) };
         if (ui.ChoiceAt(line with { Width = line.Width - line.Height - ui.Px(4) }, "Drive", ref _wanted, [.. found.Drives.Select(one => (one.Files[0], NameOf(app, one)))])
@@ -54,10 +55,11 @@ public sealed class LapPanel
         if (found.Laps.Count == 0 || _wanted != drive.Files[0])
         {
             ui.Paragraph(wait.Length > 0 ? wait : "There is no lap in it.", UiTheme.Soft);
-            return;
+            return false;
         }
         DrawAll(ui, found.Laps, app.Service<ICarLibrary>().Find(drive.Car)?.RideHeight);
         DrawLaps(ui, found.Laps);
+        return false;
     }
 
     private void Read(ITelemetryFiles files)

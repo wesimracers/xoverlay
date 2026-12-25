@@ -12,8 +12,8 @@ internal sealed class DrivingHealth
     public const int Places = 3;
     /// <summary>Runs that are looked at on both sides of the contact, the nearest to it: over hours the weather changes more than a dent does. And how many sound ones are kept.</summary>
     private const int Most = 8, Fewest = 3, Kept = 60;
-    /// <summary>m/s of wind along the car that still compare.</summary>
-    private const float SameWind = 1;
+    /// <summary>m/s of wind along the car that still compare; and what counts as nothing: m/s, and degrees of the steering wheel.</summary>
+    private const float SameWind = 1, NoLoss = 0.56f, NoPull = 1;
     /// <summary>Laps on which the speed at the end of a straight tells about more than the car.</summary>
     private const LapMarks Disturbed = LapMarks.First | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack;
     private readonly List<Run>[] _sound = [[], [], []], _since = [[], [], []];
@@ -27,7 +27,7 @@ internal sealed class DrivingHealth
 
     public CarCheck Check { get; private set; } = CarCheck.Unknown;
 
-    private bool IsSound => Check is { Trust: Trust.Measured, TopSpeedLoss: < CarCheck.NoLoss } && !(MathF.Abs(Check.Pull) >= CarCheck.NoPull);
+    private bool IsSound => Check is { Trust: Trust.Measured, TopSpeedLoss: < NoLoss } && !(MathF.Abs(Check.Pull) >= NoPull);
 
     public void Reset()
     {
@@ -104,6 +104,6 @@ internal sealed class DrivingHealth
             if (float.IsNaN(lost)) (lost, cost) = (TrackLap.MiddleOf(CollectionsMarshal.AsSpan(slower)), costs[place]);
             if (float.IsNaN(pull) && !turned.Exists(float.IsNaN)) pull = TrackLap.MiddleOf(CollectionsMarshal.AsSpan(turned));
         }
-        Check = new CarCheck(_contact, laps, lost, pull, lost < CarCheck.NoLoss ? 0 : lost * cost, float.IsNaN(lost) ? Trust.Unknown : Trust.Measured);
+        Check = new CarCheck(_contact, laps, lost, pull, lost < NoLoss ? 0 : lost * cost, float.IsNaN(lost) ? Trust.Unknown : Trust.Measured);
     }
 }

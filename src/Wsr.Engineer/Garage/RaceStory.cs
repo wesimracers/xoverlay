@@ -126,7 +126,8 @@ internal static class RaceStory
             if (spot.Text("moreOftenWhen") is { Length: > 0 } when) sheet.Word("more_often_when", when);
         }
 
-        static bool IsThere(JsonElement one, JsonElement other) => LapPlace.Apart(Number(one, "fraction"), Number(other, "fraction")) < SamePlace;
+        // The way round the lap, also over the line.
+        static bool IsThere(JsonElement one, JsonElement other) => MathF.Abs(Number(one, "fraction") - Number(other, "fraction")) is var apart && MathF.Min(apart, 1 - apart) < SamePlace;
     }
 
     private static void Stops(FactSheet sheet, JsonElement all)
@@ -134,7 +135,7 @@ internal static class RaceStory
         var stops = all.List("pitVisits").Where(stop => !Is(stop, "driveThrough")).ToList();
         if (stops.Count == 0) return;
         sheet.Block("pit").Add("stops", stops.Count, FactKind.Count);
-        Mean("costs", "laneSeconds");
+        Mean("in_the_lane", "laneSeconds");
         Mean("way_to_the_box", "fromPitEntryToStandingSeconds");
         Mean("late_go", "standingAfterTheWorkSeconds");
 

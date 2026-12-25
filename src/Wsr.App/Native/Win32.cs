@@ -92,14 +92,8 @@ internal static unsafe partial class User32
     /// <summary>A window that only gets messages. Nobody ever sees it.</summary>
     public static nint CreateUnseen(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure)
     {
-        RegisterWindow(kind, procedure);
-        return CreateUnseen(kind);
-    }
-
-    /// <summary>The same of a kind that Windows knows already.</summary>
-    public static nint CreateUnseen(string kind)
-    {
         const int onlyMessages = -3;
+        RegisterWindow(kind, procedure);
         return CreateWindowEx(0, kind, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
     }
 
@@ -178,6 +172,9 @@ internal static unsafe partial class User32
 
     [LibraryImport("user32", EntryPoint = "LoadCursorW")]
     public static partial nint LoadCursor(nint instance, nint name);
+
+    [LibraryImport("user32", EntryPoint = "LoadIconW")]
+    public static partial nint LoadIcon(nint instance, nint name);
 
     [LibraryImport("user32")]
     public static partial nint SetCursor(nint cursor);
