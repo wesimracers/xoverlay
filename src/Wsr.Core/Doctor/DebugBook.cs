@@ -186,30 +186,24 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     // ---- race thread ----
 
-    /// <summary>
-    /// After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept. Beside a saved replay too: nobody knows
-    /// which session it is, so it goes where everything goes that belongs to none.
-    /// </summary>
+    /// <summary>After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept.</summary>
     public void Follow(RaceState race, Func<IReadOnlyList<ShownText>> shown)
     {
-        if (!_on) return;
-        var isKnown = race.Info.SessionId != 0 && race.Info.SessionId == race.Frame.SessionId;
-        _lap = isKnown && race.Me >= 0 ? race.Frame.PlayerCar.Lap : -1;
-        if (isKnown) _hasFacts = true;
-        else if (!(Steady > _firstSeen + FactsComeWithin)) return;
+        if (!_on || race.Info.SessionId == 0 || race.Info.SessionId != race.Frame.SessionId) return;
+        (_hasFacts, _lap) = (true, race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap);
         // Whoever comes back after a long break finds his folder closed.
-        var isNew = isKnown && (_running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue);
-        if (isNew || race.Now >= _nextShown) Keep(race, isKnown, isNew, shown);
+        var isNew = _running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue;
+        if (isNew || race.Now >= _nextShown) Keep(race, isNew, shown);
     }
 
     /// <summary>Apart from the rest: what the worker gets here is an object, and that would be made with every picture.</summary>
-    private void Keep(RaceState race, bool isKnown, bool isNew, Func<IReadOnlyList<ShownText>> shown)
+    private void Keep(RaceState race, bool isNew, Func<IReadOnlyList<ShownText>> shown)
     {
         var at = Now;
         // What stands there when another session begins belongs to the one before.
-        if ((!isNew || _running.Turn == _turn) && shown() is var texts) worker.Run(() => Show(texts, at));
+        if (_running.Turn == _turn && shown() is var texts) worker.Run(() => Show(texts, at));
         _nextShown = race.Now + (isNew ? FirstShown : ShownEvery);
-        if (isKnown) Volatile.Write(ref _seen, Steady);
+        Volatile.Write(ref _seen, Steady);
         if (!isNew) return;
         _running = (race.Epoch, _turn);
         _look?.BeginAnew();
