@@ -46,7 +46,7 @@ public sealed class DirectorReasonTests
                 Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(0.1f, 1, 30, 8, 6, 50, [1, 7], Trust.Measured));
                 race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, Lap);
                 break;
-            case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1, state.Track.Corners[0].Apex) }); break;
+            case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1) }); break;
             case "free tyres" or "two free tyres":
                 race.Plan = new StopOption { Stops = [new PlannedStop(Lap + 2, 40, float.NaN, TyreMark.Unknown)] };
                 Planted.Set(strategy, nameof(StrategyDesk.FreeTyres), reason[0] == 't' ? 2 : 4);
@@ -100,6 +100,7 @@ public sealed class DirectorReasonTests
         race.Game = frame =>
         {
             frame.Weather.Wetness = 3;
+            // It stands low, right behind the first corner.
             if (reason.EndsWith("wind", StringComparison.Ordinal) && race.Race.Track.Corners.Count > 0)
             {
                 // The track is a circuit, so a wind that comes from ahead in one corner comes from behind in another. In the "headwind" all of them are too light.
@@ -107,6 +108,7 @@ public sealed class DirectorReasonTests
                 frame.Weather.WindFrom = race.Race.Track.DirectionAt(fastest.BrakingStart) + (reason == "headwind" ? 0 : MathF.PI);
                 frame.Weather.WindSpeed = reason == "tailwind" ? 12 : 4;
             }
+            if (reason == "low sun" && race.Race.Track.Corners is [var first, ..]) (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, race.Race.Track.DirectionAt(first.BrakingStart));
         };
         race.To(Lap, 0.02f);
         race.Run(300);
