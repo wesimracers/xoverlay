@@ -294,6 +294,32 @@ public sealed class GarageTalkTests
         Say(stage, "It keeps pushing on exit.", "feel.cockpit");
     }
 
+    /// <summary>No list of cars is always right. The game itself shows what can be turned in the one he sits in.</summary>
+    [Theory]
+    [InlineData("bmwm4gt3", InCarControl.TractionControl, true, "From the seat you can increase the traction control")]
+    [InlineData("bmwm4gt3", InCarControl.Abs, true, "Noted.")]
+    // On this one the first of two dials is the slip and the second the gain.
+    [InlineData("porsche963gtp", InCarControl.TractionControl, true, "From the seat you can increase the traction control slip")]
+    [InlineData("porsche963gtp", InCarControl.TractionControl2, true, "From the seat you can increase the traction control gain")]
+    // A game that shows no dial at all says nothing about the car.
+    [InlineData("bmwm4gt3", InCarControl.TractionControl, false, "From the seat you can increase the traction control")]
+    public void Only_what_the_game_shows_in_the_cockpit_is_advised_in_a_race(string car, InCarControl dial, bool isShown, string answer)
+    {
+        var stage = new GarageStage(car == "bmwm4gt3" ? GarageSetups.Gt3() : GarageSetups.Prototype(), kind: SessionKind.Race, car: car, cars: new CarLibrary())
+        {
+            Dials = player =>
+            {
+                Array.Fill(player.Controls, float.NaN);
+                if (isShown) (player.Controls[(int)InCarControl.BrakeBias], player.Controls[(int)dial]) = (52, 4);
+            },
+        };
+        stage.IsOwn();
+        stage.GoOut();
+        stage.Live(400);
+        Say(stage, "No traction out of the corners.", "feel.cockpit");
+        Assert.StartsWith(answer, Text(stage, "feel.cockpit"), StringComparison.Ordinal);
+    }
+
     // ---- games that show little ----
 
     [Fact]
