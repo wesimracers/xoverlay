@@ -41,7 +41,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Since when, on the clock of the running session.</summary>
     private double _since;
     private bool _late;
-    /// <summary>He arranges the overlays for a game that does not run: an invented race of it, because rows and columns are others in every game. Null until it has been driven.</summary>
+    /// <summary>He arranges the overlays for a game that does not run: an invented race of it, as large as on the track, because rows and columns are others in every game. Null until it has been driven.</summary>
     private OverlayContext? _sample;
     private Sim _sampleOf;
     /// <summary>It comes from another thread.</summary>
@@ -289,9 +289,7 @@ internal sealed class OverlayHost : IDisposable
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
-            var shown = Drawn(item.Overlay);
-            shown.Garage = context.Garage;
-            item.Overlay.Compose(shown, item.Style, now);
+            item.Overlay.Compose(Drawn(item.Overlay), item.Style, now);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
