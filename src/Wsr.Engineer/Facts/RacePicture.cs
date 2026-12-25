@@ -69,6 +69,7 @@ public static class RacePicture
         blocks.Grip();
         blocks.PlacesToKnow();
         blocks.Corner();
+        blocks.CornerNames();
         blocks.Target();
         blocks.Orders();
         var (me, ahead, behind, leader) = (race.Me, blocks.Next(-1), blocks.Next(1), blocks.Leader);
