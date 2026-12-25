@@ -29,6 +29,8 @@ public sealed class TyresOverlay : Overlay
         Options = [new SwitchOption("pressure", "Pressures", "LMU and rFactor 2 only. iRacing does not tell them while you drive.", false)],
     };
 
+    public override bool HasData(OverlayContext context) => !context.Race.IsFilm;
+
     // ---- sizes ----
 
     private static int CellWidth(OverlayStyle style) => style.DigitsToPixels(3.6f);
