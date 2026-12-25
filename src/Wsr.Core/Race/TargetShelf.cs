@@ -295,8 +295,8 @@ public sealed class TargetShelf : ITargetLaps
         if (round.Others.Count > 1) return $"{round.Others.Count} lap files for this car, but none from {here?.Name ?? round.Seat.TrackName}.";
         if (round.Strangers is [var (place, car)]) return $"1 lap file in {(place.Length > 0 ? $"the folder {place}" : "the folder of this car")} was driven with another car, the {SetupCars.NameOf(car)}.";
         if (round.Strangers.Count > 1) return $"{round.Strangers.Count} lap files in the folder of this car were driven with other cars.";
-        if (round.InCloud > 0) return $"{(round.InCloud == 1 ? "1 lap file lies" : $"{round.InCloud} lap files lie")} only in the cloud. Click on the file in Windows and choose \"Always keep on this device\".";
-        return round.Broken == 0 ? "" : round.IsUnfinished ? "A lap file is just being written." : $"{(round.Broken == 1 ? "1 lap file" : $"{round.Broken} lap files")} for this car cannot be read. Perhaps the download broke off.";
+        if (round.InCloud > 0) return $"{Format.Count(round.InCloud, "lap file")} {(round.InCloud == 1 ? "lies" : "lie")} only in the cloud. Click on the file in Windows and choose \"Always keep on this device\".";
+        return round.Broken == 0 ? "" : round.IsUnfinished ? "A lap file is just being written." : $"{Format.Count(round.Broken, "lap file")} for this car cannot be read. Perhaps the download broke off.";
 
         static string NameOf(string track) => SetupTracks.In(track)?.Name ?? track;
     }

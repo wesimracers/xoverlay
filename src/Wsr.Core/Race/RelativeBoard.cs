@@ -74,8 +74,7 @@ public sealed class RelativeBoard : RaceModule
             ref readonly var other = ref Frame.Cars[car];
             if (car == me || !other.InWorld || Info.Driver(car) is not { IsPaceCar: false, IsSpectator: false } driver) continue;
             var place = PlaceNow(other, here.SeenAt);
-            var road = place - here.LapFraction;
-            road -= MathF.Round(road);
+            var road = LapPlace.Way(here.LapFraction, place);
             var ahead = road > 0;
             var gap = ahead ? Race.Curves.Seconds(me, here.LapFraction, place) : Race.Curves.Seconds(car, place, here.LapFraction);
             // Closer to the truth than any guess about pace: how long ago the one ahead was where the one behind is now.

@@ -211,6 +211,34 @@ public sealed class FactsPlansTests : IDisposable
         Assert.False(sheet.Has("stop.in_laps") || sheet.Has("stop.from_lap"));
     }
 
+    /// <summary>Behind the way into the pits "box this lap" comes too late. The panel and the calls know that, so his answer has to know it too.</summary>
+    [Fact]
+    public void Who_has_passed_the_pit_entry_is_not_called_in_on_this_lap()
+    {
+        var play = new FactsRace(DemoScript.Dry with { Field = [(DemoScript.Gtp, 3)], Player = 2, RaceSeconds = 6000 }).WithoutStrategist();
+        var race = play.Race;
+        Assert.True(play.Until(() => !float.IsNaN(race.Track.PitEntry) && !race.Pits[race.Me].InLane && race.Fuel.PerLap > 0, 5000, 0.5));
+        // Never enough for another lap, however much he saves.
+        play.Twist = frame => frame.Player.FuelLitres = race.Fuel.PerLap * (1.6f - frame.PlayerCar.LapFraction);
+        Assert.True(play.Until(() => race.Frame.PlayerCar.LapFraction is > 0.5f and < 0.7f, 300));
+        FactsRace.Plant(race.Strategy, "Plan", new StopOption { Stops = [new PlannedStop(race.Frame.PlayerCar.Lap + 1, 60, float.NaN, 'D')] });
+        Assert.Equal("fuel", play.Whole().Text("stop.why"));
+        Assert.True(play.Until(() => race.Frame.PlayerCar.LapFraction > race.Track.PitEntry + 0.003f, 100));
+        var sheet = play.Whole();
+        Assert.Equal(("stay_out", null, 1f), (sheet.Text("stop.call"), sheet.Text("stop.why"), sheet.Value("stop.in_laps")));
+    }
+
+    /// <summary>The strategist finds the braking zone into which a low sun will shine. Voice and strip name the same corner, also laps before the sun is low.</summary>
+    [Fact]
+    public void The_low_sun_is_told_at_the_corner_that_stands_on_the_strip()
+    {
+        var corner = Race.Track.Corners.Last(corner => corner.Slows);
+        Plant(Race.Strategy, "Next", new NextMark[] { new(NextKind.StopWindow, Lap, Lap + 2, -1), new(NextKind.LowSun, Lap + 2, Lap + 9, -1, corner.Apex) });
+        Assert.True(Play.For("sun.low").Find("sun.where") is { Where: var where } && where == Race.Track.PlaceAt(corner.Apex));
+        Plant(Race.Strategy, "Next", Array.Empty<NextMark>());
+        Assert.False(Play.For("sun.low").Has("sun.where"));
+    }
+
     /// <summary>"Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>
     [Fact]
     public void Of_the_window_and_the_pace_only_what_holds_now_is_said()

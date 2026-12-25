@@ -72,8 +72,7 @@ internal sealed class TrackTrace
         {
             var passed = sample.Time - Last.Time;
             if (passed is >= 0 and < Closest) return false;
-            var moved = sample.Place - Last.Place;
-            moved = MathF.Abs(moved - MathF.Round(moved)) * lapMetres;
+            var moved = LapPlace.Apart(Last.Place, sample.Place) * lapMetres;
             var stands = sample.Speed < 0.3f && Last.Speed < 0.3f;
             // Between the line of the distance and the line of the clock LMU lets the car wait at the end of the lap.
             if (moved == 0 && !stands && passed is > 0 and <= Farthest) return false;
