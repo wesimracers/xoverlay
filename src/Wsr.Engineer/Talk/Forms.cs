@@ -23,7 +23,6 @@ internal static class Forms
         ("in_laps", OrderWhen.InLaps, 1, 200, "laps from now"), ("in_minutes", OrderWhen.InMinutes, 1, OneDay, "minutes from now"), ("gap_under", OrderWhen.GapUnder, 0.1f, 120, "seconds"), ("gap_over", OrderWhen.GapOver, 0.1f, 120, "seconds"),
         ("fuel_under", OrderWhen.FuelUnder, 0.5f, 100, "laps of fuel"), ("at_turn", OrderWhen.AtTurn, 1, 40, "the number of the turn"), ("rain_starts", OrderWhen.RainStarts, 0, 0, ""),
         ("rival_pits", OrderWhen.RivalPits, 0, 0, ""), ("last_lap", OrderWhen.LastLap, 0, 0, ""), ("can_drink", OrderWhen.CanDrink, 0, 0, ""),
-        ("laps_left", OrderWhen.LapsLeft, 1, 200, "laps to go in the race"), ("minutes_left", OrderWhen.MinutesLeft, 1, OneDay, "minutes to go in the race"),
     ];
 
     /// <summary>The opposite of a reminder: he wants to hear less.</summary>
@@ -131,7 +130,6 @@ internal static class Forms
         if (when == OrderWhen.EveryLaps && topic.Length == 0 && words.Length == 0) return Wrong<Order>("Say what he wants to hear: \"tell\" or \"words\".", out why);
         if (when is not (OrderWhen.GapUnder or OrderWhen.GapOver or OrderWhen.RivalPits)) side = SideOf(topic);
         else topic = when == OrderWhen.RivalPits || side == Side.Unsaid ? "" : $"gap-{side.ToString().ToLowerInvariant()}";
-        if (when is OrderWhen.LapsLeft or OrderWhen.MinutesLeft && topic.Length == 0) topic = "laps";
         return new Order(when, unit.Length > 0 ? number : 0, when == OrderWhen.RainStarts ? "weather" : topic, side, when == OrderWhen.EveryLaps ? laps : 0, words);
     }
 
