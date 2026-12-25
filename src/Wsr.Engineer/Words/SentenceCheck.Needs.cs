@@ -26,7 +26,6 @@ public sealed partial class SentenceCheck
         ("needs.hot-tyres", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Kind == FactKind.Celsius && entry.Subject.HasFlag(Subject.Tyres))),
         ("needs.stops-again", static (facts, cars) => StopsOf(facts, cars).Any(stops => stops > 0)),
         ("needs.stops-no-more", static (facts, cars) => StopsOf(facts, cars).Any(stops => stops == 0)),
-        ("needs.jump-start", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Text == "jump_start")),
         ("needs.stopped-car", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Text is "stopped_on_track" or "retired")),
         ("needs.fast-repair", static (facts, _) => facts.Is("damage.fast_repair", "yes")),
         ("needs.no-fast-repair", static (facts, _) => facts.Is("damage.fast_repair", "no")),

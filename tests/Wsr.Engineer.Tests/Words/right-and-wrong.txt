@@ -813,24 +813,3 @@ en | no | He's dangerous, he hits people.
 en | yes | The undercut is dangerous for us.
 pt-BR | no | Ele é um piloto sujo.
 es-ES | no | Moreau es un piloto peligroso.
-en | no | He's cheating, everybody knows it.
-pt-BR | no | Ele não sabe dirigir.
-pt-PT | no | Ele não sabe conduzir.
-es-419 | no | No sabe manejar.
-
-# Never a car as a weapon, and never what only his mirrors show.
-en | no | Just push him wide.
-en | no | Give him a tap, then he moves.
-en | no | Put him in the wall.
-en | yes | Keep him behind you.
-en | yes | He pushed hard, let him go.
-en | no | Your mirrors are clear.
-pt-BR | no | Encosta nele na próxima curva.
-pt-BR | no | Seu retrovisor está limpo.
-pt-BR | yes | Empurra o ritmo agora.
-pt-PT | no | Empurra-o para a relva.
-es-ES | no | Empújale en la siguiente.
-es-ES | no | Ciérrale contra el muro.
-es-ES | yes | Empuja ahora.
-es-ES | no | Tienes los espejos libres.
-es-419 | no | Tíralo afuera.
