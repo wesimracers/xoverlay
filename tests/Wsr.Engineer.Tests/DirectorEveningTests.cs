@@ -16,7 +16,7 @@ public sealed class DirectorEveningTests
         """
          4 after T9   Many make mistakes in turn eleven today.
          7 after T1   Stop any time from lap eight to lap twelve.
-         7 after T4   One point five off.
+         7 after T4   Thirty-six one.
          7 after T11  Next car ahead, four seconds.
          8 after T3   Thirty-four two, four tenths better.
          9 after T1   Car ahead, four point one.
