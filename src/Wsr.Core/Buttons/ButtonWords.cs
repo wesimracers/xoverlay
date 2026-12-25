@@ -108,6 +108,7 @@ public static class ButtonWords
             new(new(CommandKind.QuietEngineer), engineer, "Engineer, be quiet"),
             new(new(CommandKind.Mark), engineer, "Mark this moment"),
             .. Questions.Select(question => new AppJob(new(CommandKind.QuickAsk, question.Id), engineer, $"Ask: {question.Title}")),
+            new(new(CommandKind.QuickAsk, "drink"), engineer, "Tell me when I can drink"),
             new(new(CommandKind.ToggleAllOverlays), screen, "Show or hide all overlays"),
             .. overlays.Select(overlay => new AppJob(new(CommandKind.ToggleOverlay, overlay.Id), screen, $"Show or hide {overlay.Title}")),
             new(new(CommandKind.EditLayout), screen, "Move overlays"),

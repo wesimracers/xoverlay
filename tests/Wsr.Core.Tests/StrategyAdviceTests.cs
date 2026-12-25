@@ -1,3 +1,5 @@
+using System.IO.Compression;
+using System.Text.Json;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -177,12 +179,19 @@ public sealed class StrategyAdviceTests
     public void Every_advice_comes_with_its_reasons()
     {
         var race = Play(DemoScript.Dry, 1200, static (_, _) => { });
-        Assert.InRange(race.Strategy.Reasons.Length, 1000, 20000);
-        var input = System.Text.Json.JsonSerializer.Deserialize(race.Strategy.Reasons, StrategyJson.Default.StrategyInput)!;
+        // A few kilobytes: a whole race of them is no burden for the history.
+        Assert.InRange(race.Strategy.Reasons.Length, 500, 5000);
+        var input = Unpack(race.Strategy.Reasons);
         // Played again from its reasons, the plan is the same.
         Assert.Equal(race.Strategy.Plan!.Stops, new StrategyBrain().Solve(input).Plan!.Stops);
         // Nobody is named in it.
-        var text = System.Text.Encoding.UTF8.GetString(race.Strategy.Reasons);
+        var text = JsonSerializer.Serialize(input, StrategyJson.Default.StrategyInput);
         Assert.All(race.Info.Drivers, driver => Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal));
+    }
+
+    internal static StrategyInput Unpack(byte[] reasons)
+    {
+        using var gzip = new GZipStream(new MemoryStream(reasons), CompressionMode.Decompress);
+        return JsonSerializer.Deserialize(gzip, StrategyJson.Default.StrategyInput)!;
     }
 }

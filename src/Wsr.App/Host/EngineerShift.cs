@@ -31,6 +31,8 @@ internal sealed record EngineerSurroundings
     public required IRaceArchive Races { get; init; }
     /// <summary>Any thread.</summary>
     public required Func<bool> Drives { get; init; }
+    /// <summary>He speaks an answer for his chat, and the engineer keeps quiet. Any thread.</summary>
+    public Func<bool> Dictates { get; init; } = static () => false;
     /// <summary>Changes the settings on the thread they belong to, and saves them.</summary>
     public required Action<Action<AppSettings>> Change { get; init; }
     /// <summary>For the other parts of the app. Any thread.</summary>
@@ -69,7 +71,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     {
         (_with, _settings, _newSession) = (with, settings, newSession);
         _garage = new GarageDesk(with.Lab, settings, with.Cars, with.Manual, with.Races);
-        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows });
+        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows }) { IsTaken = with.Dictates };
         _pits = new PitDesk(with.Pits, () => with.Race.Clock, () => _canAgree);
         _director = new Director(_radio, _pits, settings, _garage) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Lab.Shelf };
         _radio.Direct = Answer;
