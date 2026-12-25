@@ -95,7 +95,9 @@ internal sealed class PenaltyNotice() : Notice("penalties")
             return;
         }
         var lap = LapOf(race);
-        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || _reminders >= Reminders) return;
+        // His stop waits for it, see StopNotice.
+        var isUrgent = ServesFirst(race) && race.Strategy.CallsIn;
+        if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || (_reminders >= Reminders && !isUrgent)) return;
         if (SecondsToPits(race) is not (> TooLate and < BeforePits and var seconds)) return;
         _remindedOn = lap;
         _reminders++;
@@ -183,6 +185,27 @@ internal sealed class FuelNotice() : Notice("fuel")
     /// <summary>"Good to the end": he has come home without another stop.</summary>
     public override Verdict? Judge(RaceState race, Remark remark) =>
         race.Me < 0 ? null : race.Pits[race.Me].RealStops > remark.Forecast!.Value.Low ? false : race.Laps[race.Me].Finished ? true : null;
+}
+
+/// <summary>The air is out of a tyre, as LMU and rFactor 2 report it: once, and at once.</summary>
+internal sealed class FlatTyreNotice() : Notice("damage")
+{
+    private bool _told;
+
+    public override bool Counts => false;
+    public override bool AnyWords => false;
+
+    public override void Reset() => _told = false;
+
+    public override void Look(RaceState race)
+    {
+        var isFlat = race.Me >= 0 && race.Frame.Player is { Driving: true } player && (player.Trouble & CarTrouble.FlatTyre) != 0 && !race.Laps[race.Me].Finished;
+        _told &= isFlat;
+        if (!isFlat || race.Pits[race.Me].InLane) Drop();
+        else if (!_told) Want(race, "tyre.flat", AsLongAsTrue);
+    }
+
+    protected override void Over(RaceState race, Remark remark) => _told = true;
 }
 
 /// <summary>Is the car hurt? Asked by himself only when a stop is near and something has touched the car since the last one.</summary>

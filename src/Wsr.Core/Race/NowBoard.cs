@@ -16,7 +16,7 @@ public enum NowKind : byte
     /// Measured = metres of a way he has driven before.
     /// </summary>
     PitLane,
-    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres to add, Before = percent of energy (LMU).</summary>
+    /// <summary>The plan says so (Estimated), or the tank does not last another lap (Measured). Seconds until the pit entry, Value = litres and Before = percent of energy, both as <see cref="PlannedStop.InMenuOf"/>.</summary>
     BoxThisLap,
     /// <summary>Cars that the player meets. Count = how many together, Value = 1 when they are of one class, else 2: then they are "three cars".</summary>
     FasterBehind,
@@ -196,14 +196,15 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         if (!(seconds <= BoxFrom) || (Topic.Kind != NowKind.BoxThisLap && seconds < LastCall)) return false;
         var planned = Race.Strategy is { CallsIn: true, Plan.Stops: [var first, ..] } && first.Lap == car.Lap ? first : default;
         if (planned == default && !RunsDry()) return false;
+        var (litres, percent) = planned.InMenuOf(Info.Sim);
         topic = topic with
         {
             Kind = NowKind.BoxThisLap, Car = me, Seconds = MathF.Ceiling(seconds), Trust = planned == default ? Trust.Measured : Trust.Estimated,
-            Value = Amount(planned.Fuel, Race.Fuel), Before = Amount(planned.Energy, Race.Energy),
+            Value = Amount(litres, Race.Fuel), Before = Amount(percent, Race.Energy),
         };
         return true;
 
-        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToAdd > 0 ? plan.ToAdd : float.NaN;
+        static float Amount(float planned, ResourcePlan plan) => planned > 0 ? planned : plan.ToSet > 0 ? plan.ToSet : float.NaN;
     }
 
     /// <summary>

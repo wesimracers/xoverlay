@@ -441,7 +441,8 @@ hear.behind = atras | tras | de tras | carro de tras | o de tras | atras de mim 
   | ele esta chegando | ele esta a chegar | ele esta me alcancando | ele esta a alcancar me | ele esta me pegando | ele esta a apanhar me | o de tras esta chegando | o de tras esta a chegar | estou abrindo | estou abrindo dele | estou a fugir | estou a fugir dele
 hear.leader = lider | primeiro | primeiro colocado | ponteiro
 hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | combustivel no tanque
-hear.energy = energia | energia virtual | bateria
+hear.energy = energia | energia virtual
+hear.battery = bateria | carga da bateria | nivel da bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
   | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima | faltarem | faltar | faltando | resta | restarem | restar | restando | antes do fim | antes do final | para o final
   | falta muito | faltam muitas | falta quanto
@@ -506,6 +507,9 @@ hear.start = de onde eu larguei | de onde larguei | onde eu larguei | onde largu
 hear.lapnow = em que volta estamos | em que volta estou | em que volta eu estou | em que volta a gente esta | que volta é essa | que volta é esta | qual volta é essa | quantas voltas eu fiz | quantas voltas ja fiz | quantas voltas eu ja fiz | quantas voltas fizemos | quantas voltas ja demos
 hear.wholeads = quem esta liderando | quem lidera | quem é o lider | quem esta na lideranca | quem esta em primeiro | quem vai em primeiro
 hear.fastrepair = fast repair | fast repairs | reparo rapido | reparos rapidos | conserto rapido | reparacao rapida | reparacoes rapidas
+hear.refill = quanto eu coloco | quanto coloco | quanto a gente coloca | quanto eu boto | quanto boto | quanto a gente bota | quanto eu abasteco | quanto abasteco | quanto abastecemos | quanto meto | quanto metemos | quanto ponho | quanto pomos | quanto combustivel eu coloco | quanto combustivel coloco | quanto combustivel meto | quanto combustivel metemos
+  | quanto de combustivel eu coloco | quanto de combustivel coloco | quanto de combustivel eu boto | quanta energia eu coloco | quanta energia coloco | quanta energia meto | quanto de energia eu coloco | quanto de energia coloco | o que eu coloco na parada | o que coloco na parada | o que eu ajusto na parada | o que ajusto na parada
+  | o que ponho na paragem | o que meto na paragem | o que ajusto na paragem | fuel ratio | abastecer | reabastecer | abastecimento | reabastecimento
 hear.tell = digas | avisa | me avisa | avise | me avise | me fala | fala | me diz | diz | me lembra | lembra | me lembre | me informa | avisa me | lembra me | diz me | me passa | passa | informa | falar | avisar | dizer | lembrar | me da | da me | me manda | manda
   | me conta | conta | me dar | dizer me | dar me
 hear.when = quando | se | assim que | na hora que

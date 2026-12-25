@@ -326,8 +326,9 @@ internal sealed class FakeGame
             (car.LastLap, car.BestLap) = (float.IsNaN(seen.LastLap) ? -1 : seen.LastLap, float.IsNaN(seen.BestLap) ? -1 : seen.BestLap);
             car.BehindLeader = float.IsNaN(seen.TimeBehindLeader) ? 0 : seen.TimeBehindLeader;
             car.InPits = car.InLane = seen.OnPitRoad;
-            // 3 = the crew works, 4 = it has finished and the car may go.
-            car.PitState = seen.Spot != TrackSpot.PitStall ? (byte)0 : car.IsPlayer && !truth.Player.PitServiceActive ? (byte)4 : (byte)3;
+            // rFactor 2: 3 = the crew works, 4 = it has finished and the car may go. LMU: 4 as long as the crew has the car, 3 never.
+            var works = !car.IsPlayer || truth.Player.PitServiceActive;
+            car.PitState = seen.Spot != TrackSpot.PitStall ? (byte)0 : _lmu ? works ? (byte)4 : (byte)0 : works ? (byte)3 : (byte)4;
             (car.Rpm, car.Gear, car.Tank, car.Fuel) = (seen.Rpm, seen.Gear, race.ClassOf(i).Tank, car.IsPlayer ? truth.Player.FuelLitres : race.Fuel(i));
             car.Energy = _lmu ? seen.EnergyFraction : 0;
             Array.Fill(car.Compounds, race.Tyre(i) == TyreKind.Wet ? (byte)3 : (byte)1);
