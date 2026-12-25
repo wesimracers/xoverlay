@@ -129,9 +129,7 @@ public sealed class CarLaps
         var count = 0;
         for (var i = _laps.Count - 1; i >= 0 && count < times.Length; i--)
             if ((_laps[i].Marks & LapRecord.Explained) == 0 && _laps[i].Time > 0 && SameConditions(_laps[i], like)) times[count++] = _laps[i].Time;
-        if (count < 3) return float.NaN;
-        times[..count].Sort();
-        return times[count / 2];
+        return count < 3 ? float.NaN : PaceBook.MedianOf(times[..count]);
     }
 
     private static bool SameConditions(in LapRecord a, in LapRecord b) => a.Wetness == b.Wetness && TyreMark.KindOf(a.Tyre) == TyreMark.KindOf(b.Tyre);
@@ -401,7 +399,7 @@ public sealed class LapBook : RaceModule
             if (sample.InWorld && !sample.OnPitRoad && sample.Spot is TrackSpot.OnTrack or TrackSpot.OffTrack && Frame.SessionTime - sample.SeenAt < 1 && _watches[car].Known) cars[count++] = car;
         }
         cars = cars[..count];
-        var near = 200 / (Race.Track.Length > 0 ? Race.Track.Length : 5000);
+        var near = 200 / Race.Track.AboutLength;
         foreach (var car in cars)
         {
             var (ahead, distance) = (-1, near);
