@@ -1,10 +1,8 @@
 set -o pipefail
 mkdir -p out
 
-dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
-powershell -File tools/Meter/again.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run
-rm -rf out/app; find out -name *.wsr -delete; true
-
+dotnet publish tools/Perf -c Release -r linux-x64 -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -o perf-aot -v q --nologo 2>&1 | grep -E "error|rror\(s\)" | sort -u | head
+export PROBE_CPU=1
+nproc; grep -m1 "model name" /proc/cpuinfo
+for one in "ir64 cars=64 sim=IRacing" "ir128 cars=128 sim=IRacing" "lmu64 cars=64 sim=LeMansUltimate" "rf128 cars=128 sim=RFactor2"; do set -- $one; perf-aot/Wsr.Lab perf cars=${2#cars=} sim=${3#sim=} minutes=6 folder=$PWD/tmp-$1 > out/$1.txt 2>&1; grep "^====" out/$1.txt; done
+true
