@@ -180,7 +180,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     {
         if (calls.Any(static call => call.Name == AppTools.Change)) inquiry.Changes("");
         var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
-            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(AppTools.InHisWords(call, inquiry.Question), race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
         {

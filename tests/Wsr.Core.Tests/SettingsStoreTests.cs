@@ -67,6 +67,10 @@ public sealed class SettingsStoreTests : WithFolder
             Assert.Contains(was, his, StringComparison.Ordinal);
             Assert.Equal([lost], SettingsCheck.Lost(System.Text.Encoding.UTF8.GetBytes(his.Replace(was, now, StringComparison.Ordinal))));
         }
+        // What an older version has left there belongs to nobody. Without this no change would ever pass after an update that has dropped a setting.
+        System.IO.File.WriteAllText(File, his.Replace("\"race\":", "\"old\": 1, \"race\":", StringComparison.Ordinal));
+        Assert.Empty(SettingsCheck.Lost(SettingsCheck.AsHeHasThem(File)!));
+        Assert.Null(SettingsCheck.AsHeHasThem(Path.Combine(_folder, "nowhere.json")));
     }
 
     [Fact]

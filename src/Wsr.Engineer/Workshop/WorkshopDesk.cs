@@ -146,7 +146,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         if (State is { Step: WorkshopStep.Ready, Powers: "" } && !_isHeld && !_with.Drives()) Take();
     }
 
-    public void Order(string wish, bool withReport)
+    public void Order(string wish, bool withReport, string said = "")
     {
         if (State.Step != WorkshopStep.Idle || _with.Brain() is not { Part: { } brain } chosen) return;
         Begin(wish, without: null, async stop =>
@@ -154,7 +154,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             var report = withReport ? await _with.Report(wish).ConfigureAwait(false) : "";
             _crew = new WorkshopCrew(brain, chosen.Model, _source!, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands);
             _crew.Does += what => Show(new(WorkshopStep.Works, $"{what}.", Cost: Cost), stop);
-            _crew.Order(wish, report + LastChange());
+            _crew.Order(wish, report + LastChange(), said);
             await GoOnAsync(stop).ConfigureAwait(false);
         });
     }

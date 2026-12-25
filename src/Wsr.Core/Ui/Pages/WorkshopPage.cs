@@ -66,7 +66,8 @@ public interface IWorkshopDesk
     IReadOnlyList<WorkshopChange> Changes { get; }
     /// <summary>The program has just started with this change in it, and he has not seen that yet.</summary>
     WorkshopChange? Fresh { get; }
-    void Order(string wish, bool withReport);
+    /// <param name="said">What he has said himself, when his engineer has written the wish down for him. Empty = the wish is in his own words.</param>
+    void Order(string wish, bool withReport, string said = "");
     /// <summary>To its question.</summary>
     void Answer(string words);
     void GoOn();

@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using Wsr.App.Native;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ears;
@@ -104,7 +105,7 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         var check = Path.Combine(place, "check");
         var copy = Path.Combine(check, "settings.json");
         Directory.CreateDirectory(check);
-        if (File.Exists(settings)) File.Copy(settings, copy, overwrite: true);
+        if (SettingsCheck.AsHeHasThem(settings) is { } his) File.WriteAllBytes(copy, his);
         var (code, lines) = await StartAsync(program, ["--check", check], place, LongestCheck, stop).ConfigureAwait(false);
         File.Delete(copy);
         var told = Path.Combine(check, "check.txt");

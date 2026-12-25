@@ -75,10 +75,18 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     public event Action<string>? Does;
 
     /// <param name="report">What the overlays said and what the app knew. Empty = he wanted none.</param>
-    public void Order(string words, string report)
+    /// <param name="said">See <see cref="Core.Ui.Pages.IWorkshopDesk.Order"/>.</param>
+    public void Order(string words, string report, string said = "")
     {
         if (report.Length > 0) Say(new RaceFacts(Json("report", report)));
-        Say(new DriverSaid(words));
+        if (said.Length == 0)
+        {
+            Say(new DriverSaid(words));
+            return;
+        }
+        Say(new RaceFacts(Json("wish", words)));
+        Say(new OperatorNote("What follows the driver has said on the radio, maybe as the answer to a question. His engineer, an AI too, has written down as \"wish\" what he wants. Do that. Only when his own words cannot mean it, ask him first."));
+        Say(new DriverSaid(said));
     }
 
     /// <summary>He has answered a question, wants it to go on, or is not content yet.</summary>

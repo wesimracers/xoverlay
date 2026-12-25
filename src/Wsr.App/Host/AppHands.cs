@@ -20,15 +20,15 @@ internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorksho
 
     public Task<PageChange> SetAsync(string id, string value, CancellationToken stop) => OnWindow(() => Hands.Set(id, value), stop);
 
-    public Task<string> OrderAsync(string wish, CancellationToken stop) => OnWindow(() =>
+    public Task<string> OrderAsync(string wish, string said, CancellationToken stop) => OnWindow(() =>
     {
         var desk = workshop();
         switch (desk.State.Step)
         {
             // He has heard its question, or read it, and this is the answer.
-            case WorkshopStep.Asks: desk.Answer(wish); return "";
+            case WorkshopStep.Asks: desk.Answer(said); return "";
             case WorkshopStep.Idle when desk.Worker.Length == 0: return "Nobody can do it: the workshop needs a key for an AI on the page Engineer.";
-            case WorkshopStep.Idle: desk.Order(wish, withReport: true); return "";
+            case WorkshopStep.Idle: desk.Order(wish, withReport: true, said); return "";
             default: return $"The workshop is still at work on his last wish: {desk.State.Text}";
         }
     }, stop);

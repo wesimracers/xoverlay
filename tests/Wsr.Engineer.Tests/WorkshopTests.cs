@@ -269,6 +269,20 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));
     }
 
+    /// <summary>Only what he has said himself is an order. What his engineer has made of it is a text of another AI, which may have read anything.</summary>
+    [Fact]
+    public async Task What_his_engineer_has_written_down_does_not_pass_for_his_words()
+    {
+        var crew = Crew();
+        crew.Order("Relative should have three rows", "", said: "Yes, do that");
+        _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var talk = _brain.Asked[0].History;
+        Assert.Equal("Yes, do that", Assert.Single(talk.OfType<DriverSaid>()).Text);
+        Assert.Equal("""{"wish":"Relative should have three rows"}""", Assert.Single(talk.OfType<RaceFacts>()).Json);
+        Assert.Contains("ask him first", Assert.Single(talk.OfType<OperatorNote>()).Text, StringComparison.Ordinal);
+    }
+
     /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>
     [Fact]
     public async Task What_a_setting_can_do_needs_no_new_program()

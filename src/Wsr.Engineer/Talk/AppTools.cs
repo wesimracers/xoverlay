@@ -16,8 +16,9 @@ public interface IAppHands
     Task<PageChange> SetAsync(string id, string value, CancellationToken stop);
 
     /// <summary>Gives the workshop his wish.</summary>
+    /// <param name="wish">As an AI has written it down, <paramref name="said"/> what he has said himself just before.</param>
     /// <returns>Why it cannot take it now. Empty = the work has begun.</returns>
-    Task<string> OrderAsync(string wish, CancellationToken stop);
+    Task<string> OrderAsync(string wish, string said, CancellationToken stop);
 }
 
 /// <summary>
@@ -62,7 +63,7 @@ public static class AppTools
         try
         {
             if (call.Name != Repair) return await SettingAsync(call, hands, sheet, stop).ConfigureAwait(false);
-            var why = Given(call, "wish").Trim() is { Length: > 5 } wish ? await hands.OrderAsync(wish, stop).ConfigureAwait(false) : "The wish is missing.";
+            var why = Given(call, "wish").Trim() is { Length: > 5 } wish ? await hands.OrderAsync(wish, Given(call, "said"), stop).ConfigureAwait(false) : "The wish is missing.";
             return why.Length > 0 ? sheet.Read("not_done", why, LongestLine) : sheet.Word("workshop", "has begun, and starts the program again when he is out of the car");
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -83,6 +84,21 @@ public static class AppTools
         var changed = await hands.SetAsync(Given(call, "setting"), Given(call, "value"), stop).ConfigureAwait(false);
         return changed.Complaint.Length > 0 ? sheet.Read("not_done", changed.Complaint, LongestLine) : sheet.Word("done", "yes").Read("setting", Given(call, "setting"), LongestLine).Setting("was", changed.Was).Setting("now", changed.Now);
     }
+
+    /// <summary>
+    /// The order with his own last words beside it. An AI writes the wish, and it has also read names and texts of other people: whoever changes the program must be able to see
+    /// that the driver has said nothing of the kind.
+    /// </summary>
+    internal static ToolCall InHisWords(ToolCall call, string said) => call.Name != Repair ? call : call with
+    {
+        ArgumentsJson = Encoding.UTF8.GetString(AiJson.Write(json =>
+        {
+            json.WriteStartObject();
+            json.WriteString("wish", Given(call, "wish"));
+            json.WriteString("said", said);
+            json.WriteEndObject();
+        }).Span),
+    };
 
     /// <summary>The same two in plain text, for the workshop.</summary>
     /// <param name="tells">What has changed, as the app itself writes it down.</param>

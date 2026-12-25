@@ -1,10 +1,15 @@
 using System.Text.Json;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Settings;
 
 /// <summary>Whether this program keeps what another one has written. A program from his workshop that gives a setting another name would run well, and his own value would be gone without a word.</summary>
 public static class SettingsCheck
 {
+    /// <summary>His settings as this program knows them. What an older version has left in the file nobody needs any more, and a new program does not have to keep it.</summary>
+    /// <returns>Null when there are none.</returns>
+    public static byte[]? AsHeHasThem(string file) => SafeFile.Read(file, SettingsStore.From) is { } read ? SettingsStore.Bytes(read) : null;
+
     /// <returns>The settings that would be lost or changed, as "engineer.volume": no deeper, because names of his can follow there.</returns>
     public static List<string> Lost(byte[] file)
     {
