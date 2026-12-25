@@ -331,6 +331,7 @@ public sealed partial class Director
         // What was made ready is too long for this place. There may be shorter words, and here is better than a corner later.
         if (float.IsNaN(room) && !urgent && remark.Needs > Shortest && _moment.Why.Length == 0 && _now >= remark.NotShorterBefore) (room, remark.NotShorterBefore) = (_moment.Room(remark.Urgency, Shortest + _lead, notice.IsAboutTraffic), _now + 1);
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
+        // He has just spoken and waits for this: it comes like every other answer, and where there is little room in its short form.
         var isAnswer = float.IsNaN(room) && notice.IsAnswer(remark) && !(_moment.Busy && _now - remark.Clock < AnswerWithin);
         if (isAnswer) room = _moment.Next(1) is { StartsIn: <= 0 } now ? now.Seconds : _lead;
         if (float.IsNaN(room) && remark.Call == "flag.last-lap" && remark.Until - _now < LastChance && !_moment.Busy) room = InAMoment + _lead;
