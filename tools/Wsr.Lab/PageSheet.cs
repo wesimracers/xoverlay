@@ -52,6 +52,20 @@ internal static class PageSheet
         return 0;
     }
 
+    private static StandInWorkshop Changed()
+    {
+        var desk = new StandInWorkshop
+        {
+            All =
+            {
+                new(3, new DateTime(2026, 12, 25), "Show the gaps in Relative with two decimals", "INT has two decimals now, in both tables.", 2, "$1.10"),
+                new(2, new DateTime(2026, 12, 25), "Make the plates pink", "The plates of all classes are pink.", 1, "$0.40") { IsBack = true }, new(1, new DateTime(2026, 11, 2), "Hide the clock", "The clock is gone from Info.", 1, "") { IsGone = true },
+            },
+        };
+        desk.Fresh = desk.All[0];
+        return desk;
+    }
+
     private static readonly AppStatus Calm = new() { CpuPercent = 0.04f, MemoryMb = 18, Parts = [new("Buttons", Health.Waiting, "Wait for a game.", "Buttons"), new("Engineer", Health.Good, "Ready.", "Engineer"), new("Quiet while racing", Health.Waiting, "Waiting for a game", "Quiet")] };
 
     private static readonly AppStatus Racing = new()
@@ -247,6 +261,9 @@ internal static class PageSheet
             (app.OtherUsers, app.Found, app.ReadSoFar) = ([new("1", "Maria"), new("2", "Tom")], (231, "iRacing"), new LearningState(214, 9, 31, 48, 12, false).Text);
             app.Settings.Recording.OldTelemetry = true;
         })),
+        ("workshop", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, Changed()))),
+        ("workshop-allow", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Start my music when I get into the car", State = new(WorkshopStep.Ready, "Your music starts when you get into the car. It is written and has not run yet.", Cost: "$0.84", Powers: "starts other programs") }))),
+        ("workshop-closed", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Unfinished = "Three rows", Said = "The app was closed while your order was at work. Nothing of it is in the program: \"Show two decimals in the column INT of Relative\"" }))),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
         ("help-update", at => Help(at, desk => (desk.Update, desk.CheckUp, desk.Previous) = (Found, Trouble, "1.3.3")).ScrollTo("If this version gives you trouble", (int)(600 * at.Scale), (int)(400 * at.Scale)).Click("If this version gives you trouble")),

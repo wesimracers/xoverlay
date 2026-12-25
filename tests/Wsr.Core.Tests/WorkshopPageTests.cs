@@ -13,7 +13,7 @@ public sealed class WorkshopPageTests
     public WorkshopPageTests()
     {
         _app.Settings.General.FirstRunDone = true;
-        _app.Extras.Add(_desk);
+        _app.Extras.Insert(0, _desk);
     }
 
     private Stage Open(int width = 1180, int height = 1100, float scale = 1) => new Stage(_app, [new HomePage(), new WorkshopPage(), new EngineerPage()], width, height, scale).Open("Workshop").Wait();
@@ -52,8 +52,10 @@ public sealed class WorkshopPageTests
     [InlineData(WorkshopStep.Ready, "Take it back", "stop")]
     public void In_every_step_he_can_do_what_fits(WorkshopStep step, string button, string asked)
     {
-        _desk.State = new(step, "Three rows or four?", 0.4f, "$0.84");
+        (_desk.State, _desk.Wish) = (new(step, "Three rows or four?", 0.4f, "$0.84"), "More rows in Relative");
         var stage = Open();
+        // His engineer may have written the order down for him, so he sees which one it is.
+        Assert.Contains("More rows in Relative", stage.Read(), StringComparison.Ordinal);
         Assert.Contains("Three rows or four?", stage.Read(), StringComparison.Ordinal);
         Assert.Contains("$0.84", stage.Read(), StringComparison.Ordinal);
         if (button == "Answer") stage.Click("Your answer").Type("Four");
@@ -67,8 +69,21 @@ public sealed class WorkshopPageTests
         _desk.State = new(WorkshopStep.Ready, "It starts your music.", Powers: "starts other programs");
         var stage = Open();
         Assert.Contains("the change starts other programs", stage.Read(), StringComparison.Ordinal);
-        stage.Click("Start it anyway");
+        stage.Click("Allow it");
         Assert.Equal(["take"], _desk.Asked);
+        // Without a change nothing new can happen, but he may have thought better of it.
+        _desk.State = new(WorkshopStep.Ready, "Built without this change.", IsUndo: true);
+        Open().Click("Keep the change");
+        Assert.Equal(["take", "stop"], _desk.Asked);
+    }
+
+    /// <summary>He has paid for half of it, or waited for it. One click, and it is ordered again.</summary>
+    [Fact]
+    public void An_order_that_ended_with_the_app_is_offered_again()
+    {
+        (_desk.Said, _desk.Unfinished) = ("The app was closed while your order was at work.", "Three rows");
+        Open().Click("Do it again");
+        Assert.Equal(["order True: Three rows"], _desk.Asked);
     }
 
     [Fact]
@@ -83,7 +98,7 @@ public sealed class WorkshopPageTests
         Assert.Contains("Your change is in: Four rows now.", stage.Read(), StringComparison.Ordinal);
         stage.Click("Good").Click("Undo");
         Assert.Equal(["seen", "undo"], _desk.Asked);
-        Assert.Contains("taken back", stage.Read(), StringComparison.Ordinal);
+        Assert.Contains("taken out again", stage.Read(), StringComparison.Ordinal);
     }
 
     [Theory]
