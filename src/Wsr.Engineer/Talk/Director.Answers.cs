@@ -23,6 +23,9 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
+    /// <summary>Why he stops himself for a new answer.</summary>
+    private const string MakesRoom = "the driver has asked something";
+
     private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack or AsksAgain;
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
@@ -116,9 +119,6 @@ public sealed partial class Director
         }
     }
 
-    /// <summary>Questions with one short answer that stands in the data.</summary>
-    private static readonly string[] JustNumbers = ["gap-ahead", "gap-behind", "gap-leader", "gaps", "who-ahead", "who-behind", "who-leads", "position", "lap-now", "laps", "last-lap", "best-lap", "fuel", "energy", "battery", "incidents"];
-
     /// <summary>What the driver has said, understood without an AI. On the race thread. False = the AI has to answer.</summary>
     public bool Handle(Heard heard, RaceState race)
     {
@@ -131,8 +131,7 @@ public sealed partial class Director
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
-        // With an AI there is somebody who understands more of it than a list of words can. Only what a word of his own means is asked for here: then it is known for good.
-        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (desk.Expects(race) || !(isClear || (CanThink && words.Puzzle.Length == 0))) && desk.Take(words, race, CanThink))
+        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;
@@ -154,8 +153,10 @@ public sealed partial class Director
         _halfOrder = null;
         switch (heard.Kind)
         {
-            // One number needs no AI. Whatever has to be weighed does.
-            case HeardKind.Question when CanThink && !heard.IsLast && !JustNumbers.Contains(heard.Topic): return false;
+            // In a race the time is lost to others too, and a brain can weigh that.
+            case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
+            // Without a target lap a brain can still say what he loses there against himself.
+            case HeardKind.Question when heard.Topic == "target-corner" && race.Target.Lap is null && CanThink && !heard.IsLast: return false;
             case HeardKind.Question: return Ask(race, heard.Topic, float.IsNaN(heard.At) ? heard.Corner > 0 ? race.Track.PlaceOf(heard.Corner) : default : race.Track.PlaceAt(heard.At));
             case HeardKind.NameCorner: NameCorner(race, heard.Corner, heard.Topic); return true;
             case HeardKind.SayAgain: SayAgain(race); return true;
@@ -281,7 +282,7 @@ public sealed partial class Director
         _answers.Clear();
         foreach (var answer in answers) _answers.Enqueue(answer);
         _askedAt = _now;
-        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
+        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop(MakesRoom);
         if (_phrases is not null) SpeakAnswer(race, _settings());
     }
 
@@ -436,7 +437,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise", "coaching"], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise", TipNotice.LapTimes], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
     };
 
     // ---- one touch ----
@@ -473,7 +474,7 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark)) Mute(race, notice.Kind);
+        if (!notice.Forget(remark)) Mute(race, notice.KindOf(remark));
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
     }

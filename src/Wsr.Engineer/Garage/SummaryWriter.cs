@@ -17,6 +17,7 @@ namespace Wsr.Engineer.Garage;
 /// is, what the data shows about incidents, one or two things for next time, and what was learned. The brain that takes its time writes it
 /// when there is one, and every sentence goes through the same check as a spoken one. What it leaves out, or all of it, comes from fixed
 /// sentences. Never while he drives.
+/// <para>Of a race the brain writes something better: the words of its small file, for the next race on this track (<see cref="RaceWords"/>). The page is then written without it.</para>
 /// </summary>
 public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab? lab = null, TimeProvider? clock = null) : IDisposable
 {
@@ -60,10 +61,11 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             var isWriting = false;
             try
             {
-                foreach (var session in archive.Newest(Newest).Where(IsWanted))
+                foreach (var session in archive.Newest(Newest).Where(session => IsWanted(session) || IsRaceWanted(session)))
                 {
                     _waits |= !archive.IsSettled(session);
-                    if (!archive.IsSettled(session) || archive.NumbersOf(session) is not { } numbers) continue;
+                    var numbers = archive.IsSettled(session) ? archive.NumbersOf(session) : null;
+                    if (!archive.IsSettled(session) || (numbers is null && !IsRaceWanted(session))) continue;
                     isWriting = true;
                     _ = WriteAsync(session, numbers, settings, deep, stop.Token);
                     return;
@@ -85,13 +87,23 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
     private bool IsWanted(SessionRecord session) =>
         session.Numbers.Count > 0 && _clock.GetUtcNow() - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && !archive.HasSummary(session);
 
-    private async Task WriteAsync(SessionRecord session, string numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
+    /// <summary>A race whose small file has no words yet. Where nobody could write any it is tried again when the app starts the next time.</summary>
+    private bool IsRaceWanted(SessionRecord session) =>
+        session.Kind == SessionKind.Race && _clock.GetUtcNow() - session.At.AddMinutes(session.Minutes) < Fresh && !_failed.Contains(session.Id) && !archive.HasRaceText(session);
+
+    private async Task WriteAsync(SessionRecord session, string? numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
     {
         string? text = null;
+        RaceText? race = null;
         Exception? fault = null;
         try
         {
-            text = await TextAsync(session, numbers, settings, deep, stop).ConfigureAwait(false);
+            if (session.Kind == SessionKind.Race)
+            {
+                race = await RaceTextAsync(session, numbers, settings, deep, stop).ConfigureAwait(false);
+                if (numbers is not null) text = Page(session, Languages.Parse(settings.Engineer.Language), PartsOf(session, numbers, settings, []));
+            }
+            else text = await TextAsync(session, numbers!, settings, deep, stop).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -102,6 +114,8 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             try
             {
                 if (text is not null) archive.KeepSummary(session, text);
+                if (race is not null) archive.KeepRaceText(session, race);
+                else if (session.Kind == SessionKind.Race && fault is null) _failed.Add(session.Id);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -119,6 +133,35 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         });
     }
 
+    /// <summary>The words for the small file of a race: from the brain, or in fixed sentences when there is none or it does not answer.</summary>
+    internal async Task<RaceText?> RaceTextAsync(SessionRecord session, string? numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
+    {
+        if (deep.Part is not null && archive.RaceOf(session) is { } race)
+        {
+            using var patience = new CancellationTokenSource(Patience, _clock);
+            using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, patience.Token);
+            try
+            {
+                var earlier = archive.EarlierRaces(session.Sim, session.TrackKey, session.CarPath, RaceWords.MostEarlier + 1).Where(other => other != race).Take(RaceWords.MostEarlier).ToList();
+                if (await RaceWords.AskAsync(deep, settings.Engineer, session, race, numbers, earlier, end.Token).ConfigureAwait(false) is { } text) return text;
+            }
+            catch (Exception error) when (error is AiException || (error is OperationCanceledException && !stop.IsCancellationRequested))
+            {
+                Log.Info($"the words about a race come from the app: {error.Message}");
+            }
+        }
+        return numbers is null ? null : RaceWords.Of(PartsOf(session, numbers, settings, []));
+    }
+
+    /// <summary>What a brain has written, and fixed sentences wherever it has written nothing.</summary>
+    private Dictionary<string, List<string>> PartsOf(SessionRecord session, string numbers, AppSettings settings, Dictionary<string, List<string>> written)
+    {
+        var language = Languages.Parse(settings.Engineer.Language);
+        var facts = RaceStory.Of(session, numbers, new Units(settings.Look.MetricUnits, settings.Look.Celsius), isRead: true);
+        var (tests, phrases) = (TestsOf(session), new Phrases(language, settings.Engineer.Character, new SpeakingTime(language)));
+        return Parts.ToDictionary(part => part, part => written.GetValueOrDefault(part) is { Count: > 0 } lines ? lines : [.. Plain(part, facts, tests, phrases).Select(line => CardText.Of(line.Text, language, line.Facts))]);
+    }
+
     /// <summary>The whole text, ready for the file.</summary>
     public async Task<string> TextAsync(SessionRecord session, string numbers, AppSettings settings, Chosen<IBrain> deep, CancellationToken stop)
     {
@@ -128,10 +171,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         var parts = Parts.ToDictionary(part => part, _ => new List<string>());
         if (deep.Part is not null) await AskAsync(deep, session, facts, tests, settings.Engineer, parts, stop).ConfigureAwait(false);
         stop.ThrowIfCancellationRequested();
-        var phrases = new Phrases(language, settings.Engineer.Character, new SpeakingTime(language));
-        foreach (var part in Parts)
-            if (parts[part].Count == 0) parts[part].AddRange(Plain(part, facts, tests, phrases).Select(line => CardText.Of(line.Text, language, line.Facts)));
-        return Page(session, language, parts);
+        return Page(session, language, PartsOf(session, numbers, settings, parts));
     }
 
     private static string Page(SessionRecord session, Language language, Dictionary<string, List<string>> parts)
@@ -219,7 +259,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
         foreach (var (number, test) in tests.Index())
             foreach (var fact in test.Facts) facts.Take(fact with { Path = $"test_{number + 1}{fact.Path[4..]}" });
         var (language, written) = (Languages.Parse(settings.Language), new StringBuilder());
-        var request = new BrainRequest(deep.Model, deep.Manner, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false);
+        var request = new BrainRequest(deep.Model, ThinkDepth.Medium, Rules.ForSummary(settings), [], [new RaceFacts(facts.ToJson()), new OperatorNote(Rules.WriteSummary)], 700, $"{session.Id}-summary", MayLookUp: false);
         using var patience = new CancellationTokenSource(Patience, _clock);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(stop, patience.Token);
         try
@@ -241,7 +281,7 @@ public sealed class SummaryWriter(IRaceArchive archive, IWorker worker, SetupLab
             var stream = new SentenceStream();
             var check = new SentenceCheck(language, facts);
             foreach (var sentence in stream.Add((name is null ? line : line[(name.Length + 1)..].Trim()) + "\n").Append(stream.End()))
-                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
+                if (sentence.Length > 0 && parts[part].Count < MostInPart && check.Check(sentence) is { Ok: true, Text.Length: > 0 } result) parts[part].Add(CardText.Of(result.Text, language, result.Facts));
         }
     }
 }

@@ -4,8 +4,7 @@ using Wsr.Engineer.Facts;
 namespace Wsr.Engineer.Words;
 
 /// <summary>A fact together with what it is about and what it proves.</summary>
-/// <param name="Turn">Of a fact about one corner its number, else 0.</param>
-internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves, int Turn = 0)
+internal sealed record FactEntry(Fact Fact, Subject Subject, Claim Proves)
 {
     public Subject Cars => Subject & Meaning.Who;
 }
@@ -18,12 +17,10 @@ internal sealed class FactIndex
     /// <summary>For each car the places it has in the sheet: the leader may be the car ahead too, and one from a look-up is in front or behind.</summary>
     private readonly Dictionary<Subject, Subject> _same = [], _sides = [];
     private readonly List<(string[] Words, Subject Cars)> _classes = [];
-    private readonly HashSet<string> _given = [], _changed = [], _field = [];
+    private readonly HashSet<string> _given = [], _changed = [];
 
-    /// <param name="rows">The rows of the class that count, see <see cref="RowsNamed"/>. Null = all of them: a short list from a look-up.</param>
-    public FactIndex(FactSheet all, Lexicon lexicon, IReadOnlySet<string>? rows = null)
+    public FactIndex(FactSheet sheet, Lexicon lexicon)
     {
-        var facts = rows is null ? all.Facts : [.. all.Facts.Where(fact => RowOf(fact.Path) is not { } row || rows.Contains(row))];
         var known = new Dictionary<string, Subject>
         {
             ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["road_ahead"] = Subject.RoadAhead, ["road_behind"] = Subject.RoadBehind, ["me"] = Subject.None,
@@ -31,7 +28,7 @@ internal sealed class FactIndex
         // Every "x.car" or "x_name" makes a car of all facts that start with x, "stop.now_ahead" for example.
         var others = new Queue<Subject>([Subject.Car1, Subject.Car2, Subject.Car3, Subject.Car4, Subject.Car5, Subject.Car6, Subject.Car7]);
         var (mine, myClass) = (Text("me.car"), Text("me.class"));
-        foreach (var fact in facts)
+        foreach (var fact in sheet.Facts)
         {
             if (Ending(fact.Path) is not (var owner, "car" or "name") || known.ContainsKey(owner)) continue;
             // In a list of cars the driver's own may be one of them.
@@ -43,16 +40,14 @@ internal sealed class FactIndex
                 _sides[other] = owner.EndsWith("behind", StringComparison.Ordinal) ? Rear : owner.EndsWith("ahead", StringComparison.Ordinal) ? Front : Subject.None;
             }
         }
-        foreach (var word in all.Field) _field.UnionWith(Token.Split(word, lexicon).Select(token => token.Text));
-        var turns = facts.Where(fact => fact.Where.Turn > 0 && Ending(fact.Path).Key == "where").ToLookup(fact => Ending(fact.Path).Owner, fact => fact.Where.Turn);
         var classes = new Dictionary<Subject, string?>();
-        foreach (var fact in facts)
+        foreach (var fact in sheet.Facts)
         {
             var owner = known.Keys.Where(name => fact.Path.StartsWith(name, StringComparison.Ordinal) && fact.Path.Length > name.Length && fact.Path[name.Length] is '.' or '_').MaxBy(name => name.Length);
             var car = owner is null ? Subject.None : known[owner];
             // The name of a car's own block says nothing more: "a.gap_s", "ahead.gap_s".
             var words = owner is not null && !owner.Contains('.', StringComparison.Ordinal) ? fact.Path[(owner.Length + 1)..] : fact.Path;
-            Entries.Add(new FactEntry(fact, ImpliedBy(fact.Kind, car | Meaning.Of(words)), Meaning.ProvenBy(fact), turns[fact.Path[..Math.Max(0, fact.Path.IndexOf('.', StringComparison.Ordinal))]].FirstOrDefault()));
+            Entries.Add(new FactEntry(fact, ImpliedBy(fact.Kind, car | Meaning.Of(words)), Meaning.ProvenBy(fact)));
             if (fact.Text.Length == 0) continue;
             var tokens = Token.Split(fact.Text, lexicon).Where(token => token.Kind is TokenKind.Word or TokenKind.Whole).Select(token => token.Text).ToArray();
             _given.UnionWith(tokens);
@@ -87,47 +82,17 @@ internal sealed class FactIndex
         }
 
         // "lap_9_time" and "stop_on_lap_12.lane_s" have the number of a lap in their names: whoever speaks of them may say "lap nine".
-        foreach (var lap in facts.Select(fact => LapIn(fact.Path)).Where(lap => lap > 0).ToHashSet()) Entries.Add(new FactEntry(new Fact($"lap_{lap}", FactKind.LapNumber, lap, "", Trust.Measured), Subject.None, Claim.None));
+        foreach (var lap in sheet.Facts.Select(fact => LapIn(fact.Path)).Where(lap => lap > 0).ToHashSet()) Entries.Add(new FactEntry(new Fact($"lap_{lap}", FactKind.LapNumber, lap, "", Trust.Measured), Subject.None, Claim.None));
 
         // Who is P4 has P3 ahead and P5 behind.
         void Add(string path, float value, Subject car) => Entries.Add(new FactEntry(new Fact(path, FactKind.Place, value, "", place.Fact.Trust), car, Claim.None));
 
-        bool Has(string block) => facts.Any(fact => fact.Path.StartsWith(block, StringComparison.Ordinal));
+        bool Has(string block) => sheet.Facts.Any(fact => fact.Path.StartsWith(block, StringComparison.Ordinal));
 
-        string? Text(string path) => facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
+        string? Text(string path) => sheet.Facts.FirstOrDefault(fact => fact.Path == path && fact.Kind != FactKind.NotReported).Text;
     }
 
-    private const string Rows = "field_";
-
-    /// <summary>"field_3" of "field_3.gap_s", null when it is no row of a class.</summary>
-    private static string? RowOf(string path) => path.StartsWith(Rows, StringComparison.Ordinal) && path.IndexOf('.', StringComparison.Ordinal) is > 0 and var dot ? path[..dot] : null;
-
-    /// <summary>The rows of the class that a sentence speaks of, by number, name or place, without the cars that have a block of their own. A few of them: nobody speaks of ten cars in one sentence.</summary>
-    public static HashSet<string> RowsNamed(FactSheet sheet, string sentence, Lexicon lexicon)
-    {
-        const int most = 4;
-        var (named, words) = (new HashSet<string>(), (HashSet<string>?)null);
-        foreach (var fact in sheet.Facts)
-        {
-            if (RowOf(fact.Path) is not { } row) continue;
-            words ??= [.. Token.Split(sentence, lexicon).Select(token => token.Text)];
-            var isNamed = fact.Path.AsSpan(row.Length) switch
-            {
-                ".car" => words.Contains(fact.Text),
-                ".name" => Token.Split(fact.Text, lexicon).Any(token => token.Text.Length > 2 && words.Contains(token.Text)),
-                ".place" => words.Contains($"p{fact.Value:0}"),
-                _ => false,
-            };
-            if (isNamed && !sheet.Facts.Any(other => other.Path is "ahead.car" or "behind.car" or "leader.car" or "me.car" && other.Text == NumberOf(row))) named.Add(row);
-            if (named.Count == most) break;
-        }
-        return named;
-
-        string? NumberOf(string row) => sheet.Facts.FirstOrDefault(fact => fact.Path == row + ".car").Text;
-    }
-
-    /// <summary>"lap_9_time" and "lap_9.time": the number of the lap a fact is of, 0 when it is of none.</summary>
-    public static int LapIn(string path)
+    private static int LapIn(string path)
     {
         const string name = "lap_";
         var at = path.IndexOf(name, StringComparison.Ordinal);
@@ -157,12 +122,6 @@ internal sealed class FactIndex
 
     /// <summary>NaN when it is not given.</summary>
     public float ValueOf(string path) => Entries.Find(entry => entry.Fact.Path == path)?.Fact.Value ?? float.NaN;
-
-    /// <summary>One of the facts shows one of these.</summary>
-    public bool Shows(Claim claim) => Entries.Exists(entry => (entry.Proves & claim) != 0);
-
-    /// <summary>The number or a part of the name of somebody in this session, also of those the sheet says nothing about.</summary>
-    public bool IsInField(string word) => _numbers.ContainsKey(word) || _names.ContainsKey(word) || _field.Contains(word);
 
     /// <summary>A word that stands in one of the texts of the sheet.</summary>
     public bool IsGiven(string word) => _given.Contains(word);

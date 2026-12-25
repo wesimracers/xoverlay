@@ -31,7 +31,7 @@ public sealed class GarageBrainTests
         // The app hears every question first: whoever names the manual may have it read.
         if (Hearing.Understand(question, Languages.Parse(settings.Language), stage.Lab.Words).Car is { } words) stage.Desk.Take(words, stage.Race, canThink: true);
         var said = new List<string>();
-        var outcome = await thinker.AnswerAsync(new Inquiry(new Story(), question, sentence => said.Add(sentence.Text), static (_, _) => { }, CancellationToken.None));
+        var outcome = await thinker.AnswerAsync(new Inquiry(new Story(), question, sentence => said.Add(sentence.Text), static () => { }, static (_, _) => { }, CancellationToken.None));
         return (outcome, string.Join(' ', said), brain);
     }
 
@@ -47,7 +47,7 @@ public sealed class GarageBrainTests
         var (outcome, spoken, _) = await Ask(stage, said, """tool:setup_work {"says":"nothing_of_these","minutes":0,"complaint":"understeer","where":"exit","turn":0,"gear":0,"brake_later_m":0}""");
         Assert.Equal((Outcome.Noted, ""), (outcome, spoken));
         stage.Live(8);
-        Assert.Equal("Noted. Understeer on the exit.", stage.Line.Heard[^1].Text);
+        Assert.StartsWith("Copy, understeer on the exit.", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
         // His own words stay with the feeling, for the talk about it later.
         Assert.Contains(stage.Lab.ForAi().Said, felt => felt.Note.Words == said);
     }
@@ -56,7 +56,7 @@ public sealed class GarageBrainTests
     public async Task A_whole_plan_in_one_sentence_leaves_only_the_questions_that_are_open()
     {
         var stage = Garage();
-        stage.Until(() => stage.Said.Contains("setup.open"), 60);
+        stage.WantsTest();
         stage.Live(3);
         await Ask(stage, "Got about three quarters of an hour and she's understeering like a barge the moment I touch the throttle", """tool:setup_work {"says":"plan_a_test","minutes":"45","complaint":"understeer","where":"exit","turn":0,"gear":0,"brake_later_m":0}""");
         stage.Live(8);
@@ -196,9 +196,10 @@ public sealed class GarageBrainTests
         stage.Live(12);
         Assert.Equal(("By sleepy, do you mean no grip, front and rear?", true), (stage.Line.Heard[^1].Text, stage.Desk.WantsYes));
         stage.Press(CommandKind.Confirm);
-        stage.Live(12);
+        stage.Live(20);
         Assert.Equal([new OwnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere, 0)], stage.Lab.Words);
-        Assert.StartsWith("How long do you have", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
+        // What it means against the car comes right behind it.
+        Assert.Equal(["word.learned", "lead.try", "lead.why"], stage.Said.TakeLast(3));
     }
 
     [Fact]
@@ -221,7 +222,7 @@ public sealed class GarageBrainTests
         stage.IsOwn();
         var (_, said, brain) = await Ask(stage, "Why would you take off wing?", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", "It goes from {change_1.from} to {change_1.to}. Less wing moves the balance forward.");
         Assert.Equal("It goes from seven to six. Less wing moves the balance forward.", said);
-        Assert.Contains("\"does\"", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("\"does\":\"", brain.LastRequest, StringComparison.Ordinal);
     }
 
     /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>
@@ -238,11 +239,14 @@ public sealed class GarageBrainTests
     }
 
     [Theory]
-    // No advice about pressures, and he can press nothing.
+    // Nobody has proven anything, and these numbers stand nowhere.
+    [InlineData("It's proven: the soft bar is three tenths quicker.")]
+    [InlineData("Your front bar stands on four.")]
+    [InlineData("Put the wing on nine degrees.")]
     [InlineData("I have changed the wing for you.")]
-    [InlineData("I'll set the rear bar for you.")]
+    [InlineData("That will bring you half a second, promised.")]
     [InlineData("Take the pressures down to one hundred and forty.")]
-    public async Task What_he_has_not_done_and_must_not_advise_is_never_spoken(string lie)
+    public async Task What_the_facts_do_not_show_is_never_spoken(string lie)
     {
         var stage = Garage();
         stage.IsOwn();
@@ -256,7 +260,7 @@ public sealed class GarageBrainTests
         var stage = Garage();
         stage.Lab.SetupIsFrom(SetupOrigin.Bought);
         stage.Live(2);
-        var (_, said, brain) = await Ask(stage, "What's on the car?", """tool:get_setup {"about":"setup_on_the_car"}""", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", """tool:get_settings {"which":"all"}""", "That one is on your screen.");
+        var (_, said, brain) = await Ask(stage, "What's on the car?", """tool:get_setup {"about":"setup_on_the_car"}""", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", """tool:get_settings {"which":"all"}""", "Your wing is at seven.", "That one is on your screen.");
         Assert.Equal("That one is on your screen.", said);
         Assert.Contains("restricted", brain.LastRequest, StringComparison.Ordinal);
         foreach (var secret in new[] { "\"7\"", "7 degrees", "230", "RearWingAngle", "rear_wing", "52.5", "138", "100 Nm" }) Assert.DoesNotContain(secret, brain.LastRequest, StringComparison.OrdinalIgnoreCase);

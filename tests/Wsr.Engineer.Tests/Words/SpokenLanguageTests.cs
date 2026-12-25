@@ -64,7 +64,7 @@ public sealed class SpokenLanguageTests
     public void Whoever_speaks_Portuguese_is_answered_in_Portuguese_by_a_voice_for_it()
     {
         var (stage, told) = Radio(All);
-        stage.Brain.Script.Enqueue(["O da frente está a {ahead.gap_s}."]);
+        stage.Quick.Script.Enqueue(["O da frente está a {ahead.gap_s}."]);
         stage.Ask("Qual é a diferença para o da frente, por favor?").UntilSilent();
         Assert.StartsWith("O da frente está a", Assert.Single(stage.Speaker.Said), StringComparison.Ordinal);
         // What he says by himself goes on in it too.
@@ -79,7 +79,7 @@ public sealed class SpokenLanguageTests
         Assert.Equal(["pt-BR"], told);
         Assert.Equal("pt-BR", stage.Radio.LanguageNow);
 
-        stage.Brain.Script.Enqueue(["The car ahead is {ahead.gap_s} away."]);
+        stage.Quick.Script.Enqueue(["The car ahead is {ahead.gap_s} away."]);
         stage.Ask("And what is the gap to the car ahead now?").UntilSilent();
         Assert.Equal("en", stage.Radio.LanguageNow);
         stage.Radio.Say(new Call("answer.gap-ahead", stage.Facts));
@@ -91,9 +91,9 @@ public sealed class SpokenLanguageTests
     public void The_brain_gets_the_rules_of_his_language_with_the_same_question()
     {
         var stage = new TalkStage();
-        stage.Brain.Script.Enqueue(["Você perde mais na saída da curva três."]);
+        stage.Quick.Script.Enqueue(["Você perde mais na saída da curva três."]);
         stage.Ask("Onde é que eu perco mais tempo, e por quê?").UntilSilent();
-        Assert.Contains("Fale sempre português do Brasil", stage.Brain.Requests[0].Rules, StringComparison.Ordinal);
+        Assert.Contains("Fale sempre português do Brasil", stage.Quick.Requests[0].Rules, StringComparison.Ordinal);
     }
 
     /// <summary>A voice for English that reads Spanish out is what he complained about. The words then stand on the card, in the language he has chosen.</summary>
@@ -103,7 +103,7 @@ public sealed class SpokenLanguageTests
         foreach (var (voices, follows) in new[] { (English, true), (All, false) })
         {
             var (stage, told) = Radio(voices, stage => stage.Settings.FollowsLanguage = follows);
-            stage.Brain.Script.Enqueue(["The car ahead is {ahead.gap_s} away."]);
+            stage.Quick.Script.Enqueue(["The car ahead is {ahead.gap_s} away."]);
             stage.Ask("Qual é a diferença para o da frente, por favor?").UntilSilent();
             stage.Radio.Tick();
             stage.Run(0.2);
@@ -120,7 +120,7 @@ public sealed class SpokenLanguageTests
         Assert.Equal("Helena", AiServices.VoiceNameFor(All, settings.In("es-ES")));
         Assert.Equal("Maria", AiServices.VoiceNameFor(All, settings.In("pt-PT")));
         var (stage, _) = Radio(All);
-        stage.Brain.Script.Enqueue(["Quedan {session.to_go_laps}."]);
+        stage.Quick.Script.Enqueue(["Quedan {session.to_go_laps}."]);
         stage.Ask("¿Cuántas vueltas nos quedan todavía?").UntilSilent();
         Assert.Equal("es-ES", stage.Radio.LanguageNow);
     }

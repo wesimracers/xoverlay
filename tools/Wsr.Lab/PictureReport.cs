@@ -71,12 +71,10 @@ internal static class PictureReport
         for (var i = 0; i < times; i++) RacePicture.Whole(race, rules);
         var cost = clock.Elapsed.TotalMicroseconds / times;
         var sheet = RacePicture.Whole(race, rules);
-        var json = sheet.ForTalk();
+        var json = sheet.ToJson();
         // One line per block, as it is easier to read; the AI gets it in one.
         Console.WriteLine(json.Replace("},\"", "},\n\"", StringComparison.Ordinal).Replace("],\"", "],\n\"", StringComparison.Ordinal));
         Console.WriteLine($"\n{sheet.Facts.Count} facts, {json.Length} characters, {cost:F0} microseconds, {race.Frame.CarCount} cars");
-        var seldom = RacePicture.Seldom(race, rules).ForTalk();
-        Console.WriteLine($"\nWhat hardly changes, {seldom.Length} characters:\n{seldom}");
     }
 
     /// <summary>One typical question for every look-up, and some that make no sense.</summary>
@@ -95,7 +93,7 @@ internal static class PictureReport
             var clock = Stopwatch.StartNew();
             var answer = Lookups.AnswerAsync(new ToolCall("1", name, input), race, rules, CancellationToken.None);
             var cost = clock.Elapsed.TotalMicroseconds;
-            var json = answer.GetAwaiter().GetResult().ForTalk();
+            var json = answer.GetAwaiter().GetResult().ToJson();
             Console.WriteLine($"\n{name} {input}  ({cost:F0} us, {json.Length} characters)\n{json}");
         }
     }

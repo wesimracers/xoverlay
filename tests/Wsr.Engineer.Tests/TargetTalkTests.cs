@@ -169,21 +169,21 @@ public sealed class TargetTalkTests
         Assert.Equal("answer.fuel", evening.Answer("¿Cuánta gasolina?", Language.Spain).Call.Name);
     }
 
-    /// <summary>In a mod nobody knows a number. Right after the corner "this one" is clear, and standing it is the one that was spoken of last.</summary>
+    /// <summary>He does not have to know its number. Right after the corner "this one" is clear, and standing it is the one that was spoken of last.</summary>
     [Fact]
-    public void Without_a_number_this_corner_is_the_last_one()
+    public void This_corner_is_the_last_one()
     {
         var evening = new Evening(Coach, hasNumbers: false).Drive(TargetStage.SlowerInside(Limit, 6), 8);
         evening.Director.BeginsToSpeak(evening.Race);
         var here = evening.Race.Track.CornerBefore(evening.Race.Frame.PlayerCar.LapFraction)!;
-        Assert.Equal("Copy. That corner is Hairpin now.", evening.Tell("Call this corner the Hairpin, please."));
+        Assert.Equal("Copy. Turn nine is Hairpin now.", evening.Tell("Call this corner the Hairpin, please."));
         Assert.Equal("Hairpin", evening.Race.Track.PlaceAt(here.Apex).Name);
-        // He gets out and asks for the worst corner. It has no name yet, only its place on the lap.
+        // He gets out and asks for the worst corner.
         evening.Game = frame => frame.Player.Driving = false;
         evening.Drive(Limit, 1);
         evening.Director.BeginsToSpeak(evening.Race);
-        Assert.Contains("percent of the lap", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
-        Assert.Equal("Copy. That corner is Karussell now.", evening.Tell("Call this corner Karussell."));
+        Assert.Contains("in turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
+        Assert.Equal("Copy. Turn seven is Karussell now.", evening.Tell("Call this corner Karussell."));
         Assert.Equal("Karussell", Asked("How does he take Karussell?"));
         // And a number of his own is one.
         Assert.Equal("Copy. That's turn five.", evening.Tell("Call that corner turn five."));
@@ -208,14 +208,14 @@ public sealed class TargetTalkTests
     public void Standing_it_is_the_corner_that_was_spoken_of_last()
     {
         var evening = new Evening(Coach, hasNumbers: false) { Game = frame => frame.Player.InPitStall = true }.Drive(TargetStage.SlowerInside(Limit, 6), 8);
-        Assert.Contains("percent of the lap", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
+        Assert.Contains("in turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
         evening.Tell("Radio check.");
         evening.Director.BeginsToSpeak(evening.Race);
-        Assert.Equal("Copy. That corner is Karussell now.", evening.Tell("Call that corner Karussell."));
+        Assert.Equal("Copy. Turn seven is Karussell now.", evening.Tell("Call that corner Karussell."));
         Assert.Equal("Karussell", evening.Race.Track.PlaceAt(3560 / TargetStage.Length).Name);
         // He has said it wrong, and puts it right.
         evening.Director.BeginsToSpeak(evening.Race);
-        Assert.Equal("Copy. That corner is Hairpin now.", evening.Tell("No, call that corner Hairpin."));
+        Assert.Equal("Copy. Turn seven is Hairpin now.", evening.Tell("No, call that corner Hairpin."));
         Assert.Equal("Hairpin", evening.Race.Track.PlaceAt(3560 / TargetStage.Length).Name);
     }
 
@@ -413,8 +413,8 @@ public sealed class TargetTalkTests
         Assert.Contains(stage.Cards, card => card.Text.Contains("The target carries more speed", StringComparison.Ordinal));
         // His next question goes to a brain, with all that was said before.
         stage.Ask("What do you make of that?").UntilSilent();
-        Assert.NotEmpty(stage.Brain.Requests);
-        var told = string.Join('\n', stage.Brain.Requests.Concat(stage.Other.Requests).SelectMany(request => request.History).Select(item => $"{item}").Concat(stage.Mouth.Made)
+        Assert.NotEmpty(stage.Quick.Requests);
+        var told = string.Join('\n', stage.Quick.Requests.Concat(stage.Deep.Requests).SelectMany(request => request.History).Select(item => $"{item}").Concat(stage.Mouth.Made)
             .Concat(stage.Voice.Sessions.SelectMany(session => session.Told.Append(session.Request.ToString()))));
         Assert.DoesNotContain("turn seven", told, StringComparison.Ordinal);
         Assert.DoesNotContain("0.4", told, StringComparison.Ordinal);
@@ -440,11 +440,11 @@ public sealed class TargetTalkTests
             stage.Radio.Say(Closed(secret) with { Name = "answer." + topic, Line = new Line("answer." + topic, 1, secret, [], 3) });
             return true;
         };
-        stage.Brain.Script.Enqueue([$"tool:compare_target {{\"corner\":{corner}}}"]);
+        stage.Quick.Script.Enqueue([$"tool:compare_target {{\"corner\":{corner}}}"]);
         stage.Ask("What exactly does this guy do better than me there?").UntilSilent();
         Assert.Equal([secret], stage.Speaker.Said);
         Assert.Equal((topic, corner, true), (stage.Handled[^1].Topic, stage.Handled[^1].Corner, stage.Handled[^1].IsLast));
-        var answer = Assert.Single(stage.Brain.Requests);
+        var answer = Assert.Single(stage.Quick.Requests);
         Assert.DoesNotContain("turn seven", string.Join('\n', answer.History), StringComparison.Ordinal);
     }
 }
