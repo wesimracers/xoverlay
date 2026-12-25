@@ -18,8 +18,6 @@ internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorksho
     public Task<(IReadOnlyList<PageSetting> Found, string Places)> FindAsync(string words, CancellationToken stop) =>
         OnWindow(() => Hands.Find(words, MostFound) is { Count: > 0 } found ? (found, "") : ((IReadOnlyList<PageSetting>)[], Hands.Places()), stop);
 
-    public Task<string> ListAsync(CancellationToken stop) => OnWindow(() => AppTools.List(Hands.All()), stop);
-
     public Task<PageChange> SetAsync(string id, string value, CancellationToken stop) => OnWindow(() => Hands.Set(id, value), stop);
 
     public Task<string> OrderAsync(string wish, string said, CancellationToken stop) => OnWindow(() =>
@@ -29,7 +27,7 @@ internal sealed class AppHands(IAppModel app, Action<Action> post, Func<IWorksho
         {
             // He has heard its question, or read it, and this is the answer.
             case WorkshopStep.Asks: desk.Answer(said); return "";
-            case WorkshopStep.Idle when desk.Worker.Length == 0: return "Nobody can do it: choose on the page Workshop who does the work.";
+            case WorkshopStep.Idle when desk.Worker.Length == 0: return "Nobody can do it: the workshop needs a key for an AI on the page Engineer.";
             case WorkshopStep.Idle: desk.Order(wish, withReport: true, said); return "";
             default: return $"The workshop is still at work on his last wish: {desk.State.Text}";
         }

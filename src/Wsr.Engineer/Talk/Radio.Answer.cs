@@ -81,7 +81,7 @@ public sealed partial class Radio
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token) { Changes = Changes, Refused = KeepRefused });
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token) { Changes = Changes });
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {

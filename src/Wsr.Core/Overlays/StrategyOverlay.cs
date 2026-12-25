@@ -106,7 +106,9 @@ public sealed class StrategyOverlay : Overlay
     public override bool HasData(OverlayContext context) => context.Race is { Session.IsRace: true, Finish.Finished: false, IsFilm: false };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened((Laps * style.DigitsToPixels(2.7f)) + (4 * style.Unit)), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
+        ((Laps * CellWidth(style)) + (4 * style.Unit), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
+
+    private static int CellWidth(OverlayStyle style) => style.DigitsToPixels(2.7f);
 
     private static int HeadHeight(OverlayStyle style) => (3 * style.RowHeight) + (2 * style.Unit);
 
@@ -252,16 +254,14 @@ public sealed class StrategyOverlay : Overlay
 
     private static void Strip(in Outlook now, RaceState race, OverlayStyle style, DisplayList list, int top)
     {
-        var (theme, unit, lane) = (style.Theme, style.Unit, LaneHeight(style));
-        var cell = (list.Width - (4 * unit)) / Laps;
+        var (theme, unit, lane, cell) = (style.Theme, style.Unit, LaneHeight(style), CellWidth(style));
         list.Fill(new Box(0, top, list.Width, StripHeight(style) - unit), style.SeeThrough ? theme.Glass : theme.PanelAlt);
-        var numbers = new Box((list.Width - (Laps * cell)) / 2, top + unit, Laps * cell, lane);
-        var lanes = new Box(numbers.X, numbers.Bottom + unit, numbers.Width, lane);
-        numbers = OverlayStyle.Middle(numbers, style.LabelHeight + (unit / 2));
+        var numbers = new Box(2 * unit, top + unit, Laps * cell, lane);
         Numbers(now, style, list, numbers);
         var (from, to) = (Math.Max(now.Window.First, now.Lap) - now.Lap, Math.Min(now.Window.Last - now.Lap, Laps - 1));
-        if (now.Stop is not null && from <= to) list.Fill(new Box(numbers.X + (from * cell) + style.Hair, numbers.Bottom, ((to - from + 1) * cell) - (2 * style.Hair), Math.Max(2, unit * 2 / 3)), theme.Key);
+        if (now.Stop is not null && from <= to) list.Fill(new Box(numbers.X + (from * cell) + 1, numbers.Bottom, ((to - from + 1) * cell) - 2, Math.Max(2, unit * 2 / 3)), theme.Key);
 
+        var lanes = new Box(numbers.X, numbers.Bottom + unit, numbers.Width, lane);
         Span<uint> taken = stackalloc uint[Lanes];
         Span<char> text = stackalloc char[32], place = stackalloc char[12];
         // What matters more comes first and gets its room.
@@ -299,7 +299,7 @@ public sealed class StrategyOverlay : Overlay
         {
             var (lap, planned) = (now.Lap + i, now.StopsOn(now.Lap + i));
             var box = new Box(Math.Max(0, row.X + (i * cell) - ((wide - cell) / 2)), row.Y, wide, row.Height);
-            if (planned || i == 0) list.Fill(box.Inset(style.Hair, 0), !planned ? theme.Mine : i == 0 && !now.PitsClosed ? theme.Caution : theme.Key, unit * 0.6f);
+            if (planned || i == 0) list.Fill(box.Inset(1, 0), !planned ? theme.Mine : i == 0 && !now.PitsClosed ? theme.Caution : theme.Key, unit * 0.6f);
             if (planned || wide == cell || (i == 0 && lap < 999) || (i % 2 == 0 && !now.StopsOn(lap - 1) && !now.StopsOn(lap + 1)))
                 list.Text(box, Format.Whole(buffer, lap), style.Label, planned ? theme.Panel : i == 0 || (lap >= now.Window.First && lap <= now.Window.Last) ? theme.Key : theme.Label, TextAlign.Center);
             if (lap == flag) Flag(list, new Box(row.X + ((i + 1) * cell) - 1, row.Y, unit * 2, row.Height), unit, theme);
@@ -334,7 +334,7 @@ public sealed class StrategyOverlay : Overlay
         if ((taken[lane] & needed) != 0) lane = 1 - lane;
         if ((taken[lane] & needed) != 0) return;
         taken[lane] |= needed;
-        var bar = OverlayStyle.Middle(new Box(lanes.X + (from * cell), lanes.Y + (lane * lanes.Height), (to - from + 1) * cell, lanes.Height), style.LabelHeight + (style.Unit / 2)).Inset(style.Hair);
+        var bar = new Box(lanes.X + (from * cell) + 1, lanes.Y + (lane * lanes.Height), ((to - from + 1) * cell) - 2, lanes.Height).Inset(0, 1);
         if (icon < 0) list.Fill(bar, style.Theme.Line, style.Unit * 0.6f);
         else list.Shape(new Box(bar.X + ((bar.Width - bar.Height) / 2), bar.Y, bar.Height, bar.Height).Inset(1), icon, ink);
         var room = inside ? bar : before ? new Box(lanes.X + (first * cell), bar.Y, (from - first) * cell, bar.Height) : new Box(bar.Right + style.Unit, bar.Y, cells * cell, bar.Height);

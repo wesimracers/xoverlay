@@ -11,8 +11,8 @@ public sealed unsafe class Surface : IDisposable
 {
     private readonly Rasterizer _rasterizer = new();
     private byte[] _mask = new byte[1024];
-    /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers. What glides has one for every part of a pixel by which it is moved.</summary>
-    private readonly Dictionary<(Shape Shape, int Width, int Height, float ShiftX, float ShiftY), byte[]> _shapes = [];
+    /// <summary>Icons that are not turned, ready to use: drawing one from its path costs as much as five numbers.</summary>
+    private readonly Dictionary<(Shape Shape, int Width, int Height), byte[]> _shapes = [];
     private void* _owned;
     private Box _clip;
 
@@ -57,13 +57,6 @@ public sealed unsafe class Surface : IDisposable
         for (var y = box.Y; y < box.Bottom; y++) new Span<uint>(Pixels + ((long)y * Stride) + box.X, Math.Max(0, box.Width)).Fill(value);
     }
 
-    /// <summary>Takes over the pixels of a picture of the same size.</summary>
-    public void Copy(Surface from, Box area)
-    {
-        area = area.Intersect(_clip);
-        for (var y = area.Y; y < area.Bottom; y++) from.Row(y).Slice(area.X, area.Width).CopyTo(new Span<uint>(Pixels + ((long)y * Stride) + area.X, area.Width));
-    }
-
     /// <summary>The whole picture goes back to four tenths of its strength. What is transparent stays so.</summary>
     public void Dim()
     {
@@ -88,21 +81,6 @@ public sealed unsafe class Surface : IDisposable
         {
             var row = Pixels + ((long)y * Stride);
             for (var x = box.X; x < box.Right; x++) row[x] = source + Scale(row[x], keep);
-        }
-    }
-
-    /// <summary>A box that lies a part of a pixel farther to the right and below: its edges are as strong as they cover their pixels.</summary>
-    public void FillShifted(Box box, float shiftX, float shiftY, Rgba color)
-    {
-        var strength = color.A / 255f;
-        for (var y = 0; y < 3; y++)
-        {
-            for (var x = 0; x < 3; x++)
-            {
-                var part = Box.FromEdges(box.X + (x switch { 0 => 0, 1 => 1, _ => box.Width }), box.Y + (y switch { 0 => 0, 1 => 1, _ => box.Height }),
-                    box.X + (x switch { 0 => 1, 1 => box.Width, _ => box.Width + 1 }), box.Y + (y switch { 0 => 1, 1 => box.Height, _ => box.Height + 1 }));
-                Fill(part, color.WithAlpha(strength * (x switch { 0 => 1 - shiftX, 1 => 1, _ => shiftX }) * (y switch { 0 => 1 - shiftY, 1 => 1, _ => shiftY })));
-            }
         }
     }
 
@@ -190,32 +168,6 @@ public sealed unsafe class Surface : IDisposable
         }
     }
 
-    /// <summary>A line through many points. Every pixel gets the most that any piece of it covers, so where two pieces meet nothing is painted twice.</summary>
-    /// <param name="points">x and y in turn, counted from <paramref name="x"/> and <paramref name="y"/>.</param>
-    /// <param name="box">Where all of it lies.</param>
-    public void Path(ReadOnlySpan<float> points, float x, float y, Box box, float thickness, Rgba color)
-    {
-        var area = box.Intersect(_clip);
-        if (area.IsEmpty) return;
-        if (_mask.Length < area.Area) _mask = new byte[area.Area];
-        var mask = _mask.AsSpan(0, (int)area.Area);
-        mask.Clear();
-        var half = thickness * 0.5f;
-        for (var i = 2; i < points.Length; i += 2)
-        {
-            float x0 = points[i - 2] + x, y0 = points[i - 1] + y, x1 = points[i] + x, y1 = points[i + 1] + y;
-            var piece = Box.FromEdges((int)MathF.Floor(Math.Min(x0, x1) - half - 1), (int)MathF.Floor(Math.Min(y0, y1) - half - 1),
-                (int)MathF.Ceiling(Math.Max(x0, x1) + half + 1), (int)MathF.Ceiling(Math.Max(y0, y1) + half + 1)).Intersect(area);
-            for (var row = piece.Y; row < piece.Bottom; row++)
-            {
-                var line = mask.Slice(((row - area.Y) * area.Width) + piece.X - area.X, piece.Width);
-                for (var column = 0; column < line.Length; column++)
-                    if (line[column] < 255) line[column] = Math.Max(line[column], (byte)Coverage(half + 0.5f - Distance(piece.X + column + 0.5f, row + 0.5f, x0, y0, x1, y1)));
-            }
-        }
-        BlendMask(area.X, area.Y, mask, area.Width, area.Height, area.Width, color, null);
-    }
-
     /// <summary>
     /// A curve with one value per pixel column, 0 at the bottom and 255 at the top of the box, newest value at the right.
     /// Drawing column by column keeps the line equally thick and never blends a pixel twice.
@@ -254,14 +206,11 @@ public sealed unsafe class Surface : IDisposable
         float Level(byte value) => box.Bottom - half - (value / 255f * usable);
     }
 
-    /// <param name="shiftX">Moves it by a part of a pixel to the right, and below.</param>
-    public void DrawShape(Box box, Shape shape, Rgba color, float turn, float shiftX = 0, float shiftY = 0)
+    public void DrawShape(Box box, Shape shape, Rgba color, float turn)
     {
-        var (width, height) = (box.Width, box.Height);
-        if (shiftX + shiftY > 0) box = box with { Width = width + 1, Height = height + 1 };
-        if (width <= 0 || height <= 0 || !box.Overlaps(_clip)) return;
+        if (box.IsEmpty || !box.Overlaps(_clip)) return;
         var needed = box.Width * box.Height;
-        var key = (shape, width, height, shiftX, shiftY);
+        var key = (shape, box.Width, box.Height);
         if (turn != 0 || !_shapes.TryGetValue(key, out var mask))
         {
             if (turn == 0) _shapes[key] = mask = new byte[needed];
@@ -270,7 +219,7 @@ public sealed unsafe class Surface : IDisposable
                 if (_mask.Length < needed) _mask = new byte[needed];
                 mask = _mask;
             }
-            shape.Render(_rasterizer, mask, box.Width, box.Height, turn, Math.Min(width, height), (width * 0.5f) + shiftX, (height * 0.5f) + shiftY);
+            shape.Render(_rasterizer, mask, box.Width, box.Height, turn);
         }
         BlendMask(box.X, box.Y, mask.AsSpan(0, needed), box.Width, box.Height, box.Width, color, null);
     }

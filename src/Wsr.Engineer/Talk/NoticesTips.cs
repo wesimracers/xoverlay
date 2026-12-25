@@ -73,11 +73,6 @@ internal sealed class TipNotice() : Notice("coaching")
     /// <summary>The places where he loses most to the leaders: those he heard of last, and those he is to hear of now.</summary>
     private IReadOnlyList<(Place Where, float Lost)> _toldPlaces = [], _places = [];
 
-    /// <summary>Whoever does not want to hear the time of every lap still hears where he loses it: that is a kind of its own.</summary>
-    public const string LapTimes = "lap-times";
-    public bool TellsTimes { get; set; } = true;
-    public override string KindOf(Remark remark) => remark.Call == LapAlone ? LapTimes : Kind;
-
     public override double Every => 0;
     public override bool Counts => false;
     public override bool AnyWords => false;
@@ -120,8 +115,7 @@ internal sealed class TipNotice() : Notice("coaching")
     private void AfterTheLine(RaceState race, in LapRecord lap)
     {
         const LapMarks noLap = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.First | LapMarks.Incomplete | LapMarks.Refuelled;
-        // In practice rolling home is no lap to speak of.
-        if ((lap.Marks & (_isRace ? noLap : noLap | LapMarks.Slow)) != 0 || !(lap.Time > 0)) return;
+        if ((lap.Marks & noLap) != 0 || !(lap.Time > 0)) return;
         var isWet = lap.Wetness >= WeatherSample.WetFrom || TyreMark.KindOf(lap.Tyre) == TyreKind.Wet;
         // The best lap in the dry is no measure in the rain.
         if (isWet != _bestWasWet) (_best, _bestWasWet) = (float.NaN, isWet);
@@ -135,7 +129,7 @@ internal sealed class TipNotice() : Notice("coaching")
         _unsaid = null;
         var talk = new LapTalk
         {
-            Time = TellsTimes ? lap.Time : float.NaN, Off = counts || off >= 0 ? off : float.NaN, Counts = counts,
+            Time = lap.Time, Off = counts || off >= 0 ? off : float.NaN, Counts = counts,
             OfClass = isBest && race.Info.Driver(race.Me) is { } me && race.Standings.Mine is { Count: > 1 } && lap.Time <= race.Laps.ClassBest(me.ClassId) + 0.001f, Turn = _turn++,
         };
         if (_isQualifying)
@@ -162,8 +156,8 @@ internal sealed class TipNotice() : Notice("coaching")
         else if (loss is not null) TellOf(race, _tip!, talk, isNews);
         // Whoever always does the same has nothing of his own to be measured against. Then the quickest of his class are the measure.
         else if (teaches && WorstToTheLeaders(race, number) is var worst && worst.HasName()) Tell(race, _isRace ? ToTheLeaders : LapAndLeaders, _isRace ? LapTime(race) : isNews, talk, worst);
-        // In a race the time alone is worth a word only after a best lap, or when he has heard nothing for long.
-        else if (TellsTimes && (!_isRace || (isBest && number - _toldBest >= BestLapsBetween) || IsTooQuiet(race))) Tell(race, LapAlone, isNews, talk);
+        // Rolling home is no lap to speak of, and in a race the time alone is worth a word only after a best lap, or when he has heard nothing for long.
+        else if (_isRace ? (isBest && number - _toldBest >= BestLapsBetween) || IsTooQuiet(race) : (lap.Marks & LapMarks.Slow) == 0) Tell(race, LapAlone, isNews, talk);
     }
 
     /// <summary>The lap and the place. What he has to do there is said before he is there again: then the reminder takes its place. A corner right behind the line comes too soon for that.</summary>
@@ -172,7 +166,7 @@ internal sealed class TipNotice() : Notice("coaching")
         var to = SecondsTo(race, tip.Brakes);
         if (to < TooSoon && tip.IsTold)
         {
-            if (TellsTimes) Tell(race, LapAlone, isNews, talk);
+            Tell(race, LapAlone, isNews, talk);
             return;
         }
         if (to < TooSoon) (tip.IsReminded, to) = (true, to + LapTime(race) - SayItThere);
@@ -191,9 +185,8 @@ internal sealed class TipNotice() : Notice("coaching")
     {
         if (_tip is not { } tip) return false;
         var now = default(TargetLoss);
-        // The corners may have been counted anew.
-        foreach (var loss in corners)
-            if (loss.Corner.Corner.Number == tip.Corner && LapPlace.Apart(loss.Corner.Corner.BrakingStart, tip.Brakes) <= SamePlace) now = loss;
+        foreach (var corner in corners)
+            if (corner.Corner.Corner.Number == tip.Corner) now = corner;
         // Behind another car, or on a lap that says nothing, nobody can tell: it stays as it was.
         if (now is null || now.Spoiled) return tip.Tried < Tries;
         if (now.Now < WorthTelling || tip.Tried >= (_isRace && Level != TalkLevel.Talkative ? TriesInRace : Tries))
@@ -238,8 +231,8 @@ internal sealed class TipNotice() : Notice("coaching")
     private void Follow(RaceState race, Open tip)
     {
         const TrackFlags danger = TrackFlags.Yellow | TrackFlags.Caution | TrackFlags.Red;
-        // On cold tyres, under a yellow flag and beside another car nobody is told to brake later.
-        var isCalm = (race.Frame.Flags & danger) == 0 && race.Frame.Player.Beside is SideBySide.Clear or SideBySide.Unknown && !IsBetweenStints(race);
+        // On cold tyres and under a yellow flag nobody is told to brake later.
+        var isCalm = (race.Frame.Flags & danger) == 0 && !IsBetweenStints(race);
         if (!tip.IsReminded && isCalm && CanBeDone(tip.Loss) && race.Now - tip.SaidAt > JustSaid && double.IsNaN(tip.Began) && Waits is not { Fate: Fate.Speaks }
             && SecondsTo(race, tip.Brakes) is > 2 and var seconds && seconds < (Waits is null ? RemindFrom : SayItThere))
         {
@@ -252,7 +245,7 @@ internal sealed class TipNotice() : Notice("coaching")
         if (double.IsNaN(tip.Began)) return;
         ref readonly var car = ref race.Frame.PlayerCar;
         if (float.IsNaN(tip.Braked) && race.Frame.Player.Brake > 0.05f) tip.Braked = car.LapFraction;
-        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack;
+        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack || race.Frame.Player.Beside is not (SideBySide.Clear or SideBySide.Unknown);
         if (!race.Passed(race.Me, tip.End, out var ended)) return;
         var took = (float)(ended - tip.Began);
         (tip.Began, tip.IsReminded) = (double.NaN, false);

@@ -42,10 +42,6 @@ internal enum Says : ulong
     Mean = 0x800_0000_0000_0000,
     /// <summary>He does not want to talk about it now: "I'll tell you later", "it doesn't matter", "I'm going out".</summary>
     Leave = 0x1000_0000_0000_0000,
-    /// <summary>"Not now", "another time": not this change or that one, but none of it today.</summary>
-    NotNow = 0x2000_0000_0000_0000,
-    /// <summary>"I'm coming in."</summary>
-    Coming = 0x4000_0000_0000_0000,
 }
 
 /// <summary>
@@ -241,7 +237,7 @@ public sealed partial record GarageWords
     private static Says Denied(Says says) => says switch
     {
         _ when (says & (Says.Better | Says.Worse)) != 0 => Says.Same,
-        _ when (says & (Says.Keep | Says.Repeat | Says.Back | Says.Stay | Says.Yes | Says.Test | Says.Compare | Says.Stop | Says.Next | Says.Try)) != 0 => Says.No,
+        _ when (says & (Says.Keep | Says.Repeat | Says.Back | Says.Stay | Says.Yes | Says.Test | Says.Compare | Says.Stop)) != 0 => Says.No,
         // It decides what may leave this PC.
         _ when (says & (Says.Own | Says.Bought | Says.Default)) != 0 => Says.Unsure,
         _ => says & ~(Says.Same | Says.Done | Says.Enough | Says.Nothing | Says.Front | Says.Rear),

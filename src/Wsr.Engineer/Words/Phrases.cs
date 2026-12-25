@@ -56,7 +56,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
     {
         var found = All.Value[call];
         if (found.Parts is not [var first, var last]) return Done(call, Find(found, sheet, room));
-        // What stands before it gets the room that is left. Without room for both only what counts is said.
+        // What stands before it gets the room that is left. Without room for both only what counts is said, in its short form.
         var (opening, main) = (Find(All.Value[first], sheet, 0), Find(All.Value[last], sheet, 0));
         if (main is null) return Done(first, Find(All.Value[first], sheet, room)) is { } alone ? alone with { Call = call, Urgency = found.Urgency } : null;
         if (opening is not null && opening.Seconds + main.Seconds <= room)
@@ -66,7 +66,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
             main = Done(last, main)!;
             return new Line(call, found.Urgency, $"{opening.Text} {main.Text}", [.. opening.Facts.Union(main.Facts)], opening.Seconds + main.Seconds) { When = [.. opening.When, .. main.When] };
         }
-        return Done(last, Find(All.Value[last], sheet, room))! with { Call = call, Urgency = found.Urgency, IsCut = opening is not null };
+        return Done(last, main)! with { Call = call, Urgency = found.Urgency, IsCut = opening is not null };
     }
 
     /// <summary>The next time it is the turn of other words.</summary>
