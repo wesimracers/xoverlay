@@ -7,26 +7,13 @@ using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>He comes back to his race at the worst moment, in the strangest way, or not alone.</summary>
-public sealed class DayOneReturnTests : IDisposable
+public sealed class DayOneReturnTests : ComesBack
 {
-    private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
-
-    private static RunningGame Game(Sim sim = Sim.IRacing, DemoScript? script = null) => new((script ?? Small) with { Sim = sim }, sim == Sim.IRacing ? "iracing-71-0" : "");
-
-    private AppRun Start(RunningGame game, IWorker? worker = null) => new(_folder, game, worker, new WallClock(game));
-
-    private FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
-
     [Fact]
     public void After_a_replay_file_the_race_is_still_known()
     {
@@ -114,11 +101,7 @@ public sealed class DayOneReturnTests : IDisposable
         {
             for (var step = 0; truth.Time < until; step++)
             {
-                truth.Step(0.1, frame);
-                game.Show(truth, frame);
-                game.Now += 0.1;
-                if (step % 2 == 0) game.WriteTiming();
-                game.WriteInstruments();
+                game.Follow(truth, 0.1, frame, timing: step % 2 == 0);
                 app?.Step();
             }
         }

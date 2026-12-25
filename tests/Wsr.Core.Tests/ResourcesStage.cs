@@ -6,16 +6,6 @@ using Wsr.Core.Race;
 
 namespace Wsr.Core.Tests;
 
-/// <summary>Knowledge that goes through real JSON and stays in memory: what one evening learns, the next one finds.</summary>
-internal sealed class Notebook : IKnowledge
-{
-    public readonly Dictionary<KnowledgeKey, byte[]> Pages = [];
-
-    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Pages.TryGetValue(key, out var page) ? JsonSerializer.Deserialize(page, type) : null;
-
-    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => Pages[key] = JsonSerializer.SerializeToUtf8Bytes(document, type);
-}
-
 /// <summary>A stage with a tank and tyres in car 0, both used up by the metres it drives.</summary>
 internal sealed class ResourcesStage
 {

@@ -8,26 +8,13 @@ using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>The app falls over in the middle of a race and is started again.</summary>
-public sealed class DayOneComebackTests : IDisposable
+public sealed class DayOneComebackTests : ComesBack
 {
-    private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, FuelAtStart = 0.3f };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
-
-    private static RunningGame Game(Sim sim = Sim.IRacing, DemoScript? script = null) => new((script ?? Small) with { Sim = sim }, sim == Sim.IRacing ? "iracing-71-0" : "");
-
-    private AppRun Start(RunningGame game, IWorker? worker = null) => new(_folder, game, worker, new WallClock(game));
-
-    private FileInfo[] Recordings => [.. RecordingFolder.All(Path.Combine(_folder, "recordings"))];
-
     [Theory]
     [InlineData(Sim.IRacing)]
     [InlineData(Sim.LeMansUltimate)]
@@ -333,23 +320,19 @@ public sealed class DayOneComebackTests : IDisposable
         Assert.Equal((0, 600), (replay.Damaged, Math.Round(replay.EndSessionTime)));
     }
 
-    /// <summary>He starts it again, sees nothing at once, ends it and starts it once more: his race is still there. Only an app that falls over it again and again must go on without it.</summary>
     [Fact]
-    public void A_recording_that_the_app_fell_over_twice_is_not_tried_again()
+    public void A_recording_that_the_app_fell_over_is_not_tried_again()
     {
-        var (game, app) = Crashed(400);
-        app.Crash();
-        foreach (var second in (int[])[401, 402])
-        {
-            app = Start(game);
-            game.Run(second, 0.25, app);
-            Assert.True(app.Race.Session.SawStart);
-            app.Crash();                            // right after it: perhaps because of it
-        }
-        using var last = Start(game);
-        game.Run(500, 0.25, last);
-        AssertEmpty(last, from: 402);
-        Assert.Equal("This session starts empty: reading its first part failed twice.", last.Comeback!.Note);
+        var (game, first) = Crashed(400);
+        first.Crash();
+        var second = Start(game);
+        game.Run(401, 0.25, second);
+        Assert.True(second.Race.Session.SawStart);
+        second.Crash();                             // right after it: perhaps because of it
+        using var third = Start(game);
+        game.Run(500, 0.25, third);
+        AssertEmpty(third, from: 401);
+        Assert.Equal("This session starts empty: reading its first part failed last time.", third.Comeback!.Note);
     }
 
     /// <summary>What cannot be noted is not tried: nobody would know that this start fell over it.</summary>
@@ -713,7 +696,7 @@ public sealed class DayOneComebackTests : IDisposable
     }
 
     /// <summary>Whatever it claims to know is what somebody knows who has seen everything.</summary>
-    internal static void AssertNothingInvented(RaceState whole, RaceState again, bool sawAllFuel = true)
+    internal static void AssertNothingInvented(RaceState whole, RaceState again)
     {
         for (var car = 0; car < whole.Frame.CarCount; car++)
         {
@@ -746,7 +729,7 @@ public sealed class DayOneComebackTests : IDisposable
         // The first lap alone, from the start line on, says little.
         if (again.Fuel.LapsKnown > 2) Near("fuel per lap", whole.Fuel.PerLap, again.Fuel.PerLap, whole.Fuel.PerLap * 0.06f);
         Near("fuel", whole.Fuel.Level, again.Fuel.Level, 0.01f);
-        if (sawAllFuel) Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
+        Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
         // Who has not seen a whole lap yet can only guess how long the way to the leader or to the flag is. But he does not say that somebody is right behind him who is not.
         Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));

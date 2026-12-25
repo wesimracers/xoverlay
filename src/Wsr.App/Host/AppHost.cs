@@ -234,8 +234,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             service.Check();
             var state = service.State;
             if (state.Text.Length == 0) continue;       // nothing to say about it
-            parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
-            if (state.Health == ServiceHealth.Broken) trouble = state.Text;
+            parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
+            if (state.Health == Health.Broken) trouble = state.Text;
         }
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
         if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
@@ -283,8 +283,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     {
         try
         {
-            // While it ends it answers nothing any more: whoever starts the app at that moment then knows that this one does not stay.
-            if (_instance is { _shell: not null, _ended: false } host && host.Receive(message, w, l)) return message is OpenMessage or User32.WM_QUERYENDSESSION ? 1 : 0;
+            if (_instance is { _tray: not null } host && host.Receive(message, w, l)) return message == User32.WM_QUERYENDSESSION ? 1 : 0;
         }
         catch (Exception error)
         {

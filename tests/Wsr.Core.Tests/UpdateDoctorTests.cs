@@ -7,6 +7,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -161,18 +162,10 @@ public sealed class UpdateDoctorTests
         Assert.Equal((true, false), (found.Serious, Checks.PitRules(now, before, stops: false)!.Serious));
     }
 
-    private sealed class Remembers : IKnowledge
-    {
-        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _kept = [];
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => (T?)_kept.GetValueOrDefault(key);
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = document;
-    }
-
     [Fact]
     public void The_rules_of_the_last_race_in_this_car_are_compared_on_the_grid_and_only_there()
     {
-        var knowledge = new Remembers();
+        var knowledge = new KeptKnowledge();
 
         List<string> Race(string car, string tag, SessionKind kind = SessionKind.Race)
         {

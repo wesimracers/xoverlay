@@ -6,6 +6,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -22,7 +23,7 @@ internal static class OldRaces
     {
         foreach (var (file, began) in files.Select(file => (File: file, Began: BeganAt(file))).OrderBy(each => each.Began))
         {
-            var (clock, started) = (new Clock { Now = began }, DateTime.UtcNow);
+            var (clock, started) = (new StandingClock(began), DateTime.UtcNow);
             using (var memory = new RaceMemory(folder, RunAtOnce.Instance, clock))
             {
                 memory.Apply(new AppSettings());
@@ -72,12 +73,6 @@ internal static class OldRaces
                 if (value is JsonValue text && text.TryGetValue(out DateTimeOffset at) && at.UtcDateTime >= since) node[name] = date;
                 else if (value is not null and not JsonValue) Date(value);
         }
-    }
-
-    private sealed class Clock : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; }
-        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
     }
 
     private sealed class Careful(IKnowledge known) : IKnowledge

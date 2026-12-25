@@ -4,12 +4,17 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Review;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>One player on a lap of 4000 metres in 60 seconds, and things that happen to him.</summary>
 public sealed class IncidentsTests
 {
+    private int _evenings;
+
+    private static string IncidentsIn(KeptKnowledge shelf) => Assert.Single(shelf.Texts, text => text.Key.Topic == "incidents").Value;
+
     /// <summary>A session with a driver to whom a test can do things.</summary>
     private sealed class Drive
     {
@@ -72,28 +77,6 @@ public sealed class IncidentsTests
         }
 
         public void To(double place) => Stage.RunTo(Math.Floor(Stage.Cars[0].Distance) + place + (Stage.Cars[0].Distance % 1 > place ? 1 : 0));
-    }
-
-    /// <summary>Keeps documents as the real store does: as text.</summary>
-    private sealed class Shelf : IKnowledge
-    {
-        public readonly Dictionary<KnowledgeKey, string> Texts = [];
-        public int Evenings;
-        public string Incidents => Assert.Single(Texts, text => text.Key.Topic == "incidents").Value;
-
-        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument
-        {
-            try
-            {
-                return Texts.TryGetValue(key, out var text) ? JsonSerializer.Deserialize(text, type) : null;
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
-        }
-
-        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => Texts[key] = JsonSerializer.Serialize(document, type);
     }
 
     // ---- points ----
@@ -571,7 +554,7 @@ public sealed class IncidentsTests
     [Fact]
     public void Three_times_at_one_place_in_two_evenings_is_a_hot_spot()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         Evening(shelf, 6, drive => Assert.All(drive.Book.HotSpots, spot => Assert.False(spot.Proven)), 0.302, 0.304, 0.71);
         Evening(shelf, 4, drive =>
         {
@@ -585,7 +568,7 @@ public sealed class IncidentsTests
             // The page before the next race shows it.
             Assert.Equal(("at 31 % of the lap", spot), Assert.Single(Preparation.Of(drive.Stage.Race, Remembered.Of(drive.Stage.Race)).Trouble));
         }, 0.303, 0.05);
-        Assert.NotEmpty(shelf.Incidents);
+        Assert.NotEmpty(IncidentsIn(shelf));
         // Another class has its own memory.
         var other = new Drive(knowledge: shelf);
         other.Stage.Info = other.Stage.Info with { Drivers = [other.Stage.Info.Drivers[0]! with { ClassName = "GTP" }] };
@@ -598,16 +581,16 @@ public sealed class IncidentsTests
     [InlineData("")]
     public void A_race_that_is_taken_up_again_does_not_count_twice(string name)
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         for (var i = 0; i < 2; i++)
             Evening(shelf, 3, static drive => Assert.Equal((2, 1), (Assert.Single(drive.Book.HotSpots).Count, drive.Book.HotSpots[0].Sessions)), name, 0.302, 0.304);
-        Assert.Equal(2, JsonSerializer.Deserialize(shelf.Incidents, IncidentJson.Default.IncidentDocument)!.Records.Length);
+        Assert.Equal(2, JsonSerializer.Deserialize(IncidentsIn(shelf), IncidentJson.Default.IncidentDocument)!.Records.Length);
     }
 
     [Fact]
     public void A_race_in_which_the_app_was_started_again_is_one_session()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         Evening(shelf, 2, static _ => { }, "iracing-1-0", 0.302, 0.304);
         Evening(shelf, 2, static drive => Assert.Equal((3, 1, false), (drive.Book.HotSpots[0].Count, drive.Book.HotSpots[0].Sessions, drive.Book.HotSpots[0].Proven)), "iracing-1-0", 0.05, 0.303);
         Evening(shelf, 2, static drive => Assert.Equal((4, 2, true), (drive.Book.HotSpots[0].Count, drive.Book.HotSpots[0].Sessions, drive.Book.HotSpots[0].Proven)), "iracing-2-0", 0.05, 0.303);
@@ -618,16 +601,16 @@ public sealed class IncidentsTests
     [InlineData("""{"Records":null,"Visits":1,"Seconds":null,"Passes":null,"Event":""}""")]
     public void A_file_with_parts_missing_counts_as_none(string text)
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         shelf.Texts[new KnowledgeKey("incidents", Sim.IRacing, "stage", "GT3")] = text;
         Evening(shelf, 2, static drive => Assert.Equal(1, drive.Book.Session[0].Visit), 0.302, 0.304);
-        Assert.Equal(2, JsonSerializer.Deserialize(shelf.Incidents, IncidentJson.Default.IncidentDocument)!.Records.Length);
+        Assert.Equal(2, JsonSerializer.Deserialize(IncidentsIn(shelf), IncidentJson.Default.IncidentDocument)!.Records.Length);
     }
 
-    private static void Evening(Shelf shelf, int laps, Action<Drive> atTheEnd, params double[] places) => Evening(shelf, laps, atTheEnd, $"evening {++shelf.Evenings}", places);
+    private void Evening(KeptKnowledge shelf, int laps, Action<Drive> atTheEnd, params double[] places) => Evening(shelf, laps, atTheEnd, $"evening {++_evenings}", places);
 
     /// <summary>A race with an incident of four points at each of these places, on one lap after the other.</summary>
-    private static void Evening(Shelf shelf, int laps, Action<Drive> atTheEnd, string name, params double[] places)
+    private void Evening(KeptKnowledge shelf, int laps, Action<Drive> atTheEnd, string name, params double[] places)
     {
         var drive = new Drive(knowledge: shelf);
         drive.Stage.Info = drive.Stage.Info with { EventKey = name };
@@ -646,7 +629,7 @@ public sealed class IncidentsTests
     [Fact]
     public void What_the_moments_have_in_common_is_compared_with_the_other_passes()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         // Three evenings: dry most of the time, and every time it is damp the car leaves the road at the same place.
         for (var evening = 0; evening < 3; evening++) Damp(shelf, 12, 2, static _ => { }, 0, 1);
         Damp(shelf, 3, 0, drive =>
@@ -698,7 +681,7 @@ public sealed class IncidentsTests
     [Fact]
     public void What_is_always_so_explains_nothing()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         for (var evening = 0; evening < 3; evening++) Damp(shelf, 0, 12, static _ => { }, 5, 8);
         Damp(shelf, 0, 1, drive =>
         {
@@ -708,11 +691,11 @@ public sealed class IncidentsTests
     }
 
     /// <param name="incidents">Damp laps on which the car leaves the road at the same place.</param>
-    private static void Damp(Shelf shelf, int dryLaps, int dampLaps, Action<Drive> atTheEnd, params int[] incidents)
+    private void Damp(KeptKnowledge shelf, int dryLaps, int dampLaps, Action<Drive> atTheEnd, params int[] incidents)
     {
         var drive = new Drive(knowledge: shelf);
         // No two evenings are the same to the second.
-        (drive.Stage.Time, drive.Stage.Step) = (drive.Stage.Time + (37 * ++shelf.Evenings), 0.2);
+        (drive.Stage.Time, drive.Stage.Step) = (drive.Stage.Time + (37 * ++_evenings), 0.2);
         drive.Start();
         drive.Stage.Run(dryLaps * 60);
         drive.Stage.Weather.Wetness = 3;
@@ -729,7 +712,7 @@ public sealed class IncidentsTests
     [Fact]
     public void A_known_place_is_announced_only_when_it_is_like_the_other_times()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         for (var evening = 0; evening < 3; evening++) Damp(shelf, 12, 2, static _ => { }, 0, 1);
         var drive = new Drive(knowledge: shelf).Start(1);
         drive.Stage.Run(120, () => Assert.Null(drive.Book.Approaching));
@@ -758,7 +741,7 @@ public sealed class IncidentsTests
     [Fact]
     public void Nothing_is_announced_in_qualifying()
     {
-        var shelf = new Shelf();
+        var shelf = new KeptKnowledge();
         for (var evening = 0; evening < 3; evening++) Damp(shelf, 12, 2, static _ => { }, 0, 1);
         var drive = new Drive(kind: SessionKind.Qualifying, knowledge: shelf);
         drive.Stage.Weather.Wetness = 3;

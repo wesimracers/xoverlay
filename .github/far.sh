@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.App.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sed "s/ \[.*//" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build & dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build; wait

@@ -7,6 +7,7 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Core.Web;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -14,7 +15,7 @@ namespace Wsr.Core.Tests;
 public sealed class WebHostTests : IDisposable
 {
     private readonly DotNetWeb _web = new();
-    private readonly Secrets _secrets = new();
+    private readonly MemorySecrets _secrets = new();
     private readonly int _port = FreePort();
     private readonly WebHost _host;
     private volatile string _home = "127.0.0.2";
@@ -190,16 +191,5 @@ public sealed class WebHostTests : IDisposable
     {
         _host.Dispose();
         _web.Dispose();
-    }
-
-    private sealed class Secrets : ISecretStore
-    {
-        private readonly ConcurrentDictionary<string, string> _all = new();
-
-        public bool Has(string name) => _all.ContainsKey(name);
-
-        public string? Read(string name) => _all.GetValueOrDefault(name);
-
-        public void Write(string name, string? value) => _all[name] = value ?? "";
     }
 }

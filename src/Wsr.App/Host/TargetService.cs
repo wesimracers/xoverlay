@@ -32,11 +32,11 @@ internal sealed class TargetService(IAppModel app, RaceLoop loop, OverlayContext
         get
         {
             var settings = app.Settings.Race.Target;
-            if (settings.Sound && speaker.Problem.Length > 0) return new ServiceState(ServiceHealth.Attention, speaker.Problem);
-            if (laps.Now is not { } now) return settings.Lap == TargetSettings.None ? ServiceState.Off : new ServiceState(ServiceHealth.Waiting, "Waits for a car, or for a lap to drive against");
+            if (settings.Sound && speaker.Problem.Length > 0) return new ServiceState(Health.Attention, speaker.Problem);
+            if (laps.Now is not { } now) return settings.Lap == TargetSettings.None ? ServiceState.Off : new ServiceState(Health.Waiting, "Waits for a car, or for a lap to drive against");
             Span<char> buffer = stackalloc char[16];
             var which = now.Source == TargetSource.OwnBest ? "Your own best lap" : now.Id == settings.Lap ? "The lap you have chosen" : "The fastest lap file for this car and track";
-            return new ServiceState(ServiceHealth.Good, $"{which}, {Format.LapTime(buffer, now.Time)}{(settings.Sound ? ", with ticks" : "")}");
+            return new ServiceState(Health.Good, $"{which}, {Format.LapTime(buffer, now.Time)}{(settings.Sound ? ", with ticks" : "")}");
         }
     }
 

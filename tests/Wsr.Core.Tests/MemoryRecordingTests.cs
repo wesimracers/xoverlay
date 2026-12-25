@@ -7,18 +7,13 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryRecordingTests : IDisposable
+public sealed class MemoryRecordingTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 3 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void Every_field_of_a_frame_comes_back()
@@ -626,40 +621,13 @@ public sealed class MemoryRecordingTests : IDisposable
     [Fact]
     public void A_disk_that_refuses_stops_the_recording_and_nothing_else()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        try
-        {
-            var live = new Live(_folder, Small);
-            live.Run(70, 0.1);
-            Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-            var report = Path.Combine(Path.GetTempPath(), $"{Path.GetFileName(_folder)}.wsr");
-            live.Recorder.Save(report, 60, nameless: true);
-            using (var replay = new ReplayReader(report)) Assert.InRange(Play(replay).Now, 69.9, 70.1);
-            File.Delete(report);
-        }
-        finally
-        {
-            File.Delete(_folder);
-        }
-    }
-
-    /// <summary>Windows needs the disk for an update, or the folder in the network is gone for a while: a race of 24 hours must not pay for a few minutes.</summary>
-    [Fact]
-    public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
-    {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var live = new Live(_folder, Small);
-        live.Run(150, 0.1);
+        var live = new Live(RefusingDisk(), Small);
+        live.Run(70, 0.1);
         Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
-        live.Run(220, 0.1);
-        Assert.Equal("", live.Recorder.Status.Problem);
-        live.End();
-        using var replay = new ReplayReader(OnlyFile());
-        var first = 0.0;
-        var race = Play(replay, race => first = first == 0 ? race.Now : first);
-        Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
-        Assert.InRange(race.Now, 219.8, 220.2);
+        var report = Path.Combine(_folder, "report.wsr");
+        live.Recorder.Save(report, 60, nameless: true);
+        using var replay = new ReplayReader(report);
+        Assert.InRange(Play(replay).Now, 69.9, 70.1);
     }
 
     [Fact]

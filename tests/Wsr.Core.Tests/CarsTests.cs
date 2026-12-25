@@ -1,16 +1,14 @@
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class CarsTests : IDisposable
+public sealed class CarsTests : WithFolder
 {
     private static readonly CarLibrary Ours = new();
     private static readonly List<CarFacts> All = [.. Ours.All];
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-cars").FullName;
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private static CarFacts Car(string path) => Ours.Find(path)!;
 

@@ -7,6 +7,7 @@ using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Tests.FactTests;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests.GarageTests;
@@ -24,7 +25,7 @@ public sealed class GarageBrainTests
         var (brain, voice, settings) = (new Planned(rounds), new Mute(), stage.Settings.Engineer);
         var parts = new EngineerParts(new(null, "", ""), new(brain, "deep", ""), new(null, "", ""), new(voice, "", ""), new(null, "", ""), "");
         var setup = new RadioSetup(parts, voice, settings, new PictureRules(new Units(true, true), Names: false, stage.Settings.SetupLab.BoughtSetupsAllowed, stage.Lab.Shelf)) { Knows = stage.Desk.Knows };
-        var thinker = new Thinker(setup, new Here(stage.Race), stage.Director.Handle, new SpeakingTime(Languages.Parse(settings.Language)), TimeProvider.System);
+        var thinker = new Thinker(setup, new Still(stage.Race), stage.Director.Handle, new SpeakingTime(Languages.Parse(settings.Language)), TimeProvider.System);
         // The app hears every question first: whoever names the manual may have it read.
         if (GarageWords.Read(question, Languages.Parse(settings.Language)) is { } words) stage.Desk.Take(words, stage.Race, canThink: true);
         var said = new List<string>();
@@ -188,18 +189,6 @@ public sealed class GarageBrainTests
     }
 
     // ---- stand-ins ----
-
-    /// <summary>The race is asked where it stands: here everything runs on one thread.</summary>
-    private sealed class Here(RaceState race) : IRaceAccess
-    {
-        public double Clock => race.Now;
-
-        public void Follow(Action<RaceState>? everyFrame)
-        {
-        }
-
-        public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop) => Task.FromResult(question(race));
-    }
 }
 
 /// <summary>Says or asks what the test has planned, one after the other: "tool:name {arguments}" is a look-up or a form.</summary>
@@ -230,19 +219,5 @@ internal sealed class Planned(string[] rounds) : IBrain
         }
         yield return new BrainText(next);
         yield return new BrainDone(StopReason.Finished, new BrainTurn(request.CacheKey, request.Model, next, [], default));
-    }
-}
-
-internal sealed class Mute : ITextToSpeech
-{
-    public string Provider => "windows";
-    public int SampleRate => 24_000;
-    public IReadOnlyList<VoiceInfo> Voices => [];
-    public bool Exact => true;
-
-    public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
-    {
-        await Task.CompletedTask;
-        yield break;
     }
 }

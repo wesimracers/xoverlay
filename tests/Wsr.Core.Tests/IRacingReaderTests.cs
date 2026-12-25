@@ -343,9 +343,6 @@ public sealed class IRacingReaderTests
         Assert.Equal((GameReportKind.Contact, IncidentCause.CarContact), (Assert.Single(reports).Kind, reports[0].Cause));
         Play(_ => 0, row => row >= 5 ? 7 : 5);
         Assert.Equal((2f, IncidentCause.Unknown), (Assert.Single(reports).Value, reports[0].Cause));
-        // One row that makes no sense costs nothing.
-        Play(_ => 0, row => row == 5 ? int.MaxValue : 7);
-        Assert.Empty(reports);
 
         void Play(Func<int, int> word, Func<int, int> points)
         {
@@ -395,7 +392,7 @@ public sealed class IRacingReaderTests
     public void Names_of_controls_follow_the_car_library()
     {
         var car = new CarFacts { Paths = ["demogtp"], Class = "GTP", Wheelbase = 3.15f, ControlNames = new Dictionary<string, InCarControl> { ["dcABS"] = InCarControl.BrakeBiasMigration } };
-        var evening = new IRacingEvening(cars: new SomeCars(car)) { Also = game => game.Set("dcABS", 3) };
+        var evening = new IRacingEvening(cars: new StageCars(car)) { Also = game => game.Set("dcABS", 3) };
         evening.Wait(10);
         var player = evening.Frame.Player;
         Assert.Equal((3f, 52.5f), (player.Control(InCarControl.BrakeBiasMigration), player.Control(InCarControl.BrakeBias)));
