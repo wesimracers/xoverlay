@@ -1054,11 +1054,11 @@ pt    any  O carro gasta {fuel.use_l_per_lap}.
 es-ES any  El coche gasta {fuel.use_l_per_lap}.
 es-419 any  El auto gasta {fuel.use_l_per_lap}.
 
-[sum.learned-lane] 4 pit.in_the_lane_s
-en    any  A visit to the pits takes {pit.in_the_lane_s}, from entry to exit.
-pt-BR any  Uma passagem pelos boxes leva {pit.in_the_lane_s}, da entrada à saída.
-pt-PT any  Uma passagem pelas boxes demora {pit.in_the_lane_s}, da entrada à saída.
-es    any  Una pasada por boxes dura {pit.in_the_lane_s}, de la entrada a la salida.
+[sum.learned-lane] 4 pit.costs_s
+en    any  A visit to the pits costs {pit.costs_s} in the lane.
+pt-BR any  Uma passagem pelos boxes custa {pit.costs_s} no pit lane.
+pt-PT any  Uma passagem pelas boxes custa {pit.costs_s} no pit lane.
+es    any  Una pasada por boxes cuesta {pit.costs_s} en la calle de boxes.
 
 [sum.learned-test] 4
 ? test.change test.better_by_s_per_lap test.verdict=proven
