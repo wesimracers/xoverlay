@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/race tools/tmp
+mkdir -p out/buttons tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,37 +106,37 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/race.ps1 <<'EOF_FIRST'
+cat > tools/tmp/buttons.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
-$user = (Resolve-Path 'out/user').Path; Copy-Item "$user/Documents/*" "$env:USERPROFILE/Documents" -Recurse -Force
+function Press($code, $ms = 60) { [W]::keybd_event($code, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds $ms; [W]::keybd_event($code, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300 }
 $data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
-@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1; talks = 'talkative' } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"" -PassThru; Wait-Window | Out-Null; Start-Sleep 3; Shot 'start'
-function ToFront { [W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1 }
-# a whole race of an hour in ten minutes, from the first lap on
-Play 'iracing' @('scene=dry', 'at=5', 'minutes=13', 'speed=6') 20; Shot 'race-early'
-Start-Sleep 60; Shot 'race-1'
-ToFront; foreach ($page in 'Before the race', 'Setup', 'Engineer') { Click $page; Start-Sleep 1; Shot "during-$page"; List "$page during the race" }
-for ($i = 2; $i -lt 10; $i++) { Start-Sleep 55; [W]::MoveWindow((Window), 700, 100, 1180, 820, $true) | Out-Null; Shot "race-$i" }
-Start-Sleep 100; Shot 'finish'
-End-Game; Start-Sleep 5; ToFront
-foreach ($page in 'Home', 'After the race', 'Races', 'Before the race', 'Setup') { Click $page; Start-Sleep 2; Shot "after-$page"; List "$page after the race"; Wheel 60 1000 600; Shot "after-$page-end"; Top }
-Click 'Races'; Start-Sleep 1; $row = @(Nodes | Where-Object { $_.Current.Name -like 'When *' })[0]; if ($row) { $r = $row.Current.BoundingRectangle; ClickAt ([int]($r.X + 40)) ([int]($r.Y + 10)); Start-Sleep 1; Shot 'one-race'; List 'one race' }
-# the second game with the same data
-Play 'lmu' @('scene=dry', 'at=5', 'minutes=5', 'speed=6') 20; Shot 'lmu'; Start-Sleep 150; Shot 'lmu-later'; End-Game; ToFront
-foreach ($page in 'After the race', 'Races', 'Setup', 'Before the race') { Click $page; Start-Sleep 1; Shot "lmu-$page"; List "$page after LMU" }
-Stop-Process $p; $p.WaitForExit(); Get-Content "$data/logs/*.log"
-Get-ChildItem $data -Recurse -File | ForEach-Object { '{0} {1}' -f $_.Length, $_.FullName.Substring($data.Length + 1) }
+@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1 }; overlays = @{ now = @{ on = $true }; engineer = @{ on = $true }; relative = @{ on = $true }; fuel = @{ on = $true }; strategy = @{ on = $true } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Wait-Window | Out-Null; Start-Sleep 2
+Click 'Buttons'; Start-Sleep 1; Shot 'buttons-empty'; List 'buttons, nothing yet'
+Click 'Talk to the engineer'; Start-Sleep 1; Shot 'asks-for-button'; List 'he asks for the button'
+Press 0x78; Start-Sleep 1; Shot 'button-known'; List 'the button is known'          # F9
+Click 'Add'; Start-Sleep 1; Shot 'added'; List 'added'
+# the search leads to a job without a button: Confirm on F10
+Click 'Find a setting'; SendText 'confirm'; Start-Sleep 1; Shot 'find-confirm'; Click 'Choose a button'; Start-Sleep 1; Press 0x79; Start-Sleep 1; Shot 'confirm-known'; Click 'Add'; Start-Sleep 1; Shot 'confirm-added'; List 'after both'
+Press 0x78 200; Shot 'lights-up'
+# a race: what happens when he holds, taps and confirms, without a key
+Play 'iracing' @('scene=busy', 'at=1500', 'minutes=6') 20; Shot 'race'
+Press 0x78 1500; Start-Sleep 1; Shot 'held'; Start-Sleep 3; Shot 'held-later'
+Press 0x78 80; Start-Sleep 1; Shot 'tapped'; Start-Sleep 3; Shot 'tapped-later'
+Press 0x79 80; Start-Sleep 1; Shot 'confirmed'
+for ($i = 0; $i -lt 6; $i++) { Start-Sleep 20; Shot "race-$i" }
+End-Game
+Get-Process wesimracers -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $App } | Stop-Process; Start-Sleep 2; Get-Content "$data/logs/*.log"
 Remove-Item "$data/recordings" -Recurse -Force -ErrorAction SilentlyContinue
 EOF_FIRST
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/race.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/race  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/buttons.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/buttons  2>&1
 rm -rf out/user out/app
