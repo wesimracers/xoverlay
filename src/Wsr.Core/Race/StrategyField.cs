@@ -472,7 +472,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     public int CountPlaces()
     {
         const float play = 1.5f;
-        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar is { InWorld: false } or { LapsCompleted: < 3 }) return 0;
+        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar.LapsCompleted < 3) return 0;
         var place = 1;
         for (var car = 0; car < race.Frame.CarCount; car++)
         {

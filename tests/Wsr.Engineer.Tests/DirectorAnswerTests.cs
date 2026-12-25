@@ -525,6 +525,22 @@ public sealed class DirectorAnswerTests
     }
 
     [Fact]
+    public void Whoever_wants_to_know_when_few_laps_are_left_hears_how_many_there_are_then()
+    {
+        var race = OnTrack();
+        var left = (int)race.Race.Finish.LapsToGo;
+        Assert.True(race.Director.Handle(Hearing.Understand($"Me avisa quando faltarem {left} voltas.", Language.Brazil), race.Race));
+        race.Run(8);
+        const string copied = "Copy. I'll tell you with ";
+        var said = race.Line.Heard.Last(heard => heard.Call.Name == "order.set").Text;
+        Assert.StartsWith(copied, said, StringComparison.Ordinal);
+        race.To(race.Race.Frame.PlayerCar.Lap + 1, 0.5f);
+        // The same number of laps as it was read back.
+        Assert.Contains(said[copied.Length..^1], Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.laps").Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(race.Race.Orders.Open);
+    }
+
+    [Fact]
     public void An_order_is_told_although_he_has_just_asked_for_the_same()
     {
         var race = OnTrack();
@@ -682,6 +698,27 @@ public sealed class DirectorAnswerTests
         Assert.True(race.Director.Handle(Hearing.Understand("Copy, boxing this lap", Language.English), race.Race));
         race.Run(5);
         Assert.DoesNotContain("radio.copy", race.Said);
+    }
+
+    /// <summary>"¿Paro en esta vuelta?" comes out of the free ears as "vale en esta vuelta" now and then, and the question of every race got silence for an answer.</summary>
+    [Theory]
+    [InlineData("Vale en esta vuelta.", Language.Spain)]
+    [InlineData("Bueno en esta vuelta", Language.LatinAmerica)]
+    [InlineData("Ok, nessa volta.", Language.Brazil)]
+    [InlineData("Okay, this lap.", Language.English)]
+    public void An_okay_about_this_lap_says_that_he_has_heard_our_call_and_without_one_it_was_the_question(string said, Language language)
+    {
+        var race = OnTrack().Stops(12);
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        Assert.True(race.Until(() => race.Times("answer.pit") == 1, 20), race.Story());
+
+        race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        race.Run(5);
+        Assert.DoesNotContain("answer.pit", race.Said);
     }
 
     /// <summary>"Last lap?" "Last lap, thirty-five two." With two laps to go he would take that for a yes.</summary>

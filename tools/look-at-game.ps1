@@ -4,26 +4,8 @@
 #
 #   powershell -ExecutionPolicy Bypass -File look-at-game.ps1 -Game iracing -Seconds 120 -Name replay
 #   powershell -ExecutionPolicy Bypass -File look-at-game.ps1 -Game lmu -Seconds 120 -Name practice
-#
-# It also takes a picture of all monitors, so that nobody has to leave the game for it. -Seconds is the time until then:
-#   powershell -ExecutionPolicy Bypass -File look-at-game.ps1 -Game picture -Name B2-start -Seconds 3
-param([ValidateSet('iracing', 'lmu', 'picture')][string]$Game = 'iracing', [int]$Seconds = $(if ($Game -eq 'picture') { 0 } else { 120 }), [string]$Name = 'look')
+param([ValidateSet('iracing', 'lmu')][string]$Game = 'iracing', [int]$Seconds = 120, [string]$Name = 'look')
 $ErrorActionPreference = 'Stop'
-$folder = Join-Path $PSScriptRoot 'result'
-New-Item -ItemType Directory -Force $folder | Out-Null
-if ($Game -eq 'picture') {
-    Start-Sleep $Seconds
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    # Without this Windows tells smaller numbers on a monitor that it enlarges, and the picture ends in the middle of the screen.
-    Add-Type -Namespace Win -Name Dots -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
-    [void][Win.Dots]::SetProcessDPIAware()
-    $all = [System.Windows.Forms.SystemInformation]::VirtualScreen
-    $picture = New-Object System.Drawing.Bitmap $all.Width, $all.Height
-    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($all.X, $all.Y, 0, 0, $picture.Size)
-    $file = Join-Path $folder "$Name.png"
-    $picture.Save($file)
-    return "$($all.Width) x $($all.Height): $file"
-}
 Add-Type -Language CSharp -TypeDefinition @'
 using System;
 using System.Diagnostics;
@@ -125,6 +107,8 @@ public static class GameLook
     }
 }
 '@
+$folder = Join-Path $PSScriptRoot 'result'
+New-Item -ItemType Directory -Force $folder | Out-Null
 $file = Join-Path $folder ("{0}-{1}-{2:HHmmss}.look" -f $Game, $Name, (Get-Date))
 try {
     "Looking for $Seconds seconds. Go on in the game."

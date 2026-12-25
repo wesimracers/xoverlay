@@ -10,7 +10,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 
 **One panel for right now.** It shows the single thing that matters in this minute: a faster class coming, your box, a slippery corner, a duel, the stop window.
 
-**A race engineer.** He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. That works without any AI and without internet. With your own key for ChatGPT, Gemini or Grok you can also hold a button and just talk with him, and he thinks along. English, Portuguese and Spanish.
+**A race engineer.** He speaks after corners, never over braking. He knows fuel, tyres, rivals, traffic, weather and strategy, checks every number before he says it, and tells you when he does not know. That works without any AI and without internet. You can also hold a button and talk with him for free: with his free ears, an optional download, he understands the usual questions on your PC. With your own key for ChatGPT, Claude, Gemini or Grok he thinks along, and you can ask him anything. English, Portuguese and Spanish.
 
 **Drive against a better lap.** Lap files of a coaching service are found by themselves, and without one it is your own best lap. Its next braking point runs towards you in the overlay, three ticks lead to it if you like, and a page says which corners cost you time, and why.
 
@@ -30,6 +30,7 @@ Overlays, wheel buttons and a race engineer who talks with you, for **iRacing**,
 | Memory | about 30 MB, about 50 while its own window is open |
 | Graphics card | nothing: everything is drawn by the processor, and only what has changed |
 | Program | one file, 27 MB |
+| Free ears of the engineer, only if you get them | 700 MB on the drive and about 800 MB of memory while you drive |
 
 Measured on a Windows PC with four cores, beside pretend games with 60 to 128 cars. *Home* shows what it costs on yours.
 
@@ -52,7 +53,7 @@ It only reads the games. It never touches pedals, steering or the memory of a ga
 
 ## Your data
 
-Everything stays on your PC. Keys are encrypted by Windows. An AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+Everything stays on your PC. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
 
 ## Build it yourself
 
@@ -60,6 +61,6 @@ With the .NET 10 SDK: `dotnet publish src/Wsr.App -c Release` on Windows, `dotne
 
 ## Licence
 
-MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License).
+MIT: use it, change it, do whatever you want with it. The built-in font is Fira Sans Condensed (SIL Open Font License). The free ears are the work of others and no part of the program: Parakeet by NVIDIA (CC BY 4.0), sherpa-onnx (Apache 2.0) and ONNX Runtime (MIT).
 
 Not connected with iRacing, Studio 397, Motorsport Games, Image Space or any AI company.

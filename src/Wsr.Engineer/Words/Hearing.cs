@@ -12,7 +12,7 @@ public enum HeardKind : byte
     /// <summary>Answered from data at once: the call "answer." and <see cref="Heard.Topic"/>.</summary>
     Question,
     SayAgain, Quiet, Talk, RadioCheck,
-    /// <summary>"Copy", "thanks": nothing to answer.</summary>
+    /// <summary>"Copy", "thanks": nothing to answer. With the topic "pit" it was "okay, this lap", see <c>Director</c>.</summary>
     Noted,
     /// <summary>Tell me when, every, on lap: <see cref="Heard.Order"/>.</summary>
     Order,
@@ -76,6 +76,8 @@ public static class Hearing
         Refill = 0x8_0000_0000_0000,
         /// <summary>Of a hybrid car. The virtual energy of LMU is something else.</summary>
         Battery = 0x10_0000_0000_0000,
+        /// <summary>"This lap": with nothing else it is about the stop, and beside other words it is a lap like any.</summary>
+        ThisLap = 0x20_0000_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -119,7 +121,7 @@ public static class Hearing
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
-        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes | Word.NoMore | Word.Later | Word.No | Word.Confirm, driving = Word.Losing | Word.Target;
+        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes | Word.NoMore | Word.Later | Word.No | Word.Confirm | Word.ThisLap, driving = Word.Losing | Word.Target;
         var lexicon = Lexicon.For(language);
         List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
         var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
@@ -149,6 +151,8 @@ public static class Hearing
         var asks = said.AsSpan().TrimEnd() is [.., '?'] || items.SkipWhile(item => lexicon["hear.noted"].Contains(item.Word)).Take(1).Any(item => lexicon["hear.asks"].Contains(item.Word));
         // "Gap?" To whom he has not said.
         if (items is [{ Word: "gap" }]) core = Word.Both;
+        // "So, this lap?"
+        if ((core & Word.ThisLap) != 0) core = (core & ~Word.ThisLap) | ((core & ~(Word.ThisLap | Word.Noted)) == Word.None ? Word.Now : Word.Laps);
         // "Is that okay?" waits for an answer, "okay" does not.
         if (core == Word.Noted && asks) return Heard.Unsure;
         // "Remind me in one more lap" is no answer to the call to the box.
@@ -166,7 +170,7 @@ public static class Hearing
         {
             if ((core & ~(Word.Now | Word.Coming | Word.Noted | Word.Pit)) != 0 || (words & Word.He) != 0 || numbers.Count > 0) return Heard.Unsure;
             // "Copy, box this lap" is our own call said back. Without a "copy" it may be a question that has lost its question mark: the plan answers both.
-            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted) : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
+            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted, (core & Word.Now) != 0 ? "pit" : "") : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
         }
         if (core != Word.Noted) core &= ~Word.Noted; // "Okay, how much fuel?"
         if ((core & Word.NoMore) != 0)
@@ -225,6 +229,13 @@ public static class Hearing
             var last = items.FindLastIndex(item => item.Number is not null);
             var ends = last > 0 && lexicon["hear.for"].Contains(items[last - 1].Word);
             return new Order(OrderWhen.EveryLaps, laps.Count == 0 || (ends && laps.Count == 1) ? 1 : laps[0], topic, SideOf(topic), ends ? (int)laps[^1] : 0);
+        }
+        // "When five laps are left", "with five laps to go": not five laps from now.
+        if ((about & ~Word.Laps) == Word.None && (words & Word.He) == 0 && numbers is [var left] && items.Exists(item => lexicon["hear.to-go"].Contains(item.Word)))
+        {
+            if (left.Can(FactKind.Minutes)) return new Order(OrderWhen.MinutesLeft, ValueOf(left, FactKind.Minutes), "laps");
+            if (left.Can(FactKind.Laps)) return new Order(OrderWhen.LapsLeft, ValueOf(left, FactKind.Laps), "laps");
+            if (left.Bare && (core & Word.When) != 0) return new Order(OrderWhen.LapsLeft, (float)left.Meanings[0].Value, "laps");
         }
         if ((core & Word.When) != 0)
         {

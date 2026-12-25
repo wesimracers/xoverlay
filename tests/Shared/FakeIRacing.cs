@@ -185,8 +185,6 @@ internal sealed partial class FakeIRacing : IGameMemory
         Set("PitsOpen", 1);
         Set("PlayerCarIdx", frame.PlayerIndex);
         Set("IsOnTrack", player.Driving ? 1 : 0);
-        Set("IsInGarage", player.InGarage ? 1 : 0);
-        Set("IsGarageVisible", player.GarageScreenVisible ? 1 : 0);
         Set("IsReplayPlaying", player.Driving ? 0 : 1);
         Set("ReplaySessionNum", player.Driving ? 0 : frame.SessionIndex);
         Set("ReplayFrameNumEnd", player.Driving ? 40_000 : 1);

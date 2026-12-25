@@ -1,12 +1,16 @@
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ears;
 using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
 public sealed class OtherAiServicesTests
 {
+    private const string Deaf = "To hear you he needs his free ears (page Engineer) or a key for ChatGPT, Gemini or Grok.";
     private readonly EngineerSettings _settings = new();
+    /// <summary>The free ones are on this PC.</summary>
+    private bool _hasEars;
     private VoiceInfo[] _windowsVoices = [new("Zira", "Zira", ["en-US"]), new("Hazel", "Hazel", ["en-GB"]), new("Maria", "Maria", ["pt-BR"]), new("Sabina", "Sabina", ["es-MX"])];
 
     [Theory]
@@ -38,8 +42,8 @@ public sealed class OtherAiServicesTests
 
         Assert.Equal("windows", parts.Voice.Part!.Provider);
         Assert.Equal("", parts.Voice.Missing);
-        Assert.Equal("To answer you, the engineer needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.", parts.Missing);
-        Assert.Equal("To hear you, the engineer needs a key for ChatGPT, Gemini or Grok.", parts.Ears.Missing);
+        Assert.Equal("For more than the usual questions he needs a key for ChatGPT, Claude, Gemini or Grok, or a ChatGPT sign-in.", parts.Missing);
+        Assert.Equal(Deaf, parts.Ears.Missing);
     }
 
     [Theory]
@@ -94,6 +98,33 @@ public sealed class OtherAiServicesTests
     }
 
     [Theory]
+    // Whoever has got them wants them. Only a key that speaks and listens for the same money goes before them.
+    [InlineData("", "windows", "", true, "windows", "pc", "")]
+    [InlineData("google", "windows", "", true, "windows", "pc", "")]
+    [InlineData("google", "google", "", true, "google", "google", "")]
+    [InlineData("google", "google", "pc", true, "google", "pc", "")]
+    [InlineData("google", "none", "", true, "none", "pc", "")]
+    [InlineData("google", "windows", "google", true, "windows", "google", "")]
+    [InlineData("google", "windows", "none", true, "windows", "none", "")]
+    [InlineData("openai", "openai", "", true, "openai", "openai", "")]
+    [InlineData("openai", "openai", "pc", true, "openai", "pc", "")]
+    // Without them everything is as it was. Chosen on purpose nobody else listens in their place.
+    [InlineData("", "windows", "", false, "windows", "none", Deaf)]
+    [InlineData("google", "windows", "", false, "windows", "google", "")]
+    [InlineData("google", "google", "pc", false, "google", "none", "This PC can only listen with the free ears. Get them on the page Engineer.")]
+    [InlineData("openai", "openai", "pc", false, "openai", "none", "This PC can only listen with the free ears. Get them on the page Engineer.")]
+    public void The_free_ears_listen_when_they_are_there_and_nobody_who_speaks_does_it_too(string keys, string voice, string ears, bool areThere, string speaks, string listens, string missing)
+    {
+        (_settings.Voice.Provider, _settings.Ears.Provider, _hasEars) = (voice, ears, areThere);
+
+        var parts = Make(keys);
+
+        Assert.Equal((speaks, listens, missing), (parts.Mouth.Part?.Provider ?? "none", parts.Listener ?? "none", parts.Ears.Missing));
+        // To the voice of OpenAI nothing of the driver goes when he has chosen others.
+        if (ears == "pc" && voice == "openai") Assert.True(parts.Voice.Part is OtherEars or CascadeVoice);
+    }
+
+    [Theory]
     [InlineData("google", "en", Character.CalmPro, "", "Charon")]
     [InlineData("google", "en", Character.Motivator, "", "Puck")]
     [InlineData("google", "en", Character.ToughCoach, "", "Orus")]
@@ -130,6 +161,7 @@ public sealed class OtherAiServicesTests
     [Fact]
     public void The_list_of_services_says_what_they_really_can()
     {
+        _hasEars = true;
         var services = Services("openai openai-plan anthropic google xai");
         foreach (var service in AiServices.All)
         {
@@ -139,13 +171,28 @@ public sealed class OtherAiServicesTests
             Assert.Equal((service.Id, service.Hears), (service.Id, services.Make(_settings).Ears.Part?.Provider == service.Id));
             Assert.True(services.IsReady(service.Id));
         }
+        _hasEars = false;
         Assert.Equal(["windows"], AiServices.All.Where(service => Services("").IsReady(service.Id)).Select(service => service.Id));
+    }
+
+    /// <summary>The free ears hear "fox nesta volta" where a voice has said "box nesta volta": of 130 right sentences, 46 would have been made twice, paid twice and thrown away.</summary>
+    [Theory]
+    [InlineData("openai", "")]
+    [InlineData("openai", "pc")]
+    [InlineData("google", "pc")]
+    [InlineData("xai", "pc")]
+    public void What_a_paid_voice_has_said_is_written_down_by_its_own_service_whoever_hears_the_driver(string voice, string ears)
+    {
+        (_hasEars, _settings.Voice.Provider, _settings.Ears.Provider) = (true, voice, ears);
+        Assert.Equal(voice, Make(voice).Checker!.Provider);
+        _settings.Voice.Provider = "windows";
+        Assert.Null(Make(voice).Checker);
     }
 
     private EngineerParts Make(string keys) => Services(keys).Make(_settings);
 
     private AiServices Services(string keys) => new(new FakeWeb(), new OtherAiKeys([.. AiServices.All.Select(service => service.Id).Except(keys.Split(' '))]), new FakeSpending(),
-        new WindowsVoice(_windowsVoices));
+        new WindowsVoice(_windowsVoices), new LocalEars(new EarsStore(new FakeWeb(), Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"), _hasEars ? [] : EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System));
 
     private sealed class WindowsVoice(IReadOnlyList<VoiceInfo> voices) : ITextToSpeech
     {

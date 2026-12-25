@@ -54,8 +54,6 @@ public sealed class FuelOverlay : Overlay
     private static int Lines(RaceState race) =>
         race.Energy.Available || (race.Info.Sim == Sim.LeMansUltimate && (race.Info.Driver(race.Me) is not { } driver || ClassPlates.For(driver, PlateStyle.RealPlates, 1).Code is "HY" or "GT3")) ? 2 : 1;
 
-    public override bool HasData(OverlayContext context) => !context.Race.IsFilm;
-
     /// <summary>However few columns the driver keeps, the warnings below them have room.</summary>
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         (Math.Max(style.TableWidth, style.Switch("outlook") ? (int)style.Label.Measure("SHORT ~99.9 gal") + (7 * style.Unit) : 0),

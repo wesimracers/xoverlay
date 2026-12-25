@@ -8,8 +8,7 @@ internal sealed partial class FakeIRacing
 {
     /// <summary>Event, sessions, results, drivers, sectors and setup in iRacing's own layout.</summary>
     /// <param name="utf8">True as since December 2026: names in quotes. False: bare names, whatever stands in them.</param>
-    /// <param name="isFile">It plays a replay that somebody has saved: names, speeds and usual laps of the classes, the setup and the version are missing then.</param>
-    public static string Describe(RaceInfo info, Frame frame, int player, int eventNumber = 71234567, int session = 0, bool utf8 = true, bool results = true, bool isFile = false)
+    public static string Describe(RaceInfo info, Frame frame, int player, int eventNumber = 71234567, int session = 0, bool utf8 = true, bool results = true)
     {
         var text = new StringBuilder();
         void Line(int depth, string key, object? value = null) => text.Append(' ', depth).Append(key).Append(value is null ? ":" : ": ").Append(Convert.ToString(value, CultureInfo.InvariantCulture)).Append('\n');
@@ -28,9 +27,9 @@ internal sealed partial class FakeIRacing
         Line(1, "TrackDirection", "neutral");
         Line(1, "SubSessionID", eventNumber);
         Line(1, "Official", info.Rules.Official ? 1 : 0);
-        Line(1, "SimMode", isFile ? "replay" : "full");
+        Line(1, "SimMode", "full");
         Line(1, "TeamRacing", info.Rules.TeamRacing ? 1 : 0);
-        Line(1, "BuildVersion", isFile ? "" : "2026.12.16.02");
+        Line(1, "BuildVersion", "2026.12.16.02");
         Line(1, "WeekendOptions");
         Line(2, "CourseCautions", "local");
         Line(2, "IsFixedSetup", 0);
@@ -83,7 +82,7 @@ internal sealed partial class FakeIRacing
         Line(1, "DriverCarMaxFuelPct", "1.000");
         Line(1, "DriverCarGearNumForward", info.PlayerCar.ForwardGears);
         Line(1, "DriverPitTrkPct", info.Track.PitStallFraction);
-        Line(1, "DriverSetupName", isFile ? "INVALID_LOADTYPE" : info.PlayerCar.SetupName);
+        Line(1, "DriverSetupName", info.PlayerCar.SetupName);
         Line(1, "DriverSetupIsModified", info.PlayerCar.SetupModified ? 1 : 0);
         Line(1, "DriverSetupPassedTech", 1);
         Line(1, "DriverTires");
@@ -109,10 +108,10 @@ internal sealed partial class FakeIRacing
             Line(3, "CarIsAI", driver.IsAi ? 1 : 0);
             Line(3, "CarScreenName", Quote(driver.CarName + " long"));
             Line(3, "CarScreenNameShort", Quote(driver.CarName));
-            Line(3, "CarClassShortName", isFile ? "" : Quote(driver.ClassName));
-            Line(3, "CarClassRelSpeed", isFile ? 0 : driver.ClassSpeed);
+            Line(3, "CarClassShortName", Quote(driver.ClassName));
+            Line(3, "CarClassRelSpeed", driver.ClassSpeed);
             Line(3, "CarClassColor", $"0x{driver.ClassColor:x6}");
-            Line(3, "CarClassEstLapTime", isFile ? "1.0000" : $"{driver.ReferenceLap:F4}");
+            Line(3, "CarClassEstLapTime", $"{driver.ReferenceLap:F4}");
             Line(3, "IRating", Math.Max(0, driver.Rating));
             Line(3, "LicString", driver.Licence);
             Line(3, "LicColor", $"0x{driver.LicenceColor:x6}");
@@ -128,7 +127,6 @@ internal sealed partial class FakeIRacing
             Line(1, "- SectorNum", i);
             Line(3, "SectorStartPct", $"{info.Track.SectorStarts[i]:F6}");
         }
-        if (isFile) return text.Append("\n...\n").ToString();
         text.Append('\n');
         Line(0, "CarSetup");
         Line(1, "UpdateCount", 3);
