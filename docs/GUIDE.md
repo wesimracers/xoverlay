@@ -53,7 +53,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
