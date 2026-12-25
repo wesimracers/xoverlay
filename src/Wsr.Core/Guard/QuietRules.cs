@@ -47,7 +47,7 @@ public static class QuietRules
     private static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)
     {
         "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW", "XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "ForegroundStaging", "TaskSwitcherWnd", "Windows.UI.Core.CoreWindow",
-        "EdgeUiInputTopWndClass",
+        "EdgeUiInputTopWndClass", "EdgeUiInputWndClass",
     };
 
     public static QuietDecision For(in StrangerWindow window, ShieldSettings settings, bool otherMonitor)

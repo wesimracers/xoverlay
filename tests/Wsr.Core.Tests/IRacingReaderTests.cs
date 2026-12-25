@@ -341,6 +341,9 @@ public sealed class IRacingReaderTests
         Assert.Equal((GameReportKind.Contact, IncidentCause.CarContact), (Assert.Single(reports).Kind, reports[0].Cause));
         Play(_ => 0, row => row >= 5 ? 7 : 5);
         Assert.Equal((2f, IncidentCause.Unknown), (Assert.Single(reports).Value, reports[0].Cause));
+        // One row that makes no sense costs nothing.
+        Play(_ => 0, row => row == 5 ? int.MaxValue : 7);
+        Assert.Empty(reports);
 
         void Play(Func<int, int> word, Func<int, int> points)
         {
