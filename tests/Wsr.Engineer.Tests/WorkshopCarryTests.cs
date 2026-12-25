@@ -232,6 +232,27 @@ public sealed class WorkshopCarryTests : WorkshopEvening
         Assert.Equal(taken, _taken.Count);
     }
 
+    /// <summary>The update came while an order was at work. His old changes go in by themselves, and the order is still offered to him afterwards.</summary>
+    [Fact]
+    public async Task An_order_that_the_update_has_cut_off_is_not_forgotten()
+    {
+        using var before = await ChangedTwiceAsync();
+        _brain.Says(Call("ask", "\"question\":\"Really?\""));
+        before.Order("Hide the clock", withReport: false);
+        await before.Work;
+        NewVersion();
+        using var updated = Desk(commit: Update);
+        Assert.All(["Nothing of it is in the program: \"Hide the clock\".", "goes in by itself now"], text => Assert.Contains(text, updated.Said, StringComparison.Ordinal));
+        await Pass(updated);
+        using var next = Desk(Started, Update);
+        Assert.Equal(("Your 2 changes are in 1.4.0 now. The app was closed while your order was at work. Nothing of it is in the program: \"Hide the clock\".", "Hide the clock"), (next.Said, next.Unfinished));
+        Changes("rows = 3", "rows = 4", "No clock.");
+        next.Order(next.Unfinished, withReport: false);
+        await next.Work;
+        next.Check();
+        Assert.Equal(("", "No clock."), (Desk(Started, Update).Unfinished, Desk(Started, Update).Changes[0].Words));
+    }
+
     [Fact]
     public async Task What_does_not_pass_its_check_leaves_the_update_as_it_is()
     {

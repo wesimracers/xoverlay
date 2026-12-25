@@ -26,7 +26,8 @@ public sealed partial class WorkshopDesk
     private string This => _with.Version.Length > 0 ? _with.Version : "this version";
 
     /// <summary>At the start: is it another version than the last time, and what was in that one?</summary>
-    private void LookForUpdate()
+    /// <returns>What there is to say about it.</returns>
+    private string LookForUpdate()
     {
         var isOther = _memory.RanCommit.Length > 0 && _memory.RanCommit != _commit;
         if (isOther) _memory.Tries = 0;
@@ -34,9 +35,9 @@ public sealed partial class WorkshopDesk
         if (isOther && _number == 0) _memory.Carry = [.. _memory.Changes.Where(change => _memory.Carry.Contains(change.Number) || (change.Base == _memory.RanCommit && change.IsIn(_memory.RanNumber))).Select(static change => change.Number).Order()];
         _memory.Carry.RemoveAll(number => _memory.Changes.Find(change => change.Number == number) is null or { IsGone: false, IsBack: false });
         (_memory.RanCommit, _memory.RanNumber) = (_commit, _number);
-        if (_memory.Carry.Count == 0 || Said.Length > 0) return;
+        if (_memory.Carry.Count == 0) return "";
         var missing = string.Join(", ", Waiting().Select(static change => $"\"{change.Wish}\""));
-        Said = $"{(isOther ? $"This is {This} as everybody has it. " : "")}What was changed for you is not in it yet: {missing}. "
+        return $"{(isOther ? $"This is {This} as everybody has it. " : "")}What was changed for you is not in it yet: {missing}. "
             + (_memory.Tries < MostTries && _tools.ToFetch == 0 ? "That goes in by itself now, and then the app starts again." : "Choose Make it again for what you still want.");
     }
 

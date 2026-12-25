@@ -148,15 +148,18 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
         Judge();
         // As long as he wants nothing changed there is no folder.
         if (file is null) return;
-        if (_memory.Expected > 0) (Said, _memory.IsSeen) = _memory.Expected == number ? (_memory.Word, _memory.IsSeen) : (_memory.Lost, true);
-        if (_memory.Open.Length > 0) (Unfinished, Said) = (_memory.Open, $"The app was closed while your order was at work. Nothing of it is in the program: \"{_memory.Open}\"");
+        List<string> said = [];
+        if (_memory.Expected > 0) said.Add(_memory.Expected == number ? _memory.Word : _memory.Lost);
+        if (_memory.Expected > 0 && _memory.Expected != number) _memory.IsSeen = true;
+        if (_memory.Open.Length > 0) said.Add($"The app was closed while your order was at work. Nothing of it is in the program: \"{Unfinished = _memory.Open}\".");
         (_memory.Expected, _memory.Open, _memory.Word, _memory.Lost) = (0, "", "", "");
-        LookForUpdate();
+        said.Add(LookForUpdate());
         if (_memory.Hand.Length > 0)
         {
             if (_memory.HandIn == Me) (_kind, Wish, State) = (Kind.ByHand, _memory.Hand, new(WorkshopStep.Waits, IsOpen));
-            else Said = $"Another version has come while the source was open. {PutAside()}";
+            else said.Add($"Another version has come while the source was open. {PutAside()}");
         }
+        Said = string.Join(' ', said.Where(static text => text.Length > 0));
         Save();
     }
 
@@ -329,7 +332,8 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
             if (change.Number > _number || change.Number == ready.Undone?.Number) change.Back = ready.Number;
             else if (change.IsIn(_number)) change.Back = 0;
         }
-        (next.Expected, next.IsSeen, next.Open, next.Hand) = (ready.Number, true, "", "");
+        (next.Expected, next.IsSeen, next.Hand) = (ready.Number, true, "");
+        if (_kind != Kind.Carry) next.Open = "";
         try
         {
             if (_kind == Kind.Carry) TakeCarried(next);
@@ -397,8 +401,10 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
     /// <param name="without">A change that shall not be in it any more.</param>
     private void Begin(Kind kind, string wish, WorkshopChange? without, Func<CancellationToken, Task> work)
     {
-        (Said, Unfinished, Wish, _kind, _words, _allows, _crew, _source, _ready, _isHeld, _spentBefore, _spentElsewhere, _allowed) = ("", "", wish, kind, "", [], null, null, null, false, _with.Spent(), 0, (decimal)_with.Limit());
-        _memory.Open = kind == Kind.Order ? wish : "";
+        // His changes go in by themselves. An order that broke off before is still offered to him afterwards.
+        if (kind != Kind.Carry) Unfinished = "";
+        (Said, Wish, _kind, _words, _allows, _crew, _source, _ready, _isHeld, _spentBefore, _spentElsewhere, _allowed) = ("", wish, kind, "", [], null, null, null, false, _with.Spent(), 0, (decimal)_with.Limit());
+        _memory.Open = kind == Kind.Order ? wish : Unfinished;
         Save();
         Run(new(WorkshopStep.Fetches, "Looking what is there."), async stop =>
         {
@@ -594,7 +600,7 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
 
     private void Finish(string said)
     {
-        (Said, State, Wish, _crew, _ready, _memory.Open) = (said + Settings, new(WorkshopStep.Idle), "", null, null, "");
+        (Said, State, Wish, _crew, _ready, _memory.Open) = (said + Settings, new(WorkshopStep.Idle), "", null, null, Unfinished);
         if (_kind == Kind.ByHand) _memory.Hand = "";
         if (_kind == Kind.Carry && _memory.Carry.Count == 0) _memory.Changes.RemoveAll(change => _common.Contains(change.Number));
         Save();

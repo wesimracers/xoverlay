@@ -38,13 +38,16 @@ public sealed class ClaudeCodeWindowsTests : WithFolder
         return place;
     }
 
+    /// <summary>With marks in it that a command line could take for something else.</summary>
+    private const string Shape = """{"type":"object","properties":{"outcome":{"enum":["changed","nothing"]}},"required":["outcome"]}""";
+
     private async Task<(int Code, string Beside, List<string> Lines)> RunAsync(ClaudeCode program, string place, string steps, string input = "the order")
     {
         await program.Look();
         Assert.NotNull(program.Usable);
         File.WriteAllText(Path.Combine(place, "claude.txt"), steps);
         var lines = new List<string>();
-        var (code, beside) = await program.RunAsync(["-p", "Do it, \"please\" & now"], input, _source, lines.Add, CancellationToken.None);
+        var (code, beside) = await program.RunAsync(["-p", "Do it.", "--json-schema", Shape, "--disallowedTools", "mcp__*"], input, _source, lines.Add, CancellationToken.None);
         return (code, beside, lines);
     }
 
@@ -96,7 +99,7 @@ public sealed class ClaudeCodeWindowsTests : WithFolder
         Assert.Equal((7, "", "rows = 3;"), (code, beside, File.ReadAllText(Path.Combine(_source, "src", "A.cs"))));
         Assert.Equal(["{\"a\":\"\u00E9 \u9078\u624B\"}", "last"], lines);
         var got = File.ReadAllText(Path.Combine(place, "got.txt"));
-        Assert.StartsWith($"{_source}\n\n-p\nDo it, ", got, StringComparison.Ordinal);
+        Assert.StartsWith($"{_source}\n\n-p\nDo it.\n--json-schema\n{Shape}\n--disallowedTools\nmcp__*\n", got, StringComparison.Ordinal);
         Assert.EndsWith("\n\nMais linhas, \u9078\u624B\nzwei", got, StringComparison.Ordinal);
     }
 
