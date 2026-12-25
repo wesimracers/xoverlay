@@ -17,8 +17,8 @@ public sealed class StandingsOverlay : Overlay
     private const int MostRows = 38;
     /// <summary>Of a class that does not fit as a whole at least these many cars are shown.</summary>
     private const int FewestRows = 3;
-    /// <summary>Seconds. LMU sends the energy of a rival five times a second: older than Fresh is grey. Who has won or lost a place has a small arrow for as long as News.</summary>
-    private const double Fresh = 5, News = 5;
+    /// <summary>Seconds. Who has won or lost a place has a small arrow for so long.</summary>
+    private const double News = 5;
     /// <summary>Laps until the next stop of a car that needs none.</summary>
     private const float NoStop = float.PositiveInfinity;
     private readonly (double Until, bool Up)[] _moved = new (double, bool)[Frame.MaxCars];
@@ -32,7 +32,7 @@ public sealed class StandingsOverlay : Overlay
         [
             CarColumns.Position with { Digits = 3.4f }, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating with { OnByDefault = false }, CarColumns.Gained, CarColumns.Best,
             CarColumns.Average, CarColumns.Last with { Digits = 7.4f }, CarColumns.Incidents, CarColumns.Tyre, CarColumns.Status, CarColumns.Penalty, CarColumns.SinceStop,
-            new("pit-time", "PIT", "Seconds in the pit lane at the last stop", 4.4f, OnByDefault: false),
+            new("pit-time", "PIT", "Seconds in the pit lane at the last stop", 4.4f, OnByDefault: false), CarColumns.Energy,
             new("stop", "STOP", "When he must stop (or that he saves, or is damaged)", 4.4f, Align: TextAlign.Center, Audience: Audience.NotRivals),
             new("gap", "GAP", "Gap to the class leader (for the leader: his lap)", 6.2f),
             new("interval", "INT", "Gap to the car one place ahead", 5.4f),
@@ -105,7 +105,7 @@ public sealed class StandingsOverlay : Overlay
         var y = style.RowHeight;
         if (style.Switch("best-laps"))
         {
-            if (own is not null) BestLaps(style, list, y, race, own);
+            if (own is not null && !race.FeelsFirst) BestLaps(style, list, y, race, own);
             y += style.HeaderHeight;
         }
         if (style.Switch("headers"))
@@ -136,8 +136,6 @@ public sealed class StandingsOverlay : Overlay
         var (each, others) = ((int)style.Number("others"), 0);
         foreach (var table in classes)
             if (table != own) others += Math.Min(table.Count, each);
-        // The window keeps its size while he drives, however many join meanwhile. What room there is belongs to his class first.
-        others = Math.Clamp(room - Math.Min(own.Count, OwnRows(style)), 0, others);
         Rows(context, style, list, y, own, Math.Min(OwnRows(style), room - others), isFolded: false);
         if (others == 0) return;
         y = list.Height - (others * style.RowHeight);
@@ -145,10 +143,8 @@ public sealed class StandingsOverlay : Overlay
         foreach (var table in classes)
         {
             if (table == own) continue;
-            var rows = Math.Min(Math.Min(table.Count, each), others);
-            Rows(context, style, list, y, table, rows, isFolded: true);
-            y += rows * style.RowHeight;
-            others -= rows;
+            Rows(context, style, list, y, table, each, isFolded: true);
+            y += Math.Min(table.Count, each) * style.RowHeight;
         }
     }
 
@@ -263,10 +259,8 @@ public sealed class StandingsOverlay : Overlay
         var (me, fastest) = (-1, TableParts.FastestLast(race, table));
         for (var i = 0; i < table.Count; i++)
             if (table.Rows[i].Car == race.Me) me = i;
-        // With less room than he has chosen those behind him go first, then the top, then those ahead, and never he himself.
-        var ahead = Math.Min((int)style.Number("ahead"), rows - 1);
-        var top = me < 0 ? rows : Math.Min(rows - 1 - ahead, (int)style.Number("top"));
-        var from = me < 0 ? top : Math.Clamp(me - ahead, top, table.Count - (rows - top));
+        var top = me < 0 ? rows : Math.Min(rows, (int)style.Number("top"));
+        var from = me < 0 ? top : Math.Clamp(me - (int)style.Number("ahead"), top, table.Count - (rows - top));
         for (var i = 0; i < rows; i++)
             Row(context, style, list, y + (i * style.RowHeight), table, i < top ? i : from + i - top, me, fastest, isFolded);
         if (top > 0 && from > top && rows > top) TableParts.LeftOut(list, style, y + (top * style.RowHeight));
@@ -303,6 +297,8 @@ public sealed class StandingsOverlay : Overlay
                     var (up, size) = (_moved[row.Car].Up, 3 * style.Unit);
                     list.Shape(new Box(cell.X - (style.Unit / 2), cell.Y + ((cell.Height - size) / 2), size, size), up ? Shapes.TriangleUp : Shapes.TriangleDown, up ? theme.Gain : theme.Loss);
                     break;
+                // Without a race the gap is the difference of the best laps.
+                case "gap" or "interval" when race.FeelsFirst && mine: TableParts.Later(list, style, cell); break;
                 case "gap" when row.Car == table.Leader: LeadersLap(list, style, cell, race, row.Car, mine ? theme.LabelOnMine : theme.Label); break;
                 case "gap": Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, mine ? theme.Key : theme.Text, style.Value); break;
                 case "interval" when index == 0: break;
@@ -317,7 +313,7 @@ public sealed class StandingsOverlay : Overlay
                     // Whoever saves to the flag has no stop to come either: the strategist knows.
                     LapsLeft(list, style, cell, tank.Margin >= 0 || race.Strategy.Plan is { Stops.Count: 0 } ? NoStop : tank.LapsLeft, tank.LapsKnown == 0 ? Trust.Estimated : Trust.Measured, theme.Key);
                     break;
-                case "stop": Stop(list, style, cell, race.Strategy.PlanOf(row.Car), race.Frame.SessionTime - race.Frame.Cars[row.Car].SeenAt < Fresh); break;
+                case "stop": Stop(list, style, cell, race.Strategy.PlanOf(row.Car), TableParts.IsFresh(race, row.Car)); break;
                 case "pit-time": PitTime(list, style, cell, race.Pits[row.Car]); break;
                 default: cells.Draw(column.Spec.Id, cell); break;
             }

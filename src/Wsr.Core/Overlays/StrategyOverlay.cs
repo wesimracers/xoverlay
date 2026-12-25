@@ -101,7 +101,7 @@ public sealed class StrategyOverlay : Overlay
         ],
     };
 
-    public override bool HasData(OverlayContext context) => context.Race is { Session.IsRace: true, Finish.Finished: false, IsFilm: false };
+    public override bool HasData(OverlayContext context) => context.Race.Session.IsRace && !context.Race.Finish.Finished;
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         ((Laps * CellWidth(style)) + (4 * style.Unit), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);

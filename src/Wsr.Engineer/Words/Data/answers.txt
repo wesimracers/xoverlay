@@ -873,7 +873,9 @@ pt-PT any  Não perdeste nada.
 es-ES any  No te has perdido nada.
 es-419 any  No te perdiste nada.
 
+# In a race against the leaders of his class, else against his target lap.
 [answer.losing-time] 1
+= coach.leaders
 ? against_target.most=everywhere against_target.lost_everywhere_s target_corner.lost_s target_corner.where
 en    any   {against_target.lost_everywhere_s} everywhere, {target_corner.lost_s} more {target_corner.where}. | You lose {against_target.lost_everywhere_s} a little everywhere, and {target_corner.lost_s} more {target_corner.where}.
 pt-BR any   {against_target.lost_everywhere_s} na volta toda, mais {target_corner.lost_s} {target_corner.where}. | Você perde {against_target.lost_everywhere_s} um pouco em cada lugar, e mais {target_corner.lost_s} {target_corner.where}.
@@ -901,6 +903,16 @@ pt-BR any   Em lugar nenhum. Você faz o mesmo tempo que a referência.
 pt-PT any   Em lado nenhum. Fazes o mesmo tempo que a referência.
 es    any   En ninguna parte. Vas igual que la referencia.
 = coach
+? leaders.most=everywhere leaders.lost_s_per_lap
+en    any   No corner stands out. {leaders.lost_s_per_lap} to the leaders in all. | No corner stands out. You lose {leaders.lost_s_per_lap} to the leaders, a little everywhere.
+pt-BR any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Você perde {leaders.lost_s_per_lap} para os líderes, um pouco em cada lugar.
+pt-PT any   Nenhuma curva se destaca. {leaders.lost_s_per_lap} para os líderes ao todo. | Nenhuma curva se destaca. Perdes {leaders.lost_s_per_lap} para os líderes, um pouco em todo o lado.
+es    any   Ninguna curva destaca. {leaders.lost_s_per_lap} con los líderes en total. | Ninguna curva destaca. Pierdes {leaders.lost_s_per_lap} con los líderes, un poco en todas partes.
+? leaders.level=yes
+en    any   Nowhere. You're as quick as the leaders.
+pt-BR any   Em lugar nenhum. Você está no ritmo dos líderes.
+pt-PT any   Em lado nenhum. Estás ao ritmo dos líderes.
+es    any   En ninguna parte. Vas al ritmo de los líderes.
 ? against_target.not_now=wet
 en    any   On a wet track the target lap tells us nothing.
 pt-BR any   Com a pista molhada, a volta de referência não diz nada.

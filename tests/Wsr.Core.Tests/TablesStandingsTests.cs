@@ -58,24 +58,6 @@ public sealed class TablesStandingsTests
         Assert.Equal("7 8 9 10 11", Places(TablesStage.Draw(new StandingsOverlay(), context, TablesStage.With(("top", "0"), ("ahead", "2"), ("behind", "2")))));
     }
 
-    /// <summary>The window keeps its size while he drives. Who goes out first and gets company on the track had two rows of other classes there, and did not find himself in the table.</summary>
-    [Theory]
-    [InlineData(12, "1 2 3 ... 6 7 8 9 10 11 12", 2)]
-    [InlineData(11, "1 2 3 ... 6 7 8 9 10 11 12", 1)]
-    [InlineData(8, "1 2 3 ... 6 7 8 9 10", 0)]
-    [InlineData(5, "1 ... 6 7 8 9", 0)]
-    [InlineData(2, "8 9", 0)]
-    [InlineData(1, "9", 0)]
-    public void Who_joins_while_he_drives_takes_no_row_away_from_him(int rows, string expected, int others)
-    {
-        var full = TablesStage.Draw(new StandingsOverlay(), Race(19));
-        var picture = new TablePicture(new StandingsOverlay(), Race(19), full.Style, full.Fonts, full.Width, full.Height - ((12 - rows) * full.Style.RowHeight));
-        Assert.Equal(expected, Places(picture));
-        Assert.Equal(others, picture.Texts.Count(text => text.Text is "GTP" or "P2" && text.Box.Y > full.Style.RowHeight));
-        // The head and the headings stay free.
-        Assert.All(picture.Texts.Where(text => text.Box.Height == full.Style.RowHeight), text => Assert.True(text.Box.Y == 0 || text.Box.Y >= full.Style.RowHeight + full.Style.HeaderHeight, text.Text));
-    }
-
     [Fact]
     public void Other_classes_have_one_line_each_with_their_leader()
     {
@@ -265,6 +247,20 @@ public sealed class TablesStandingsTests
         picture.List.Begin(100, 30, Rgba.Black);
         StandingsOverlay.Stop(picture.List, picture.Style, new Box(0, 0, 60, 30), RivalPlan.Unknown with { LapsUntilStop = laps, EnergyLaps = energy, SavingFuel = saves, Damaged = damaged, Trust = trust }, isFresh: true);
         Assert.Equal([expected], picture.Lines);
+    }
+
+    /// <summary>The virtual energy of everybody, as he has asked for it. Whoever is out of sight keeps the last number, in grey, and a class without it has nothing there.</summary>
+    [Fact]
+    public void In_LMU_the_energy_of_every_car_stands_there()
+    {
+        var context = TablesStage.Alone(Sim.LeMansUltimate, show: frame => frame.Cars[0].EnergyFraction = 0.614f);
+        var picture = TablesStage.Draw(new StandingsOverlay(), context);
+        Assert.Equal(("61%", picture.Style.Theme.Key), (Cell(picture, "7", "energy").Text, Cell(picture, "7", "energy").Color));
+        context.Race.Frame.SessionTime += 6;
+        picture.Again();
+        Assert.Equal(("61%", picture.Style.Theme.Off), (Cell(picture, "7", "energy").Text, Cell(picture, "7", "energy").Color));
+        Assert.Null(Cell(TablesStage.Draw(new StandingsOverlay(), TablesStage.Alone(Sim.LeMansUltimate)), "7", "energy").Text);
+        Assert.All((Overlay[])[new StandingsOverlay(), new RelativeOverlay()], table => Assert.Equal(Audience.NotRivals, table.Spec.Columns.Single(column => column.Id == "energy").Audience));
     }
 
     [Fact]

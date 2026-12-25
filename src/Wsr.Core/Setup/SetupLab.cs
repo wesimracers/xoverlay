@@ -134,6 +134,8 @@ public sealed class SetupLab : ITestBench
         if (info.PlayerCar.Path.Length > 0 && info.Track.Key.Length > 0 && (race.Epoch != _epoch || info.PlayerCar.Path != _car || info.Track.Key != _track)) Enter(race);
         if (!ReferenceEquals(info.Setup, _setup)) TakeSetup(info);
         if (info.Rules.FixedSetup != _fixedByRules) TakeRules(info.Rules);
+        // A test may still be open when practice is over: then it waits, and he sees his times.
+        race.FeelsFirst = _view.Test is { FeelsFirst: true } && !race.Session.IsForPlaces;
         var drives = race.Frame.Player.Driving;
         if (_drives && !drives) Do(SaveRun);
         _drives = drives;

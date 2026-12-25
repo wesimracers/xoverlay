@@ -110,7 +110,7 @@ internal static class Meaning
     /// <summary>Words of a path that say what the number is about.</summary>
     private static readonly FrozenDictionary<string, Subject> Words = new Dictionary<string, Subject>
     {
-        ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader,
+        ["ahead"] = Subject.Ahead, ["behind"] = Subject.Behind, ["leader"] = Subject.Leader, ["leaders"] = Subject.Leader,
         ["fuel"] = Subject.Fuel, ["energy"] = Subject.Energy, ["tyres"] = Subject.Tyres, ["tyre"] = Subject.Tyres, ["tread"] = Subject.Tyres,
         ["stop"] = Subject.Stop, ["pit"] = Subject.Stop, ["stops"] = Subject.Stop,
         ["air"] = Subject.Air, ["track"] = Subject.Track, ["rain"] = Subject.Rain, ["forecast"] = Subject.Rain, ["wind"] = Subject.Wind, ["limits"] = Subject.Incidents, ["points"] = Subject.Incidents, ["penalty"] = Subject.Penalty,
@@ -129,7 +129,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal",
+        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -203,7 +203,7 @@ internal static class Meaning
         if (fact.Kind == FactKind.Share && subject == (Subject.Rain | Subject.Chance) && fact.Value < unlikely) proven |= Claim.StaysDry;
         if (subject.HasFlag(Subject.Tyres) && (fact.Kind == FactKind.Share && fact.Value <= gone || fact.Kind == FactKind.Laps && subject.HasFlag(Subject.GoodFor) && fact.Value <= lastLaps)) proven |= Claim.TyresGone;
         if (fact.Kind == FactKind.Laps && Parts(fact.Path).Contains("apart")) proven |= Claim.LapApart;
-        if (Parts(fact.Path) is ["againsttarget" or "targetcorner", var difference, ..]) proven |= difference switch { "won" or "slower" => Claim.MeFaster, "lost" or "faster" => Claim.HimFaster, _ => Claim.None };
+        if (Parts(fact.Path) is ["againsttarget" or "targetcorner" or "leaders", var difference, ..]) proven |= difference switch { "won" or "slower" => Claim.MeFaster, "lost" or "faster" => Claim.HimFaster, _ => Claim.None };
         if (fact.Path == "stop.in_laps") proven |= fact.Value <= 1 ? Claim.BoxNext : Claim.BoxLater;
         if (fact.Kind == FactKind.Count && subject == (Subject.Stop | Subject.Left)) proven |= fact.Value > 0 ? Claim.StopAgain : Claim.NoMoreStops;
         return proven;
@@ -245,11 +245,11 @@ internal static class Meaning
 
     private static bool IsTyre(string path) => path.EndsWith("tyre", StringComparison.Ordinal) || path.EndsWith("tyres", StringComparison.Ordinal) || path == "tyres.kind";
 
-    /// <summary>Of a list of blocks, "corner_1", "target_corner_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
+    /// <summary>Of a list of blocks, "corner_1", "target_corner_1", "leaders_1", "switched_1" and "forecast_2", and of the bill against a car the number says nothing. Of one of many laps it does.</summary>
     private static string[] Parts(string path)
     {
         var dot = path.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "target_corner" or "forecast" or "bill") path = path[..number] + path[dot..];
+        if (dot > 1 && char.IsAsciiDigit(path[dot - 1]) && path.LastIndexOf('_', dot) is > 0 and var number && path[..number] is "corner" or "target_corner" or "forecast" or "bill" or "leaders" or "switched") path = path[..number] + path[dot..];
         // Points for track limits are points, not a limit, and say nothing about the track. A target lap is no target for the fuel.
         return path.Replace("to_go", "togo", StringComparison.Ordinal).Replace("track_limit", "tracklimit", StringComparison.Ordinal)
             .Replace("target_corner", "targetcorner", StringComparison.Ordinal).Replace("against_target", "againsttarget", StringComparison.Ordinal).Split('.', '_');

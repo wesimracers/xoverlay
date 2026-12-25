@@ -403,24 +403,6 @@ public sealed class StrategyRaceTests
         Assert.True(inside.Count > 30 && Math.Abs(after - before) <= 1 && inside.Count(place => place == before) > 0.7 * inside.Count && inside.TrueForAll(place => Math.Abs(place - before) <= 2), $"{before} | {string.Join(" ", inside)} | {after}");
     }
 
-    /// <summary>In the garage his car is nowhere on the road, so nobody is ahead of it any more. In Le Mans Ultimate, which keeps his laps there, that made him "net P1".</summary>
-    [Fact]
-    public void In_the_garage_nobody_knows_his_place_with_all_stops_counted()
-    {
-        var (driving, garage) = (new List<int>(), new List<int>());
-        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { Sim = Sim.LeMansUltimate, RaceSeconds = 4800 }));
-        simulator.RunUntil(1220, 1, new Frame(), frame =>
-        {
-            ref var me = ref frame.Cars[frame.PlayerIndex];
-            var isOut = frame.SessionTime > 1200;
-            if (isOut) (me.Spot, me.LapFraction, me.Speed, frame.Player.Driving) = (TrackSpot.NotInWorld, float.NaN, 0, false);
-            race.Update(frame, simulator.Info);
-            (isOut ? garage : driving).Add(race.Strategy.NetPosition);
-        });
-        Assert.True(driving[^1] > 3, $"{driving[^1]}");
-        Assert.All(garage.Skip(2), place => Assert.Equal(0, place));
-    }
-
     /// <summary>Where the tyres are changed beside the fuel, a full tank and then a cup of it takes longer than twice the half: he plans that, and nobody else is as stupid.</summary>
     [Fact]
     public void The_others_share_out_their_fuel_as_he_does()

@@ -341,7 +341,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         // A game that was closed, has crashed or hangs with him in the car leaves its last moment behind: nobody drives any more.
         var drives = _reader is not null && _race.Frame.Player.Driving && now - _givenAt < 60;
         var problem = inReplay ? "" : FallsOver ? "The game cannot be read at the moment. The log says why." : (_reader ?? _silent)?.Problem ?? "";
-        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && (_framesSeen > 0 || isAlone), problem, isAlone ? seen.Info.Track.Name : info.Track.Name,
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, isAlone ? seen.Info.Track.Name : info.Track.Name,
             isAlone ? "Replay" : _race.Session.Name, isAlone ? seen.Info.PlayerCar.Name : info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
             isAlone ? "The overlays follow the replay. It holds all cars and the pedals of whoever saved it, but no fuel and no tyres." : inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");

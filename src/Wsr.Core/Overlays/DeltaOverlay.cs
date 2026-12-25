@@ -34,6 +34,12 @@ public sealed class DeltaOverlay : Overlay
         if (against == DeltaAgainst.Target && context.ForViewers && race.Target.Lap is { Bought: true }) against = DeltaAgainst.SessionBest;
         var bar = new Box(0, 0, list.Width, style.Size.Height);
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
+        if (race.FeelsFirst)
+        {
+            const string first = "FIRST SAY HOW IT FEELS";
+            list.Text(bar, style.Label.Measure(first) <= bar.Width ? first : "LATER", style.Label, style.Theme.Label, TextAlign.Center);
+            return;
+        }
         Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step, race.Delta.IsStandIn(against));
         var line = new Box(2 * style.Unit, bar.Bottom, list.Width - (4 * style.Unit), style.RowHeight);
         if (style.Switch("lap"))
