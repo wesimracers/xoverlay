@@ -103,7 +103,7 @@ internal sealed partial class Blocks
     {
         const float faster = 0.4f;
         Sheet.Block(block);
-        At("where", PlaceOf(corner.Corner.Number));
+        At("where", race.Track.PlaceOfCorner(corner.Corner.Number));
         // As on the page: what he loses here on top of what he loses everywhere, so that all of it together is the whole lap.
         if (corner.Lost >= FeltSeconds && corner.Worth < FeltSeconds) Sheet.Word("lost", "as_everywhere");
         else Difference(corner.Lost < FeltSeconds ? corner.Lost : corner.Worth);

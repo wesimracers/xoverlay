@@ -23,7 +23,7 @@ public sealed class HomePage : Page
         ui.PageTitle("Home");
         using (ui.Card())
         {
-            Headline(ui, status, app.Service<IHelpDesk>().CheckUp, on > 0);
+            Headline(ui, status, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, on > 0);
             ui.Space();
             switch (ui.Buttons((OverlaysPage.MoveText(status), status.Hidden ? ButtonLook.Normal : ButtonLook.Primary), (status.Hidden ? "Show all overlays" : "Hide all overlays", status.Hidden ? ButtonLook.Primary : ButtonLook.Normal)))
             {

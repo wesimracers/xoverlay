@@ -118,10 +118,10 @@ internal sealed class OverlayHost : IDisposable
     public bool Editing => _editing;
 
     /// <summary>Lets the driver move the overlays, or ends it.</summary>
-    /// <param name="layout">See <see cref="CommandKind.EditLayout"/>.</param>
-    public void Edit(bool on, string layout)
+    /// <param name="what">See <see cref="CommandKind.EditLayout"/>.</param>
+    public void Edit(bool on, string what)
     {
-        (_editing, _arranged, Context.Example, _shown.Example) = (on, on ? layout : "", on, on);
+        (_editing, _arranged, Context.Example, _shown.Example) = (on, on ? what : "", on, on);
         if (on && _sample is null) Task.Run(() => _sample = SampleRace.Make());
         Apply(_settings);
         foreach (var item in _items) item.Window?.SetMovable(on);
@@ -147,11 +147,12 @@ internal sealed class OverlayHost : IDisposable
         Context.Race.Settings = settings.Race;
         var race = _shown.Race;
         (_laidOut, _fits) = ((race, race.Info.Version, race.Session.Kind, race.Info.Sim), !_shown.Garage && race.Me >= 0 && race.Session.Kind != SessionKind.Unknown);
-        var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == _arranged)
+        var (chosen, name) = AppCommand.PlacesIn(_arranged);
+        var layout = _arranged.Length > 0 ? settings.Layouts.Find(known => known.Name == name)
             : settings.LayoutFor(race.Info.Sim, race.Session.Kind, race.Info.PlayerCar.Path, race.Me >= 0 ? race.Info.Driver(race.Me)?.ClassName ?? "" : "");
         if (layout?.Name != Layout?.Name) _byButton.Clear();
         Layout = layout;
-        Game = AppCommand.GameIn(_arranged) is not Sim.None and var chosen ? chosen : race.Info.Sim;
+        Game = chosen != Sim.None ? chosen : race.Info.Sim;
         var game = Screens.Primary(_screens);
         foreach (var item in _items)
         {
