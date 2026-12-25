@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 
 namespace Wsr.Engineer.Facts;
@@ -98,7 +97,7 @@ internal sealed partial class Blocks
 
     private void LapTimes(int car)
     {
-        var (last, best, counts) = (race.Laps[car].Last, TableParts.BestLap(race, car), TableParts.LastCounts(race, car));
+        var (last, best, counts) = (race.Laps[car].Last, race.Laps.BestOf(car), race.Laps[car].LastCounts);
         Put("last_lap_time", last, FactKind.LapTime);
         if (last > 0 && !counts) Sheet.Word("last_lap_counts", "no");
         Put("best_lap_time", best, FactKind.LapTime);

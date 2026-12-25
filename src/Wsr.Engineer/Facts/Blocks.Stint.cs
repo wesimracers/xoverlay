@@ -44,7 +44,7 @@ internal sealed partial class Blocks
             const float aDrop = 0.5f;
             if (plan.ToAdd > aDrop && !isPlanned)
             {
-                Put("add", MathF.Ceiling(plan.ToAdd), amount, 0, trust);
+                Put("add", plan.ToAdd, amount, 0, trust);
                 Yes("one_more_stop_after_that", plan.ToAddIsFullTank);
             }
             // What a lap may use to get to the end, and how much less than now that is: the same amount as in the goal.
@@ -150,8 +150,8 @@ internal sealed partial class Blocks
 
     private void ToAdd(in PlannedStop stop)
     {
-        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
-        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
+        if (stop.Fuel > 0) Put("add", stop.Fuel, FactKind.Litres);
+        if (stop.Energy > 0) Put("add", stop.Energy, FactKind.Percent);
     }
 
     /// <param name="when">"now" for a stop at the end of this lap.</param>

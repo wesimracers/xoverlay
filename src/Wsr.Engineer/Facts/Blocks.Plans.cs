@@ -164,8 +164,8 @@ internal sealed partial class Blocks
             var stop = option.Stops[i];
             Sheet.Add($"stop_{i + 1}_on_lap", Math.Max(stop.Lap, lap), FactKind.LapNumber, 0, Trust.Estimated);
             Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
-            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
-            if (stop.Energy > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Energy), FactKind.Percent, 0, Trust.Estimated);
+            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", stop.Fuel, FactKind.Litres, 0, Trust.Estimated);
+            if (stop.Energy > 0) Put($"stop_{i + 1}_add", stop.Energy, FactKind.Percent, 0, Trust.Estimated);
         }
         Sheet.Word("compared_with", "the best plan");
         if (option.Cost > 0.5f) Put("costs", option.Cost, FactKind.Seconds, 0, Trust.Estimated);

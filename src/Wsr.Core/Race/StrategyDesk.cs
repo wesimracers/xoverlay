@@ -29,8 +29,8 @@ public enum HingeKind : byte { None, CautionWithinLaps, RainWithinMinutes, DryWi
 public readonly record struct Hinge(HingeKind Kind, float Value);
 
 /// <param name="Lap">Stop at the end of this lap.</param>
-/// <param name="Fuel">Litres to add, 0 = none.</param>
-/// <param name="Energy">Percent of virtual energy to add (LMU), NaN when the car has none.</param>
+/// <param name="Fuel">Litres to add, whole ones as every game fills them, 0 = none.</param>
+/// <param name="Energy">Percent of virtual energy to add (LMU), whole ones too, NaN when the car has none.</param>
 /// <param name="Tyres">Compound to fit, see <see cref="Model.TyreMark"/>; Unknown = keep the old ones.</param>
 public readonly record struct PlannedStop(int Lap, float Fuel, float Energy, char Tyres);
 
