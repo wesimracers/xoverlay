@@ -119,12 +119,13 @@ public static class BillWords
         };
     }
 
-    /// <summary>What is hidden in the lines above, as far as anybody can tell: "In all this, other classes cost you about 31 s, the winner about 19 s."</summary>
+    /// <summary>What is hidden in the lines above, as far as anybody can tell: "In all this, other classes cost you about 31 s, the winner about 19 s." Empty when it cost nobody anything.</summary>
     public static string Estimate(SessionRecord race, RaceBill bill, BillLine line)
     {
-        return $"In all this, {(line.Part == BillPart.Traffic ? "other classes" : "penalties")} cost you {About(line.Mine)}, {Other(race, bill)} {About(line.Theirs)}.";
+        const float least = 0.5f;
+        return line.Mine < least && line.Theirs < least ? "" : $"In all this, {(line.Part == BillPart.Traffic ? "other classes" : "penalties")} cost you {About(line.Mine)}, {Other(race, bill)} {About(line.Theirs)}.";
 
-        static string About(float seconds) => seconds < 0.5f ? "nothing" : $"about {seconds:F0} s";
+        static string About(float seconds) => seconds < least ? "nothing" : $"about {seconds:F0} s";
     }
 
     /// <summary>"the winner", "P4", or the number when the place is not known. Who left earlier does not know who has won.</summary>

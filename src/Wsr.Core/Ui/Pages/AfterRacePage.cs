@@ -173,7 +173,8 @@ public sealed class AfterRacePage : Page
         BillChart.Draw(ui.List, chart, bill, new BillFonts(ui.BodyBold, ui.Small, ui.BodyBold, ui.Heading), ui.Scale);
         foreach (var line in BillChart.Exact(bill)) ui.Describe(ui.Id(BillWords.Title(line.Part)), UiRole.Text, $"{BillWords.Title(line.Part)}, {BillChart.Signed(line.Seconds)}. {BillWords.Detail(line)}", chart, focusable: false);
         ui.Describe(ui.Id("sum"), UiRole.Text, $"Together {BillChart.Signed(bill.Gap)}", chart, focusable: false);
-        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) ui.Paragraph($"~ {BillWords.Estimate(race, bill, line)}");
+        foreach (var line in bill.Lines.Where(line => line.IsEstimate))
+            if (BillWords.Estimate(race, bill, line) is { Length: > 0 } words) ui.Paragraph($"~ {words}");
         if (BillWords.Reach(bill, race.Laps) is { Length: > 0 } reach)
         {
             ui.Space(4);
