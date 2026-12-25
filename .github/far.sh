@@ -1,3 +1,7 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-700 | tail -120; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --logger "console;verbosity=minimal" --no-build 2>&1 | grep -vE '^VSTEST|reflection|Reflection|InvokeStub|^\s*$' | cut -c1-700 | tail -120
+export REPORT=$PWD/out/fuzz.txt
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300
+for seed in 1 2 3 4; do SEED=$seed SECONDS_EACH=45 bash -c 'export SEED; SECONDS=120; export SECONDS; REPORT=$REPORT timeout 900 dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=normal" --no-build --filter "FullyQualifiedName~Settings_that|FullyQualifiedName~What_strangers" > out/t$SEED.txt 2>&1' & done; wait
+grep -h -E "\[FAIL\]|^Total|Passed:|Failed:|Error Message" -A6 out/t*.txt | cut -c1-300 | head -60
+cut -c1-420 out/fuzz.txt | head -200
