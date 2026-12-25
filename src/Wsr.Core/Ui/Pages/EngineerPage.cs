@@ -316,7 +316,7 @@ public sealed class EngineerPage : Page
         var desk = app.Service<IEngineerDesk>();
         var crew = desk.Crew;
         var ears = Offers(app, automatic: true, crew.Ears);
-        ears.Insert(1, ("pc", EarsCard.AreHere(app) ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
+        ears.Insert(1, ("pc", app.Service<IEarsDesk>().State.Step == EarsStep.Ready ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
         var changed = Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");

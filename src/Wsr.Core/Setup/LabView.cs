@@ -58,8 +58,6 @@ internal sealed record LabView
     /// <summary>Seconds, NaN when unknown.</summary>
     public double Lap { get; init; } = double.NaN;
     public TestView? Test { get; init; }
-    /// <summary>Changes that he did not like in this session, and against which complaint they were meant.</summary>
-    public IReadOnlyList<(Feeling Complaint, string Setting, int Up)> Refused { get; init; } = [];
     public TrialView? Trial { get; init; }
     /// <summary>The setup everything is compared with, 0 without any laps.</summary>
     public long Reference { get; init; }
@@ -97,10 +95,6 @@ public sealed record WordsForAi(string Setup, FeelingNote Note);
 /// <param name="Found">Null as long as the driver has not said how it felt: ask first.</param>
 public sealed record TestForAi(TestPhase Phase, int Run, int Runs, string Setup, int Laps, int LapsWanted, IReadOnlyList<SettingChange>? ToDo, string Question, IReadOnlyList<string> Answers, string Next, Evidence? Found, bool StopChanging)
 {
-    /// <summary>One thing after the other, and what he feels decides whether it stays: nothing is proven, and nothing driven twice.</summary>
-    public bool IsByFeel { get; init; }
-    /// <summary>One more for every run that is asked for. What takes the place of a change that was left out has the same <see cref="Run"/>, and on a restricted setup the same label.</summary>
-    public int Number { get; init; }
     /// <summary>A complete setup is driven or comes next, and no change of the first one.</summary>
     public bool IsWhole { get; init; }
     /// <summary>What is asked for now was driven before in this test, and is not the first setup.</summary>
