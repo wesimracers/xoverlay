@@ -269,7 +269,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     {
         var (isIn, isEnough) = (race.Pits.Mine.Step == StopStep.In, !OrdersTooLittle(race));
         if (isEnough) _enoughAt = race.Now;
-        if (race.Strategy.Plan is not { Stops: [var now, ..] } || now.Lap - LapOf(race) > (isIn ? 1 : 0) || DrivesThrough(race)) return false;
+        if (race.Strategy.Plan is not { Stops: [var now, ..] } || !(isIn ? now.Lap - LapOf(race) < 2 : race.Strategy.CallsIn) || DrivesThrough(race)) return false;
         if (isIn ? _remindedFor == stop || (isEnough && !race.Pits.NothingOrdered) : _warnedFor == stop || race.Now - _enoughAt < Settled || SecondsToPits(race) is not (> TooNear and < OnHisWay)) return false;
         // What was on the card was right until now, or it has gone meanwhile.
         if (pits.State == PitDeskState.Nothing) Propose(race, OrderFor(race, now));
