@@ -124,7 +124,7 @@ public sealed class StrategyRaceTests
     {
         var race = Play(DemoScript.Dry, 1200, null, static (_, _) => { }, static frame => frame.PlayerCar.Lap = (int)frame.SessionTime == 800 ? 255 : frame.PlayerCar.Lap).Race;
         // Hours of silence would follow if he waited for lap 255.
-        var last = System.Text.Json.JsonSerializer.Deserialize(race.Strategy.Reasons, StrategyJson.Default.StrategyInput)!;
+        var last = StrategyAdviceTests.Unpack(race.Strategy.Reasons);
         Assert.InRange(last.Lap, race.Frame.PlayerCar.Lap - 1, race.Frame.PlayerCar.Lap);
     }
 
