@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; mkdir -p out; /usr/bin/time -v tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab engineer scene=$CASE minutes=1440 level=talkative > out/$CASE.txt 2> out/$CASE.err; tail -8 out/$CASE.txt; grep -E "Maximum resident|Elapsed|xception" out/$CASE.err || true
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; export WSR_NIGHTS=500 WSR_NIGHT=$((CASE+30))000; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~RaceNight"
