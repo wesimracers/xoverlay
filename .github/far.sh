@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-export WSR_EVENINGS=40; timeout 1300 dotnet test tests/Wsr.Engineer.Tests -p:RunAnalyzers=false --nologo --filter "FullyQualifiedName~GarageEveningTests.Whatever" --logger "console;verbosity=normal" 2>&1 | grep -vE "\[xUnit" | cut -c1-900 | tail -110
+export WSR_WORKSHOP=$GITHUB_SHA WSR_WORKSHOP_BEFORE=be7283fd1c4fb72307fba0e95bfbfa74c251c41b; dotnet test tests/Wsr.App.Tests -c Release --nologo --logger "console;verbosity=detailed" -p:RunAnalyzers=false --filter "FullyQualifiedName~WorkshopToolsTests|FullyQualifiedName~ClaudeCodeWindows" 2>&1 | grep -vE "^\s+at |warning|->" | tail -70

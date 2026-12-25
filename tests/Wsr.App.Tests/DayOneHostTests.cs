@@ -85,6 +85,27 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => loop.Status is { Connected: false, Driving: false, Moving: false }, "nobody drives");
     }
 
+    /// <summary>The whole way from the game to the screen. "Chat stays showing all the time even after I close the session or quit the game."</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_chat_goes_with_the_game_also_when_that_leaves_only_its_memory_behind(bool leavesItsMemory)
+    {
+        var (game, chat) = (new Game(), new ChatOverlay());
+        var overlays = new OverlayHost([chat]);
+        using var loop = new RaceLoop([game], Core.Knowledge.NoKnowledge.Instance, RunAtOnce.Instance, overlays);
+        overlays.Context.Chat = SampleRace.Chat;
+        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { [chat.Spec.Id] = new OverlaySettings { On = true, ShowInGarage = true } } }));
+        loop.Start();
+        Wait(() => IsThere(chat), "the chat is there");
+        if (leavesItsMemory) game.IsSilent = true;
+        else game.HasGone = true;
+        Wait(() => !IsThere(chat), "it has gone with the game");
+        overlays.Context.Chat = SampleRace.Chat with { Note = "Somebody still writes." };
+        Thread.Sleep(300);
+        Assert.False(IsThere(chat));
+    }
+
     /// <summary>The file stays open, because the game may come back. But whoever reads "Recording" without a game wonders what is being recorded.</summary>
     [Fact]
     public void Nothing_is_called_a_recording_any_more_when_the_game_has_gone()
@@ -181,11 +202,17 @@ public sealed class DayOneHostTests : WithFolder
         private readonly Lock _gate = new();
         private long _last = Stopwatch.GetTimestamp(), _session = 100;
         private ReplayMoment _replay = ReplayMoment.None;
-        private volatile bool _hasGone;
+        private volatile bool _hasGone, _isSilent;
 
         public bool HasGone
         {
             set => _hasGone = value;
+        }
+
+        /// <summary>What Windows keeps for whoever still has it open: the last numbers, and never a new one.</summary>
+        public bool IsSilent
+        {
+            set => _isSilent = value;
         }
 
         public double Time => _race.Time;
@@ -219,7 +246,7 @@ public sealed class DayOneHostTests : WithFolder
         {
             if (_hasGone) return ReadResult.NoGame;
             var passed = Stopwatch.GetElapsedTime(_last).TotalSeconds;
-            if (passed < 1 / 60.0) return ReadResult.Nothing;
+            if (_isSilent || passed < 1 / 60.0) return ReadResult.Nothing;
             _last = Stopwatch.GetTimestamp();
             Fill(frame, Math.Min(passed, 0.25));
             if (Replay.EventKey.Length > 0) (frame.Player.InReplay, frame.Player.Driving) = (true, false);

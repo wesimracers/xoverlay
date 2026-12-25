@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.Core.Drawing;
+using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
@@ -35,22 +36,26 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private UiEvent _move;
     private double _moved;
     private string _said = "";
+    /// <summary>For its place. Null = nobody will ask for it again.</summary>
+    private readonly string? _folder;
+    private readonly WindowPlaces _places;
+    /// <summary>
+    /// Its place without being maximised, what it covers, and whether it is maximised: now, and when it was opened. While he moves it that is only remembered
+    /// here; the file is written when it closes.
+    /// </summary>
+    private (Box Place, Box Covers, bool Maximised) _stands, _opened;
 
-    private MainWindow(Shell shell, IAppModel app)
+    private MainWindow(Shell shell, IAppModel app, string? folder)
     {
-        (_shell, _app) = (shell, app);
+        (_shell, _app, _folder, _places) = (shell, app, folder, folder is null ? new WindowPlaces() : WindowPlaces.Load(folder));
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        const uint doubleClicks = 8;
-        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
-        var screen = Screens.Primary(Screens.All());
-        int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
-        // In the middle, but left of where the standings are at first: overlays lie above it, and that one would hide the button that closes it.
-        const float standings = 0.77f;
-        var x = screen.Work.X + Math.Max(0, Math.Min((screen.Work.Width - width) / 2, (int)(screen.Work.Width * standings) - width));
-        var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);
+        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
+        var screens = Screens.All();
+        var (place, isMaximised) = _places.Find(screens, Screens.Primary(screens));
         _open = this;
-        Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
+        Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, place.X, place.Y, place.Width, place.Height, 0, 0, Kernel32.GetModuleHandle(0), 0);
         if (Handle == 0) throw new InvalidOperationException("Windows refused to open the settings window.");
+        NotePlace();
         const int darkTitle = 20, captionColor = 35, borderColor = 34;
         Dwm.DwmSetWindowAttribute(Handle, darkTitle, 1, sizeof(int));
         Dwm.DwmSetWindowAttribute(Handle, captionColor, TextEditor.ColorRef(UiTheme.Side), sizeof(int));
@@ -58,8 +63,11 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _ui = new Ui(_fonts, this, User32.GetDpiForWindow(Handle) / 96f);
         Resize();
         Draw(default);
-        User32.ShowWindow(Handle, 1);
+        User32.ShowWindow(Handle, isMaximised ? User32.SW_SHOWMAXIMIZED : User32.SW_SHOWNORMAL);
+        // Whatever Windows has made of its size on the way, for example to a monitor with another scale.
+        if (!isMaximised && _stands.Place != place) User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
         User32.SetForegroundWindow(Handle);
+        _opened = _stands;
     }
 
     public nint Handle { get; private set; }
@@ -68,15 +76,17 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>The driver looks at it now.</summary>
     public static bool IsInFront => _open is { } window && User32.GetForegroundWindow() == window.Handle;
 
-    public static void Open(Shell shell, IAppModel app, nint icon)
+    /// <param name="folder">Where its place is kept: that of this Windows user alone.</param>
+    public static void Open(Shell shell, IAppModel app, nint icon, string? folder = null)
     {
         if (_open is { } window)
         {
-            User32.ShowWindow(window.Handle, 9);
+            // Of a window that is there already "restore" would make a maximised one small.
+            User32.ShowWindow(window.Handle, User32.IsIconic(window.Handle) ? User32.SW_RESTORE : User32.SW_SHOW);
             User32.SetForegroundWindow(window.Handle);
             return;
         }
-        window = new MainWindow(shell, app);
+        window = new MainWindow(shell, app, folder);
         const uint setIcon = 0x80;
         const nint ofTheProgram = 32512;
         User32.SendMessage(window.Handle, setIcon, 0, icon);
@@ -282,12 +292,16 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 User32.EndPaint(Handle, paint);
                 return 0;
             case User32.WM_SIZE:
+                NotePlace();
                 Resize();
                 Draw(default);
                 return 0;
+            case User32.WM_MOVE:
+                NotePlace();
+                return 0;
             case User32.WM_GETMINMAXINFO:
                 ref var limits = ref *(MinMax*)l;
-                limits.MinTrack = new Point32 { X = (int)(860 * _ui.Scale), Y = (int)(560 * _ui.Scale) };
+                limits.MinTrack = new Point32 { X = (int)(WindowPlaces.LeastWidth * _ui.Scale), Y = (int)(WindowPlaces.LeastHeight * _ui.Scale) };
                 return 0;
             case User32.WM_DPICHANGED:
                 _ui.SetScale((ushort)w / 96f);
@@ -413,6 +427,31 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _ => UiKey.None,
     };
 
+    /// <summary>He has moved it, or Windows has. A minimised one stays what it was before.</summary>
+    private void NotePlace()
+    {
+        if (User32.IsIconic(Handle)) return;
+        User32.GetWindowRect(Handle, out var now);
+        var covers = Box.FromEdges(now.Left, now.Top, now.Right, now.Bottom);
+        _stands = User32.IsZoomed(Handle) ? _stands with { Covers = covers, Maximised = true } : (covers, covers, false);
+    }
+
+    /// <summary>Where he has not touched it nothing is new. So it also goes back to a monitor that was gone this time.</summary>
+    private void KeepPlace()
+    {
+        if (_folder is null || _stands == _opened) return;
+        var screens = Screens.All();
+        _places.Keep(_stands.Place, _stands.Covers, _stands.Maximised, screens, Screens.Primary(screens));
+        try
+        {
+            _places.Save(_folder);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("keeping the place of the window", error);
+        }
+    }
+
     private void Release()
     {
         Handle = 0;
@@ -422,6 +461,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _picture?.Dispose();
         _picture = null;
         _systemFonts.Dispose();
+        KeepPlace();
     }
 
     public void Dispose()

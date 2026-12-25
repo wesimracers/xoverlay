@@ -41,8 +41,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>The questions about sessions that are over, by the id of the session.</summary>
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
-    private string _choices = "";
-    private bool _knowsWindowsVoices;
+    private string _choices = "", _language = "";
+    private int _windowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
@@ -51,7 +51,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
         _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows, ears);
+        _services = new AiServices(web, logins, _costs, windows, ears) { Book = with.Book };
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -93,13 +93,27 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         }
     }
 
+    /// <summary>Who he is and how he is set, for whoever looks for a fault. Any thread.</summary>
+    public string InWords
+    {
+        get
+        {
+            if (_parts is not { } parts) return "The engineer is off.";
+            var (engineer, crew) = (_settings.Engineer, Crew);
+            return $"Engineer: {engineer.TalkLevel}, {engineer.SpeakPlace}, {engineer.Character}, {engineer.Language}. Speaks: {Named(crew.Voice, parts.Voice.Model)}. Hears: {Named(crew.Ears, parts.Ears.Model)}. "
+                + $"Thinks while he drives: {Named(crew.Quick, parts.Quick.Model)}, with more time: {Named(crew.Deep, parts.Deep.Model)}.";
+
+            static string Named(string name, string model) => name.Length == 0 ? "nobody" : $"{name} {model}".TrimEnd();
+        }
+    }
+
     // ---- for the workshop ----
 
     /// <summary>Who thinks when there is time for it, with the driver's choice and key. Also while the engineer is off.</summary>
     public Chosen<IBrain> Thinker => _services.Make(_settings.Engineer).Deep;
 
-    /// <summary>US dollars since the start of the app, and whether his limits allow more.</summary>
-    public decimal SpentUsd => _costs.Session.Usd;
+    /// <summary>US dollars, and whether his limits allow more.</summary>
+    public decimal SpentUsd => _costs.All.Usd;
     public bool MaySpend => _costs.MaySpend;
 
     /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>
@@ -158,20 +172,23 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private void Arrange(AppSettings settings)
     {
         var engineer = settings.Engineer;
-        _knowsWindowsVoices = _knowsWindowsVoices || _windows.Voices.Count > 0;
+        // Between two looks there are none. One more is a language that he can speak now.
+        _windowsVoices = Math.Max(_windowsVoices, _windows.Voices.Count);
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
-            engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
-            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
-        if (_shift is null || choices != _choices)
+            engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
+            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+        if (_shift is null || choices != _choices || engineer.Language != _language)
         {
-            _choices = choices;
+            // He has gone over to the language of the driver, and the settings have followed him: nothing has to be interrupted for that.
+            var isHisOwn = choices == _choices && _shift?.LanguageNow == engineer.Language;
+            (_choices, _language) = (choices, engineer.Language);
             var parts = _parts = _services.Make(engineer);
             var rules = new PictureRules(new Units(settings.Look.MetricUnits, settings.Look.Celsius), engineer.SendNames, settings.SetupLab.BoughtSetupsAllowed, _with.Lab.Shelf) { BoughtLaps = settings.Race.Target.BoughtAllowed };
             var setup = _setup = new RadioSetup(parts, _windows, engineer, rules) { MaySpend = () => _costs.MaySpend, Store = new ClipStore(Path.Combine(_with.Folder, "voice"), _with.Worker) };
-            if (_shift is { } running) running.Use(setup);
-            else _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
+            if (_shift is null) _shift = new EngineerShift(_with, _speaker, _microphone, setup, () => _settings, _costs.StartSession);
+            else if (!isHisOwn) _shift.Use(setup);
         }
         _shift.MayTalk = engineer.WarningAccepted >= EngineerPage.WarningVersion;
     }
@@ -193,6 +210,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             const string isOff = "Your engineer is off. Switch him on on his page.";
             _ = _with.Race.AskAsync(_ => _with.Screen.Card = EngineerCard.Empty with { Text = isOff, Clock = _with.Race.Clock }, CancellationToken.None);
             _with.Tell(isOff);
+            _with.Book.Say("YOU", "(pressed the talk button)", isOff);
         }
         return true;
     }
@@ -250,6 +268,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     public string KeyNote(string service) => _logins.NoteOf(service);
 
     public void SayHello() => _shift?.SayHello();
+
+    /// <summary>Reads something out that another part of the app has for the driver, in his language. Not while he drives.</summary>
+    public void Read(string text) => _shift?.Read(text);
 
     // ---- questions about a session that is over, window thread ----
 

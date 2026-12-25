@@ -674,6 +674,106 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "summaries"), "*", SearchOption.AllDirectories));
     }
 
+    // ---- one small file for each race ----
+
+    /// <summary>The driver's wish: one file for each race, with the number of the race for its name and always the same keys.</summary>
+    [Fact]
+    public void Every_race_leaves_one_small_file_with_the_same_keys_and_no_names()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(100);
+        Drive(evening, 4);
+        evening.Race.Pits[4].Add(new PitStop(3, 300, 61.5f, 32, 'M', 'M', false, 40.25f, float.NaN, true, 14, 2.5f));
+        evening.Race.End();
+        var entry = evening.Memory.History.All[0];
+        // Too short for the long list of numbers, but not for this.
+        Assert.Empty(entry.Numbers);
+        IRaceArchive archive = evening.Memory;
+        var text = archive.RaceOf(entry)!;
+        Assert.Equal(text, File.ReadAllText(Path.Combine(_folder, "races_summary", entry.Id + ".json")));
+        using var json = JsonDocument.Parse(text);
+        Assert.Equal(["format", "session_id", "date", "game", "track", "car", "class", "summary", "next_time", "result", "pace", "setup", "weather", "fuel_and_stops", "incidents_by_turn", "lost_by_turn_s_per_lap"],
+            json.RootElement.EnumerateObject().Select(key => key.Name));
+        Assert.Equal(32.0, json.RootElement.GetProperty("fuel_and_stops").GetProperty("stops")[0].GetProperty("stood_s").GetDouble());
+        foreach (var driver in evening.Simulator.Info.Drivers) Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal);
+        Assert.False(archive.HasRaceText(entry));
+        archive.KeepRaceText(entry, new RaceText("Long fast corners, and the car was calm.", ["Brake later into T5."], "One step less wing.", "It got cooler."));
+        Assert.True(archive.HasRaceText(entry));
+        using var written = JsonDocument.Parse(archive.RaceOf(entry)!);
+        Assert.Equal(("Long fast corners, and the car was calm.", "Brake later into T5.", "One step less wing.", "It got cooler."), (written.RootElement.GetProperty("summary").GetString(),
+            written.RootElement.GetProperty("next_time")[0].GetString(), written.RootElement.GetProperty("setup").GetProperty("notes").GetString(), written.RootElement.GetProperty("weather").GetProperty("notes").GetString()));
+        Assert.Equal(json.RootElement.EnumerateObject().Select(key => key.Name), written.RootElement.EnumerateObject().Select(key => key.Name));
+        // For the next race here, not for the one that is still on.
+        Assert.Empty(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
+        evening.Next(Small with { Seed = 99 });
+        evening.Run(10);
+        Assert.Single(archive.EarlierRaces(entry.Sim, entry.TrackKey, entry.CarPath, 3));
+        Assert.Empty(archive.EarlierRaces(entry.Sim, "another", entry.CarPath, 3));
+        evening.Memory.Erase(entry);
+        Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder, "races_summary")));
+    }
+
+    /// <summary>The others come home after him, and the numbers are written once more.</summary>
+    [Fact]
+    public void What_somebody_has_written_about_a_race_stays_when_its_numbers_change()
+    {
+        using var evening = new Evening(_folder, Small);
+        evening.Run(100);
+        Drive(evening, 5);
+        evening.Race.Keep();
+        var entry = evening.Memory.History.All[0];
+        evening.Memory.KeepRaceText(entry, new RaceText("Good.", ["Less wing."], "", ""));
+        evening.Run(120);
+        evening.Race.End();
+        using var json = JsonDocument.Parse(evening.Memory.RaceOf(entry)!);
+        Assert.Equal(("Good.", "Less wing."), (json.RootElement.GetProperty("summary").GetString(), json.RootElement.GetProperty("next_time")[0].GetString()));
+    }
+
+    [Theory]
+    [InlineData("iracing-81234567-2", 1, "81234567.json")]
+    [InlineData("iracing-81234567-3", 2, "81234567-3.json")]
+    [InlineData("", 1, "261224-203015.json")]
+    public void The_file_has_the_number_that_the_game_gives_the_race(string key, int races, string file)
+    {
+        var info = RaceInfo.Empty with { Sessions = [new SessionItem(0, SessionKind.Practice, "PRACTICE", 600, -1), .. Enumerable.Range(1, races).Select(index => new SessionItem(index, SessionKind.Race, "RACE", 600, -1))] };
+        Assert.Equal(file, RaceSummary.FileOf(new SessionRecord { Id = "261224-203015", EventKey = key, SessionIndex = key.Length > 0 ? key[^1] - '0' : 1, Kind = SessionKind.Race }, info));
+    }
+
+    [Fact]
+    public void A_text_has_at_most_two_hundred_words_and_ends_with_a_whole_sentence()
+    {
+        var text = string.Join(' ', Enumerable.Range(1, 40).Select(number => $"This is the sentence number {number}."));
+        var kept = RaceSummary.Short(text);
+        Assert.Equal((198, true), (kept.Split(' ').Length, kept.EndsWith("number 33.", StringComparison.Ordinal)));
+        Assert.Equal("One. Two.", RaceSummary.Short(" One.\n Two. "));
+    }
+
+    [Theory]
+    [InlineData(0.42f, "T1")]
+    [InlineData(0.6f, "after T1")]
+    [InlineData(0.9f, "T2")]
+    public void What_went_wrong_has_the_name_of_a_turn(float place, string name)
+    {
+        TurnZone[] zones = [new(1, 0.4f, 0.5f), new(2, 0.85f, 0.95f)];
+        Assert.Equal(name, RaceSummary.TurnOf(zones, place).Name);
+    }
+
+    /// <summary>On a new track nobody knows the turns before two clean laps.</summary>
+    [Theory]
+    [InlineData(0.152f, "at 15 % of the lap")]
+    [InlineData(0.13f, "at 15 % of the lap")]
+    [InlineData(0.99f, "at 0 % of the lap")]
+    [InlineData(float.NaN, "somewhere")]
+    public void Without_turns_it_is_a_share_of_the_lap(float place, string name) => Assert.Equal(name, RaceSummary.TurnOf([], place).Name);
+
+    /// <summary>A file that somebody has changed by hand must not stop anything.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("[1]")]
+    [InlineData("{\"summary\": 5}")]
+    [InlineData("{\"summary\": \"Good.\", \"next_time\": {}}")]
+    public void A_broken_file_has_no_words(string file) => Assert.Null(RaceSummary.TextIn(System.Text.Encoding.UTF8.GetBytes(file)));
+
     /// <summary>rFactor 2 calls a car like its team or its driver, and this file can be given to others.</summary>
     [Fact]
     public void The_numbers_do_not_tell_a_team_as_the_name_of_a_car()
