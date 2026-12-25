@@ -41,7 +41,11 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Since when, on the clock of the running session.</summary>
     private double _since;
     private bool _late;
+    /// <summary>He arranges the overlays for a game that does not run: an invented race of it, because rows and columns are others in every game. Null until it has been driven.</summary>
     private OverlayContext? _sample;
+    private Sim _sampleOf;
+    /// <summary>It comes from another thread.</summary>
+    private volatile OverlayContext? _newSample;
     private int _first;
     private double _nextCost, _nextLook, _drove = double.NegativeInfinity;
     private bool _editing;
@@ -91,6 +95,13 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>What a chat says is new now, whatever the picture shows.</summary>
     private OverlayContext ContextOf(Overlay overlay) => overlay.Spec.WorksWithoutGame ? Context : _shown;
 
+    /// <summary>What is measured and drawn: that, or the invented race.</summary>
+    private OverlayContext Drawn(Overlay overlay) =>
+        ContextOf(overlay) is var now && _editing && (now.Race.Me < 0 || now.Race.Info.Sim != Game) && _sample is { } sample && sample.Race.Info.Sim == Arranged ? sample : now;
+
+    /// <summary>The game he arranges them for. When none has ever run it looks like iRacing.</summary>
+    private Sim Arranged => Game != Sim.None ? Game : _settings.FirstGame != Sim.None ? _settings.FirstGame : Sim.IRacing;
+
     /// <summary>All overlays off for the moment, by button or tray.</summary>
     public bool Hidden { get; set; }
 
@@ -122,8 +133,12 @@ internal sealed class OverlayHost : IDisposable
     public void Edit(bool on, string layout)
     {
         (_editing, _arranged, Context.Example, _shown.Example) = (on, on ? layout : "", on, on);
-        if (on && _sample is null) Task.Run(() => _sample = SampleRace.Make());
         Apply(_settings);
+        if (on && _sampleOf != Arranged)
+        {
+            var game = _sampleOf = Arranged;
+            Task.Run(() => _newSample = SampleRace.Make(DemoScript.Busy with { Sim = game }));
+        }
         foreach (var item in _items) item.Window?.SetMovable(on);
     }
 
@@ -157,8 +172,9 @@ internal sealed class OverlayHost : IDisposable
         {
             item.Settings = settings.Overlay(item.Overlay.Spec, layout, Game);
             var screen = Placement.Home(item.Settings, _screens, game);
-            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, race.Info, _fonts, screen.ValuePixels(settings.Look));
-            var (width, height) = item.Size = item.Overlay.Measure(ContextOf(item.Overlay), item.Style);
+            var context = Drawn(item.Overlay);
+            item.Style = new OverlayStyle(item.Overlay.Spec, item.Settings, settings.Look, context.Race.Info, _fonts, screen.ValuePixels(settings.Look));
+            var (width, height) = item.Size = item.Overlay.Measure(context, item.Style);
             var place = Placement.Resolve(item.Settings, screen.Area, Math.Max(8, width), Math.Clamp(height, 4, screen.Area.Height));
             // What the driver holds in his hand stays there, however large it gets meanwhile.
             item.Place = item.Window is { Held: true, Place: var held } ? place with { X = held.X, Y = held.Y } : place;
@@ -195,7 +211,7 @@ internal sealed class OverlayHost : IDisposable
         if (clock < _nextLook) return false;
         _nextLook = clock + LookEvery;
         foreach (var item in _items)
-            if (item.Overlay.Measure(ContextOf(item.Overlay), item.Style) != item.Size) return true;
+            if (item.Overlay.Measure(Drawn(item.Overlay), item.Style) != item.Size) return true;
         return false;
     }
 
@@ -204,6 +220,13 @@ internal sealed class OverlayHost : IDisposable
         var step = (long)(clock * Overlay.StepsPerSecond);
         if (step == _lastStep) return;
         _lastStep = step;
+        if (_newSample is { } driven)
+        {
+            _newSample = null;
+            // He may have gone on to the next game before it was ready.
+            if (driven.Race.Info.Sim == _sampleOf) _sample = driven;
+            LayOut();
+        }
         FollowSession(clock);
         var (started, isFirst, begin) = (Stopwatch.GetTimestamp(), true, _first);
         for (var i = 0; i < _items.Count; i++)
@@ -263,7 +286,7 @@ internal sealed class OverlayHost : IDisposable
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
-            var shown = _editing && context.Race.Me < 0 && _sample is { } sample ? sample : context;
+            var shown = Drawn(item.Overlay);
             shown.Garage = context.Garage;
             item.Overlay.Compose(shown, item.Style, now);
             if (_editing) DrawEditFrame(now, item);

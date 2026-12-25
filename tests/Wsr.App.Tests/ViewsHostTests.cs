@@ -72,8 +72,12 @@ public sealed class ViewsHostTests
         // He arranges Le Mans Ultimate while iRacing runs, and what he drops belongs to the game he arranges.
         host.Edit(true, AppCommand.PlacesOf(Sim.LeMansUltimate));
         Assert.Equal(((300, 200), Sim.LeMansUltimate), (Where(), host.Game));
+        // Rows and columns are others there, so he sees an invented race of that game as soon as one has been driven.
+        for (var tries = 0; tries < 600 && overlay.Shown != (Sim.LeMansUltimate, Sim.LeMansUltimate); tries++, Where()) Thread.Sleep(50);
+        Assert.Equal((Sim.LeMansUltimate, Sim.LeMansUltimate), overlay.Shown);
         host.Edit(false, "");
         Assert.Equal(((40, 60), Sim.IRacing), (Where(), host.Game));
+        Assert.Equal((Sim.IRacing, Sim.IRacing), overlay.Shown);
 
         (int, int) In(Sim game)
         {
@@ -100,11 +104,13 @@ public sealed class ViewsHostTests
     {
         public int Driving { get; set; } = 50;
         public (int Height, bool Garage) Last { get; private set; }
+        /// <summary>The game whose race it has drawn, and the one it was measured for.</summary>
+        public (Sim Drawn, Sim Measured) Shown { get; private set; }
 
         public override OverlaySpec Spec { get; } = new() { Id = "growing", Title = "Growing", Purpose = "", Rate = 30, HoldsWhenBusy = false };
 
         public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (60, context.Garage ? 90 : Driving);
 
-        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Last = (list.Height, context.Garage);
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => (Last, Shown) = ((list.Height, context.Garage), (context.Race.Info.Sim, style.Info.Sim));
     }
 }

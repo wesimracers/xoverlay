@@ -43,6 +43,7 @@ public sealed class OverlaysPage : Page
     private sealed class Edited(IAppModel app, LayoutSettings? layout, Sim game, OverlaySpec spec)
     {
         public OverlaySpec Spec => spec;
+        public Sim Game => game;
         public OverlaySettings Now { get; } = app.Settings.Overlay(spec, layout, game);
         /// <summary>The layout has its own version of it.</summary>
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
@@ -248,7 +249,7 @@ public sealed class OverlaysPage : Page
         var margin = ui.Px(20);
         // A column that only one game has is shown with a race in that game.
         var only = it.Spec.Columns.FirstOrDefault(column => column.Id == _column)?.Only ?? Sim.None;
-        var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : app.Status.Sim != Sim.None ? app.Status.Sim : Sim.IRacing);
+        var race = ui.Kept<Preview>().Race(ui, only != Sim.None ? only : it.Game != Sim.None ? it.Game : Sim.IRacing);
         var look = app.Settings.Look;
         var picture = race is null ? null : Preview.ComposeToFit(ui, race, overlay, it.Now, look, PixelsOn(app, it.Now), ui.Width - (2 * margin), most - (2 * margin));
         var stage = ui.Take(Math.Clamp((picture?.List.Height ?? 0) + (2 * margin), ui.Px(120), Math.Max(ui.Px(120), most)));

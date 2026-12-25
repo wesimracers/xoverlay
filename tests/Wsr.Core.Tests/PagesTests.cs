@@ -160,6 +160,9 @@ public sealed class PagesTests
         Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.LeMansUltimate)), app.Commands[^1]);
         Assert.Equal((true, false), (app.Settings.Overlay(spec, null, Sim.IRacing).On, app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On));
         Assert.False(app.Settings.Meet(Sim.LeMansUltimate));
+        // There the tank has a second row beside it, and the picture is made for the game whose places he looks at.
+        Assert.True(stage.Click("Fuel").Wait().Shows("NRG"));
+        Assert.False(stage.Click("Places in Le Mans Ultimate").Click("Places in iRacing").Wait().Shows("NRG"));
         Assert.False(Open("Overlays").Shows("Places in"));
     }
 
