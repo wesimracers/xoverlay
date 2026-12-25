@@ -731,6 +731,89 @@ public sealed class ChatDeskTests : WithFolder
     }
 
     [Fact]
+    public async Task The_address_of_a_widget_brings_the_pulse_and_is_kept_as_a_secret()
+    {
+        const string id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+        _settings.Chat.Twitch = false;
+        _settings.Overlays["heart"] = new OverlaySettings { On = true };
+        _desk.Apply(_settings);
+        await _time.Until(() => Pulse() is (Health.Attention, "Paste the address of a Pulsoid widget first."));
+        _desk.Keep("pulsoid-widget", "https://pulsoid.net/");
+        await _time.Until(() => View.Note == "That is no address of a Pulsoid widget. Please copy it once more.", step: 0);
+        Assert.False(_secrets.Has("pulsoid-widget"));
+
+        // The address goes before a token that he had as well.
+        _desk.Keep("pulsoid", "token");
+        var watch = Widget("one");
+        _desk.Keep("pulsoid-widget", $" https://pulsoid.net/widget/view/{id}\r\n");
+        watch.Arrive("""{"data":{"heartRate":77}}""");
+        await _time.Until(() => _beats == 77);
+        Assert.Equal(id, _secrets.Read("pulsoid-widget"));
+        Assert.Contains("pulsoid-widget", View.Kept);
+
+        // Another address is used at once, and without one the token counts again.
+        var next = Widget("two");
+        _desk.Keep("pulsoid-widget", id);
+        next.Arrive("""{"data":{"heartRate":78}}""");
+        await _time.Until(() => _beats == 78);
+        await _time.Until(() => watch.Disposed, step: 0);
+        var old = _web.Live("wss://dev.pulsoid.net");
+        _desk.Keep("pulsoid-widget", "");
+        old.Arrive("""{"type":"heart_rate","heartRate":{"bpm":79}}""");
+        await _time.Until(() => _beats == 79);
+
+        (Health, string) Pulse() => View.Services.GetValueOrDefault(ChatPlatform.Pulsoid) is { } status ? (status.Health, status.Text) : default;
+
+        FakeSocket Widget(string at)
+        {
+            _web.On("https://pulsoid.net/v1/api/public/rpc", 200, $$"""{"result":{"ramielUrl":"wss://ramiel.pulsoid.net/{{at}}"} }""");
+            return _web.Live("wss://ramiel.pulsoid.net/" + at);
+        }
+    }
+
+    /// <summary>He brought his old settings along with a version that could not read a widget. The old file still names it.</summary>
+    [Fact]
+    public async Task The_widget_of_the_old_app_is_taken_over_once_when_he_has_none()
+    {
+        const string id = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+        var (asked, remembered) = (0, 0);
+        var surroundings = new ChatSurroundings
+        {
+            Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, SawOldWidget = () => remembered++,
+            OldWidget = () =>
+            {
+                asked++;
+                return id;
+            },
+        };
+        _settings.Chat.Twitch = false;
+        await using (var desk = new ChatDesk(surroundings))
+        {
+            // As long as no screen shows a pulse nobody looks.
+            desk.Apply(_settings);
+            await desk.DoneAsync();
+            Assert.Equal((0, 0), (asked, remembered));
+            _web.On("https://pulsoid.net/v1/api/public/rpc", 200, """{"result":{"ramielUrl":"wss://ramiel.pulsoid.net/one"}}""");
+            _web.Live("wss://ramiel.pulsoid.net/one").Arrive("""{"data":{"heartRate":77}}""");
+            _settings.Overlays["heart"] = new OverlaySettings { On = true };
+            desk.Apply(_settings);
+            await _time.Until(() => desk.View.Services.GetValueOrDefault(ChatPlatform.Pulsoid)?.Health == Health.Good);
+            Assert.Equal((1, 1, id), (asked, remembered, _secrets.Read("pulsoid-widget")));
+            // Thrown away it stays away.
+            desk.Keep("pulsoid-widget", "");
+            desk.Apply(_settings);
+            await _time.Until(() => desk.View.Services[ChatPlatform.Pulsoid].Health == Health.Attention);
+        }
+        _settings.Chat.OldWidgetSeen = true;
+        await using (var later = new ChatDesk(surroundings))
+        {
+            later.Apply(_settings);
+            await later.DoneAsync();
+        }
+        Assert.Equal((1, 1, false), (asked, remembered, _secrets.Has("pulsoid-widget")));
+    }
+
+    [Fact]
     public async Task A_flood_costs_two_pictures_a_second_and_no_memory()
     {
         var line = await Connect();

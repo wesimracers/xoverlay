@@ -91,6 +91,7 @@ internal sealed class Parts : IDisposable
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
+        var oldApps = new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks));
         ChatService? chat = null;
         engineer = new EngineerService(new EngineerSurroundings
         {
@@ -124,7 +125,7 @@ internal sealed class Parts : IDisposable
         };
         Loop.Watch(target.Follow);
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy), () => oldApps.Widget);
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
@@ -162,7 +163,7 @@ internal sealed class Parts : IDisposable
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
         app.Offer<IOldTelemetry>(learning);
-        app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
+        app.Offer<IOldApps>(oldApps);
         Pages =
         [
             new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),

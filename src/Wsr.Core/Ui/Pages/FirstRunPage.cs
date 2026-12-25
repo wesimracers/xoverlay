@@ -1,3 +1,4 @@
+using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -206,12 +207,17 @@ public sealed class FirstRunPage : Page
     }
 
     /// <summary>
-    /// Sharing and the old telemetry count when the driver goes on, not while he still thinks about it. Marked drivers wait for
-    /// that too, because Undo could not take them back. All other answers count at once.
+    /// Sharing and the old telemetry count when the driver goes on, not while he still thinks about it. Marked drivers and the
+    /// widget with his pulse wait for that too, because Undo could not take them back. All other answers count at once.
     /// </summary>
     private void Answer(Ui ui, IAppModel app)
     {
-        if (_steps[_at] == Step.Import && _report is { Marks.Count: > 0 } report) app.Service<IOldApps>().Keep(report.Marks);
+        if (_steps[_at] == Step.Import && _report is { } report)
+        {
+            if (report.Marks.Count > 0) app.Service<IOldApps>().Keep(report.Marks);
+            // One that he has given this app himself is newer.
+            if (report.Widget.Length > 0 && app.Service<IChatDesk>() is var chat && !chat.View.Kept.Contains(Pulsoid.Widget)) chat.Keep(Pulsoid.Widget, report.Widget);
+        }
         if (_steps[_at] == Step.Telemetry && app.Settings.Recording.OldTelemetry != _reads)
         {
             app.Settings.Recording.OldTelemetry = _reads;
