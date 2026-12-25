@@ -18,5 +18,7 @@ internal sealed class WebService : WebHost, IAppService
         : Problem.Length > 0 ? new ServiceState(ObsIsCutOff ? ServiceHealth.Broken : ServiceHealth.Attention, Problem)
         : new ServiceState(ServiceHealth.Good, Open switch { 0 => "Ready, no page is open", 1 => "1 page is open", var open => $"{open} pages are open" });
 
+    public bool NeedsEveryFrame => On;
+
     public bool Handle(AppCommand command) => false;
 }

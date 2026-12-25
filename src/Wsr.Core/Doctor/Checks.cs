@@ -1,4 +1,3 @@
-using System.Globalization;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -31,13 +30,6 @@ public static class Checks
 
     /// <param name="wanted">The driver lets the app switch on iRacing's telemetry file.</param>
     public static Finding? Files(string? reason, bool wanted) => string.IsNullOrEmpty(reason) || !wanted ? null : new(false, "iRacing writes no telemetry files", reason);
-
-    public static Finding? Setup(string? reason) => string.IsNullOrEmpty(reason) ? null : new(false, "iRacing does not show your setup", reason);
-
-    /// <summary>OBS opens a page once, at its own start. When this app was not there yet, the source stays empty, and viewers see the garage.</summary>
-    /// <param name="now">What the cover shows, null while nobody has opened it.</param>
-    public static Finding? GarageCover(bool wanted, bool obsRuns, bool? now) => !wanted || !obsRuns || now is not null ? null
-        : new(true, "Viewers can see your garage", "OBS has not opened the garage cover. Refresh that source in OBS.", "Stream and phone");
 
     /// <param name="free">Bytes, negative when unknown.</param>
     public static Finding? Drive(string name, long free) => free is < 0 or >= LeastFree ? null
@@ -127,28 +119,15 @@ public static class Checks
     /// the name: it may be a bought setup, and findings are also spoken and written into reports.
     /// </summary>
     /// <param name="setup">What the name of its file says.</param>
-    /// <param name="rebuilt">See <see cref="PlayerCarInfo.RebuiltIn"/>.</param>
-    public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather, string rebuilt = "")
+    public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather)
     {
         const string whileYouCan = "Load another one while you can still get into the garage.";
-        return MadeFor(setup, weather, rebuilt) switch
-        {
-            "qualifying" => new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}"),
-            "wet" => new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}"),
-            "dry" => new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}"),
-            "older" => new(true, "The setup is older than the car", $"The game has changed this car in {DateOnly.ParseExact(rebuilt, "yyyy.MM", CultureInfo.InvariantCulture):MMMM yyyy}. {whileYouCan}"),
-            _ => null,
-        };
-    }
-
-    /// <summary>What it is made for when that is certainly not this race: "qualifying", "wet", "dry", or "older", the car as it was before an update. Else empty.</summary>
-    public static string MadeFor(SetupName setup, in WeatherSample weather, string rebuilt)
-    {
         const int dry = 1, lightlyWet = 4;
-        return setup.Kind == SetupKind.Qualifying ? "qualifying"
-            : setup is { Wet: true, Dry: false } && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? "wet"
-            : setup is { Wet: false, Dry: true } && weather.Wetness >= lightlyWet ? "dry"
-            : setup.Version.Length > 0 && string.CompareOrdinal(setup.Version, rebuilt) < 0 ? "older" : "";
+        return setup.Kind == SetupKind.Qualifying ? new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}")
+            : setup.Wet && setup.Dry ? null
+            : setup.Wet && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}")
+            : setup.Dry && weather.Wetness >= lightlyWet ? new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}")
+            : null;
     }
 
     private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";

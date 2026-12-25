@@ -2,7 +2,6 @@ using System.Diagnostics;
 using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Demo;
-using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Model;
@@ -12,6 +11,9 @@ using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
+
+/// <summary>What one overlay costs, for the debug page.</summary>
+internal readonly record struct OverlayCost(string Id, double MicrosecondsPerSecond, int PaintsPerSecond, int PixelsPerSecond);
 
 /// <summary>
 /// Shows the overlays. Everything runs on the race thread. One clock of 30 steps per second drives all of them; each one
@@ -60,7 +62,6 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Longest time in milliseconds the race thread may sleep.</summary>
     public uint WaitAtMost => _items.Exists(item => item.Window is { Visible: true }) ? 33u : uint.MaxValue;
 
-    /// <summary>Of the last second. A new list every second, for any thread.</summary>
     public IReadOnlyList<OverlayCost> Costs { get; private set; } = [];
 
     /// <summary>1 = normal, higher = every overlay paints that many times less often (processor limit reached).</summary>
@@ -97,6 +98,17 @@ internal sealed class OverlayHost : IDisposable
 
     /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
     public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
+
+    /// <summary>By the settings or by a button, whether it is on the screen now or not.</summary>
+    public bool AnyOn
+    {
+        get
+        {
+            foreach (var item in _items)
+                if (IsOn(item)) return true;
+            return false;
+        }
+    }
 
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
@@ -238,7 +250,8 @@ internal sealed class OverlayHost : IDisposable
         item.LastPaint = step;
         try
         {
-            item.EnsureWindow(this, _settings.Look);
+            // Asked here and not in there: with its three answers to the mouse the method makes an object with every call.
+            if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
@@ -359,9 +372,8 @@ internal sealed class OverlayHost : IDisposable
         private (Glass, bool, bool) KindFor(LookSettings look) =>
             (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
-        public void EnsureWindow(OverlayHost host, LookSettings look)
+        public void OpenWindow(OverlayHost host, LookSettings look)
         {
-            if (Window is not null) return;
             _kind = KindFor(look);
             Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
             {
