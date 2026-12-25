@@ -18,7 +18,6 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
-using Wsr.Engineer.Ears;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
 
@@ -71,8 +70,8 @@ public sealed class EngineerServiceTests
         room.Apply();
         Assert.True(room.Press(held: 400));
         room.Until(() => room.Voice.Spoken.Count == 1 && !room.Service.IsBusy, "one sentence");
-        Assert.Contains("can't hear you", room.Voice.Spoken.Single(), StringComparison.Ordinal);
-        room.Until(() => room.Screen.Card.Text.Contains("needs his free ears (page Engineer) or a key", StringComparison.Ordinal), "the reason on the card");
+        Assert.Contains("listen", room.Voice.Spoken.Single(), StringComparison.Ordinal);
+        room.Until(() => room.Screen.Card.Text.Contains("needs a key", StringComparison.Ordinal), "the reason on the card");
         Assert.Equal((0, 0), (room.Sound.Microphones, room.Web.Calls.Count));
     }
 
@@ -203,7 +202,7 @@ public sealed class EngineerServiceTests
             using var room = new EngineerRoom();
             room.Apply();
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
-            Assert.Contains("To hear you he needs his free ears", room.Service.State.Text, StringComparison.Ordinal);
+            Assert.Contains("To hear you he needs a key", room.Service.State.Text, StringComparison.Ordinal);
 
             room.Secrets.Write("openai", Key);
             room.Service.Check();
@@ -375,8 +374,6 @@ internal sealed class EngineerRoom : IDisposable
     public QuickVoice Voice { get; init; } = new();
     public CountedSound Sound { get; } = new();
     public EngineerLogins Logins { get; }
-    /// <summary>The free ones, which are not on this PC unless a test puts them there.</summary>
-    public LocalEars? Ears { get; init; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
     public bool Drives { get; set; }
@@ -387,7 +384,7 @@ internal sealed class EngineerRoom : IDisposable
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
         Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives,
-    }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
+    }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
     {

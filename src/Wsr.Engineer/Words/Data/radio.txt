@@ -157,19 +157,11 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't hear you yet. The page Engineer in the settings shows what to do.
-pt-BR any  Ainda não consigo te ouvir. A página do engenheiro nas configurações mostra o que fazer.
-pt-PT any  Ainda não te consigo ouvir. A página do engenheiro nas definições mostra o que fazer.
-es-ES any  Aún no puedo oírte. La página del ingeniero en los ajustes te dice qué hacer.
-es-419 any  Aún no puedo escucharte. La página del ingeniero en la configuración te dice qué hacer.
-
-# The recogniser on this PC has fallen over. It starts again by itself.
-[radio.ears-lost] 1
-en    any  I lost you there. Ask me again in a moment.
-pt-BR any  Perdi o que você disse. Me pergunta de novo daqui a pouco.
-pt-PT any  Perdi o que disseste. Pergunta-me outra vez daqui a pouco.
-es-ES any  He perdido lo que has dicho. Pregúntame otra vez en un momento.
-es-419 any  Perdí lo que dijiste. Pregúntame otra vez en un momento.
+en    any  I can't listen yet. Choose a service in the settings.
+pt-BR any  Ainda não consigo ouvir. Escolhe um serviço nas configurações.
+pt-PT any  Ainda não consigo ouvir. Escolhe um serviço nas definições.
+es-ES any  Aún no puedo escucharte. Elige un servicio en los ajustes.
+es-419 any  Aún no puedo escucharte. Elige un servicio en la configuración.
 
 # ---- What the driver asked to be told
 

@@ -240,38 +240,11 @@ public sealed class OtherAiCascadeTests
 
         await talk.Session.BeginListenAsync(default, default);
         talk.Session.Send(Sound);
-        Assert.Equal(["failed Nobody can hear you yet. The page Engineer shows what to do."], await talk.NextAsync(1));
+        Assert.Equal(["failed Nobody can hear you yet. Choose who listens on the engineer page."], await talk.NextAsync(1));
         await talk.Session.EndListenAsync(true, default);
         await talk.Session.SayAsync(One, null, default);
 
         Assert.Equal([$"said {One} ", $"sound {One}", "silent"], await talk.NextAsync(3));
-    }
-
-    [Fact]
-    public async Task A_voice_that_could_hear_by_itself_only_speaks_when_somebody_else_shall_listen()
-    {
-        var itsOwn = new Ears();
-        var voice = new OtherEars(new CascadeVoice(itsOwn, "", _mouth), _ears, "gemini-ears");
-        await using var talk = new Talk(await voice.ConnectAsync(new LiveVoiceRequest("model", "Kore", "en", "", "", []), default)) { Heard = _ears.Say };
-
-        var id = await talk.AskAsync("What is the gap?");
-        await talk.Session.SayAsync(One, id, default);
-        Assert.Equal(["heard What is the gap?", "question What is the gap?", $"said {One} ", $"sound {One}", "silent"], await talk.NextAsync(5));
-
-        // While he talks nothing is said, and afterwards nothing that belongs to an older question.
-        await talk.Session.BeginListenAsync(default, default);
-        await talk.Session.SayAsync("This is late.", id, default);
-        await talk.Session.SayAsync("Box this lap, box this lap.", null, default);
-        Assert.Equal(["failed This was not said, because the driver was talking."], await talk.NextAsync(1));
-        talk.Session.Send(Sound);
-        await talk.Session.EndListenAsync(true, default);
-        await talk.Session.SayAsync("This is even later.", id, default);
-        await talk.UntilAsync("question And now?", () => _ears.Say("And now?"));
-        await talk.Session.SayAsync(Two, null, default);
-        Assert.Equal(["heard And now?", "question And now?", $"said {Two} ", $"sound {Two}", "silent"], await talk.NextAsync(5));
-
-        Assert.Empty(itsOwn.Sessions);
-        Assert.Equal((2, "gemini-ears"), (_ears.Sessions.Count, _ears.Model));
     }
 
     [Fact]
