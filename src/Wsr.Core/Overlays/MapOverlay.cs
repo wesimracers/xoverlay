@@ -191,7 +191,7 @@ public sealed class MapOverlay : Overlay
         var race = context.Race;
         LookUpPlates(race, style);
         Span<int> rivals = stackalloc int[3];
-        rivals = style.Switch("rivals") ? rivals[..Rivals(places, race, sizes.Plate, rivals)] : default;
+        rivals = style.Switch("rivals") ? rivals[..Rivals(places, ghost, race, sizes.Plate, rivals)] : default;
         Span<Layer> layers = stackalloc Layer[places.Length];
         for (var car = 0; car < places.Length; car++)
         {
@@ -219,10 +219,10 @@ public sealed class MapOverlay : Overlay
     }
 
     /// <summary>
-    /// The cars that carry their place: one before and one behind the driver, and the leader. Not where the driver or another one would cover the number: half a number says
-    /// less than none. Whoever carried his place a moment ago keeps it a little closer than one who has none, or it would come and go with every pixel.
+    /// The cars that carry their place: one before and one behind the driver, and the leader. Not where the driver, another one or the ring of the stop would cover the number: half a
+    /// number says less than none. Whoever carried his place a moment ago keeps it a little closer than one who has none, or it would come and go with every pixel.
     /// </summary>
-    private int Rivals(ReadOnlySpan<(float X, float Y)> places, RaceState race, int size, Span<int> rivals)
+    private int Rivals(ReadOnlySpan<(float X, float Y)> places, (float X, float Y)? ghost, RaceState race, int size, Span<int> rivals)
     {
         var count = 0;
         var mine = race.Me < 0 ? 0 : race.Standings.PlaceOf(race.Me);
@@ -232,7 +232,7 @@ public sealed class MapOverlay : Overlay
             {
                 if (car == race.Me || race.Standings.PlaceOf(car) != place || !race.SameClass(car, race.Me)) continue;
                 var room = _carries[car] ? size : size + 3;
-                var free = !float.IsNaN(places[car].X) && !race.Status.IsInTrouble(car) && !Touch(places[car], places[race.Me], room);
+                var free = !float.IsNaN(places[car].X) && !race.Status.IsInTrouble(car) && !Touch(places[car], places[race.Me], room) && !(ghost is { } back && Touch(places[car], back, room));
                 for (var i = 0; i < count; i++) free &= !Touch(places[car], places[rivals[i]], room);
                 if (free) rivals[count++] = car;
                 break;

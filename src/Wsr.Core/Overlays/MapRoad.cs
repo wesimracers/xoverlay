@@ -13,8 +13,10 @@ internal sealed class MapRoad
     private const float Straight = 0.05f, Dense = 2;
     /// <summary>Pixels that stay free at the edges of the window.</summary>
     private const int Edge = 2;
-    /// <summary>Share of the lap: so close to the middle of a turn its number is right, however short the turn is. And pixels: a road that lies no farther from the one that is shown is the same one.</summary>
-    private const float SamePlace = 0.01f, SameRoad = 0.6f;
+    /// <summary>Share of the lap: so close to the middle of a turn its number is right, however short the turn is.</summary>
+    private const float SamePlace = 0.01f;
+    /// <summary>Pixels. A road that lies no farther from the one that is shown looks the same, and one that lies farther than that is no better measured one, but another track.</summary>
+    private const float SameRoad = 0.6f, OtherRoad = 15;
     private IReadOnlyList<TrackPoint> _outline = [];
     private (int Width, int Height, string Turned, float Margin) _room;
     /// <summary>The points of the outline, and those of a newer one.</summary>
@@ -64,19 +66,21 @@ internal sealed class MapRoad
             else Turn(0, wide, high);
         }
         for (var i = 0; i < count; i++) (_newX[i], _newY[i]) = ((width / 2f) + (_newX[i] * scale), (height / 2f) + (_newY[i] * scale));
-        if (isRoom && IsSame()) return;
+        var moved = isRoom ? Moved() : 0;
+        if (isRoom && moved <= SameRoad) return;
         (_x, _y, _newX, _newY) = (_newX, _newY, _x, _y);
         Lay();
         Forget();
-        if (!isRoom) _stood.Clear();
+        if (!isRoom || moved > OtherRoad) _stood.Clear();
+        if (moved > OtherRoad) _turns.Clear();
     }
 
-    private bool IsSame()
+    /// <summary>The farthest way in pixels from a point of the road that is shown to the same one of the new road.</summary>
+    private float Moved()
     {
-        if (_x.Length != _newX.Length) return false;
-        for (var i = 0; i < _x.Length; i++)
-            if (Math.Abs(_x[i] - _newX[i]) > SameRoad || Math.Abs(_y[i] - _newY[i]) > SameRoad) return false;
-        return true;
+        var farthest = _x.Length == _newX.Length ? 0 : float.MaxValue;
+        for (var i = 0; i < _x.Length && farthest < float.MaxValue; i++) farthest = Math.Max(farthest, Math.Max(Math.Abs(_x[i] - _newX[i]), Math.Abs(_y[i] - _newY[i])));
+        return farthest;
     }
 
     /// <summary>What stood beside the road has to find its place anew.</summary>
