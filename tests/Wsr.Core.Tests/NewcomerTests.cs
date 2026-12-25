@@ -119,6 +119,7 @@ public sealed partial class NewcomerTests : IDisposable
     [InlineData("reminder")]
     [InlineData("rotary encoder")]
     [InlineData("export")]
+    [InlineData("position in le mans ultimate")]
     public void The_search_knows_the_words_people_use(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
 
     /// <summary>What is no setting has no switch among the results: they lead to where it is.</summary>

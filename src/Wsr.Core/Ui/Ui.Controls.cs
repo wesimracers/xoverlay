@@ -19,7 +19,7 @@ public sealed partial class Ui
         ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("budget", "limit"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
         ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
         ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
-        ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
+        ("position", "place"), ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
         ("miles", "mph"), ("imperial", "mph"), ("metric", "km/h"), ("kilomet", "km/h"), ("background", "seethrough"), ("theme", "colour"), ("radar", "side bars"), ("proximity", "side bars"), ("wear", "worn"),
         ("safety", "licence"), ("boot", "start with windows"), ("tray", "windows clock"), ("quit", "close wesimracers"), ("exit", "close wesimracers"), ("login", "sign in"), ("account", "sign in"), ("mute", "quiet"),
         ("qr", "phone"), ("reminder", "race week"),
