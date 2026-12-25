@@ -16,7 +16,9 @@ public sealed partial class Ui
     private static readonly (string Theirs, string Ours)[] OtherNames =
     [
         ("transparen", "seethrough"), ("opacity", "seethrough"), ("big", "size"), ("large", "size"), ("small", "size"), ("fps", "less often"), ("stutter", "less often"), ("lag", "less often"), ("redline", "shift"),
-        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+        ("autostart", "start with windows"), ("startup", "start with windows"), ("money", "cost"), ("price", "cost"), ("budget", "limit"), ("drag", "move"), ("arrange", "move"), ("profile", "layout"),
+        ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
+        ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
         ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
     ];
 
@@ -30,6 +32,8 @@ public sealed partial class Ui
         {
             var found = Says(word);
             foreach (var (theirs, ours) in Spellings) found |= Says(word.Replace(theirs, ours, StringComparison.OrdinalIgnoreCase));
+            // One of many: "columns".
+            if (word.Length > 3 && word.EndsWith('s')) found |= Says(word[..^1]);
             // Already while it is being typed.
             foreach (var (theirs, ours) in OtherNames) found |= (word.StartsWith(theirs, StringComparison.OrdinalIgnoreCase) || (word.Length > 2 && theirs.StartsWith(word, StringComparison.OrdinalIgnoreCase))) && Says(ours);
             if (!found) return false;
@@ -202,7 +206,8 @@ public sealed partial class Ui
         }
         var most = Math.Max(1, Math.Min(titles.Length, 10));
         var width = owner.Width;
-        foreach (var title in titles) width = Math.Max(width, (int)Body.Measure(title) + Px(40));
+        // The tick before a line, the edge around all of them and the bar for scrolling.
+        foreach (var title in titles) width = Math.Max(width, (int)MathF.Ceiling(Body.Measure(title)) + Px(26 + 4 + 8 + 12 + 2));
         var height = (most * row) + Px(8);
         var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
         _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
