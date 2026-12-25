@@ -141,8 +141,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// <summary>Another car is close enough to change the line, and one ahead is close enough to take the wind away.</summary>
     internal bool InTraffic { get; private set; }
     internal bool InTow { get; private set; }
-    /// <summary>One is right in front of him or beside him: he cannot take the corner as he would. In a race somebody is always near, but hardly ever so near.</summary>
-    internal bool IsHeldUp { get; private set; }
 
     /// <summary>
     /// Front slip angle in degrees at which this car grips best in this speed range, learned on a track as dry or wet as now. NaN
@@ -255,7 +253,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     {
         (RearSlip, FrontSlip) = (float.NaN, float.NaN);
         _motion.Stop();
-        OnKerb = Bottoming = InTraffic = InTow = IsHeldUp = false;
+        OnKerb = Bottoming = InTraffic = InTow = false;
     }
 
     private void Feel(in TraceSample sample)
@@ -316,9 +314,9 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     private void LookAround()
     {
-        const float tow = 2, close = 1.5f, atHisBumper = 0.7f, beside = 8;
+        const float tow = 2, close = 1.5f, beside = 8;
         _nextLook = Race.Now + LookEvery;
-        InTraffic = InTow = IsHeldUp = false;
+        InTraffic = InTow = false;
         ref readonly var me = ref Frame.PlayerCar;
         if (me.OnPitRoad || !(Race.Track.Length > 0)) return;
         for (var car = 0; car < Frame.CarCount; car++)
@@ -328,7 +326,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
             var ahead = LapPlace.Way(Race.Track.Here, other.LapFraction) * Race.Track.Length;
             InTraffic |= ahead > -beside && ahead < Math.Max(beside, Frame.Player.Speed * close);
             InTow |= ahead > -beside && ahead < Frame.Player.Speed * tow;
-            IsHeldUp |= ahead > -beside && ahead < Math.Max(beside, Frame.Player.Speed * atHisBumper);
         }
     }
 

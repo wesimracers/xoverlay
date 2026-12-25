@@ -6,7 +6,6 @@ using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
-using Wsr.Core.Doctor;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -524,15 +523,13 @@ internal sealed class EngineerRoom : IDisposable
     public ConcurrentQueue<string> Told { get; } = new();
     public int Shown;
     public bool Drives { get; set; }
-    /// <summary>What the switch "Debug" keeps.</summary>
-    public DebugBook Book { get; init; } = DebugBook.None;
     public string Folder => _folder;
     public RaceMemory Memory => _memory ??= new RaceMemory(_folder, RunAtOnce.Instance);
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
-        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown), Book = Book,
+        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown),
     }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
@@ -558,8 +555,7 @@ internal sealed class EngineerRoom : IDisposable
 
     public void Until(Func<bool> happened, string what, double most = 8)
     {
-        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5))
-            Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The card: {Screen.Card.Text} {Screen.Card.Proposal} [{string.Join(", ", Screen.Card.Keys)}]. He has said: {string.Join(" | ", Voice.Spoken)}");
+        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}");
     }
 
     public void Dispose()
