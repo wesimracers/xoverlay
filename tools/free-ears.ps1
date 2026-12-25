@@ -216,7 +216,7 @@ $stream = [IO.File]::Open("$ears/encoder.int8.onnx", 'Open', 'ReadWrite'); $stre
 Start-App "$Out/same" -hidden
 Start-Sleep 25
 Say "one byte was changed: files left $(@(Get-ChildItem $ears -ErrorAction SilentlyContinue).Count)"
-if (Test-Path "$ears/encoder.int8.onnx") { Problem 'the changed file is still there' }
+if ((Test-Path "$ears/encoder.int8.onnx") -or -not (Test-Path "$ears/decoder.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
 Log | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
 End-App; Stop-Process $race
 if ($failed) { $failed | ForEach-Object { Write-Output "PROBLEM $_" }; exit 1 }

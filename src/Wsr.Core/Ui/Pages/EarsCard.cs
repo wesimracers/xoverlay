@@ -63,7 +63,7 @@ internal sealed class EarsCard
 
     private static void DrawMissing(Ui ui, IAppModel app, IEarsDesk desk, EarsState state)
     {
-        using var card = ui.Card(Title, "He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 800 MB of memory while you drive.");
+        using var card = ui.Card(Title, "Hold a button and ask him about your fuel, the gaps or your stop. He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 800 MB of memory while you drive.");
         var limit = app.Settings.Limits.MaxMemoryMb;
         if (state.Step is EarsStep.Fetching or EarsStep.Waiting)
         {
