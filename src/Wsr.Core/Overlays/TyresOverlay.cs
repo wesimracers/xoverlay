@@ -71,8 +71,6 @@ public sealed class TyresOverlay : Overlay
         Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
         var line = new Box(x, y, TyreWidth(style), style.HeaderHeight + (style.Unit / 2));
         var tread = isExample ? Reading.Estimated(ExampleTread[(int)wheel]) : race.Tyres.Tread(wheel);
-        // They were new once, and nobody has measured them since.
-        if (tread is { Trust: Trust.Old, Value: >= 1 }) tread = Reading.Unknown;
         var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < TyreBook.Worn ? theme.Caution : theme.Text;
         TableParts.Value(list, style, line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, tread.IsKnown ? Format.Line(buffer, $"{Format.Number(number, tread.Value * 100)}%") : Format.Missing,
             tread.Trust, color, style.Label, isLeft ? TextAlign.Left : TextAlign.Right);

@@ -1,4 +1,5 @@
 using System.Text;
+using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Words;
 
@@ -73,7 +74,7 @@ public static class SpeechText
             if (words is null) continue;
             Copy(token.Start);
             if (spoken.Length > 0 && !char.IsWhiteSpace(spoken[^1])) spoken.Append(' ');
-            spoken.Append(token.Start == 0 || (spoken.Length > 1 && spoken[^2] is '.' or '!' or '?' or '\u2026') ? char.ToUpperInvariant(words[0]) + words[1..] : words);
+            spoken.Append(token.Start == 0 || (spoken.Length > 1 && spoken[^2] is '.' or '!' or '?' or '\u2026') ? Format.Capital(words) : words);
             copied = tokens[last].End;
             if (last + 1 < tokens.Count && token.Kind == TokenKind.Clock && words.EndsWith(" " + tokens[last + 1].Text, StringComparison.Ordinal)) copied = tokens[++last].End; // "2:00.0 flat"
             if (copied < text.Length - 1 && text[copied] == '.' && lexicon.Spelled.ContainsKey(token.Text)) copied++;                                              // "vs."

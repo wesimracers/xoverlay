@@ -44,7 +44,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         User32.RegisterWindow(ClassName, &Handler, doubleClicks);
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
-        var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
+        // In the middle, but left of where the standings are at first: overlays lie above it, and that one would hide the button that closes it.
+        const float standings = 0.77f;
+        var x = screen.Work.X + Math.Max(0, Math.Min((screen.Work.Width - width) / 2, (int)(screen.Work.Width * standings) - width));
         var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);
         _open = this;
         Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
