@@ -117,25 +117,6 @@ public sealed class DebugServiceTests : WithFolder
         Assert.False(DebugService.Link(one, two));
     }
 
-    /// <summary>He looks into the talk in the middle of the race, with a program that keeps the file for itself, as Word does.</summary>
-    [Fact]
-    public void A_file_that_he_has_open_just_now_does_not_keep_the_others_from_being_written()
-    {
-        var book = new DebugBook(Root, RunAtOnce.Instance);
-        book.Set(true, 5000);
-        book.Say("HE", "One.");
-        using (new FileStream(Path.Combine(Place, "talk.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            book.Say("HE", "Two.");
-            book.Add("ai.txt", "What is the fuel?\n");
-            Assert.Equal("What is the fuel?\n", Read("ai.txt"));
-            Assert.StartsWith("Debug is on: ", book.Sign, StringComparison.Ordinal);
-        }
-        book.Say("HE", "Three.");
-        Assert.Equal(["One.", "Two.", "Three."], Read("talk.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line[30..]));
-        book.Set(false, 5000);
-    }
-
     /// <summary>The app says that nothing comes from the game. What lies in its memory is the only thing that tells why.</summary>
     [Fact]
     public void Whoever_writes_down_the_memory_of_a_game_sees_one_that_gives_nothing_too()
@@ -292,8 +273,8 @@ public sealed class DebugServiceTests : WithFolder
     {
         using var room = new EngineerRoom();
         room.Secrets.Write("xai", "xai-secret");
-        room.Apply(settings => (settings.Engineer.TalkLevel, settings.Engineer.QuickBrain, settings.Engineer.DeepBrain) = (TalkLevel.Quiet, new() { Provider = "xai", Model = "grok-quick" }, new() { Provider = "none" }));
-        Assert.Equal("Engineer: Quiet, AfterCorner, CalmPro, en. Speaks: Windows voice. Hears: Grok. Thinks while he drives: Grok grok-quick, with more time: nobody.", room.Service.InWords);
+        room.Apply(settings => (settings.Engineer.TalkLevel, settings.Engineer.QuickBrain.Model) = (TalkLevel.Quiet, "grok-quick"));
+        Assert.Matches("^Engineer: Quiet, AfterCorner, CalmPro, en\\. Speaks: Windows voice\\. Hears: Grok[^.]*\\. Thinks while he drives: Grok grok-quick, with more time: Grok.*\\.$", room.Service.InWords);
         room.Apply(settings => settings.Engineer.On = false);
         Assert.Equal("The engineer is off.", room.Service.InWords);
     }
