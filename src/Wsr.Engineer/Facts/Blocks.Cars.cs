@@ -141,9 +141,8 @@ internal sealed partial class Blocks
         Yes("saving_fuel", plan.SavingFuel);
         Yes("damaged", plan.Damaged);
         // Only when it is clearly so, or clearly not.
-        const float likely = 0.1f, unlikely = 0.05f;
-        if (plan.Threat >= likely) Sheet.Word("my_race", "yes");
-        else if (plan.Threat < unlikely && race.Relative.TryRow(car, out var road) && road.LapsApart != 0) Sheet.Word("my_race", "no");
+        if (plan.IsMyRace) Sheet.Word("my_race", "yes");
+        else if (race.Strategy.IsNotMyRace(car)) Sheet.Word("my_race", "no");
     }
 
     private string? PitsOf(int car)
