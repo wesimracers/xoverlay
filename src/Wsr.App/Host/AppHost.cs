@@ -213,7 +213,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void OpenSettings()
     {
         _store.ReloadIfNewer();
-        MainWindow.Open(_shell, this, _tray.AppIcon, Folders.Own);
+        MainWindow.Open(_shell, this, _tray.AppIcon);
     }
 
     private void SwitchLayout(string name)
@@ -234,7 +234,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
         if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
         var loop = _parts.Loop.Status;
-        if (loop.Connected) Log.Info($"trial {loop.WorstStepMs:F3} {DebugService.Worst():F3} {GC.CollectionCount(0)} {GC.CollectionCount(1)} {GC.CollectionCount(2)} {GC.GetTotalPauseDuration().TotalMilliseconds:F2} {_parts.Worker.Busy.TotalMilliseconds:F1}");
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race. A game that has closed leaves its last moment behind.
         if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
         _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);

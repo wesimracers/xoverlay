@@ -15,87 +15,10 @@ internal static class TrackCorners
     /// bend; peaks farther apart than Apart can be two.
     /// </summary>
     private const float Widest = 350, Smooth = 24, Together = 30, Shortest = 20, Apart = 50;
-    /// <summary>Degrees. A smaller turn is a wiggle; a flat-out bend below NoCorner is a kink in the straight, unless the circuit gives it a number; from RealCorner on hardly anybody goes round flat out.</summary>
+    /// <summary>Degrees. A smaller turn is a wiggle; a flat-out bend below NoCorner is a kink in the straight, unless the circuit gives it a number.</summary>
     private const float LeastTurn = 8, NoCorner = 15;
-    public const float RealCorner = 30;
     /// <summary>Between two corners the road opens to less than this share of the milder one.</summary>
     private const float Valley = 0.6f;
-
-    /// <summary>How the road itself turns, in steps of a <see cref="TrackLap"/> and as <see cref="TrackLap.Curve"/> says it of a car: for a track that the driver has not been round yet.</summary>
-    /// <param name="length">Of the lap, in metres.</param>
-    public static float[] CurveOf(IReadOnlyList<TrackPoint> shape, float length)
-    {
-        // The direction is that of a piece of road, not of a point: some points lie a little beside the others.
-        const float piece = 12;
-        var (steps, count) = (TrackLap.StepsFor(length), shape.Count);
-        var metres = length / steps;
-        var reach = Math.Max(1, (int)MathF.Round(piece / metres));
-        var road = new (float X, float Y)[steps];
-        for (var step = 0; step < steps; step++)
-        {
-            var at = step * (float)count / steps;
-            var (i, part) = ((int)at, at - MathF.Floor(at));
-            var (before, from, to, after) = (shape[(i + count - 1) % count], shape[i], shape[(i + 1) % count], shape[(i + 2) % count]);
-            road[step] = (TrackOutline.Between(before.X, from.X, to.X, after.X, part), TrackOutline.Between(before.Y, from.Y, to.Y, after.Y, part));
-        }
-        var curve = new float[steps];
-        for (var step = 0; step < steps; step++)
-        {
-            var turned = (Direction(step + 1) - Direction(step - 1)) / MathF.Tau;
-            curve[step] = (turned - MathF.Round(turned)) * MathF.Tau / (2 * metres);
-        }
-        return curve;
-
-        float Direction(int step)
-        {
-            var (from, to) = (road[(step - reach + steps) % steps], road[(step + reach) % steps]);
-            return MathF.Atan2(to.Y - from.Y, to.X - from.X);
-        }
-    }
-
-    /// <summary>The corners as the road shows them: nobody knows yet where the driver brakes for them, how fast they are, and where he has his foot down again.</summary>
-    public static Corner[] Shown(IReadOnlyList<RoadBend> bends, int steps)
-    {
-        return [.. bends.Select((bend, i) => new Corner
-        {
-            Number = i + 1, BrakingStart = Place(bend.Start), Entry = Place(bend.Start), Apex = Place(bend.Tightest), Exit = Place(bend.End),
-            Left = bend.Left, Turn = MathF.Abs(bend.Degrees), ApexSpeed = float.NaN, Slows = MathF.Abs(bend.Degrees) >= RealCorner,
-        })];
-
-        float Place(int step) => LapPlace.Within(step / (float)steps);
-    }
-
-    /// <summary>
-    /// Turns that the circuit counts although nobody lifts for them can be too mild for <see cref="Find"/>. Each is where the road turns most to its side between the two bends
-    /// that it lies between.
-    /// </summary>
-    public static List<(RoadBend Bend, KnownTurn Turn)> Kinks(ReadOnlySpan<float> curve, float metres, IReadOnlyList<RoadBend> bends, KnownTurn[] turns)
-    {
-        const float least = 3, mildest = 1 / 2000f;
-        var (kinks, fit, bend) = (new List<(RoadBend, KnownTurn)>(), TrackTurns.Fit(turns, bends, metres), Smoothed(curve, metres));
-        for (var i = 0; i < turns.Length && fit.Length > 0; i++)
-        {
-            var turn = turns[i];
-            if (!turn.Easy || turn.Number == 0 || Array.Exists(fit, known => known?.Number == turn.Number)) continue;
-            var (before, after) = (Array.FindLastIndex(fit, known => known?.Order < i), Array.FindIndex(fit, known => known?.Order > i));
-            var from = Math.Max(before < 0 ? 0 : bends[before].End, kinks.Count > 0 ? kinks[^1].Item1.End : 0);
-            var until = Math.Min(after < 0 ? curve.Length : bends[after].Start, curve.Length);
-            var most = default(RoadBend);
-            for (var start = from; start < until;)
-            {
-                var (end, tightest, degrees) = (start, start, 0f);
-                for (; end < until && (turn.Left ? bend[end] : -bend[end]) > mildest; end++)
-                {
-                    degrees += float.RadiansToDegrees(bend[end] * metres);
-                    if (MathF.Abs(bend[end]) > MathF.Abs(bend[tightest])) tightest = end;
-                }
-                if (MathF.Abs(degrees) > Math.Max(least, MathF.Abs(most.Degrees))) most = new RoadBend(start, tightest, end, degrees);
-                start = end + 1;
-            }
-            if (most.Degrees != 0) kinks.Add((most, turn));
-        }
-        return kinks;
-    }
 
     /// <summary>All bends in driving order from the line, by their tightest place.</summary>
     public static List<RoadBend> Find(ReadOnlySpan<float> curve, float metres)
@@ -187,11 +110,10 @@ internal static class TrackCorners
 
     /// <summary>The bends that count as corners. A kink in the straight that is taken flat out is none, unless the circuit gives it a number.</summary>
     /// <param name="fit">From <see cref="TrackTurns.Fit"/> for these bends.</param>
-    /// <param name="normal">Null when nobody knows yet where the driver slows down.</param>
-    public static List<RoadBend> Choose(IReadOnlyList<RoadBend> bends, KnownTurn?[] fit, TrackLap? normal)
+    public static List<RoadBend> Choose(IReadOnlyList<RoadBend> bends, KnownTurn?[] fit, TrackLap normal)
     {
-        var corners = normal is null ? null : Drive(bends, normal);
-        return [.. bends.Where((bend, i) => corners?[i].Slows == true || (fit.Length > 0 ? fit[i] is not null : MathF.Abs(bend.Degrees) >= NoCorner))];
+        var corners = Drive(bends, normal);
+        return [.. bends.Where((bend, i) => corners[i].Slows || (fit.Length > 0 ? fit[i] is not null : MathF.Abs(bend.Degrees) >= NoCorner))];
     }
 
     /// <summary>The corners as the driver takes them on this lap: where he brakes, turns, is slowest and has his foot down again.</summary>

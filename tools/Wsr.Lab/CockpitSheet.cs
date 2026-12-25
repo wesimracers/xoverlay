@@ -8,7 +8,7 @@ namespace Wsr.Lab;
 /// <summary>Every topic of the Now panel and every state of the small overlays around the wheel in one picture, over a bright or a dark game.</summary>
 internal static class CockpitSheet
 {
-    /// <param name="what">now, small, empty for both, or how the title of a small one begins.</param>
+    /// <param name="what">now, small, or empty for both.</param>
     /// <param name="ground">bright or dark.</param>
     public static int Run(string output, string what, float scale, string ground, bool blind)
     {
@@ -16,10 +16,9 @@ internal static class CockpitSheet
         var pictures = new List<(string Title, DisplayList List)>();
         if (what is "" or "now")
             foreach (var (title, stage) in CockpitStage.Moments()) pictures.Add((title, stage.Draw(new NowOverlay(), 15 * scale, null, look)));
-        if (what != "now")
+        if (what is "" or "small")
             foreach (var (title, overlay, stage, settings) in CockpitStage.Signs())
             {
-                if (what != "small" && !title.StartsWith(what, StringComparison.OrdinalIgnoreCase)) continue;
                 // Some remember what they have seen: what is there for a moment only is no warning, and a new one flashes for a second.
                 stage.Draw(overlay, 15 * scale, settings, look);
                 stage.Run(0.4).Draw(overlay, 15 * scale, settings, look);

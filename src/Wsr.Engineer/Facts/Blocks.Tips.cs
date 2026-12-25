@@ -48,7 +48,7 @@ internal sealed partial class Blocks
     /// <summary>The corner, and one thing to do there. Metres come in steps of five and never more of them at once than a driver dares.</summary>
     private void TipFor(LapTalk? talk)
     {
-        const float step = 5, dares = 15, daresOfOthers = 10, dose = 20, touch = 8, rolls = 0.3f;
+        const float step = 5, dares = 15, daresOfOthers = 10, dose = 20, feltSpeed = 0.5f, touch = 8, rolls = 0.3f;
         Sheet.Block("tip");
         if (talk?.Loss is not { } loss) return;
         // A lap of somebody else stays here, and so does every word that comes from it.
@@ -62,7 +62,7 @@ internal sealed partial class Blocks
         Put("left", talk.Left, FactKind.Seconds, 1);
         if (loss.IsSlip)
         {
-            Sheet.Word(loss.Spoiled ? "wide" : "slip", "yes");
+            Sheet.Word("slip", "yes");
             return;
         }
         var (does, shall) = corner.Cause switch
@@ -77,6 +77,7 @@ internal sealed partial class Blocks
         }
         if (corner.Cause == TargetCause.BrakesLater) Metres("brake_later", corner.BrakesLater, loss.Against.Source == TargetSource.OwnBest ? dares : daresOfOthers);
         if (corner.Cause == TargetCause.ThrottleEarlier) Metres("throttle_earlier", corner.ThrottleEarlier, dose);
+        if (corner.Cause == TargetCause.CarriesSpeed && corner.SlowestFaster >= feltSpeed) Put("faster_inside", corner.SlowestFaster, FactKind.Speed);
         if (corner.Cause == TargetCause.OtherGear && corner.HisGear > 0) Sheet.Add("gear", corner.HisGear, FactKind.Gear);
 
         void Metres(string key, float metres, float most) => Put(key, Math.Min(most, MathF.Max(1, MathF.Round(metres / step)) * step), FactKind.Metres);
