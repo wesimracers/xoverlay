@@ -1,11 +1,3 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish tools/Pause -c Release -o pause -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head
-SERVER=1 dotnet publish tools/Pause -c Release -o pause-server -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head
-ls -la pause/Pause.exe pause-server/Pause.exe; nproc
-for b in 0 4 8; do
-  for m in lowest lowest-noeco lowest-intime normal; do pause/Pause.exe $m 40 $b; done
-  pause-server/Pause.exe lowest-server 40 $b
-done
-true
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; for s in IRacing LeMansUltimate RFactor2; do ZZ_MINUTES=4 ZZ_SEED=$((CASE * 100000)) dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=detailed" --filter "FullyQualifiedName~ZzBrokenFiles&DisplayName~$s" > out/$s.txt 2>&1 & done; wait; tail -n +1 out/*.txt | cut -c1-900 | grep -v "^$" | head -400
