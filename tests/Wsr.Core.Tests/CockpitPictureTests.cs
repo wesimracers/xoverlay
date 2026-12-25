@@ -149,6 +149,8 @@ public sealed class CockpitPictureTests
         stage.Plan((24, 24), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, planned)] });
         TablesStage.Put(stage.Race.Strategy, nameof(StrategyDesk.FreeTyres), free);
         Assert.Equal($"BOX THIS LAP | 62 L | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
+        // As on the overlays of strategy and fuel, not a whole gallon.
+        Assert.Equal($"BOX THIS LAP | 16.4 gal | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay(), look: new LookSettings { MetricUnits = false })));
     }
 
     /// <summary>With everybody's stops counted the rival may be far behind on the road. "P14 is in reach" would make no sense to the driver in P7.</summary>

@@ -176,7 +176,7 @@ public sealed class ReviewBillTests
         Assert.All(bill.Lines, line => Assert.InRange(line.Seconds - (line.Part == BillPart.Pace ? 20 * (line.Mine - line.Theirs) : line.Mine - line.Theirs), -0.101, 0.101));
     }
 
-    /// <summary>In the lane 27 and 37 s, of which the road beside it would have taken nine.</summary>
+    /// <summary>The two laps around each of them were 27 and 37 s longer than normal ones. That is what the penalties cost, not only the way through the lane, for which the road beside it would have taken nine.</summary>
     [Fact]
     public void A_drive_through_is_told_as_a_penalty_and_a_stop_is_not()
     {
@@ -187,7 +187,7 @@ public sealed class ReviewBillTests
         mine.Stop(lap: 25, lane: 41, stand: 14);
         var bill = RaceBill.Between(mine.Car(), new Drive(30).Car(), Green, road: 0.1f)!;
         var penalties = bill.Lines.Single(line => line.Part == BillPart.Penalties);
-        Assert.Equal((2, 64f - 18, true), (penalties.MyCount, penalties.Seconds, penalties.IsEstimate));
+        Assert.Equal((2, 27f + 37, true), (penalties.MyCount, penalties.Seconds, penalties.IsEstimate));
         Assert.Equal(27 + 60 + 37 + 41 - 36, In(bill, BillPart.PitLane));
         Assert.Equal(Tenths(bill.Gap), Sum(bill));
     }

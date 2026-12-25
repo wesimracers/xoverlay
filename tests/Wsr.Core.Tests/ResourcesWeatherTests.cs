@@ -280,6 +280,29 @@ public sealed class ResourcesWeatherTests
         Assert.Equal(expected, stage.Race.Weather.Track);
     }
 
+    /// <summary>From two recorded races in the rain: it dries for minutes, a shower comes, and two minutes later it is over. The word follows within two minutes, or it says the opposite of what he sees.</summary>
+    [Fact]
+    public void A_shower_turns_the_word_about_the_track_within_two_minutes()
+    {
+        var stage = LapsStage.Started(1);
+        stage.Step = 0.5;
+        var lap = 108f;
+        Go(600, -0.09f, rain: 0);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
+        Go(120, 0.4f, rain: 0.2f);
+        Assert.Equal(TrackTrend.GettingWetter, stage.Race.Weather.Track);
+        Go(120, -0.14f, rain: 0);
+        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
+        Go(180, 0, rain: 0.05f);
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+
+        void Go(double seconds, float secondsPerMinute, float rain)
+        {
+            stage.Weather = Sky(4, rain);
+            stage.Run(seconds, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
+        }
+    }
+
     [Fact]
     public void Who_has_just_come_to_a_wet_track_does_not_claim_that_nothing_changes()
     {
