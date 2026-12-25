@@ -13,11 +13,14 @@ public sealed class WindOverlay : Overlay
     private const float Turns = MathF.PI / 18, Changes = 0.6f;
     /// <summary>km/h, also for whoever reads miles. Back it goes a little below the border: iRacing's wind comes in gusts, and right at the border the colour would flicker.</summary>
     private const float Fresh = 10, Strong = 15, Play = 1;
-    /// <summary>Nose, tip and tail are ten of the 24 units of a shape away from its middle.</summary>
-    private const float End = 10 / 24f;
+    /// <summary>
+    /// Shares of a shape, which has 24 units: from the middle of a pointer to its tip, and backwards as well as sideways to the corners of its tail; from the middle of the car
+    /// to its rear corners, which stick out further than nose and tail.
+    /// </summary>
+    private const float Tip = 10 / 24f, Tail = 8 / 24f, Corner = 11.2f / 24;
     private static readonly int Car = Shapes.Add("M9 2 L15 2 Q17 2 17 5 L17 7 L18.5 7 L18.5 11 L17 11 L17 15 L18.5 15 L18.5 20 L17 20 L17 22 L7 22 L7 20 L5.5 20 L5.5 15 L7 15 L7 11 L5.5 11 L5.5 7 L7 7 L7 5 Q7 2 9 2 Z");
-    /// <summary>By strength: slim, broad, double.</summary>
-    private static readonly int[] Pointers = [Shapes.Add("M12 2 L17 20 L12 16.5 L7 20 Z"), Shapes.ArrowUp, Shapes.Add("M12 2 L21 14 L12 10.8 L3 14 Z M12 11.6 L21 22 L12 19 L3 22 Z")];
+    /// <summary>By strength: slim, broad, double. No corner is more than 12 units from the middle, or it would be cut off when the pointer is turned.</summary>
+    private static readonly int[] Pointers = [Shapes.Add("M12 2 L17 20 L12 16.5 L7 20 Z"), Shapes.ArrowUp, Shapes.Add("M12 2 L20.6 11.8 L12 8.7 L3.4 11.8 Z M12 9.5 L20.6 19.3 L12 16.5 L3.4 19.3 Z")];
     private float _from = float.NaN, _speed = float.NaN;
     private int _strength;
 
@@ -61,8 +64,8 @@ public sealed class WindOverlay : Overlay
         var gap = MathF.Ceiling(Math.Max(Math.Max(12, 2.2f * style.Millimetre), size * 0.5f));
         // Even, so that the middle of both lies between two pixels and none of the gap is lost.
         var (car, pointer) = ((int)(size * 1.05f) * 2, (int)(size * 0.8f) * 2);
-        var way = ((car + pointer) * End) + gap;
-        return (car, pointer, way, (int)MathF.Ceiling(way + (pointer * End)) + (style.Unit / 2) + 1);
+        var way = (car * Corner) + gap + (pointer * Tip);
+        return (car, pointer, way, (int)MathF.Ceiling(float.Hypot(way + (pointer * Tail), pointer * Tail)) + (style.Unit / 2) + 1);
     }
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)

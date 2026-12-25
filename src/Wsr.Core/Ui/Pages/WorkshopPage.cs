@@ -274,7 +274,10 @@ public sealed class WorkshopPage : Page
 
     private static void DrawLimit(Ui ui, IAppModel app)
     {
-        using var card = ui.Card("Costs");
-        if (ui.Slider("Ask me after", ref app.Settings.Engineer.WorkshopLimit, 0, 20, 1, "$", app.Settings.Engineer.WorkshopWorker == WorkshopWorker.ClaudeCode ? "For every order, by the estimate of Claude Code, also when your plan pays for it. 0 = never." : "For every order. 0 = never. Your limits on the page Engineer count too.")) app.Save(ui.SameStep);
+        // Claude Code has an AI and a depth of its own.
+        var isCode = app.Settings.Engineer.WorkshopWorker == WorkshopWorker.ClaudeCode;
+        using var card = ui.Card(isCode ? "Costs" : "Which AI, and what it may cost");
+        if (!isCode && BrainPicker.Draw(ui, app, "Which AI", "", app.Settings.Engineer.WorkshopBrain, new BrainNow(), like: "The same as his brain")) app.Save(ui.SameStep);
+        if (ui.Slider("Ask me after", ref app.Settings.Engineer.WorkshopLimit, 0, 20, 1, "$", isCode ? "For every order, by the estimate of Claude Code, also when your plan pays for it. 0 = never." : "For every order. 0 = never. Your limits on the page Engineer count too.")) app.Save(ui.SameStep);
     }
 }

@@ -425,7 +425,7 @@ public sealed partial class WorkshopDesk : IWorkshopDesk, IDisposable
     {
         var bench = new Bench(this);
         ISourceWorker worker = !withKey && _with.WantsCode() && _with.Code() is { } code ? new ClaudeCodeWorker(code, _source!, bench, _with.Limit, _with.Hands)
-            : (withKey || !_with.WantsCode()) && _with.Brain() is { Part: { } brain } chosen ? new WorkshopCrew(brain, chosen.Model, _source!, bench, await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands)
+            : (withKey || !_with.WantsCode()) && _with.Brain() is { Part: { } brain } chosen ? new WorkshopCrew(brain, chosen.Model, _source!, bench, await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands, chosen.Manner)
             : throw new WorkshopException("Nobody can do it now: choose on the page Workshop who does the work.");
         // What it still says after he has stopped it belongs to nobody any more.
         worker.Does += what => _with.Post(() =>

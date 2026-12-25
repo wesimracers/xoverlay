@@ -279,8 +279,8 @@ public sealed partial class TrackModel
             if (here < 0) continue;
             var turn = OwnText.TurnIn(name.Name);
             if (turn > 0 && agreed) continue;
-            // No number stands twice.
-            for (var i = 0; i < corners.Length && turn > 0 && corners[here].Official != turn; i++)
+            // No number stands twice. Where they are counted the others follow him, see below.
+            for (var i = 0; i < corners.Length && turn > 0 && known.Length > 0 && corners[here].Official != turn; i++)
                 if (corners[i].Official == turn) corners[i] = corners[i] with { Official = 0 };
             corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }

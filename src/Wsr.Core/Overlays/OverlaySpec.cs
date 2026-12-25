@@ -14,6 +14,8 @@ public sealed record ColumnSpec(string Id, string Header, string Title, float Di
 {
     /// <summary>It is about this sector. Many ovals have only two, and an empty column looks like a fault.</summary>
     public int Sector { get; init; }
+    /// <summary>What it was wide in earlier versions, 0 = the same. A table from their settings stays as wide as the driver knows it, and its columns share the room.</summary>
+    public float Before { get; init; }
     /// <summary>More digits for numbers that only a long event has. Whoever drives an hour gets no empty place for the last lap of 24 hours.</summary>
     public Func<RaceInfo, float>? More { get; init; }
     /// <summary>Text of any length. When the driver has made the overlay wider this column gets the room first, up to twice its width.</summary>
@@ -66,7 +68,7 @@ public sealed record OverlaySpec
     public const float Ordinary = 1.1f;
     /// <summary>The size it starts with, which the pages call 100 %. See <see cref="Settings.OverlaySize.TextSize"/>.</summary>
     public float HundredPercent { get; init; } = Ordinary;
-    /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
+    /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows.</summary>
     public (int Width, int Height) FreeSize { get; init; }
     /// <summary>
     /// How narrow and how low the driver can make it before its text gets smaller, in shares of what it needs by itself or of its start size. A table never gets less than its columns and rows, a graph or a

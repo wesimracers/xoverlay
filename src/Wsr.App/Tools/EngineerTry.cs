@@ -36,11 +36,19 @@ internal static class EngineerTry
     {
         using var web = new WinHttpWeb();
         using var store = new EarsStore(web, Path.Combine(ownFolder, EarsService.Folder), EarsParts.All, TimeProvider.System);
-        using var here = new LocalEars(store, static files => new EarsProcess(files), static () => "", TimeProvider.System);
+        using var former = new EarsStore(web, Path.Combine(ownFolder, EarsService.Former), EarsParts.Former, TimeProvider.System);
+        using var here = new LocalEars(store, static files => new EarsProcess(files), static () => "", TimeProvider.System) { Former = former };
         var engineer = new SettingsStore(SetUpHere.DataOf(ownFolder)).Current.Engineer;
         // Ears of a service cost a little.
         using var costs = new CostBook(folder, static () => new EngineerSettings { SessionLimit = 1 });
-        return await HearTrial.RunAsync(folder, engineer, SetUpHere.Services(web, ownFolder, costs, new Silence(), here).Make(engineer).Ears, tell, CancellationToken.None);
+        var ears = SetUpHere.Services(web, ownFolder, costs, new Silence(), here).Make(engineer).Ears;
+        var isHeard = await HearTrial.RunAsync(folder, engineer, ears, tell, CancellationToken.None);
+        // Whoever has both can see which ones understand him better.
+        if (!isHeard || ears.Part != here || !store.IsReady || !former.IsReady) return isHeard;
+        here.Sleep();
+        tell("And now the former ears.");
+        using var before = new LocalEars(former, static files => new EarsProcess(files), static () => "", TimeProvider.System);
+        return await HearTrial.RunAsync(folder, engineer, ears with { Part = before }, tell, CancellationToken.None, "heard-former");
     });
 
     /// <summary>How far it is stands in progress.txt.</summary>

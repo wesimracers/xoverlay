@@ -215,6 +215,9 @@ internal static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumDisplayDevices(char* device, uint index, DisplayDevice* result, uint flags);
 
+    [LibraryImport("user32")]
+    public static partial int GetSystemMetrics(int index);
+
     [LibraryImport("shcore")]
     public static partial int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
 

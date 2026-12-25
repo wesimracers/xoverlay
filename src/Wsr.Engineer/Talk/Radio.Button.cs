@@ -59,8 +59,14 @@ public sealed partial class Radio
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
+        /// <summary>What the ears have written down, before the app put it right. Empty = the same.</summary>
+        public string AsHeard { get; init; } = "";
+        /// <summary>What they may have heard instead.</summary>
+        public string Other { get; init; } = "";
+        /// <summary>0 to 1, NaN when the ears do not say.</summary>
+        public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure { get; init; } = true;
+        public bool IsSure => Noise.IsSure(Certainty);
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -267,7 +273,7 @@ public sealed partial class Radio
                 GiveUp();
                 Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, IsSure = Noise.IsSure(asked.Certainty) }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, AsHeard = asked.AsHeard, Other = asked.Other, Certainty = asked.Certainty }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);

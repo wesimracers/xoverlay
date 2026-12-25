@@ -111,7 +111,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         var clock = Stopwatch.StartNew();
         using var web = new WinHttpWeb();
         var his = new SettingsStore(_folder);
-        his.Master.Look.TextSize = 1.3f;
+        his.Master.Engineer.WorkshopLimit = 7;
         his.Commit();
         his.Flush();
         using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false, static () => false, Path.Combine(_folder, "settings.json"));
@@ -183,7 +183,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         Assert.Equal(new Version(1, 0, 0, 2), Program.VersionOf(place.Path));
 
         // One that has another name for one of his settings does not pass its check. In place it falls over, or hangs: then the one before comes back by itself.
-        source.Change("src/Wsr.Core/Settings/Settings.cs", "<see cref=\"EyeDistance\"/>.</summary>\n    public", "<see cref=\"EyeDistance\"/>.</summary>\n    [JsonPropertyName(\"sizeOfTexts\")] public");
+        source.Change("src/Wsr.Core/Settings/EngineerSettings.cs", "public float WorkshopLimit", "[System.Text.Json.Serialization.JsonPropertyName(\"another\")] public float WorkshopLimit");
         source.Change("src/Wsr.App/Host/AppHost.cs", "        Folders = folders;\n", """
                     Folders = folders;
                     if (File.Exists(Path.Combine(folders.Own, "hangs.txt"))) Thread.Sleep(Timeout.Infinite);
@@ -195,7 +195,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         var refused = await tools.CheckAsync(bad.Text, CancellationToken.None);
         Tell($"made a bad one: {refused}");
         Assert.False(refused.Works);
-        Assert.Contains("look.textSize", refused.Text, StringComparison.Ordinal);
+        Assert.Contains("engineer.workshopLimit", refused.Text, StringComparison.Ordinal);
         foreach (var way in new[] { "falls over", "hangs" })
         {
             if (way == "hangs") File.WriteAllText(Path.Combine(data, "hangs.txt"), "");

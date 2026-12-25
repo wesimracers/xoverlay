@@ -87,7 +87,7 @@ internal static class WorkshopRules
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
 /// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null) : ISourceWorker
+public sealed partial class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null, Manner? manner = null) : ISourceWorker
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -144,7 +144,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             if (!brain.CostsNothing && !maySpend()) return new(WorkOutcome.LimitReached, "");
             if (++_rounds > MostRounds || _letters > MostLetters) return new(WorkOutcome.Declined, "This is too much for one order. Tell me one part of it first.");
             BrainDone? answer = null;
-            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, _tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
+            await foreach (var happened in brain.RunAsync(new BrainRequest(model, manner ?? Manner.Usual, _rules, _tools, _talk, LongestAnswer, _name) { Lasting = int.MaxValue }, stop).ConfigureAwait(false))
                 if (happened is BrainDone done) answer = done;
             switch (answer)
             {

@@ -52,7 +52,7 @@ internal sealed record TalkAnswer(TalkScene Scene, TalkMoment Moment, TalkQuesti
 public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeech, DebugBook, EngineerParts> make, decimal limit)
 {
     // In seconds.
-    private const double Held = 0.3, Look = 0.02, LongestAnswer = 120;
+    private const double Held = 0.3, Look = 0.02, LongestAnswer = 400;
     /// <summary>The director may wait for a quiet place on the track before he answers.</summary>
     private const double LongestSilence = 7, Afterwards = 0.3;
     /// <summary>"One moment": he hears it while an answer takes long, and it is none.</summary>
@@ -71,7 +71,7 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
         book.Set(on: true, mostMb: 100);
         var (paper, mouth) = (new PaperEars(), new Nowhere());
         var parts = make(_purse, mouth, book);
-        var missing = parts.Quick.Part is null && parts.Deep.Part is null ? parts.Quick.Missing : "";
+        var missing = parts.Quick.Part is null && parts.Deep.Part is null ? parts.Deep.Missing : "";
         var sheet = new TalkSheet(folder, limit, missing);
         sheet.Write([], _purse.Usd, "");
         tell(missing.Length > 0 ? $"No AI is set up here, so only this PC answers. {missing}" : "It begins.");
@@ -242,7 +242,9 @@ public sealed class TalkTrial(AppSettings settings, Func<ISpending, ITextToSpeec
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            var run = new BrainRun($"{Provider}, {request.Model}, thinks {request.Depth.ToString().ToLowerInvariant()}")
+            // What the model does not know is left out when it is asked.
+            var manner = ModelTraits.Of(Provider, request.Model).Fitting(request.Manner);
+            var run = new BrainRun($"{Provider}, {request.Model}, effort {manner.Effort.ToString().ToLowerInvariant()}{(manner.Still ? ", without thinking first" : "")}{(manner.Fast ? ", fast" : "")}")
             {
                 Because = request.History.TakeLast(2).OfType<RaceFacts>().Select(facts => AiJson.TryParse(Encoding.UTF8.GetBytes(facts.Json), out var json) ? json.Text("because") : "").LastOrDefault(""),
             };

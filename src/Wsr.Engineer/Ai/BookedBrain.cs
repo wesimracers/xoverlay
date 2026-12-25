@@ -17,7 +17,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     private static int _count;
     /// <summary>With every question the whole conversation goes along. What stands in the book already is not written again.</summary>
     private readonly ConditionalWeakTable<BrainItem, BrainItem> _written = [];
-    private string _rules = "";
+    private string _rules = "", _background = "";
     private int _folder;
 
     public string Provider => brain.Provider;
@@ -31,7 +31,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     private async IAsyncEnumerable<BrainEvent> KeepAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
     {
         var (number, began, answer, end) = (Interlocked.Increment(ref _count), Stopwatch.GetTimestamp(), new StringBuilder(), "given up");
-        book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, thinks {request.Depth}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
+        book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, {ModelTraits.Of(Provider, request.Model).Fitting(request.Manner)}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
         try
         {
             await using var events = brain.RunAsync(request, stop).GetAsyncEnumerator(stop);
@@ -68,9 +68,10 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
         if (book.FolderNumber is var folder && folder != _folder)
         {
             _written.Clear();
-            (_rules, _folder) = ("", folder);
+            (_rules, _background, _folder) = ("", "", folder);
         }
         if (request.Rules != _rules) Line("RULES", _rules = request.Rules);
+        if (request.Background != _background) Line("RACE DATA THAT SELDOM CHANGES", _background = request.Background);
         foreach (var item in request.History)
         {
             if (!_written.TryAdd(item, item)) continue;

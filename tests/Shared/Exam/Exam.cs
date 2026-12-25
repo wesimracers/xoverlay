@@ -34,7 +34,7 @@ internal sealed record ExamResult(ExamQuestion Question, Language Language, Exam
 /// sentence and the one chance to put it right. Only the brain is another one.
 /// </summary>
 /// <param name="quick">For a question and a language, so that a brain of our own knows what it is asked.</param>
-/// <param name="deep">Null = the quick one answers everything itself.</param>
+/// <param name="deep">Another one that answers when the first does not work, null for none.</param>
 /// <param name="cost">What everything until now has cost, in US dollars.</param>
 internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string quickModel, IBrain? deep = null, string deepModel = "", Func<decimal>? cost = null)
 {
@@ -78,7 +78,7 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
             {
                 if (sentences.Count == 0) first = Stopwatch.GetElapsedTime(started).TotalSeconds;
                 sentences.Add(sentence);
-            }, () => { }, (_, _) => { }, stop));
+            }, (_, _) => { }, stop));
         }
 
         // His own words for a call are taken when they say the same, otherwise the driver hears ours.
@@ -166,7 +166,7 @@ internal sealed class Exam(Func<ExamQuestion, Language, IBrain> quick, string qu
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            if (request.History is [.., RaceFacts why, OperatorNote { Text: Rules.Repair }]) _refused.Add(why.Json);
+            if (request.History is [.., RaceFacts why] && why.Json.StartsWith("{\"not_spoken\"", StringComparison.Ordinal)) _refused.Add(why.Json);
             await foreach (var news in brain.RunAsync(request, stop))
             {
                 if (news is BrainDone done) _lookedUp.AddRange(done.Turn.Calls.Select(call => $"{call.Name} {call.ArgumentsJson}"));

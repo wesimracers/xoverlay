@@ -17,11 +17,21 @@ public sealed class WindowPlacesTests : WithFolder
     /// <summary>Where it opens with these monitors. The file is read each time, as after a restart.</summary>
     private (Box Place, bool Maximised) Opens(params Screen[] screens) => WindowPlaces.Load(_folder).Find(screens, screens.FirstOrDefault(screen => screen.Primary) ?? screens[0]);
 
+    /// <summary>He opens it, puts it there and closes it.</summary>
     private void Closes(Box place, Screen[] screens, Box? maximisedOn = null)
     {
-        var places = WindowPlaces.Load(_folder);
-        places.Keep(place, maximisedOn ?? place, maximisedOn is not null, screens, screens.First(screen => screen.Primary));
-        places.Save(_folder);
+        var window = Opened(screens);
+        window.Follow(place, maximised: false);
+        if (maximisedOn is { } covers) window.Follow(covers, maximised: true);
+        window.Close(_folder, screens);
+    }
+
+    private WindowPlaces Opened(Screen[] screens)
+    {
+        var window = WindowPlaces.Load(_folder);
+        window.Follow(window.Find(screens, screens.First(screen => screen.Primary)).Place, maximised: false);
+        window.IsHis();
+        return window;
     }
 
     private static void Whole(Box place, Screen on) => Assert.Equal(place, place.Intersect(on.Work));
@@ -74,6 +84,77 @@ public sealed class WindowPlacesTests : WithFolder
         Closes(new Box(700, 90, 1200, 850), [Wide, Right]);
         Assert.Equal(new Box(700, 90, 1200, 850), Opens(Wide, Right).Place);
         Assert.Equal(place, Opens(Right).Place);
+    }
+
+    /// <summary>
+    /// Monitors that go to sleep are gone for Windows, and a game may want fewer pixels. Then Windows moves every window, and when the app ends meanwhile, that was the
+    /// last place of ours. It is not the one that he has chosen.
+    /// </summary>
+    [Theory]
+    [InlineData("a monitor sleeps")]
+    [InlineData("fewer pixels")]
+    [InlineData("another scale")]
+    public void Where_Windows_has_put_it_because_the_monitors_are_others_is_not_his_choice(string change)
+    {
+        Screen[] before = [Wide, Right], after = change switch
+        {
+            "a monitor sleeps" => [Wide],
+            "fewer pixels" => [Monitor("wide", 0, 0, 1920, 1080), Right with { Area = new Box(1920, 200, 2560, 1440), Work = new Box(1920, 200, 2560, 1392) }],
+            _ => [Monitor("wide", 0, 0, 3440, 1440, scale: 1.5f), Right],
+        };
+        Box place = change == "a monitor sleeps" ? new(3900, 500, 1300, 900) : new(2200, 540, 1200, 840), pushed = new(131, 117, 1200, 840), his = new(90, 60, 1200, 840);
+        var window = Opened(before);
+        window.Follow(place, maximised: false);
+        Pushed(window, before, pushed);
+        window.Close(_folder, after);
+        Whole(Opens(after).Place, after[0]);
+        Assert.Equal(place, Opens(before).Place);
+        // There and back while it is open.
+        window = Opened(before);
+        window.Follow(place.Offset(9, 9), maximised: false);
+        Pushed(window, before, pushed);
+        Pushed(window, after, place.Offset(9, 9));
+        window.Close(_folder, before);
+        Assert.Equal(place.Offset(9, 9), Opens(before).Place);
+        // Older versions of Windows do not bring it back. Whoever closes it where it is then, with all monitors there, finds it there.
+        window = Opened(before);
+        Pushed(window, before, pushed);
+        window.Close(_folder, after);
+        window = Opened(before);
+        Pushed(window, before, pushed);
+        Pushed(window, after, pushed);
+        window.Close(_folder, before);
+        Assert.Equal(pushed, Opens(before).Place);
+        Closes(place.Offset(9, 9), before);
+        // What he does himself after that counts again, for the monitors that are there.
+        window = Opened(before);
+        Pushed(window, before, pushed);
+        window.Follow(his, maximised: false);
+        window.Close(_folder, after);
+        Assert.Equal(his, Opens(after).Place);
+        if (change == "a monitor sleeps") Assert.Equal(place.Offset(9, 9), Opens(before).Place);
+
+        static void Pushed(WindowPlaces window, Screen[] from, Box to)
+        {
+            window.DeskChanges(from);
+            window.Follow(to, maximised: false);
+            window.IsHis();
+        }
+    }
+
+    [Fact]
+    public void Where_he_has_not_touched_it_nothing_is_written()
+    {
+        var window = Opened([Wide, Right]);
+        window.DeskChanges([Wide, Right]);
+        window.Follow(new Box(131, 117, 1180, 820), maximised: false);
+        window.IsHis();
+        window.Close(_folder, [Wide]);
+        Assert.Empty(Directory.GetFiles(_folder));
+        // No monitor at all, for example while somebody is on his way to this PC from another one.
+        window.Follow(new Box(200, 117, 1180, 820), maximised: false);
+        window.Close(_folder, []);
+        Assert.Empty(Directory.GetFiles(_folder));
     }
 
     public static TheoryData<string> Changes => ["fewer pixels", "another scale", "the task bar over its title", "the monitor beside it is gone", "a very small one"];

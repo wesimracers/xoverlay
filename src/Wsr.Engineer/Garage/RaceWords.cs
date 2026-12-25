@@ -48,7 +48,7 @@ internal static class RaceWords
         var files = $"{{\"race\":{race}{(numbers is null ? "" : $",\"numbers\":{numbers}")}{(earlier.Count == 0 ? "" : $",\"earlier\":[{string.Join(',', earlier)}]")}}}";
         List<BrainItem> given = [new RaceFacts(files), Story.Data(("radio", string.Join('\n', Said(session.Calls)))), new OperatorNote("The race is over. Fill in the form now.")];
         var written = new StringBuilder();
-        await foreach (var news in brain.Part!.RunAsync(new BrainRequest(brain.Model, ThinkDepth.Medium, RulesFor(settings), [], given, MostWordsAtOnce, $"{session.Id}-race", Form, MayLookUp: false), stop).ConfigureAwait(false))
+        await foreach (var news in brain.Part!.RunAsync(new BrainRequest(brain.Model, brain.Manner, RulesFor(settings), [], given, MostWordsAtOnce, $"{session.Id}-race", Form, MayLookUp: false), stop).ConfigureAwait(false))
             if (news is BrainText { Delta: var words }) written.Append(words);
         return Read(written.ToString());
     }
