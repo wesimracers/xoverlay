@@ -161,6 +161,14 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal("We add nineteen gallons.", new SentenceCheck(Language.English, sheet).Check("We add {stop.add_l}.").Text);
     }
 
+    /// <summary>36 litres are 9.51 gallons: he heard 9.5 and read 9.6.</summary>
+    [Fact]
+    public void What_he_fills_in_is_the_same_number_for_the_ear_as_on_the_overlays()
+    {
+        foreach (var units in new[] { new Units(false, false), new Units(true, true) })
+            for (var litres = 1f; litres < 110; litres++) Assert.Equal(units.Refill(litres), new FactSheet(units, sendNames: true).Block("fuel").Add("add", litres, FactKind.Litres).Facts[0].Value);
+    }
+
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()
