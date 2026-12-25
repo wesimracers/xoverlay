@@ -81,6 +81,9 @@ public sealed class StandingsBoard : RaceModule
     /// <summary>The place of a car in its class, 0 when nobody knows. Not the same as in the frame, which holds what the game said last.</summary>
     public int PlaceOf(int car) => (uint)car < (uint)_cars.Length ? _cars[car].ClassPlace : 0;
 
+    /// <summary>Its place in class on the grid, 0 when nobody knows: we came later.</summary>
+    public int StartOf(int car) => _cars[car].Start;
+
     /// <summary>Row of a car, or false when it is not classified.</summary>
     public bool TryRow(int car, out StandingRow row)
     {

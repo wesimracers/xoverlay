@@ -79,8 +79,7 @@ internal sealed class SessionNotes(Func<DateTimeOffset> now)
         LookAtCars(race);
         LookAtWeather(race);
         if (_me < 0) return;
-        // Without a qualifying result only the first seconds show the grid.
-        if (_started == 0 && race.Session is { IsRace: true, Racing: true }) _started = race.Info.QualifyingClassPosition.GetValueOrDefault(_me, race.Session is { SawStart: true, TimeGone: < 5 } ? _cars[_me].ClassPlace : 0);
+        if (race.Standings.StartOf(_me) is > 0 and var start) _started = start;
         // Who has lost the connection is out for the game until he comes back.
         _end = frame.Cars[_me].Outcome switch { CarOutcome.Finished => SessionEnd.Finished, CarOutcome.Retired => SessionEnd.Retired, CarOutcome.Disqualified => SessionEnd.Disqualified, CarOutcome.Running => SessionEnd.Left, _ => _end };
     }
