@@ -63,17 +63,16 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 
 | Thread | Does | Rule |
 |---|---|---|
-| Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames. A step comes before the game's ordinary threads, because it is short; while it catches up it does not |
+| Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | energy-saving mode, except while the overlays wait for it after a restart in a race, and when the app ends |
-| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and memory only when nobody else wants them, stops within a second |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
+| Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 
 Nothing is shared by locking. Complete snapshots are swapped in one step, or work is posted to the owner.
-No thread has a lower priority than a game. While .NET cleans up memory everything of ours stands still, also the thread that Windows asks about every key, and in the finished program whoever cleans up keeps his priority: beside a game that takes every core a low one gets no turn for seconds. The .NET of the tests helps itself, so they do not show it. The race thread cleans up in time, right after a step, before it has to be.
 
 ## Units and signs
 

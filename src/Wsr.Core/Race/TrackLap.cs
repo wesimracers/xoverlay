@@ -58,8 +58,7 @@ internal sealed class TrackLap(float metres, float[] seconds, byte[] work)
             }
             ref readonly var from = ref samples[i - 1];
             var passed = to.Time - from.Time;
-            var moved = to.Place - from.Place;
-            place += (moved - MathF.Round(moved)) * (double)steps;
+            place += LapPlace.Way(from.Place, to.Place) * (double)steps;
             var next = Math.Max(reached, place);
             var turned = Turned(from, to, passed);
             var (east, north) = Way(from, to, passed);

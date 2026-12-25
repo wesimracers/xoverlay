@@ -339,7 +339,7 @@ public sealed class NowOverlay : Overlay
 
     /// <summary>"T9". Names are too long for the top line.</summary>
     private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) =>
-        place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";
+        place.Turn > 0 ? Format.Line(buffer, $"T{place.Turn}") : "";
 
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
