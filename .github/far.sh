@@ -3,7 +3,7 @@ mkdir -p out
 dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
 dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
 cat > t.ps1 <<'XXX'
-$kind = 'iracing'; $program = 'iRacingSim64DX11'
+$kind = 'rf2'; $program = 'rFactor2'
 $App = (Resolve-Path 'out/app/wesimracers.exe').Path
 $Game = (Resolve-Path 'tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64').Path
 New-Item -ItemType Directory -Force out/steps | Out-Null
