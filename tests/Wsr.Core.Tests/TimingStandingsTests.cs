@@ -282,6 +282,23 @@ public sealed class TimingStandingsTests
         Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
     }
 
+    /// <summary>In the same race a car had gone home on the last lap. For the game it was still fifteenth when the others took the flag, and five of them heard a place too low.</summary>
+    [Fact]
+    public void Who_has_gone_home_on_the_last_lap_is_behind_all_who_take_the_flag()
+    {
+        var stage = LapsStage.Started(4);
+        var scoring = new Scoring(stage);
+        stage.Run(6 + 313, scoring.Step);
+        stage.Cars[1].Away = stage.Cars[1].Reported = true;
+        // The game counts one lap less than he has begun.
+        stage.Cars[1].Laps = 5;
+        stage.Run(20);
+        Assert.Equal((2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
+        stage.Phase = SessionPhase.Checkered;
+        while (!stage.Race.Laps[3].Finished) stage.Run(0.1);
+        stage.Run(3, () => Assert.Equal((4, 2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2), stage.Race.Standings.PlaceOf(3))));
+    }
+
     /// <summary>What was remembered eight laps ago for another lap must not come back for one that nobody saw.</summary>
     [Fact]
     public void Laps_out_of_sight_leave_no_wrong_gap()

@@ -355,6 +355,25 @@ public sealed class ResourcesWeatherTests
         }
     }
 
+    /// <summary>The numbers of a recorded race in steady rain, one for every minute: "the track is getting wetter" for a tenth of a percent, and its step was the same until the flag.</summary>
+    [Fact]
+    public void In_steady_rain_the_reference_lap_goes_up_and_down_and_that_means_nothing()
+    {
+        float[] minutes = [229.82f, 229.73f, 229.65f, 229.60f, 229.58f, 229.60f, 229.63f, 229.68f, 229.73f, 229.77f, 229.81f, 229.86f, 229.90f, 229.79f, 229.66f, 229.52f, 229.51f, 229.62f, 229.72f, 229.74f, 229.62f, 229.49f, 229.44f];
+        var stage = new LapsStage(1, at: -0.3) { Step = 0.5, Weather = Sky(5, 0.2f) };
+        stage.Run(12);
+        stage.Phase = SessionPhase.Racing;
+        var from = stage.Time;
+        stage.Run((minutes.Length - 1) * 60, () =>
+        {
+            var at = Math.Min((stage.Time - from) / 60, minutes.Length - 1.001);
+            var lap = float.Lerp(minutes[(int)at], minutes[(int)at + 1], (float)(at % 1));
+            stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap }] };
+            Assert.True(stage.Race.Weather.Track is TrackTrend.Steady or TrackTrend.Unknown, $"{stage.Race.Weather.Track} after {(stage.Time - from) / 60:F1} minutes");
+        });
+        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
+    }
+
     [Fact]
     public void Who_has_just_come_to_a_wet_track_does_not_claim_that_nothing_changes()
     {

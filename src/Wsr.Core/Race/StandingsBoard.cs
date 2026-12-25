@@ -231,7 +231,9 @@ public sealed class StandingsBoard : RaceModule
         return (Math.Ceiling(entry.Distance - 0.1), -entry.SeenAt - (rest > 0 ? rest : 0));
     }
 
-    private bool IsOnTheRoad(int car) => !double.IsNaN(_cars[car].Distance) && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld);
+    /// <summary>Its place is the one on the road. Once somebody has won, a car that has gone home stands as far as it has come, and whoever takes the flag is ahead of it.</summary>
+    private bool IsOnTheRoad(int car) => !double.IsNaN(_cars[car].Distance)
+        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || !double.IsNaN(Race.Session.WonAt));
 
     private static int PlaceOf(in CarSample sample) => sample.ClassPosition > 0 ? sample.ClassPosition : sample.Position > 0 ? sample.Position : int.MaxValue;
 
