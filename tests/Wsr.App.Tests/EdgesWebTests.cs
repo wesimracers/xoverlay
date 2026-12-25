@@ -85,11 +85,17 @@ public sealed class EdgesWebMemoryTests : IDisposable
             await visitor.WriteAsync(new byte[20_000]);
         });
         await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
-        var before = GC.GetTotalMemory(forceFullCollection: true);
-        for (var round = 0; round < 10; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
-        // Windows reports the end of a handle a moment after it was closed, on a busy machine seconds later. Each one that stayed would hold at least 8 KB.
-        for (var wait = 0; wait < 500 && GC.GetTotalMemory(forceFullCollection: true) - before > 250_000; wait++) await Task.Delay(20);
-        Assert.InRange(GC.GetTotalMemory(forceFullCollection: true) - before, long.MinValue, 250_000);
+        const long nothing = 250_000;
+        var left = long.MaxValue;
+        // What an earlier test has left running can still grow once. What stays behind here grows every time.
+        for (var attempt = 0; attempt < 3 && left > nothing; attempt++)
+        {
+            var before = GC.GetTotalMemory(forceFullCollection: true);
+            for (var round = 0; round < 10; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(Call));
+            // Windows reports the end of a handle a moment after it was closed, on a busy machine seconds later. Each one that stayed would hold at least 8 KB.
+            for (var wait = 0; wait < 500 && (left = GC.GetTotalMemory(forceFullCollection: true) - before) > nothing; wait++) await Task.Delay(20);
+        }
+        Assert.InRange(left, long.MinValue, nothing);
 
         async Task Call(int number)
         {
