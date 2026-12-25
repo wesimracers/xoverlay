@@ -138,7 +138,8 @@ public abstract partial class EngineReader
         if (apart == -1 && place > 0.8) driven--;
         // What is not counted soon is not counted at all, or only behind the pit lane: until then the car waits at the line.
         else if (((apart == 1 && driven >= 0) || (place >= 1 && entry.Driven < laps + AlmostALap)) && _clock - entry.DrivenAt < 0.5) return false;
-        driven = Math.Min(driven, laps + AlmostALap);
+        // Nobody is more than a lap before the line. A place that makes no sense would give a number of laps that makes none either.
+        driven = Math.Max(-1, Math.Min(driven, laps + AlmostALap));
         (entry.Laps, entry.Driven, entry.DrivenAt) = (laps, driven, _clock);
         return true;
     }
