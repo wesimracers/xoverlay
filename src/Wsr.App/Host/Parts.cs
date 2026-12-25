@@ -1,6 +1,5 @@
 using Wsr.App.Games;
 using Wsr.App.Guard;
-using Wsr.App.Native;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
@@ -61,7 +60,7 @@ internal sealed class Parts : IDisposable
         var memory = new RaceMemory(memoryFolder, Worker) { Knowledge = { IsShared = Program.StaysInItsFolder || app.Folders.Data != app.Folders.Own } };
         Debug = new DebugBook(Path.Combine(ownFolder, "debug"), Worker)
         {
-            Recording = () => memory.Recorder.Status.File is { Length: > 0 } file ? Path.Combine(memory.Recordings, file) : "", Link = static (from, to) => Kernel32.CreateHardLink(to, from, 0) != 0,
+            Recording = () => memory.Recorder.Status.File is { Length: > 0 } file ? Path.Combine(memory.Recordings, file) : "", Link = DebugService.Link,
         };
         var cars = new CarLibrary(Path.Combine(folder, "my-cars.json"));
         // What hears on this PC. What it asks others it asks only when all of them are there.

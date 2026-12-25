@@ -71,7 +71,9 @@ public sealed class DebugBookTests : WithFolder
         });
         End(book);
 
-        using var played = new LookStage(Assert.Single(Looks(OnlyFolder)), NoCars.Instance);
+        var file = Assert.Single(Looks(OnlyFolder));
+        Assert.Equal("game-180000.look", Path.GetFileName(file));
+        using var played = new LookStage(file, NoCars.Instance);
         var (frame, looks, news) = (new Frame(), 0, 0);
         for (; played.Next(); looks++)
         {
@@ -108,9 +110,76 @@ public sealed class DebugBookTests : WithFolder
         var (frame, news) = (new Frame(), 0);
         while (played.Next())
             if (played.Reader.Read(frame) == ReadResult.Fresh) news++;
-        Assert.InRange(news, 80, 121);
+        Assert.InRange(news, 35, 45);
         Assert.Equal((sim, game.Reader.Info.Track.Name, 6), (played.Reader.Sim, played.Reader.Info.Track.Name, frame.CarCount));
-        Assert.Equal(game.Frame.SessionTime, frame.SessionTime, 0.3);
+        Assert.Equal(game.Frame.SessionTime, frame.SessionTime, 0.6);
+    }
+
+    /// <summary>The first look at the memory of this game is larger than what is handed over at once, and who drives where is told a moment after the first numbers.</summary>
+    [Fact]
+    public void The_first_numbers_of_a_session_wait_for_its_folder()
+    {
+        var (book, game, race, truth) = (Book(), new FakeGame(Sim.LeMansUltimate) { Track = "Mills Metropark" }, new RaceSimulator(DemoScript.Dry with { Sim = Sim.LeMansUltimate, Field = [(DemoScript.Gt3, 6)], Player = 0 }), new Frame());
+        var state = new RaceState(NoKnowledge.Instance);
+        book.Set(true, 5000);
+        for (var row = 0; row < 100; row++)
+        {
+            game.Follow(race, 1 / 20.0, truth, timing: row % 4 == 0);
+            _clock.Advance(1 / 20.0);
+            var result = game.Reader.Read(game.Frame);
+            book.Look(game.Reader, result == ReadResult.Fresh);
+            if (result != ReadResult.Fresh) continue;
+            state.Update(game.Frame, row < 30 ? RaceInfo.Empty : game.Reader.Info);
+            book.Follow(state, static () => []);
+        }
+        End(book);
+        Assert.EndsWith("_race", OnlyFolder, StringComparison.Ordinal);
+        Assert.Single(Looks(OnlyFolder));
+    }
+
+    /// <summary>An update of the game has changed its memory: this is when it is worth most to have it.</summary>
+    [Fact]
+    public void What_our_reader_does_not_understand_is_kept_too()
+    {
+        var (book, evening) = (Book(), new IRacingEvening());
+        var game = new Riddle(evening.Reader);
+        book.Set(true, 5000);
+        // The app looks for a game every two seconds.
+        for (var look = 0; look < 40; look++)
+        {
+            evening.Step(2);
+            _clock.Advance(2);
+            // In its menu it gives nothing either, and that is no riddle.
+            game.Problem = look < 10 ? null : "This version of the game is not known.";
+            book.Look(game, hasNews: false);
+            if (look == 9) Assert.Empty(Folders);
+        }
+        End(book);
+        Assert.EndsWith("_iracing", OnlyFolder, StringComparison.Ordinal);
+        var file = Assert.Single(Looks(OnlyFolder));
+        // It waits a moment for the facts of a session, and these do not come.
+        Assert.Equal("game-180034.look", Path.GetFileName(file));
+        Assert.InRange(LooksIn(file), 20, 30);
+    }
+
+    /// <summary>Its memory is there, and our reader makes nothing of it.</summary>
+    private sealed class Riddle(IGameReader game) : IGameReader
+    {
+        public Sim Sim => game.Sim;
+        public IReadOnlyList<string> ProcessNames => game.ProcessNames;
+        public nint NewsEvent => 0;
+        public RaceInfo Info => RaceInfo.Empty;
+        public IReadOnlyList<(string Name, IGameMemory Memory)> Blocks => game.Blocks;
+        public string? Problem { get; set; }
+        public ReadResult Read(Frame frame) => ReadResult.NoGame;
+
+        public void Close()
+        {
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     /// <summary>The app falls over, or the PC loses its power in the middle of a write.</summary>
@@ -315,7 +384,7 @@ public sealed class DebugBookTests : WithFolder
         Drive(book, evening, 20);
         book.Say("HE", "Box this lap.");
         Assert.Empty(Folders);
-        Assert.Equal(("Less than 1 GB is free on this drive, so nothing more is saved.", "Debug is on, but nothing is saved"), (book.State.Problem, book.Sign));
+        Assert.Equal(("Less than 1 GB is free on this drive, so nothing more is saved.", "Debug cannot save"), (book.State.Problem, book.Sign));
         _free = 100 * Gigabyte;
         Drive(book, evening, 70);
         book.Say("HE", "Copy.");

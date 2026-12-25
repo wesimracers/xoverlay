@@ -23,7 +23,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
 {
     private const int Width = 1000, Height = 200_000, MostDrawings = 4;
     /// <summary>
-    /// A whole page, a card or one setting that takes his own hand, because it costs money, goes to somebody else, deletes, or leaves him with an engineer who does not hear him
+    /// A whole page, a card or one setting that takes his own hand, because it costs money, goes to somebody else, deletes, keeps his voice, or leaves him with an engineer who does not hear him
     /// or whom he does not hear: then he could not even say "put it back". An AI learns that there is such a thing and no more, because names of people or a lap that belongs to
     /// somebody else may stand in it.
     /// </summary>
@@ -31,7 +31,7 @@ public sealed class Hands(IReadOnlyList<Page> pages, IAppModel app)
     [
         "Setup / Bought setups", "Target lap / The lap", "Engineer / Engineer", "Engineer / Talk with him", "Engineer / His brain", "Engineer / How he talks / Voice", "Engineer / Voice name", "Engineer / Cost",
         "Engineer / Thinks while you drive", "Engineer / Thinks about strategy and setup", "Engineer / Listens", "Engineer / Headphones or speakers", "Engineer / Stay connected", "Buttons",
-        "Chat / Twitch", "Chat / YouTube", "Chat / Discord", "Chat / Heart rate", "Chat / Marks in your stream", "General / Limits / Memory", "General / Recording", "General / Other Windows users of this PC",
+        "Chat / Twitch", "Chat / YouTube", "Chat / Discord", "Chat / Heart rate", "Chat / Marks in your stream", "General / Debug", "General / Limits / Memory", "General / Recording", "General / Other Windows users of this PC",
     ];
     /// <summary>In a question about settings they say nothing about which one is meant.</summary>
     private static readonly string[] Fillers =
