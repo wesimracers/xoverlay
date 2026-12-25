@@ -196,6 +196,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             const string isOff = "Your engineer is off. Switch him on on his page.";
             _ = _with.Race.AskAsync(_ => _with.Screen.Card = EngineerCard.Empty with { Text = isOff, Clock = _with.Race.Clock }, CancellationToken.None);
             _with.Tell(isOff);
+            _with.Book.Say("YOU", "(pressed the talk button)", isOff);
         }
         return true;
     }
