@@ -487,7 +487,8 @@ public sealed class NowOverlay : Overlay
             NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => LowSun(sun, race, next),
             _ => "a rival stops",
         };
-        return Format.Line(buffer, $"L{next.FirstLap} {what}");
+        // "L20 last lap" would be wrong for whoever drives 21, as he did in two recorded races.
+        return next.Kind is NextKind.LastLap or NextKind.LeaderLapsMe && next.LastLap > next.FirstLap ? Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} {what}") : Format.Line(buffer, $"L{next.FirstLap} {what}");
     }
 
     /// <summary>"low sun T5", on the strip of the strategy overlay too.</summary>

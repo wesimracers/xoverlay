@@ -16,18 +16,31 @@ public static class InputForgeImport
     /// <param name="current">Settings the import is added to; nothing in them is lost and the object is not changed. Null = start settings.</param>
     public static ButtonImport Read(ReadOnlySpan<byte> file, ButtonSettings? current = null)
     {
-        OldConfig? old;
-        try
-        {
-            old = JsonSerializer.Deserialize(file.StartsWith("\uFEFF"u8) ? file[3..] : file, OldConfigJson.Default.OldConfig);
-        }
-        catch (JsonException)
-        {
-            old = null;
-        }
+        var old = Parse(file);
         old?.Profiles?.RemoveAll(profile => profile is null);
         if (old is not { Profiles.Count: > 0 }) return new ButtonImport(null, ["This is not a settings file of InputForge. Its name is config.json, usually in %AppData%\\InputForge."]);
         return new Import(old, Copy(current ?? new ButtonSettings())).Run();
+    }
+
+    /// <summary>The folders from which buttons start the old overlay program. It keeps its settings beside itself, wherever the driver has put it.</summary>
+    public static IReadOnlyList<string> OverlayFolders(ReadOnlySpan<byte> file) =>
+    [
+        .. (Parse(file)?.Profiles ?? []).SelectMany(profile => profile?.Mappings ?? []).Select(line => line?.Action?.Path?.Trim().Trim('"') ?? "")
+            .Where(path => path.EndsWith($"\\{OverlayProgram}", StringComparison.OrdinalIgnoreCase)).Select(path => path[..^(OverlayProgram.Length + 1)]).Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+
+    private const string OverlayProgram = "OverlayApp.exe";
+
+    private static OldConfig? Parse(ReadOnlySpan<byte> file)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(file.StartsWith("\uFEFF"u8) ? file[3..] : file, OldConfigJson.Default.OldConfig);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static ButtonSettings Copy(ButtonSettings settings) => JsonSerializer.Deserialize(JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.ButtonSettings), SettingsJson.Default.ButtonSettings)!;
@@ -105,10 +118,9 @@ public static class InputForgeImport
         /// <summary>Buttons that opened or closed the old overlay program now show and hide the overlays of this one.</summary>
         private void ReplaceOverlayApp(Mapping mapping)
         {
-            const string program = "OverlayApp.exe";
             var action = mapping.Action;
-            var opens = action.Path.EndsWith(program, StringComparison.OrdinalIgnoreCase);
-            var closes = action.Arguments.Contains(program, StringComparison.OrdinalIgnoreCase) && (action.Path + action.Arguments).Contains("taskkill", StringComparison.OrdinalIgnoreCase);
+            var opens = action.Path.EndsWith(OverlayProgram, StringComparison.OrdinalIgnoreCase);
+            var closes = action.Arguments.Contains(OverlayProgram, StringComparison.OrdinalIgnoreCase) && (action.Path + action.Arguments).Contains("taskkill", StringComparison.OrdinalIgnoreCase);
             if (!opens && !closes) return;
             mapping.Action = new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(CommandKind.ToggleAllOverlays).ToString() };
             _notes.Add($"{Where(mapping)} {(opens ? "opened" : "closed")} the old overlay program. Now it shows or hides the overlays of this app.");

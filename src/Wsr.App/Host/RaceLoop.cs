@@ -33,6 +33,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private const uint WaitForNews = 20, WaitWithGame = 16, WaitInMenu = 100, WaitWhenUnwatched = 200, WaitForAnswer = 20;
     private const double SearchEvery = 2;
     private readonly Thread _thread;
+    /// <summary>Never closed: a check or the background thread may still have something to say while the app ends.</summary>
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly IReadOnlyList<IGameReader> _readers;
@@ -48,7 +49,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>The game we follow. / One that runs but gives nothing. / Another one that had news at the last look, while ours stands still.</summary>
     private IGameReader? _reader, _silent, _other;
     private volatile bool _stop, _isWatched = true;
-    private bool _hurries;
+    private bool _hurries, _isPunctual;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
@@ -60,6 +61,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
+    /// <summary>How often .NET had cleaned up, and how many bytes had been used, when that was last different.</summary>
+    private (int CleanUps, long Used) _before;
 
     /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
@@ -142,10 +145,23 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>What was recorded before a restart is being played into the race state, as fast as it goes. Any thread.</summary>
     public bool CatchesUp => _comeback is { IsFeeding: true };
 
+    /// <summary>
+    /// Whoever has slept for a game without a signal gets his turn last: beside one that takes every core up to sixty milliseconds late, and the rev
+    /// lights with him. So the short steps go first. What takes seconds, like catching up, has no hurry beside a game.
+    /// </summary>
+    private void TakeTurn()
+    {
+        var isPunctual = !CatchesUp && _replay is not { HasWork: true };
+        if (isPunctual != _isPunctual) Thread.CurrentThread.Priority = (_isPunctual = isPunctual) ? ThreadPriority.AboveNormal : ThreadPriority.Normal;
+    }
+
     private void Run()
     {
+        // A signal of the game would lift it still higher than the clock does.
+        Kernel32.SetThreadPriorityBoost(Kernel32.GetCurrentThread(), never: 1);
         while (!_stop)
         {
+            TakeTurn();
             Wait();
             var (began, started) = (Stopwatch.GetTimestamp(), Clock);
             Try("messages", _pumpStep);
@@ -158,7 +174,9 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
-            if (started >= _nextStatus) Publish(started);
+            if (started < _nextStatus) continue;
+            Publish(started);
+            CleanUpInTime();
         }
         Try("keeping what was learned", () =>
         {
@@ -297,6 +315,18 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _worstStep = 0;
     }
 
+    /// <summary>
+    /// While .NET cleans up, everything of ours stands still. By itself it does that in the middle of any work, and after four megabytes it takes up to five
+    /// milliseconds. Here, after a step and four times as often, it takes half a millisecond, and nobody waits.
+    /// </summary>
+    private void CleanUpInTime()
+    {
+        const long enough = 1 << 20;
+        var (cleanUps, used) = (GC.CollectionCount(0), GC.GetTotalAllocatedBytes());
+        if (cleanUps != _before.CleanUps) _before = (cleanUps, used);
+        else if (used - _before.Used > enough) GC.Collect(0, GCCollectionMode.Forced, blocking: true);
+    }
+
     /// <summary>One broken part must never take the others down.</summary>
     private static void Try(string what, Action action)
     {
@@ -316,7 +346,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _wake.Set();
         if (_thread.IsAlive) _thread.Join(3000);
         foreach (var reader in _readers) reader.Dispose();
-        _wake.Dispose();
     }
 
     /// <summary>The background thread, which says when it is done: whoever waits for an answer need not ask all the time.</summary>
@@ -325,14 +354,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         public void Run(Action job) => worker.Run(() =>
         {
             job();
-            try
-            {
-                wake.Set();
-            }
-            catch (ObjectDisposedException)
-            {
-                // The loop has ended.
-            }
+            wake.Set();
         });
     }
 }

@@ -182,7 +182,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private string PlacesInWords()
     {
-        var game = Settings.SamePlaces || Settings.Places.Count == 0 ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+        var game = Settings.SamePlaces || Settings.FirstGame == Sim.None ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
         return _parts.Overlays.Layout is not { } layout ? game : game.Length == 0 ? $"the layout {layout.Name}" : $"the layout {layout.Name} in {game}";
     }
 

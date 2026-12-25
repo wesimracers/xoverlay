@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
+using Wsr.Core.Buttons;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -73,12 +74,27 @@ internal sealed unsafe partial class Desktop : IDesktop
 /// <summary>Finds the files of Overlay Manager and InputForge. Settings beside the program count first, as in the old apps themselves.</summary>
 internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<string>)> readInputForge, Action<IReadOnlyList<DriverMark>> keep) : IOldApps
 {
-    public IReadOnlyList<string> Folders =>
-    [
-        .. RunsFrom("OverlayApp"), .. RunsFrom("InputForge"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OverlayApp", "Settings"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InputForge"),
-    ];
+    public IReadOnlyList<string> Folders
+    {
+        get
+        {
+            string[] inputForge = [.. RunsFrom("InputForge"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "InputForge")];
+            return [.. RunsFrom("OverlayApp"), .. inputForge.SelectMany(StartedFrom), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OverlayApp", "Settings"), .. inputForge];
+        }
+    }
+
+    /// <summary>Whoever starts Overlay Manager with a button of InputForge need not have it running now.</summary>
+    private static IEnumerable<string> StartedFrom(string inputForge)
+    {
+        try
+        {
+            return InputForgeImport.OverlayFolders(File.ReadAllBytes(Path.Combine(inputForge, "config.json"))).Select(Environment.ExpandEnvironmentVariables);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 
     public (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file) => readInputForge(file);
 

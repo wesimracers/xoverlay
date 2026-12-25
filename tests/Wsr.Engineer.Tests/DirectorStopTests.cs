@@ -452,10 +452,10 @@ public sealed class DirectorStopTests
     {
         var race = new DirectorRace();
         race.To(4, 0.05f);
-        race.Stops(12);
+        race.Stops(10);
         race.Modules = state =>
         {
-            Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(12, 40, float.NaN, 'D')] }) });
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(10, 40, float.NaN, 'D')] }) });
             Planted.Set(state.Weather, nameof(WeatherTrend.Track), trend);
         };
         race.Run(20);
@@ -465,6 +465,45 @@ public sealed class DirectorStopTests
         // It still stands three laps later: now it is one there, too.
         race.Run(200);
         Assert.True(race.Times("plan.changed") == 1, race.Story());
+    }
+
+    /// <summary>"New plan. Box on lap thirty-seven" on lap eight: with every lap the use of fuel is known better, and a stop so far away goes to and fro.</summary>
+    [Fact]
+    public void Another_lap_for_a_stop_far_away_is_no_news_until_it_comes_near()
+    {
+        var race = new DirectorRace();
+        race.To(4, 0.05f);
+        race.Stops(14);
+        race.Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', new StopOption { Stops = [new PlannedStop(14, 40, float.NaN, 'D')] }) });
+        race.Run(20);
+        race.Stops(19);
+        race.To(7, 0.5f);
+        Assert.True(race.Times("plan.changed") == 0, race.Story());
+        Assert.True(race.Until(() => race.Times("plan.changed") == 1, 400), race.Story());
+        Assert.Equal("New plan. Box on lap nineteen.", race.Line.Heard[^1].Text);
+    }
+
+    /// <summary>On a drying track the strategist changed his mind with every lap: "Plan B", "Plan A" and "Plan B" again within five minutes.</summary>
+    [Fact]
+    public void A_letter_is_told_when_its_plan_has_stood_for_a_while_and_not_with_every_change_of_mind()
+    {
+        StopOption one = new() { Stops = [new PlannedStop(20, 40, float.NaN, 'D')] }, two = new() { Stops = [new PlannedStop(12, 40, float.NaN, 'D'), new PlannedStop(20, 40, float.NaN, 'D')] };
+        var race = new DirectorRace { Modules = state => Planted.Set(state.Strategy, nameof(StrategyDesk.Letters), new (char, StopOption)[] { ('A', two), ('B', one) }) };
+        race.Plan = two;
+        race.To(4, 0.05f);
+        race.Plan = one;
+        race.Run(12);
+        race.Plan = two;
+        race.Run(60);
+        Assert.True(race.Times("plan.letter") == 0, race.Story());
+        for (var turn = 0; turn < 3; turn++)
+        {
+            race.Plan = one;
+            race.Run(60);
+            race.Plan = two;
+            race.Run(60);
+        }
+        Assert.True(race.Times("plan.letter") == 2, race.Story());
     }
 
     // ---- the card with the settings ----
@@ -584,6 +623,25 @@ public sealed class DirectorStopTests
         if (times > 0) Assert.Equal(40, race.Desk.Proposal!.Order.FuelLitres);
     }
 
+    /// <summary>In another one a full tank was not quite enough, and he had to save three litres. With what he had ordered it would have been twice as much.</summary>
+    [Theory]
+    [InlineData(60, 1)]
+    [InlineData(200, 0)]
+    public void Who_has_to_save_anyway_is_told_to_fill_it_up(float litres, int times)
+    {
+        var race = new DirectorRace(Short);
+        race.Game = frame => (frame.Known, frame.Player.PitRequest, frame.Player.PitFuelRequest) = (frame.Known | KnownFacts.PitRequest, PitService.AllTyres | PitService.Fuel, litres);
+        race.Plan = new StopOption { Stops = [new PlannedStop(5, 200, float.NaN, 'D')] };
+        race.Modules = state =>
+        {
+            if (state.Me >= 0 && state.Pits[state.Me].InLane) Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), (state.Fuel.Capacity + 3) / state.Fuel.PerLap);
+        };
+        Assert.True(race.Until(() => InLane(race), 900));
+        var before = race.Times("pit.ask");
+        race.Run(20);
+        Assert.True(before + times == race.Times("pit.ask"), race.Story());
+    }
+
     /// <summary>Whoever has pressed for wets must not miss that he shall have slicks. For some litres more or less he is not asked twice.</summary>
     [Fact]
     public void Another_kind_of_tyre_is_asked_about_again_and_another_litre_is_not()
@@ -599,6 +657,46 @@ public sealed class DirectorStopTests
         race.Plan = new StopOption { Stops = [new PlannedStop(6, 45, float.NaN, 'D')] };
         Assert.True(race.Until(() => race.Times("pit.ask") == 2), race.Story());
         Assert.Equal("Forty-five litres and slicks. Press confirm.", race.Line.Heard[^1].Text);
+    }
+
+    /// <summary>In a recorded race he was asked for 43 litres. A minute later the plan spared him a stop with 87, and nobody said that he has to press once more.</summary>
+    [Fact]
+    public void Clearly_more_fuel_is_asked_about_again_when_the_plan_has_stood_for_a_while()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1));
+        var more = new StopOption { Stops = [new PlannedStop(6, 80, float.NaN, 'D')] };
+        race.Plan = more;
+        race.Run(10);
+        race.Stops(6);
+        race.Run(15);
+        Assert.True(race.Times("pit.ask") == 1, race.Story());
+        race.Plan = more;
+        Assert.True(race.Until(() => race.Times("pit.ask") == 2, 50), race.Story());
+        Assert.Equal("Eighty litres and slicks. Press confirm.", race.Line.Heard[^1].Text);
+    }
+
+    /// <summary>In a recorded race he pressed for 59 litres and heard that 62 were set: he had been busy, the card was empty again by then, and the plan was another one.</summary>
+    [Fact]
+    public void What_is_set_is_what_he_has_pressed_for_also_when_he_hears_it_late()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1));
+        race.Run(2);
+        race.Director.Handle(new AppCommand(CommandKind.Confirm), race.Race);
+        race.Game = frame => frame.Player.Beside = SideBySide.Left;
+        race.Run(5);
+        race.Desk.Dismiss();
+        race.Plan = new StopOption { Stops = [new PlannedStop(6, 43, float.NaN, 'D')] };
+        race.Run(5);
+        Assert.Equal(0, race.Times("pit.set"));
+        race.Game = null;
+        Assert.True(race.Until(() => race.Times("pit.set") == 1, 60), race.Story());
+        Assert.Equal("Pit stop is set, forty litres.", race.Line.Heard[^1].Text);
     }
 
     [Fact]
