@@ -153,9 +153,15 @@ public sealed class StrategyOverlay : Overlay
         var (here, old) = (stop?.Lap == now.Lap, stop?.Lap < now.Lap);
         var isCalled = now.MustComeIn || (here && now.CallsIn);
         var text = now.Plan is null ? "NO PLAN YET"
+<<<<<<< HEAD
             : here && now.ServesFirst ? "PENALTY FIRST"
             : isCalled ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
             : stop is not { } next ? "TO THE FLAG"
+=======
+            : stop is not { } next ? "TO THE FLAG"
+            : here && now.PitsClosed ? "PITS CLOSED"
+            : isCalled ? "BOX THIS LAP"
+>>>>>>> b/next
             : !old && first < last && next.Lap >= first && next.Lap <= last ? Format.Line(buffer, $"ANY LAP {Math.Max(first, now.Lap)}\u2013{last}")
             : Format.Line(buffer, $"BOX L{next.Lap}");
         var place = Box.FromEdges(row.X, row.Y, Goal(now.Goal, race, style, list, row) - (2 * unit), row.Bottom);

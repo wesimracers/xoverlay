@@ -24,7 +24,14 @@ pt-BR any  Mudou o plano. Box nesta volta.
 pt-PT any  Mudança de plano. Box nesta volta.
 es    any  Cambio de plan. Box en esta vuelta.
 
-[box.changed] 0 stop.call=stay_out
+[box.changed] 0
+? stop.call=stay_out stop.pit_lane=closed
+en     any Stay out, the pits are closed.
+pt-BR  any Fica na pista, o box está fechado.
+pt-PT  any Fica em pista, as boxes estão fechadas.
+es-ES  any Quédate en pista, los boxes están cerrados.
+es-419 any Quédate en pista, los pits están cerrados.
+? stop.call=stay_out
 en    any  Change of plan. Stay out.
 pt-BR any  Mudou o plano. Fica na pista.
 pt-PT any  Mudança de plano. Fica em pista.

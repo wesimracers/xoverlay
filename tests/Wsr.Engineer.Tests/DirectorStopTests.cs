@@ -249,15 +249,64 @@ public sealed class DirectorStopTests
         Assert.True(isCalled == race.Said.Contains("box.empty"), race.Story());
     }
 
-    [Fact]
-    public void Nobody_is_called_into_closed_pits()
+    /// <summary>Neither for this lap nor for the next one: who hears "box next lap" comes in then, open or not.</summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void Nobody_is_called_into_closed_pits(int lap)
     {
         var race = new DirectorRace();
         race.To(5, 0.05f);
         race.Game = frame => frame.PitsOpen = false;
-        race.Stops(5);
+        race.Stops(lap);
         race.To(6, 0.02f);
         Assert.DoesNotContain(race.Said, call => call.StartsWith("box.", StringComparison.Ordinal));
+    }
+
+    /// <summary>In the seconds in which the pits open the plan is still the one from behind the closed lane: "next lap, box next lap", and with the next breath "change of plan, box this lap".</summary>
+    [Fact]
+    public void When_the_pits_open_he_hears_nothing_before_the_plan_knows_it()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        var isOpen = false;
+        race.Game = frame => frame.PitsOpen = isOpen;
+        // As the strategist does it: behind a closed lane the next lap is the first one, and he needs some seconds to see that it is open.
+        var knows = false;
+        race.Modules = state =>
+        {
+            knows |= isOpen && state.Strategy.KnowsTheLane;
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [new PlannedStop(knows ? 5 : 6, 40, float.NaN, 'D')] });
+        };
+        race.Run(20);
+        isOpen = true;
+        race.To(5, 0.97f);
+        Assert.True(knows);
+        Assert.Equal((0, 1), (race.Times("box.next"), race.Times("box.now") > 0 ? 1 : 0));
+    }
+
+    /// <summary>
+    /// He was told "box next lap", and on that lap there is a yellow and the pits are closed. In a race made for this nobody took the word back, and whoever came in as told got a
+    /// penalty. When they open in time he comes in after all.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Who_was_told_next_lap_hears_in_time_that_the_pits_are_closed(bool opens)
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.3f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("box.next") == 1), race.Story());
+        race.To(6, 0.02f);
+        race.Game = frame => frame.PitsOpen = false;
+        Assert.True(race.Until(() => race.Times("box.changed") == 1, 100), race.Story());
+        Assert.Equal("Stay out, the pits are closed.", race.Line.Heard[^1].Text);
+        // In time, but not a lap before it matters.
+        Assert.InRange(race.Race.Frame.PlayerCar.LapFraction, 0.1f, 0.85f);
+        if (opens) race.Game = null;
+        race.To(7, 0.01f);
+        Assert.True((race.Times("box.changed"), race.Times("box.sooner")) == (1, opens ? 1 : 0), race.Story());
     }
 
     [Fact]
@@ -270,7 +319,7 @@ public sealed class DirectorStopTests
         race.Run(3);
         race.Game = frame => frame.PitsOpen = false;
         Assert.True(race.Until(() => race.Times("box.changed") == 1), race.Story());
-        Assert.Equal("Change of plan. Stay out.", race.Line.Heard[^1].Text);
+        Assert.Equal("Stay out, the pits are closed.", race.Line.Heard[^1].Text);
     }
 
     [Fact]
