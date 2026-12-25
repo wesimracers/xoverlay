@@ -149,6 +149,12 @@ public sealed class TalkRadioTests
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
         Assert.Equal(new LastTalk("", "I can't hear you yet. My page shows the next step.", "To hear you, the engineer needs a key."), stage.Radio.Talk);
         Assert.Equal(0, stage.Microphone.Opened);
+
+        // The ears have come: what was missing is no news any more.
+        stage.HasVoice = true;
+        stage.Radio.Use(stage.Setup);
+        stage.Run(0.1);
+        Assert.Equal(LastTalk.None, stage.Radio.Talk);
     }
 
     [Fact]

@@ -281,6 +281,18 @@ public sealed class TalkStepsTests
         Assert.False(_app.Settings.Buttons.Has(CommandKind.Talk));
     }
 
+    /// <summary>He has one already: a press that does not work must not cost it, and must not be silent either.</summary>
+    [Fact]
+    public void Whoever_wanted_another_one_and_pressed_nothing_keeps_the_one_he_has()
+    {
+        var stage = Page(There);
+        stage.Click("Take another button");
+        _wheel.Answer("");
+        Assert.True(stage.Send(default).Shows("Nothing came."), stage.Read());
+        stage.Click("Keep the one I have");
+        Assert.True(stage.Shows("Hold Button 8") && !stage.Shows("Nothing came."), stage.Read());
+    }
+
     [Fact]
     public void Escape_and_Cancel_leave_everything_as_it_was()
     {

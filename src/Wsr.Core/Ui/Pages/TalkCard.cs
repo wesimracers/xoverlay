@@ -42,7 +42,7 @@ internal sealed class TalkCard
         using var card = ui.Card(ui.Filter.Length > 0 ? Title : "");
         if (ui.Filter.Length == 0)
         {
-            var asksForButton = isChoosing || step == Step.Button || _taken.Button.Length > 0;
+            var asksForButton = isChoosing || step == Step.Button || _taken.Button.Length + _wrong.Length > 0;
             if (asksForButton) DrawButtonStep(ui, app, buttons, isChoosing, number: line is null ? 2 : 0);
             else if (step == Step.Ears) changed |= EarsCard.DrawStep(ui, app);
             else DrawTalk(ui, app, buttons, desk, talk, line!);
@@ -113,6 +113,8 @@ internal sealed class TalkCard
         {
             if (_wrong.Length > 0) ui.Notice(_wrong, UiTheme.Warn, Shapes.Info);
             if (ui.Button(Choose, ButtonLook.Primary, Shapes.Keys)) AskForButton(ui, app, buttons);
+            // He has one already and only wanted another.
+            if (number == 0 && ui.Button("Keep the one I have", ButtonLook.Quiet)) _wrong = "";
             if (!EarsCard.IsOnTheWay(app)) return;
             ui.Space(6);
             EarsCard.DrawMeter(ui, app);

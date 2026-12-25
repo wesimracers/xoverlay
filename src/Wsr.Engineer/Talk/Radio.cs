@@ -111,6 +111,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (setup.Rules.Forbids(_setup.Rules)) _story = new Story();
         (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(setup);
         (_moment, _lineLostAt) = (null, double.NegativeInfinity);
+        // What was missing may be there now.
+        _talk = LastTalk.None;
         Settle();
     });
 
