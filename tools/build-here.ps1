@@ -14,8 +14,7 @@ $short = $Commit.Substring(0, 8)
 $dotnet = "$Root\dotnet\dotnet.exe"
 $source = "$Root\src\$short"
 $out = "$Root\builds\$short"
-# The settings lie in the folder of this Windows user, or in the one that several share.
-$data = "$env:LOCALAPPDATA\wesimracers", "$env:ProgramData\wesimracers"
+$data = "$env:LOCALAPPDATA\wesimracers"
 New-Item -ItemType Directory -Force "$Root\src", "$Root\builds", "$Root\backup" | Out-Null
 
 if (-not (Test-Path $dotnet)) {
@@ -81,9 +80,7 @@ if ($BuildOnly) { return }
 
 $before = @(Get-Process wesimracers -ErrorAction SilentlyContinue)
 $old = $before | Select-Object -First 1 -ExpandProperty Path
-foreach ($place in $data) {
-    if (Test-Path "$place\settings.json") { Copy-Item "$place\settings.json" "$Root\backup\settings-$(Get-Date -Format yyMMdd-HHmmss)-$(if ($place -like "$env:ProgramData*") { 'shared' } else { 'own' }).json" }
-}
+if (Test-Path "$data\settings.json") { Copy-Item "$data\settings.json" "$Root\backup\settings-$(Get-Date -Format yyMMdd-HHmmss).json" }
 if ($before) {
     # It is asked to close, never killed: it writes down what it has learned.
     if ((Start-Process "$out\wesimracers.exe" -ArgumentList '--close' -Wait -PassThru).ExitCode -ne 0) { throw 'The running app did not close. It was left alone.' }

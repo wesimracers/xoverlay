@@ -632,20 +632,6 @@ public sealed class TalkVoiceTests
         Assert.Equal((1, 1), (stage.Mouth.Made.Count, stage.Ears.Asked));
     }
 
-    /// <summary>The workshop has a question. It is read to him as it is, and stands in the story, so that "the second one" means something.</summary>
-    [Fact]
-    public void What_the_app_has_for_him_is_read_as_it_is_and_can_be_answered()
-    {
-        const string question = "O INT com duas casas em todas as classes, ou só na sua?";
-        var stage = new TalkStage();
-        stage.Radio.Read(question);
-        stage.Run(0.1).UntilSilent();
-        Assert.Equal([question], stage.Speaker.Said);
-        Assert.Equal(question, stage.Radio.Last!.Text);
-        stage.Ask("In all of them, please").UntilSilent();
-        Assert.Contains(stage.Quick.Requests[^1].History, item => item is EngineerSaid said && said.Text.Contains(question, StringComparison.Ordinal));
-    }
-
     [Fact]
     public void Without_a_speaker_nobody_thinks_that_he_was_heard()
     {

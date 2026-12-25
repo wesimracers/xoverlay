@@ -154,8 +154,6 @@ internal static class PageSheet
         ("races-asked", at => Asked(Open(at, "Races"))),
         ("engineer-new", at => Open(at, "Engineer", app => app.Secrets.Clear())),
         ("engineer", at => Open(at, "Engineer", app => app.Settings.Engineer.WarningAccepted = 1)),
-        ("engineer-voices", at => Voices(at, new(VoicesStep.Missing, "Portuguese and Spanish", 160))),
-        ("engineer-voices-failed", at => Voices(at, new(VoicesStep.Failed, "Portuguese and Spanish", 160, "Windows could not put them in (0x800F081F). Restart the PC and try again."))),
         ("ears-new", at => Ears(at, new(EarsStep.Missing))),
         ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249))),
         ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 680_658_249))),
@@ -318,12 +316,6 @@ internal static class PageSheet
         }
         return Preparation.Of(race, Remembered.Of(race));
     }
-
-    private static Stage Voices((int Width, int Height, float Scale) at, VoicesState state) => Open(at, "Engineer", app =>
-    {
-        app.Settings.Engineer.WarningAccepted = 1;
-        app.Extras.Insert(0, new StandInVoices { State = state });
-    }).ScrollTo("How he talks", (int)(600 * at.Scale), (int)(480 * at.Scale));
 
     private static Stage Before((int Width, int Height, float Scale) at, Preparation? now, Action<StandInApp>? prepare = null) => Open(at, "Before the race", app =>
     {

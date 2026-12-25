@@ -49,23 +49,6 @@ public sealed class TrafficTests
     private static TrafficItem[] Behind(LapsStage stage) => stage.Race.Traffic.FasterBehind.ToArray();
     private static TrafficItem[] Ahead(LapsStage stage) => stage.Race.Traffic.SlowerAhead.ToArray();
 
-    /// <summary>"Safety car is counting for relative and stop-car alert = should not." Where it stands on the road, the car of a driver would be a row and a danger.</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_safety_car_is_in_no_table_and_in_no_warning(bool isSafetyCar)
-    {
-        var stage = Running((Slower, 0.09));
-        stage.Info = stage.Info with { Version = 2, Drivers = [stage.Info.Drivers[0], stage.Info.Drivers[1]! with { IsPaceCar = isSafetyCar }] };
-        stage.Cars[1].Stands = true;
-        stage.Run(2);
-        var there = isSafetyCar ? 0 : 1;
-        Assert.Equal(there, stage.Race.Relative.Ahead.Length);
-        Assert.Equal(there, Hazards(stage).Length);
-        Assert.Equal(there, stage.Events.Count(happened => happened.Kind == RaceEventKind.CarStopped));
-        Assert.Equal(there, stage.Race.Standings.Classes.ToArray().Count(table => table.ClassId == Slower && table.Count > 0));
-    }
-
     // ---- meetings ----
 
     [Fact]

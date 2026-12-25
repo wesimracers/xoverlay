@@ -81,8 +81,6 @@ internal sealed class TalkStage
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
     public List<OwnWord> OwnWords { get; } = [];
-    /// <summary>For the program itself. Null = nobody can change it.</summary>
-    public IAppHands? Hands { get; set; }
     public Func<ToolCall, FactSheet> LookUp { get; set; } = _ => new FactSheet(new Units(true, true), true).Block("car_63").Word("car", "63").Add("gap", 9.4f, FactKind.Seconds, 1);
 
     /// <summary>What the director does with words that need no brain.</summary>
@@ -108,12 +106,11 @@ internal sealed class TalkStage
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasQuick ? Quick : null, "quick-model", HasQuick ? "" : "No key yet."), new(HasDeep ? Deep : null, "deep-model", ""),
                 new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
-            var knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,
-                Knows = Hands is { } hands ? knows.With(hands) : knows, Store = Store, MaySpend = () => MaySpend,
+                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords }, Store = Store, MaySpend = () => MaySpend,
             };
         }
     }
@@ -404,8 +401,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
-    /// <summary>How sure it is of what it has heard. Most do not say.</summary>
-    public float Certainty { get; set; } = float.NaN;
     /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
     public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
@@ -473,7 +468,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             }
             _question = $"q{++_questions}";
             Post(turn, new LiveHeard(words));
-            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty });
+            Post(turn, new LiveQuestion(_question, words));
         }
 
         /// <summary>The line is gone for good.</summary>
@@ -571,21 +566,16 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
 {
     public string Provider => provider;
     public int SampleRate => StageSpeaker.Rate;
-    /// <summary>Empty = it speaks everything.</summary>
-    public IReadOnlyList<VoiceInfo> Voices { get; set; } = [];
+    public IReadOnlyList<VoiceInfo> Voices => [];
     public bool Exact { get; set; } = true;
     public double FirstSound { get; set; } = 0.5;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "xai", "test").Error;
     public List<string> Made { get; } = [];
 
-    /// <summary>The language and the voice of each sentence.</summary>
-    public List<(string Language, string Voice)> Spoke { get; } = [];
-
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         Made.Add(text);
-        Spoke.Add((language, voice));
         await stage.Wait(FirstSound, stop);
         switch (OnSentence())
         {

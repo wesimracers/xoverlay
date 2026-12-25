@@ -57,17 +57,11 @@ public sealed partial class Radio
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
-        /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure { get; init; } = true;
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
         /// <summary>He has said something to it, if only that he cannot answer.</summary>
         public bool IsAnswered { get; set; }
-        /// <summary>It is about a setting that changes because of it.</summary>
-        public bool IsChange { get; set; }
-        /// <summary>What has changed because of it, in the words of the app. Empty = nothing.</summary>
-        public string Changed { get; set; } = "";
     }
 
     /// <summary>The talk button goes down. Whatever he is saying ends at once.</summary>
@@ -81,7 +75,6 @@ public sealed partial class Radio
         }
         Interrupt();
         GiveUp();
-        TakeNext();
         _promised = null;
         _presses++;
         _talk = LastTalk.None;
@@ -261,7 +254,7 @@ public sealed partial class Radio
                 GiveUp();
                 Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, IsSure = Noise.IsSure(asked.Certainty) }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);

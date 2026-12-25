@@ -41,7 +41,7 @@ internal sealed class IRacingPitCommands(RaceLoop loop) : IPitCommands
         {
             var tank = await loop.AskAsync(static race => race.Info.PlayerCar.TankLitres, stop).ConfigureAwait(false);
             float? litres = order.FuelLitres is { } wanted && !float.IsNaN(wanted) ? float.MinNumber(wanted, tank) : null;
-            var dialog = new PitDialog(litres, order.Services, order.TyreIndex, () => loop.AskAsync(PitState.Of, stop), GameMail.Send, () => Task.Delay(Pause, stop), order.About);
+            var dialog = new PitDialog(litres, order.Services, order.TyreIndex, () => loop.AskAsync(PitState.Of, stop), GameMail.Send, () => Task.Delay(Pause, stop));
             return await dialog.RunAsync(stop).ConfigureAwait(false);
         }
         finally

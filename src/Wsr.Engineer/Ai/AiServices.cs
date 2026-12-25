@@ -117,9 +117,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The voice the driver has chosen, otherwise one for his language. The first three of every list are meant for the three characters.</summary>
     public static string VoiceNameFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
     {
+        if (voices.Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         var fitting = Fitting(voices, settings.Language);
-        // He has chosen George, and then he speaks Portuguese: George is for English.
-        if ((fitting.Count == 0 ? voices : fitting).Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         return fitting.Count == 0 ? "" : fitting[Math.Min((int)settings.Character, fitting.Count - 1)].Name;
     }
 
@@ -174,7 +173,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var mouth = Mouth(id);
         if (mouth is null || Fits(mouth)) return (mouth, "");
         var language = settings.Language switch { "pt-BR" => "Brazilian Portuguese", "pt-PT" => "European Portuguese", "es-ES" => "Spanish from Spain", "es-419" => "Latin American Spanish", _ => "English" };
-        return (mouth, id == "windows" ? $"Windows has no voice for {language}. Install one below, under How he talks." : $"{AiFaults.NameOf(id)} has no voice made for {language}, so it may sound foreign.");
+        return (mouth, id == "windows" ? $"Windows has no voice for {language}. You can add one in the Windows settings under Speech." : $"{AiFaults.NameOf(id)} has no voice made for {language}, so it may sound foreign.");
     }
 
     /// <summary>The service for a job: the one the driver has chosen, or the first one that is ready.</summary>

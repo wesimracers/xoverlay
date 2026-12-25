@@ -36,8 +36,7 @@ public sealed partial class Radio
         Settle();
         try
         {
-            ChangeOver(question.Text);
-            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words()) with { IsSure = question.IsSure };
+            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words());
             KeepQuestion(question.Text, heard);
             if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
@@ -56,22 +55,7 @@ public sealed partial class Radio
                 _question = null;
                 Settle();
             }
-            TakeNext();
         }
-    }
-
-    /// <summary>
-    /// He answers in the language he is spoken to in, as people do, when he has a voice for it. What he speaks by himself follows as soon as the settings know.
-    /// </summary>
-    private void ChangeOver(string said)
-    {
-        if (!_setup.Settings.FollowsLanguage) return;
-        var voices = _setup.Parts.Mouth.Part?.Voices ?? [];
-        // The voices of a service speak everything, and those of Windows only their own language: they also say whether he means the Portuguese of Brazil.
-        if (SpokenLanguage.Of(said, _language).FirstOrDefault(spoken => voices.Count == 0 || voices.Any(voice => AiServices.Speaks(voice, spoken.Code())), _language) is var next && next == _language) return;
-        var settings = _setup.Settings.In(next.Code());
-        (_setup, _language, _time, _phrases, _clips, _thinker) = Prepare(_setup with { Settings = settings, Parts = _setup.Parts with { VoiceName = voices.Count == 0 ? _setup.Parts.VoiceName : AiServices.VoiceNameFor(voices, settings) } });
-        (_moment, _hasChangedOver) = (null, true);
     }
 
     private async Task ThinkAsync(Question question)
@@ -81,7 +65,7 @@ public sealed partial class Radio
         Outcome outcome;
         try
         {
-            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token) { Changes = Changes });
+            outcome = await _thinker.AnswerAsync(new Inquiry(_story, question.Text, Tell, () => patience.Extend(_inCar ? LongAnswer : LongAnswerStanding), ReadBack, patience.Token));
         }
         catch (OperationCanceledException) when (!question.Stop.IsCancellationRequested)
         {
@@ -89,7 +73,7 @@ public sealed partial class Radio
         }
         speech.IsKnown = true;
         await CompleteAsync(speech);
-        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync(question.Changed.Length > 0 ? "radio.copy" : "radio.unknown", question.Changed);
+        if (outcome == Outcome.Nothing && speech.Sentences.Count == 0) await FixedAsync("radio.unknown");
 
         void Tell(Checked sentence)
         {
@@ -97,12 +81,10 @@ public sealed partial class Radio
             question.IsAnswered = true;
             speech.Sentences.Add(sentence.Text);
             speech.Facts.AddRange(sentence.Facts);
-            Show(speech.Text, Engineer, question.Changed);
+            Show(speech.Text, Engineer);
             _talk = _talk with { Answer = _card.Text };
             Give(speech, sentence.Text);
         }
-
-        void Changes(string changed) => (question.IsChange, question.Changed) = (true, changed.Length == 0 ? question.Changed : question.Changed.Length == 0 ? changed : $"{question.Changed}. {changed}");
     }
 
     /// <summary>After a while he hears that somebody is at work, even when nobody knows yet what he has said.</summary>
@@ -143,11 +125,6 @@ public sealed partial class Radio
             return;
         }
         question.Speech?.End();
-        if (question.Changed.Length > 0)
-        {
-            await FixedAsync("radio.copy", question.Changed);
-            return;
-        }
         if (why is { Kind: AiErrorKind.Refused })
         {
             _story.TakeBack();

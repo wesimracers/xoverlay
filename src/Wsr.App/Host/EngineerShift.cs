@@ -42,8 +42,6 @@ internal sealed record EngineerSurroundings
     public DebugBook Book { get; init; } = DebugBook.None;
     /// <summary>His page shows something else now. Any thread.</summary>
     public Action Shown { get; init; } = static () => { };
-    /// <summary>For what he asks to be different in the program itself. Null = the engineer cannot do that.</summary>
-    public IAppHands? Hands { get; init; }
     /// <summary>For a driver who sits before no game and would see nothing on a card: one sentence, and a click on it opens his page. Any thread.</summary>
     public Action<string> Tell { get; init; } = static _ => { };
 }
@@ -80,7 +78,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     {
         (_with, _settings, _newSession) = (with, settings, newSession);
         _garage = new GarageDesk(with.Lab, settings, with.Cars, with.Manual, with.Races);
-        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = Knows }) { IsTaken = with.Dictates, Book = with.Book };
+        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows }) { IsTaken = with.Dictates, Book = with.Book };
         _pits = new PitDesk(with.Pits, () => with.Race.Clock, () => _canAgree);
         _director = new Director(_radio, _pits, settings, _garage) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Lab.Shelf };
         _director.Calls.Book = with.Book;
@@ -96,7 +94,6 @@ internal sealed class EngineerShift : IAsyncDisposable
             OnRaceThread(ShowCard);
             with.Shown();
         };
-        _radio.ChangedOver += language => _with.Change(all => all.Engineer.Language = language);
         _pits.Changed += () => OnRaceThread(ShowCard);
         _director.SwitchedOff += kind => _with.Change(all =>
         {
@@ -105,12 +102,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         Tell(setup);
     }
 
-    private Knowledge Knows => _with.Hands is { } hands ? _garage.Knows.With(hands) : _garage.Knows;
-
     public LineState State => _radio.State;
-
-    /// <summary>The one he speaks now.</summary>
-    public string LanguageNow => _radio.LanguageNow;
 
     /// <summary>What came of the last press of the talk button.</summary>
     public LastTalk Talk => _radio.Talk;
@@ -146,7 +138,7 @@ internal sealed class EngineerShift : IAsyncDisposable
     /// <summary>Somebody else shall listen, think or speak.</summary>
     public void Use(RadioSetup setup)
     {
-        _radio.Use(setup with { Knows = Knows });
+        _radio.Use(setup with { Knows = _garage.Knows });
         Tell(setup);
     }
 
@@ -158,8 +150,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         var parts = setup.Parts;
         Take(parts.Mouth.Part);
         var thinks = parts.Quick.Part is not null || parts.Deep.Part is not null;
-        var hears = setup.Line is not null;
-        OnRaceThread(_ => (_director.CanThink, _director.StaysHere, _director.Hears, _garage.Hears) = (thinks && hears, !thinks && (!setup.Speaks || setup.WindowsSpeaks), hears, hears));
+        OnRaceThread(_ => (_director.CanThink, _director.StaysHere, _garage.Hears) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks), setup.Line is not null));
     }
 
     /// <summary>Some mouths keep a line open for the next sentence. The one that is not needed any more hangs up.</summary>
@@ -170,12 +161,6 @@ internal sealed class EngineerShift : IAsyncDisposable
     }
 
     public void SayHello() => _radio.Hello();
-
-    /// <summary>Never while he drives: whoever wants to be heard asks again.</summary>
-    public void Read(string text)
-    {
-        if (_mayTalk && !_with.Drives()) _radio.Read(text);
-    }
 
     /// <summary>What needs no brain. The director knows a race from its first frame on: before that there is nothing to tell, but he can be heard.</summary>
     private bool Answer(Heard heard, RaceState race)
