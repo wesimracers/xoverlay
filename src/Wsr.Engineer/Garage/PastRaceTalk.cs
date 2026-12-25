@@ -175,19 +175,21 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
     {
         var sheet = new FactSheet(rules.Units, sendNames: false);
         if (files.Count == 0) return sheet.Block("notes").Word("known", "no race here so far");
-        foreach (var (number, file) in files.Index())
-        {
-            if (!AiJson.TryParse(Encoding.UTF8.GetBytes(file), out var race)) continue;
-            sheet.Block($"race_{number + 1}").Outside("date", race.Text("date"), 16).Outside("car", race.Text("car"), 40);
-            if (race.TryGetProperty("result", out var result) && result.Number("place") is > 0 and var place) sheet.Add("place", place, FactKind.Place);
-            sheet.Read("came_down_to", race.Text(RaceSummary.Summary), 1600);
-            if (race.TryGetProperty(RaceSummary.NextTime, out var next) && next.ValueKind == JsonValueKind.Array) sheet.Read("for_next_time", string.Join(' ', next.EnumerateArray().Select(line => line.ToString())), 500);
-            foreach (var part in new[] { RaceSummary.Setup, RaceSummary.Weather })
-                if (race.TryGetProperty(part, out var about) && about.Text(RaceSummary.Notes) is { Length: > 0 } words) sheet.Read(part, words, 600);
-            if (race.TryGetProperty(RaceSummary.Incidents, out var trouble) && trouble.ValueKind == JsonValueKind.Object)
-                sheet.Read("incidents", string.Join(", ", trouble.EnumerateObject().Select(turn => $"{turn.Name}: {turn.Value.Number("times"):0} times, {turn.Value.Number("points"):0} points")), 400);
-        }
+        foreach (var (number, file) in files.Index()) NoteFrom(sheet, $"race_{number + 1}", file);
         return sheet;
+    }
+
+    internal static void NoteFrom(FactSheet sheet, string block, string file)
+    {
+        if (!AiJson.TryParse(Encoding.UTF8.GetBytes(file), out var race)) return;
+        sheet.Block(block).Outside("date", race.Text("date"), 16).Outside("car", race.Text("car"), 40);
+        if (race.TryGetProperty("result", out var result) && result.Number("place") is > 0 and var place) sheet.Add("place", place, FactKind.Place);
+        sheet.Read("came_down_to", race.Text(RaceSummary.Summary), 1600);
+        if (race.TryGetProperty(RaceSummary.NextTime, out var next) && next.ValueKind == JsonValueKind.Array) sheet.Read("for_next_time", string.Join(' ', next.EnumerateArray().Select(line => line.ToString())), 500);
+        foreach (var part in new[] { RaceSummary.Setup, RaceSummary.Weather })
+            if (race.TryGetProperty(part, out var about) && about.Text(RaceSummary.Notes) is { Length: > 0 } words) sheet.Read(part, words, 600);
+        if (race.TryGetProperty(RaceSummary.Incidents, out var trouble) && trouble.ValueKind == JsonValueKind.Object)
+            sheet.Read("incidents", string.Join(", ", trouble.EnumerateObject().Select(turn => $"{turn.Name}: {turn.Value.Number("times"):0} times, {turn.Value.Number("points"):0} points")), 400);
     }
 
     internal static bool IsOurs(ToolCall call) => call.Name == PartName;
