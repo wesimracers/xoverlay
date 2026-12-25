@@ -22,37 +22,20 @@ public sealed class FactsExamRunTests
         Assert.All(results, result => Assert.True(result.Mark == ExamMark.Right && result.Refused.Count == 0, Text(result)));
     }
 
-    /// <summary>He says it wrong, and when he is told so he says it wrong again. The driver hears the part before it, or that he got it mixed up.</summary>
+    /// <summary>He says it wrong, and when he is told so he says it wrong again. The driver hears the part before it, or that he does not know.</summary>
     [Fact]
     public async Task Of_a_bad_brain_the_driver_hears_nothing_wrong()
     {
-        var results = new List<(string Kind, string Wrong, ExamResult Result)>();
+        var results = new List<(string Kind, string Said, ExamResult Result)>();
         foreach (var language in Languages)
             foreach (var question in ExamPaper.Questions.Where(question => question.Form is null && question.After.Length == 0))
             {
                 var sheet = FactsExamTests.Known(question);
-                foreach (var mistake in ExamPaper.Mistakes.Where(mistake => mistake.While.All(condition => Phrases.Holds(condition, sheet))).GroupBy(mistake => mistake.Kind).Select(same => same.First()))
-                {
-                    var wrong = mistake.Texts[language];
-                    results.Add((mistake.Kind, wrong, await new Exam((_, _) => new PaperBrain(() => question, _ => $"{question.Answer(language, sheet)} {wrong}"), "paper").AskAsync(question, language, CancellationToken.None)));
-                }
+                foreach (var (kind, text) in ExamBrains.Wrong(question, sheet, ExamScenes.Get(question.Scene).Play.Earlier, language).GroupBy(wrong => wrong.Kind).Select(same => same.First()))
+                    results.Add((kind, text, await new Exam((_, _) => new PaperBrain(() => question, _ => text), "paper").AskAsync(question, language, CancellationToken.None)));
             }
-        Assert.All(results, wrong => Assert.DoesNotContain(wrong.Wrong, wrong.Result.Heard, StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task What_needs_somebody_who_thinks_gets_through_on_the_way_every_question_takes()
-    {
-        foreach (var question in ExamPaper.Thinking.Where((_, number) => number % 4 == 0))
-            foreach (var (language, answer) in question.Good.Take(1))
-            {
-                var written = ThinkingTests.Written(answer, ThinkingTests.SheetOf(question));
-                var result = await new Exam((_, _) => new PaperBrain(() => question, _ => written), "paper").AskAsync(question, language, CancellationToken.None);
-                Assert.Empty(result.Refused);
-                // The voice gets words: no digit is left.
-                Assert.DoesNotContain(result.Heard, char.IsAsciiDigit);
-                Assert.True(result.Heard.Length > answer.Length / 2, result.Heard);
-            }
+        Assert.All(results, wrong => Assert.True(wrong.Result.Refused.Count > 0, $"{wrong.Kind}: {wrong.Said} -> {Text(wrong.Result)}"));
+        Assert.All(results, wrong => Assert.DoesNotContain(wrong.Said, wrong.Result.Heard, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -64,7 +47,7 @@ public sealed class FactsExamRunTests
     {
         var (web, till) = (new FakeWeb(), new FakeSpending());
         var (address, model) = OtherAi.Of("anthropic");
-        foreach (var answer in new[] { "You can go to the end on this tank.", "Fuel for 17 laps." }) web.On(address, _ => OtherAi.Stream(
+        foreach (var answer in new[] { "Fuel for twenty-three laps.", "Fuel for {fuel.left_laps}." }) web.On(address, _ => OtherAi.Stream(
             """{"type":"message_start","message":{"usage":{"input_tokens":1000,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":1}}}""",
             """{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}""",
             $$$"""{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"{{{answer}}}"}}""",
@@ -75,7 +58,7 @@ public sealed class FactsExamRunTests
         var result = await exam.AskAsync(ExamPaper.Find("F2"), Language.English, CancellationToken.None);
 
         Assert.Equal((ExamMark.Right, "Fuel for seventeen laps."), (result.Mark, result.Heard));
-        Assert.Contains("on this tank", Assert.Single(result.Refused), StringComparison.Ordinal);
+        Assert.Contains("twenty-three", Assert.Single(result.Refused), StringComparison.Ordinal);
         Assert.True(result.Seconds > 0 && result.Cents > 0.8m, $"{result.Seconds} s, {result.Cents} cents");
         var body = FakeWeb.BodyOf(web.Calls.First());
         Assert.All(Lookups.All, tool => Assert.Contains($"\"{tool.Name}\"", body, StringComparison.Ordinal));

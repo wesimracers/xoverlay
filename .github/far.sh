@@ -1,3 +1,5 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.Engineer.Tests --nologo -p:RunAnalyzers=false --blame-hang --blame-hang-timeout 100s --blame-hang-dump-type none --logger "console;verbosity=normal" 2>&1 | grep -E " error |^  Failed|     Passed:|     Failed:|hang|Sequence|not finish|The active test run|was running" -A3 | grep -v "^  Passed" | tail -70; find . -name "Sequence*.xml" | head -3 | while read f; do grep -B1 -A1 "Completed=\"False\"" "$f" | head -20; done
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head -40
+dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "Passed!|Failed|\[FAIL\]|error" | head -40
+dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | grep -E "Passed!|Failed|\[FAIL\]|error" | head -40

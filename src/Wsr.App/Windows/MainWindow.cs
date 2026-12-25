@@ -48,7 +48,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         (_shell, _app, _folder, _places) = (shell, app, folder, folder is null ? new WindowPlaces() : WindowPlaces.Load(folder));
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
+        const uint doubleClicks = 8;
+        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
         var (place, isMaximised) = _places.Find(_screens, Screens.Primary(_screens));
         _open = this;
         Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, place.X, place.Y, place.Width, place.Height, 0, 0, Kernel32.GetModuleHandle(0), 0);

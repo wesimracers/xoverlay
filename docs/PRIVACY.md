@@ -6,7 +6,7 @@
 |---|---|---|
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows. Keys that you share with other Windows users of this PC lie in the shared folder, locked with the code that they type in | When you enter them |
-| Numbers of the race, what your own words for the car mean, and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, for the summary after a session, and for the words in the file of a race, with what the engineer has said during it and the files of earlier races there. Your key, your contract with that company |
+| Numbers of the race, what your own words for the car mean, and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
 | Driver names | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | Only while *Tell him the names of drivers* is on. Off: car numbers |
 | Your own names for corners, and your own words for the car | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | When the engineer speaks or thinks about a corner, and with your question |
 | Your voice | The service that listens for you. With the free ears no service at all: it stays on your PC. Nothing of it is kept, unless *Debug* is on | Only while you hold the talk button, and while you dictate a message for the chat: that button also works with one tap to begin and one to end |
@@ -22,12 +22,11 @@
 | Marks with lap and place, "Lap 12, P3" | Twitch, for your past broadcast, and OBS on your PC | Only when you switched them on: when you press *Mark this moment*, or by themselves at the start, for places, contacts and the finish |
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
-| The free ears of the engineer, 500 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears* or *Get his better ears*. *Remove* deletes them |
+| The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
 | Voices of Windows for his other languages, 160 MB | Windows fetches them from Microsoft | Only after you have clicked *Install* |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | The settings that a wish of yours is about, and what they are set to | The AI service you chose | Only when you want something in the app to be different. Never a key, and nothing of the settings that only you can change |
 | Your wish for the *Workshop*, the source of this app (which is public anyway), and what the overlays show at that moment | The AI service you chose | Only when you order a change. Names of people are left out, and *Send what the overlays show now* switches that part off |
-| The same, when you have chosen that Claude Code on your PC does the work, with the names of the settings and the folder in which it works. In the name of that folder stands your Windows account | Anthropic, through your own Claude Code and the account you have signed in with there. This app never sees that sign-in. Claude Code keeps the conversation among its own files, like every other | Only when you order a change, and after an update when one of your changes does not fit any more |
 | Microsoft's build tools, 300 MB, and the source of your version | Fetched from Microsoft and GitHub, which see your internet address | Once, before the first change that needs a new program |
 | A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
@@ -41,4 +40,4 @@
 
 **The diary for finding faults** (`logs` in the data folder) holds no names, keys or chat, and stays small.
 
-**Delete:** single sessions or everything on the page *Races*, and what *Debug* has kept of them on the page *General*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.
+**Delete:** single sessions or everything on the page *Races*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.

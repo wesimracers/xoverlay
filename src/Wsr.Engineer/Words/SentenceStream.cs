@@ -8,10 +8,9 @@ namespace Wsr.Engineer.Words;
 /// </summary>
 public sealed class SentenceStream
 {
-    /// <summary>Shorter ones wait for the next: a voice sounds chopped when every "Copy." is a request of its own. The first one waits for nothing: the driver does.</summary>
+    /// <summary>Shorter ones wait for the next: a voice sounds chopped when every "Copy." is a request of its own.</summary>
     private const int Shortest = 25;
     private readonly StringBuilder _open = new();
-    private bool _hasBegun;
 
     /// <summary>Takes the next words and returns the sentences that are complete now.</summary>
     public IReadOnlyList<string> Add(string words)
@@ -24,9 +23,9 @@ public sealed class SentenceStream
         {
             if (_open[at] is '{' or '}') inPath = _open[at] == '{';
             if (inPath || !(_open[at] == '\n' || (_open[at] is '.' or '!' or '?' or '\u2026' && char.IsWhiteSpace(_open[at + 1]) && !IsShortForm(at, start)))) continue;
-            if (_hasBegun && at + 1 - start < Shortest) continue;
+            if (at + 1 - start < Shortest) continue;
             Take(done, start, at + 1);
-            (start, _hasBegun) = (at + 1, true);
+            start = at + 1;
         }
         _open.Remove(0, start);
         return done;

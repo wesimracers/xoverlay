@@ -18,28 +18,26 @@ public sealed class OverlayStyle
     private readonly Dictionary<string, float> _numbers = [];
     private readonly Dictionary<string, string> _choices = [];
     private readonly Dictionary<string, IReadOnlyList<string>> _orders = [];
-    private readonly FontSet _fonts;
 
     /// <summary>Height in pixels of an ordinary value. A wrong number in the file must not make windows larger than the screen.</summary>
     /// <param name="valuePixels">See <see cref="Screen.ValuePixels"/>.</param>
-    /// <param name="textSize">See <see cref="OverlaySettings.TextSize"/>.</param>
-    public static int SizeOf(float valuePixels, float textSize) => Math.Clamp((int)MathF.Round(valuePixels * textSize), 11, 120);
+    /// <param name="textSize">Of this overlay, beside that of all.</param>
+    public static int SizeOf(float valuePixels, LookSettings look, float textSize = 1) => Math.Clamp((int)MathF.Round(valuePixels * look.TextSize * textSize), 11, 120);
 
     /// <param name="info">The session it is made for: columns of another game get no space, tables know the number of classes.</param>
     /// <param name="valuePixels">Height in pixels of an ordinary value at text size 1 on the monitor where it is shown.</param>
     public OverlayStyle(OverlaySpec spec, OverlaySettings settings, LookSettings look, RaceInfo info, FontSet fonts, float valuePixels)
     {
-        (Look, _fonts, Density) = (look, fonts, valuePixels / 15);
+        Look = look;
         Units = new Units(look.MetricUnits, look.Celsius);
         Info = info;
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
         Millimetre = valuePixels / Screen.ValueMillimetres(look);
-        var size = SizeOf(valuePixels, settings.TextSize);
-        (Wide, High) = (Times(settings.Wide, spec.Least.Wide), Times(settings.High, spec.Least.High));
+        var size = SizeOf(valuePixels, look, settings.TextSize);
         var start = spec.StartSize(settings.Options);
-        Size = (Stretched(settings.Width > 0 ? settings.Width : start.Width * size / 15f, Wide), Stretched(settings.Height > 0 ? settings.Height : start.Height * size / 15f, High));
+        Size = (settings.Width > 0 ? settings.Width : (int)(start.Width * size / 15f), settings.Height > 0 ? settings.Height : (int)(start.Height * size / 15f));
         Value = fonts.Get(look.Font, 500, size);
         ValueBold = fonts.Get(look.Font, 600, size);
         Label = fonts.Get(look.Font, 500, Math.Max(9, (int)MathF.Round(size * 0.76f)));
@@ -48,20 +46,12 @@ public sealed class OverlayStyle
         // Never less than two pixels: with one the last letters touch the edge, and the coloured part of a side bar is gone.
         Unit = Math.Max(2, (int)MathF.Round(size / 5f * look.Padding));
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
-        (ValueHeight, LabelHeight) = (HeightOfRow(size * roomy, Key), HeightOfRow(Label.Size * roomy, Label));
-        // What fills any size has more rows in more room, and not higher ones.
-        var higher = spec.FreeSize.Width > 0 ? 1 : High;
-        (RowHeight, HeaderHeight) = ((int)(ValueHeight * higher), (int)(LabelHeight * higher));
+        RowHeight = HeightOfRow(size * roomy, Key);
+        HeaderHeight = HeightOfRow(Label.Size * roomy, Label);
         DigitWidth = WidthOfDigit(fonts);
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
-        _columns = PlaceColumns(settings.ColumnsInOrder(spec), asBefore: settings.Wide == 0);
+        _columns = [.. PlaceColumns(settings.ColumnsInOrder(spec))];
     }
-
-    /// <summary>What was written into the file by hand is held within what makes sense.</summary>
-    private static float Times(float wish, float least) => wish is > 0 and < 20 ? Math.Max(wish, least) : 1;
-
-    /// <summary>Whole pixels, and those that he has pulled it to, although a share of them is never exact.</summary>
-    private static int Stretched(float pixels, float times) => (int)((pixels * times) + 0.01f);
 
     /// <summary>However close he wants the rows, two pixels of air stay above and below the largest letters in them.</summary>
     private static int HeightOfRow(float wanted, SizedFont largest) => Math.Max((largest.CapHeight + 5) / 2, (int)MathF.Round(wanted / 2)) * 2;
@@ -70,9 +60,6 @@ public sealed class OverlayStyle
     public LookSettings Look { get; }
     /// <summary>For overlays with a free size: what the driver chose, or the start size.</summary>
     public (int Width, int Height) Size { get; }
-    /// <summary>See <see cref="OverlaySize.Wide"/>. In columns, rows and <see cref="Size"/> it is contained already.</summary>
-    public float Wide { get; private set; }
-    public float High { get; }
     public Theme Theme { get; }
     public PlateStyle Plates { get; }
     public SizedFont Value { get; }
@@ -82,13 +69,8 @@ public sealed class OverlayStyle
     public SizedFont Hero { get; }
     /// <summary>All spaces are one, two or three of these.</summary>
     public int Unit { get; }
-    /// <summary>The thinnest line, and the smallest gap. It grows with everything else: one pixel is a hair on a large overlay.</summary>
-    public int Hair => Math.Max(1, Unit / 3);
     public int RowHeight { get; }
     public int HeaderHeight { get; }
-    /// <summary>A row and a heading without the air that the driver has given them. What belongs to a number, like a line under it, stays close to it, and a sign with a word keeps its shape.</summary>
-    public int ValueHeight { get; }
-    public int LabelHeight { get; }
     public float DigitWidth { get; }
     /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
     public float Millimetre { get; }
@@ -102,22 +84,7 @@ public sealed class OverlayStyle
     /// <summary>Space for the class bar at the left edge.</summary>
     public int BarWidth => Unit;
 
-    /// <summary>For overlays that measure themselves: as wide as the driver has made them.</summary>
-    public int Widened(int width) => Stretched(width, Wide);
-
-    /// <summary>The same for their height.</summary>
-    public int Raised(int height) => Stretched(height, High);
-
-    /// <summary>The middle of a high row, as high as the row would be by itself.</summary>
-    public static Box Middle(Box row, int height) => row.Height <= height ? row : row with { Y = row.Y + ((row.Height - height) / 2), Height = height };
-
     public int DigitsToPixels(float digits) => (int)MathF.Ceiling(digits * DigitWidth);
-
-    /// <summary>Pixels of his monitor that look as large as one of an ordinary monitor, whatever text size he has chosen: for a picture whose parts grow with its window.</summary>
-    public float Density { get; }
-
-    /// <summary>A text whose size belongs to the size of a picture.</summary>
-    public SizedFont Sized(float pixels, int weight = 500) => _fonts.Get(Look.Font, weight, Math.Max(9, (int)MathF.Round(pixels)));
 
     public Units Units { get; }
     /// <summary>The session this style was made for. A new style is made when a setting, the game or the session changes, never while driving.</summary>
@@ -159,38 +126,18 @@ public sealed class OverlayStyle
         }
     }
 
-    /// <summary>One behind the other with a space between them. An overlay that is wider than that gives its room to names first, and then to the spaces: numbers and plates keep their shape.</summary>
-    /// <param name="asBefore">See <see cref="ColumnSpec.Before"/>.</param>
-    private ColumnPlace[] PlaceColumns(IReadOnlyList<ResolvedColumn> columns, bool asBefore)
+    private List<ColumnPlace> PlaceColumns(IReadOnlyList<ResolvedColumn> columns)
     {
         var places = new List<ColumnPlace>(columns.Count);
-        var (x, wider) = (BarWidth + Unit, 0);
+        var x = BarWidth + Unit;
         var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
         foreach (var column in columns)
         {
             if (!column.On || !column.Spec.IsIn(Info.Sim) || !column.Spec.IsOn(Info.Track)) continue;
-            var isOwn = column.Digits != column.Spec.Digits;
-            var width = DigitsToPixels(isOwn ? column.Digits : column.Digits + (column.Spec.More?.Invoke(Info) ?? 0));
-            wider += DigitsToPixels(isOwn || column.Spec.Before == 0 ? column.Digits : column.Spec.Before) - width;
+            var width = DigitsToPixels(column.Digits);
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + space;
         }
-        var natural = x - space + (2 * Unit);
-        if (asBefore && wider > 0) Wide = (float)(natural + wider) / natural;
-        if (Wide <= 1 || places.Count == 0) return [.. places];
-        var (more, moved, names) = (Stretched(natural, Wide) - natural, 0, places.Count(static place => place.Spec.IsLong));
-        var spread = new ColumnPlace[places.Count];
-        for (var i = 0; i < spread.Length; i++)
-        {
-            var longer = places[i].Spec.IsLong ? Math.Min(places[i].Width, more / names) : 0;
-            spread[i] = places[i] with { X = places[i].X + moved, Width = places[i].Width + longer };
-            moved += longer;
-        }
-        // What is left stands between the columns, evenly; with a single one it is the column itself.
-        var rest = more - moved;
-        if (spread.Length == 1) spread[0] = spread[0] with { Width = spread[0].Width + rest };
-        else
-            for (var i = 1; i < spread.Length; i++) spread[i] = spread[i] with { X = spread[i].X + (rest * i / (spread.Length - 1)) };
-        return spread;
+        return places;
     }
 }

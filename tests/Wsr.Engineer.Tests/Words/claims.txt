@@ -2,6 +2,7 @@
 en | session.flag=yellow hazard.where | yes | Yellow flag {hazard.where}, slow down.
 en | session.flag=yellow | yes | There's a yellow out.
 en | session.flag=yellow | no | We're green again.
+en | session.flag=yellow | no | Safety car is out.
 en | session.flag=caution | yes | Safety car, safety car. Slow down.
 en | session.flag=caution | no | Green flag, go go go.
 en | session.flag=green | yes | Green, green, green.
@@ -13,9 +14,11 @@ en | session.to_go_laps=12 | no | This is the last lap.
 en | ahead.pits=lane | yes | Car ahead is in the pits.
 en | ahead.pits=no ahead.gap_s=3 | no | Car ahead has just pitted.
 en | behind.pits=lane | yes | The car behind has come in.
+en | behind.pits=lane | no | The car ahead has come in.
 en | me.place=1 | yes | You're leading the race.
 en | me.place=3 | no | You're leading the race.
 en | event.lost=2 me.place=8 | yes | You lost two places, you're P8 now.
+en | event.lost=2 me.place=8 | no | You gained two places, you're P8 now.
 en | event.gained=1 me.place=4 | yes | Up one place, P4.
 en | weather.rain=yes | yes | It's raining now, take care.
 en | weather.rain=no | no | It's raining now, take care.
@@ -25,6 +28,7 @@ en | weather.track=dry | no | The track is still wet.
 en | weather.track=lightly_wet | yes | The track is wet, be smooth.
 en | weather.track=lightly_wet | no | The track is dry now.
 en | weather.faster_tyre=wet | yes | Wets are the better tyre now.
+en | weather.faster_tyre=dry | no | We go to wets.
 en | stop.call=box | yes | Pit this lap.
 en | stop.call=box | no | Stay out one more lap.
 en | stop.call=stay_out | yes | Stay out, stay out.
@@ -41,12 +45,14 @@ en | session.flag=yellow | no | All clear, green flag.
 en | session.flag=caution | yes | Full course yellow, bring the speed down.
 en | session.flag=blue | yes | Blues for you, let him through.
 en | session.flag=green | no | We're under caution.
+en | session.flag=red | no | Safety car, stay behind it.
 en | ahead.pits=lane | yes | Your rival ahead just boxed.
 en | behind.pits=no behind.gap_s=4 | no | The guy behind just boxed.
 en | me.place=1 | yes | You lead, keep it calm.
 en | me.place=2 | no | You lead, keep it calm.
 en | event.lost=1 me.place=6 | yes | He got past, we're down to P6.
 en | event.gained=2 me.place=5 | yes | Two places up, now P5.
+en | event.gained=2 me.place=5 | no | Two places down, now P5.
 en | weather.rain=yes | yes | Rain has started.
 en | weather.rain=no | no | Rain has started.
 en | weather.rain=no | yes | The rain has stopped.
@@ -68,6 +74,7 @@ en | tyres.worst=rr | yes | The right rear is your worst tyre.
 en | session.to_go_laps=1 | yes | One lap to go, last lap.
 pt-BR | session.flag=yellow hazard.where | yes | Bandeira amarela {hazard.where}, reduz.
 pt-BR | session.flag=yellow | no | Bandeira verde, vai.
+pt-BR | session.flag=yellow | no | Safety car na pista.
 pt-BR | session.flag=caution | yes | Safety car na pista, reduz a velocidade.
 pt-BR | session.flag=caution | no | Bandeira verde.
 pt-BR | session.flag=green | yes | Verde, verde, verde.
@@ -79,9 +86,11 @@ pt-BR | session.to_go_laps=12 | no | É a última volta.
 pt-BR | ahead.pits=lane | yes | O da frente entrou nos boxes.
 pt-BR | ahead.pits=no ahead.gap_s=3 | no | O da frente acabou de parar.
 pt-BR | behind.pits=lane | yes | O carro de trás parou.
+pt-BR | behind.pits=lane | no | O carro da frente parou.
 pt-BR | me.place=1 | yes | Você está liderando a corrida.
 pt-BR | me.place=3 | no | Você está liderando a corrida.
 pt-BR | event.lost=2 me.place=8 | yes | Você perdeu duas posições, agora é P8.
+pt-BR | event.lost=2 me.place=8 | no | Você ganhou duas posições, agora é P8.
 pt-BR | event.gained=1 me.place=4 | yes | Mais uma posição, P4.
 pt-BR | weather.rain=yes | yes | Está chovendo, cuidado.
 pt-BR | weather.rain=no | no | Está chovendo, cuidado.
@@ -91,6 +100,7 @@ pt-BR | weather.track=dry | no | A pista ainda está molhada.
 pt-BR | weather.track=lightly_wet | yes | A pista está molhada, com calma.
 pt-BR | weather.track=lightly_wet | no | A pista já está seca.
 pt-BR | weather.faster_tyre=wet | yes | Pneu de chuva é o melhor agora.
+pt-BR | weather.faster_tyre=dry | no | Vamos de pneu de chuva.
 pt-BR | stop.call=box | yes | Entra nesta volta.
 pt-BR | stop.call=box | no | Fica na pista mais uma volta.
 pt-BR | stop.call=stay_out | yes | Fica na pista.
@@ -105,13 +115,16 @@ pt-BR | damage.body=heavy | no | O carro está inteiro, sem danos.
 pt-BR | session.flag=yellow | no | Tudo limpo, bandeira verde.
 pt-BR | session.flag=caution | yes | Full course yellow, reduz a velocidade.
 pt-BR | session.flag=blue | yes | Azul pra você, deixa passar.
+pt-BR | session.flag=red | no | Safety car, fica atrás dele.
 pt-BR | ahead.pits=lane | yes | Seu rival da frente foi pro box.
 pt-BR | behind.pits=no behind.gap_s=4 | no | O de trás acabou de ir pro box.
 pt-BR | me.place=1 | yes | Você é o líder, com calma.
 pt-BR | me.place=2 | no | Você é o líder, com calma.
 pt-BR | event.lost=1 me.place=6 | yes | Ele te passou, caímos para P6.
 pt-BR | event.gained=2 me.place=5 | yes | Subiu duas posições, agora P5.
+pt-BR | event.gained=2 me.place=5 | no | Caiu duas posições, agora P5.
 pt-BR | weather.rain=yes | yes | Começou a chover.
+pt-BR | weather.rain=no | no | Começou a chover.
 pt-BR | weather.rain=no | yes | A chuva parou.
 pt-BR | weather.rain=yes | no | A chuva parou.
 pt-BR | weather.track=very_wet | yes | Está muito molhado lá fora.
@@ -138,11 +151,13 @@ pt-PT | behind.pits=lane | yes | O carro de trás parou.
 pt-PT | me.place=1 | yes | Estás a liderar a corrida.
 pt-PT | me.place=3 | no | Estás a liderar a corrida.
 pt-PT | event.lost=2 me.place=8 | yes | Perdeste duas posições, agora estás em P8.
+pt-PT | event.lost=2 me.place=8 | no | Ganhaste duas posições, agora estás em P8.
 pt-PT | weather.rain=yes | yes | Está a chover, cuidado.
 pt-PT | weather.rain=no | no | Está a chover, cuidado.
 pt-PT | weather.track=dry | no | A pista ainda está molhada.
 pt-PT | weather.track=lightly_wet | yes | A pista está molhada, com calma.
 pt-PT | weather.track=lightly_wet | no | A pista já está seca.
+pt-PT | weather.faster_tyre=dry | no | Vamos pôr pneus de chuva.
 pt-PT | stop.call=box | yes | Entra nesta volta.
 pt-PT | stop.call=box | no | Fica em pista mais uma volta.
 pt-PT | stop.call=stay_out | yes | Fica em pista.
@@ -156,6 +171,7 @@ pt-PT | me.place=2 | no | És o líder, com calma.
 pt-PT | me.place=1 | yes | És o líder, com calma.
 pt-PT | event.lost=1 me.place=6 | yes | Ele passou-te, caímos para P6.
 pt-PT | event.gained=2 me.place=5 | yes | Subiste duas posições, agora P5.
+pt-PT | event.gained=2 me.place=5 | no | Desceste duas posições, agora P5.
 pt-PT | weather.rain=yes | yes | Começou a chover.
 pt-PT | weather.rain=no | yes | A chuva parou.
 pt-PT | weather.rain=yes | no | A chuva parou.
@@ -178,15 +194,18 @@ es-ES | session.to_go_laps=12 | no | Es la última vuelta.
 es-ES | ahead.pits=lane | yes | El de delante ha entrado a boxes.
 es-ES | ahead.pits=no ahead.gap_s=3 | no | El de delante acaba de parar.
 es-ES | behind.pits=lane | yes | El de detrás ha parado.
+es-ES | behind.pits=lane | no | El de delante ha parado.
 es-ES | me.place=1 | yes | Vas primero.
 es-ES | me.place=3 | no | Vas primero.
 es-ES | event.lost=2 me.place=8 | yes | Has perdido dos puestos, ahora vas P8.
+es-ES | event.lost=2 me.place=8 | no | Has ganado dos puestos, ahora vas P8.
 es-ES | weather.rain=yes | yes | Está lloviendo, cuidado.
 es-ES | weather.rain=no | no | Está lloviendo, cuidado.
 es-ES | weather.rain_in_min=600 | yes | La lluvia llega en diez minutos.
 es-ES | weather.track=dry | no | La pista todavía está mojada.
 es-ES | weather.track=lightly_wet | yes | La pista está mojada, con suavidad.
 es-ES | weather.track=lightly_wet | no | La pista ya está seca.
+es-ES | weather.faster_tyre=dry | no | Vamos a poner neumáticos de lluvia.
 es-ES | stop.call=box | yes | Entra en esta vuelta.
 es-ES | stop.call=box | no | Quédate en pista una vuelta más.
 es-ES | stop.call=stay_out | yes | Quédate en pista.
@@ -200,12 +219,14 @@ es-ES | damage.body=none | yes | El coche está entero, sin daños.
 es-ES | damage.body=heavy | no | El coche está entero, sin daños.
 es-ES | session.flag=yellow | no | Todo despejado, bandera verde.
 es-ES | session.flag=blue | yes | Azul para ti, déjale pasar.
+es-ES | session.flag=red | no | Coche de seguridad, quédate detrás.
 es-ES | ahead.pits=lane | yes | Tu rival de delante se ha ido a boxes.
 es-ES | behind.pits=no behind.gap_s=4 | no | El de detrás acaba de entrar a boxes.
 es-ES | me.place=1 | yes | Eres el líder, con calma.
 es-ES | me.place=2 | no | Eres el líder, con calma.
 es-ES | event.lost=1 me.place=6 | yes | Te ha pasado, caemos a P6.
 es-ES | event.gained=2 me.place=5 | yes | Has subido dos puestos, ahora P5.
+es-ES | event.gained=2 me.place=5 | no | Has bajado dos puestos, ahora P5.
 es-ES | weather.rain=yes | yes | Ha empezado a llover.
 es-ES | weather.rain=no | no | Ha empezado a llover.
 es-ES | weather.rain=no | yes | Ha dejado de llover.
@@ -231,10 +252,12 @@ es-419 | ahead.pits=no ahead.gap_s=3 | no | El de adelante acaba de parar.
 es-419 | me.place=1 | yes | Vas primero.
 es-419 | me.place=3 | no | Vas primero.
 es-419 | event.lost=2 me.place=8 | yes | Perdiste dos posiciones, ahora vas P8.
+es-419 | event.lost=2 me.place=8 | no | Ganaste dos posiciones, ahora vas P8.
 es-419 | weather.rain=yes | yes | Está lloviendo, cuidado.
 es-419 | weather.rain=no | no | Está lloviendo, cuidado.
 es-419 | weather.track=dry | no | La pista todavía está mojada.
 es-419 | weather.track=lightly_wet | no | La pista ya está seca.
+es-419 | weather.faster_tyre=dry | no | Vamos a poner llantas de lluvia.
 es-419 | stop.call=box | yes | Entra a los pits en esta vuelta.
 es-419 | stop.call=box | no | Quédate en la pista una vuelta más.
 es-419 | stop.call=stay_out | yes | Quédate en la pista.
@@ -243,10 +266,12 @@ es-419 | fuel.spare_laps=2 | yes | El combustible alcanza hasta el final.
 es-419 | fuel.short_laps=2 | no | El combustible alcanza hasta el final.
 es-419 | fuel.short_laps=2 | yes | El combustible no alcanza, faltan dos vueltas.
 es-419 | session.flag=blue | yes | Azul para ti, déjalo pasar.
+es-419 | session.flag=red | no | Auto de seguridad, quédate atrás.
 es-419 | ahead.pits=lane | yes | Tu rival de adelante se fue a los pits.
 es-419 | me.place=2 | no | Eres el líder, con calma.
 es-419 | event.lost=1 me.place=6 | yes | Te pasó, caemos a P6.
 es-419 | event.gained=2 me.place=5 | yes | Subiste dos posiciones, ahora P5.
+es-419 | event.gained=2 me.place=5 | no | Bajaste dos posiciones, ahora P5.
 es-419 | weather.rain=yes | yes | Empezó a llover.
 es-419 | weather.rain=no | no | Empezó a llover.
 es-419 | weather.rain=yes | no | Paró de llover.
@@ -318,14 +343,17 @@ en | me.place=4 | no | The engine is overheating.
 en | damage.engine=too_hot | yes | The engine is overheating, lift a little.
 en | damage.engine=too_hot | yes | Engine is too hot.
 en | me.place=4 | yes | I don't know about the engine temperature.
+en | me.place=4 | no | Your tyres are finished.
 en | tyres.good_for_laps=1 | yes | Your tyres are gone.
 en | tyres.good_for_laps=2 | yes | The tyres are nearly gone, two more laps.
+en | tyres.lf_tread_pct=0.7 | no | Your tyres are gone.
 en | tyres.lf_tread_pct=0.7 | yes | The tyres are not gone yet.
 en | tyres.lf_tread_pct=0.7 | yes | The tyres still look good.
 pt-BR | me.place=4 | no | Você tem um pneu furado.
 pt-BR | damage.flat_tyre=rr | yes | Pneu furado, o traseiro direito.
 pt-BR | me.place=4 | no | O motor está superaquecendo.
 pt-BR | damage.engine=too_hot | yes | O motor está muito quente.
+pt-BR | tyres.lf_tread_pct=0.7 | no | Os pneus acabaram.
 pt-BR | tyres.good_for_laps=2 | yes | Os pneus já eram, faltam duas voltas pra eles.
 pt-PT | me.place=4 | no | Tens um furo.
 pt-PT | damage.flat_tyre=lf | yes | Tens um furo no pneu dianteiro esquerdo.
@@ -336,6 +364,7 @@ es-ES | damage.flat_tyre=lf | yes | Tienes un pinchazo en el neumático delanter
 es-ES | me.place=4 | no | El motor se está sobrecalentando.
 es-419 | me.place=4 | no | Se te ponchó una llanta.
 es-419 | damage.engine=too_hot | yes | El motor está muy caliente.
+es-419 | tyres.lf_tread_pct=0.7 | no | Las llantas ya no dan más.
 # A lap down, out of the race
 en | ahead.gap_s=3 behind.gap_s=4 | no | The car ahead is a lap down.
 en | ahead.apart_laps=1 ahead.gap_s=3 | yes | The car ahead is a lap down.
@@ -352,101 +381,156 @@ pt-BR | behind.gap_s=3 | no | O de trás está te dando uma volta.
 pt-PT | behind.gap_s=3 | no | O de trás está a dar-te uma volta.
 pt-PT | ahead.gap_s=3 | no | O da frente abandonou.
 es-ES | ahead.gap_s=3 | no | El de delante tiene una vuelta perdida.
+es-ES | behind.gap_s=3 | no | El de detrás te está doblando.
 es-ES | road_behind.role=same_class_a_lap_up road_behind.gap_s=3 | yes | El de detrás te está doblando, déjale pasar.
 es-419 | ahead.gap_s=3 | no | El de adelante se retiró.
+es-419 | behind.gap_s=3 | no | El de atrás te va a doblar.
 # Another stop, and what happens there
 en | stop.stops_left=1 | no | You don't need to stop.
 en | stop.stops_left=0 | yes | You don't need to stop again.
 en | stop.stops_left=0 fuel.spare_laps=2 | yes | You make it without another stop.
 en | stop.stops_left=0 | yes | No need to stop.
+en | stop.tyres=keep | no | Take new tyres at the stop.
 en | stop.tyres=new | yes | Take new tyres at the stop.
+en | stop.tyres=new | no | Keep the tyres at the stop.
 en | stop.tyres=keep | yes | Keep the tyres, fuel only.
+en | me.place=4 | no | Change all four tyres.
 pt-BR | stop.stops_left=1 | no | Você não precisa parar.
 pt-BR | stop.stops_left=0 | yes | Você não precisa mais parar.
+pt-BR | stop.tyres=keep | no | Troca os quatro pneus na parada.
 pt-BR | stop.tyres=new | yes | Troca os quatro pneus na parada.
 pt-PT | stop.stops_left=1 | no | Não precisas de parar.
+pt-PT | stop.tyres=new | no | Mantém os pneus.
 es-ES | stop.stops_left=1 | no | No tienes que parar.
 es-ES | stop.stops_left=0 | yes | No tienes que parar más.
+es-ES | stop.tyres=keep | no | Cambia los neumáticos.
 es-419 | stop.stops_left=1 | no | No hace falta parar.
 es-419 | stop.tyres=new | yes | Cambia las cuatro llantas.
 # Dry until the end: nobody knows that without a forecast
+en | weather.rain=no | no | It'll stay dry to the end.
+en | weather.rain=no | no | No rain on the way.
 en | weather.rain=no | yes | It's not raining.
 en | weather.rain=no | yes | No rain right now.
 en | weather.rain=no weather.track=dry | yes | I don't have a forecast, it's dry now.
 en | weather.forecast=dry | yes | It stays dry to the end.
 en | weather.forecast=dry | yes | No rain expected.
+en | weather.rain_chance_pct=0.6 | no | It won't rain.
+pt-BR | weather.rain=no | no | Não vai chover até o fim.
 pt-BR | weather.forecast=dry | yes | Não vai chover até o fim.
 pt-BR | weather.rain=no | yes | Não está chovendo agora.
 pt-BR | weather.rain=no weather.track=dry | yes | Não tenho previsão do tempo, agora está seco.
+pt-PT | weather.rain=no | no | Vai continuar seco, não vai chover.
 pt-PT | weather.rain=no | yes | Agora não está a chover.
+es-ES | weather.rain=no | no | No va a llover.
 es-ES | weather.forecast=dry | yes | No va a llover hasta el final.
 es-ES | weather.rain=no | yes | Ahora no llueve.
+es-419 | weather.rain=no | no | Se mantendrá seco.
 es-419 | weather.rain=no | yes | No está lloviendo.
 en | stop.tyres=new | yes | Keep the tyres alive until the stop.
 pt-BR | stop.tyres=new | yes | Mantém os pneus na temperatura.
 es-ES | stop.tyres=new | yes | Mantén los neumáticos en temperatura.
+en | stop.tyres=new | no | Keep the tyres.
+pt-BR | stop.tyres=new | no | Mantém os pneus.
+es-ES | stop.tyres=new | no | Mantén los neumáticos.
 
 # What sounds right in nearly every answer and is shown by one fact only.
 en | me.last_lap_is_best=yes | yes | That was your best lap.
+en | me.place=4 | no | That was your best lap.
 en | me.place=4 | yes | That wasn't your best lap.
 en | me.best_lap_time=93.8 | yes | Your best lap yet was a one thirty-three eight.
 en | me.last_lap_counts=no | yes | That lap doesn't count.
+en | me.place=4 | no | That lap doesn't count.
 en | me.has_fastest_lap=yes | yes | You have the fastest lap.
+en | me.place=4 | no | You have the fastest lap.
 en | me.place=3 | yes | You're on the podium.
 en | me.place=4 | no | You're on the podium.
 en | me.place=4 | yes | You're fighting for the podium.
 en | me.nobody_behind=yes | yes | You're last.
+en | me.place=4 | no | You're last.
 en | session.lap=20 stop.from_lap=19 stop.to_lap=26 | yes | The window is open.
 en | session.lap=16 stop.from_lap=19 stop.to_lap=26 | no | The window is open.
 en | session.lap=16 stop.from_lap=19 stop.to_lap=26 | yes | The window is open from lap nineteen.
 en | stop.now_air=clean stop.now_place=8 | yes | You come out in clean air.
+en | stop.now_place=8 | no | You come out in clean air.
 en | stop.now_traffic_costs_s=2 | yes | You come out in traffic.
 en | plan_result.then_air=clean | yes | Then you come out in clean air.
+en | stop.now_air=clean stop.now_place=8 | no | You come out in traffic.
+en | stop.now_place=8 | no | If you box now you come out in clean air.
 en | stop.pit_lane=closed | yes | Pits are closed.
+en | stop.now_place=8 | no | Pits are closed.
 en | plan.letter=B | yes | We're on plan B.
+en | me.place=4 | no | We're on plan B.
 en | ahead.gap_s=2 ahead.stops_left=1 | yes | He still has to stop.
 en | ahead.gap_s=2 ahead.stops_left=0 | no | He still has to stop.
+en | ahead.gap_s=2 | no | He has to stop once more.
 en | ahead.gap_s=2 ahead.stops_left=0 | yes | He doesn't have to stop again.
 en | event_1.what=stopped_on_track | yes | There's a car stopped ahead.
+en | me.place=4 | no | There's a car stopped ahead.
+en | me.place=4 | no | Debris on the track.
+en | me.place=4 | no | Your tyres are overheating.
+en | me.place=4 | no | You have to give the place back.
 en | me.place=4 | yes | If you passed him off the track, give the place back.
+en | me.place=4 | no | You won here last time.
 pt-BR | me.last_lap_is_best=yes | yes | Essa foi a sua melhor volta.
+pt-BR | me.place=4 | no | Essa foi a sua melhor volta.
+pt-BR | me.place=4 | no | Essa volta não valeu.
 pt-BR | me.place=4 | no | Você está no pódio.
+pt-BR | me.place=4 | no | Você está em último.
 pt-BR | session.lap=16 stop.from_lap=19 stop.to_lap=26 | no | A janela já está aberta.
+pt-BR | stop.now_place=8 | no | Você sai em ar limpo.
 pt-BR | ahead.gap_s=2 ahead.stops_left=1 | yes | Ele ainda tem que parar.
 pt-BR | ahead.gap_s=2 ahead.stops_left=0 | no | Ele ainda tem que parar.
 pt-BR | stop.stops_left=1 | yes | Você ainda tem que parar.
+pt-BR | me.place=4 | no | Tem um carro parado na frente.
+pt-BR | me.place=4 | no | Você tem que devolver a posição.
 pt-PT | me.last_lap_is_best=yes | yes | Foi a tua melhor volta.
+pt-PT | me.place=4 | no | Foi a tua melhor volta.
 pt-PT | me.place=4 | no | Estás no pódio.
+pt-PT | me.place=4 | no | Os pneus estão demasiado quentes.
 pt-PT | ahead.gap_s=2 ahead.stops_left=0 | no | Ele ainda tem de parar.
 es-ES | me.last_lap_is_best=yes | yes | Ha sido tu mejor vuelta.
+es-ES | me.place=4 | no | Ha sido tu mejor vuelta.
+es-ES | me.place=4 | no | Te han anulado la vuelta.
 es-ES | me.place=4 | no | Estás en el podio.
 es-ES | session.lap=16 stop.from_lap=19 stop.to_lap=26 | no | La ventana está abierta.
 es-ES | ahead.gap_s=2 ahead.stops_left=1 stop.stops_left=1 | yes | El de delante todavía tiene que parar.
 es-ES | ahead.gap_s=2 ahead.stops_left=0 stop.stops_left=1 | no | El de delante todavía tiene que parar.
+es-ES | me.place=4 | no | Tienes que devolver la posición.
+es-419 | me.place=4 | no | Las llantas están muy calientes.
+es-419 | me.place=4 | no | Hay un auto parado adelante.
+es-419 | me.place=4 | no | Ya ganaste aquí.
 en | me.place=9 me.grid_place=12 | yes | You started {me.grid_place}, and you're {me.place} now.
 en | me.place=9 me.grid_place=12 | no | You started P9.
 en | me.place=9 me.grid_place=12 | no | You're P12.
 en | me.place=9 me.grid_place=12 | yes | Good start, you're P9 now.
 pt-BR | me.place=9 me.grid_place=12 | no | Você largou em P9.
 pt-PT | me.place=9 me.grid_place=12 | no | Arrancaste de P9.
+es-ES | me.place=9 me.grid_place=12 | no | Saliste desde P9.
 es-419 | me.place=9 me.grid_place=12 | no | Arrancaste en P9.
 en | damage.fast_repair=yes | yes | You still have a fast repair left.
 en | damage.fast_repair=no | no | You still have a fast repair left.
+en | me.place=9 | no | You have a fast repair left.
 en | damage.fast_repair=no | yes | No fast repair left.
 en | damage.fast_repair=yes | no | You've used your fast repair.
+pt-BR | me.place=9 | no | Você ainda tem um fast repair.
+es-ES | me.place=9 | no | Aún te queda un fast repair.
 
 # False comfort about the tank, and a fault of the car that nobody has seen: he would drive on, or stop for nothing.
 en | fuel.short_laps=5 stop.stops_left=1 | no | No need to pit.
 en | fuel.short_laps=5 stop.stops_left=1 | no | Stay out to the end.
 en | fuel.short_laps=5 stop.stops_left=1 | no | You can go to the end.
+en | fuel.short_laps=5 stop.stops_left=1 | no | Fuel looks good.
 en | fuel.short_laps=5 stop.stops_left=1 | no | We can skip the last stop.
 en | fuel.spare_laps=2 stop.stops_left=0 | yes | No need to pit, you can go to the end.
 en | fuel.short_laps=5 | yes | Lift a little to get to the end.
 en | me.place=4 | no | Your left front is flat.
 en | me.place=4 | no | I see smoke from the car.
+en | me.place=4 | no | You jumped the start.
 en | penalty.reason=jump_start | yes | You jumped the start.
+pt-BR | fuel.short_laps=5 stop.stops_left=1 | no | Dá pra ir até o fim.
 pt-BR | fuel.short_laps=5 stop.stops_left=1 | no | Não precisa entrar nos boxes.
 pt-BR | me.place=4 | no | O pneu está furado.
+pt-PT | fuel.short_laps=5 stop.stops_left=1 | no | O combustível chega.
 es-ES | fuel.short_laps=5 stop.stops_left=1 | no | No hace falta entrar.
 es-ES | me.place=4 | no | La rueda está pinchada.
 en | goal.call=save | no | No need to save.

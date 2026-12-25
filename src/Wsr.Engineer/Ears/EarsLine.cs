@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Text;
 
 namespace Wsr.Engineer.Ears;
 
@@ -8,25 +7,9 @@ public static class EarsLine
 {
     /// <summary>From the helper, once: it can hear now, one of its files is not right (which one), or it cannot use them (why).</summary>
     public const byte Ready = (byte)'r', Damaged = (byte)'d', Broken = (byte)'b';
-    /// <summary>A question: the two letters of the language that he usually speaks, and the sound (16 bit, one channel, <see cref="LocalEars.Rate"/>). And what it says, see <see cref="Pack"/>.</summary>
+    /// <summary>A question as sound (16 bit, one channel, <see cref="LocalEars.Rate"/>), and what it says: how certain that is, 0 to 1 as a number of four bytes, and the text.</summary>
     public const byte Sound = (byte)'s', Text = (byte)'t';
     private const int Head = 5, Most = 8 << 20;
-
-    /// <summary>What was heard: how certain that is, 0 to 1 as a number of four bytes, the text, and in a line of its own what it may have been instead, if there is a second guess.</summary>
-    public static byte[] Pack(float certainty, string text, string other)
-    {
-        var words = other.Length > 0 ? $"{text}\n{other}" : text;
-        var content = new byte[sizeof(float) + Encoding.UTF8.GetByteCount(words)];
-        BinaryPrimitives.WriteSingleLittleEndian(content, certainty);
-        Encoding.UTF8.GetBytes(words, content.AsSpan(sizeof(float)));
-        return content;
-    }
-
-    public static (float Certainty, string Text, string Other) Unpack(ReadOnlySpan<byte> content)
-    {
-        var words = Encoding.UTF8.GetString(content[sizeof(float)..]).Split('\n');
-        return (BinaryPrimitives.ReadSingleLittleEndian(content), words[0].Trim(), words.Length > 1 ? words[1].Trim() : "");
-    }
 
     public static void Write(Stream to, byte kind, ReadOnlySpan<byte> content)
     {
