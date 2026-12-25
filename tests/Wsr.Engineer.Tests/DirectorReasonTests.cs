@@ -130,7 +130,7 @@ public sealed class DirectorReasonTests
         };
         race.To(Lap, 0.02f);
         race.Run(100);
-        Assert.EndsWith("A repair pays if it costs less than twelve seconds.", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text, StringComparison.Ordinal);
+        Assert.Matches("^You lose three tenths a lap. A repair pays (under|if it takes less than) twelve seconds.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text);
     }
 
     [Theory]
