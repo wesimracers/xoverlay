@@ -1,4 +1,5 @@
 using Wsr.Core.Buttons;
+using Wsr.Core.Doctor;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -128,11 +129,12 @@ public sealed class EarsCardTests
     }
 
     [Fact]
-    public void Home_says_which_part_of_the_memory_they_have()
+    public void Home_and_a_report_say_which_part_of_the_memory_they_have()
     {
         _app.Settings.General.FirstRunDone = true;
         _app.Status = AppStatus.Empty with { Connected = true, CpuPercent = 0.4f, MemoryMb = 1012, EarsMb = 940 };
         Assert.True(new Stage(_app, [new HomePage()]).Open("Home").Shows("1012 MB of memory, 940 MB of it for the free ears of your engineer."));
+        Assert.Contains("1012 MB memory, 940 MB of it for the free ears\n", new ProblemReport { Windows = new(10, 0, 26200), MemoryMb = 1012, EarsMb = 940 }.Write(), StringComparison.Ordinal);
     }
 
     private sealed class Buttons : Page

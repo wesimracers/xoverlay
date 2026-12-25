@@ -21,7 +21,7 @@ public sealed record EarsState(EarsStep Step, string Text = "", float Share = 0,
 /// <summary>The free ears of this PC, as the page needs them. The app implements it; everything returns at once.</summary>
 public interface IEarsDesk
 {
-    /// <summary>MB that the app needs with them while the driver is in a session.</summary>
+    /// <summary>MB that the app needs with them at most. Usually it is 800, more after a long sentence.</summary>
     const int NeedsMb = 1000;
 
     EarsState State { get; }
@@ -77,7 +77,7 @@ internal sealed class EarsCard
         if (state.Text.Length > 0) ui.Notice(state.Text, UiTheme.Warn, Shapes.Warning);
         if (limit < IEarsDesk.NeedsMb)
         {
-            ui.Notice($"Your limit for memory on the page General is {limit} MB. With his ears the app needs about {IEarsDesk.NeedsMb} MB, so he could not use them.", UiTheme.Warn, Shapes.Info);
+            ui.Notice($"Your limit for memory on the page General is {limit} MB. With his ears the app needs up to {IEarsDesk.NeedsMb} MB, so he could not use them.", UiTheme.Warn, Shapes.Info);
             if (!ui.Button("Raise the limit to 2 GB")) return;
             app.Settings.Limits.MaxMemoryMb = 2048;
             app.Save();

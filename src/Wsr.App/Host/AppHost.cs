@@ -223,7 +223,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);
         _parts.Overlays.Slower = _usage.Slower;
         if (_store.Current.Limits.Debug
-            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) { EarsMb = _usage.HelperMb } : null)) Log.Info(_costs.Last);
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {

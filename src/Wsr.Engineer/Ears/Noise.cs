@@ -20,19 +20,27 @@ public static class Noise
     /// <param name="pcm">Everything since the button went down, <see cref="LocalEars.Rate"/>.</param>
     public static bool MayBeSpeech(ReadOnlySpan<byte> pcm)
     {
-        const int part = LocalEars.Rate / 50, shortestWord = 3;
+        const int shortestWord = 3;
         // Twice as much swing, 6 dB.
         const double rise = 2;
-        var sound = MemoryMarshal.Cast<byte, short>(pcm);
-        var parts = new double[sound.Length / part];
-        for (var i = 0; i < parts.Length; i++)
-        {
-            foreach (var sample in sound.Slice(i * part, part)) parts[i] += (double)sample * sample;
-            parts[i] = Math.Sqrt(parts[i] / part);
-        }
+        var parts = Loudness(MemoryMarshal.Cast<byte, short>(pcm));
         if (parts.Length == 0) return false;
         var background = Math.Max(1, parts.Order().ElementAt(parts.Length * 15 / 100));
         return parts.Count(loudness => loudness > background * rise) >= shortestWord;
+    }
+
+    /// <summary>The average swing in every 20 ms. Around their middle: the silence of some microphones is not zero, and that is not loud.</summary>
+    private static double[] Loudness(ReadOnlySpan<short> sound)
+    {
+        const int part = LocalEars.Rate / 50;
+        var parts = new double[sound.Length / part];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            var (sum, squares) = (0.0, 0.0);
+            foreach (var sample in sound.Slice(i * part, part)) (sum, squares) = (sum + sample, squares + ((double)sample * sample));
+            parts[i] = Math.Sqrt(Math.Max(0, squares - (sum * sum / part)) / part);
+        }
+        return parts;
     }
 
     /// <summary>

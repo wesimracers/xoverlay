@@ -34,6 +34,7 @@ internal sealed unsafe partial class Sherpa
         [FieldOffset(80)] public float* Likely;
     }
 
+    private const uint FromWindows = 0x800;
     private readonly nint _recogniser;
     private readonly delegate* unmanaged<nint, nint> _open;
     private readonly delegate* unmanaged<nint, int, float*, int, void> _give;
@@ -46,7 +47,9 @@ internal sealed unsafe partial class Sherpa
     /// <exception cref="Win32Exception">Windows does not load the libraries.</exception>
     public Sherpa(string folder, int threads)
     {
-        // The second one finds the first by its name, because that is there already. Everything else both of them need comes from Windows' own folder.
+        // The second one finds the first by its name, because that is there already. Everything else both of them need comes from Windows' own folder,
+        // also later: the present one belongs to the files, and others may be able to write into it.
+        SetDefaultDllDirectories(FromWindows);
         Load(Path.Combine(folder, EarsParts.Runtime));
         var engine = Load(Path.Combine(folder, EarsParts.Engine));
         nint Find(string name) => NativeLibrary.GetExport(engine, "SherpaOnnx" + name);
@@ -82,11 +85,13 @@ internal sealed unsafe partial class Sherpa
 
     private static nint Load(string library)
     {
-        const uint restFromWindows = 0x800;
-        var loaded = LoadLibraryEx(library, 0, restFromWindows);
+        var loaded = LoadLibraryEx(library, 0, FromWindows);
         return loaded != 0 ? loaded : throw new Win32Exception();
     }
 
     [LibraryImport("kernel32", EntryPoint = "LoadLibraryExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     private static partial nint LoadLibraryEx(string file, nint reserved, uint flags);
+
+    [LibraryImport("kernel32")]
+    private static partial int SetDefaultDllDirectories(uint flags);
 }
