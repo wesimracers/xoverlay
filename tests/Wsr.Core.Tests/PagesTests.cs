@@ -867,6 +867,39 @@ public sealed class PagesTests
         Assert.Equal(["S-1"], app.Now.With);
     }
 
+    /// <summary>He chose it so: only the Windows users he has picked, and his keys behind a box of their own that is off at first.</summary>
+    [Fact]
+    public void Who_shares_and_whether_the_keys_go_along_is_chosen_at_the_first_start()
+    {
+        var app = New(app => app.OtherUsers = [new("S-1", "Maria"), new("S-2", "Tom")]);
+        var stage = new Stage(app, Pages());
+        Assert.False(stage.Shows("Share with Tom") || stage.Shows("Share your keys too"));
+        stage.Click("Shared").Switch("Share with Tom").Click("Next");
+        Assert.Equal(("S-1", false), (Assert.Single(app.Now.With), app.Now.Logins));
+        // Back again: the answers are those that count now.
+        stage.Click("Back").Switch("Share with Maria").Switch("Share with Tom").Click("Share your keys too");
+        app.Code = "7KQF2-9M2XA";
+        stage.Click("Next");
+        Assert.Equal(("S-2", true), (Assert.Single(app.Now.With), app.Now.Logins));
+        stage.Click("Back").Switch("Share with Tom").Click("Next");
+        Assert.Equal((0, false), (app.Now.With.Count, app.Now.Logins));
+    }
+
+    /// <summary>He wanted the voice of ChatGPT. With his key the app went on with the one of Windows and said nothing about it.</summary>
+    [Fact]
+    public void Whoever_pastes_a_key_hears_at_once_of_the_better_voice_and_what_it_costs()
+    {
+        var app = New();
+        var stage = new Stage(app, Pages()).Click("Next");
+        Assert.False(stage.Shows("With your key"));
+        stage.Click("Paste a key here.").Type("sk-proj-0123456789abcdef0123456789abcdef").Key(UiKey.Enter);
+        Assert.True(stage.Shows("Key of ChatGPT"), string.Join(" | ", stage.Texts));
+        Assert.Contains("With your key you can also choose ChatGPT. The most natural voice. About 30 cents for a 45-minute race with 15 talks.", string.Join(' ', stage.Texts), StringComparison.Ordinal);
+        stage.Click("Windows voice").Click("ChatGPT");
+        Assert.Equal("openai", app.Settings.Engineer.Voice.Provider);
+        Assert.False(stage.Shows("With your key"));
+    }
+
     [Fact]
     public void Old_settings_come_along_and_their_files_stay_as_they_are()
     {

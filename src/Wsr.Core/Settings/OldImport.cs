@@ -12,6 +12,9 @@ namespace Wsr.Core.Settings;
 /// <param name="Changed">When the settings were last written.</param>
 public sealed record OldFiles(string Overlay, string Blacklist = "", string Review = "", DateTime Changed = default)
 {
+    /// <summary>The settings of its race chat, which lay in a folder of their own. No sign-in and no key is in them.</summary>
+    public string Chat { get; init; } = "";
+
     /// <summary>Null when this folder has none or does not let us read. Nothing is ever written there.</summary>
     public static OldFiles? Read(string folder)
     {
@@ -106,12 +109,35 @@ public static class OldImport
             var anew = NotTaken.Where(entry => entry.Values.Any(value => (Number(Child(old, entry.Settings), value.Name) ?? value.Start) != value.Start)).Select(entry => entry.InWords).ToArray();
             if (anew.Length > 0) left.Add($"Not taken over: {Format.List(anew)}.");
             if (Text(Child(old, "heart_settings"), "widget_url").Length > 0) left.Add("Heart rate: connect Pulsoid once more.");
-            if (Flag(Child(Child(old, "windows"), "racechat"), "enabled") == true) left.Add("Race chat: sign in once more. The old sign-ins work only in the old app.");
+            if (Flag(Child(Child(old, "windows"), "racechat"), "enabled") == true)
+            {
+                TakeChat(files.Chat, into.Chat, taken);
+                left.Add("Race chat: sign in once more, on the page Chat. The old sign-ins work only in the old app.");
+            }
         }
         else if (files.Overlay.Length > 0) left.Add("The settings of Overlay Manager could not be read.");
         var marks = Marks(files, now, left);
         if (marks.Count > 0) taken.Add(Format.Count(marks.Count, "marked driver"));
         return new ImportReport(taken, left, marks);
+    }
+
+    /// <summary>The id under which he had registered his chat at Twitch still counts: with it he only has to sign in.</summary>
+    private static void TakeChat(string settings, ChatSettings chat, List<string> taken)
+    {
+        using var parsed = Parse(settings);
+        if (parsed is not { RootElement: { ValueKind: JsonValueKind.Object } old }) return;
+        List<string> found = [];
+        if (Text(old, "twitch_client_id") is { Length: > 0 and <= 100 } id && id.All(char.IsAsciiLetterOrDigit))
+        {
+            (chat.TwitchClient, chat.TwitchChannel, chat.Twitch) = (id, Text(old, "twitch_channel"), true);
+            found.Add("Twitch");
+        }
+        if (Text(old, "discord_channels").Split([',', ' '], StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } channels && channels.All(channel => channel.All(char.IsAsciiDigit)))
+        {
+            (chat.DiscordChannels, chat.Discord) = ([.. channels], true);
+            found.Add("Discord");
+        }
+        if (found.Count > 0) taken.Add($"Race chat: your channels at {Format.List(found)}");
     }
 
     // ---- look ----
