@@ -33,7 +33,6 @@ public sealed class Preview
     private static Task<OverlayContext> Drive(Sim game)
     {
         var made = new TaskCompletionSource<OverlayContext>();
-        // Somebody may be racing while he changes a setting: this must not take time from the game.
         new Thread(() =>
         {
             try
@@ -45,7 +44,7 @@ public sealed class Preview
                 Log.Error("race for the preview", error);
                 made.SetException(error);
             }
-        }) { IsBackground = true, Name = "preview", Priority = ThreadPriority.Lowest }.Start();
+        }) { IsBackground = true, Name = "preview" }.Start();
         return made.Task;
     }
 

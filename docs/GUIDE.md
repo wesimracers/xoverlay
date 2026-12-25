@@ -54,7 +54,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -87,9 +87,9 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
+**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at. Choose the other one there to prepare its places before you start it.
 
-**Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
+**Another layout for a car or a session:** *Overlays*, *Own layout for a car or session*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 
@@ -120,7 +120,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Gemini | yes | yes | yes |
 | Grok | yes | yes | yes |
 
-You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
+Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
 **He speaks after corners**, never over braking, and only when the whole sentence fits before the next braking point. How long he waits after a corner is up to you. *Quiet*, *Normal* and *Talkative* decide how much he says on his own. "Not this again" switches one kind of call off.
 

@@ -1,7 +1,11 @@
 namespace Wsr.Engineer.Audio;
 
 /// <param name="Bluetooth">A trap as a microphone: while it is open, a classic Bluetooth headset plays everything, the game too, in telephone quality.</param>
-public sealed record AudioDevice(string Id, string Name, bool Default, bool Bluetooth = false);
+public sealed record AudioDevice(string Id, string Name, bool Default, bool Bluetooth = false)
+{
+    /// <summary>The one that is used: the chosen one, or that of Windows when it is not there or nothing was chosen. Null when there is none at all.</summary>
+    public static AudioDevice? InUse(IReadOnlyList<AudioDevice> all, string chosen) => all.FirstOrDefault(device => device.Id == chosen) ?? all.FirstOrDefault(device => device.Default);
+}
 
 /// <summary>Gets about 20 ms of sound on an audio thread. The sound is only there during the call.</summary>
 public delegate void SoundHandler(ReadOnlySpan<byte> pcm);

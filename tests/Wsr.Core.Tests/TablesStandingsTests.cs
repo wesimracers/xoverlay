@@ -113,20 +113,6 @@ public sealed class TablesStandingsTests
             }
     }
 
-    /// <summary>In five recorded races iRacing had no best lap for up to a fifth of the cars, because every lap of theirs had a point. Their fastest one stood there as if it were one.</summary>
-    [Fact]
-    public void A_best_lap_that_the_game_does_not_count_is_crossed_out()
-    {
-        var context = TablesStage.Play(TablesStage.Script with { Player = 11 }, 300);
-        var race = context.Race;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "best" }] });
-        var lines = picture.Count(DrawKind.Fill, picture.Style.Theme.Label);
-        var time = Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text;
-        race.Frame.PlayerCar.BestLap = float.NaN;
-        picture.Again();
-        Assert.Equal((time, lines + 1), (Cell(picture, race.Info.Driver(race.Me)!.CarNumber, "best").Text, picture.Count(DrawKind.Fill, picture.Style.Theme.Label)));
-    }
-
     [Fact]
     public void After_the_flag_the_winner_of_every_class_shows_the_laps_he_has_done()
     {

@@ -135,6 +135,39 @@ public sealed class RaceNightTests
         Assert.True(took[1] < 1 && took[2] < 1, $"The sentences came after {string.Join(", ", took.Select(seconds => $"{seconds:F1} s"))}.");
     });
 
+    /// <summary>
+    /// The finished program lets whoever cleans up memory keep his low priority, and so long all our threads stand still. Beside a game that takes every core
+    /// overlays, buttons, and with a blocked key the keyboard of the whole PC, waited up to four seconds. Tests run on another .NET, which helps itself.
+    /// </summary>
+    [Fact]
+    public async Task Nobody_in_the_background_waits_longer_for_the_processor_than_a_game()
+    {
+        using var worker = new Worker();
+        using var slow = new SlowWorker();
+        foreach (var one in (IWorker[])[worker, slow])
+            Assert.Equal(ThreadPriority.Normal, await one.RunAsync(() => Thread.CurrentThread.Priority, CancellationToken.None));
+    }
+
+    /// <summary>LMU and rFactor 2 have no signal for new data, and whoever wakes by a clock gets his turn last: beside a game that takes every core the rev lights came sixty milliseconds late.</summary>
+    [Fact]
+    public async Task The_short_steps_of_the_race_thread_come_before_the_ordinary_threads_of_a_game()
+    {
+        using var loop = new RaceLoop([new ShakyGame()], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
+        loop.Start();
+        Assert.Equal(ThreadPriority.AboveNormal, await loop.AskAsync(_ => Thread.CurrentThread.Priority, CancellationToken.None));
+    }
+
+    /// <summary>Whoever quits within two seconds after the start quits in the middle of the check before the race.</summary>
+    [Fact]
+    public async Task A_question_that_comes_while_the_app_ends_is_no_error()
+    {
+        var loop = new RaceLoop([], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
+        loop.Start();
+        loop.Dispose();
+        using var patience = new CancellationTokenSource(50);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => loop.AskAsync(_ => 1, patience.Token));
+    }
+
     private static async Task WhileTheGameTakesEveryCore(Func<Task> test)
     {
         using var over = new CancellationTokenSource();
