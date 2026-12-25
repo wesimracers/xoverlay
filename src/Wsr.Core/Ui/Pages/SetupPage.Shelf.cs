@@ -191,7 +191,7 @@ public sealed partial class SetupPage
     /// <summary>What his comparisons on all tracks say about the balance: worth most on a track where he has not driven yet.</summary>
     private static void DrawSuits(Ui ui, LabView view)
     {
-        if (view.Suits is { IsKnown: true } suits) ui.Paragraph($"In this car you were better in a race with {(suits.IsMore ? "more" : "less")} understeer: {suits.Times} of {suits.Of} times, all tracks together.");
+        if (view.Suits is { IsKnown: true } suits) ui.Paragraph($"In this car the setup with {(suits.IsMore ? "more" : "less")} understeer was the better one for a race {suits.Times} of {suits.Of} times, on all your tracks together.");
     }
 
     /// <summary>Every change in the cockpit that was followed by enough laps, the newest first.</summary>

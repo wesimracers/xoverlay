@@ -105,15 +105,15 @@ public sealed class GarageBrainTests
 
     /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>
     [Theory]
-    [InlineData(1, 3, "In this car you were better with more understeer, three of four times.")]
+    [InlineData(1, 3, "In this car the setup with more understeer was better, three of four times.")]
     [InlineData(2, 2, "")]
     public async Task He_knows_which_balance_suits_him_in_this_car(int less, int more, string expected)
     {
         var shelf = new KeptKnowledge();
         shelf.Save(new KnowledgeKey("balance", Sim.IRacing, Car: "bmwm4gt3"), new SuitsDocument { Tracks = [new SuitsOnTrack("elsewhere", less, more)] }, SuitsJson.Default.SuitsDocument);
-        var (_, said, brain) = await Ask(Garage(shelf: shelf), "Which balance do I like?", """tool:get_setup {"about":"test_results"}""", "In this car you were better with more understeer, {suits_him.times} of {suits_him.of} times.");
+        var (_, said, brain) = await Ask(Garage(shelf: shelf), "Which balance do I like?", """tool:get_setup {"about":"test_results"}""", "In this car the setup with more understeer was better, {suits_him.times} of {suits_him.of} times.");
         Assert.Equal(expected, said);
-        Assert.Equal(expected.Length > 0, brain.LastRequest.Contains("balance\":\"more understeer", StringComparison.Ordinal));
+        Assert.Equal(expected.Length > 0, brain.LastRequest.Contains("better_for_a_race\":\"the setup with more understeer", StringComparison.Ordinal));
     }
 
     [Theory]

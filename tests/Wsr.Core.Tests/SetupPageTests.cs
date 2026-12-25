@@ -197,7 +197,7 @@ public sealed class SetupPageTests
             }
         }
         Assert.Equal((new Suits(0, 3), new Suits(0, 3)), (evening.View.Suits, evening.Lab.ForAi().Suits));
-        const string words = "In this car you were better in a race with more understeer: 3 of 3 times, all tracks together.";
+        const string words = "In this car the setup with more understeer was the better one for a race 3 of 3 times, on all your tracks together.";
         Assert.Contains(words, new SetupWindow(evening).Click("Results").Sentences, StringComparison.Ordinal);
         // It is worth most where he has never been, and another car knows nothing of it.
         Go("four");

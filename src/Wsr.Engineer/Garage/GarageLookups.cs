@@ -171,7 +171,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     /// <summary>The balance with which he was the better one in a race, from his own comparisons in this car on all tracks.</summary>
     private static void Suiting(FactSheet sheet, LabForAi known)
     {
-        if (known.Suits is { IsKnown: true } suits) sheet.Block("suits_him").Word("balance", suits.IsMore ? "more understeer" : "less understeer").Add("times", suits.Times, FactKind.Count).Add("of", suits.Of, FactKind.Count);
+        if (known.Suits is { IsKnown: true } suits) sheet.Block("suits_him").Word("better_for_a_race", $"the setup with {(suits.IsMore ? "more" : "less")} understeer").Add("times", suits.Times, FactKind.Count).Add("of", suits.Of, FactKind.Count);
     }
 
     private static string InWords(IEnumerable<SettingChange> changes) => string.Join("; ", changes.Select(change => $"{change.Name}: {change.From} to {change.To}"));
