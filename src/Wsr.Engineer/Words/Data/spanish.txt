@@ -374,7 +374,10 @@ common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia |
   | ventana | desgaste | degradacion | parte | mitad | primera | primero | segunda | segundo | ahora | luego | despues
 
 # What the driver hears for our own words in the facts: Spain / Latin America.
-say = tyre dry=slicks | tyre wet=neumáticos de lluvia / llantas de lluvia | tyre soft=blandos / blandas | tyre medium=medios / medias | tyre hard=duros / duras | tyre keep=los mismos neumáticos / las mismas llantas | tyre new=neumáticos nuevos / llantas nuevas | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
+say = tyre dry=slicks | tyre wet=neumáticos de lluvia / llantas de lluvia | tyre soft=blandos / blandas | tyre medium=medios / medias | tyre hard=duros / duras | tyre keep=los mismos neumáticos / las mismas llantas | tyre new=neumáticos nuevos / llantas nuevas | tyre left=solo los neumáticos de la izquierda / solo las llantas de la izquierda | tyre right=solo los neumáticos de la derecha / solo las llantas de la derecha | tyre front=solo los neumáticos delanteros / solo las llantas delanteras
+  | tyre rear=solo los neumáticos traseros / solo las llantas traseras | tyre lf=solo el delantero izquierdo / solo la delantera izquierda | tyre rf=solo el delantero derecho / solo la delantera derecha | tyre lr=solo el trasero izquierdo / solo la trasera izquierda | tyre rr=solo el trasero derecho / solo la trasera derecha
+  | tyre lf rr=solo el delantero izquierdo y el trasero derecho / solo la delantera izquierda y la trasera derecha | tyre rf lr=solo el delantero derecho y el trasero izquierdo / solo la delantera derecha y la trasera izquierda | tyre lf rf lr=todos menos el trasero derecho / todas menos la trasera derecha
+  | tyre lf rf rr=todos menos el trasero izquierdo / todas menos la trasera izquierda | tyre lf lr rr=todos menos el delantero derecho / todas menos la delantera derecha | tyre rf lr rr=todos menos el delantero izquierdo / todas menos la delantera izquierda | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
   | lf=delantero izquierdo / delantera izquierda | rf=delantero derecho / delantera derecha | lr=trasero izquierdo / trasera izquierda | rr=trasero derecho / trasera derecha | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
   | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
   | incident points=por puntos de incidentes | black flag=bandera negra
@@ -657,8 +660,69 @@ car.plain = genial | excelente | perfecto | perfecta | increible | fantastico | 
   | feo | fea | sucio | sucia | limpio | limpia | ruidoso | soleado | nublado | nevando | simple | hijo | madre | leche | hostia | pelotudo | error | accidente | culpa | suerte | idea | problema | pena | lastima | fiesta | lluvia | trafico | pelea | lucha | toque | gasolina | combustible | ahorrando | salvando | salvar | murio | rompio | paro | bloqueo | choco | volco
   | sol | oscureciendo | lloviznando | nave | bala | bomba | joya | impecable | afinado | rojo | azul | negro | blanco | amarillo | verde | mentira | cuestion | locos | chulo | renido | bravo | fresco | pendiente | arriesgado | dolor | borroso | veo
 
+# ---- What he orders for his next stop, see StopWords. "Keep" means that something stays, "without" denies what comes next, and what stands in "filler" says nothing here.
+pit.fuel = combustible | gasolina | nafta | bencina | tanque | deposito
+pit.fill = pon | ponme | ponle | ponga | pongan | poner | pones | echa | echame | echale | eche | echen | echar | mete | meteme | metele | meta | meter | carga | cargame | cargale | cargue | carguen | cargar | agrega | agregame | agregale | agregue | agregar | anade | anademe | anadir | suma | sumale | coloca | colocar
+pit.refuel = reposta | repostar | reposte | reabastece | reabastecer | carga combustible | carga gasolina | carga nafta | cargar combustible | cargar gasolina | cargar nafta | echa gasolina | echa combustible | echa nafta | echar gasolina | echar combustible | pon combustible | pon gasolina | pon nafta | mete gasolina | mete combustible
+pit.end = hasta el final | hasta el fin | hasta la meta | hasta la bandera | hasta la bandera a cuadros | hasta el final de la carrera | hasta el fin de la carrera | hasta la llegada | hasta acabar | hasta terminar | hasta que acabe | hasta que termine | para acabar | para terminar | para llegar | para llegar al final
+  | para llegar a meta | para llegar a la meta | para llegar hasta el final | para acabar la carrera | para terminar la carrera | para el final | para el resto de la carrera | para lo que queda | para toda la carrera | lo que haga falta | lo que hace falta | lo necesario | solo lo necesario | lo que necesitemos | lo que necesite
+  | lo que necesitamos | lo que necesito | lo que falta | lo que falte | lo suficiente | lo justo | lo justo para llegar | lo justo para acabar | lo justo para terminar
+pit.full = tanque lleno | deposito lleno | tanque completo | todo el tanque | todo el deposito | el tanque entero | lleno | llenalo | llena lo | llena | llene | llenar | llenar lo | llena el tanque | llene el tanque | llenar el tanque | llena el deposito | llene el deposito | llenar el deposito | completa el tanque | full
+  | a tope | hasta arriba | hasta el tope | el maximo | al maximo | el maximo de combustible | maximo de combustible | todo lo que entre | todo lo que quepa
+pit.tyres = neumaticos | neumatico | ruedas | rueda | caucho | delanteros | delanteras | traseros | traseras | lado izquierdo | lado derecho | neumaticos de lluvia | neumatico de lluvia | neumaticos de seco | neumaticos lisos | neumaticos blandos | neumaticos blandas | neumaticos medios | neumaticos medias | neumaticos duros
+  | neumaticos duras
+pit.new = nuevo | nuevos | nueva | nuevas | los-cuatro | las-cuatro | juego nuevo | juego nuevo de | un juego nuevo | un juego nuevo de | juego de | un juego de | juego completo | juego completo de | juego | frescos | frescas
+pit.all = todos | todas | todos los | todas las
+pit.left = izquierda | izquierdo | izquierdos | izquierdas | lado izquierdo
+pit.right = derecha | derecho | derechos | derechas | lado derecho
+pit.front = delantero | delanteros | delantera | delanteras | de delante | delante | de adelante | adelante | del frente | frente
+pit.rear = trasero | traseros | trasera | traseras | de atras | atras | de detras | detras
+pit.wet = neumaticos de lluvia | neumatico de lluvia | de lluvia | de agua | de mojado | para lluvia | para la lluvia | wets
+pit.dry = slicks | slick | neumaticos de seco | de seco | para seco | lisos | lisas | neumaticos lisos
+pit.soft = blandos | blandas | blando | blanda | neumaticos blandos | neumaticos blandas | suaves
+pit.medium = medios | medias | neumaticos medios | neumaticos medias | intermedios
+pit.hard = duros | duras | duro | dura | neumaticos duros | neumaticos duras
+pit.screen = parabrisas | parabrisa | visera | visor | cristal | cristales | vidrio | luna | tear off | tearoff
+pit.repair = reparacion rapida | reparaciones rapidas | reparacion | reparaciones | arreglo | arreglos | fast repair | fast repairs | los danos | el dano | danos
+pit.no = no
+pit.without = sin | ni | nada de | quita | quitar | quite | olvida | olvidate de | no quiero | no necesito | no necesitamos | no hace falta | no * cambiar | sin cambiar | sin cambio de | sin tocar | cero | ningun
+pit.keep = manten | mantener | mantenga | mantengo | deja | dejar | deje | mismos | mismas | mismo | misma | sigue con | seguir con | sigo con | seguimos con | me quedo con | nos quedamos con | quedate con | guarda | guardar | conserva | conservar | los mismos | las mismas
+pit.or = o | u | ni
+pit.only = solo | solamente | unicamente | nada mas | y nada mas | solo eso | y solo eso | y ya | y ya esta | nomas
+pit.more = mas | de mas | extra | adicionales | otros | otras
+pit.less = menos | de menos
+pit.nothing = cancela la parada | cancelar la parada | cancele la parada | cancela esa parada | cancela el pit | cancela el pit stop | cancela la detencion | cancela todo | cancelar todo | anula la parada | anular la parada | anula todo | borra todo | borra la parada | limpia la parada | quita todo | quitalo todo | quita lo todo
+  | sin servicio | ningun servicio | no hagas nada | no haga nada | no hagan nada | no hacer nada | no hagas nada en la parada | no toques nada | no toquen nada | nada en la parada | nada en la detencion | nada en boxes | solo pasar | solo paso | drive through | apaga todo | desactiva todo | todo apagado | todo fuera
+pit.naught = nada | nada de nada | absolutamente nada
+pit.do = cambia | cambiame | cambiale | cambias | cambies | cambien | cambiar | cambie | haz | haga | hacer | usa | uses | usar | use | quiero | queremos | necesito | necesitamos | dame | me das | ponemos | vamos con | voy con | ve con | limpia | limpiame | limpies | limpien | limpie | limpiar | ajusta | ajustar | con | configura
+  | marca | elige | monta | montame | montar | monte | cambia a | cambia lo a | sube lo a | baja lo a | sube a | baja a | repara | repares | reparen | repare | reparar | arregla | arregles | arregle | arreglar | me pones | me cambias | me echas | pones | tocar | toques
+pit.ask = puedes | puede | podes | podrias | podria
+pit.maybe = podemos | puedo | vamos a
+pit.yes = sí | si | sí sí | si si | claro | claro que sí | claro que si | confirma | confirmo | confirmado | confirmar | confirme | correcto | exacto | exactamente | eso | eso es | eso mismo | asi es | vale | de acuerdo | dale | hazlo | haz lo | hagale | adelante | perfecto | bien | muy bien | esta bien | bueno | listo | venga
+  | afirmativo | por supuesto | mandalo | manda lo | ponlo | pon lo | desde luego | ya
+pit.leave = cancela | cancelalo | cancela lo | cancela eso | cancelar | cancelar lo | dejalo | deja lo | dejalo asi | deja lo asi | dejalo como esta | olvidalo | olvida lo | olvida eso | no importa | ahora no | todavia no | aun no | luego | mas tarde | despues | negativo | mal | esta mal | eso no | asi no | no gracias | nada de eso
+  | quitalo | quita lo | anula | anulalo | anula lo | anula eso | no lo hagas | para nada
+pit.other = cuanto | cuantos | cuanta | cuantas | cual | cuales | como | cuando | por que | tengo | tenemos | yo tengo | hay | de nuevo | otra vez | el de delante | el de adelante | el de atras | el coche de | el auto de
+pit.filler = el | la | los | las | lo | de | del | en | para | por | por favor | y | e | tambien | un | una | unos | unas | me | mi | te | le | les | nos | se | al | a | ese | esa | esos | esas | este | esta | estos | estas | entonces | ahora | yo | tu | vos | ambos | ambas | lado | que | sea | sean | en total
+  | en la parada | en la proxima parada | en la proxima | para la parada | para la proxima parada | en esta parada | para esta parada | en mi parada | en la detencion | para la detencion | en el pit | en el pit stop | en boxes | en box | en los boxes | cuando pare | cuando entre | cuando paremos | cuando entremos | box | box box
+  | box en esta vuelta | box esta vuelta | entro | entro ahora | entro en esta vuelta | entro esta vuelta | estoy entrando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a parar | voy a parar en esta vuelta | paro en esta vuelta | paro esta vuelta | paro ahora | en esta vuelta | esta vuelta | en la proxima vuelta
+  | pues | mejor | en realidad | mejor dicho | digo | quiero decir | en vez de eso | pero | oye | mira | escucha | espera | perdon | perdona | ingeniero | recibido | copiado | entendido | gracias | tio | che | el coche | el auto | coche | auto | hasta | chicos | equipo
+
 # Racing words a recogniser should expect. Spain / Latin America.
 racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | neumáticos de lluvia/llantas de lluvia | intermedios | vuelta de salida | delta | gap | degradación | desgaste | subviraje | sobreviraje | reparto de frenada/balance de frenos | control de tracción
   | ABS | barra estabilizadora | caída | convergencia | amortiguador | altura | carga aerodinámica | piano | chicane | vértice | horquilla | frenada | salida/largada | parrilla/grilla | relanzamiento | aire sucio | rebufo/succión | coche de seguridad/auto de seguridad | safety car
   | full course yellow | bandera azul | bandera amarilla | doblado | líder de la clase | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive through | stop and go | puntos de incidentes | límites de pista | energía virtual | repostar/recargar | litros | ventana de parada
   | reglaje/puesta a punto | alerón trasero | tercer muelle/tercer resorte | diferencial | precarga | topes
+
+# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. Spain / Latin America.
+say = brakes a touch early 1=frenas un pelín pronto / frenas un poquito temprano | brakes a touch early 2=un pelín pronto en el freno / un poquito temprano en el freno | brakes a touch early 3=estás frenando un pelín pronto / estás frenando un poquito temprano
+  | brakes early 1=frenas pronto / frenas temprano | brakes early 2=demasiado pronto en el freno / demasiado temprano en el freno | brakes early 3=estás frenando pronto / estás frenando temprano
+  | slow inside 1=lento en el centro | slow inside 2=vas lento en el centro | slow inside 3=falta velocidad en el centro
+  | late throttle 1=tarde al gas / tarde al acelerador | late throttle 2=aceleras tarde | late throttle 3=tardas en dar gas / tardas en acelerar
+  | rolls 1=demasiado tiempo sin pedales | rolls 2=lo dejas rodar demasiado | rolls 3=mucho rato sin gas / mucho rato sin acelerar
+  | lifts 1=levantas antes de frenar | lifts 2=levantas pronto / levantas temprano | lifts 3=sueltas el gas antes de tiempo / sueltas el acelerador antes de tiempo
+  | slow exit 1=lento a la salida | slow exit 2=lo pierdes a la salida | slow exit 3=sales lento a la recta
+  | brake later 1=frena más tarde | brake later 2=más tarde al freno | brake later 3=aguanta la frenada
+  | more speed 1=más velocidad en el centro | more speed 2=déjalo rodar | more speed 3=lleva más velocidad
+  | throttle earlier 1=gas antes / acelera antes | throttle earlier 2=antes al gas / antes al acelerador | throttle earlier 3=vuelve antes al gas / vuelve antes al acelerador
+  | keep down 1=a fondo hasta el freno | keep down 2=no levantes antes | keep down 3=aguanta a fondo hasta frenar

@@ -10,7 +10,8 @@ namespace Wsr.Tests;
 /// <param name="Rolls">Where he wants to be slow enough: he brakes just as hard as he has to, but the car can only do so much.</param>
 /// <param name="Throttle">Where the foot goes down.</param>
 /// <param name="Pull">Share of the engine that is left on the way out, for a wrong gear.</param>
-internal readonly record struct TargetTurn(float Slowest, float Brakes, float Rolls, float Throttle, sbyte Gear = 2, float Pull = 1);
+/// <param name="Lifts">Metres before the braking at which he takes his foot off.</param>
+internal readonly record struct TargetTurn(float Slowest, float Brakes, float Rolls, float Throttle, sbyte Gear = 2, float Pull = 1, float Lifts = 0);
 
 /// <summary>
 /// An invented circuit and drivers whose habits are known to the last metre: a coach who drives it as well as the car can, and
@@ -123,12 +124,13 @@ internal sealed class TargetStage
             if (Brakes && at > turns[Turn].Rolls + Wide) turns[Turn] = turns[Turn] with { Slowest = turns[Turn].Slowest * 0.9f, Throttle = turns[Turn].Throttle + 20, Rolls = float.PositiveInfinity };
             if (Brakes && Speed <= turns[Turn].Slowest) (Brakes, _rolls) = (false, true);
             if (!isLast && !Brakes && at >= turns[Turn].Throttle) (_rolls, _last, Turn) = (false, turns[Turn], Turn + 1);
+            var lifts = !Brakes && Turn < turns.Length && at >= turns[Turn].Brakes - turns[Turn].Lifts;
             var pedal = Brakes ? 0.7f * LetsGo(Speed, turns[Turn].Slowest) * _effort : 0;
-            var pull = Brakes ? -Slows(Speed, turns[Turn].Slowest, weight) * _effort : _rolls ? -0.4f
+            var pull = Brakes ? -Slows(Speed, turns[Turn].Slowest, weight) * _effort : _rolls ? -0.4f : lifts ? -0.8f - (Drag / weight * Speed * Speed)
                 : (Math.Min(Traction, Power / weight / Speed) * (Speed < 55 ? _last.Pull : 1)) - (Drag / weight * Speed * Speed);
             var gear = _rolls ? turns[Turn].Gear : ShiftsAt(Brakes ? turns[Turn] : _last, Speed);
             Speed = MathF.Sqrt(Math.Max(1, (Speed * Speed) + (2 * pull * metres)));
-            return (Brakes || _rolls ? 0 : 1, pedal, gear);
+            return (Brakes || _rolls || lifts ? 0 : 1, pedal, gear);
         }
 
         // Whoever takes a corner in a lower gear shifts later on the way out.
@@ -178,6 +180,9 @@ internal sealed class TargetStage
 
     /// <summary>He brakes earlier and as hard as everybody, and rolls for the rest of the way.</summary>
     public static TargetTurn[] BrakesEarlierAsHard(TargetTurn[] turns, int turn, float metres = 15) => With(turns, turn, turns[turn] with { Brakes = turns[turn].Brakes - metres, Rolls = turns[turn].Rolls - metres });
+
+    /// <summary>He takes his foot off so many metres before he brakes, and brakes where everybody does.</summary>
+    public static TargetTurn[] LiftsEarlier(TargetTurn[] turns, int turn, float metres = 60) => With(turns, turn, turns[turn] with { Lifts = metres });
 
     /// <summary>He is slower in the middle, and has to brake a little earlier for it.</summary>
     public static TargetTurn[] SlowerInside(TargetTurn[] turns, int turn, float speed = 8 / 3.6f)

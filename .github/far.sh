@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" --filter "FullyQualifiedName~OtherAiCostTests" 2>&1 | grep -E "^\s+(Failed|Passed) |Total|Expected|Actual" ; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -40; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -40
+export FILM=$PWD/out/film; powershell -c "Set-DisplayResolution -Width 1920 -Height 1080 -Force" || true; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q -p:RunAnalyzers=false --filter FullyQualifiedName~TrialTests --logger "console;verbosity=detailed" 2>&1 | tail -30

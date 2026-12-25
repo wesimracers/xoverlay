@@ -130,7 +130,7 @@ public sealed class OverlayStyle
         var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
         foreach (var column in columns)
         {
-            if (!column.On || !column.Spec.IsIn(Info.Sim)) continue;
+            if (!column.On || !column.Spec.IsIn(Info.Sim) || !column.Spec.IsOn(Info.Track)) continue;
             var width = DigitsToPixels(column.Digits);
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
             x += width + space;

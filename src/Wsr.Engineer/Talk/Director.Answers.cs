@@ -23,7 +23,7 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
-    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle;
+    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack or AsksAgain;
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
@@ -60,9 +60,15 @@ public sealed partial class Director
 
     private enum TapMeaning : byte { Mark, Confirm, Copy, WhatWasThat, WhatDidIMiss, SayAgain }
 
-    /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special, it marks the moment.</summary>
+    /// <summary>
+    /// What a short press of the talk button does now, for the card: only while the engineer speaks or waits for an answer. After a spin and after a break it asks "what was that" and "what did
+    /// I miss" too, but there nothing is shown: to a driver who had said nothing it looked as if he had.
+    /// </summary>
     public string Tap => _call is { } call && !(AsksForPress(call.Name) && _tap == TapMeaning.Confirm) ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
-        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", TapMeaning.SayAgain => "say again", _ => "" };
+        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.SayAgain => "say again", _ => "" };
+
+    /// <summary>The same for whoever wants to know all of it.</summary>
+    internal string TapMeans => _tap switch { TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", _ => Tap };
 
     /// <summary>What the last sentence rests on, in up to three short lines, for some seconds after the driver has asked for it. Else empty.</summary>
     public IReadOnlyList<string> Proof { get; private set; } = [];
@@ -80,6 +86,7 @@ public sealed partial class Director
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
         (_orderedAt, _quietUntil, _spokeAt, _spokenPlace) = (double.NegativeInfinity, double.NegativeInfinity, float.NaN, (float.NaN, double.NegativeInfinity));
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
+        ForgetOrder();
     }
 
     // ---- buttons ----
@@ -116,6 +123,8 @@ public sealed partial class Director
         _now = race.Now;
         Listen(race);
         heard = CornerWords.WithNumber(heard, race.Track, Languages.Parse(_settings().Engineer.Language));
+        // What he orders for the stop, and his yes to it, come before everything else that they could mean.
+        if (TakeOrder(race, heard)) return true;
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
@@ -173,7 +182,7 @@ public sealed partial class Director
     {
         switch (reply)
         {
-            // Only his button sends it: he hears the same once more.
+            // He was asked long ago, or something else since: he hears the same once more.
             case "confirm" when _pits.State == PitDeskState.Waiting: Answer(race, AsksToConfirm); return true;
             case "no" when IsAsked: Refuse(race); break;
             case "no" when JustHeard == "order.set" && race.Orders.Newest is { } order:
@@ -197,6 +206,7 @@ public sealed partial class Director
     public void BeginsToSpeak(RaceState race)
     {
         _spokeAt = race.Frame.Player is { Driving: true, InPitStall: false } ? race.Frame.PlayerCar.LapFraction : float.NaN;
+        _spokeSince = race.Now;
         _desk?.BeginsToSpeak(race);
     }
 
@@ -321,7 +331,10 @@ public sealed partial class Director
     /// <summary>The same words once more, also those of the AI. No new thought and no cost.</summary>
     private void SayAgain(RaceState race)
     {
-        if (_call is null) Answer(race, _again is null ? "radio.nothing-said" : SayItAgain);
+        if (_call is not null) return;
+        // The question about the stop, and by now it is about something else.
+        if (AsksForPress(_again?.Name) && _pits.State == PitDeskState.Waiting && !ReferenceEquals(_asked.Proposal, _pits.Proposal)) ReadBack(race);
+        else Answer(race, _again is null ? "radio.nothing-said" : SayItAgain);
     }
 
     private void BeQuiet(RaceState race, bool quiet)
@@ -334,6 +347,7 @@ public sealed partial class Director
     {
         if (_pits.State != PitDeskState.Waiting) return false;
         _stops.Answer();
+        if (HasMyOrder || _card.IsAgreedAloud) _agreed = _pits.Proposal;
         _pits.Confirm();
         return true;
     }
@@ -341,7 +355,13 @@ public sealed partial class Director
     /// <summary>A proposal, his own voice that is being played, or an order.</summary>
     private bool Refuse(RaceState race)
     {
-        if (_pits.State == PitDeskState.Waiting)
+        if (HasMyOrder)
+        {
+            _order = null;
+            _pits.Dismiss();
+            Answer(race, "pit.dropped");
+        }
+        else if (_pits.State == PitDeskState.Waiting)
         {
             _pits.Dismiss();
             _card.Refuse(race);
@@ -414,7 +434,7 @@ public sealed partial class Director
     private static string[] KindsAbout(string topic) => topic switch
     {
         "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
-        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
+        "last-lap" or "best-lap" => ["praise", "coaching"], "losing-time" or "target" => ["coaching"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["gaps", "fights", "pace"], _ => [],
     };
 
     // ---- one touch ----
