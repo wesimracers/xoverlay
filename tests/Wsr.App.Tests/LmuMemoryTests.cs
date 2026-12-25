@@ -22,16 +22,10 @@ public sealed partial class LmuMemoryTests
         Assert.True(memory.TryOpen());
         Assert.Equal(7, memory.Bytes[4999]);
         Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
-        // A busy PC swallows some, but not in every one of three seconds.
-        var second = double.MaxValue;
-        for (var tries = 0; tries < 3 && second > 1.6; tries++)
-        {
-            var started = Stopwatch.GetTimestamp();
-            for (var i = 0; i < 60; i++) Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
-            second = Stopwatch.GetElapsedTime(started).TotalSeconds;
-        }
-        Assert.InRange(second, 0.9, 1.6);
-        // Whoever is woken by something else in between, and asks again, does not put it off: once that left 0 to 3 rings.
+        var started = Stopwatch.GetTimestamp();
+        for (var i = 0; i < 60; i++) Assert.Equal(0u, WaitForSingleObject(memory.NewsEvent, 500));
+        Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0.9, 1.6);
+        // Whoever is woken by something else in between, and asks again, does not put it off: once that left 0 to 3 rings. A busy PC swallows some.
         var (rings, again) = (0, Stopwatch.GetTimestamp());
         while (Stopwatch.GetElapsedTime(again).TotalSeconds < 0.5)
             if (WaitForSingleObject(memory.NewsEvent, 1) == 0) rings++;

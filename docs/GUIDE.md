@@ -86,9 +86,9 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Tables keep still while you brake or turn hard.** You cannot read them there anyway, and every changed picture costs the game time. Alerts, flags and RPM never wait.
 
-**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at.
+**Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at. Choose the other one there to prepare its places before you start it.
 
-**Another layout for a car or a session:** *Overlays*, *Own layout for a game or car*. It switches by itself, or with a button.
+**Another layout for a car or a session:** *Overlays*, *Own layout for a car or session*. It switches by itself, or with a button. What you move in it is at the same place in every game, unless you choose a game for it.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 
@@ -220,7 +220,7 @@ Several Windows accounts can share their settings and laps: *General*, *Other Wi
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
-- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

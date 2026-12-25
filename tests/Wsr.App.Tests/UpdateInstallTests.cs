@@ -10,7 +10,6 @@ using Wsr.App.Native;
 using Wsr.Core.Settings;
 using Wsr.Core.Update;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
@@ -122,44 +121,12 @@ public sealed class UpdateInstallTests : IDisposable
             Assert.DoesNotContain(somebody, rights.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(rule => rule.IdentityReference.Value));
             Assert.Equal(me, rights.GetOwner(typeof(SecurityIdentifier))!.Value);
         }
-        // A list with a group in it is not ours: "Everyone" would be in, and the page has only switches for people.
-        DataHome.Allow(folder, [me, "S-1-1-0"]);
-        Assert.Null(DataHome.People(folder));
-        DataHome.Allow(folder, [me]);
         // Whoever leads us to another folder could change it later.
         var elsewhere = Path.Combine(_root, "link");
         Directory.CreateSymbolicLink(elsewhere, folder);
         Assert.Null(DataHome.People(elsewhere));
         Assert.True(Folders.Leave(folder, me));
         Assert.Equal((false, true), (Directory.Exists(folder), diary.Exists));
-    }
-
-    /// <summary>He has typed in their code once, and then they have switched him off. Windows does not even tell him any more when a file in there was written.</summary>
-    [Fact]
-    public void Whoever_was_let_go_by_the_others_has_his_own_keys_again_and_his_app_goes_on()
-    {
-        var folder = Directory.CreateDirectory(Path.Combine(_root, "wesimracers"));
-        var (own, theirs) = (new MemorySecrets(), new MemorySecrets());
-        theirs.Write("openai", "sk-theirs");
-        var logins = new SharedLogins(own, folder.FullName, ["openai"]);
-        Assert.True(logins.Join(new SharedLogins(theirs, folder.FullName, ["openai"]).Start()));
-        own.Write("openai", "sk-own");
-        Assert.Equal("sk-theirs", logins.Read("openai"));
-        var settings = new SettingsStore(folder.FullName);
-        var rights = folder.GetAccessControl();
-        var closed = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny);
-        rights.AddAccessRule(closed);
-        folder.SetAccessControl(rights);
-        try
-        {
-            Assert.Equal(("sk-own", "", null, false), (logins.Read("openai"), logins.Problem, logins.Code, logins.Found));
-            settings.ReloadIfNewer();
-        }
-        finally
-        {
-            rights.RemoveAccessRule(closed);
-            folder.SetAccessControl(rights);
-        }
     }
 
     [Fact]

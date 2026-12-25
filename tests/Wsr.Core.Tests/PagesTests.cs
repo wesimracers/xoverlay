@@ -148,6 +148,31 @@ public sealed class PagesTests
         Assert.False(app.Settings.SamePlaces || app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On);
     }
 
+    /// <summary>He has played iRacing only, and wants his other windows for Le Mans Ultimate before he starts it.</summary>
+    [Fact]
+    public void The_places_of_a_game_can_be_prepared_before_it_was_ever_played()
+    {
+        var app = App(app => app.Settings.Meet(Sim.IRacing));
+        var spec = app.Overlays.Single(overlay => overlay.Spec.Id == "rpm").Spec;
+        var stage = Open("Overlays", app).Click("Places in iRacing").Click("Places in Le Mans Ultimate");
+        var name = stage.Find("RPM")!.Value;
+        stage.Click(name.Right + 30, name.Y + 10).Click("Move overlays on screen");
+        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.LeMansUltimate)), app.Commands[^1]);
+        Assert.Equal((true, false), (app.Settings.Overlay(spec, null, Sim.IRacing).On, app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On));
+        Assert.False(app.Settings.Meet(Sim.LeMansUltimate));
+        Assert.False(Open("Overlays").Shows("Places in"));
+    }
+
+    /// <summary>What he moves in such a layout moves in every game, so he is told.</summary>
+    [Fact]
+    public void A_layout_says_when_its_places_are_the_same_in_every_game()
+    {
+        const string told = "What you move in it";
+        var stage = Open("Overlays").Click("Own layout for a car or session");
+        Assert.True(stage.Shows(told), stage.Read());
+        Assert.False(stage.Click("Any game").Click("Le Mans Ultimate").Shows(told), stage.Read());
+    }
+
     [Fact]
     public void Gaps_in_the_standings_can_be_live()
     {
@@ -396,7 +421,7 @@ public sealed class PagesTests
     public void A_change_in_a_layout_leaves_the_normal_layout_alone()
     {
         var app = App();
-        var stage = Open("Overlays", app).Click("Own layout for a game or car").Click("Race");
+        var stage = Open("Overlays", app).Click("Own layout for a car or session").Click("Race");
         // "Race" is also a page in the menu: the tick box is the one further to the right.
         if (app.Settings.Layouts[0].When.Sessions.Count == 0) stage.Open("Overlays").Click(stage.Find("Qualifying")!.Value.Right + 60, stage.Find("Qualifying")!.Value.Y + 10);
         stage.Click("Relative");
@@ -445,7 +470,7 @@ public sealed class PagesTests
     public void The_button_moves_the_layout_that_is_shown()
     {
         var app = App();
-        Open("Overlays", app).Click("Own layout for a game or car").Click("Move overlays on screen");
+        Open("Overlays", app).Click("Own layout for a car or session").Click("Move overlays on screen");
         Assert.Equal(new AppCommand(CommandKind.EditLayout, "Layout 1"), Assert.Single(app.Commands));
     }
 
