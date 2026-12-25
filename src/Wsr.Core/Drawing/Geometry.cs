@@ -18,6 +18,7 @@ public readonly record struct Rgba(uint Value)
     /// <summary>An opaque colour from 0xRRGGBB.</summary>
     public static Rgba Rgb(int rgb) => new(0xFF000000 | ((uint)rgb & 0xFFFFFF));
 
+    public static Rgba Rgb(byte r, byte g, byte b) => new(0xFF000000 | (uint)(r << 16) | (uint)(g << 8) | b);
 
     /// <summary>Reads "#RRGGBB".</summary>
     public static bool TryParse(string text, out Rgba color)

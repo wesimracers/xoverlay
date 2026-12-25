@@ -78,10 +78,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     /// <summary>The driver is in the car. Any thread.</summary>
     public bool InCar { get => _inCar; set => _inCar = value; }
 
-    /// <summary>The driver speaks to somebody else, to his chat: the microphone would hear both. Then it is as if he spoke to the engineer. Any thread.</summary>
-    public Func<bool> IsTaken { get; set; } = static () => false;
-
-    public LineState State => IsTaken() ? LineState.Listening : _state != LineState.Silent ? _state : Volatile.Read(ref _asked) > 0 ? LineState.Speaking : LineState.Silent;
+    public LineState State => _state != LineState.Silent ? _state : Volatile.Read(ref _asked) > 0 ? LineState.Speaking : LineState.Silent;
 
     public Spoken? Last => _last;
 
@@ -194,8 +191,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (state == LineState.Silent && _state != LineState.Silent) _quietSince = Now;
         _state = state;
         VoiceFault = _clips.Fault;
-        // Without a key for ears nobody listens, and the panel must not say so.
-        Renew(_card with { Listening = state == LineState.Listening && (_press!.IsNote || _setup.Line is not null), Thinking = state == LineState.Thinking });
+        Renew(_card with { Listening = state == LineState.Listening, Thinking = state == LineState.Thinking });
     }
 
     /// <param name="who">Empty = a note of the app.</param>

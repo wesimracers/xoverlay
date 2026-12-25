@@ -253,7 +253,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         Windows = Environment.OSVersion.Version, Cores = Environment.ProcessorCount, MemoryGb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (float)(1 << 30),
         Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb,
         Overlays = [.. _app.Overlays.Select(overlay => overlay.Spec).Where(spec => _app.Settings.Overlay(spec, null, _app.Status.Sim).On).Select(spec => spec.Id)],
-        Parts = _app.Status.Parts, Costs = _app.Costs, Errors = [.. _errors], Crash = Program.Crash.Last,
+        Parts = _app.Status.Parts, Errors = [.. _errors], Crash = Program.Crash.Last,
     }.Write();
 
     public void Dispose()

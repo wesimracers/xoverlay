@@ -106,15 +106,15 @@ internal static class Forms
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
         why = "";
         var (name, when, least, most, unit) = Kinds.FirstOrDefault(kind => Same(kind.Name, root.Text("when")));
-        if (name is null) return Wrong<Order>("There is no such kind of reminder.", out why);
+        if (name is null) return Wrong("There is no such kind of reminder.", out why);
         var number = (float)root.Amount("number");
-        if (!(number >= least && number <= most) && unit.Length > 0) return Wrong<Order>($"\"number\" must be {least} to {most}: {unit}.", out why);
+        if (!(number >= least && number <= most) && unit.Length > 0) return Wrong($"\"number\" must be {least} to {most}: {unit}.", out why);
         var side = Sides.FirstOrDefault(side => Same(side.Name, root.Text("car"))).Side;
         var topic = Topics.FirstOrDefault(topic => Same(topic, root.Text("tell"))) ?? "";
         var words = Clean(root.Text("words"));
         var laps = root.Amount("for_laps") is > 0 and var ends ? (int)Math.Min(ends, 200) : 0;
         if (when is not (OrderWhen.OnLap or OrderWhen.InLaps or OrderWhen.InMinutes or OrderWhen.AtTurn or OrderWhen.EveryLaps)) words = "";
-        if (when == OrderWhen.EveryLaps && topic.Length == 0 && words.Length == 0) return Wrong<Order>("Say what he wants to hear: \"tell\" or \"words\".", out why);
+        if (when == OrderWhen.EveryLaps && topic.Length == 0 && words.Length == 0) return Wrong("Say what he wants to hear: \"tell\" or \"words\".", out why);
         if (when is not (OrderWhen.GapUnder or OrderWhen.GapOver or OrderWhen.RivalPits)) side = SideOf(topic);
         else topic = when == OrderWhen.RivalPits || side == Side.Unsaid ? "" : $"gap-{side.ToString().ToLowerInvariant()}";
         return new Order(when, unit.Length > 0 ? number : 0, when == OrderWhen.RainStarts ? "weather" : topic, side, when == OrderWhen.EveryLaps ? laps : 0, words);
@@ -126,12 +126,12 @@ internal static class Forms
     {
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
         why = "";
-        if (root.At("periods").ValueKind != JsonValueKind.Array) return Wrong<IReadOnlyList<RainPoint>>("\"periods\" is missing.", out why);
+        if (root.At("periods").ValueKind != JsonValueKind.Array) return Wrong("\"periods\" is missing.", out why, (IReadOnlyList<RainPoint>?)null);
         var points = new List<RainPoint>();
         foreach (var period in root.List("periods").Take(MostPeriods))
         {
             var (from, to, chance) = (period.Amount("from_min"), period.Amount("to_min"), period.Amount("chance_pct"));
-            if (from is not (>= 0 and <= OneDay) || to > OneDay || chance is not (>= 0 and <= 100)) return Wrong<IReadOnlyList<RainPoint>>("\"from_min\" must be 0 to 1440 minutes from now, \"chance_pct\" 0 to 100.", out why);
+            if (from is not (>= 0 and <= OneDay) || to > OneDay || chance is not (>= 0 and <= 100)) return Wrong("\"from_min\" must be 0 to 1440 minutes from now, \"chance_pct\" 0 to 100.", out why, (IReadOnlyList<RainPoint>?)null);
             var rain = Rains.LastOrDefault(rain => Same(rain.Name, period.Text("rain")), Rains[^1]).Strength;
             if (rain == 0) chance = 0;
             points.Add(new RainPoint(now + (from * 60), to > from ? now + (to * 60) : double.NaN, (float)(chance / 100), chance == 0 ? 0 : rain, FromDriver: true));
@@ -143,11 +143,13 @@ internal static class Forms
         return points;
     }
 
-    private static T? Wrong<T>(string what, out string why) where T : class
+    private static T? Wrong<T>(string what, out string why, T? nothing) where T : class
     {
         why = what;
-        return null;
+        return nothing;
     }
+
+    private static Order? Wrong(string what, out string why) => Wrong(what, out why, (Order?)null);
 
     /// <summary>Some brains change capitals, or write a line for a space.</summary>
     private static bool Same(string ours, string theirs) => string.Equals(ours.Replace('-', '_'), theirs.Trim().Replace('-', '_').Replace(' ', '_'), StringComparison.OrdinalIgnoreCase);

@@ -16,6 +16,9 @@ namespace Wsr.Lab;
 /// </summary>
 internal static class EngineerReport
 {
+    /// <summary>As long as the strategist does nothing yet, a stand-in plans like the simulated driver.</summary>
+    private static readonly bool NoStrategist = typeof(StrategyDesk).GetMethod(nameof(StrategyDesk.Update))!.GetMethodBody()!.GetILAsByteArray()!.Length <= 2;
+
     /// <summary>Races to choose from. "trouble" has one of everything that can go wrong; a test holds what he says in it.</summary>
     private static readonly Dictionary<string, DemoScript> Scenes = new()
     {
@@ -78,6 +81,7 @@ internal static class EngineerReport
         public void Step(RaceState race, Frame frame, RaceInfo info)
         {
             race.Update(frame, info);
+            if (NoStrategist) Planted.Strategy(race);
             After(race);
         }
 

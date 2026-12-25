@@ -81,6 +81,9 @@ public sealed class SetupLab : ITestBench
 
     internal LabView View => _view;
 
+    /// <summary>Test runs with setups are under way. Any thread.</summary>
+    public bool IsTesting => _view.Test is not null;
+
     /// <summary>Another one whenever something has changed in here: cheap to compare after every frame.</summary>
     public object News => _view;
 
@@ -278,19 +281,16 @@ public sealed class SetupLab : ITestBench
         TestStep ForAi(TestStep step, Contender who)
         {
             step = step with { Setup = LabelOf(who, route.First, route.Runs) };
-            return step.Changes.Count == 0 || MayTell(who, route.First) ? step : step with { Changes = [], Feel = "" };
+            return step.Changes.Count == 0 || MayTell(who, route.First) ? step : step with { Changes = [], Feel = "", IsHidden = true };
         }
     }
 
     /// <summary>What helps against a complaint and can be turned from the seat, for a race: only what and which way, never a value of the setup. Any thread.</summary>
-    /// <param name="shown">What the game shows of the dials now, by <see cref="InCarControl"/>. Our list may be wrong about a car, the game is not.</param>
-    public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
+    public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where)
     {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
-        var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId) && !(isShown && car.DialOf(idea.SettingId) is { } dial && float.IsNaN(shown[(int)dial])))
+        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId))
             .Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
     }
 
@@ -617,7 +617,7 @@ public sealed class SetupLab : ITestBench
         return new LabForAi
         {
             Place = view.Place is { } place ? (place.Car, place.Track) : ("", ""), IsReady = view.Place is not null && view.Setups.Count > 0, IsFixed = view.IsFixed,
-            OnCar = onCar, LeastMinutes = TestPlanner.LeastMinutes(double.IsNaN(view.Lap) ? UsualLap : view.Lap),
+            OnCar = onCar, Others = view.Setups.Count(setup => setup.Setup.Print != view.OnCar), LeastMinutes = TestPlanner.LeastMinutes(double.IsNaN(view.Lap) ? UsualLap : view.Lap),
             ManualOrder = [.. (view.Facts?.ManualOrder ?? []).Select(id => SettingNames.InSentence(SettingNames.NameOf(id)))],
             Corners = view.Corners, Habits = view.Habits, Reference = reference is null ? "" : _shelf.ForAi(reference).Label,
             Results = [.. view.Results.Select(result => ResultForAi(result, reference))], Said = [.. view.Setups.SelectMany(setup => setup.Said.Select(note => new WordsForAi(_shelf.ForAi(setup.Setup.Sheet).Label, note)))],
@@ -627,17 +627,20 @@ public sealed class SetupLab : ITestBench
         };
     }
 
-    private ResultForAi ResultForAi(SetupResult result, SetupSheet? reference) =>
-        new(_shelf.ForAi(result.Setup.Sheet).Label, result.Time, reference is null ? null : _shelf.ChangesForAi(reference, result.Setup.Sheet));
+    private ResultForAi ResultForAi(SetupResult result, SetupSheet? reference)
+    {
+        var setup = _shelf.ForAi(result.Setup.Sheet);
+        return new ResultForAi(setup.Label, setup.Origin, result.Time, result.Race, result.Other, result.Balance, result.Slides, reference is null ? null : _shelf.ChangesForAi(reference, result.Setup.Sheet));
+    }
 
     private TestForAi TestForAi(TestView test)
     {
         var mayTell = MayTell(test.Now, test.First);
         return new TestForAi(test.Phase, test.At + 1, test.Runs.Count, LabelOf(test.Now, test.First, test.Runs), test.Laps, test.Wanted, mayTell ? [.. test.ToDo.Where(item => !item.Done && !SetupDifference.IsPressure(item.Change)).Select(item => item.Change)] : null,
-            test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging)
+            mayTell ? test.Now.Feel : "", test.Question, [.. test.Answers.Select(answer => answer.Text)], test.Next, test.Found, test.StopChanging, (float)(test.EndsAt - Clock))
         {
             IsWhole = test.Now.Changes.Count == 0, IsAgain = test.Now != test.First && test.Runs.Take(test.At).Contains(test.Now), IsWayBack = test.Now == test.First && test.At > 0,
-            Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Also = mayTell ? test.Also : null,
+            Area = mayTell && test.Now.Changes is [var main, ..] ? main.Area : null, Complaint = test.Complaint, Where = test.Where, Also = mayTell ? test.Also : null,
             IsOnCar = test.Loaded, IsLastKept = test.IsLastKept, IsOtherSetup = test.IsOtherSetup, IsUnchanged = test.IsUnchanged, Lost = test.Lost, Answer = test.Answer, IsLiked = test.IsLiked, Either = test.Either, Felt = test.Felt, Suggested = test.Suggested,
             Tried = [.. test.Results.Select(tried => new TriedForAi(LabelOf(tried.Who, test.First, test.Runs), MayTell(tried.Who, test.First) ? tried.Who.Changes : null, tried.Found))],
             Kept = test.Runs[0] == test.First ? [] : _shelf.ChangesForAi(test.Runs[0].Sheet, test.First.Sheet)?.Where(SetupDifference.IsSetting).ToList(),

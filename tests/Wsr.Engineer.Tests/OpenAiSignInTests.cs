@@ -78,7 +78,7 @@ public sealed class OpenAiSignInTests : IDisposable
     public async Task The_first_sign_in_registers_this_installation_and_the_next_one_uses_it_again()
     {
         var app = await SignedIn();
-        Assert.Equal(new ChatGptAccount(true), app.Account);
+        Assert.Equal(new ChatGptAccount("driver@example.com", true), app.Account);
         Assert.Equal("access-1", await app.TokenAsync(default));
 
         var asked = _asked[0];

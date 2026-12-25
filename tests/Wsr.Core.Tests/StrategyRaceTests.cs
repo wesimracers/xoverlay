@@ -50,7 +50,7 @@ public sealed class StrategyRaceTests
             if (desk.Plan is not null && double.IsNaN(spoke)) spoke = race.Frame.PlayerCar.RaceDistance;
             if (desk.Plan is not null) return;
             Assert.True(desk is { Options.Count: 0, Window: (-1, -1), Doors.Count: 0, Next.Count: 0, Saving: null, FreeTyres: 0 });
-            Assert.True(desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
+            Assert.True(float.IsNaN(desk.LitreWorth) && desk.Goal == PaceGoal.None && desk.IfStopNow.ClassPosition == 0);
         });
         Assert.InRange(spoke, 1, 4);
     }
@@ -124,7 +124,7 @@ public sealed class StrategyRaceTests
     {
         var race = Play(DemoScript.Dry, 1200, null, static (_, _) => { }, static frame => frame.PlayerCar.Lap = (int)frame.SessionTime == 800 ? 255 : frame.PlayerCar.Lap).Race;
         // Hours of silence would follow if he waited for lap 255.
-        var last = StrategyAdviceTests.Unpack(race.Strategy.Reasons);
+        var last = System.Text.Json.JsonSerializer.Deserialize(race.Strategy.Reasons, StrategyJson.Default.StrategyInput)!;
         Assert.InRange(last.Lap, race.Frame.PlayerCar.Lap - 1, race.Frame.PlayerCar.Lap);
     }
 

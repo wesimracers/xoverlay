@@ -118,6 +118,18 @@ internal sealed partial class StrategyBrain
         return filling >= _in.Crew.FourTyres ? 4 : filling >= _in.Crew.TwoTyres ? 2 : 0;
     }
 
+    /// <summary>The price of a litre: a whole stop when saving can avoid one, else the time it takes to fill it, and nothing when the tyres take longer anyway.</summary>
+    /// <param name="share">What would have to be saved per lap for one stop less.</param>
+    private float LitreWorthOf(Idea plan, float share)
+    {
+        var (problem, laps) = (_worlds[0].Problem, _worlds[0].Laps);
+        var saved = plan.Save > 0 ? plan.Save : share;
+        if (saved > 0 && saved <= MostSaving(laps)) return problem.StopCost(1, false) / Math.Max(1, saved * _in.Fuel.PerLap * (laps + 1 - _in.Share));
+        if (plan.First < 0) return 0;
+        var filling = problem.FillLap * Math.Max(0, plan.Likely[0].Range - problem.Range + plan.First);
+        return problem.Together && plan.Likely[0].Tyres >= 0 && filling < problem.FourTyres ? 0 : problem.FillLap / _in.Fuel.PerLap;
+    }
+
     // ---- what would change it ----
 
     private Hinge HingeOf(Idea other, Idea plan)
@@ -145,13 +157,13 @@ internal sealed partial class StrategyBrain
         {
             // Every lap driven as now leaves more to save on the others.
             var last = _in.Lap + (int)Math.Max(0, laps - (share * laps / LongSaving));
-            doors.Add(new Door(DoorKind.SkipAStop, last, best.Cost - saving.Cost, share));
+            doors.Add(new Door(DoorKind.SkipAStop, last, best.Cost - saving.Cost, share, -1));
         }
         if (plan.First >= 0 && plan.Likely[0].Tyres == 1 && Make(plan.Worlds, plan.Likely.Length, plan.First, plan.Save, (plan.Likely[0].Range, 0)) is { } same && same.Cost - plan.Cost > DoorsWorth && same.Cost < 1e6f)
-            doors.Add(new Door(DoorKind.OtherTyres, _in.Lap + plan.First, same.Cost - plan.Cost, float.NaN));
+            doors.Add(new Door(DoorKind.OtherTyres, _in.Lap + plan.First, same.Cost - plan.Cost, float.NaN, -1));
         // A stop just before the rain would have to be made twice.
         if (_in.Rain.Chance >= 0.4f && best.First >= 0 && _in.Rain.Earliest < _worlds[0].Problem.Range + 1 && best.First + 1 >= _in.Rain.Earliest - 1)
-            doors.Add(new Door(DoorKind.LongerStint, _in.Lap + _worlds[0].Problem.Range, _in.Rain.Chance * _worlds[0].Problem.StopCost(1, true), float.NaN));
+            doors.Add(new Door(DoorKind.LongerStint, _in.Lap + _worlds[0].Problem.Range, _in.Rain.Chance * _worlds[0].Problem.StopCost(1, true), float.NaN, -1));
         doors.RemoveAll(door => door.LastLap - _in.Lap > DoorsFrom || door.Worth <= DoorsWorth);
         doors.Sort(static (a, b) => a.LastLap.CompareTo(b.LastLap));
         return doors;

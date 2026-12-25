@@ -4,7 +4,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -16,6 +15,7 @@ internal static class ChatSheet
     {
         var context = SampleRace.Make();
         var usual = context.Chat;
+        var fonts = new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         ChatPanel[] panels =
         [
             usual, usual with { Draft = "", Note = "" }, usual with { Draft = "", Recording = true, Note = "Speak now." },
@@ -30,14 +30,20 @@ internal static class ChatSheet
         var heart = new HeartOverlay();
         HeartRate[] rates = [new(142, context.Race.Now), new(58, context.Race.Now), new(183, context.Race.Now), HeartRate.None, new(142, context.Race.Now - 40)];
         for (var i = 0; i < rates.Length; i++) Put(heart, usual, rates[i], 20 + (i * 140), 560);
-        CockpitStage.Paint(sheet, output);
+        using var surface = new Surface(sheet.Width, sheet.Height);
+        Painter.PaintAll(surface, sheet, fonts);
+        Png.Save(output, surface);
         return 0;
 
         void Put(Overlay overlay, ChatPanel panel, HeartRate rate, int x, int y)
         {
             (context.Chat, context.Heart) = (panel, rate);
-            var style = CockpitStage.Dress(overlay, context.Race.Info, settings: new OverlaySettings { Options = { ["highest"] = "190" } });
-            sheet.Include(CockpitStage.Draw(context, overlay, style, new DisplayList()), x, y);
+            var style = new OverlayStyle(overlay.Spec, new OverlaySettings { Options = { ["highest"] = "190" } }, new LookSettings(), context.Race.Info, fonts, 15);
+            var (width, height) = overlay.Measure(context, style);
+            var list = new DisplayList();
+            list.Begin(width, height, style.Background);
+            overlay.Compose(context, style, list);
+            sheet.Include(list, x, y);
         }
     }
 }

@@ -17,6 +17,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     private const string ClassName = "wesimracers.window";
     private const nuint WakeTimer = 1;
     private static MainWindow? _open;
+    private static bool _registered;
     private readonly Shell _shell;
     private readonly IAppModel _app;
     private readonly FontSet _fonts;
@@ -37,8 +38,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         (_shell, _app) = (shell, app);
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        const uint doubleClicks = 8;
-        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
+        Register();
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
         var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
@@ -246,6 +246,18 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         const uint invisible = 0x11, black = 1;
         _hiddenFromRecordings = hide;
         if (!User32.SetWindowDisplayAffinity(Handle, hide ? invisible : 0) && hide) User32.SetWindowDisplayAffinity(Handle, black);
+    }
+
+    private static void Register()
+    {
+        if (_registered) return;
+        fixed (char* name = ClassName)
+        {
+            const uint doubleClicks = 8;
+            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Style = doubleClicks, Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
+            if (User32.RegisterClassEx(type) == 0) throw new InvalidOperationException("Windows refused the settings window type.");
+        }
+        _registered = true;
     }
 
     [UnmanagedCallersOnly]

@@ -170,7 +170,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     private static string InWords(IEnumerable<SettingChange> changes) => string.Join("; ", changes.Select(change => $"{change.Name}: {change.From} to {change.To}"));
 
     /// <summary>What one click in the cockpit brought.</summary>
-    public static Evidence OfClick(ClickEffect click) => Evidence.Nothing with { Gain = click.Gain, Verdict = click.Verdict };
+    public static Evidence OfClick(ClickEffect click) => Evidence.Nothing(Measure.LapTime) with { Gain = click.Gain, Verdict = click.Verdict };
 
     private static void Felt(FactSheet sheet, LabForAi known)
     {
@@ -193,7 +193,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             sheet.Word("text", "not given: he has not asked what the manual says");
             return;
         }
-        var text = manual(new CarOfManual(info.PlayerCar.Path, info.PlayerCar.Name));
+        var text = manual(new CarOfManual(info.Sim, info.PlayerCar.Path, info.PlayerCar.Name));
         if (text.Length == 0)
         {
             sheet.Word("text", "there is no manual for this car");
@@ -266,4 +266,4 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 }
 
 /// <summary>Whose manual is wanted.</summary>
-public readonly record struct CarOfManual(string Path, string Name);
+public readonly record struct CarOfManual(Sim Sim, string Path, string Name);

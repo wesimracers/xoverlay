@@ -202,7 +202,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         var start = crowd[0].Fraction;
         var middle = start + crowd.Average(record => TrafficTrail.Way(start, record.Fraction));
         middle -= MathF.Floor(middle);
-        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None);
+        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None, float.NaN);
         // Drives in which something went wrong were not counted.
         var parts = crowd.Select(record => (int)(record.Fraction * Parts)).Distinct().ToArray();
         var others = parts.Sum(part => _passes[part * Kinds]);
@@ -214,31 +214,32 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
             if (with < EnoughShared) continue;
             var usual = (parts.Sum(part => _passes[(part * Kinds) + kind]) + 0.5f) / (others + 1);
             if (with <= usual * crowd.Count) continue;
-            var sure = SureOf(with, crowd.Count, usual);
+            var (sure, strength) = Compare(with, crowd.Count, usual);
             if (!(sure > surest)) continue;
             surest = sure;
-            spot = spot with { Condition = (Condition)kind, With = with, Usual = usual, Strong = with >= 5 && sure >= 0.98 };
+            spot = spot with { Condition = (Condition)kind, Strength = (float)strength, With = with, Usual = usual, Strong = with >= 5 && sure >= 0.98 };
         }
         return spot;
     }
 
     /// <summary>
-    /// How sure it is that things happen more often under a condition. The driver is compared with himself: so many of his other
-    /// passes had the condition too. It begins sceptical: without good evidence a condition changes nothing.
+    /// How sure it is that things happen more often under a condition, and how many times more often. The driver is compared
+    /// with himself: so many of his other passes had the condition too. It begins sceptical: without good evidence a condition
+    /// changes nothing.
     /// </summary>
-    internal static double SureOf(int with, int all, double usual)
+    internal static (double Sure, double Strength) Compare(int with, int all, double usual)
     {
         const double sceptical = 0.7, step = 0.1;
-        var (sum, more) = (0.0, 0.0);
+        var (sum, more, mean) = (0.0, 0.0, 0.0);
         for (var i = -30; i <= 30; i++)
         {
             var times = Math.Exp(i * step);
             var share = usual * times / ((usual * times) + 1 - usual);
             var weight = Math.Pow(share, with) * Math.Pow(1 - share, all - with) * Math.Exp(-(i * step) * (i * step) / (2 * sceptical * sceptical));
-            sum += weight;
+            (sum, mean) = (sum + weight, mean + (weight * i * step));
             more += i > 0 ? weight : i == 0 ? weight / 2 : 0;
         }
-        return more / sum;
+        return (more / sum, Math.Exp(mean / sum));
     }
 
     // ---- announcing ----

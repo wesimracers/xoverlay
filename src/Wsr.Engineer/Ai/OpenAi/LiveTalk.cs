@@ -363,9 +363,9 @@ internal sealed class LiveTalk : ILiveVoiceSession
 
     private void WarnBeforeTheEnd(LiveLine line)
     {
-        if (_warned || line.EndsAt is not { } end || end - _clock.GetUtcNow() is not { TotalSeconds: > 0 and < WarnBefore }) return;
+        if (_warned || line.EndsAt is not { } end || end - _clock.GetUtcNow() is not { TotalSeconds: > 0 and < WarnBefore } left) return;
         _warned = true;
-        _events.Writer.TryWrite((Always, new LiveEndsSoon()));
+        _events.Writer.TryWrite((Always, new LiveEndsSoon(left)));
     }
 
     private void Arrived(LiveLine line, LineEvent news, double now)

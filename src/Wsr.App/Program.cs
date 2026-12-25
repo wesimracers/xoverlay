@@ -57,6 +57,8 @@ internal static class Program
         };
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32")] private static extern int TerminateProcess(nint process, uint code);
+
     private static int Start(string[] args)
     {
         // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
@@ -83,11 +85,12 @@ internal static class Program
         int result;
         using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
         {
-            result = app.Run(openWindow: app.FirstStart || !args.Contains(Background));
+            result = app.Run(openWindow: app.FirstStart || !args.Contains(Background) || !app.Settings.General.StartHidden);
             Crash.End();
         }
         Log.Info("ended");
         Log.Flush();
+        if (Environment.GetEnvironmentVariable("WSR_KILL") == "1") TerminateProcess(-1, (uint)result);
         return result;
     }
 
