@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
@@ -172,7 +173,7 @@ public sealed class TalkRadioTests
         };
         stage.Ask("What's the gap ahead?").UntilSilent();
 
-        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead")], stage.Handled);
+        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead") { Said = "What's the gap ahead?" }], stage.Handled);
         Assert.StartsWith("Gap ahead three point eight.", stage.Speaker.Said.Single(), StringComparison.Ordinal);
         Assert.Equal(0, stage.Quick.Started);
         // Later the brain knows that this was asked and answered.
@@ -677,16 +678,18 @@ public sealed class TalkRadioTests
 
     /// <summary>Of fifty cars it is the ones around him that he speaks of, and a list of all of them helps no recogniser.</summary>
     [Fact]
-    public void Whoever_hears_him_is_told_the_names_of_those_who_are_near()
+    public void Whoever_hears_him_is_told_the_names_of_those_who_are_near_and_his_own_words()
     {
         var stage = new TalkStage();
         var (race, simulator) = (stage.Race.State, new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gt3, 50)], Player = 25 }));
         var frame = new Frame();
         RaceInfo? field = null;
         simulator.RunUntil(300, 0.25, frame, now => race.Update(now, field ??= simulator.Info with { Drivers = [.. simulator.Info.Drivers.Select((driver, car) => driver! with { Name = $"Driver {car}" })] }));
+        stage.OwnWords.Add(new OwnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere, 0));
         stage.Ask(Hard).UntilSilent();
 
         var words = stage.Voice.Sessions[0].Request.Words;
+        Assert.Contains("sleepy", words);
         var rivals = race.Info.Drivers.Where(driver => driver!.CarIndex != race.Me).ToLookup(driver => words.Contains(driver!.Name), driver => Math.Abs(race.Standings.PlaceOf(driver!.CarIndex) - race.Standings.PlaceOf(race.Me)));
         Assert.Equal((20, 29), (rivals[true].Count(), rivals[false].Count()));
         Assert.True(rivals[true].Max() <= rivals[false].Min());

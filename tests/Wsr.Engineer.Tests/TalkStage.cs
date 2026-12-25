@@ -6,6 +6,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Setup;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
@@ -76,6 +77,7 @@ internal sealed class TalkStage
     public bool MaySpend { get; set; } = true;
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
     public List<ToolSpec> LookUps { get; } = [OtherAi.GetCar];
+    public List<OwnWord> OwnWords { get; } = [];
     public Func<ToolCall, FactSheet> LookUp { get; set; } = _ => new FactSheet(new Units(true, true), true).Block("car_63").Word("car", "63").Add("gap", 9.4f, FactKind.Seconds, 1);
 
     /// <summary>What the director does with words that need no brain.</summary>
@@ -105,7 +107,7 @@ internal sealed class TalkStage
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.
                 Line = HasVoice ? Voice : null,
-                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))), Store = Store, MaySpend = () => MaySpend,
+                Knows = new Knowledge((_, _) => Facts, LookUps, (call, _, _, _) => Task.FromResult(LookUp(call))) { Words = () => OwnWords }, Store = Store, MaySpend = () => MaySpend,
             };
         }
     }

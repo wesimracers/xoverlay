@@ -32,7 +32,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
     public void Do(AppCommand command) => Commands.Add(command);
     private static readonly CarLibrary Cars = new();
     /// <summary>Parts of the app that have a stand-in of their own.</summary>
-    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new StandInEars()];
+    public List<object> Extras { get; } = [new StandInDesk(), Cars, ShopStage.Nobody, new StandInTelemetry(), new Wsr.Core.Race.TargetWatch(), new StandInEars()];
     public T Service<T>() where T : class => Extras.OfType<T>().FirstOrDefault() ?? (T)(object)this;
 
     public IReadOnlyList<Screen> Screens { get; set; } = [new(1, "main", new Box(0, 0, 1920, 1080), new Box(0, 0, 1920, 1040), true, 1, 0.311f)];

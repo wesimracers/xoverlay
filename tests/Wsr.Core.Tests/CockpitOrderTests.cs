@@ -295,6 +295,8 @@ public sealed class CockpitOrderTests
         Assert.True(turn > 0);
         Assert.False(race.Orders.Add(new Order(OrderWhen.AtTurn, 77)));
         Assert.True(race.Orders.Add(new Order(OrderWhen.AtTurn, turn)));
+        // The same corner by its place: it can have a name of the driver's and no number.
+        Assert.True(race.Orders.Add(new Order(OrderWhen.AtTurn, race.Track.Corners[2].Apex, Words: "lift")));
         Assert.True(race.Orders.Add(new Order(OrderWhen.CanDrink)));
         var told = new List<OrderWhen>();
         simulator.RunUntil(700, 0.1, frame, _ =>
@@ -312,6 +314,6 @@ public sealed class CockpitOrderTests
                 }
             }
         });
-        Assert.Equal([OrderWhen.AtTurn, OrderWhen.CanDrink], told.Order());
+        Assert.Equal([OrderWhen.AtTurn, OrderWhen.AtTurn, OrderWhen.CanDrink], told.Order());
     }
 }

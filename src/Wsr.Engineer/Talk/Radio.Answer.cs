@@ -35,7 +35,7 @@ public sealed partial class Radio
         Settle();
         try
         {
-            var heard = Hearing.Understand(question.Text, _language) with { Car = GarageWords.Read(question.Text, _language) };
+            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words());
             if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);

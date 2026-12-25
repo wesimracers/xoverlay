@@ -319,6 +319,7 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("heard.txt")]
     [InlineData("said.txt")]
     [InlineData("for-a-brain.txt")]
+    [InlineData("puzzles.txt")]
     public void What_was_really_said_is_never_changed(string sentences)
     {
         foreach (var line in Words.Picture.Lines(sentences)) Assert.Equal(line[1], NearSounds.Repair(line[1], Languages.Parse(line[0]), []));
@@ -330,6 +331,9 @@ public sealed class LocalEarsTests : WithFolder
         const string said = "How far behind is the jack?";
         Assert.Equal("How far behind is the gap?", NearSounds.Repair(said, Language.English, []));
         Assert.Equal(said, NearSounds.Repair(said, Language.English, ["Jack Example", "Fox Corner"]));
+        // And a word of his own for the car stays his.
+        Assert.Equal("Se va de trompa.", NearSounds.Repair("Se va de tumba.", Language.Spain, []));
+        Assert.Equal("Se va de tumba.", NearSounds.Repair("Se va de tumba.", Language.Spain, ["tumba"]));
     }
 
     /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>

@@ -112,7 +112,7 @@ internal sealed class Parts : IDisposable
             }),
         };
         Loop.Watch(laps.Follow);
-        var view = new TargetWatch();
+        var view = new TargetWatch(work => Loop.Post(() => work(Overlays.Context.Race)));
         var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post)
         {
             Choosing = race =>

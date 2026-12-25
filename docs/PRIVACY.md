@@ -6,8 +6,9 @@
 |---|---|---|
 | Settings, recordings, what the app learned, notes about drivers | Stays on your PC, in your own folder or the one you share with other Windows users | Always |
 | Keys and sign-ins | Stay on your PC, encrypted by Windows. AI keys that you share with other Windows users of this PC lie in the shared folder, locked with the code that they type in | When you enter them |
-| Numbers of the race and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
+| Numbers of the race, what your own words for the car mean, and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
 | Driver names | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | Only while *Tell him the names of drivers* is on. Off: car numbers |
+| Your own names for corners, and your own words for the car | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | When the engineer speaks or thinks about a corner, and with your question |
 | Your voice | The service that listens for you. With the free ears no service at all: it stays on your PC, and nothing of it is kept | Only while you hold the talk button, and while you dictate a message for the chat: that button also works with one tap to begin and one to end |
 | What the engineer says | The service whose voice you chose. A voice of Windows says it on your PC | When he speaks, and once in advance for the few sentences that cannot wait |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |

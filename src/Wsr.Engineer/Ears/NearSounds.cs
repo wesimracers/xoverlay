@@ -25,7 +25,7 @@ internal static class NearSounds
     /// <summary>Another reading of the words from one place to another.</summary>
     private readonly record struct Change(int From, int To, string Said);
 
-    /// <param name="names">Of drivers and corners. They may sound like anything, and are always what was said.</param>
+    /// <param name="names">Of drivers and corners, and his own words for the car. They may sound like anything, and are always what was said.</param>
     public static string Repair(string text, Language language, IReadOnlyList<string> names)
     {
         if (IsClear(text, language)) return text;
