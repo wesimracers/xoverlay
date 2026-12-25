@@ -3,6 +3,7 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -75,7 +76,7 @@ public sealed class ResourcesFuelTests
     [Fact]
     public void What_was_learned_yesterday_counts_until_there_are_enough_laps_of_today()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9);
         yesterday.Race.End();
@@ -97,7 +98,7 @@ public sealed class ResourcesFuelTests
     [Fact]
     public void Yesterday_is_forgotten_when_today_is_something_else()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9);
         yesterday.Race.End();
@@ -112,7 +113,7 @@ public sealed class ResourcesFuelTests
     [InlineData("one", "GT3", "2026.12.16.02", 3f)]              // the same car after a new season
     public void Another_car_of_the_class_or_an_older_game_gives_only_the_first_idea(string car, string className, string build, float expected)
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         ResourcesStage Evening(string car, string of, string build)
         {
             var stage = new ResourcesStage(60, knowledge: notes);
@@ -258,7 +259,7 @@ public sealed class ResourcesFuelTests
     [InlineData(-0.57, 0.57, true)]
     public void Before_the_green_flag_the_rest_of_the_formation_lap_is_planned_too(double grid, double toCome, bool waiting)
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9);
         yesterday.Race.End();
@@ -389,7 +390,7 @@ public sealed class ResourcesFuelTests
     [Fact]
     public void After_a_change_from_wets_the_dry_laps_of_another_day_count()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var dry = new ResourcesStage(60, knowledge: notes).Start();
         dry.RunTo(9);
         dry.Race.End();
@@ -428,7 +429,7 @@ public sealed class ResourcesFuelTests
     [Fact]
     public void What_was_learned_counts_also_when_the_game_names_the_car_a_moment_later()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         var yesterday = new ResourcesStage(60, knowledge: notes).Start();
         yesterday.RunTo(9.5);
         yesterday.Stop(10, PitService.AllTyres);

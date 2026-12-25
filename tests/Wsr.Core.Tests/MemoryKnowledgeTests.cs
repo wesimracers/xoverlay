@@ -2,19 +2,14 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryKnowledgeTests : IDisposable
+public sealed class MemoryKnowledgeTests : WithFolder
 {
     private static readonly KnowledgeKey Pace = new("pace", Sim.IRacing, "iracing-435", "acuraarx06gtp");
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private readonly Later _worker = new();
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void What_is_saved_is_there_at_once_and_after_a_restart()
@@ -207,12 +202,10 @@ public sealed class MemoryKnowledgeTests : IDisposable
     [Fact]
     public void A_full_disk_loses_nothing_until_the_app_ends()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var store = Open();
+        var store = new KnowledgeStore(RefusingDisk(), _worker);
         store.Save(Pace, new Learned([5], []), LearnedJson.Default.Learned);
         _worker.Finish();
         Assert.Equal(5, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
-        File.Delete(_folder);
     }
 
     private KnowledgeStore Open()

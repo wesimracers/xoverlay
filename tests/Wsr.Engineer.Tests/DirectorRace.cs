@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -6,18 +5,9 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
-
-/// <summary>What was learned, kept in memory. What a race adds stays its own.</summary>
-internal sealed class TestShelf(TestShelf? below = null) : IKnowledge
-{
-    private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _documents = [];
-
-    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents.TryGetValue(key, out var found) ? found as T : below?.Load(key, type);
-
-    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _documents[key] = document;
-}
 
 /// <summary>
 /// An invented race and the engineer who watches it, on a track the driver has driven before. A test can change what the game shows,
@@ -28,9 +18,9 @@ internal sealed class DirectorRace
     /// <summary>Small field, long race, nothing goes wrong: every reason to speak comes from the test.</summary>
     public static readonly DemoScript Calm = DemoScript.Busy with { Field = [(DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 6)], Player = 6, Incidents = [], Seed = 5 };
 
-    private static readonly Lazy<TestShelf> Learned = new(static () =>
+    private static readonly Lazy<KeptKnowledge> Learned = new(static () =>
     {
-        var shelf = new TestShelf();
+        var shelf = new KeptKnowledge();
         var race = new DirectorRace(Calm, knowledge: shelf);
         race.Run(480, 0.05);
         race.Race.End();
@@ -44,7 +34,7 @@ internal sealed class DirectorRace
     {
         _simulator = new RaceSimulator(script ?? Calm);
         Info = _simulator.Info;
-        Race = new RaceState(knowledge ?? new TestShelf(Learned.Value));
+        Race = new RaceState(knowledge ?? new KeptKnowledge(Learned.Value));
         Planted.Silence(Race);
         set?.Invoke(Settings);
         Director = facts is null ? new Director(Line, Desk, () => Settings) { Notes = notes } : new Director(Line, Desk, () => Settings) { Notes = notes, Facts = facts };

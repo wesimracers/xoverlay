@@ -13,7 +13,7 @@ public sealed class OtherAiEarsTests
     /// <summary>A tenth of a second.</summary>
     private static readonly byte[] Sound = new byte[3200];
     private readonly FakeWeb _web = new();
-    private readonly OtherAiTill _till = new();
+    private readonly FakeSpending _till = new();
 
     [Fact]
     public async Task Google_hears_a_question_word_for_word()
@@ -48,7 +48,7 @@ public sealed class OtherAiEarsTests
             Assert.Equal("Qual é a diferença para o Muñoz?", await text);
         }
         Assert.True(line.Disposed);
-        Assert.Equal([new AiUsage("google", "gemini-transcribe-live-1", Seconds: 3210 / 32_000.0)], _till.Usages);
+        Assert.Equal([new AiUsage("google", "gemini-transcribe-live-1", Seconds: 3210 / 32_000.0)], _till.All);
     }
 
     [Theory]
@@ -91,7 +91,7 @@ public sealed class OtherAiEarsTests
             line.Arrive("""{"type":"transcript.done","text":"¿Cuánto falta para la parada?","duration":7.1}""");
             Assert.Equal("¿Cuánto falta para la parada?", await text);
         }
-        Assert.Equal([new AiUsage("xai", "grok-stt", Seconds: 0.2)], _till.Usages);
+        Assert.Equal([new AiUsage("xai", "grok-stt", Seconds: 0.2)], _till.All);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class OtherAiEarsTests
         Assert.Contains("\"languageCodes\":[\"es-419\"]", await refused.Sent(), StringComparison.Ordinal);
         Assert.Contains("\"languageCodes\":[]", await second.Sent(), StringComparison.Ordinal);
         Assert.Contains("\"languageCodes\":[]", await third.Sent(), StringComparison.Ordinal);
-        Assert.Empty(_till.Usages);
+        Assert.Empty(_till.All);
     }
 
     [Theory]
@@ -199,7 +199,7 @@ public sealed class OtherAiEarsTests
         hearing.Send(Sound);
 
         Assert.Equal((AiErrorKind.Network, true), (error.Error.Kind, error.Error.Retryable));
-        Assert.Single(_till.Usages);
+        Assert.Single(_till.All);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public sealed class OtherAiEarsTests
         line.Arrive("""{"setupComplete":{}}""");
         await using (var hearing = await GoogleEars(patience: 600).OpenAsync("", "en", [], default))
             Assert.Equal("", await hearing.FinishAsync(default));
-        Assert.Empty(_till.Usages);
+        Assert.Empty(_till.All);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -161,9 +162,9 @@ public sealed class ResourcesWeatherTests
     [Fact]
     public void What_wets_cost_is_remembered_for_the_class_here_and_everywhere()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         Play(Drying with { Weather = [new(0, 5, 0.3f), new(200, 4, 0), new(420, 2, 0), new(500, 1, 0)] }, 1000, notes);
-        Assert.Equal(["", "", "demo-park", "demo-park"], notes.Pages.Keys.Where(key => key.Topic == "wet-tyres").Select(key => key.Track).Order());
+        Assert.Equal(["", "", "demo-park", "demo-park"], notes.Texts.Keys.Where(key => key.Topic == "wet-tyres").Select(key => key.Track).Order());
         foreach (var name in new[] { "GTP", "GT3" })
         {
             var note = notes.Load(new KnowledgeKey("wet-tyres", Sim.IRacing, "demo-park", name), ResourceJson.Default.WetNote)!;

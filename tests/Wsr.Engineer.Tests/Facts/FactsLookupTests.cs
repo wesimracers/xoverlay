@@ -176,23 +176,6 @@ public sealed class FactsLookupTests
         Assert.Equal("not_measured", Ask("get_driving", inTurn3, play).Text("problem.why"));
     }
 
-    /// <summary>Between the brake and the throttle lies most of the time that a corner costs.</summary>
-    [Fact]
-    public void Of_one_corner_he_hears_brake_coasting_and_throttle_as_usual_and_as_at_his_best()
-    {
-        var play = new FactsRace(Script).To(900, 0.05);
-        var corner = play.Race.Driving.Corners.First(known => play.Race.Driving.BestAndUsual(known.Corner) is not null).Corner;
-        var (best, usual) = play.Race.Driving.BestAndUsual(corner)!.Value;
-        var sheet = Ask("get_driving", $$"""{"corner":{{corner}}}""", play);
-        foreach (var (name, pass) in new[] { ("usual", usual), ("best", best) })
-        {
-            Assert.Equal(pass.BrakePoint, sheet.Value($"corner.{name}_brake_point_m"), 0.51f);
-            Assert.Equal(pass.TrailBraking * 100, sheet.Value($"corner.{name}_trail_braking_pct"), 0.51f);
-            Assert.Equal(pass.CoastSeconds, sheet.Value($"corner.{name}_coasting_s"), 0.051f);
-            Assert.Equal(pass.ThrottlePoint, sheet.Value($"corner.{name}_throttle_behind_slowest_point_m"), 0.51f);
-        }
-    }
-
     [Fact]
     public void Whatever_an_AI_writes_nothing_breaks()
     {

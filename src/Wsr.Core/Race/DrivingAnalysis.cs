@@ -435,7 +435,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     /// <summary>
     /// The driver's quickest clean pass through a corner in conditions like those of the last lap, and how he usually takes it: the
-    /// middle of his speeds, of his brake and throttle points and of what lies between them. Null with fewer than three clean ones.
+    /// middle of his speeds, brake and throttle points. Null with fewer than three clean ones.
     /// </summary>
     public (CornerPass Best, CornerPass Usual)? BestAndUsual(int corner)
     {
@@ -444,7 +444,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         {
             Corner = corner, Time = Middle(pass => pass.Time), EntrySpeed = Middle(pass => pass.EntrySpeed), ApexSpeed = Middle(pass => pass.ApexSpeed), ExitSpeed = Middle(pass => pass.ExitSpeed),
             BrakePoint = Middle(pass => pass.BrakePoint), ThrottlePoint = Middle(pass => pass.ThrottlePoint), BalanceMiddle = Middle(pass => pass.BalanceMiddle),
-            TrailBraking = Middle(pass => pass.TrailBraking), CoastSeconds = Middle(pass => pass.CoastSeconds),
         });
 
         float Middle(Func<CornerPass, float> part) => TrackLap.MiddleOf([.. clean.Select(drive => part(drive.Pass)).Where(value => !float.IsNaN(value))]);

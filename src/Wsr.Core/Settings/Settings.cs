@@ -118,6 +118,7 @@ public sealed class AppSettings
 public sealed class GeneralSettings
 {
     public bool FirstRunDone;
+    public bool StartHidden = true;
     /// <summary>Look for a new version once a day. Never during a session, never installs by itself.</summary>
     public bool CheckForUpdates = true;
     /// <summary>The one-time notes the user has read, by id.</summary>
@@ -158,7 +159,6 @@ public sealed class LimitSettings
     /// <summary>Share of the whole processor in percent. Above it, overlays update less often.</summary>
     public float MaxCpuPercent = 5;
     public int MaxMemoryMb = 4096;
-    /// <summary>Write into the log what the app and every overlay cost, see <see cref="Doctor.CostDiary"/>.</summary>
     public bool Debug;
 }
 
