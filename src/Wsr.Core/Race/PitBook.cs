@@ -75,8 +75,8 @@ public sealed class CarPits
 /// </summary>
 public sealed partial class PitBook : RaceModule
 {
-    /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen; what happens in a Hole has no exact time; no visit to the pits costs less than LeastLost.</summary>
-    private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8;
+    /// <summary>Seconds. A shorter visit is a flicker; a car seen again after longer than LongAway may have stopped unseen; what happens in a Hole has no exact time; no visit to the pits costs less than LeastLost, hardly one less than MostLost, and no tow less than Towed.</summary>
+    private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8, MostLost = 15, Towed = 30;
     internal const double LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
     private const float Standstill = 0.05f;
@@ -250,8 +250,20 @@ public sealed partial class PitBook : RaceModule
         return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample);
     }
 
-    /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * BestPace(car, sample))) < LeastLost;
+    /// <summary>
+    /// It has come as far as at its pace: there was no time for the pits. On a long straight a quarter of the road is no quarter of the lap time, so the
+    /// piece of a lap goes by the curve. And whoever was away for long has lost a little on his best lap in every round.
+    /// </summary>
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample)
+    {
+        var (away, from, to, entry) = (sample.SeenAt - watch.SeenAt, watch.Place, sample.LapFraction, Race.Track.PitEntry);
+        // The first line of a race ends no lap, and every other one is counted a moment late.
+        var laps = Math.Max(0, Math.Round(Way(watch, sample) - LapPlace.Ahead(from, to)));
+        var late = away - Race.Curves.Seconds(car, from, to).Value - (laps == 0 ? 0 : laps * BestPace(car, sample));
+        // Nearly everywhere the pits lie around the line. Whoever has only moved on in the same lap has not been there, unless he was towed.
+        if (sample.LapsCompleted == watch.Laps && from <= to && !(from < entry && entry < to)) return !(late > Towed);
+        return Math.Abs(late) < Math.Min(MostLost, LeastLost + (away * 0.02));
+    }
 
     /// <summary>
     /// Its best lap may be one that nobody saw, so the word of the game counts too. The start and a stop can have made all of its first
