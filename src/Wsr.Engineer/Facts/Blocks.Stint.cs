@@ -241,15 +241,8 @@ internal sealed partial class Blocks
         Put("one_more_stop_costs", bill.ExtraStop, FactKind.Seconds, 0, Trust.Estimated);
         if (!(bill.LiftMetres > 0) || bill.LiftAt.Count == 0) return;
         Put("lift", MathF.Round(bill.LiftMetres / 5) * 5, FactKind.Metres);
-        At("first_where", PlaceOf(bill.LiftAt[0]));
-        if (bill.LiftAt.Count > 1) At("second_where", PlaceOf(bill.LiftAt[1]));
-    }
-
-    private Place PlaceOf(int corner)
-    {
-        foreach (var known in race.Track.Corners)
-            if (known.Number == corner) return race.Track.PlaceAt(known.Apex);
-        return default;
+        At("first_where", race.Track.PlaceOfCorner(bill.LiftAt[0]));
+        if (bill.LiftAt.Count > 1) At("second_where", race.Track.PlaceOfCorner(bill.LiftAt[1]));
     }
 
     /// <summary>Choices that will soon be gone. The most urgent one is called "door".</summary>

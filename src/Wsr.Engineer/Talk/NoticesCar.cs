@@ -131,19 +131,17 @@ internal sealed class FuelNotice() : Notice("fuel")
         if (happened.Kind == RaceEventKind.PitExited) (_outlook, _short, _shortOn) = (Outlook.Unknown, 0, -1);
         if (happened.Kind != RaceEventKind.TankLow || race.Pits[race.Me].InLane || LapOf(race) - _lowOn < AgainAfter) return;
         // With a stop in the plan before the tank is dry this is no news, and when it is dry on the next lap he is called in. Without any stop the finish counts.
-        var (left, plan) = (Scarcer(race).LapsLeft, race.Strategy.Plan);
-        if (race.Finish.LapsToGo <= left || RunsDry(race, Scarcer(race), WayToPits(race)) || plan is { Stops.Count: 0 } || (plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
+        var (left, plan) = (race.Scarcer.LapsLeft, race.Strategy.Plan);
+        if (race.Finish.LapsToGo <= left || RunsDry(race, race.Scarcer, WayToPits(race)) || plan is { Stops.Count: 0 } || (plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race) + left)
             || race.Strategy.Window is { First: > 0 and var first } && first <= LapOf(race)) return;
         Want(race, Name(race, "fuel.low", "energy.low"), 90);
     }
-
-    private static ResourcePlan Scarcer(RaceState race) => race.Energy.Limiting ? race.Energy : race.Fuel;
 
     private static string Name(RaceState race, string fuel, string energy) => race.Energy.Limiting ? energy : fuel;
 
     public override void Look(RaceState race)
     {
-        var plan = Scarcer(race);
+        var plan = race.Scarcer;
         // "Save fuel, so we reach the flag": then the strategist has said it.
         if (!IsRacing(race) || race.Pits[race.Me] is { InLane: true } or { StintLaps: < 1 } || !plan.Available || plan.LapsKnown < EnoughLaps || race.Strategy.Plan is not { Stops.Count: 0 } || race.Strategy.Goal.Kind == GoalKind.Save)
         {
@@ -178,7 +176,7 @@ internal sealed class FuelNotice() : Notice("fuel")
     {
         if (remark.Call is "fuel.low" or "energy.low") _lowOn = LapOf(race);
         // As long as no number was told, the first one is news.
-        else (_short, _shortOn) = remark.Call is "fuel.good" or "energy.good" ? (0, -1) : (remark.Call is "fuel.short" or "energy.short" ? -Scarcer(race).Margin : 0, LapOf(race));
+        else (_short, _shortOn) = remark.Call is "fuel.good" or "energy.good" ? (0, -1) : (remark.Call is "fuel.short" or "energy.short" ? -race.Scarcer.Margin : 0, LapOf(race));
     }
 
     /// <summary>"Good to the end": he has come home without another stop.</summary>

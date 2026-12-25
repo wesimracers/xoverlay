@@ -14,7 +14,7 @@ internal readonly record struct Straight(float From, float Metres, int Corner)
     {
         var slow = track.Corners.Where(corner => corner.Slows).ToArray();
         return [.. slow.Select((corner, i) => (corner, From: slow[(i + slow.Length - 1) % slow.Length].Exit))
-            .Select(way => new Straight(way.From, TrackCorners.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
+            .Select(way => new Straight(way.From, LapPlace.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
             .Where(straight => straight.Metres >= Shortest).OrderByDescending(straight => straight.Metres).Take(most)];
     }
 }
@@ -135,12 +135,12 @@ internal sealed class StrategyLifts(RaceState race)
         else if (float.IsNaN(driver.FellAt) && sample.Speed < driver.Top * (1 - Falls)) (driver.FellAt, driver.Follows) = (place, IsClose(car, place, sample.Speed));
     }
 
-    private bool IsOn(in Straight straight, float place) => TrackCorners.Ahead(straight.From, place) * race.Track.Length < straight.Metres + Behind;
+    private bool IsOn(in Straight straight, float place) => LapPlace.Ahead(straight.From, place) * race.Track.Length < straight.Metres + Behind;
 
     private bool IsClose(int car, float place, float speed)
     {
         for (var other = 0; other < race.Frame.CarCount; other++)
-            if (other != car && race.Frame.Cars[other].InWorld && !race.Frame.Cars[other].OnPitRoad && TrackCorners.Ahead(place, race.Frame.Cars[other].LapFraction) * race.Track.Length < speed * Follows) return true;
+            if (other != car && race.Frame.Cars[other].InWorld && !race.Frame.Cars[other].OnPitRoad && LapPlace.Ahead(place, race.Frame.Cars[other].LapFraction) * race.Track.Length < speed * Follows) return true;
         return false;
     }
 
@@ -148,7 +148,7 @@ internal sealed class StrategyLifts(RaceState race)
     private void Judge(Driver driver)
     {
         var straight = _straights[driver.On];
-        var before = float.IsNaN(driver.FellAt) ? 0 : Math.Max(0, straight.Metres + Behind - (TrackCorners.Ahead(straight.From, driver.FellAt) * race.Track.Length));
+        var before = float.IsNaN(driver.FellAt) ? 0 : Math.Max(0, straight.Metres + Behind - (LapPlace.Ahead(straight.From, driver.FellAt) * race.Track.Length));
         if (before > 0 && driver.Follows) return;
         var usual = driver.Usual.AsSpan(driver.On * Latest, Latest);
         if (float.IsFinite(usual[^1]))

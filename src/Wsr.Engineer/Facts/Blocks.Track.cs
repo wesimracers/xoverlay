@@ -53,7 +53,7 @@ internal sealed partial class Blocks
             if (run > 0) all++;
             if (run > longest) (longest, from) = (run, part - run + 1);
         }
-        if (all is > 0 and <= FieldScout.Parts / 4 && race.Track.PlaceAt((from + (longest / 2f)) / FieldScout.Parts) is { Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } place) Sheet.Where("damp_where", place);
+        if (all is > 0 and <= FieldScout.Parts / 4 && race.Track.PlaceAt((from + (longest / 2f)) / FieldScout.Parts) is { HasName: true } place) Sheet.Where("damp_where", place);
     }
 
     /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list. And how far the forecast looks when it does not say.</summary>
@@ -107,11 +107,7 @@ internal sealed partial class Blocks
     }
 
     /// <summary>How far it is to a place, as a share of the lap.</summary>
-    private float Way(float to)
-    {
-        var way = HasMe && Mine.InWorld ? to - Mine.LapFraction : to;
-        return way - MathF.Floor(way);
-    }
+    private float Way(float to) => LapPlace.Ahead(HasMe && Mine.InWorld ? Mine.LapFraction : 0, to);
 
     /// <summary>The next place of the lap that catches many drivers.</summary>
     public void Trap()
@@ -168,8 +164,7 @@ internal sealed partial class Blocks
         {
             var behind = -wind.WindSpeed * MathF.Cos(wind.WindFrom - race.Track.DirectionAt(corner.BrakingStart));
             var seconds = race.Curves.Seconds(race.Me, corner.BrakingStart - bit, corner.BrakingStart).Value;
-            // "At thirty percent of the lap" helps nobody at the wheel.
-            if (corner.Slows && behind >= felt && seconds < shortest && race.Track.PlaceAt(corner.Apex).Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn) (worst, shortest) = (corner, seconds);
+            if (corner.Slows && behind >= felt && seconds < shortest && race.Track.PlaceAt(corner.Apex).HasName) (worst, shortest) = (corner, seconds);
         }
         return worst;
     }
@@ -186,7 +181,7 @@ internal sealed partial class Blocks
         foreach (var known in race.Driving.Corners)
             if (corner > 0 ? known.Corner == corner : known.TypicalLoss >= worthIt && !(known.TypicalLoss <= found?.TypicalLoss)) found = known;
         if (found is null) return;
-        At("where", PlaceOf(found.Corner));
+        At("where", race.Track.PlaceOfCorner(found.Corner));
         Put("lost", found.TypicalLoss, FactKind.Seconds, 1);
         if (race.Driving.BestAndUsual(found.Corner) is var (best, usual)) WhatHeDoesBetterAtHisBest(best, usual);
     }

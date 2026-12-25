@@ -136,8 +136,8 @@ public sealed class AfterRacePage : Page
         Span<char> buffer = stackalloc char[16];
         return
         [
-            race.Track, race.Car, When(race.At), race.StartedFrom > 0 ? $"started {race.StartedFrom}{Ordinal(race.StartedFrom)}" : "", Count(race.Laps, "lap"), race.BestLap > 0 ? $"best {Format.LapTime(buffer, race.BestLap)}" : "",
-            race.Stops >= 0 ? Count(race.Stops, "stop") : "", race.Incidents >= 0 ? Count(race.Incidents, "incident point") : "",
+            race.Track, race.Car, When(race.At), race.StartedFrom > 0 ? $"started {race.StartedFrom}{Ordinal(race.StartedFrom)}" : "", Format.Count(race.Laps, "lap"), race.BestLap > 0 ? $"best {Format.LapTime(buffer, race.BestLap)}" : "",
+            race.Stops >= 0 ? Format.Count(race.Stops, "stop") : "", race.Incidents >= 0 ? Format.Count(race.Incidents, "incident point") : "",
         ];
     }
 
@@ -319,8 +319,6 @@ public sealed class AfterRacePage : Page
         var days = (DateTime.Now.Date - at.LocalDateTime.Date).Days;
         return days switch { 0 => $"today {at.LocalDateTime:HH:mm}", 1 => $"yesterday {at.LocalDateTime:HH:mm}", _ => at.LocalDateTime.ToString(at.LocalDateTime.Year == DateTime.Now.Year ? "d MMM HH:mm" : "d MMM yyyy") };
     }
-
-    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 
     private static string Ordinal(int number) => (number % 100) is >= 11 and <= 13 ? "th" : (number % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
 }

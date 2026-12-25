@@ -3,6 +3,12 @@ namespace Wsr.Core.Model;
 /// <summary>The game a frame came from.</summary>
 public enum Sim : byte { None, IRacing, LeMansUltimate, RFactor2 }
 
+public static class SimNames
+{
+    /// <summary>What people call the game, empty for none.</summary>
+    public static string Name(this Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => "" };
+}
+
 public enum SessionKind : byte { Unknown, Testing, Practice, Qualifying, WarmUp, Race }
 
 /// <summary>Where the session is. The order matters: Racing and later mean the clock counts.</summary>
