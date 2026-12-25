@@ -18,6 +18,9 @@ public sealed record Screen(nint Handle, string Id, Box Area, Box Work, bool Pri
         // Three monitors joined by the graphics card look like one very wide one. The driver gives the size of a single one.
         var width = Area.Width > Area.Height * 4 ? Area.Width / 3 : Area.Width;
         var pitch = look.ScreenInches > 0 ? look.ScreenInches * 25.4f / MathF.Sqrt(((float)width * width) + ((float)Area.Height * Area.Height)) : Pitch;
-        return float.IsNaN(pitch) ? 15 * Scale : MathF.Tan(ArcMinutes / 60 * MathF.PI / 180) * look.EyeDistance * 10 / pitch / DigitHeight;
+        return float.IsNaN(pitch) ? 15 * Scale : ValueMillimetres(look) / pitch;
     }
+
+    /// <summary>The same size on the glass.</summary>
+    public static float ValueMillimetres(LookSettings look) => MathF.Tan(ArcMinutes / 60 * MathF.PI / 180) * Math.Max(10, look.EyeDistance) * 10 / DigitHeight;
 }

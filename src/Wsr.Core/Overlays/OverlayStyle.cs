@@ -35,6 +35,7 @@ public sealed class OverlayStyle
         foreach (var option in spec.Options) Resolve(option, settings.Options.GetValueOrDefault(option.Id));
         Theme = look.Colors == ColorSet.ColorBlind ? Theme.ColorBlind : Theme.Standard;
         Plates = look.Plates;
+        Millimetre = valuePixels / Screen.ValueMillimetres(look);
         var size = SizeOf(valuePixels, settings.TextSize);
         (Wide, High) = (Times(settings.Wide, spec.Least.Wide), Times(settings.High, spec.Least.High));
         var start = spec.StartSize(settings.Options);
@@ -89,6 +90,8 @@ public sealed class OverlayStyle
     public int ValueHeight { get; }
     public int LabelHeight { get; }
     public float DigitWidth { get; }
+    /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
+    public float Millimetre { get; }
     public bool SeeThrough { get; }
     /// <summary>What the window starts from: a solid panel, or nothing.</summary>
     public Rgba Background => SeeThrough ? Rgba.Transparent : Theme.Panel;
