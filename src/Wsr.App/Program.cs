@@ -54,17 +54,10 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
-            _ => Leave(Start(args)),
+            _ => Start(args),
         };
-        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and after
-        // an update or a restart the next copy waits for this one.
-        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), (uint)result);
-        return result;
-    }
-
-    /// <summary>All is saved. At an ordinary end Windows' voices would wait five seconds for a thread of theirs that is gone already, and so long would Windows wait that shuts down, or the new version after an update.</summary>
-    private static int Leave(int result)
-    {
+        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and so long
+        // would Windows wait that shuts down, or the next copy after an update or a restart.
         Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), result);
         return result;
     }
