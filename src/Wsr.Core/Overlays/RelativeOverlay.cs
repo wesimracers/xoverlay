@@ -90,7 +90,7 @@ public sealed class RelativeOverlay : Overlay
             list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, style.Theme.Caution, TextAlign.Center);
         var cells = new CarRow(context, style, list, row.Car, driver)
         {
-            Place = race.Standings.TryRow(row.Car, out var place) ? place.ClassPosition : race.Frame.Cars[row.Car].ClassPosition, SameLap = row.LapsApart == 0, Plate = plate.Plate, Ink = plate.Ink,
+            Place = race.Standings.TryRow(row.Car, out var place) ? place.ClassPosition : race.Frame.Cars[row.Car].ClassPosition, PlacesGained = place.PlacesGained, SameLap = row.LapsApart == 0, Plate = plate.Plate, Ink = plate.Ink,
         };
         foreach (var column in style.Columns)
         {

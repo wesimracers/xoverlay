@@ -54,9 +54,9 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | `NRG` 61% | Le Mans Ultimate: the virtual energy this car has left, grey when that is some seconds old |
 | `TAP` say again | What a short press of your talk button does now |
 
-**Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
+**Relative** counts the seconds as iRacing's own Relative (F3) does: what *your* car needs for the way between you and the other one, whoever is in front and whatever he drives. So both boxes show the same number. A GTP that stands 3.0 s behind your GT3 is there a little sooner than that; when it really arrives is what the traffic line and the engineer tell you.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** is the same table in the car and out of it: your class with the first places and the cars around you, and below it the first cars of every other class under a heading of their own. How many rows each part has is your choice. In a race the table stands still: when *your* car crosses the start/finish line, places, GAP and INT of all cars are measured in that one moment, and nothing moves until you come there again. LAST, tyres, PIT and the like come as they happen. While you stand in the pits or watch, the first car of your class sets the beat. If you would rather see it move all the time: *Race → Standings → All the time*.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 

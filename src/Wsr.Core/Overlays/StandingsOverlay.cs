@@ -6,24 +6,17 @@ using Wsr.Core.Util;
 namespace Wsr.Core.Overlays;
 
 /// <summary>
-/// The player's class: the first places, the cars around him, a dotted line where places are left out. While he drives the
-/// other classes have one line each, in the garage everybody is there. The leader of a class has no gap, so his lap stands
-/// in that place.
+/// The player's class: the first places, the cars around him, a dotted line where places are left out. Below it the first ones of every other class
+/// under a heading of their own. It is the same table in the car and out of it, and in a race it moves only when he comes over the line, see
+/// <see cref="StandingsBoard.Shown"/>. The leader of a class has no gap, so his lap stands in that place.
 /// </summary>
 public sealed class StandingsOverlay : Overlay
 {
     private const int MostClasses = 16;
-    /// <summary>Rows in the garage: at the normal text size they leave the lower corner of a monitor to the tyres.</summary>
-    private const int MostRows = 38;
-    /// <summary>Of a class that does not fit as a whole at least these many cars are shown.</summary>
-    private const int FewestRows = 3;
     /// <summary>Seconds. Who has won or lost a place has a small arrow for so long.</summary>
     private const double News = 5;
     /// <summary>Laps until the next stop of a car that needs none.</summary>
     private const float NoStop = float.PositiveInfinity;
-    private readonly (double Until, bool Up)[] _moved = new (double, bool)[Frame.MaxCars];
-    private RaceState? _race;
-    private long _seen;
 
     public override OverlaySpec Spec { get; } = new()
     {
@@ -42,7 +35,7 @@ public sealed class StandingsOverlay : Overlay
             new NumberOption("top", "Places from the top", "Of your class, always shown.", 3, 0, 10, 1),
             new NumberOption("ahead", "Places ahead of you", "", 3, 1, 15, 1),
             new NumberOption("behind", "Places behind you", "", 3, 1, 15, 1),
-            new NumberOption("others", "Rows for each other class", "While you drive. In the garage you see everybody.", 1, 0, 5, 1),
+            new NumberOption("others", "Rows for each other class", "Under the name of the class. 0 = only your own class.", 1, 0, 5, 1),
             CarColumns.AverageLaps,
             new SwitchOption("best-laps", "Fastest last laps", "The three best last laps of your class above the table.", false),
             new SwitchOption("headers", "Column headers", "", true),
@@ -54,26 +47,13 @@ public sealed class StandingsOverlay : Overlay
     /// <summary>What stands above the rows: the name of the class, the headings, the three fastest last laps.</summary>
     private static int Head(OverlayStyle style) => style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0) + (style.Switch("best-laps") ? style.HeaderHeight : 0);
 
-    /// <summary>Rows of the player's class while he drives.</summary>
+    /// <summary>Rows of the player's class.</summary>
     private static int OwnRows(OverlayStyle style) => (int)(style.Number("top") + style.Number("ahead") + style.Number("behind")) + 1;
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style)
-    {
-        var rows = context.Garage && AllRows(context.Race) is > 0 and var all ? Math.Min(MostRows, all) : DrivingRows(context.Race, style);
-        return (style.TableWidth, Head(style) + (rows * style.RowHeight));
-    }
-
-    /// <summary>Every car there is now, and a line for each other class.</summary>
-    private static int AllRows(RaceState race)
-    {
-        var rows = -1;
-        foreach (var table in race.Standings.Classes)
-            if (table.Count > 0) rows += 1 + table.Count;
-        return rows;
-    }
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, Head(style) + (RowsOf(context.Race, style) * style.RowHeight));
 
     /// <summary>Counted from the list of entries: that is complete from the start, the order on track comes later.</summary>
-    private static int DrivingRows(RaceState race, OverlayStyle style)
+    private static int RowsOf(RaceState race, OverlayStyle style)
     {
         Span<(int Class, int Cars)> classes = stackalloc (int, int)[MostClasses];
         var count = 0;
@@ -89,8 +69,8 @@ public sealed class StandingsOverlay : Overlay
         if (count == 0) return OwnRows(style);
         // Without a car of his own the first class stands in for his.
         var mine = race.Info.Driver(race.Me)?.ClassId ?? classes[0].Class;
-        var rows = 0;
-        foreach (var (type, cars) in classes[..count]) rows += Math.Min(cars, type == mine ? OwnRows(style) : (int)style.Number("others"));
+        var (rows, others) = (0, (int)style.Number("others"));
+        foreach (var (type, cars) in classes[..count]) rows += type == mine ? Math.Min(cars, OwnRows(style)) : others > 0 ? 1 + Math.Min(cars, others) : 0;
         return rows;
     }
 
@@ -99,7 +79,6 @@ public sealed class StandingsOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var race = context.Race;
-        ReadNews(race);
         var own = Own(race.Standings);
         if (own is not null) ClassStrip(context, style, list, 0, own);
         var y = style.RowHeight;
@@ -115,73 +94,44 @@ public sealed class StandingsOverlay : Overlay
         }
         if (own is null) return;
 
-        var room = (list.Height - y) / style.RowHeight;
-        if (context.Garage) Everybody(context, style, list, y, own, room);
-        else Folded(context, style, list, y, own, room);
+        AllClasses(context, style, list, y, own, (list.Height - y) / style.RowHeight);
     }
 
     /// <summary>His class. As long as nobody of it is there, the first one in which somebody is.</summary>
     private static ClassTable? Own(StandingsBoard standings)
     {
-        if (standings.Mine is { Count: > 0 } mine) return mine;
-        foreach (var table in standings.Classes)
-            if (table.Count > 0) return table;
-        return null;
+        ClassTable? first = null;
+        foreach (var table in standings.Shown)
+        {
+            if (table.Count == 0) continue;
+            if (table.ClassId == standings.Mine?.ClassId) return table;
+            first ??= table;
+        }
+        return first;
     }
 
-    /// <summary>His class, and one line or a few for each other one. Those stand at the bottom: nothing moves when a car of his class leaves.</summary>
-    private void Folded(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable own, int room)
+    /// <summary>His class, and the first ones of each other class under its name. Those stand at the bottom: nothing moves when a car of his class leaves.</summary>
+    private void AllClasses(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable own, int room)
     {
-        var classes = context.Race.Standings.Classes;
+        var classes = context.Race.Standings.Shown;
         var (each, others) = ((int)style.Number("others"), 0);
         foreach (var table in classes)
-            if (table != own) others += Math.Min(table.Count, each);
+            if (table != own && table.Count > 0 && each > 0) others += 1 + Math.Min(table.Count, each);
         // The window keeps its size while he drives, however many join meanwhile. What room there is belongs to his class first.
         others = Math.Clamp(room - Math.Min(own.Count, OwnRows(style)), 0, others);
-        Rows(context, style, list, y, own, Math.Min(OwnRows(style), room - others), isFolded: false);
-        if (others == 0) return;
+        Rows(context, style, list, y, own, Math.Min(OwnRows(style), room - others));
         y = list.Height - (others * style.RowHeight);
-        list.Fill(new Box(0, y - 1, list.Width, 1), style.Theme.Line);
-        foreach (var table in classes)
-        {
-            if (table == own) continue;
-            var rows = Math.Min(Math.Min(table.Count, each), others);
-            Rows(context, style, list, y, table, rows, isFolded: true);
-            y += rows * style.RowHeight;
-            others -= rows;
-        }
-    }
-
-    /// <summary>One class after the other. When there are more cars than rows, his class comes first and the others share the rest.</summary>
-    private void Everybody(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable own, int room)
-    {
-        var classes = context.Race.Standings.Classes;
-        var (waiting, later) = (0, 0);
-        foreach (var table in classes)
-            if (table != own && table.Count > 0) (waiting, later) = (waiting + 1, later + 1 + table.Count);
-        var rows = Math.Min(own.Count, Math.Max(room - (waiting * (1 + FewestRows)), Math.Min(OwnRows(style), room)));
-        Rows(context, style, list, y, own, rows, isFolded: false);
         foreach (var table in classes)
         {
             if (table == own || table.Count == 0) continue;
-            y += rows * style.RowHeight;
-            room -= rows + 1;
-            if (room <= 0) return;
+            // A name without a car under it says nothing.
+            if (others < 2) return;
             ClassStrip(context, style, list, y, table);
-            y += style.RowHeight;
-            // A small class leaves its rows to those that come after it, and they leave theirs to a large one.
-            later -= 1 + table.Count;
-            rows = Math.Clamp(Math.Max((room - (waiting - 1)) / waiting, room - later), 1, Math.Min(table.Count, room));
-            Rows(context, style, list, y, table, rows, isFolded: false);
-            waiting--;
+            var rows = Math.Min(Math.Min(table.Count, each), others - 1);
+            Rows(context, style, list, y + style.RowHeight, table, rows);
+            y += (rows + 1) * style.RowHeight;
+            others -= rows + 1;
         }
-    }
-
-    private void ReadNews(RaceState race)
-    {
-        if (!ReferenceEquals(race, _race)) (_race, _seen) = (race, 0);
-        while (race.Events.TryNext(ref _seen, out var happened))
-            if (happened.Kind is RaceEventKind.PositionGained or RaceEventKind.PositionLost) _moved[happened.Car] = (happened.Clock + News, happened.Kind == RaceEventKind.PositionGained);
     }
 
     /// <summary>The class in words on its colour, the player's place in it, and how strong the field is.</summary>
@@ -254,8 +204,7 @@ public sealed class StandingsOverlay : Overlay
     }
 
     /// <summary>The first places, then those around the player. Without him in it: from the top.</summary>
-    /// <param name="isFolded">Another class, folded to a line or a few: its plate stands in place of the leader's number one.</param>
-    private void Rows(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable table, int rows, bool isFolded)
+    private static void Rows(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable table, int rows)
     {
         rows = Math.Min(rows, table.Count);
         if (rows <= 0) return;
@@ -268,44 +217,41 @@ public sealed class StandingsOverlay : Overlay
         var top = me < 0 ? rows : Math.Min(rows - 1 - ahead, (int)style.Number("top"));
         var from = me < 0 ? top : Math.Clamp(me - ahead, top, table.Count - (rows - top));
         for (var i = 0; i < rows; i++)
-            Row(context, style, list, y + (i * style.RowHeight), table, i < top ? i : from + i - top, me, fastest, isFolded);
+            Row(context, style, list, y + (i * style.RowHeight), table, i < top ? i : from + i - top, me, fastest);
         if (top > 0 && from > top && rows > top) TableParts.LeftOut(list, style, y + (top * style.RowHeight));
     }
 
-    private void Row(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable table, int index, int me, int fastest, bool isFolded)
+    private static void Row(OverlayContext context, OverlayStyle style, DisplayList list, int y, ClassTable table, int index, int me, int fastest)
     {
         var (race, theme) = (context.Race, style.Theme);
         ref readonly var row = ref table.Rows[index];
         if (race.Info.Driver(row.Car) is not { } driver) return;
         var mine = index == me;
-        if (mine || isFolded) list.Fill(new Box(0, y, list.Width, style.RowHeight), mine ? theme.Mine : theme.PanelAlt);
+        if (mine) list.Fill(new Box(0, y, list.Width, style.RowHeight), theme.Mine);
         var plate = ClassPlates.For(driver, style.Plates, TableParts.ClassRank(race, table.ClassId));
-        if (mine || isFolded) TableParts.ClassBar(list, style, y, style.RowHeight, plate);
+        if (mine) TableParts.ClassBar(list, style, y, style.RowHeight, plate);
         var isMarked = !mine && context.MarkedCars.Contains(row.Car);
         if (isMarked) list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, theme.Caution, TextAlign.Center);
         // The heading has the colour of the class already. In its rows only the player's own car wears it.
         var cells = new CarRow(context, style, list, row.Car, driver)
         {
-            Place = row.ClassPosition, SameLap = me < 0 || row.LapsDown == table.Rows[me].LapsDown, Fastest = row.Car == fastest, Plate = mine ? plate.Plate : theme.Line, Ink = mine ? plate.Ink : theme.Key,
+            Place = row.ClassPosition, PlacesGained = row.PlacesGained, SameLap = me < 0 || row.LapsDown == table.Rows[me].LapsDown, Fastest = row.Car == fastest, Plate = mine ? plate.Plate : theme.Line, Ink = mine ? plate.Ink : theme.Key,
         };
         foreach (var column in style.Columns)
         {
             var cell = new Box(column.X, y, column.Width, style.RowHeight);
             switch (column.Spec.Id)
             {
-                case "pos" when isFolded && index == 0:
-                    var aside = isMarked ? style.Unit : 0;
-                    TableParts.Plate(list, style, cell with { X = cell.X + aside, Width = cell.Width - aside }, plate.Code, plate.Plate, plate.Ink, style.Label);
-                    break;
                 case "pos":
                     cells.Draw("pos", cell);
-                    if (isMarked || !(race.Now < _moved[row.Car].Until)) break;
-                    var (up, size) = (_moved[row.Car].Up, 3 * style.Unit);
-                    list.Shape(new Box(cell.X - (style.Unit / 2), cell.Y + ((cell.Height - size) / 2), size, size), up ? Shapes.TriangleUp : Shapes.TriangleDown, up ? theme.Gain : theme.Loss);
+                    var (movedAt, places) = race.Standings.MovedIn(row.Car);
+                    if (isMarked || race.Now - movedAt >= News) break;
+                    var size = 3 * style.Unit;
+                    list.Shape(new Box(cell.X - (style.Unit / 2), cell.Y + ((cell.Height - size) / 2), size, size), places > 0 ? Shapes.TriangleUp : Shapes.TriangleDown, places > 0 ? theme.Gain : theme.Loss);
                     break;
                 // Without a race the gap is the difference of the best laps.
                 case "gap" or "interval" when race.FeelsFirst && mine: TableParts.Later(list, style, cell); break;
-                case "gap" when row.Car == table.Leader: LeadersLap(list, style, cell, race, row.Car, mine ? theme.LabelOnMine : theme.Label); break;
+                case "gap" when row.Car == table.Leader: LeadersLap(list, style, cell, race, table, mine ? theme.LabelOnMine : theme.Label); break;
                 case "gap": Behind(list, style, cell, race, row.LapsDown, row.GapToLeader, mine ? theme.Key : theme.Text, style.Value); break;
                 case "interval" when index == 0: break;
                 case "interval":
@@ -330,13 +276,11 @@ public sealed class StandingsOverlay : Overlay
     // ---- cells ----
 
     /// <summary>The leader is behind nobody: on which lap he is, or his best lap where that decides.</summary>
-    private static void LeadersLap(DisplayList list, OverlayStyle style, Box cell, RaceState race, int car, Rgba color)
+    private static void LeadersLap(DisplayList list, OverlayStyle style, Box cell, RaceState race, ClassTable table, Rgba color)
     {
         Span<char> buffer = stackalloc char[16];
-        // Who has finished has done that many laps, whatever the game goes on counting.
-        var lap = race.Laps[car] is { Finished: true, All: [.., var last] } ? last.Number : race.Session.Racing ? race.Frame.Cars[car].Lap : 0;
-        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, race.Laps.BestOf(car), 2), style.Value, color, TextAlign.Right);
-        else if (lap > 0) list.Text(cell, Format.Line(buffer, $"L{lap}"), style.Value, color, TextAlign.Right);
+        if (!race.Session.IsRace) list.Text(cell, Format.LapTime(buffer, race.Laps.BestOf(table.Leader), 2), style.Value, color, TextAlign.Right);
+        else if (table.LeaderLap > 0) list.Text(cell, Format.Line(buffer, $"L{table.LeaderLap}"), style.Value, color, TextAlign.Right);
     }
 
     /// <summary>Whole laps, else tenths in a race, hundredths where the best lap decides, whole seconds from a hundred on.</summary>

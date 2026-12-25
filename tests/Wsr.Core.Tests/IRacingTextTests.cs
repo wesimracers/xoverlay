@@ -1,7 +1,9 @@
 using System.Text;
 using Wsr.Core.Demo;
+using Wsr.Core.Drawing;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Setup;
 using Wsr.Tests;
 
@@ -212,5 +214,29 @@ public sealed class IRacingTextTests
         var parser = new SessionText(new StageCars(new CarFacts { Paths = ["ferrari296gt3"], Class = "GT3" }));
         var info = parser.Read(Encoding.UTF8.GetBytes(Weekend + Drivers(" - CarIdx: 1", "   CarPath: \"ferrari296gt3\"", "   CarClassShortName: ")), 0).Info;
         Assert.Equal("GT3", info.Driver(1)!.ClassName);
+    }
+
+    /// <summary>
+    /// His race against AI: the game names no class there. The Porsche in front gave its name to all of them, "PORS", his Corvette was as grey as the BMWs of the
+    /// class below, and the field had a strength of "0.0k" because he alone has a rating, and that is 1.
+    /// </summary>
+    [Fact]
+    public void In_a_race_against_AI_a_class_is_called_what_most_of_its_models_are()
+    {
+        var parser = new SessionText(new StageCars(new CarFacts { Paths = ["bmwm2csr"], Class = "M2" }));
+        var info = parser.Read(Encoding.UTF8.GetBytes(Weekend + Drivers([.. Car(0, "porsche991rsr", "Porsche 911 RSR", 100, "0x33ceff"), .. Car(1, "c8rvettegte", "Corvette C8.R", 100, "0x33ceff", isAi: false),
+            .. Car(2, "ferrari488gte", "Ferrari 488 GTE", 100, "0x33ceff"), .. Car(3, "bmwm2csr", "BMW M2 CS", 4073, "0xff5888"), .. Car(4, "somecar", "Some Car", 7, "0x53ff77")])), 0).Info;
+        ClassPlate Plate(int car) => ClassPlates.For(info.Driver(car)!, PlateStyle.RealPlates, 1);
+        Assert.Equal(["GTE", "GTE", "GTE", "M2", "Some Car"], info.Drivers.Select(driver => driver!.ClassName));
+        Assert.All([0, 1, 2], car => Assert.Equal(("GTE", Rgba.Rgb(0xF7E733)), (Plate(car).Code, Plate(car).Plate)));
+        // A class that we do not know has the colour of the game: two grey ones would look like one.
+        Assert.Equal(("M2", Rgba.Rgb(0xFF5888)), (Plate(3).Code, Plate(3).Plate));
+        Assert.Equal(("SOME", Rgba.Rgb(0x53FF77)), (Plate(4).Code, Plate(4).Plate));
+        Assert.Equal(-1, info.Driver(1)!.Rating);
+
+        static string[] Car(int index, string path, string name, int type, string color, bool isAi = true) =>
+        [
+            $" - CarIdx: {index}", $"   CarPath: \"{path}\"", $"   CarScreenNameShort: {name}", $"   CarClassID: {type}", "   CarClassShortName: ", $"   CarClassColor: {color}", $"   IRating: {(isAi ? 0 : 1)}", $"   CarIsAI: {(isAi ? 1 : 0)}",
+        ];
     }
 }

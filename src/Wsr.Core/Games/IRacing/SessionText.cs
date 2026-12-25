@@ -298,11 +298,14 @@ internal sealed class SessionText(ICarLibrary cars)
         {
             if (!whole && entries.IsLast) break;
             if (ReadDriver(entries.Current, out var points) is not { } driver) continue;
-            drivers[driver.CarIndex] = _drivers.ElementAtOrDefault(driver.CarIndex) is { } known && known == driver ? known : driver;
+            drivers[driver.CarIndex] = driver;
             incidents[driver.CarIndex] = points;
             last = Math.Max(last, driver.CarIndex);
         }
         Array.Resize(ref drivers, last + 1);
+        NameClasses(drivers);
+        for (var i = 0; i < drivers.Length; i++)
+            if (drivers[i] is { } driver && _drivers.ElementAtOrDefault(i) is { } known && known == driver) drivers[i] = known;
         if (!drivers.SequenceEqual(_drivers)) (_drivers, _changed) = (drivers, true);
         _incidents = incidents;
         ReadTyres(part);
@@ -315,6 +318,23 @@ internal sealed class SessionText(ICarLibrary cars)
             Path = mine?.CarPath ?? "", Name = mine?.CarName ?? "", TankLitres = (float)(tank * share), WholeTankLitres = (float)tank, Wheelbase = _facts?.Wheelbase ?? float.NaN, RebuiltIn = _facts?.RebuiltIn ?? "", SetupPassedTech = passed != 0,
         });
         if (_setup is not null && (_setup.CarPath != _car.Path || _setup.Name != _car.SetupName || _setup.Origin != _origin)) Keep(ref _setup, _setup with { CarPath = _car.Path, Name = _car.SetupName, Origin = _origin });
+    }
+
+    /// <summary>
+    /// In a race against AI the game gives no class a name. Then it is what most models of the class are called: our library knows some, others have it
+    /// in their own name or folder ("c8rvettegte"). It is one name for all of them, or the Porsche that leads would give its own to every Corvette.
+    /// </summary>
+    private void NameClasses(DriverEntry?[] drivers)
+    {
+        foreach (var type in drivers.OfType<DriverEntry>().Where(static driver => driver is { ClassName: "", IsPaceCar: false }).GroupBy(static driver => driver.ClassId).ToList())
+        {
+            var models = type.DistinctBy(static driver => driver.CarPath).ToList();
+            var name = models.Select(model => cars.Find(model.CarPath)?.Class is { Length: > 0 } known ? known : ClassWords.CodeIn($"{model.CarName} {model.CarPath}"))
+                .Where(static name => name.Length > 0).GroupBy(static name => name).MaxBy(static same => same.Count())?.Key;
+            if (name is null && models.Count == 1) name = models[0].CarName;
+            if (name is null) continue;
+            foreach (var driver in type) drivers[driver.CarIndex] = driver with { ClassName = name };
+        }
     }
 
     private static float Positive(in TextLines lines) => lines.Number() is > 0 and var number ? (float)number : float.NaN;
@@ -366,7 +386,8 @@ internal sealed class SessionText(ICarLibrary cars)
                 case "CarClassColor": classColor = lines.Color(); break;
                 // In a replay from a file it is one second for every class.
                 case "CarClassEstLapTime": lap = LapTime(lines) is > 5 and var usual ? usual : float.NaN; break;
-                case "IRating": rating = lines.Whole() is > 0 and var known ? known : -1; break;
+                // Alone against AI he has a rating of 1, which is none.
+                case "IRating": rating = lines.Whole() is > 1 and var known ? known : -1; break;
                 case "LicString": licence = Text(lines); break;
                 case "LicColor": licenceColor = lines.Color(); break;
                 case "FlairID": flair = lines.Whole(); break;
@@ -377,7 +398,6 @@ internal sealed class SessionText(ICarLibrary cars)
             }
         }
         if (index is < 0 or >= Frame.MaxCars) return null;
-        if (className.Length == 0) className = cars.Find(path)?.Class ?? "";
         return new DriverEntry
         {
             CarIndex = index, EntryId = StableHash.Of(team > 0 ? team : user, team > 0 || user > 0 ? "" : name, carId), Name = name, TeamName = teamName, DriverId = user, CarNumber = number,

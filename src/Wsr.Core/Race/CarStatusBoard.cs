@@ -178,8 +178,9 @@ public sealed class CarStatusBoard : RaceModule
         if (elapsed < PaceWindow) return;
         // Not PaceCurves.Seconds: it follows a slower car after a quarter of a lap, and a car that limps home would be a normal one.
         state.Pace = elapsed < PaceWindow * 2 ? (float)elapsed / Usual(Race.Curves.CellTimes(car), state.PaceFrom, sample.LapFraction) : float.NaN;
+        // Behind a car of a slower class everybody is as slow as that one, in a race of four classes on an oval for whole laps. Who is not even as fast as the slowest class has a problem of his own.
+        state.Slow = state.Pace > 1.15f && state.Pace > (state.Slow ? 1.15f : 1.4f) * FieldPace() && !(elapsed < 1.15f * SlowestClass(state.PaceFrom, sample.LapFraction));
         (state.PaceFrom, state.PaceAt) = (sample.LapFraction, sample.SeenAt);
-        state.Slow = state.Pace > 1.15f && state.Pace > (state.Slow ? 1.15f : 1.4f) * FieldPace();
     }
 
     /// <summary>Seconds the car needed for this piece in its own last laps. NaN when they are not known.</summary>
@@ -195,6 +196,14 @@ public sealed class CarStatusBoard : RaceModule
             at = next;
         }
         return seconds;
+    }
+
+    /// <summary>Seconds that the slowest class of the race usually needs for this piece. NaN as long as nobody has driven a whole lap.</summary>
+    private float SlowestClass(float from, float to)
+    {
+        var slowest = float.NaN;
+        foreach (var table in Race.Standings.Classes) slowest = float.MaxNumber(slowest, Usual(Race.Curves.ClassCellTimes(table.ClassId), from, to));
+        return slowest;
     }
 
     /// <summary>In rain everybody is slower than usual: the middle car of the field.</summary>

@@ -201,10 +201,10 @@ public sealed class PagesTests
     }
 
     [Fact]
-    public void Gaps_in_the_standings_can_be_live()
+    public void The_standings_can_change_all_the_time()
     {
         var app = App();
-        Open("Race", app).ScrollTo("As they are now", 600, 400).Click("As they are now");
+        Open("Race", app).ScrollTo("All the time", 600, 400).Click("All the time");
         Assert.True(app.Settings.Race.LiveGaps);
     }
 

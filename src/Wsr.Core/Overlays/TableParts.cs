@@ -247,6 +247,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     public bool SameLap { get; init; }
     /// <summary>His last lap is the best one of the class.</summary>
     public bool Fastest { get; init; }
+    /// <summary>Places won since the start, for the column of that name. Null when nobody knows.</summary>
+    public int? PlacesGained { get; init; }
     public Rgba Plate { get; init; }
     public Rgba Ink { get; init; }
 
@@ -338,10 +340,10 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
 
     private void Gained(Box cell)
     {
-        if (!_race.Standings.TryRow(car, out var row)) return;
+        if (Place <= 0) return;
         Span<char> buffer = stackalloc char[12];
         var theme = style.Theme;
-        if (row.PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
+        if (PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
         else list.Text(cell, Format.Missing, style.Value, theme.Off, TextAlign.Right);
     }
 }
