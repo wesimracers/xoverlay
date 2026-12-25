@@ -40,6 +40,8 @@ public sealed partial class Radio
         public int Rate { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
+        /// <summary>So many seconds the microphone has needed to wake up. What he has said until then is lost.</summary>
+        public double Deaf { get; set; }
         /// <summary>Why nobody can understand him. Known already while he talks, and told when he is done.</summary>
         public AiError? Fault { get; set; }
         public bool IsUp { get; set; }
@@ -138,7 +140,11 @@ public sealed partial class Radio
     {
         if (_press != press) return;
         // The knock says: now I hear you. Some microphones take half a second to wake up.
-        if (!press.IsHeard) _speaker.Click(down: true);
+        if (!press.IsHeard)
+        {
+            _speaker.Click(down: true);
+            press.Deaf = Math.Max(0, Now - press.Since - (sound.Length / 2.0 / press.Rate));
+        }
         press.IsHeard = true;
         press.Kept?.Add(sound);
         if (press.Line is { } line) Send(line, sound);
