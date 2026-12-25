@@ -339,7 +339,7 @@ public sealed partial class WeatherTrend
         foreach (var lap in laps)
         {
             if (!lap.CountsForPace) continue;
-            if (TyreMark.KindOf(lap.Tyre) == TyreKind.Wet && lap.Wetness >= 3) wet.Add(lap.Time);
+            if (TyreMark.KindOf(lap.Tyre) == TyreKind.Wet && lap.Wetness >= WeatherSample.WetFrom) wet.Add(lap.Time);
             else if (TyreMark.KindOf(lap.Tyre) == TyreKind.Dry) best = float.MinNumber(best, lap.Time);
         }
         wet.Sort();
