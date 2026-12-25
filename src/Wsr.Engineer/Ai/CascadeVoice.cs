@@ -181,7 +181,7 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
         {
             try
             {
-                if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. The page Engineer shows what to do.", null, Retryable: false));
+                if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. Choose who listens on the engineer page.", null, Retryable: false));
                 var all = new List<byte[]>();
                 for (var tries = 0; ; tries++)
                 {
