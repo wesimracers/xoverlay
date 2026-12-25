@@ -17,7 +17,7 @@ using Wsr.Engineer.Audio;
 namespace Wsr.App.Tests;
 
 /// <summary>A bad evening for the parts that belong to Windows.</summary>
-[Collection(WholeRaces.Name)]
+[Collection(Alone.Name)]
 public sealed class RaceNightTests
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 1 };

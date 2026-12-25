@@ -1,14 +1,11 @@
 using System.Diagnostics;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class SafeFileTests : IDisposable
+public sealed class SafeFileTests : WithFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-").FullName;
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
-
     /// <summary>At the start the app reads about twenty files. When Windows lets it into none of them, he must not wait two seconds for each.</summary>
     [Fact]
     public void A_folder_that_refuses_everything_costs_one_wait_and_not_twenty()

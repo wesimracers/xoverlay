@@ -15,15 +15,9 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>Nights on which the games themselves go mad: whatever they write, nothing falls over. More and longer ones: WSR_NIGHTS=500, beginning with WSR_NIGHT=1000.</summary>
-public sealed class RaceNightTests : IDisposable
+public sealed class RaceNightTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20, RaceSeconds = 500, FuelAtStart = 0.2f };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Theory]
     [InlineData(Sim.IRacing)]

@@ -18,15 +18,9 @@ namespace Wsr.Core.Tests;
 /// too. A second app looks at a game that never stumbles. What the first one claims to know must be what the second one knows.
 /// More and longer ones: WSR_NIGHTS=500, beginning with WSR_NIGHT=1000.
 /// </summary>
-public sealed class RaceNightGameTests : IDisposable
+public sealed class RaceNightGameTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Theory]
     [InlineData(Sim.IRacing, 1)]
