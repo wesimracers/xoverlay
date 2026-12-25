@@ -140,7 +140,4 @@ public sealed record EventRules
     /// <summary>iRacing's series tag that decides whether fuel and tyres are done together (IMSA, NEC, DTM...).</summary>
     public string SeriesTag { get; init; } = "";
     public bool Official { get; init; }
-
-    /// <summary>In iRacing the rules of these series let the crew work on the tyres while the fuel runs in.</summary>
-    public static bool BothAtOnce(string seriesTag) => seriesTag is "IMSA" or "NEC" or "DTM";
 }

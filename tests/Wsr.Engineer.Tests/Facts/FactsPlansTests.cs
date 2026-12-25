@@ -272,10 +272,12 @@ public sealed class FactsPlansTests : IDisposable
     [Fact]
     public void Every_door_is_told_by_its_own_call()
     {
-        Plant(Race.Strategy, "Doors", new Door[] { new(DoorKind.SkipAStop, Lap + 2, 30, 0.03f), new(DoorKind.OtherTyres, Lap + 5, 12, float.NaN) });
+        Plant(Race.Strategy, "Doors", new Door[] { new(DoorKind.SkipAStop, Lap + 2, 30, 0.03f, -1), new(DoorKind.OtherTyres, Lap + 5, 12, float.NaN, -1), new(DoorKind.CoverRival, Lap + 1, 6, float.NaN, 3) });
         string At(int laps) => Speaker.For(Language.English).Number(Lap + laps);
         Assert.Equal("Last chance to skip the stop. Save three percent.", Say("door.skip-stop"));
         Assert.Equal($"Wets pay only until lap {At(5)}. Decide now, I think.", Say("door.tyres"));
+        Assert.Equal($"To keep him behind we stop by lap {At(1)}, I think.", Say("door.cover"));
+        Assert.Null(Say("door.undercut"));
         Assert.Equal(Race.Info.Driver(3)!.CarNumber, Play.Whole().Text("door_3.car"));
     }
 

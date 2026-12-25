@@ -22,7 +22,7 @@ public sealed class TargetMemoryTests
         {
             race.Target.Update();
             shelf.Follow(race);
-            _ = race.Target.Then(5);
+            _ = (race.Target.At(1), race.Target.Then(5));
         }));
     }
 }

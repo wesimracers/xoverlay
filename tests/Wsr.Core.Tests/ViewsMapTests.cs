@@ -169,7 +169,7 @@ public sealed class ViewsMapTests
         var track = new TrackView
         {
             Outline = Circle, Corners = corners, Damp = 0b111 | (0b11UL << 30), Slippery = new SlipperyStretch[] { new(3 / 11f, 0.4f, 0.1f, 5, 0) },
-            Traps = new TrapPlace[] { new(5 / 11f, 5, 5), new(5.5f / 11, 5, 5), new(0.94f, 5, 5) },
+            Traps = new TrapPlace[] { new(5 / 11f, 5, 5, false), new(5.5f / 11, 5, 5, false), new(0.94f, 5, 5, false) },
         };
         for (var again = 0; again < 2; again++)
         {
@@ -369,7 +369,7 @@ public sealed class ViewsMapTests
         var style = Style(("shape", shape));
         Corner[] corners = [new() { Official = 1, Apex = 0.1f }, new() { Official = 2, Apex = 0.5f }];
         SlipperyStretch[] slippery = [new(0.2f, 0.3f, 0.1f, 5, 0)];
-        TrapPlace[] traps = [new(0.7f, 5, 5)];
+        TrapPlace[] traps = [new(0.7f, 5, 5, false)];
         _stage.Context.Pointed = new PointedCar(Other(), double.PositiveInfinity);
         _stage.AssertNoGarbage(_overlay, (chosen, list) => _overlay.Draw(new TrackView { Outline = Circle, Corners = corners, Slippery = slippery, Traps = traps, Damp = 0b111, StopLoss = 35 }, _stage.Context, chosen, list), style);
         _stage.AssertNoGarbage(_overlay, style: style);

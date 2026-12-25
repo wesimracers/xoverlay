@@ -19,8 +19,8 @@ public sealed class DirectorReasonTests
     /// <summary>What a module says from lap five on, and what he makes of it.</summary>
     public static TheoryData<string, string> Reasons => new()
     {
-        { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "far door", "" }, { "cheap door", "" },
-        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "free tyres", "tyres.free" },
+        { "skip a stop", "door.skip-stop" }, { "saving already", "" }, { "other tyres", "door.tyres" }, { "undercut", "door.undercut" }, { "cover", "door.cover" }, { "far door", "" }, { "cheap door", "" },
+        { "too dear", "saving.too-dear" }, { "not known", "saving.unknown" }, { "where", "goal.save saving.where" }, { "low sun", "sun.low" }, { "tailwind", "wind.tail" }, { "headwind", "" }, { "light tailwind", "" }, { "free tyres", "tyres.free" },
         { "points go", "points.budget" }, { "points gone", "limits.count" }, { "slicks", "tyres.switch" }, { "slicks maybe", "tyres.maybe" }, { "one car on slicks", "" },
         { "drying", "track.drying" }, { "rain soon", "rain.coming" }, { "last race", "last-race" }, { "damage", "answer.damage" },
         { "another plan", "plan.changed" }, { "another letter", "plan.letter" }, { "tomorrow", "box.next pit.ask" },
@@ -38,6 +38,8 @@ public sealed class DirectorReasonTests
                 race.Plan = OneStop with { Save = 0.1f };
                 break;
             case "other tyres": Open(DoorKind.OtherTyres, Lap + 2, 20); break;
+            case "undercut": Open(DoorKind.Undercut, Lap + 2, 20); break;
+            case "cover": Open(DoorKind.CoverRival, Lap + 2, 20); break;
             case "far door": Open(DoorKind.SkipAStop, Lap + 12, 20); break;
             case "cheap door": Open(DoorKind.SkipAStop, Lap + 2, 3); break;
             case "too dear": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(2, 10, 30, 8, 6, float.NaN, [], Trust.Measured)); break;
@@ -74,7 +76,7 @@ public sealed class DirectorReasonTests
             case "tomorrow": race.Plan = OneStop with { Stops = [OneStop.Stops[0] with { Lap = Lap + 1 }] }; break;
         }
 
-        void Open(DoorKind kind, int last, float worth) => Planted.Set(strategy, nameof(StrategyDesk.Doors), new[] { new Door(kind, last, worth, 0.03f) });
+        void Open(DoorKind kind, int last, float worth) => Planted.Set(strategy, nameof(StrategyDesk.Doors), new[] { new Door(kind, last, worth, 0.03f, -1) });
 
         void Points(int gone, float chance)
         {
@@ -101,6 +103,13 @@ public sealed class DirectorReasonTests
         {
             frame.Weather.Wetness = 3;
             // It stands low, right behind the first corner.
+            if (reason.EndsWith("wind", StringComparison.Ordinal) && race.Race.Track.Corners.Count > 0)
+            {
+                // The track is a circuit, so a wind that comes from ahead in one corner comes from behind in another. In the "headwind" all of them are too light.
+                var fastest = race.Race.Track.Corners.Where(corner => corner.Slows).MaxBy(corner => corner.ApexSpeed)!;
+                frame.Weather.WindFrom = race.Race.Track.DirectionAt(fastest.BrakingStart) + (reason == "headwind" ? 0 : MathF.PI);
+                frame.Weather.WindSpeed = reason == "tailwind" ? 12 : 4;
+            }
             if (reason == "low sun" && race.Race.Track.Corners is [var first, ..]) (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, race.Race.Track.DirectionAt(first.BrakingStart));
         };
         race.To(Lap, 0.02f);
@@ -178,7 +187,7 @@ public sealed class DirectorReasonTests
         race.Modules = state =>
         {
             var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
-            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.3f, 2, 0, 0) });
+            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.1f, 0.3f, 2, 0, 0) });
         };
         race.Until(() => race.Times("coach") > 0, 400);
         race.Run(5);

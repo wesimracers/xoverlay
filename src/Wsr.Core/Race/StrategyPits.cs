@@ -140,15 +140,6 @@ internal sealed class StrategyPits(RaceState race)
 
     private bool IsNow(CrewRule rule) => rule.Tag == race.Info.Rules.SeriesTag && rule.Official == race.Info.Rules.Official;
 
-    /// <summary>iRacing: seconds for a whole tank and for four tyres, as long as nobody has seen this crew at work.</summary>
-    /// <param name="name">Of the car, with that of its class where it is known.</param>
-    internal static (float Fill, float Four) UsualCrew(string seriesTag, string name)
-    {
-        var kind = 0;
-        while (!StrategyClass.IsOneOf(name, Crews[kind].Names)) kind++;
-        return (seriesTag == "NEC" ? SlowFill : Crews[kind].Fill, seriesTag == "DTM" ? QuickTyres : Crews[kind].Four);
-    }
-
     private PitTimes Usual()
     {
         var name = StrategyClass.NameOf(race.Info.Driver(race.Me));
@@ -157,8 +148,10 @@ internal sealed class StrategyPits(RaceState race)
         var tag = race.Info.Rules.SeriesTag;
         if (race.Info.Sim == Sim.IRacing)
         {
-            var (fill, four) = UsualCrew(tag, name);
-            return new PitTimes { LitresPerSecond = tank / fill, FourTyres = four, TwoTyres = four / 2, DriverChange = 30, TyresBesideFuel = EventRules.BothAtOnce(tag) };
+            var (_, fill, four) = Array.Find(Crews, crew => StrategyClass.IsOneOf(name, crew.Names));
+            if (tag == "NEC") fill = SlowFill;
+            if (tag == "DTM") four = QuickTyres;
+            return new PitTimes { LitresPerSecond = tank / fill, FourTyres = four, TwoTyres = four / 2, DriverChange = 30, TyresBesideFuel = tag is "IMSA" or "NEC" or "DTM" };
         }
         // LMU: the game's own table for LMP3 and GT3, the rules of its balance for GTE, and LMP2 as others have measured it.
         var rate = StrategyClass.IsOneOf(name, "gte") ? tank / 30 : StrategyClass.IsOneOf(name, "lmp3") ? 2.86f : StrategyClass.IsOneOf(name, "lmp2") ? 1.9f : StrategyClass.IsOneOf(name, "gt3") ? 3.4f : 4;

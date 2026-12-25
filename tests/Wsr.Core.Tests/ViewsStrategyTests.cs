@@ -166,15 +166,15 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     [Fact]
     public void A_chance_says_what_it_is_worth_and_until_when_and_leaves_when_it_is_gone()
     {
-        Door[] doors = [new(DoorKind.SkipAStop, 20, 22.4f, 0.031f), new(DoorKind.LongerStint, 21, 9, float.NaN), new(DoorKind.OtherTyres, 28, 14, float.NaN)];
+        Door[] doors = [new(DoorKind.SkipAStop, 20, 22.4f, 0.031f, -1), new(DoorKind.CoverRival, 21, 9, float.NaN, _stage.CarAt(2)), new(DoorKind.OtherTyres, 28, 14, float.NaN, -1)];
         var list = Draw(Moment with { Doors = doors });
         // Minus is faster, as in every table.
-        Assert.Equal(["SKIP A STOP|save 3%|~−22 s|this lap", "LONGER STINT|~−9 s|until L21", "WET TYRES|~−14 s|decide by L28"], ViewsStage.Rows(list)[^3..].Select(Joined));
+        Assert.Equal(["SKIP A STOP|save 3%|~−22 s|this lap", "COVER P2|~−9 s|until L21", "WET TYRES|~−14 s|decide by L28"], ViewsStage.Rows(list)[^3..].Select(Joined));
         // The last two laps stand on a plate of the colour that says "now".
         Assert.Equal(2, list.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution));
         Assert.Equal((Theme.Standard.Panel, Theme.Standard.Panel, Theme.Standard.Text), (ColorOf("this lap", list), ColorOf("until L21", list), ColorOf("decide by L28", list)));
         // At the line the strategist needs a moment: until then nobody is offered what he cannot have any more.
-        Assert.Equal(["LONGER STINT|~−9 s|this lap", "WET TYRES|~−14 s|decide by L28"], Rows(Moment with { Lap = 21, Doors = doors })[^2..].Select(Joined));
+        Assert.Equal(["COVER P2|~−9 s|this lap", "WET TYRES|~−14 s|decide by L28"], Rows(Moment with { Lap = 21, Doors = doors })[^2..].Select(Joined));
     }
 
     [Fact]
@@ -182,7 +182,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
     {
         var stage = new ViewsStage(0) { Edit = frame => Array.ForEach(Enumerable.Range(0, frame.CarCount).ToArray(), car => frame.Cars[car].Tyre = TyreMark.Unknown) };
         stage.Run(40);
-        Assert.Contains("OTHER TYRES", ViewsStage.Texts(stage.Draw(Overlay, compose: (style, list) => StrategyOverlay.Draw(Moment with { Doors = [new(DoorKind.OtherTyres, 28, 14, float.NaN)] }, stage.Race, style, list))));
+        Assert.Contains("OTHER TYRES", ViewsStage.Texts(stage.Draw(Overlay, compose: (style, list) => StrategyOverlay.Draw(Moment with { Doors = [new(DoorKind.OtherTyres, 28, 14, float.NaN, -1)] }, stage.Race, style, list))));
     }
 
     /// <summary>The sign of an estimate may be a text of its own.</summary>
@@ -307,7 +307,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
                 Plan = plan, Options = plan is null ? [] : [plan, .. others], Window = random.Next(3) == 0 ? (-1, -1) : (lap + random.Next(-4, 12), lap + random.Next(0, 25)), NetPosition = random.Next(0, 61),
                 Rejoin = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => Back(random.Next(0, 61), random.NextSingle() * 2, random.Next(0, 13), (Trust)random.Next(0, 4)) with { GapAhead = random.Next(40) == 0 ? float.PositiveInfinity : random.NextSingle() * 60 })],
                 Next = [.. Enumerable.Range(0, random.Next(0, 9)).Select(_ => lap + random.Next(-6, 18)).Select(first => new NextMark((NextKind)random.Next(0, 6), first, first + random.Next(-1, 12), cars[random.Next(cars.Length)]))],
-                Doors = [.. Enumerable.Range(0, random.Next(0, 4)).Select(_ => new Door((DoorKind)random.Next(0, 3), lap + random.Next(0, 16), random.Next(5, 200), random.Next(2) == 0 ? float.NaN : random.NextSingle() * 0.08f))],
+                Doors = [.. Enumerable.Range(0, random.Next(0, 4)).Select(_ => new Door((DoorKind)random.Next(0, 5), lap + random.Next(0, 16), random.Next(5, 200), random.Next(2) == 0 ? float.NaN : random.NextSingle() * 0.08f, cars[random.Next(cars.Length)]))],
                 Letters = plan is null ? [] : [('A', plan), ('B', others[0]), ('C', others[1]), ('D', others[2])],
                 Goal = new((GoalKind)random.Next(0, 4), (GoalReason)random.Next(1, 7), cars[random.Next(cars.Length)], random.Next(2) == 0 ? float.NaN : random.Next(0, 200), random.Next(0, 200), random.NextSingle(), lap),
                 Orders = [.. Enumerable.Range(0, random.Next(0, 3)).Select(_ => new Order((OrderWhen)random.Next(0, 12), lap + random.Next(0, 14), "gap-ahead", (Side)random.Next(0, 4)))],
@@ -338,7 +338,7 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         });
         Assert.InRange(laps, 3, 6);
         Assert.InRange(pictures, laps, laps + 3);
-        var now = Moment with { Doors = [new(DoorKind.LongerStint, 21, 9, 0.03f)], Next = [new(NextKind.RivalStop, 21, 23, 3)], Orders = [new(OrderWhen.GapUnder, 2)], Goal = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, 0, 1) };
+        var now = Moment with { Doors = [new(DoorKind.CoverRival, 21, 9, 0.03f, 2)], Next = [new(NextKind.RivalStop, 21, 23, 3)], Orders = [new(OrderWhen.GapUnder, 2)], Goal = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, 0, 1) };
         _stage.AssertNoGarbage(Overlay, (style, list) => StrategyOverlay.Draw(now, _stage.Race, style, list));
         _stage.AssertNoGarbage(Overlay);
     }

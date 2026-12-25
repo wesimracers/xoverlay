@@ -36,6 +36,7 @@ public sealed record RadioSetup(EngineerParts Parts, ITextToSpeech Windows, Engi
         public int SampleRate => 24_000;
         public IReadOnlyList<VoiceInfo> Voices => [];
         public bool Exact => true;
+        public TimeSpan LeadTime => TimeSpan.Zero;
 
         public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
         {

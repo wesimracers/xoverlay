@@ -161,7 +161,7 @@ public sealed class GarageTalkTests
         Hear(stage, "test.when", from);
         Say(stage, "After.", "setup.offer");
         Say(stage, "Quick.", "test.first-run");
-        Assert.Equal((Feeling.Understeer, FeelingPhase.Exit), (Test(stage).Complaint, stage.Lab.View.Test!.Where));
+        Assert.Equal((Feeling.Understeer, FeelingPhase.Exit), (Test(stage).Complaint, Test(stage).Where));
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class GarageTalkTests
             Say(stage, said, "setup.complaint");
             Say(stage, "It pushes on exit.", "setup.offer");
             Say(stage, "Quick.", "test.first-run");
-            Assert.InRange((stage.Lab.View.Test!.EndsAt - stage.Lab.Clock) / 60, least - 2, most + 1);
+            Assert.InRange(Test(stage).SecondsLeft / 60, least - 2, most + 1);
         }
     }
 

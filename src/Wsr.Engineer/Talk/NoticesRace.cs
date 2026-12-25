@@ -234,8 +234,9 @@ internal sealed class DoorNotice() : Notice("last-chances")
         {
             var door = doors[i];
             if (!(door.Worth > WorthTelling) || door.LastLap < lap || door.LastLap - lap > LapsBefore || Math.Abs(door.LastLap - _told[(int)door.Kind]) < SameDoor || IsTaken(race, door)) continue;
-            if (door.Kind == DoorKind.LongerStint) continue;
-            Want(race, door.Kind == DoorKind.SkipAStop ? "door.skip-stop" : "door.tyres", AsLongAsTrue);
+            var call = door.Kind switch { DoorKind.SkipAStop => "door.skip-stop", DoorKind.OtherTyres => "door.tyres", DoorKind.Undercut => "door.undercut", DoorKind.CoverRival => "door.cover", _ => "" };
+            if (call.Length == 0) continue;
+            Want(race, call, AsLongAsTrue, new(door.Car));
             return;
         }
         Drop();
@@ -247,7 +248,7 @@ internal sealed class DoorNotice() : Notice("last-chances")
             && (door.Kind != DoorKind.OtherTyres || (TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me)));
 
     protected override void Over(RaceState race, Remark remark) =>
-        _told[(int)(remark.Call == "door.skip-stop" ? DoorKind.SkipAStop : DoorKind.OtherTyres)] = LapOf(race) + LapsBefore;
+        _told[(int)(remark.Call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival })] = LapOf(race) + LapsBefore;
 }
 
 /// <summary>Whether saving fuel is worth it, and where it costs least.</summary>
