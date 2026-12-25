@@ -126,7 +126,7 @@ public sealed class RaceFinish : RaceModule
         for (var car = 0; car < Frame.CarCount; car++)
         {
             ref readonly var sample = ref Frame.Cars[car];
-            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + ShareOfLap(car, sample.LapFraction), sample.SeenAt);
+            if (sample.InWorld) _seen[car] = (Race.Session.Phase < SessionPhase.Racing ? 0 : sample.LapsCompleted + sample.Miscount + ShareOfLap(car, sample.LapFraction), sample.SeenAt);
             else if (sample.LapsCompleted > _seen[car].Distance) _seen[car] = (sample.LapsCompleted, Frame.SessionTime);
             _plans[car] = Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver ? PlanOf(car, driver) : default;
         }
@@ -198,11 +198,8 @@ public sealed class RaceFinish : RaceModule
     private void CountDown(in Plan mine)
     {
         LapsToGo = (float)(LapsTotal - mine.Distance);
-        // The way to the line is known to the metre. The half lap that a tank must last beyond a clock would be one stop too many here, for whoever
-        // has filled just enough. And on the last lap nobody comes in any more, however long he has been out.
         var driving = LapsToGo * mine.Pace;
-        var stops = LapsToGo > 1 || mine.InLane > 0 ? Lost(mine, driving - (mine.Pace / 2), 0, out _) : 0;
-        SecondsToGo = (float)Math.Max(0, driving + stops);
+        SecondsToGo = (float)Math.Max(0, driving + Lost(mine, driving, 0, out _));
     }
 
     /// <summary>

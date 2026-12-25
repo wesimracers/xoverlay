@@ -445,8 +445,8 @@ public sealed class ChatDeskTests : IDisposable
         await Dictate();
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);
-        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection.") && _panel.Note == "Probably not sent: no connection.", step: 0);
-        Assert.Equal("thanks, box in two laps", _panel.Draft);
+        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection."), step: 0);
+        Assert.Equal(("Probably not sent: no connection.", "thanks, box in two laps"), (_panel.Note, _panel.Draft));
         line.Arrive(Message("9", "Driver", "thanks, box in two laps", user: "100"));
         await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
     }
@@ -506,7 +506,7 @@ public sealed class ChatDeskTests : IDisposable
         _web.On(Write, 401, "{}").On("https://id.twitch.tv/oauth2/token", 400, """{"status":400,"message":"Invalid refresh token"}""");
         Press(CommandKind.SendReply);
         await _time.Until(() => _voice.Said.Contains(certain), step: 0);
-        await _time.Until(() => _panel.Note == "Not sent: The Twitch login has ended. Please sign in again.", step: 0);
+        Assert.Equal("Not sent: The Twitch login has ended. Please sign in again.", _panel.Note);
         _time.Advance(3);
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);

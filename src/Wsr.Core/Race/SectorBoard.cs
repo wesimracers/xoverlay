@@ -140,7 +140,8 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
             _lapsChosen++;
             Choose(best);
         }
-        if (!(lap.Time < sectors.BestLap)) return;
+        // The book of laps knows which ones may be the best: not the first one of a race in iRacing.
+        if (!(lap.Time < sectors.BestLap && lap.Time <= Race.Laps[car].Best)) return;
         sectors.BestLap = lap.Time;
         sectors.Last.CopyTo(sectors.OnBest, 0);
     }
