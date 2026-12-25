@@ -46,6 +46,23 @@ foreach ($kind in @(@('iracing', 'iRacingSim64DX11'), @('lmu', 'Le Mans Ultimate
     if ($log -match ' error ') { $failed += "${name}: there are errors in the log" }
 }
 
+# A replay that somebody has saved: nobody drives, and the overlays follow the picture all the same.
+$data = "$Out/replay"
+New-Item -ItemType Directory -Force $data | Out-Null
+$on = @{}
+foreach ($id in 'relative', 'standings', 'rpm', 'info', 'inputs', 'map', 'weather') { $on[$id] = @{ on = $true } }
+@{ general = @{ firstRunDone = $true }; limits = @{ debug = $true }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
+$running = Start-Process "$Game/iRacingSim64DX11.exe" -ArgumentList 'iracing', 'replay=yes', 'event=71234999', 'at=600', 'minutes=5', "log=$data/game.txt" -PassThru
+Start-Sleep 5
+$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--background' -PassThru
+Start-Sleep 45
+Shot 'replay'
+$running.Kill(); Stop-Process $p; $p.WaitForExit()
+$log = Get-Content "$data/logs/*.log"
+$log
+if ($log -match ' error ') { $failed += 'replay: there are errors in the log' }
+if (-not ($log -match 'relative')) { $failed += 'replay: the overlays did not follow it' }
+
 # An evening against a coach. His laps lie among the driver's setups, one of them in the wrong folder, and a faster one comes
 # while he is out of the car. Nobody clicks on anything: the app has to find them, and to be heard where they brake.
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes

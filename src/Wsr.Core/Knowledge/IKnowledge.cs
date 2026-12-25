@@ -41,6 +41,16 @@ public abstract record KnowledgeDocument
     public virtual int Understands => 1;
 }
 
+/// <summary>Knows all that is stored, and what comes new as long as it lives itself. For a race that is only looked at: nothing of it is kept.</summary>
+public sealed class BorrowedKnowledge(IKnowledge known) : IKnowledge
+{
+    private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _new = [];
+
+    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _new.TryGetValue(key, out var found) ? found as T : known.Load(key, type);
+
+    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _new[key] = document;
+}
+
 /// <summary>Remembers nothing. For tests and for people who switch learning off.</summary>
 public sealed class NoKnowledge : IKnowledge
 {
