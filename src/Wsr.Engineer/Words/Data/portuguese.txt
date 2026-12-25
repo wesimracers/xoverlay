@@ -444,9 +444,8 @@ hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | co
 hear.energy = energia | energia virtual
 hear.battery = bateria | carga da bateria | nivel da bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
-  | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima | faltarem | faltar | faltando | resta | restarem | restar | restando | antes do fim | antes do final | para o final
+  | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima
   | falta muito | faltam muitas | falta quanto
-hear.to-go = falta | faltam | faltarem | faltar | faltando | resta | restam | restarem | restar | restando | fim | final
 hear.tyres = pneus | nesses pneus | nestes pneus | com esses pneus | com estes pneus | desgaste | borracha | desgaste dos pneus | jogo de pneus
 hear.position = posicao | lugar | onde estou | onde eu estou | que lugar | qual posicao | em que posicao | em que lugar | onde estamos | que posicao | colocacao
 hear.last = ultima volta | boa volta | bela volta | volta boa | otima volta | grande volta | tempo da volta | ultima | volta anterior | tempo da ultima volta | tempo de volta | meu ultimo tempo | meu tempo | quanto fiz | quanto eu fiz
@@ -461,14 +460,12 @@ hear.pit = quando é minha parada | quando é a minha parada | quando é que par
   | entrar nas boxes | parar nos boxes | paro em que volta | paramos em que volta | em que volta paramos | é nessa volta | é nesta volta | é essa volta | é esta volta | quanto falta para a parada | quanto falta para a paragem
   | quantas voltas para a parada | quantas voltas para a paragem | quantas voltas ate a parada | quantas voltas ate a paragem | quantas voltas faltam para a parada | quantas voltas faltam para a paragem | quando vou entrar
   | quando vamos parar | quando vamos entrar | quando que para | quando que eu paro | quando que eu entro | que volta que eu paro | que volta que paro | em que volta que eu paro | quando que a gente para
-  | ^ nessa $ | ^ nesta $ | é nessa $ | é nesta $ | ^ é essa $ | ^ é esta $ | nessa ou na proxima | nesta ou na proxima | nessa volta ou na proxima | nesta volta ou na proxima
+  | ^ nessa volta $ | ^ nesta volta $ | ^ esta volta $ | ^ nessa $ | ^ nesta $ | é nessa $ | é nesta $ | ^ é essa $ | ^ é esta $ | nessa ou na proxima | nesta ou na proxima | nessa volta ou na proxima | nesta volta ou na proxima
   | quanto falta para parada | quanto falta para parar | falta quanto para parada | falta quanto para parar | quantas voltas para parada | quantas voltas para parar | quantas voltas faltam para parada | quantas voltas faltam para parar | faltam quantas voltas para parada | faltam quantas voltas para parar | faltam quantas para parar | falta quantas para parar
   | quanto falta para o pit | quanto falta para o box | quantas voltas para o pit | quantas voltas para o box | faltam quantas voltas para o pit | faltam quantas voltas para o box | quando a gente entra | quando entramos
 hear.now = box nessa volta | box nesta volta | box essa volta | box esta volta | box agora | paro nessa volta | paro nesta volta | paro nessa | paro nesta | paro agora | paro ja | paramos nessa volta | paramos nesta volta
   | paramos agora | entro nessa volta | entro nesta volta | entro nessa | entro nesta | entro agora | entro ja | entramos nessa volta | entramos nesta volta | entramos agora | é para entrar | é para entrar agora | é para parar
-  | é para parar agora | a gente para nessa volta | a gente para nesta volta | a gente para nessa | a gente para agora | a gente entra nessa volta | a gente entra nesta volta | a gente entra nessa | a gente entra agora | tem que parar | tem que parar agora | tem que entrar | tem que entrar agora
-  | para nessa volta $ | para nesta volta $ | para nessa $ | para nesta $ | entra nessa volta $ | entra nesta volta $ | entra nessa $ | entra nesta $ | entra agora $
-hear.thislap = nessa volta | nesta volta | esta volta | no fim dessa volta | no fim desta volta | no final dessa volta | no final desta volta | ao fim desta volta
+  | é para parar agora
 hear.coming = estou entrando | estou a entrar | estou parando | estou a parar | vou entrar | vou entrar agora | vou entrar nessa volta | vou entrar nesta volta | vou parar agora | vou parar nessa volta | vou parar nesta volta
   | vou para o box | vou para a box | vou para as boxes | vou para os boxes | estou indo para o box | estou a ir para a box | estou entrando agora | estou entrando nessa volta | estou a entrar agora | estou a entrar nesta volta
   | ^ entrando | entrando agora | entrando nessa volta | entrando nesta volta | entrando no box | entrando nos boxes | parando agora | parando nessa volta
@@ -485,7 +482,7 @@ hear.losing = onde estou perdendo | onde eu estou perdendo | onde estamos perden
   | coaching
 hear.target = alvo | volta alvo | referencia | a referencia | volta de referencia | a volta de referencia | compara | compare | comparar | comparado | comparando | compara me | em relacao | contra
 hear.takes = faz | fazer | freia | freiar | freando | freio | trava | travar | travo | usa | usar | marcha | que marcha | em que marcha | mudanca | que mudanca | em que mudanca | contorna | aborda | pega | faco
-hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | cala essa boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | me deixa pilotar | deixa me conduzir | cala | sossego | deixa eu dirigir | deixa eu pilotar
+hear.quiet = cala te | cala-te | quieto | fica quieto | silencio | cala a boca | me deixa | me deixa em paz | para de falar | calado | fica calado | deixa me em paz | nao fala | nao fales | me deixa pilotar | deixa me conduzir | cala | sossego | deixa eu dirigir | deixa eu pilotar
   | cala boca | nao fala mais nada | nao fales mais nada | nao digas mais nada | nao diga mais nada | nao me fala mais nada | nao me digas mais nada | nao me avisa mais nada | fala menos
 hear.talk = ja podes falar | podes falar outra vez | pode falar outra vez | pode falar de novo | pode falar | pode falar comigo | podes falar comigo | podes falar | fala comigo | volta falando | pode voltar falando | fala ai | me mantem informado | mantem me informado | podes voltar falando
 hear.check = teste de radio | esta me ouvindo | me ouve | ta me ouvindo | me escuta | ouves me | estas ouvindo | estas ai | esta ai | alo | ola | radio check | me ouvindo | consegue me ouvir | consegues ouvir me | oi

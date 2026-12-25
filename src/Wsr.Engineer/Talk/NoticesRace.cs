@@ -307,30 +307,38 @@ internal sealed class SavingNotice() : Notice("saving")
     }
 }
 
-/// <summary>Incident points, in LMU those for track limits, are a budget like fuel: once when they will probably run out, once when they nearly have.</summary>
+/// <summary>
+/// Incident points, in LMU those for track limits, are a budget like fuel: once when they will probably run out, and when they nearly have: with four, two and one left.
+/// The drive-through at the end of them was the greatest loss in three recorded races.
+/// </summary>
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
-    private bool _likely, _few;
-    private float _cuts;
+    /// <summary>So few are gone with one trip over the grass, or with a spin.</summary>
+    private const int NearlyNone = 2;
+    private bool _likely;
+    /// <summary>What is left, and what was left when he was told last.</summary>
+    private float _left, _told;
 
-    public override void Reset() => (_likely, _few, _cuts) = (false, false, 0);
+    public override void Reset() => (_likely, _left, _told) = (false, float.NaN, float.MaxValue);
 
     public override void Look(RaceState race)
     {
         var points = race.Incidents;
-        // LMU begins to count again when the penalty has been served.
-        if (points.TrackLimitPoints < _cuts) _likely = _few = false;
-        _cuts = points.TrackLimitPoints;
+        var left = points.Left >= 0 ? points.Left : points.TrackLimitLeft;
+        // After a penalty the next limit counts, and LMU begins again.
+        if (left > _left) (_likely, _told) = (false, float.MaxValue);
+        _left = left;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.IsNearlyGone) Want(race, "limits.count", AsLongAsTrue);
-        else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
+        else if (points.IsNearlyGone && left > 0 && left * 2 <= _told) Want(race, "limits.count", AsLongAsTrue, urgency: points.Left is > 0 and <= NearlyNone ? 2 : 3);
+        else if (!_likely && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }
 
     protected override void Over(RaceState race, Remark remark)
     {
-        _few |= remark.Call == "limits.count";
+        // In LMU (-1) he hears it once: one more cut is a penalty then, or it is not.
+        if (remark.Call == "limits.count") _told = race.Incidents.Left;
         _likely = true;
     }
 }

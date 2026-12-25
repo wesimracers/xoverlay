@@ -99,7 +99,7 @@ public sealed class RelativeOverlay : Overlay
             switch (column.Spec.Id)
             {
                 case "report": list.Text(cell, "?", style.Value, style.Theme.Label, TextAlign.Center); break;
-                case "gap": RaceGap(list, style, cell, race, row); break;
+                case "gap": RaceGap(list, style, cell, row); break;
                 case "interval": Interval(list, style, cell, race, row); break;
             }
         }
@@ -120,17 +120,11 @@ public sealed class RelativeOverlay : Overlay
         list.Fill(line, color);
     }
 
-    /// <summary>Where he is in the race, not on the road: "+2L" = two laps ahead. In the own class by the times of the standings.</summary>
-    private static void RaceGap(DisplayList list, OverlayStyle style, Box cell, RaceState race, in RelativeRow row)
+    /// <summary>Where he is in the race, not on the road: "+2L" = two laps ahead. On the same lap both are one: the times of the standings, each up to a lap old, would be seconds away from what the driver sees.</summary>
+    private static void RaceGap(DisplayList list, OverlayStyle style, Box cell, in RelativeRow row)
     {
         Span<char> buffer = stackalloc char[24], number = stackalloc char[12];
-        var (laps, seconds) = (row.LapsApart, row.Interval);
-        if (race.SameClass(row.Car, race.Me) && race.Standings is { Mine: { } table } standings && standings.TryRow(row.Car, out var theirs) && standings.TryRow(race.Me, out var mine))
-            (laps, seconds) = (mine.LapsDown - theirs.LapsDown, Behind(table, mine) - Behind(table, theirs));
-        var text = laps == 0 ? Format.Signed(buffer, seconds) : Format.Line(buffer, $"{Format.Signed(number, laps, 0)}L");
-        list.Text(cell, text, style.Value, laps == 0 && float.IsNaN(seconds) ? style.Theme.Off : style.Theme.Text, TextAlign.Right);
+        var text = row.LapsApart == 0 ? Format.Signed(buffer, row.Interval) : Format.Line(buffer, $"{Format.Signed(number, row.LapsApart, 0)}L");
+        list.Text(cell, text, style.Value, row.LapsApart == 0 && float.IsNaN(row.Interval) ? style.Theme.Off : style.Theme.Text, TextAlign.Right);
     }
-
-    /// <summary>The leader himself has no gap to the leader.</summary>
-    private static float Behind(ClassTable table, in StandingRow row) => row.Car == table.Leader ? 0 : row.GapToLeader;
 }

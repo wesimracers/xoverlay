@@ -137,9 +137,9 @@ internal sealed partial class Blocks
         }
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
-        // Of a stop on this lap that the plan has only just thought of nobody can say yet whether it stands: neither come in nor stay out.
+        // Of a stop on this lap that the plan has only just thought of nobody can say yet whether it stands: neither come in nor stay out. Behind a closed lane he stays out.
         var isCalled = dry is not null || desk.CallsIn;
-        var isOpen = NextStop?.Lap <= Mine.Lap && !isCalled;
+        var isOpen = NextStop?.Lap <= Mine.Lap && !isCalled && Frame.PitsOpen;
         if (IsOn && (plan is not null || isCalled) && !isOpen) Sheet.Word("call", isCalled && Frame.PitsOpen ? "box" : "stay_out");
         Word("why", dry);
         if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
@@ -152,7 +152,7 @@ internal sealed partial class Blocks
         }
         if (plan?.Stops.Count > 0 && desk.FreeTyres == 4) Sheet.Word("new_tyres_cost_no_time", "yes");
         // With the work that would be done now. A drop to the flag takes half as long as the full stop that everybody has in mind.
-        Put("loss", desk.IfStopNow is { ClassPosition: > 0, PitLoss: > 0 } now ? new Reading(now.PitLoss, desk.PitLoss.Trust) : desk.PitLoss, FactKind.Seconds);
+        Put("loss", desk.IfStopNow is { ClassPosition: > 0, PitLoss: > 0 } now ? new Reading(now.PitLoss, race.Session.Neutralised ? Trust.Estimated : desk.PitLoss.Trust) : desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
     }

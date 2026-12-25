@@ -31,6 +31,7 @@ internal sealed class SmoothTape(string[] files, double seconds)
                     {
                         Copy(i == Pieces ? next : before, frame);
                         Between(before, next, frame, i / (float)Pieces, passed);
+                        for (var n = 0; i == Pieces && n < read.ReportCount; n++) frame.Report(read.Reports[n]);
                         each(frame, facts);
                     }
                 Copy(next, before);
