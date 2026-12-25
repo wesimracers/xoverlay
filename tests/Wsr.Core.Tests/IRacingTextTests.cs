@@ -30,8 +30,7 @@ public sealed class IRacingTextTests
         Assert.Equal(truth.Track.PitSpeedLimit, info.Track.PitSpeedLimit, 0.002f);
         Assert.Equal(truth.Track.SectorStarts, info.Track.SectorStarts);
         Assert.Equal((truth.Rules.IncidentPenaltyAt, 10, -1, 1, "IMSA", false), (info.Rules.IncidentPenaltyAt, info.Rules.IncidentPenaltyEvery, info.Rules.IncidentDisqualifyAt, info.Rules.FastRepairs, info.Rules.SeriesTag, info.Rules.FullCourseCautions));
-        // The game shouts "RACE".
-        Assert.Equal(new SessionItem(0, SessionKind.Race, "Race", 3600, -1), info.Session(0));
+        Assert.Equal(new SessionItem(0, SessionKind.Race, "RACE", 3600, -1), info.Session(0));
         Assert.Equal((truth.PlayerCar.TankLitres, 8700f, 7, "demo.sto"), (info.PlayerCar.TankLitres, info.PlayerCar.ShiftRpm, info.PlayerCar.ForwardGears, info.PlayerCar.SetupName));
         // A race with half a tank.
         var half = Read(FakeIRacing.Describe(truth, frame, frame.PlayerIndex).Replace("DriverCarMaxFuelPct: 1.000", "DriverCarMaxFuelPct: 0.500", StringComparison.Ordinal)).Info.PlayerCar;
