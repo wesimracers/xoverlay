@@ -63,7 +63,7 @@ internal sealed class RunBook
         _today = today;
         var before = Corners;
         Corners = Named(today);
-        var numbers = before.ToDictionary(old => old.Key, old => today.Where(corner => LapPlace.Apart(corner.Apex, old.Value.Place) < SamePlace).MinBy(corner => LapPlace.Apart(corner.Apex, old.Value.Place))?.Number ?? 0);
+        var numbers = before.ToDictionary(old => old.Key, old => today.Where(corner => Apart(corner, old.Value) < SamePlace).MinBy(corner => Apart(corner, old.Value))?.Number ?? 0);
         if (numbers.All(corner => corner.Key == corner.Value)) return null;
         Runs = [.. Runs.Select(run => run with
         {
@@ -71,6 +71,8 @@ internal sealed class RunBook
             Feelings = [.. run.Feelings.Select(note => note with { Corner = numbers.GetValueOrDefault(note.Corner) })],
         })];
         return numbers;
+
+        static float Apart(Corner corner, KnownCorner old) => MathF.Abs(corner.Apex - old.Place) is var apart && apart > 0.5f ? 1 - apart : apart;
     }
 
     private static Dictionary<int, KnownCorner> Named(IReadOnlyList<Corner> corners)

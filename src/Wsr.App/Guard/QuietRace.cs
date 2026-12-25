@@ -68,7 +68,7 @@ internal sealed unsafe class QuietRace(Action<Action> post, string folder) : IAp
     public ServiceState State => !_settings.On ? ServiceState.Off
         : _paused ? new ServiceState(Health.Off, "Paused until the game is started again")
         : _game == 0 ? new ServiceState(Health.Waiting, "Waiting for a game")
-        : new ServiceState(Health.Good, _list.Count == 0 ? "Watching" : $"Watching, {Format.Count(_list.Count, "program")} kept quiet");
+        : new ServiceState(Health.Good, _list.Count == 0 ? "Watching" : $"Watching, {_list.Count} program{(_list.Count == 1 ? "" : "s")} kept quiet");
 
     public void Apply(AppSettings settings)
     {

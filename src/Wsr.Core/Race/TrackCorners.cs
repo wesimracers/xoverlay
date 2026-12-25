@@ -152,7 +152,7 @@ internal static class TrackCorners
         {
             // Where the foot never comes down again, the next corner begins.
             var next = corners[(i + 1) % corners.Length].BrakingStart;
-            if (LapPlace.Ahead(corners[i].Apex, corners[i].Exit) > LapPlace.Ahead(corners[i].Apex, next)) corners[i] = corners[i] with { Exit = next };
+            if (Ahead(corners[i].Apex, corners[i].Exit) > Ahead(corners[i].Apex, next)) corners[i] = corners[i] with { Exit = next };
         }
         return corners;
 
@@ -177,9 +177,13 @@ internal static class TrackCorners
         return [.. corners.Select((corner, i) =>
         {
             var (before, last) = (bends[(i + bends.Count - 1) % bends.Count], corners[(i + corners.Length - 1) % corners.Length]);
-            var middle = last.Exit + (LapPlace.Ahead(last.Exit, corner.BrakingStart) / 2);
+            var middle = last.Exit + (Ahead(last.Exit, corner.BrakingStart) / 2);
             var (from, until) = (before.End / (float)steps, bends[i].Start / (float)steps);
-            return LapPlace.Within(from + Math.Min(LapPlace.Ahead(from, middle) is var way && way > 0.9f ? 0 : way, LapPlace.Ahead(from, until)));
+            var cut = from + Math.Min(Ahead(from, middle) is var way && way > 0.9f ? 0 : way, Ahead(from, until));
+            return cut - MathF.Floor(cut);
         })];
     }
+
+    /// <summary>The way from one place of the lap forward to another, 0 to just under 1.</summary>
+    internal static float Ahead(float from, float to) => to - from - MathF.Floor(to - from);
 }
