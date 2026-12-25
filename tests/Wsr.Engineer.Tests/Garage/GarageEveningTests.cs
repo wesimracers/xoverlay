@@ -67,7 +67,8 @@ public sealed class GarageEveningTests
         var phases = Follow(stage);
         var driver = new GarageDriver(stage) { Minutes = 60, Wrong = 0 };
         driver.Evening(100);
-        var calls = driver.Calls.Where(call => call != "need.first").ToList();
+        // He wants a real test, and that is no answer to "how long do you have?".
+        var calls = driver.Calls.Where(call => call is not ("need.first" or "setup.open")).ToList();
         Assert.Equal(["setup.time", "setup.complaint", "test.when", "setup.origin", "setup.first", "setup.offer", "test.first-run"], calls.Take(7));
         AssertOver(stage, driver);
         Assert.Equal("test.save", calls[^1]);

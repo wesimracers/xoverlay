@@ -341,7 +341,8 @@ public sealed class GarageLeadTests
         stage.ComeIn();
         Hear(stage, "lead.better", from);
         stage.Live(120);
-        Assert.Single(stage.Said.Skip(from));
+        // Beside the time of the lap on which he came in.
+        Assert.Single(stage.Said.Skip(from), call => call != "lap.time");
         Say(stage, "Yes.", "lead.why");
     }
 
@@ -732,7 +733,7 @@ public sealed class GarageLeadTests
                 Trouble = Enumerable.Range(1, 12).Where(_ => random.Next(4) == 0).ToDictionary(at => at, _ => One("slow lap", "forgets", "more")), Contents = Enumerable.Range(1, 12).ToDictionary(at => at, _ => One("One more.", "One more.", "It's fine now.")),
             }.Evening(150);
             var what = $"practice {seed}: {language} {sim} {(speaks ? "words" : "buttons")}\n{driver.Talk}";
-            Assert.True(driver.Calls.Last() is "lead.done" or "lead.fine" or "setup.none", what);
+            Assert.True(driver.Calls.Last(call => call != "need.first") is "lead.done" or "lead.fine" or "setup.none", what);
             Assert.True(stage.Lab.ForAi().Test is null or { Phase: TestPhase.Done, IsOnCar: true }, what);
             foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1))) Assert.False(before.Text == now.Text, $"\"{now.Text}\" twice\n{what}");
         }

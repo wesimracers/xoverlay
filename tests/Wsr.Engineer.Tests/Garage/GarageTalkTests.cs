@@ -1,4 +1,6 @@
+using Wsr.Core.Buttons;
 using Wsr.Core.Model;
+using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
 using Wsr.Core.Util;
@@ -196,14 +198,14 @@ public sealed class GarageTalkTests
         stage.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel:2", Action = new() { Kind = ActionKind.App, Command = new AppCommand(CommandKind.WorseThanBefore).ToString() } });
         Hear(stage, "setup.open", within: 15);
         Assert.Equal("45 minutes", stage.Desk.Card.Proposal);
-        Assert.Contains(stage.Desk.Card.Keys, key => key.Means == "Longer");
-        Assert.Contains(stage.Desk.Card.Keys, key => key.Means == "Shorter");
+        Assert.Contains(stage.Desk.Card.Keys, key => key.Meaning == "Longer");
+        Assert.Contains(stage.Desk.Card.Keys, key => key.Meaning == "Shorter");
         Assert.True(stage.Director.Handle(new AppCommand(CommandKind.BetterThanBefore), stage.Race));
         stage.Live(1);
         Assert.Equal("60 minutes", stage.Desk.Card.Proposal);
         Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
         Hear(stage, "lead.time");
-        Assert.Contains("an hour", Text(stage, "lead.time"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("one hour", Text(stage, "lead.time"), StringComparison.Ordinal);
     }
 
     /// <summary>A driver came back from a test session to leave it, and was asked how long he had, one second before the game was closed.</summary>

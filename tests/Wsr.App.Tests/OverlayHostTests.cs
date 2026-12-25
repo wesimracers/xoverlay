@@ -107,7 +107,7 @@ public sealed class OverlayHostTests
         var window = User32.FindWindow("wesimracers.overlay", "wesimracers Standings");
         Assert.NotEqual(0, window);
         var places = new List<Box>();
-        host.Moved += (_, place, _) => places.Add(place);
+        host.Moved += (_, place, _, _) => places.Add(place);
         Drag(0);
         info = simulator.Info with { Version = 2 };
         Drag(12);

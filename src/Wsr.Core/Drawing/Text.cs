@@ -275,6 +275,16 @@ public sealed class FontSet(IReadOnlyList<IFontSource> sources, string defaultFa
 
     public SizedFont ById(int id) => _byId[id];
 
+    /// <summary>Each one needs about 70 KB.</summary>
+    public int Count => _byId.Count;
+
+    /// <summary>For whoever has gone through many sizes. Everything that was made with these fonts has to be made again, pictures too.</summary>
+    public void Clear()
+    {
+        _fonts.Clear();
+        _byId.Clear();
+    }
+
     private IFontFace? Find(string family, int weight)
     {
         foreach (var source in sources)
