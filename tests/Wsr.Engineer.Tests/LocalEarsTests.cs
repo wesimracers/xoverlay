@@ -282,6 +282,32 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal(heard, await AskAsync(_ears));
     }
 
+    /// <summary>A "yes" can set something in the game. What only makes sense with another word than the one that was heard is a guess.</summary>
+    [Theory]
+    [InlineData("Yes.", 0.92f, "Yes.", 0.92f)]
+    [InlineData("Yes.", 0.6f, "Yes.", 0.6f)]
+    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", 0)]
+    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, float sure)
+    {
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            Say(output, text, certainty);
+            EarsLine.Read(input);
+        });
+        await using var talk = await new CascadeVoice(_ears, "", new NoMouth()).ConnectAsync(new LiveVoiceRequest("", "", "en", "", "", []), default);
+        await talk.BeginListenAsync(default, default);
+        talk.Send(Voice());
+        await talk.EndListenAsync(answer: true, default);
+        await foreach (var news in talk.EventsAsync(default))
+        {
+            if (news is not LiveQuestion asked) continue;
+            Assert.Equal((said, sure), (asked.Text, asked.Certainty));
+            break;
+        }
+    }
+
     [Fact]
     public async Task Without_a_voice_in_it_nothing_is_even_listened_to()
     {
@@ -407,7 +433,7 @@ public sealed class LocalEarsTests : WithFolder
     }
 
     /// <summary>What it is told to do runs on a thread of its own, as in the real one.</summary>
-    private sealed class PretendHelper : IEarsHelper
+    internal sealed class PretendHelper : IEarsHelper
     {
         private readonly AnonymousPipeServerStream _in = new(PipeDirection.Out), _out = new(PipeDirection.In);
 

@@ -22,7 +22,7 @@ internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Func<
     {
         { Step: WorkshopStep.Asks } => new(Health.Attention, "It has a question about your order."),
         { Step: WorkshopStep.Rests } => new(Health.Attention, "It asks whether it shall go on."),
-        { Step: WorkshopStep.Ready, Powers.Length: > 0 } => new(Health.Attention, "Your change can do something new. Look at it before it runs."),
+        { Step: WorkshopStep.Ready, Powers.Length: > 0 } => new(Health.Attention, "Your change is ready. Look at it before it starts."),
         { Step: WorkshopStep.Ready } => new(Health.Good, "Your change is ready. It starts when you are out of the car."),
         { Step: not WorkshopStep.Idle } state => new(Health.Good, state.Text),
         _ when desk.Fresh is { } fresh => new(Health.Good, $"Your change is in: {fresh.Words}"),
@@ -41,7 +41,7 @@ internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Func<
         {
             { Step: WorkshopStep.Asks } state => ("Your workshop has a question", state.Text),
             { Step: WorkshopStep.Rests } state => ("Shall your workshop go on?", state.Text),
-            { Step: WorkshopStep.Ready, Powers.Length: > 0 } state => ("Look at your change before it runs", state.Text),
+            { Step: WorkshopStep.Ready, Powers.Length: > 0 } state => ("Look at your change before it starts", state.Text),
             { Step: WorkshopStep.Idle } => desk.Fresh is { } fresh ? ("Your change is in", fresh.Words) : ("Your workshop", desk.Said),
             _ => ("", ""),
         };
