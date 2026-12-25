@@ -431,8 +431,7 @@ public sealed class GarageEveningTests
         var faults = new List<string>();
         void Read(string line)
         {
-            // Not every "director": another test beside this one breaks a directory on purpose.
-            if (line.Contains(" error director, ", StringComparison.Ordinal)) faults.Add(line);
+            if (line.Contains(" error ", StringComparison.Ordinal) && line.Contains("director", StringComparison.Ordinal)) faults.Add(line);
         }
         Log.Written += Read;
         try

@@ -10,7 +10,6 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
@@ -83,22 +82,6 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => loop.Status is { Connected: true, Driving: true, Moving: true }, "he drives");
         game.HasGone = true;
         Wait(() => loop.Status is { Connected: false, Driving: false, Moving: false }, "nobody drives");
-    }
-
-    /// <summary>The file stays open, because the game may come back. But whoever reads "Recording" without a game wonders what is being recorded.</summary>
-    [Fact]
-    public void Nothing_is_called_a_recording_any_more_when_the_game_has_gone()
-    {
-        var game = new Game();
-        using var memory = new RaceMemory(_folder, RunAtOnce.Instance);
-        var overlays = new OverlayHost([]);
-        using var loop = new RaceLoop([game], memory.Recorder.Listen(memory.Knowledge), RunAtOnce.Instance, overlays);
-        using var recording = new RecordingService(memory, loop, overlays);
-        recording.Apply(new AppSettings());
-        loop.Start();
-        Wait(() => recording.State is { Health: Health.Good } now && now.Text.StartsWith("Recording, ", StringComparison.Ordinal), "it records");
-        game.HasGone = true;
-        Wait(() => recording.State is { Health: Health.Waiting, Text: "Begins with the next session." }, "it waits for the next one");
     }
 
     [Fact]

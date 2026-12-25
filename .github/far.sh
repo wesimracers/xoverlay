@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
-for part in Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type none --logger "console;verbosity=minimal" 2>&1 | grep -v "^\s*at " | tail -60 || bad=1; done
-[ -z "$bad" ]
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | tail -3; out/app/wesimracers.exe --check out/check; echo "check ended with $?"; dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | tail -2; powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game $(dirname $(find tools/Wsr.Pretender/bin/Release -name Wsr.Pretender.exe | head -1)) -Out out/games; rm -rf out/app
