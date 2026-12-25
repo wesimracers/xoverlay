@@ -73,7 +73,7 @@ internal sealed class Parts : IDisposable
 
         // Everything that can be switched on and off on its own. Recording comes first: it notes a marked moment and passes the command on.
         var recording = new RecordingService(memory, Loop, Overlays);
-        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))));
+        var buttons = new ButtonService(app, app.Post, readers.SelectMany(reader => reader.ProcessNames.Select(name => (name, reader.Sim))), Program.Crash.FellOver);
         Loop.Watch(buttons.Follow);
         var places = new UserFolders(Program.IsTest ? ownFolder : "");
         SetupLab? lab = null;
@@ -86,10 +86,8 @@ internal sealed class Parts : IDisposable
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
-        ChatService? chat = null;
         var engineer = new EngineerService(new EngineerSurroundings
         {
-            Dictates = () => chat?.Dictates == true,
             Race = Loop, Screen = Overlays.Context, Pits = pit, Lab = lab, Cars = cars, Manual = car => Manuals.TextFor(car.Path, car.Name), Races = memory, Drives = () => Loop.Status.Driving, Worker = Worker, Folder = ownFolder, Send = app.Do, Change = change => app.Post(() =>
             {
                 change(app.Settings);
@@ -111,7 +109,7 @@ internal sealed class Parts : IDisposable
         Loop.Watch(target.Follow);
         var view = new TargetWatch();
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
+        var chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);

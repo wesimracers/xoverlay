@@ -114,6 +114,10 @@ internal static unsafe partial class User32
     [LibraryImport("user32", EntryPoint = "SendMessageW")]
     public static partial nint SendMessage(nint window, uint message, nuint w, nint l);
 
+    /// <summary>0 = nobody has answered within this time, or there is no such window.</summary>
+    [LibraryImport("user32", EntryPoint = "SendMessageTimeoutW")]
+    public static partial nint SendMessageTimeout(nint window, uint message, nuint w, nint l, uint flags, uint milliseconds, out nint answer);
+
     [LibraryImport("user32", EntryPoint = "SendMessageW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint SendMessage(nint window, uint message, nuint w, string text);
 

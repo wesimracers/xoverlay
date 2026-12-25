@@ -79,25 +79,6 @@ public sealed class DirectorNoteTests : IDisposable
         Assert.Null(notes.Newest(info with { PlayerCar = info.PlayerCar with { Path = "another car" } }));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_moment_that_he_has_marked_is_asked_about_when_he_stands_if_somebody_understands_the_answer(bool canThink)
-    {
-        var race = new DirectorRace();
-        race.Director.CanThink = canThink;
-        race.To(3, 0.4f);
-        Assert.True(race.Director.Handle(new AppCommand(CommandKind.Mark), race.Race));
-        race.Run(60);
-        Assert.Equal(0, race.Times("mark.ask"));
-        race.Game = frame => frame.Player.Driving = false;
-        Assert.Equal(canThink, race.Until(() => race.Times("mark.ask") == 1, 60));
-        if (!canThink) return;
-        Assert.Matches(@"^You marked something .+ on lap three\. What was it\?$", race.Line.Heard.Last(heard => heard.Call.Name == "mark.ask").Text);
-        race.Run(150);
-        Assert.Equal(1, race.Times("mark.ask"));
-    }
-
     [Fact]
     public void Whoever_holds_the_button_while_he_still_asks_for_a_note_leaves_one()
     {

@@ -13,6 +13,9 @@ internal sealed unsafe class KeySender
     private const uint Extended = 1, Up = 2, Unicode = 4, ScanCode = 8, KeyInput = 1, MouseInput = 0;
     /// <summary>What went down, by key number, and what should be up but did not arrive.</summary>
     private readonly Dictionary<int, SentInput> _down = [], _owed = [];
+    private static KeySender? _current;
+
+    public KeySender() => _current = this;
 
     /// <summary>Gives the keys for signs the names that are printed on this keyboard.</summary>
     public static void ReadTitles()
@@ -53,6 +56,26 @@ internal sealed unsafe class KeySender
     public void AllUp()
     {
         foreach (var key in _down.Keys.ToArray()) Press(key, false);
+    }
+
+    /// <summary>The app is falling over. On whatever thread that happens, so it takes what it can get.</summary>
+    public static void LastWords()
+    {
+        try
+        {
+            foreach (var input in _current?._down.Values.ToArray() ?? []) Send(Released(input));
+        }
+        catch (Exception)
+        {
+            // The input thread was at work just now. The next start lifts the rest.
+        }
+    }
+
+    /// <summary>Keys that an earlier run of the app has left behind, down for Windows and for the game. Whoever holds one of them with a finger at this moment presses it again.</summary>
+    public void LiftGhosts(IEnumerable<int> keys)
+    {
+        foreach (var key in keys.Distinct())
+            if (User32.GetAsyncKeyState(key) < 0) Press(key, false);
     }
 
     /// <summary>Lets modifiers go that the driver holds with the fingers.</summary>
