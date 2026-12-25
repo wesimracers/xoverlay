@@ -11,8 +11,6 @@ public readonly record struct TargetBraking(float From, float Slowest, byte Peak
     public const byte On = 13;
     /// <summary>A braking for a corner reaches 12 % and takes off 2 m/s. Less is a tap to calm the car.</summary>
     public const byte Real = 31;
-    /// <summary>90 % throttle: the foot is down, a blip does not get there.</summary>
-    internal const byte FootDown = 230;
     private const float LeastSlower = 2;
     /// <summary>Seconds. Whoever is off the brake for less has not braked twice.</summary>
     internal const float Blink = 0.2f;
@@ -20,13 +18,14 @@ public readonly record struct TargetBraking(float From, float Slowest, byte Peak
     /// <summary>All of them in driving order from the line. The one list for graph, sound and page.</summary>
     public static TargetBraking[] In(TargetLap lap)
     {
+        const byte footDown = 230;
         var (found, steps, pressed) = (new List<TargetBraking>(), lap.Steps, Pressed(lap));
         for (var step = 1; step <= steps; step++)
         {
             if (!Begins(step)) continue;
             var (peak, slowest) = (lap.Brake[step], step);
             // Until the foot is on the throttle again, more than a blip, or the next braking begins. Behind the line the lap goes on.
-            for (var i = step + 1; i < step + steps && (pressed[i % steps] || lap.Throttle[i % steps] < FootDown) && !Begins(i); i++)
+            for (var i = step + 1; i < step + steps && (pressed[i % steps] || lap.Throttle[i % steps] < footDown) && !Begins(i); i++)
             {
                 peak = Math.Max(peak, lap.Brake[i % steps]);
                 if (SpeedAt(i) < SpeedAt(slowest)) slowest = i;

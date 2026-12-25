@@ -109,10 +109,6 @@ public static class Format
     /// <summary>"1 lap", "2 laps". Like <see cref="List"/> it allocates: for pages.</summary>
     public static string Count(int number, string what) => number == 1 ? $"1 {what}" : $"{number} {what}s";
 
-    /// <summary>With a capital letter at its beginning, or with a small one for the middle of a sentence.</summary>
-    public static string Capital(string text) => text.Length == 0 ? "" : char.ToUpperInvariant(text[0]) + text[1..];
-    public static string Small(string text) => text.Length == 0 ? "" : char.ToLowerInvariant(text[0]) + text[1..];
-
     /// <summary>"A", "A and B", "A, B and C".</summary>
     public static string List(IReadOnlyList<string> words) => words.Count < 2 ? string.Concat(words) : $"{string.Join(", ", words.Take(words.Count - 1))} and {words[^1]}";
 }

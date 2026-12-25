@@ -249,7 +249,7 @@ public sealed partial class SetupPage
         if (_kind == TrialKind.Control)
         {
             var onCar = Knobs.Where(knob => !float.IsNaN(ValueOf(view, knob))).ToList();
-            isNew |= ui.Choice("Which knob?", ref _control, [.. (onCar.Count > 0 ? onCar : (IReadOnlyList<InCarControl>)Knobs).Select(knob => (knob, Format.Capital(ControlName(knob))))]);
+            isNew |= ui.Choice("Which knob?", ref _control, [.. (onCar.Count > 0 ? onCar : (IReadOnlyList<InCarControl>)Knobs).Select(knob => (knob, Sentence(ControlName(knob))))]);
         }
         var today = TodayOf(view);
         // Fine steps need a short scale: five percent to both sides of where the bias is.

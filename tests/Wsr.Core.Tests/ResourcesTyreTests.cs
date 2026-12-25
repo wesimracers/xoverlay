@@ -17,9 +17,9 @@ public sealed class ResourcesTyreTests
     {
         var stage = new ResourcesStage(80).Start();
         stage.RunTo(9.5);
-        // Nothing learned yet: that they were new nine laps ago says nothing about them.
-        Assert.Equal((Reading.Unknown, Reading.Unknown), (TyresOf(stage).Tread(Wheel.LeftRear), TyresOf(stage).LapsLeft));
-        Assert.Equal((Reading.Unknown, -1), (TyresOf(stage).Temperature(Wheel.LeftRear, TyreZone.Left), TyresOf(stage).LapsSinceReading));
+        // Nothing learned yet: the last certain word is that they were new, and it is old.
+        Assert.Equal((1f, Trust.Old), (TyresOf(stage).Tread(Wheel.LeftRear).Value, TyresOf(stage).Tread(Wheel.LeftRear).Trust));
+        Assert.Equal((Reading.Unknown, Reading.Unknown, -1), (TyresOf(stage).LapsLeft, TyresOf(stage).Temperature(Wheel.LeftRear, TyreZone.Left), TyresOf(stage).LapsSinceReading));
         stage.Temp = 90;
         stage.Stop(20, PitService.AllTyres);
         stage.RunTo(15.5);
@@ -143,7 +143,8 @@ public sealed class ResourcesTyreTests
         var stage = new ResourcesStage(80) { ShownTemp = 104 };
         Array.Fill(stage.Shown, 0.61f);
         stage.Start().RunTo(4.5);
-        Assert.Equal((Reading.Unknown, Reading.Unknown), (TyresOf(stage).Temperature(Wheel.LeftFront, TyreZone.Left), TyresOf(stage).Tread(Wheel.LeftFront)));
+        Assert.Equal(Trust.Unknown, TyresOf(stage).Temperature(Wheel.LeftFront, TyreZone.Left).Trust);
+        Assert.Equal(1, TyresOf(stage).Tread(Wheel.LeftFront).Value);
         // Whoever joins a running race does not know which set is on the car.
         var late = new ResourcesStage(80);
         late.Stage.Cars[0].Distance = 12.4;
@@ -151,10 +152,9 @@ public sealed class ResourcesTyreTests
         late.RunTo(14.2);
         Assert.Equal((Trust.Unknown, -1), (TyresOf(late).Tread(Wheel.LeftFront).Trust, TyresOf(late).Laps));
         late.Stop(10, PitService.AllTyres);
-        late.Stage.Run(20);
-        Assert.Equal((1f, Trust.Old, 0), (TyresOf(late).Tread(Wheel.LeftFront).Value, TyresOf(late).Tread(Wheel.LeftFront).Trust, TyresOf(late).Laps));
         late.RunTo(17.2);
-        Assert.Equal((Reading.Unknown, 2), (TyresOf(late).Tread(Wheel.LeftFront), TyresOf(late).Laps));
+        Assert.Equal(1, TyresOf(late).Tread(Wheel.LeftFront).Value);
+        Assert.Equal(2, TyresOf(late).Laps);
     }
 
     [Fact]

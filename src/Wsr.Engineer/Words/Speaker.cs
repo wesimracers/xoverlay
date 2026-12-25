@@ -1,5 +1,4 @@
 using Wsr.Core.Race;
-using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -187,7 +186,7 @@ public abstract class Speaker
     {
         while (text.Length > 3 && char.IsLetter(text[0]) && text[1] == '.') text = text[2..].TrimStart();
         var words = SpeechText.Clean(text, Language).TrimEnd('.');
-        return text.Length > 0 && !char.IsLetter(text[0]) ? Format.Small(words) : words;
+        return words.Length > 0 && text.Length > 0 && !char.IsLetter(text[0]) ? char.ToLowerInvariant(words[0]) + words[1..] : words;
     }
 
     /// <summary>The same for a value we only worked out or learned. Null when it cannot be said, or is vague enough: "less than one tenth".</summary>

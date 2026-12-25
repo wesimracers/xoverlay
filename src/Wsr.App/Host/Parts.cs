@@ -106,17 +106,9 @@ internal sealed class Parts : IDisposable
             }),
         };
         Loop.Watch(laps.Follow);
-        var view = new TargetWatch();
-        var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post)
-        {
-            Choosing = race =>
-            {
-                race.TakeResults();
-                laps.Follow(race);
-                view.Follow(race);
-            },
-        };
+        var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post);
         Loop.Watch(target.Follow);
+        var view = new TargetWatch();
         Loop.Watch(view.Follow);
         chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
         var pages = new WebService(Loop, Overlays, secrets);

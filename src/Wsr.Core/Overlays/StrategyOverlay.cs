@@ -220,7 +220,7 @@ public sealed class StrategyOverlay : Overlay
         right -= 3 * style.Unit;
         if (stop.Energy > 0)
         {
-            right -= Right(Format.Line(buffer, $"{Format.Number(number, stop.Energy)}%"), style.ValueBold, theme.Text) + style.Unit;
+            right -= Right(Format.Line(buffer, $"{Format.Number(number, MathF.Ceiling(stop.Energy - 0.01f))}%"), style.ValueBold, theme.Text) + style.Unit;
             Right("NRG", style.Label, theme.Label);
         }
         else if (stop.Fuel > 0) Right(Format.Line(buffer, $"{Format.Number(number, style.Units.Refill(stop.Fuel), style.Units.RefillDecimals)} {style.Units.VolumeUnit}"), style.ValueBold, theme.Text);

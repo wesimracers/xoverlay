@@ -10,7 +10,7 @@ public static class BillWords
     public static string[] Headline(SessionRecord race, RaceBill bill)
     {
         var result = $"{Result(race, bill)}.";
-        return EndedEarly(race) is { Length: > 0 } early ? [early, $"At that time: {Format.Small(result)}", Reason(bill)] : [result, Reason(bill)];
+        return EndedEarly(race) is { Length: > 0 } early ? [early, $"At that time: {char.ToLowerInvariant(result[0])}{result[1..]}", Reason(bill)] : [result, Reason(bill)];
     }
 
     /// <summary>Empty for a race that was driven to the flag.</summary>
