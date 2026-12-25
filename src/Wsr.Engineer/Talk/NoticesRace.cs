@@ -9,23 +9,28 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough.</summary>
+    private const float MuchMore = 1.5f;
     private GoalKind _told;
     private int _toldOn;
     private double _toldAt;
+    private float _toSave;
 
-    public override void Reset() => (_told, _toldOn, _toldAt) = (GoalKind.None, -LapsBetween, double.NegativeInfinity);
+    public override void Reset() => (_told, _toldOn, _toldAt, _toSave) = (GoalKind.None, -LapsBetween, double.NegativeInfinity, 0);
 
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
-        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || goal.Kind == _told || isSoon) Drop();
+        var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
+        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
-        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car));
+        // Every lap that he drives as before makes it harder.
+        else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car), urgency: goal.Reason == GoalReason.SavingReachesTheFlag ? 2 : -1);
     }
 
     protected override void Over(RaceState race, Remark remark) =>
-        (_told, _toldOn, _toldAt) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now);
+        (_told, _toldOn, _toldAt, _toSave) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now, race.Strategy.Goal.Amount);
 
     /// <summary>"Hold" was right when nobody has taken his place meanwhile, all stops counted.</summary>
     public override Verdict? Judge(RaceState race, Remark remark)
@@ -77,7 +82,7 @@ internal sealed class FightNotice() : Notice("fights")
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
     /// <summary>He has to stop and the driver has not, and we have watched him from the start.</summary>
-    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).StopsOwed >= 0.7f;
+    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).MustStopIn >= 0;
 
     protected override void Over(RaceState race, Remark remark)
     {
@@ -180,7 +185,7 @@ internal sealed class RivalNotice() : Notice("rivals")
         switch (NewsOf(race, car, plan))
         {
             case "rival.damaged": Want(race, "rival.damaged", 180, new(car)); break;
-            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(LapsLeft(plan)) + 1)); break;
+            case "rival.must-stop": Want(race, "rival.must-stop", 90, new(car), forecast: new(1800, Low: stops.Length, High: race.Frame.Cars[car].LapsCompleted + MathF.Ceiling(plan.MustStopIn) + 1)); break;
             case "rival.saving": Want(race, "rival.saving", 180, new(car), forecast: new(7200, Low: stops.Length, High: stops[^1].Lap - (stops is [.., var before, _] ? before.Lap : 0))); break;
         }
     }
@@ -188,10 +193,8 @@ internal sealed class RivalNotice() : Notice("rivals")
     /// <summary>What there is to say about him at this moment and has not been said yet.</summary>
     private string NewsOf(RaceState race, int car, in RivalPlan plan) =>
         plan.Damaged && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
-        : LapsLeft(plan) <= SoonOut && race.Fuel.LapsLeft - LapsLeft(plan) > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
+        : plan.MustStopIn <= SoonOut && float.MinNumber(race.Fuel.LapsLeft, race.Energy.LapsLeft) - plan.MustStopIn > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
         : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].Stops.Length > 0 ? "rival.saving" : "";
-
-    private static float LapsLeft(in RivalPlan plan) => plan.EnergyLaps >= 0 ? plan.EnergyLaps : plan.LapsUntilStop;
 
     /// <summary>Lifting before the corners can also be a tyre that he looks after.</summary>
     public override bool StartsSilent(Remark remark) => remark.Call == "rival.saving";
@@ -239,13 +242,10 @@ internal sealed class DoorNotice() : Notice("last-chances")
         Drop();
     }
 
-    /// <summary>The plan goes through it: then he hears of the stop itself.</summary>
-    private static bool IsTaken(RaceState race, in Door door) => race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= door.LastLap && door.Kind switch
-    {
-        DoorKind.SkipAStop => false,
-        DoorKind.OtherTyres => TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me),
-        _ => true,
-    };
+    /// <summary>The plan goes through it: then he hears of the stop itself, or how much he has to save.</summary>
+    private static bool IsTaken(RaceState race, in Door door) => door.Kind == DoorKind.SkipAStop ? race.Strategy.Plan is { Save: > 0 }
+        : race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= door.LastLap
+            && (door.Kind != DoorKind.OtherTyres || (TyreMark.KindOf(next.Tyres) is not TyreKind.Unknown and var kind && kind != race.Tyres.Kind(race.Me)));
 
     protected override void Over(RaceState race, Remark remark) =>
         _told[(int)(remark.Call switch { "door.skip-stop" => DoorKind.SkipAStop, "door.tyres" => DoorKind.OtherTyres, "door.undercut" => DoorKind.Undercut, _ => DoorKind.CoverRival })] = LapOf(race) + LapsBefore;

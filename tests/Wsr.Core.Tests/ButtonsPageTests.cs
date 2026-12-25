@@ -5,6 +5,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
+using Wsr.Tests;
 using Wsr.Tests.Shared;
 using static Wsr.Core.Tests.ButtonsBench;
 
@@ -20,6 +21,7 @@ public sealed class ButtonsPageTests
     {
         _stage = new PageStage([new ButtonsPage()], height: 2600);
         _stage.Offer<IButtonDesk>(_wheel);
+        _stage.Offer<IEngineerDesk>(new StandInApp());
     }
 
     private ButtonSettings Buttons => _stage.Settings.Buttons;
