@@ -67,6 +67,17 @@ public sealed class FactsPlansTests : IDisposable
         static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
+    /// <summary>In a recorded race he stood by two stops for twenty laps, because the plan with one was five seconds better but not surely so. A brain was told that the next best one costs 0 seconds.</summary>
+    [Theory]
+    [InlineData(0, 12, "stop.next_best_costs_s", 12)]
+    [InlineData(5, 0, "stop.next_best_costs", float.NaN)]
+    public void The_price_of_the_next_best_plan_counts_from_the_plan_that_stands(float mine, float other, string path, float costs)
+    {
+        var plan = new StopOption { Stops = [new PlannedStop(Lap + 4, 40, float.NaN, 'D')], Cost = mine };
+        Plant(Race.Strategy, "Plan", plan).Plant(Race.Strategy, "Options", new[] { plan, new StopOption { Cost = other, Chance = 0.6f } });
+        Assert.Equal(costs, Play.For("box.next").Facts.Single(fact => fact.Path == path).Value);
+    }
+
     [Fact]
     public void A_stop_at_the_end_of_this_lap_is_box_now_and_a_later_one_is_told_when_it_comes()
     {
@@ -228,15 +239,21 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(("stay_out", null, 1f), (sheet.Text("stop.call"), sheet.Text("stop.why"), sheet.Value("stop.in_laps")));
     }
 
-    /// <summary>The strategist finds the braking zone into which a low sun will shine. Voice and strip name the same corner, also laps before the sun is low.</summary>
+    /// <summary>The strip of the next laps shows a low sun where it stands in a braking zone. The sentence has to name such a place, not a bend that he takes flat out.</summary>
     [Fact]
-    public void The_low_sun_is_told_at_the_corner_that_stands_on_the_strip()
+    public void The_low_sun_is_told_at_a_corner_he_brakes_for()
     {
-        var corner = Race.Track.Corners.Last(corner => corner.Slows);
-        Plant(Race.Strategy, "Next", new NextMark[] { new(NextKind.StopWindow, Lap, Lap + 2, -1), new(NextKind.LowSun, Lap + 2, Lap + 9, -1, corner.Apex) });
-        Assert.True(Play.For("sun.low").Find("sun.where") is { Where: var where } && where == Race.Track.PlaceAt(corner.Apex));
-        Plant(Race.Strategy, "Next", Array.Empty<NextMark>());
-        Assert.False(Play.For("sun.low").Has("sun.where"));
+        var before = Race.Frame.Weather;
+        _undo.Add(() => Race.Frame.Weather = before);
+        var told = 0;
+        foreach (var corner in Race.Track.Corners)
+        {
+            Race.Frame.Weather = before with { SunHeight = 0.1f, SunFrom = Race.Track.DirectionAt(corner.BrakingStart) };
+            if (Play.For("sun.low").Find("sun.where") is not { } where) continue;
+            told++;
+            Assert.True(Race.Track.CornerAt(where.Where.Fraction)?.Slows, where.Text);
+        }
+        Assert.True(told > 0);
     }
 
     /// <summary>"Any time from lap 14 to lap 14" and "hold this pace" while he should push are no advice.</summary>

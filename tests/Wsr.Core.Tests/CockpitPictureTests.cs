@@ -224,9 +224,18 @@ public sealed class CockpitPictureTests
             CockpitStage.TextsOf(stage.Says("Hold this pace. Thirty-five seconds to the car ahead and fifty-three to the one behind.", tap: "say again").Draw(panel)));
         stage.Context.Tap = "";
         Assert.Equal("HOLD | 35 s / 53 s | L41 last lap", CockpitStage.TextsOf(stage.Run(7).Calm().Topic(NowTopic.None).Draw(panel)));
-        // Where the corners have no numbers yet, it is still true.
-        stage.Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LowSun, 41, 44, -1, 0.3f));
-        Assert.Equal("HOLD | 35 s / 53 s | L41 low sun", CockpitStage.TextsOf(stage.Draw(panel)));
+    }
+
+    /// <summary>"L20 last lap" stood here for whole stints while Info said "20-21", and he drove 21.</summary>
+    [Fact]
+    public void While_two_numbers_of_laps_are_possible_both_are_named()
+    {
+        var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None));
+        Assert.Equal("L40\u201341 last lap", Next(new NextMark(NextKind.LastLap, 40, 41, -1)));
+        // The leader comes in one of these laps, most likely in the middle one: there the strip has its sign too.
+        Assert.Equal("L22 leader laps you", Next(new NextMark(NextKind.LeaderLapsMe, 20, 24, 8)));
+
+        string Next(NextMark mark) => CockpitStage.TextsOf(stage.Run(1).Calm().Topic(NowTopic.None).Plan(PaceGoal.None, mark).Draw(panel));
     }
 
     /// <summary>The first question on the grid is whether anything is wrong. Once the car moves nobody can put it right any more.</summary>

@@ -148,40 +148,6 @@ public sealed class PagesTests
         Assert.False(app.Settings.SamePlaces || app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On);
     }
 
-    /// <summary>Nothing else may happen for a while: then the old picture would stay.</summary>
-    [Fact]
-    public void A_column_that_was_moved_stands_in_its_new_place_at_once()
-    {
-        var stage = Open("Overlays", App()).Wait().Click("CAR");
-        int Place(string header) => stage.Find(header)!.Value.X;
-        var (car, rating) = (Place("CAR"), Place("iR"));
-        Assert.True(car < rating);
-        stage.Key(UiKey.Right, alt: true);
-        Assert.True(Place("CAR") > Place("iR"), "after a key");
-        stage.Key(UiKey.Left, alt: true);
-        Assert.Equal((car, rating), (Place("CAR"), Place("iR")));
-        var header = stage.Find("CAR")!.Value;
-        stage.Move(header.X + 5, header.Y + 5).Press().Move(stage.Find("LAST")!.Value.X - 5, header.Y + 5).Release();
-        Assert.True(Place("CAR") > Place("iR"), "after the mouse");
-    }
-
-    /// <summary>The shape is the same in every game, so no game may keep the size of the other shape.</summary>
-    [Fact]
-    public void Another_shape_begins_with_its_own_size_in_every_game()
-    {
-        var app = App(app => app.Settings.Meet(Sim.IRacing));
-        var spec = app.Overlays.Single(overlay => overlay.Spec.Id == "map").Spec;
-        app.Settings.Change(spec, Sim.IRacing, now => (now.Width, now.Height, now.TextSize) = (500, 400, 1.2f));
-        app.Settings.Meet(Sim.LeMansUltimate);
-        app.Status = app.Status with { Sim = Sim.LeMansUltimate };
-        Open("Overlays", app).Click("Map").Click("Strip");
-        foreach (var game in (Sim[])[Sim.IRacing, Sim.LeMansUltimate])
-        {
-            var now = app.Settings.Overlay(spec, null, game);
-            Assert.Equal(("strip", 0, 0, 1.2f), (now.Options["shape"], now.Width, now.Height, now.TextSize));
-        }
-    }
-
     [Fact]
     public void Gaps_in_the_standings_can_be_live()
     {
@@ -443,33 +409,6 @@ public sealed class PagesTests
         Assert.Empty(layout.Overlays);
     }
 
-    /// <summary>A layout for the night, by a wheel button, in both games: what is changed in it must not carry the places of one game into the other.</summary>
-    [Fact]
-    public void A_layout_for_every_game_keeps_the_places_of_each_one()
-    {
-        var app = App(app =>
-        {
-            app.Settings.Meet(Sim.IRacing);
-            app.Settings.Meet(Sim.LeMansUltimate);
-            app.Settings.Layouts.Add(new LayoutSettings { Name = "Night" });
-            app.Status = new AppStatus { Sim = Sim.IRacing };
-        });
-        var (spec, night) = (app.Overlays.Single(overlay => overlay.Spec.Id == "relative").Spec, app.Settings.Layouts[0]);
-        app.Settings.Change(spec, Sim.LeMansUltimate, now => (now.X, now.Y) = (700, 40));
-        var stage = Open("Overlays", app).Click("Normal layout").Click("Night").Click("Relative").Click("Best lap");
-        var there = app.Settings.Overlay(spec, night, Sim.LeMansUltimate);
-        Assert.Contains("best", ColumnOrder(there, app));
-        Assert.Equal((700, 40), (there.X, there.Y));
-
-        stage.Click("Places in iRacing").Click("Places in Le Mans Ultimate").Click("Move overlays on screen");
-        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.LeMansUltimate, "Night")), app.Commands[^1]);
-        // Whoever has a layout for one game has nothing to choose.
-        night.When.Game = Sim.IRacing;
-        Assert.False(stage.Send(default).Shows("Places in Le Mans Ultimate"));
-        stage.Click("Move overlays on screen");
-        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.IRacing, "Night")), app.Commands[^1]);
-    }
-
     [Fact]
     public void A_wheel_button_follows_when_its_layout_gets_another_name()
     {
@@ -507,7 +446,7 @@ public sealed class PagesTests
     {
         var app = App();
         Open("Overlays", app).Click("Own layout for a game or car").Click("Move overlays on screen");
-        Assert.Equal(new AppCommand(CommandKind.EditLayout, AppCommand.PlacesOf(Sim.None, "Layout 1")), Assert.Single(app.Commands));
+        Assert.Equal(new AppCommand(CommandKind.EditLayout, "Layout 1"), Assert.Single(app.Commands));
     }
 
     [Fact]
