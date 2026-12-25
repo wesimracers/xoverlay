@@ -60,9 +60,7 @@ public sealed class BeforeRacePage : Page
         var (icon, color, title, text) = trouble is null ? Headline(now) : (Shapes.Warning, UiTheme.Warn, $"{trouble.Title}.", trouble.Text);
         var side = ui.Px(76);
         var top = ui.Rest;
-        var circle = new Box(top.X, top.Y + ui.Px(2), ui.Px(56), ui.Px(56));
-        ui.List.Fill(circle, color.WithAlpha(0.14f), circle.Width / 2f);
-        ui.List.Shape(circle.Inset(ui.Px(14)), icon, color);
+        ui.Sign(top, icon, color);
         var columns = ui.Split(side - ui.Px(16), Math.Max(1, ui.Width - side));
         using (columns.Next()) ui.Take(ui.Px(60));
         using (columns.Next())

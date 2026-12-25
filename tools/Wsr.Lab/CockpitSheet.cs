@@ -24,36 +24,8 @@ internal static class CockpitSheet
                 stage.Run(0.4).Draw(overlay, 15 * scale, settings, look);
                 pictures.Add((title, stage.Run(1.2).Draw(overlay, 15 * scale, settings, look)));
             }
-        CockpitStage.Paint(Sheet(pictures, scale, ground == "bright"), output);
+        OverlaySheet.Save(output, pictures, Math.Max(1500, (int)(1100 * scale)), ground == "bright" ? OverlaySheet.Bright : OverlaySheet.Night);
         Console.WriteLine($"{pictures.Count} pictures");
         return 0;
-    }
-
-    private static DisplayList Sheet(List<(string Title, DisplayList List)> pictures, float scale, bool bright)
-    {
-        const int titleHeight = 18;
-        var gap = (int)(18 * scale);
-        var font = CockpitStage.Font(13);
-        var places = new List<(string Title, DisplayList List, int X, int Y)>();
-        int x = gap, y = gap, right = 0, bottom = 0;
-        var limit = Math.Max(1500, (int)(1100 * scale));
-        foreach (var (title, list) in pictures)
-        {
-            if (y > gap && y + titleHeight + list.Height > limit) (x, y) = (right + gap, gap);
-            places.Add((title, list, x, y));
-            right = Math.Max(right, x + Math.Max(list.Width, 180));
-            y += titleHeight + list.Height + gap;
-            bottom = Math.Max(bottom, y);
-        }
-        var sheet = new DisplayList();
-        sheet.Begin(right + gap, bottom, Rgba.Black);
-        var (top, ground) = bright ? (Rgba.Rgb(0xCFE3F2), Rgba.Rgb(0x9A9C98)) : (Rgba.Rgb(0x1B222C), Rgba.Rgb(0x0A0B0D));
-        for (var i = 0; i < 24; i++) sheet.Fill(new Box(0, sheet.Height * i / 24, sheet.Width, (sheet.Height / 24) + 1), top.Mix(ground, i / 23f));
-        foreach (var (title, list, left, above) in places)
-        {
-            sheet.Text(new Box(left, above, 700, titleHeight), title, font, bright ? Rgba.Black : Rgba.White);
-            sheet.Include(list, left, above + titleHeight);
-        }
-        return sheet;
     }
 }

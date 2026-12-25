@@ -5,15 +5,17 @@ namespace Wsr.Core.Race;
 
 /// <summary>A straight that ends with braking: from the corner before it to the braking point.</summary>
 /// <param name="Corner">Number of the corner that follows.</param>
-internal readonly record struct Straight(float From, float Braking, float Metres, int Corner)
+internal readonly record struct Straight(float From, float Metres, int Corner)
 {
+    private const float Shortest = 300;
+
     /// <summary>The longest first. A bend that is taken flat out does not end a straight.</summary>
-    public static Straight[] Of(TrackModel track, float shortest, int most)
+    public static Straight[] Of(TrackModel track, int most)
     {
         var slow = track.Corners.Where(corner => corner.Slows).ToArray();
         return [.. slow.Select((corner, i) => (corner, From: slow[(i + slow.Length - 1) % slow.Length].Exit))
-            .Select(way => new Straight(way.From, way.corner.BrakingStart, TrackCorners.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
-            .Where(straight => straight.Metres >= shortest).OrderByDescending(straight => straight.Metres).Take(most)];
+            .Select(way => new Straight(way.From, TrackCorners.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
+            .Where(straight => straight.Metres >= Shortest).OrderByDescending(straight => straight.Metres).Take(most)];
     }
 }
 
@@ -24,7 +26,6 @@ internal readonly record struct Straight(float From, float Braking, float Metres
 internal sealed class StrategyLifts(RaceState race)
 {
     private const int Straights = 8, Latest = 3;
-    private const float Shortest = 300;
     private const double Every = 0.05;
     /// <summary>Metres behind the braking point of the player in which everybody has begun to slow down.</summary>
     private const float Behind = 80;
@@ -100,7 +101,7 @@ internal sealed class StrategyLifts(RaceState race)
     private void FindStraights()
     {
         _corners = race.Track.Corners;
-        var found = Straight.Of(race.Track, Shortest, Straights);
+        var found = Straight.Of(race.Track, Straights);
         var isSame = found.Length == _straights.Length;
         for (var i = 0; isSame && i < found.Length; i++) isSame = found[i].Corner == _straights[i].Corner;
         _straights = found;

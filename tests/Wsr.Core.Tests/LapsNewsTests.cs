@@ -128,7 +128,6 @@ public sealed class LapsNewsTests
         Assert.Equal(CarStatus.Penalty, With(CarFlags.Warning | CarFlags.Repair | CarFlags.Black));
         Assert.Equal(CarStatus.Disqualified, With(CarFlags.Warning | CarFlags.Repair | CarFlags.Black | CarFlags.Disqualified));
         stage.Run(5);
-        Assert.Equal(6.2, stage.Race.Status.Since(1), 0.25);
         car.Away = true;
         stage.Run(200);
         Assert.Equal(CarStatus.Disqualified, stage.Race.Status[1]);

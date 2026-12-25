@@ -121,7 +121,7 @@ public sealed class ChatSoundTests
     {
         private SoundHandler? _onSound;
 
-        private readonly VoiceInfo[] _voices = [new("first", "", ["pt-BR"], true), new("second", "", ["pt-BR"], false), new("other", "", ["en-US"], false)];
+        private readonly VoiceInfo[] _voices = [new("first", "", ["pt-BR"]), new("second", "", ["pt-BR"]), new("other", "", ["en-US"])];
 
         public bool Endless;
         public int LooksUntilFound;
@@ -132,11 +132,9 @@ public sealed class ChatSoundTests
         public int Played, Stops;
         public List<bool> Clicks { get; } = [];
         public bool Recording => _onSound is not null;
-        public IReadOnlyList<AudioDevice> Devices => [];
         public int SampleRate => 16000;
         public string Provider => "windows";
         public bool Exact => true;
-        public TimeSpan LeadTime => TimeSpan.Zero;
         public TimeSpan Heard => TimeSpan.Zero;
         public IReadOnlyList<VoiceInfo> Voices => LooksUntilFound-- > 0 ? [] : _voices;
 
