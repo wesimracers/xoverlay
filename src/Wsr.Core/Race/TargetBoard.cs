@@ -37,7 +37,11 @@ public sealed record TargetCorner(Corner Corner, float Lost, float Worth, float 
 /// <param name="Now">Seconds that the newest pass alone has lost.</param>
 /// <param name="Against">The lap with the quickest pass; <paramref name="Newest"/> is the one that has just ended.</param>
 /// <param name="Spoiled">He was off the road there, or slid. What it has cost is true, but not how he takes the corner.</param>
-public sealed record TargetLoss(TargetCorner Corner, float Now, TargetLap Against, TargetLap Newest, bool Spoiled);
+public sealed record TargetLoss(TargetCorner Corner, float Now, TargetLap Against, TargetLap Newest, bool Spoiled)
+{
+    /// <summary>It has gone wrong on this lap, and does not usually: true for the lap, but nothing to teach him.</summary>
+    public bool IsSlip => Spoiled || Corner.Worth < Now / 2;
+}
 
 /// <param name="Lap">See <see cref="LapRecord.Number"/>.</param>
 /// <param name="Corners">In driving order. Empty as long as there is no other lap on a road like this one.</param>
@@ -193,13 +197,13 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     private void Compare()
     {
         if (!Race.Track.Ready) return;
-        var (target, own, drives, corners, cuts, version) = (_chosen, Own, _drives.ToArray(), Race.Track.Corners, Race.Track.Cuts(), Race.Track.Version);
+        var (target, own, drives, corners, cuts, version, isRace) = (_chosen, Own, _drives.ToArray(), Race.Track.Corners, Race.Track.Cuts(), Race.Track.Version, Race.Session.IsRace);
         Race.InBackground(() =>
         {
             for (var i = 0; i < drives.Length; i++)
                 if (drives[i].Version != version) drives[i] = drives[i] with { Passes = TargetReview.PassesOf(drives[i].Lap, drives[i].Marks, corners, cuts), Version = version };
-            // Both were driven in the dry.
-            TargetLap[] others = drives is [.., var last] && !IsWet(last.Record) ? [.. new[] { target, own }.OfType<TargetLap>().Distinct()] : [];
+            // Both were driven in the dry. And in a race he has another tank than somebody who drove his one quick lap.
+            TargetLap[] others = drives is [.., var last] && !IsWet(last.Record) ? [.. new[] { isRace && target?.Source != TargetSource.OwnBest ? null : target, own }.OfType<TargetLap>().Distinct()] : [];
             return (Found: target is null ? TargetComparison.None : TargetReview.Compare(target, [.. drives.Where(drive => !IsWet(drive.Record))], corners, cuts), Losses: TargetReview.Losses(others, drives, corners, cuts));
         }, result =>
         {

@@ -40,9 +40,16 @@ internal static partial class TargetReview
             about.Add((best.Lap, spoiled));
         }
         if (lately.Count == 0) return new TargetLosses(newest.Record.Number, []);
-        HandBack(alone);
-        return new TargetLosses(newest.Record.Number, [.. Judged(lately, out _).Select((corner, i) => new TargetLoss(corner, alone[i].Corner.Lost, about[i].Against, newest.Lap, about[i].Spoiled))]);
+        var now = Judged(alone, out _);
+        return new TargetLosses(newest.Record.Number, [.. Judged(lately, out _).Select((usual, i) => new TargetLoss(AsOne(usual, now[i]), now[i].Lost, about[i].Against, newest.Lap, about[i].Spoiled))]);
     }
+
+    /// <summary>A reason is one when he does it lately and on this lap too, and nobody is asked for more than what this lap still needs: he may have found half of it already.</summary>
+    private static TargetCorner AsOne(TargetCorner lately, TargetCorner now) => lately with
+    {
+        Cause = lately.Cause == now.Cause ? now.Cause : TargetCause.None, BrakesLater = Math.Min(lately.BrakesLater, now.BrakesLater), LiftsLater = Math.Min(lately.LiftsLater, now.LiftsLater),
+        SlowestFaster = Math.Min(lately.SlowestFaster, now.SlowestFaster), ThrottleEarlier = Math.Min(lately.ThrottleEarlier, now.ThrottleEarlier), RollsLess = Math.Min(lately.RollsLess, now.RollsLess),
+    };
 
     private static bool IsClean(TargetDrive drive, Section section) => SecondsWith(SpoiledHere, drive, section) <= Spoils;
 }
