@@ -149,15 +149,15 @@ internal sealed class ButtonService : IAppService, IButtonDesk, IInputHost
 
     private ServiceState Describe(ButtonsNow now, List<string> problems)
     {
-        if (problems.Count > 0) return new ServiceState(_loop is { Failed: true } ? ServiceHealth.Broken : ServiceHealth.Attention, problems[0][..(problems[0].IndexOf(". ", StringComparison.Ordinal) is > 0 and var end ? end + 1 : problems[0].Length)]);
-        if (!_settings.On) return new ServiceState(ServiceHealth.Off, "Off");
+        if (problems.Count > 0) return new ServiceState(_loop is { Failed: true } ? Health.Broken : Health.Attention, problems[0][..(problems[0].IndexOf(". ", StringComparison.Ordinal) is > 0 and var end ? end + 1 : problems[0].Length)]);
+        if (!_settings.On) return new ServiceState(Health.Off, "Off");
         var profile = _settings.Profiles.Find(each => each.Name == now.Profile);
         // The key combinations for this app are there from the start: they are no sign that the driver has set up anything.
         var lines = (profile?.Mappings ?? []).Concat(_settings.Always.Where(line => !line.Input.StartsWith("Key:", StringComparison.OrdinalIgnoreCase))).Count(line => line.On);
-        if (now.Missing.Count > 0) return new ServiceState(ServiceHealth.Waiting, $"{_settings.Devices.Find(device => device.Id == now.Missing[0])?.Name ?? "A controller"} is not connected.");
-        if (lines == 0) return new ServiceState(ServiceHealth.Off, "Nothing set up yet");
+        if (now.Missing.Count > 0) return new ServiceState(Health.Waiting, $"{_settings.Devices.Find(device => device.Id == now.Missing[0])?.Name ?? "A controller"} is not connected.");
+        if (lines == 0) return new ServiceState(Health.Off, "Nothing set up yet");
         var ready = lines == 1 ? "1 button ready" : $"{lines} buttons ready";
-        return new ServiceState(ServiceHealth.Good, _settings.Profiles.Count > 1 && profile is not null ? $"{profile.Name}: {ready}" : ready);
+        return new ServiceState(Health.Good, _settings.Profiles.Count > 1 && profile is not null ? $"{profile.Name}: {ready}" : ready);
     }
 
     // ---- the page ----

@@ -1,17 +1,15 @@
 using System.Text;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>Two Windows users of one PC, each with a store of his own, and one folder between them.</summary>
-public sealed class EdgesSharedLoginTests : IDisposable
+public sealed class EdgesSharedLoginTests : WithFolder
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-edges-").FullName;
-    private readonly OwnStore _anna = new(), _ben = new();
+    private readonly MemorySecrets _anna = new(), _ben = new();
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
-
-    private SharedLogins For(OwnStore own) => new(own, _folder, ["openai", "xai"]);
+    private SharedLogins For(MemorySecrets own) => new(own, _folder, ["openai", "xai"]);
 
     [Fact]
     public void Whoever_types_the_code_uses_the_same_keys_from_then_on()
@@ -109,20 +107,5 @@ public sealed class EdgesSharedLoginTests : IDisposable
         Assert.Equal((false, null, null), (anna.Found, anna.Code, ben.Code));
         Assert.True(ben.Join(anna.Start()));
         Assert.Equal("sk-anna", ben.Read("openai"));
-    }
-
-    private sealed class OwnStore : ISecretStore
-    {
-        private readonly Dictionary<string, string> _secrets = [];
-
-        public bool Has(string name) => _secrets.ContainsKey(name);
-
-        public string? Read(string name) => _secrets.GetValueOrDefault(name);
-
-        public void Write(string name, string? value)
-        {
-            if (value is null) _secrets.Remove(name);
-            else _secrets[name] = value;
-        }
     }
 }

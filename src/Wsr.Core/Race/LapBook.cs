@@ -78,11 +78,8 @@ public sealed class CarLaps
     public ReadOnlySpan<LapRecord> All => CollectionsMarshal.AsSpan(_laps);
     /// <summary>The newest finished lap with a known time, whatever its marks. NaN when none.</summary>
     public float Last { get; internal set; } = float.NaN;
-    /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid, and also when it was driven before we came. In iRacing without the first lap of a race.</summary>
+    /// <summary>Fastest completed lap between 20 and 2000 seconds, also when the game calls it invalid, and also when it was driven before we came.</summary>
     public float Best { get; internal set; } = float.NaN;
-    /// <summary>What a lap takes, for guesses: the best one, and until there is one the first lap of the race.</summary>
-    internal float Guess => Best > 0 ? Best : FirstLap;
-    internal float FirstLap = float.NaN;
     /// <summary>Session time at which the running lap began, NaN when we did not see it.</summary>
     public double RunningSince { get; internal set; } = double.NaN;
     /// <summary>Marks collected so far on the running lap.</summary>
@@ -141,7 +138,7 @@ public sealed class CarLaps
     internal void Clear()
     {
         _laps.Clear();
-        Last = Best = FirstLap = float.NaN;
+        Last = Best = float.NaN;
         RunningSince = double.NaN;
         RunningMarks = LapMarks.None;
         Finished = false;
@@ -267,7 +264,7 @@ public sealed class LapBook : RaceModule
         // The place stands still at the line, so the counter is all there is. In iRacing it only does for a single picture.
         else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt);
         // Nobody saw the line: a tow, or the car was out of sight.
-        else if (now - watch.RoseAt > Patience) End(car, ref watch, Math.Max(watch.From, watch.RoseAt - float.MaxNumber(0, watch.RisePlace * _cars[car].Guess)), LapMarks.Incomplete);
+        else if (now - watch.RoseAt > Patience) End(car, ref watch, Math.Max(watch.From, watch.RoseAt - float.MaxNumber(0, watch.RisePlace * _cars[car].Best)), LapMarks.Incomplete);
     }
 
     /// <summary>Closes the lap and begins the next one. Its time comes later.</summary>
@@ -366,15 +363,12 @@ public sealed class LapBook : RaceModule
         // For a lap that does not count, for example with a corner cut, iRacing shows no time, or one that it does not take for the best.
         var counts = Frame.Sim != Sim.IRacing || !sample.InWorld || !(time > 0) || (sample.LastLap > 0 && !(time < sample.BestLap - 0.001f));
         if (!counts) lap = lap with { Marks = lap.Marks | LapMarks.Invalid };
-        if (laps.IsSlow(lap, float.MinNumber(laps.Guess, ClassBest(Info.Driver(car)?.ClassId ?? -1)))) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
+        if (laps.IsSlow(lap, float.MinNumber(laps.Best, ClassBest(Info.Driver(car)?.ClassId ?? -1)))) lap = lap with { Marks = lap.Marks | LapMarks.Slow };
         laps.Add(lap);
         Race.Events.Add(RaceEventKind.LapCompleted, car, value: time, lap: lap.Number);
         if (!(time > 0)) return;
         laps.Last = time;
-        // iRacing counts the first lap from the green flag: where that falls behind the line it is seconds shorter than any other and would be the best one of the whole race. The game never takes it for one.
-        if (Frame.Sim == Sim.IRacing && Race.Session.IsRace && lap.Number <= 1) laps.FirstLap = time;
-        // Nor a lap with points: as long as a car has no other it has no best lap at all.
-        else if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0 && (Frame.Sim != Sim.IRacing || !sample.InWorld || sample.BestLap > 0), tell: !Race.Session.IsRace || lap.Number > 2);
+        if (counts) Improve(car, time, valid: (lap.Marks & LapMarks.Invalid) == 0, tell: !Race.Session.IsRace || lap.Number > 2);
     }
 
     /// <summary>Keeps the best laps. The lap after the start is always better than the start itself: that is no news. A lap that does not count is only the driver's own best.</summary>

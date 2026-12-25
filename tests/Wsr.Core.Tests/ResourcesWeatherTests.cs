@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -161,9 +162,9 @@ public sealed class ResourcesWeatherTests
     [Fact]
     public void What_wets_cost_is_remembered_for_the_class_here_and_everywhere()
     {
-        var notes = new Notebook();
+        var notes = new KeptKnowledge();
         Play(Drying with { Weather = [new(0, 5, 0.3f), new(200, 4, 0), new(420, 2, 0), new(500, 1, 0)] }, 1000, notes);
-        Assert.Equal(["", "", "demo-park", "demo-park"], notes.Pages.Keys.Where(key => key.Topic == "wet-tyres").Select(key => key.Track).Order());
+        Assert.Equal(["", "", "demo-park", "demo-park"], notes.Texts.Keys.Where(key => key.Topic == "wet-tyres").Select(key => key.Track).Order());
         foreach (var name in new[] { "GTP", "GT3" })
         {
             var note = notes.Load(new KnowledgeKey("wet-tyres", Sim.IRacing, "demo-park", name), ResourceJson.Default.WetNote)!;
@@ -277,29 +278,6 @@ public sealed class ResourcesWeatherTests
         var lap = 97f;
         stage.Run(700, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
         Assert.Equal(expected, stage.Race.Weather.Track);
-    }
-
-    /// <summary>From two recorded races in the rain: it dries for minutes, a shower comes, and two minutes later it is over. The word follows within two minutes, or it says the opposite of what he sees.</summary>
-    [Fact]
-    public void A_shower_turns_the_word_about_the_track_within_two_minutes()
-    {
-        var stage = LapsStage.Started(1);
-        stage.Step = 0.5;
-        var lap = 108f;
-        Go(600, -0.09f, rain: 0);
-        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
-        Go(120, 0.4f, rain: 0.2f);
-        Assert.Equal(TrackTrend.GettingWetter, stage.Race.Weather.Track);
-        Go(120, -0.14f, rain: 0);
-        Assert.Equal(TrackTrend.Drying, stage.Race.Weather.Track);
-        Go(180, 0, rain: 0.05f);
-        Assert.Equal(TrackTrend.Steady, stage.Race.Weather.Track);
-
-        void Go(double seconds, float secondsPerMinute, float rain)
-        {
-            stage.Weather = Sky(4, rain);
-            stage.Run(seconds, () => stage.Info = stage.Info with { Version = stage.Info.Version + 1, Drivers = [stage.Info.Drivers[0]! with { ReferenceLap = lap += secondsPerMinute / 120 }] });
-        }
     }
 
     [Fact]

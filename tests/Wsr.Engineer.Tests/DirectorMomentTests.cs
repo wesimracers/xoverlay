@@ -1,8 +1,7 @@
-using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Settings;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -46,7 +45,7 @@ public sealed class DirectorMomentTests
     public void Where_nobody_knows_the_corners_only_something_short_is_said_right_after_one()
     {
         // No turning and no steering reaches us, as in recordings of the old app.
-        var race = new DirectorRace(knowledge: new TestShelf()) { Game = frame => (frame.Player.YawRate, frame.Player.Steering, frame.Player.Heading) = (0, 0, 0) };
+        var race = new DirectorRace(knowledge: new KeptKnowledge()) { Game = frame => (frame.Player.YawRate, frame.Player.Steering, frame.Player.Heading) = (0, 0, 0) };
         TellEveryLap(race, "gap-leader", "fuel", "laps");
         var spoke = false;
         race.Then = state =>
@@ -168,6 +167,21 @@ public sealed class DirectorMomentTests
         Assert.True(race.Until(() => race.Race.Laps[race.Race.Me].Finished));
         race.Run(30);
         Assert.Equal(["flag.last-lap", "flag.finish"], race.Said);
+    }
+
+    /// <summary>"Your best yet, thirty-five seven", and two laps later again "thirty-five seven": he hears tenths, so a hundredth less is no news.</summary>
+    [Theory]
+    [InlineData(1, "lap.best", 4)]
+    [InlineData(5, "lap.class-best", 2)]
+    public void A_best_lap_is_praised_only_when_he_hears_another_time(int seed, string call, int times)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Seed = seed });
+        race.Info = race.Info with { Sessions = [race.Info.Sessions[0] with { Kind = SessionKind.Practice }] };
+        race.To(2, 0.05f);
+        race.Run(2400);
+        var told = race.Line.Heard.Where(heard => heard.Call.Name == call).Select(heard => MathF.Round(heard.Call.Facts.Facts.First(fact => fact.Path == "me.best_lap_time").Value, 1)).ToList();
+        Assert.Equal(told.Distinct().OrderDescending(), told);
+        Assert.Equal(times, told.Count);
     }
 
     [Fact]

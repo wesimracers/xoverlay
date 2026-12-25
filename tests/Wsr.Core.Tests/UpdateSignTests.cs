@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Wsr.Core.Update;
 using Wsr.Sign;
 using Wsr.Tests;
@@ -7,12 +5,11 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>The tool of the person who releases: what it signs is accepted by the app, and what would lock the users out is refused.</summary>
-public sealed class UpdateSignTests : IDisposable
+public sealed class UpdateSignTests : WithFolder
 {
     private const string Password = "correct horse";
     private const int Quick = 1000;
     private static readonly Version Next = new(1, 4, 0);
-    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-sign").FullName;
 
     private string KeyFile => Path.Combine(_folder, "key.pem");
 
@@ -74,6 +71,4 @@ public sealed class UpdateSignTests : IDisposable
         Assert.Equal(["New: one.", "Fixed: two."], Release.Notes(changes, Next));
         Assert.Contains("says nothing about 1.4", Assert.Throws<ReleaseException>(() => Release.Notes(changes, new Version(1, 4, 1))).Message);
     }
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
 }

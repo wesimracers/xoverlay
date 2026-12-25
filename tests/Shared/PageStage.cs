@@ -128,13 +128,4 @@ internal sealed class PageStage : IAppModel, IUiHost
         foreach (var letter in text) Draw(new UiEvent(UiEventKind.Letter, Letter: letter));
         if (enter) Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Enter));
     }
-
-    public void Scroll(int notches) => Draw(new UiEvent(UiEventKind.Wheel, _width / 2, _height / 2, notches * 120));
-
-    public void SavePicture(string path)
-    {
-        using var surface = new Surface(_width, _height);
-        Painter.PaintAll(surface, _list, _fonts);
-        Png.Save(path, surface);
-    }
 }
