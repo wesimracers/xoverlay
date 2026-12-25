@@ -28,8 +28,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 {
     public const string Id = "pc";
     public const int Rate = 16_000;
-    /// <summary>In MB: what the helper takes, a little more than was measured.</summary>
-    public const int Memory = 1000;
+    /// <summary>In seconds: so long a question may wait for its text, because the helper may just be waking up.</summary>
+    public const double Patience = 45;
+    /// <summary>What an error is called that a new helper puts right.</summary>
+    public const string Lost = "ears_lost";
     /// <summary>In seconds. A slow drive may need a while for 700 MB, and beside a game everything takes longer.</summary>
     private const double LongestStart = 120, LongestThought = 20;
 
@@ -68,8 +70,13 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     /// <summary>The same ears for a text that others will read: every word in it stays as it was heard.</summary>
     public ISpeechToText Dictation => new AsHeard(this);
 
-    /// <param name="words">Names, which are never taken for a word of ours.</param>
-    public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => Open(text => NearSounds.Repair(text, Languages.Parse(language), words));
+    public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop)
+    {
+        var spoken = Languages.Parse(language);
+        // Our own words are among them. What is left are names, and they may sound like anything.
+        string[] names = [.. words.Except(Hearing.RacingWords(spoken))];
+        return Open(text => NearSounds.Repair(text, spoken, names));
+    }
 
     private Task<ISpeechToTextSession> Open(Func<string, string> repair)
     {
@@ -120,7 +127,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         private volatile IEarsHelper? _helper;
         private volatile bool _isOver;
         private Task _last;
-        private AiException _why = Fault("ears_lost", "His ears on this PC have stopped. They start again by themselves.", passes: true);
+        private AiException _why = Fault(Lost, "His ears on this PC have stopped. They start again by themselves.", passes: true);
 
         public Talk(Func<IEarsHelper> start, Action spoiled, TimeProvider clock)
         {

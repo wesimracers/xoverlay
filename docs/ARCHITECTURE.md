@@ -7,7 +7,7 @@ This page is the contract between all parts. Read it before writing code.
 
 1. **Never disturb the race.** No frozen frame, no stolen focus, no crash. If something fails, that one thing goes quiet and says so in the settings screen.
 2. **Never show a wrong number.** Unknown is shown as unknown, an estimate as an estimate, an old value as old.
-3. **Light.** Goal with everything on: half a percent of the processor, 40 MB, no step of the race thread above 2 ms. A part that is switched off costs nothing: no thread, no timer, no window. `tools/beside-a-game.ps1` fails above 1% or 200 MB.
+3. **Light.** Goal with everything on: half a percent of the processor, 40 MB, no step of the race thread above 2 ms. A part that is switched off costs nothing: no thread, no timer, no window. `tools/beside-a-game.ps1` fails above 1% or 200 MB. The free ears of the engineer come on top, for drivers who want them: about 800 MB in a program of their own, and no processor time while nobody asks.
 4. **Simple to use, pretty to look at.**
 
 ## Hard rules

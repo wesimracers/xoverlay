@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
@@ -8,6 +9,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -190,6 +192,30 @@ public sealed class EngineerServiceTests
         room.Until(() => room.Sound.IsLoud, "he speaks");
         room.Apply(settings => settings.Race.Target.BoughtAllowed = false);
         room.Until(() => !room.Service.IsBusy, "the end of it", most: 0.4);
+    }
+
+    [Fact]
+    public void The_free_ears_count_from_the_second_on_in_which_they_are_there()
+    {
+        using var room = new EngineerRoom();
+        byte[] file = [1, 2, 3];
+        room.Web.On("https://ears.example/model", _ => new WebAnswer(200, [], new MemoryStream(file)));
+        using var store = new EarsStore(room.Web, Path.Combine(room.Folder, "ears"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(file))))], TimeProvider.System);
+        room.Ears = new LocalEars(store, _ => throw new NotSupportedException(), () => "", TimeProvider.System);
+        room.Apply();
+        Assert.Equal(("", false), (room.Service.Crew.Ears, room.Service.ListensHere));
+
+        store.Get();
+        room.Until(() => store.IsReady, "the download");
+        room.Service.Check();
+        Assert.Equal(("This PC", true), (room.Service.Crew.Ears, room.Service.ListensHere));
+        Assert.Equal("Speaks with a Windows voice and hears you on this PC, without an AI", room.Service.State.Text);
+        // What he dictates for the chat is written down here too, and nothing is put right in it.
+        Assert.Equal((LocalEars.Id, false), (room.Service.EarsFor(room.Settings.Engineer)!.Value.Ears.Provider, room.Service.EarsFor(room.Settings.Engineer)!.Value.Ears is LocalEars));
+
+        store.Remove();
+        room.Service.Check();
+        Assert.Equal(("", false), (room.Service.Crew.Ears, room.Service.ListensHere));
     }
 
     [Fact]
@@ -376,7 +402,7 @@ internal sealed class EngineerRoom : IDisposable
     public CountedSound Sound { get; } = new();
     public EngineerLogins Logins { get; }
     /// <summary>The free ones, which are not on this PC unless a test puts them there.</summary>
-    public LocalEars? Ears { get; init; }
+    public LocalEars? Ears { get; set; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
     public bool Drives { get; set; }

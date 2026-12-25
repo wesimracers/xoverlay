@@ -43,9 +43,11 @@ internal static partial class EarsHelper
         EarsLine.Write(output, EarsLine.Ready, []);
         while (EarsLine.Read(input) is { Kind: EarsLine.Sound, Content: var question })
         {
-            var (text, likely) = ears.Hear(SamplesOf(question));
+            var sound = SamplesOf(question);
+            var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part))).ToArray();
+            var text = string.Join(' ', heard.Select(part => part.Text));
             var answer = new byte[sizeof(float) + Encoding.UTF8.GetByteCount(text)];
-            BinaryPrimitives.WriteSingleLittleEndian(answer, Noise.CertaintyOf(likely));
+            BinaryPrimitives.WriteSingleLittleEndian(answer, Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]));
             Encoding.UTF8.GetBytes(text, answer.AsSpan(sizeof(float)));
             EarsLine.Write(output, EarsLine.Text, answer);
         }

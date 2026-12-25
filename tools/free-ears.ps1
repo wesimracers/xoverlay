@@ -51,7 +51,8 @@ function Start-App($spoken, [switch]$hidden) {
     $script:running = Start-Process $App -ArgumentList $arguments -PassThru
     Start-Sleep 4
 }
-function End-App { if (-not $script:running.HasExited) { Stop-Process $script:running -Force; $script:running.WaitForExit() } }
+trap { End-App; Get-Process iRacingSim64DX11 -ErrorAction SilentlyContinue | Stop-Process; break }
+function End-App { if ($script:running -and -not $script:running.HasExited) { Stop-Process $script:running -Force; $script:running.WaitForExit() } }
 function Window { $its::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition($its::ClassNameProperty, 'wesimracers.window'))) }
 function Things { @((Window).FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition)) }
 function Find($name) { Things | Where-Object { $_.Current.Name -like "*$name*" -or $_.Current.HelpText -like "*$name*" } | Select-Object -First 1 }
@@ -66,14 +67,15 @@ function Hold-Key($seconds) { [Hand]::keybd_event(0x78, 0, 0, [UIntPtr]::Zero); 
 function Length-Of($file) { ((Get-Item $file).Length - 44) / 32000 }
 function Helper { Get-CimInstance Win32_Process -Filter "ParentProcessId=$($script:running.Id)" | Where-Object { $_.CommandLine -like '*--ears*' } | Select-Object -First 1 }
 function Log { @(Get-ChildItem "$data/logs" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { $s = New-Object IO.StreamReader([IO.File]::Open($_.FullName, 'Open', 'Read', 'ReadWrite')); $s.ReadToEnd() -split "`r?`n"; $s.Close() }) }
-function Here { $sum = 0; if (Test-Path $ears) { Get-ChildItem $ears | ForEach-Object { $sum += $_.Length } }; $sum }
+# A list of files shows old sizes as long as somebody writes.
+function Here { $sum = 0; if (Test-Path $ears) { foreach ($file in [IO.Directory]::GetFiles($ears)) { try { $open = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite, Delete'); $sum += $open.Length; $open.Close() } catch { } } }; $sum }
 function Understood { @((Log) -match 'free ears: .* took').Count }
 function Wait-Understood($before, $what) {
     for ($up = Get-Date; ((Get-Date) - $up).TotalSeconds -lt 60; Start-Sleep -Milliseconds 100) { if ((Understood) -gt $before) { Say ('{0} was understood {1:F1} s after the button' -f $what, ((Get-Date) - $up).TotalSeconds); return } }
     Problem "$what was never understood"
 }
 function Costs($seconds, $what) {
-    $all = @(@('app', $script:running.Id)); if ($helper = Helper) { $all += , @('helper', $helper.ProcessId) }
+    $all = @(, @('app', $script:running.Id)); if ($helper = Helper) { $all += , @('helper', $helper.ProcessId) }
     $before = $all | ForEach-Object { (Get-Process -Id $_[1]).TotalProcessorTime.TotalSeconds }
     Start-Sleep $seconds
     $i = 0
@@ -90,15 +92,17 @@ Open-Page
 Shot 'page-new'
 (Wait-For 'Get his free ears' 5).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 $began = Get-Date
-while ((Here) -lt 200MB -and ((Get-Date) - $began).TotalSeconds -lt 300) { Start-Sleep -Milliseconds 200 }
-Shot 'page-coming'
+$shown = @()
+while ((Here) -lt 150MB -and ((Get-Date) - $began).TotalSeconds -lt 300) { if ($part = Find ' of 680 MB') { $shown += $part.Current.Name + $part.Current.HelpText } }
 End-App
 $cut = Here
-Say ('the app was killed after {0:F0} s with {1:F0} MB: {2}' -f ((Get-Date) - $began).TotalSeconds, ($cut / 1MB), ((Get-ChildItem $ears | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ', '))
+Say "the page has shown: $(($shown | Select-Object -Unique) -join ', ')"
+Say ('the app was killed after {0:F1} s with {1:F0} MB: {2}' -f ((Get-Date) - $began).TotalSeconds, ($cut / 1MB), ((Get-ChildItem $ears | ForEach-Object { "$($_.Name) $($_.Length)" }) -join ', '))
 if (Test-Path "$ears/encoder.int8.onnx") { Problem 'a file that is not finished has its last name' }
 Start-App "$Spoken/en"
-$least = Here; $again = Get-Date
+$least = Here; $again = $script:running.StartTime
 Open-Page
+Shot 'page-coming'
 Wait-For 'They are on this PC' 900 | Out-Null
 Say ('it went on by itself from {0:F0} MB and was ready {1:F0} s later' -f ($least / 1MB), ((Get-Date) - $again).TotalSeconds)
 if ($least -lt $cut) { Problem 'it began again' }
@@ -141,7 +145,7 @@ foreach ($language in (Get-ChildItem $Spoken -Directory | Sort-Object { $_.Name 
         Start-Sleep 7
         Shot "$language-$number"
         $news = @(Log | Select-Object -Skip ($old - 1) | Where-Object { $_ -match 'free ears|engineer:' })
-        $delay = if ($news -join "`n" -match '(\d\d:\d\d:\d\d\.\d+) info free ears:') { ' {0:F2} s after the button' -f ([datetime]::ParseExact($Matches[1], 'HH:mm:ss.fff', $null) - $up).TotalSeconds } else { '' }
+        $delay = if ($news -join "`n" -match '(\d\d:\d\d:\d\d\.\d+) info\s+free ears:') { ' {0:F2} s after the button' -f ([datetime]::ParseExact($Matches[1], 'HH:mm:ss.fff', $null) - $up).TotalSeconds } else { '' }
         Say "$language $($file.Name)$delay"
         $news | ForEach-Object { Say "    $_" }
     }

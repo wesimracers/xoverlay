@@ -101,7 +101,7 @@ internal sealed class EarsService : IAppService, IEarsDesk
     /// <summary>Why they may not wake up now. Any thread.</summary>
     private string Obstacle()
     {
-        if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb) return $"His free ears need about 1 GB of memory, and your limit on the page General is {_settings.Limits.MaxMemoryMb} MB. So he does not hear you.";
+        if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb) return $"With his free ears the app needs about {IEarsDesk.NeedsMb} MB of memory, and your limit on the page General is {_settings.Limits.MaxMemoryMb} MB. So he does not hear you.";
         return !Local.IsAwake && FreeMemory < Room ? "Too little memory is free for his ears now, and the game comes first. So he does not hear you. Closing other programs helps." : "";
     }
 

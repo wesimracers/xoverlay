@@ -35,6 +35,25 @@ public static class Noise
         return parts.Count(loudness => loudness > background * rise) >= shortestWord;
     }
 
+    /// <summary>
+    /// The library keeps all the memory that its longest sound has needed, and a minute in one piece takes more than a gigabyte. So a long one
+    /// is heard in parts, and each ends where it is quietest: there somebody takes a breath, and no word is torn.
+    /// </summary>
+    /// <param name="sound">Samples, <see cref="LocalEars.Rate"/>.</param>
+    public static IEnumerable<Range> PartsOf(float[] sound)
+    {
+        const int longest = LocalEars.Rate * 8, breath = LocalEars.Rate / 5, step = breath / 10, leastLeft = LocalEars.Rate / 2;
+        var from = 0;
+        while (sound.Length - from > longest)
+        {
+            var begin = from;
+            var quietest = Enumerable.Range(0, (longest / 2 - leastLeft) / step).Select(i => begin + (longest / 2) + (i * step)).MinBy(at => sound.AsSpan(at, breath).ToArray().Sum(sample => sample * sample));
+            from = quietest + (breath / 2);
+            yield return begin..from;
+        }
+        yield return from..sound.Length;
+    }
+
     /// <summary>0 to 1: how likely the pieces of all words are together.</summary>
     /// <param name="likely">Of each piece.</param>
     public static float CertaintyOf(ReadOnlySpan<float> likely)

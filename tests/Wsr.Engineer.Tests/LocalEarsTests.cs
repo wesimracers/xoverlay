@@ -138,6 +138,23 @@ public sealed class LocalEarsTests : WithFolder
     }
 
     [Fact]
+    public async Task A_helper_that_takes_too_long_to_wake_up_is_no_fault_of_an_AI()
+    {
+        _scripts.Enqueue((input, _) => EarsLine.Read(input));
+        await using var talk = await new CascadeVoice(_ears, "", new NoMouth()) { LongestWait = TimeSpan.FromMilliseconds(100) }.ConnectAsync(new LiveVoiceRequest("", "", "en", "", "", []), default);
+        await talk.BeginListenAsync(default, default);
+        talk.Send(Voice());
+        await talk.EndListenAsync(answer: true, default);
+        await foreach (var news in talk.EventsAsync(default))
+        {
+            Assert.Equal(LocalEars.Lost, Assert.IsType<LiveFailed>(news).Error.Code);
+            break;
+        }
+        // It goes on waking up, for the next question.
+        Assert.True(_ears.IsAwake);
+    }
+
+    [Fact]
     public async Task A_helper_that_hangs_is_ended_and_he_says_so()
     {
         var clock = new FakeTime(running: 0);
@@ -270,13 +287,29 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal("Your best lot?", await dictated.FinishAsync(default));
     }
 
+    [Fact]
+    public void A_long_sound_is_cut_only_in_a_pause_and_nothing_of_it_is_lost()
+    {
+        // Somebody talks for 25 seconds and takes a breath after 6.5, 13 and 19 seconds.
+        var sound = new float[25 * LocalEars.Rate];
+        double[] pauses = [6.5, 13, 19];
+        for (var i = 0; i < sound.Length; i++) sound[i] = pauses.Any(at => Math.Abs((i / (double)LocalEars.Rate) - at) < 0.15) ? 0 : (float)(0.3 * Math.Sin(i * 0.2));
+        var parts = Noise.PartsOf(sound).Select(part => part.GetOffsetAndLength(sound.Length)).ToList();
+        Assert.Equal(pauses, parts.Skip(1).Select(part => Math.Round(part.Offset / (double)LocalEars.Rate, 1)));
+        Assert.Equal(sound.Length, parts.Sum(part => part.Length));
+        // The library cannot take less than some hundredths of a second.
+        for (var length = 1; length < sound.Length; length += 7919) Assert.True(length <= 8 * LocalEars.Rate ? Noise.PartsOf(sound[..length]).Count() == 1 : Noise.PartsOf(sound[..length]).All(part => part.GetOffsetAndLength(length).Length >= LocalEars.Rate / 4));
+    }
+
     /// <summary>What a driver has really said must come through as it is, above all what only a brain can answer.</summary>
     [Theory]
     [InlineData("heard.txt")]
     [InlineData("said.txt")]
     [InlineData("for-a-brain.txt")]
-    public void What_was_really_said_is_never_changed(string sentences) =>
-        Assert.Empty(Words.Picture.Lines(sentences).Select(line => (Said: line[1], Now: NearSounds.Repair(line[1], Languages.Parse(line[0]), []))).Where(line => line.Now != line.Said));
+    public void What_was_really_said_is_never_changed(string sentences)
+    {
+        foreach (var line in Words.Picture.Lines(sentences)) Assert.Equal(line[1], NearSounds.Repair(line[1], Languages.Parse(line[0]), []));
+    }
 
     [Fact]
     public void The_name_of_a_rival_or_a_corner_is_never_taken_for_another_word()

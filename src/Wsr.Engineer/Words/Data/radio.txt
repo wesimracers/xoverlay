@@ -157,11 +157,11 @@ pt-PT any  Não te ouço. Verifica o microfone.
 es    any  No te escucho. Revisa el micrófono.
 
 [radio.no-hearing] 1
-en    any  I can't hear you yet. The page Engineer in the settings shows what to do.
-pt-BR any  Ainda não consigo te ouvir. A página do engenheiro nas configurações mostra o que fazer.
-pt-PT any  Ainda não te consigo ouvir. A página do engenheiro nas definições mostra o que fazer.
-es-ES any  Aún no puedo oírte. La página del ingeniero en los ajustes te dice qué hacer.
-es-419 any  Aún no puedo escucharte. La página del ingeniero en la configuración te dice qué hacer.
+en    any  I can't hear you yet. The settings show what to do.
+pt-BR any  Ainda não consigo te ouvir. As configurações mostram o que fazer.
+pt-PT any  Ainda não te consigo ouvir. As definições mostram o que fazer.
+es-ES any  Aún no puedo oírte. Los ajustes dicen qué hacer.
+es-419 any  Aún no puedo oírte. La configuración dice qué hacer.
 
 # The recogniser on this PC has fallen over. It starts again by itself.
 [radio.ears-lost] 1

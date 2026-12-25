@@ -1,5 +1,6 @@
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ears;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -160,7 +161,7 @@ public sealed partial class Radio
             Settle();
             Go(() => CalmAsync(question.Since));
             // The line may have broken for good while he was talking.
-            if (press.Fault is null && !press.Line.IsClosed) await Wait(LongestWaitForWords);
+            if (press.Fault is null && !press.Line.IsClosed) await Wait(_setup.Parts.Listener == LocalEars.Id ? LocalEars.Patience + 5 : LongestWaitForWords);
             if (_question == question) NotHeard(question, press.Fault ?? (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
         });
     }
@@ -280,7 +281,7 @@ public sealed partial class Radio
         var isSilent = why.Code == "nothing_heard";
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
-        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", "ears_lost" => "radio.ears-lost", _ => "radio.offline" }, why.Message));
+        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));
         Settle();
     }
 }

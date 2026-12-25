@@ -58,7 +58,14 @@ internal sealed class EarsProcess : IEarsHelper
     public void Dispose()
     {
         _box.Dispose();
-        Input?.Dispose();
+        try
+        {
+            Input?.Dispose();
+        }
+        catch (IOException)
+        {
+            // The last thing we wanted to tell it has nobody to hear it.
+        }
         Output?.Dispose();
         _process.Dispose();
     }

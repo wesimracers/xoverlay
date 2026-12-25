@@ -103,6 +103,8 @@ public sealed class EarsServiceTests : WithFolder
         using var helper = new EarsProcess(_folder, Path.Combine(AppContext.BaseDirectory, "wesimracers.exe"));
         Assert.Equal(EarsLine.Damaged, EarsLine.Read(helper.Output)!.Value.Kind);
         Assert.Null(EarsLine.Read(helper.Output));
+        // Whoever still talks to it notices that, and putting it away is no trouble.
+        Assert.ThrowsAny<IOException>(() => EarsLine.Write(helper.Input, EarsLine.Sound, new byte[100_000]));
     }
 
     [Fact]

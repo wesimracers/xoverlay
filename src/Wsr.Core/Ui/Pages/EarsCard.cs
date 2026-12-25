@@ -22,7 +22,7 @@ public sealed record EarsState(EarsStep Step, string Text = "", float Share = 0,
 public interface IEarsDesk
 {
     /// <summary>MB that the app needs with them while the driver is in a session.</summary>
-    const int NeedsMb = 1100;
+    const int NeedsMb = 1000;
 
     EarsState State { get; }
 
@@ -63,7 +63,7 @@ internal sealed class EarsCard
 
     private static void DrawMissing(Ui ui, IAppModel app, IEarsDesk desk, EarsState state)
     {
-        using var card = ui.Card(Title, "He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 1 GB of memory while you drive.");
+        using var card = ui.Card(Title, "He hears you on this PC, without a key and without internet, and your voice stays here. It costs nothing but a download of 680 MB and about 800 MB of memory while you drive.");
         var limit = app.Settings.Limits.MaxMemoryMb;
         if (state.Step is EarsStep.Fetching or EarsStep.Waiting)
         {
@@ -96,7 +96,7 @@ internal sealed class EarsCard
             if (changed) app.Settings.Engineer.Ears = new() { Provider = "pc" };
         }
         if (!app.Settings.Buttons.Has(CommandKind.Talk) && ui.RowButton("You have no button to talk with him yet", "He listens only while you hold it.", "Choose a button")) ui.GoTo = "Buttons";
-        if (ui.RowButton("They are on this PC", "Ask him about fuel, gaps, laps, tyres, stops or rain. They take about 1 GB of memory while you drive.", "Remove"))
+        if (ui.RowButton("They are on this PC", "Ask him about fuel, gaps, laps, tyres, stops or rain. They take about 800 MB of memory while you drive.", "Remove"))
         {
             desk.Remove();
             // Nobody else may have been chosen: then whoever can listen does it, or nobody.

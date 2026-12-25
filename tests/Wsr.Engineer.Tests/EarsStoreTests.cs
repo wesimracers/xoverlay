@@ -74,7 +74,7 @@ public sealed class EarsStoreTests : WithFolder
         store.Get();
         await store.Work;
         Assert.True(store.IsReady);
-        Assert.Equal(["", "bytes=100000-", "bytes=250000-"], _web.Calls.Where(call => call.Address == Model).Select(call => call.Headers.FirstOrDefault().Value ?? ""));
+        Assert.Equal(["", "bytes=100000-", "bytes=250000-"], _web.Calls.Where(call => call.Address == Model).Select(call => string.Join(' ', call.Headers.Select(header => header.Value))));
         // It got on each time, so the waits do not grow.
         Assert.Equal([5, 5], _clock.Waits.Select(wait => wait.TotalSeconds));
     }
