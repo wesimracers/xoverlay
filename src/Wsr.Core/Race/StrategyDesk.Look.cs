@@ -5,8 +5,8 @@ namespace Wsr.Core.Race;
 /// <summary>Copies what the strategist needs out of the race, and looks what is coming up.</summary>
 public sealed partial class StrategyDesk
 {
-    /// <summary>An accident in one of the laps to come makes every length of the race uncertain: that is taken out of the finish forecast again.</summary>
-    private const float Repairs = 0.006f;
+    /// <summary>A formation lap burns this share of a racing lap, and an accident in one of the laps to come makes every length of the race uncertain: that is taken out of the finish forecast again.</summary>
+    private const float FormationLap = 0.6f, Repairs = 0.006f;
     /// <summary>Full-course yellows per hour before this race has shown its own: that of real American endurance races.</summary>
     private const float UsualYellows = 0.8f;
     /// <summary>The word for how hard to drive needs a race of an hour, a third of it gone, ten laps, and five clean laps of everybody it is about.</summary>
@@ -131,7 +131,7 @@ public sealed partial class StrategyDesk
     private Supply SupplyOf(ResourcePlan plan, bool isRacing, RaceLength[] lengths)
     {
         if (isRacing) return new Supply(plan.Level, plan.PerLap, plan.Capacity, plan.Reserve, plan.Noise, plan.Need);
-        var level = Race.Session.IsRace ? plan.Level - (plan.Kind == ResourceKind.Fuel ? ResourcePlan.FormationLap * plan.PerLap : 0) : plan.Capacity;
+        var level = Race.Session.IsRace ? plan.Level - (plan.Kind == ResourceKind.Fuel ? FormationLap * plan.PerLap : 0) : plan.Capacity;
         return new Supply(level, plan.PerLap, plan.Capacity, plan.Reserve, plan.Noise, lengths.Length == 0 ? 0 : (lengths.Max(length => length.Laps) * plan.PerLap) + plan.Reserve - level);
     }
 

@@ -5,14 +5,14 @@ using Wsr.App.Native;
 using Wsr.Core.Buttons;
 using Wsr.Core.Guard;
 using Wsr.Core.Settings;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
 /// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
 [Collection(Alone.Name)]
-public sealed class QuietRaceTests : WithFolder
+public sealed class QuietRaceTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-quiet").FullName;
     private readonly List<Process> _started = [];
 
     [Fact]
@@ -177,13 +177,13 @@ public sealed class QuietRaceTests : WithFolder
         if (failed is not null) throw new InvalidOperationException(failed.Message, failed);
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakePopup2", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);
         }
-        base.Dispose();
+        Directory.Delete(_folder, recursive: true);
     }
 }

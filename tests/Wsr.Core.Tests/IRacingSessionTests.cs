@@ -216,15 +216,15 @@ public sealed class IRacingSessionTests
         simulator.Step(1, truth);
         game.WriteText(FakeIRacing.Describe(simulator.Info, truth, truth.PlayerIndex));
         Assert.Equal(ReadResult.Nothing, Rows(20));
-        Assert.Equal(1, worker.Count);
+        Assert.Single(worker.Jobs);
         // Before the first text is ready the driver joins another event.
         reader.Close();
         game.WriteText(FakeIRacing.Describe(simulator.Info, truth, truth.PlayerIndex, eventNumber: 555));
         Rows(3);
-        Assert.True(worker.One());
+        worker.Jobs.Dequeue()();
         Assert.Equal(ReadResult.Nothing, Rows(1));
         Rows(3);
-        Assert.True(worker.One());
+        worker.Jobs.Dequeue()();
         Assert.Equal(ReadResult.Fresh, Rows(1));
         Assert.Equal("iracing-555-0", reader.Info.EventKey);
 
@@ -293,5 +293,12 @@ public sealed class IRacingSessionTests
         {
             File.Delete(file);
         }
+    }
+
+    private sealed class Later : IWorker
+    {
+        public Queue<Action> Jobs { get; } = new();
+
+        public void Run(Action job) => Jobs.Enqueue(job);
     }
 }

@@ -2,6 +2,7 @@ using Wsr.Core.Doctor;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 

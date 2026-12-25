@@ -1,8 +1,8 @@
+using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -21,10 +21,19 @@ internal sealed class StrategyFilm
     private float _whole = 100, _tank = 100, _use = 3;
 
     /// <summary>What was learned in the races before, in memory.</summary>
-    public IKnowledge Knowledge { get; } = new KeptKnowledge();
+    public IKnowledge Knowledge { get; } = new Notes();
     public int Player { get; private set; } = -1;
     public int CarCount { get; private set; }
     public double RaceSeconds { get; private set; }
+
+    private sealed class Notes : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _pages = [];
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _pages.GetValueOrDefault(key) as T;
+
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _pages[key] = document;
+    }
 
     private StrategyFilm(DemoScript? script, bool obeys)
     {

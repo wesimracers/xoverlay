@@ -45,7 +45,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
         Set(Dwm.ExcludedFromPeek, 1);
         Set(Dwm.CornerPreference, 1);
         if (passive) Set(Dwm.PassiveUpdateMode, 1);
-        if (glass == Glass.Bitmap) Set(Dwm.RedirectionBitmapAlpha, 1);
+        if (glass == Glass.Bitmap) GlassResult = Set(Dwm.RedirectionBitmapAlpha, 1);
     }
 
     public nint Handle { get; private set; }
@@ -61,8 +61,10 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
     public Action<OverlayWindow>? Dropped { get; set; }
     public Action<OverlayWindow, int, int>? Clicked { get; set; }
+    /// <summary>Windows' answer to the wish for a bitmap one can see through; 0 means accepted.</summary>
+    public int GlassResult { get; }
 
-    private void Set(int attribute, int value) => Dwm.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
+    private int Set(int attribute, int value) => Dwm.DwmSetWindowAttribute(Handle, attribute, value, sizeof(int));
 
     public void Show(bool visible)
     {

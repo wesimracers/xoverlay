@@ -1,5 +1,6 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Chat;
+using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Manuals;

@@ -1,3 +1,5 @@
+using Wsr.Core.Util;
+
 namespace Wsr.Core.Shops;
 
 public enum SetupKind : byte { Unknown, Qualifying, Race, Endurance }

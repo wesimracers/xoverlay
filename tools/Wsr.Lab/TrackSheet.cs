@@ -1,9 +1,11 @@
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Lab;
 
@@ -19,7 +21,7 @@ internal static class TrackSheet
 
     public static int Run(string output, string[] sources)
     {
-        var race = new RaceState(new KeptKnowledge());
+        var race = new RaceState(new Memory());
         var (calm, busy) = (new bool[400], new bool[400]);
         void Watch(Frame frame)
         {
@@ -148,5 +150,15 @@ internal static class TrackSheet
             var (x, y) = Beside(place, -44);
             list.Text(new Box((int)x - 40, (int)y - 10, 80, 20), text, small, theme.Caution, TextAlign.Center);
         }
+    }
+
+    /// <summary>Remembers as the app does, but only until the end of the program.</summary>
+    private sealed class Memory : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, byte[]> _kept = [];
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept.TryGetValue(key, out var json) ? JsonSerializer.Deserialize(json, type) : null;
+
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = JsonSerializer.SerializeToUtf8Bytes(document, type);
     }
 }

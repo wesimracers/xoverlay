@@ -1,7 +1,8 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Games;
 using Wsr.Core.Model;
-using Wsr.Tests;
+using Wsr.Core.Recording;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
 
@@ -11,9 +12,12 @@ namespace Wsr.Core.Tests;
 /// hands the car over, and cars lose their connection. A second app sees all of it. What the first one claims to know must be
 /// what the second one knows. Every number stands for an evening on which that was once not so.
 /// </summary>
-public sealed class DayOneEveningTests : WithFolder
+public sealed class DayOneEveningTests : IDisposable
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 20 };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Theory]
     [InlineData(1)]

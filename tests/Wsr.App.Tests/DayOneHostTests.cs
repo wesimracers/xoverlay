@@ -12,15 +12,27 @@ using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
+/// <summary>Whole races and files need megabytes and a processor: other tests measure how much memory is in use, or how quickly something comes.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class WholeRaces
+{
+    public const string Name = "Whole races";
+}
+
 /// <summary>The real loop with real windows: the app comes back into a race, and shows what was at the moment of a replay.</summary>
-[Collection(Alone.Name)]
-public sealed class DayOneHostTests : WithFolder
+[Collection(WholeRaces.Name)]
+public sealed class DayOneHostTests : IDisposable
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Player = 1, Formation = 10 };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [Fact]
     public void After_a_restart_the_race_goes_on_and_a_replay_shows_what_was_then()
@@ -82,6 +94,22 @@ public sealed class DayOneHostTests : WithFolder
         Wait(() => loop.Status is { Connected: true, Driving: true, Moving: true }, "he drives");
         game.HasGone = true;
         Wait(() => loop.Status is { Connected: false, Driving: false, Moving: false }, "nobody drives");
+    }
+
+    /// <summary>The file stays open, because the game may come back. But whoever reads "Recording" without a game wonders what is being recorded.</summary>
+    [Fact]
+    public void Nothing_is_called_a_recording_any_more_when_the_game_has_gone()
+    {
+        var game = new Game();
+        using var memory = new RaceMemory(_folder, RunAtOnce.Instance);
+        var overlays = new OverlayHost([]);
+        using var loop = new RaceLoop([game], memory.Recorder.Listen(memory.Knowledge), RunAtOnce.Instance, overlays);
+        using var recording = new RecordingService(memory, loop, overlays);
+        recording.Apply(new AppSettings());
+        loop.Start();
+        Wait(() => recording.State is { Health: ServiceHealth.Good } now && now.Text.StartsWith("Recording, ", StringComparison.Ordinal), "it records");
+        game.HasGone = true;
+        Wait(() => recording.State is { Health: ServiceHealth.Waiting, Text: "Begins with the next session." }, "it waits for the next one");
     }
 
     [Fact]

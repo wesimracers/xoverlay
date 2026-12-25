@@ -10,7 +10,7 @@ public sealed partial class TrackModel
     internal const int FirstLaps = 2;
     private const int EnoughLaps = 5;
     /// <summary>Samples before a lap that may still be needed: its first corner begins on the straight before the line.</summary>
-    internal const int BeforeTheLap = 1500;
+    private const int BeforeTheLap = 1500;
     /// <summary>A lap the game calls invalid still shows how the driver gets round.</summary>
     internal const LapMarks NotNormal = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incident | LapMarks.OffTrack | LapMarks.First | LapMarks.Incomplete | LapMarks.Slow
         | LapMarks.TrackChanged;

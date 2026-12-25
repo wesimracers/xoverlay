@@ -1,4 +1,5 @@
 using System.Globalization;
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
 

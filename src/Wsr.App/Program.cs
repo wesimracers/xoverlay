@@ -46,6 +46,7 @@ internal static class Program
         return args switch
         {
             [Hello] => HelloAnswer,
+            ["--bench", var folder] => Bench.Run(folder),
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
             ["--install", ..] => Setup.Install(args.Contains("--silent")),

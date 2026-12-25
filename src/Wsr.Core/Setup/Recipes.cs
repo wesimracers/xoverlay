@@ -49,7 +49,7 @@ internal static class Recipes
     public static IReadOnlyList<SetupLine> Offered(SetupSheet sheet)
     {
         List<SetupLine> shown = [.. Ends.Where(end => ScrewOf(sheet, end) is not null).Select(end => HeightOf(sheet, end)).OfType<SetupLine>()];
-        return [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure, Wheel: null or Wheel.LeftFront or Wheel.LeftRear })
+        return [.. SetupReader.Read(sheet).All.Where(line => line.Meaning is { Kind: LineKind.Setting, Area: not Area.Pressure, Place: Corner4.Whole or Corner4.LeftFront or Corner4.LeftRear })
             .Where(line => !shown.Exists(height => IsScrew(line, EndOf(height.Meaning.Id)))).Concat(shown).DistinctBy(line => line.Meaning.Id)];
     }
 
@@ -179,7 +179,7 @@ internal static class Recipes
             if (MathF.Abs(number - line.Number) < 0.0001f || number == facts?.Off) return null;
             // The garage shows the wing on two pages.
             foreach (var (path, text) in sheet.Values)
-                if (text == line.Text && SettingNames.Of(path, sheet.Values.ContainsKey) is var meaning && meaning.Id == id && meaning.Wheel == line.Meaning.Wheel) values[path] = Written(line, number);
+                if (text == line.Text && SettingNames.Of(path, sheet.Values.ContainsKey) is var meaning && meaning.Id == id && meaning.Place == line.Meaning.Place) values[path] = Written(line, number);
         }
         var changed = sheet with { Values = values, Positions = positions, Origin = SetupOrigin.Unknown };
         var change = SetupDifference.Between(sheet, changed, car, learned).FirstOrDefault(change => change.SettingId == id);

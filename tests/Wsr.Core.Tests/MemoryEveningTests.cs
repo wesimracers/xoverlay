@@ -6,13 +6,19 @@ using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>From the memory of the game to the list of races, with the real reader.</summary>
-public sealed class MemoryEveningTests : WithFolder
+public sealed class MemoryEveningTests : IDisposable
 {
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
     [Fact]
     public void Practice_and_race_in_iracing_leave_an_entry_each_and_recordings_that_give_the_same_results()
     {
@@ -72,7 +78,11 @@ public sealed class MemoryEveningTests : WithFolder
         var (seen, tables, measured, rival) = (new Dictionary<long, string>(), 0, new HashSet<double>(), -1);
         for (var step = 0; simulator.Time < 200; step++)
         {
-            game.Follow(simulator, 1 / 15.0, truth, timing: step % 3 == 0);
+            simulator.Step(1 / 15.0, truth);
+            game.Show(simulator, truth);
+            game.Now += 1 / 15.0;
+            if (step % 3 == 0) game.WriteTiming();
+            game.WriteInstruments();
             if (game.Reader.Read(game.Frame) != ReadResult.Fresh) continue;
             game.Frame.Clock = game.Now;
             memory.Before(race, game.Frame, game.Reader.Info);

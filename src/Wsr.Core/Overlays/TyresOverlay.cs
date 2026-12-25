@@ -14,8 +14,8 @@ public sealed class TyresOverlay : Overlay
     /// <summary>Limits in Celsius for a tyre that works best at 85: ice cold, cold, hot, too hot. A colour goes back only two degrees behind the limit.</summary>
     private static readonly float[] Limits = [60, 75, 95, 105];
     private const float Best = 85, Hold = 2;
-    /// <summary>With less than a third of its tread a tyre is near its end.</summary>
-    private const float NearlyGone = 0.3f;
+    /// <summary>With half of its tread a tyre costs real time, with less than a third it is near its end.</summary>
+    private const float Worn = 0.5f, NearlyGone = 0.3f;
     /// <summary>Laps after which a reading is only a memory.</summary>
     private const int Old = 3;
     /// <summary>While the driver arranges his overlays and nothing is measured yet: a car with one hot shoulder and one cold edge, seen two laps ago.</summary>
@@ -73,7 +73,7 @@ public sealed class TyresOverlay : Overlay
         var tread = isExample ? Reading.Estimated(ExampleTread[(int)wheel]) : race.Tyres.Tread(wheel);
         // They were new once, and nobody has measured them since.
         if (tread is { Trust: Trust.Old, Value: >= 1 }) tread = Reading.Unknown;
-        var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < TyreBook.Worn ? theme.Caution : theme.Text;
+        var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < Worn ? theme.Caution : theme.Text;
         TableParts.Value(list, style, line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, tread.IsKnown ? Format.Line(buffer, $"{Format.Number(number, tread.Value * 100)}%") : Format.Missing,
             tread.Trust, color, style.Label, isLeft ? TextAlign.Left : TextAlign.Right);
         var pressure = player.TyrePressure[(int)wheel];
@@ -87,7 +87,7 @@ public sealed class TyresOverlay : Overlay
         if (!tread.IsKnown) return;
         // Tread goes from the outside to the middle of the car on both sides, like the picture of the car itself.
         var left = (int)MathF.Round(bar.Width * Math.Clamp(tread.Value, 0, 1));
-        list.Fill(bar with { X = isLeft ? bar.X : bar.Right - left, Width = left }, tread.Value < TyreBook.Worn ? color : theme.Label);
+        list.Fill(bar with { X = isLeft ? bar.X : bar.Right - left, Width = left }, tread.Value < Worn ? color : theme.Label);
     }
 
     /// <summary>The number on the colour of its state, with one or two small arrows: above it for hot, below it for cold.</summary>

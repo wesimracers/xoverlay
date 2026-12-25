@@ -19,7 +19,11 @@ public sealed class RFactor2ReaderTests
         while (race.Time < 600)
         {
             // Every other timing table is enough here, and a little more: then the simulator shows every car anew each time.
-            game.Follow(race, 0.41, truth, timing: true);
+            race.Step(0.41, truth);
+            game.Show(race, truth);
+            game.Now += 0.41;
+            game.WriteTiming();
+            game.WriteInstruments();
             Assert.Equal(ReadResult.Fresh, game.Reader.Read(game.Frame));
             if (index[^1] == 0) index = [.. game.Cars.Select(car => game.IndexOf(car.Driver))];
             if (race.Phase == SessionPhase.Formation) continue;

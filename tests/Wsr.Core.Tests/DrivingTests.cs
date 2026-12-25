@@ -13,9 +13,9 @@ public sealed class DrivingTests
     private const float Wheelbase = 3.1f, ToRear = 1.5f, Steering = 13 * Wheelbase;
 
     /// <summary>One simulated car that has been measured on an earlier evening.</summary>
-    private static TrackEvening Measured(DemoScript script, double perSecond = 20, KeptKnowledge? shelf = null, DrivingTyreCurve? tyre = null)
+    private static TrackEvening Measured(DemoScript script, double perSecond = 20, TrackShelf? shelf = null, DrivingTyreCurve? tyre = null)
     {
-        shelf ??= new KeptKnowledge();
+        shelf ??= new TrackShelf();
         var turn = new SlowTurn(ToRear, Steering, 60);
         shelf.Save(new KnowledgeKey("slip", script.Sim, Car: script.Field[0].Class.CarPath), new SlipDocument([turn, turn], "12.0", [], tyre?.Count ?? [], tyre?.Force ?? [], [], []), DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(script, shelf, perSecond);
@@ -404,7 +404,7 @@ public sealed class DrivingTests
     [InlineData("2027.03.10.02", false)]
     public void What_is_known_about_a_tyre_holds_through_patches_but_not_through_a_new_season(string now, bool holds)
     {
-        var (shelf, tyre) = (new KeptKnowledge(), Tyre(4, 7.5f, 0.04f));
+        var (shelf, tyre) = (new TrackShelf(), Tyre(4, 7.5f, 0.04f));
         var known = new SlipDocument([], "", [], tyre.Count, tyre.Force, [], []) { GameBuild = "2026.12.16.02" };
         shelf.Save(new KnowledgeKey("slip", Sim.IRacing, Car: DemoScript.Gtp.CarPath), known, DrivingJson.Default.SlipDocument);
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
@@ -417,7 +417,7 @@ public sealed class DrivingTests
     public void Dry_tyres_in_the_rain_teach_nothing_about_dry_grip()
     {
         // At the same angle a wet road gives less: mixed with dry laps that would look like a tyre that gives up.
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var evening = Measured(TrackEvening.Alone(DemoScript.Gtp) with { Weather = [new(0, 3, 0.2f)] }, shelf: shelf);
         evening.RunLaps(2.2);
         Assert.Equal('D', evening.Race.Laps[0].All[^1].Tyre);
@@ -435,7 +435,7 @@ public sealed class DrivingTests
     public void Lost_top_speed_is_measured_after_a_contact_and_small_differences_are_not_claimed(float lost, bool claimed)
     {
         // The track is known from the evening before. The simulated cars gain far more speed from an empty tank than real ones: this one hardly drinks.
-        var (shelf, thrifty) = (new KeptKnowledge(), DemoScript.Gtp with { FuelPerLap = 0.1f });
+        var (shelf, thrifty) = (new TrackShelf(), DemoScript.Gtp with { FuelPerLap = 0.1f });
         var before = new TrackEvening(TrackEvening.Alone(thrifty), shelf);
         before.RunLaps(3.2);
         before.Race.End();
@@ -558,8 +558,8 @@ public sealed class DrivingTests
     private static HashSet<double> MomentsWithGarbage()
     {
         var moments = new HashSet<double>();
-        var jobs = new Later();
-        var race = new RaceState(NoKnowledge.Instance, jobs);
+        var jobs = new Queue<Action>();
+        var race = new RaceState(NoKnowledge.Instance, new Later(jobs));
         var simulator = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 12)], Player = 3, Formation = 10 });
         var (ordinary, seen, quiet) = (0, 0L, 0);
         simulator.RunUntil(420, 1 / 20.0, new Frame(), frame =>
@@ -568,7 +568,7 @@ public sealed class DrivingTests
             // A lap that ends somewhere is no ordinary moment, and what it started may arrive in the next one.
             quiet = race.Events.LastNumber != seen || jobs.Count > 0 ? 0 : quiet + 1;
             seen = race.Events.LastNumber;
-            jobs.Finish();
+            while (jobs.TryDequeue(out var job)) job();
             if (quiet < 3 || simulator.Time < 120) return;
             // The same car a moment later, now for these two alone.
             ref var me = ref frame.PlayerCar;
@@ -582,6 +582,11 @@ public sealed class DrivingTests
         });
         Assert.True(ordinary > 5000 && race.Track.Ready && race.Driving.LastPasses.Count == 11);
         return moments;
+    }
+
+    private sealed class Later(Queue<Action> jobs) : Util.IWorker
+    {
+        public void Run(Action job) => jobs.Enqueue(job);
     }
 
     // ---- the games ----
@@ -629,7 +634,11 @@ public sealed class DrivingTests
 
         void ThroughTheEngine(int i)
         {
-            engine.Follow(simulator, step, truth, timing: i % 4 == 0);
+            simulator.Step(step, truth);
+            engine.Show(simulator, truth);
+            engine.Now += step;
+            if (i % 4 == 0) engine.WriteTiming();
+            engine.WriteInstruments();
             if (engine.Reader.Read(engine.Frame) != Games.ReadResult.Fresh) return;
             engine.Frame.Clock = engine.Now;
             read.Update(engine.Frame, engine.Reader.Info);
@@ -644,7 +653,7 @@ public sealed class DrivingTests
     [Fact]
     public void A_car_that_was_measured_once_is_known_next_time_on_any_track()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var first = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp), shelf);
         var slow = 0;
         // Leaves its box twice, round a tight turn at walking pace.

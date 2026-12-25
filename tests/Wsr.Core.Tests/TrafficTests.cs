@@ -529,8 +529,9 @@ public sealed class TrafficTests
         var stage = Closing(static _ => { });
         while (!stage.Race.Traffic.ClosingFast) stage.Run(0.1);
         Assert.Equal(5, stage.Race.Traffic.ClosingGap, 0.3);
+        Assert.Equal(1, stage.Race.Traffic.ClosingCar);
         stage.Run(3, () => Assert.True(stage.Race.Traffic.ClosingFast));
-        Assert.Equal((0, 1), stage.Events.Where(happened => happened.Kind == RaceEventKind.ClosingFast).Select(happened => (happened.Car, happened.Other)).Single());
+        Assert.Equal(1, stage.Count(RaceEventKind.ClosingFast, 0));
         while (stage.Cars[0].Distance < stage.Cars[1].Distance) stage.Run(0.1);
         stage.Run(1.5);
         Assert.False(stage.Race.Traffic.ClosingFast);

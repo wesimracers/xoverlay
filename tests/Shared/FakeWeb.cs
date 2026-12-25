@@ -78,6 +78,8 @@ internal sealed class FakeSocket : ILiveSocket
 
     public void Arrive(string text) => _arriving.Writer.TryWrite(new LiveMessage(LiveMessageKind.Text, Encoding.UTF8.GetBytes(text)));
 
+    public void Arrive(ReadOnlyMemory<byte> data) => _arriving.Writer.TryWrite(new LiveMessage(LiveMessageKind.Binary, data));
+
     public void Close(int code = 1000, string reason = "")
     {
         (CloseCode, CloseReason) = (code, reason);

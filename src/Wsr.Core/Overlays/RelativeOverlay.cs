@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 
