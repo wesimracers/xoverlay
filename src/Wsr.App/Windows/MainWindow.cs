@@ -31,6 +31,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>The offer to take a pasted key out of the clipboard, as long as it is on the screen.</summary>
     private (string Text, uint Copied)? _offer;
     private bool _tracking, _drawing, _hiddenFromRecordings;
+    /// <summary>A move of the mouse that the page has not heard of yet, and when it has heard of one last.</summary>
+    private UiEvent _move;
+    private double _moved;
     private string _said = "";
 
     private MainWindow(Shell shell, IAppModel app)
@@ -132,6 +135,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         if (_picture is null || _drawing) return;
         _drawing = true;
+        if (happened.Kind != UiEventKind.None) _move = default;
         var clicked = happened.Kind == UiEventKind.Down;
         try
         {
@@ -292,9 +296,14 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
             case User32.WM_MOUSEMOVE:
                 const uint leftButton = 1;
-                if ((w & leftButton) == 0) _ui.LetGo();
+                const double soon = 0.01;
+                var holds = (w & leftButton) != 0;
+                if (!holds) _ui.LetGo();
                 TrackLeaving();
-                Draw(new UiEvent(UiEventKind.Move, x, y));
+                _move = new UiEvent(UiEventKind.Move, x, y);
+                // A quick mouse moves up to eight thousand times a second. Only what it holds has to follow every time.
+                if (holds || Clock - _moved > soon) FollowMouse();
+                else User32.SetTimer(Handle, WakeTimer, (uint)(soon * 1000), 0);
                 return 0;
             case User32.WM_MOUSELEAVE:
                 _tracking = false;
@@ -338,7 +347,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
                 return 0;
             case User32.WM_TIMER:
-                Draw(default);
+                FollowMouse();
                 return 0;
             case User32.WM_GETOBJECT when ScreenReader.IsQuestion(l):
                 if (_ui.Nodes is null)
@@ -367,6 +376,13 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
         }
         return null;
+    }
+
+    /// <summary>Draws again, and if the mouse has moved, the page hears where it is.</summary>
+    private void FollowMouse()
+    {
+        _moved = Clock;
+        Draw(_move);
     }
 
     private void TrackLeaving()
