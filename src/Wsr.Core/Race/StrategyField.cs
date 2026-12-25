@@ -375,12 +375,28 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         return seconds - first + Math.Max(wayOut, isDone ? 0 : first - lost);
     }
 
+    /// <summary>
+    /// What a car that has just come out still loses on cold tyres until its first lap is over. Without it everybody who has stopped a lap after the driver seems to be ahead of him
+    /// for one lap: in a race he came out "net P eleven" and finished where he had been before, in front of most of them.
+    /// </summary>
+    private float StillCold(int car)
+    {
+        var (pit, here, exit, usual) = (race.Pits[car], race.Frame.Cars[car].LapFraction, race.Track.PitExit, PaceOf(car));
+        if (pit is { IsIn: true } or not { Stops: [.., { DriveThrough: false }] } || !(usual > 0)) return 0;
+        // To the end of the first whole lap: where the lane ends before the line, that is the lap after it.
+        var road = exit > 0.5f ? 2 - exit : 1 - exit;
+        var (gone, done) = (Math.Max(0, race.Frame.SessionTime - pit.LeftAt) / usual, LapPlace.Ahead(exit, here));
+        // Less than one lap after the exit the place on the road says how far he is, after it the clock.
+        var share = (gone > 0.9 ? gone : done) / road;
+        return share is >= 0 and < 1 ? pits.WayOut * (float)(1 - share) : 0;
+    }
+
     /// <summary>Seconds this car still loses in the pits, NaN when nobody can tell. A stop that is going on has cost a part of it already.</summary>
     public float StopsToCome(int car)
     {
         var (driving, isIn) = (Driving, race.Pits[car] is { Visiting: true, LaneSeconds: > 0 });
         var seconds = StopsOf(car, driving, isIn) + (Math.Clamp(race.Status.OpenPenalties(car), 0, 3) * driving);
-        return isIn && !float.IsNaN(seconds) ? RestOf(car, seconds) : seconds;
+        return isIn && !float.IsNaN(seconds) ? RestOf(car, seconds) : seconds + StillCold(car);
     }
 
     /// <summary>What all its stops cost, the one that is going on included.</summary>
