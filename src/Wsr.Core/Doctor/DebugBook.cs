@@ -17,7 +17,7 @@ namespace Wsr.Core.Doctor;
 /// disk does not take in time is left out. Switched off it is nothing: no file, no thread, and nobody puts anything together for it.
 /// </summary>
 /// <param name="folder">Of this Windows user alone: it holds his voice.</param>
-public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time = null) : IDebugDesk
+public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time = null) : IDebugDesk, IDisposable
 {
     /// <summary>For parts that live without it.</summary>
     public static readonly DebugBook None = new("", RunAtOnce.Instance);
@@ -87,8 +87,16 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         if (mostMb != _mostMb)
         {
             _mostMb = mostMb;
-            worker.Run(() => (_most, _nextRoom) = (Math.Max(1, mostMb) * 1048576L, 0));
+            worker.Run(() => (_most, _nextRoom) = (mostMb * 1048576L, 0));
         }
+        Switch(on);
+    }
+
+    /// <summary>The app ends: the files are closed.</summary>
+    public void Dispose() => Switch(on: false);
+
+    private void Switch(bool on)
+    {
         if (on == _on) return;
         if (on)
         {

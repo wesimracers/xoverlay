@@ -35,6 +35,9 @@ public sealed partial class Radio
         /// <summary>What was said before there was a line, or into his own note.</summary>
         public List<byte[]> Early { get; } = [];
         public bool IsNote { get; init; }
+        /// <summary>All of it once more for the debug book, null while nobody keeps one. And how many samples a second has.</summary>
+        public List<byte[]>? Kept { get; init; }
+        public int Rate { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
         /// <summary>Why nobody can understand him. Known already while he talks, and told when he is done.</summary>
@@ -75,11 +78,12 @@ public sealed partial class Radio
         _promised = null;
         _presses++;
         _talk = LastTalk.None;
-        var press = _press = new Press(Now) { IsNote = IsForHimself() };
+        var isNote = IsForHimself();
+        var press = _press = new Press(Now) { IsNote = isNote, Rate = isNote ? NoteRate : _setup.Line?.Traits.SampleRateIn ?? 0, Kept = Book.IsOn ? [] : null };
         Settle();
-        if (press.IsNote || _setup.Line is not null)
+        if (press.Rate > 0)
         {
-            press.Recording = _microphone.Record(_setup.Settings.Microphone, press.IsNote ? NoteRate : _setup.Line!.Traits.SampleRateIn, sound =>
+            press.Recording = _microphone.Record(_setup.Settings.Microphone, press.Rate, sound =>
             {
                 var copy = sound.ToArray();
                 Post(() => Heard(press, copy));
@@ -109,6 +113,7 @@ public sealed partial class Radio
         {
             // He hears it now, and not when he has told his whole question to nobody.
             End(press);
+            Book.Say(You, "(nobody can hear him)", _setup.Parts.Ears.Missing);
             await FixedAsync("radio.no-hearing", _setup.Parts.Ears.Missing);
             return;
         }
@@ -128,6 +133,7 @@ public sealed partial class Radio
         // The knock says: now I hear you. Some microphones take half a second to wake up.
         if (!press.IsHeard) _speaker.Click(down: true);
         press.IsHeard = true;
+        press.Kept?.Add(sound);
         if (press.Line is { } line) Send(line, sound);
         else press.Early.Add(sound);
     }
@@ -144,6 +150,7 @@ public sealed partial class Radio
         if (Now - press.Since < Touch)
         {
             End(press);
+            Book.Say(You, "(a short tap)");
             Tapped?.Invoke();
             return;
         }
@@ -155,6 +162,7 @@ public sealed partial class Radio
             if (_press != press || press.Moves != moves) return;
             if (press.Line is { } line) line.Do(session => session.EndListenAsync(answer: true, default));
             End(press);
+            KeepSound(press);
             if (press.IsNote)
             {
                 Noted?.Invoke(press.Early.SelectMany(sound => sound).ToArray(), NoteRate);
@@ -183,6 +191,7 @@ public sealed partial class Radio
     {
         if (_question is not { } question) return;
         _question = null;
+        if (question.Id.Length == 0) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
         question.Stop.CancelSoon();
         if (question.Speech is not { Begun: false } waiting) return;
         waiting.Line?.Hush(waiting, _speaker.Heard);
@@ -287,6 +296,7 @@ public sealed partial class Radio
         _question = null;
         // A dead microphone explains all the rest.
         var isSilent = why.Code == "nothing_heard";
+        Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
         else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));

@@ -168,7 +168,11 @@ public sealed partial class Radio
     }
 
     /// <summary>Not said: too late, or somebody more important is talking.</summary>
-    private void Drop(Call call) => _last = new Spoken("", call, Whole: false);
+    private void Drop(Call call)
+    {
+        KeepUnsaid(call, "too late, or somebody else was talking");
+        _last = new Spoken("", call, Whole: false);
+    }
 
     // ---- one speech ----
 
@@ -377,6 +381,7 @@ public sealed partial class Radio
         // Neither what he said nor about whom: this diary may be sent with a report.
         var began = double.IsNaN(speech.Began) ? "never began" : $"began after {speech.Began - speech.Since:0.0} s";
         if (_setup.Speaks) Log.Info($"engineer: {speech.Call?.Name ?? "answer"}, {began}, {(isWhole ? "" : "cut off after ")}{speech.SecondsUntil(end):0.0} s");
+        KeepSpeech(speech, heard, isWhole);
         _last = new Spoken(heard, speech.Call, isWhole)
         {
             Facts = heard.Length > 0 ? [.. speech.Facts.Distinct()] : [],

@@ -1,3 +1,4 @@
+using Wsr.Core.Doctor;
 using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -37,6 +38,8 @@ internal sealed record EngineerSurroundings
     public required Action<Action<AppSettings>> Change { get; init; }
     /// <summary>For the other parts of the app. Any thread.</summary>
     public required Action<AppCommand> Send { get; init; }
+    /// <summary>What the switch "Debug" keeps of him.</summary>
+    public DebugBook Book { get; init; } = DebugBook.None;
     /// <summary>His page shows something else now. Any thread.</summary>
     public Action Shown { get; init; } = static () => { };
     /// <summary>For a driver who sits before no game and would see nothing on a card: one sentence, and a click on it opens his page. Any thread.</summary>
@@ -75,9 +78,10 @@ internal sealed class EngineerShift : IAsyncDisposable
     {
         (_with, _settings, _newSession) = (with, settings, newSession);
         _garage = new GarageDesk(with.Lab, settings, with.Cars, with.Manual, with.Races);
-        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows }) { IsTaken = with.Dictates };
+        _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows }) { IsTaken = with.Dictates, Book = with.Book };
         _pits = new PitDesk(with.Pits, () => with.Race.Clock, () => _canAgree);
         _director = new Director(_radio, _pits, settings, _garage) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Lab.Shelf };
+        _director.Calls.Book = with.Book;
         _radio.Direct = Answer;
         _radio.IsForHimself = () => _director.ListensForNote;
         _radio.Noted += (sound, rate) => OnRaceThread(_ => _director.KeepNote(sound, rate));
