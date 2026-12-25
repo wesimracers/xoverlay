@@ -35,7 +35,7 @@ internal static class CornerWords
     public static Corner? Of(string asked, TrackModel track)
     {
         var turn = OwnText.TurnIn(asked.Trim());
-        return turn > 0 ? track.CornerWith(turn) : Find(asked, track)?.Corner;
+        return turn > 0 ? track.Corners.FirstOrDefault(corner => corner.Official == turn) : Find(asked, track)?.Corner;
     }
 
     /// <summary>

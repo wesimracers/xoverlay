@@ -54,8 +54,6 @@ public sealed partial class PitBook
     private const float Past = 12, PointEvery = 10;
     /// <summary>Seconds that slowing for the box and pulling away cost at best, measured in recorded races; the first half of it is the braking.</summary>
     private const float StopCosts = 2, BrakingCosts = 1;
-    /// <summary>Seconds that a crew may need for the wheels beyond the usual time, as long as the game says that it works.</summary>
-    private const float SlowerCrew = 5;
     /// <summary>
     /// The way to the box as it was at the last stop: share of the lap still to go and the metres it really took. A pit lane is up
     /// to a fifth shorter than the track beside it. The second list is the way he drives now, with the place and the metres driven.
@@ -126,7 +124,7 @@ public sealed partial class PitBook
         (_laneFrom, _drove, _driver) = (Frame.SessionTime, speed > 3, Info.Driver(me));
         (_metres, _cruise, _brakedAt, _drivePoints) = (0, 0, 0, 0);
         _toBox = _metresIn = _tankBefore = _litres = float.NaN;
-        _fuelFrom = _fuelAt = double.NaN;
+        _tyresFrom = _lastPairFrom = _fuelFrom = _fuelAt = double.NaN;
         _worked = _spoiled = false;
     }
 
@@ -171,6 +169,9 @@ public sealed partial class PitBook
         // Who repairs, serves a penalty or hands the car over has a good reason to stand.
         _spoiled |= player.RepairSeconds > 0 || player.OptionalRepairSeconds > 0 || (sample.Flags & CarFlags.Black) != 0
             || (Info.Driver(me) is { } driver && _driver is not null && driver.Name != _driver.Name);
+        var begun = BitOperations.PopCount((uint)_changed);
+        if (begun > 0 && double.IsNaN(_tyresFrom)) _tyresFrom = _lastPairFrom = Frame.SessionTime;
+        if (begun > 2 && _lastPairFrom == _tyresFrom) _lastPairFrom = Frame.SessionTime;
         // Only while it runs in: a pause says nothing about how fast it does.
         if (!(player.FuelLitres > _litres)) return;
         (_litres, _fuelAt) = (player.FuelLitres, Frame.SessionTime);
@@ -210,16 +211,16 @@ public sealed partial class PitBook
         {
             fuel = Math.Max(0, float.MinNumber(Info.PlayerCar.TankLitres, _tankBefore + player.PitFuelRequest) - player.FuelLitres) / FillRate;
         }
-        var tyres = Math.Max(0, TyresLeft(player));
+        var tyres = TyresLeft(player);
         return repair + (EventRules.BothAtOnce(Info.Rules.SeriesTag) ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
 
-    /// <summary>Seconds in iRacing until all wheels are on that were ordered or begun with, below 0 when they should be on already.</summary>
+    /// <summary>Seconds in iRacing until all wheels are on that were ordered or begun with.</summary>
     private float TyresLeft(PlayerSample player)
     {
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;
-        return double.IsNaN(_tyresFrom) ? tyres : tyres - (float)(Frame.SessionTime - _tyresFrom);
+        return double.IsNaN(_tyresFrom) ? tyres : Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
     }
 
     /// <summary>Litres per second in iRacing: as the driver has seen it, else as usual for a whole tank, however much of it is allowed.</summary>

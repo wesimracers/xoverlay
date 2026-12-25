@@ -31,7 +31,6 @@ return args switch
     ["target", _, ..] => TargetReport.Run(args[1..]),
     ["replay", "demo", .. var more] => ReplayReport.Demo(Option(more, "scene", "iracing"), double.Parse(Option(more, "time", "600"))),
     ["replay", var recording, .. var more] => ReplayReport.Run(recording, Option(more, "nameless", "")),
-    ["look", var file, .. var more] => LookReport.Run(file, double.Parse(Option(more, "every", "10")), Option(more, "list", "")),
     ["learn", var folder, .. var more] => LearningReport.Run(folder, Option(more, "keep", "")),
     ["engineer", .. var more] => EngineerReport.Run([.. more.Where(File.Exists)], Option(more, "scene", "busy"), double.Parse(Option(more, "minutes", "60")), Option(more, "level", "normal"), Option(more, "lang", "en"),
         Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes", Option(more, "session", "race"), Option(more, "numbers", "") == "yes", Option(more, "why", "") == "yes"),
@@ -87,7 +86,6 @@ static int Usage()
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
     Console.WriteLine("wsr-lab target <lap.blap> ... [telemetry.ibt ...], or target <output.png> [scale=1] [ground=bright|dark] [colours=blind] [ahead=3]");
-    Console.WriteLine("wsr-lab look <file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");

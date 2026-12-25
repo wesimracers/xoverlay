@@ -48,8 +48,8 @@ public sealed class WebHostTests : IDisposable
         await Until(() => _host.Problem.Contains("Another program", StringComparison.Ordinal));
         Assert.True(_host.ObsIsCutOff);
         other.Stop();
-        // It answers a moment before it says that all is well.
-        await Until(async () => await Ask(Cover) == 200 && _host.Problem.Length == 0);
+        await Until(async () => await Ask(Cover) == 200);
+        Assert.Equal("", _host.Problem);
     }
 
     [Fact]

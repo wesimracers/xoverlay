@@ -194,7 +194,7 @@ internal sealed partial class OldRecording(string path)
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
         player.PitFuelRequest = Single(s, "PitSvFuel");
-        // The old app kept no repair times. In nine of thirteen stops the crew ended with the last order and in one with the last two wheels, in the others it went on for 9 and 23 seconds and for three minutes.
+        // The old app kept no repair times. In ten of thirteen stops the crew ended with the last order and in one with the last two wheels, in the others it went on for 23 seconds and for three minutes.
         if ((_asked & ~player.PitRequest & PitService.AllTyres) != 0) _wheelAt = frame.SessionTime;
         _asked = player.PitRequest;
         var repairs = player is { InPitStall: true, PitServiceActive: true } && frame.SessionTime - _wheelAt > 10

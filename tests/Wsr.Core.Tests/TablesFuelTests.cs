@@ -223,16 +223,16 @@ public sealed class TablesFuelTests
     public void Saving_shows_its_price_beside_the_price_of_a_stop()
     {
         var context = Tank(11.4f, 24);
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 41, 35, 12, 40, [1, 7], Trust.Measured));
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 41, 35, 12, 9, 40, [1, 7], Trust.Measured));
         var picture = Draw(context);
         Assert.Equal("SAVING +41 s STOP 35 s", picture.Lines[^1]);
         Assert.Equal(picture.Style.Theme.Loss, picture.Find("+41 s").Color);
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 12, 35, 12, 40, [1, 7], Trust.Estimated));
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(0.9f, 12, 35, 12, 3, 40, [1, 7], Trust.Estimated));
         picture = Draw(context);
         Assert.Equal("SAVING ~ +12 s STOP ~ 35 s", picture.Lines[^1]);
         Assert.Equal(picture.Style.Theme.Key, picture.Find("+12 s").Color);
         // The plan asks for saving, and he has not begun: how much is missing is what he needs then.
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 35, 0, 40, [1, 7], Trust.Unknown));
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 35, 0, 9, 40, [1, 7], Trust.Unknown));
         Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
     }
 
