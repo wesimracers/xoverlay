@@ -1,0 +1,343 @@
+# What drivers say to an engineer who can think, full of words that the free ears take for others: "buy", "hit", "later", "livre", "cuenta".
+# None of them may be repaired (sounds.txt). Written down as "language | sentence".
+en | What's the best line through turn five?
+en | I got hit in turn three.
+en | He hit me from behind.
+en | Who hit me?
+en | Did you see that hit?
+en | Get me out of here.
+en | Can I keep this pace to the end?
+en | Keep this pace.
+en | I'll keep this pace until the end.
+en | How do I get past him?
+en | Where does he get me?
+en | Where can I get him?
+en | I can't get close to him.
+en | The gas pedal sticks.
+en | I ran out of gas.
+en | How much gas do I need?
+en | Is Jack faster than me?
+en | Who is Jack racing for?
+en | Did Pete pit?
+en | How fast is Pete?
+en | How's the weather later?
+en | Will it rain later in the race?
+en | What about later?
+en | Should I pit now or later?
+en | What did I do wrong last year?
+en | What was my best time last year?
+en | How was I last year?
+en | Am I better than last year?
+en | My rear view mirror is broken.
+en | There's a car on its roof.
+en | I have a real problem with the brakes.
+en | The real problem is the front.
+en | Is the track full?
+en | Is the pit lane full?
+en | Fill the tank.
+en | Fill it up.
+en | Fill her up at the next stop.
+en | Put in a full tank.
+en | Did I lose a place?
+en | Did I lose time there?
+en | Where do I lose the most?
+en | I will lose this one.
+en | Do I lose much with a drive through?
+en | How do I lose less time?
+en | Take a break.
+en | I need a break.
+en | Can I park the car?
+en | Where do I park?
+en | The left front feels dead.
+en | It's my turn.
+en | Is it my turn?
+en | Who's the leader's team mate?
+en | What do you buy?
+en | My life is hard.
+en | Good luck.
+en | Wish me luck.
+en | What's the back marker doing?
+en | Let him past.
+en | Do I have to let him past?
+en | There is a truck on the track.
+en | How do I heat the tires?
+en | Why is my card slow?
+en | I hit a curb.
+en | I hit the wall.
+en | I hit the wall, is the car damaged?
+en | I hit him.
+en | What did you say about fuel?
+en | What if I skip the stop?
+en | How many people watch this?
+en | Do I get points?
+en | How many points do I get?
+en | How many points does he get?
+en | Tell me a joke.
+en | Can you beat him?
+en | Kill the engine.
+en | Is there oil on the track?
+en | Is my seat too low?
+en | What did the stewards say?
+en | Am I a head?
+en | What do you get for the win?
+en | How deep is the gravel?
+en | Is there a break in the rain?
+en | What's the term for that?
+en | I want to get this done.
+en | Get this car off my back.
+en | I want to buy a new wheel.
+en | He is under investigation.
+en | I don't understand.
+en | I understand.
+en | I don't understand you.
+en | Do you understand me?
+en | Understand?
+en | What do you mean by that?
+en | Which card do I have?
+en | Four tires or two?
+en | Can I go full push?
+en | Go full push.
+en | How do I feel about this?
+en | What is my goal?
+en | Is that legal?
+en | Bring a jack.
+en | Do I need a new wing?
+en | What does the data say?
+en | Do you have the data of the last race?
+en | What does the data say about turn five?
+en | Not yet.
+en | Is he there yet?
+en | Is he in yet?
+en | Has he pitted yet?
+en | Yet another penalty.
+pt-BR | Ele falta quanto pra parar?
+pt-BR | Minha volta foi boa?
+pt-BR | A porta tá aberta.
+pt-BR | Fecha a porta.
+pt-BR | Deixei a porta aberta na curva três.
+pt-BR | Ele me tocou.
+pt-BR | Bati no muro.
+pt-BR | Quem me bateu?
+pt-BR | Bateram em mim.
+pt-BR | Tô livre?
+pt-BR | A pista tá livre?
+pt-BR | Pista livre atrás?
+pt-BR | Quantos pontos eu ganho?
+pt-BR | Quantos pontos eu faço assim?
+pt-BR | Quem é o cliente?
+pt-BR | Enquanto isso, o que eu faço?
+pt-BR | Quanto custa isso?
+pt-BR | O que você acha da minha volta?
+pt-BR | Repetir a estratégia.
+pt-BR | A que nível tá o combustível?
+pt-BR | Qual é o nível do óleo?
+pt-BR | Que mudança é essa no carro?
+pt-BR | Qual o risco de chuva?
+pt-BR | Vale o risco?
+pt-BR | Tem gato na pista.
+pt-BR | Aquele cabo tá solto.
+pt-BR | Tanto faz.
+pt-BR | Por que tanto combustível?
+pt-BR | Isso é um caso perdido.
+pt-BR | Onde ele traz vantagem?
+pt-BR | Falta muito?
+pt-BR | Ele tá quebrado?
+pt-BR | Em chuva forte eu paro?
+pt-BR | Cadê a chuva?
+pt-BR | Ele vai entrar?
+pt-BR | Ele vai entrar agora?
+pt-BR | Quando ele vai entrar?
+pt-BR | Segundo você, quem ganha?
+pt-PT | Quantos pontos levo?
+pt-PT | Estou livre?
+pt-PT | O que achas da minha volta?
+pt-PT | Fecha a porta.
+pt-PT | Qual é o nível do óleo?
+pt-PT | Bateram-me por trás.
+pt-PT | Quem é que me bateu?
+pt-PT | Ele vai entrar?
+pt-PT | Tanto faz.
+es-ES | Me han dado un golpe.
+es-ES | Me ha dado por detrás.
+es-ES | ¿Quién me ha dado?
+es-ES | Cierra la puerta.
+es-ES | Dejé la puerta abierta.
+es-ES | ¿Cuántos puntos me llevo?
+es-ES | ¿Cuento contigo?
+es-ES | Cuenta conmigo.
+es-ES | ¿Qué cuenta la carrera?
+es-ES | ¿Cuánto cuesta la multa?
+es-ES | ¿Va a subir la temperatura?
+es-ES | ¿La temperatura va a subir?
+es-ES | ¿Va a subir el agarre?
+es-ES | ¿Puedo subir un puesto?
+es-ES | ¿Cuántos puestos puedo subir?
+es-ES | ¿Cómo es mi vida?
+es-ES | ¿Quién es Julia?
+es-ES | ¿Dónde está Julia?
+es-ES | ¿Va a entrar ahora?
+es-ES | ¿Entra ahora el líder?
+es-ES | ¿Cuándo entra él?
+es-ES | ¿Puede entrar por dentro?
+es-ES | Está dentro.
+es-ES | ¿Qué modo uso?
+es-ES | ¿Qué modo de motor uso?
+es-ES | No entiendo.
+es-ES | Repite la estrategia.
+es-ES | ¿Qué ruta sigo?
+es-ES | ¿Se queda fuera?
+es-ES | ¿Me quedo fuera?
+es-ES | ¿Me quedo en pista?
+es-ES | ¿Se van a quedar fuera?
+es-ES | Tomas es más rápido.
+es-ES | ¿Dónde está Tomas?
+es-419 | Me pegaron.
+es-419 | Me chocaron.
+es-419 | ¿Quién me chocó?
+es-419 | ¿Me quedo afuera?
+es-419 | Cierra la puerta.
+es-419 | ¿Cuántos puntos saco?
+es-419 | ¿Hay rap en la radio?
+es-419 | ¿Cómo va Tomas?
+pt-BR | Ele entrou agora?
+pt-BR | Ele parou agora?
+pt-BR | O líder parou agora?
+pt-BR | O líder entrou nessa?
+pt-BR | Ele entrou nessa volta?
+pt-BR | Quem entrou agora?
+pt-BR | Quem parou nessa volta?
+pt-BR | Ele para nessa volta?
+pt-BR | Ele para agora?
+pt-BR | O de trás parou agora?
+pt-BR | Quem é o segundo?
+pt-BR | Quanto tá o segundo?
+pt-BR | Quem é o segundo colocado?
+pt-BR | A que distância tá o segundo?
+pt-BR | Quantos pontos tem o líder?
+pt-BR | Quantos litros eu ponho?
+pt-BR | Põe um litro a mais.
+pt-BR | Quantas mudanças tem o carro?
+pt-BR | Que voz é essa?
+pt-BR | Abaixa a voz.
+pt-BR | Muda a voz.
+pt-BR | Fala mais baixo.
+pt-BR | Esqueci o combustível.
+pt-BR | Eu esqueci de tirar o limitador.
+pt-BR | A pista tá molhada?
+pt-BR | Tem luva reserva?
+pt-BR | Tem bolas na pista.
+pt-BR | Tem papo de chuva?
+pt-BR | Ele vota em mim?
+pt-BR | O caso da frente é sério?
+pt-BR | Ele tá com atraso?
+pt-BR | Qual o meu atraso?
+pt-BR | Por que ele foi pro box?
+pt-BR | O carro tá silencioso.
+pt-BR | A que horas acaba?
+pt-BR | Repita o plano.
+pt-PT | Ele entrou agora?
+pt-PT | Ele parou agora?
+pt-PT | Ele parou nesta volta?
+pt-PT | Quem parou nesta volta?
+pt-PT | O líder parou agora?
+pt-PT | Aquele gajo está maluco.
+pt-PT | Esqueci-me do limitador.
+pt-PT | Quem é o segundo?
+pt-PT | Quantos litros meto?
+pt-PT | Não me avises.
+pt-PT | Não me avises mais.
+pt-PT | Quem são os clientes?
+es-ES | ¿Para ahora el líder?
+es-ES | ¿Ha parado el de delante?
+es-ES | ¿Paró ahora el de delante?
+es-ES | ¿Quién para en esta vuelta?
+es-ES | ¿El líder para esta vuelta?
+es-ES | ¿El de detrás para en esta vuelta?
+es-ES | ¿El de delante entra ahora?
+es-ES | ¿El líder entra en esta vuelta?
+es-ES | ¿Cuál es la cuenta?
+es-ES | ¿Cuántos litros pongo?
+es-ES | ¿Cuántos quedan en pista?
+es-ES | ¿Cuántos coches quedan?
+es-ES | ¿Cuántos coches hay delante?
+es-ES | ¿Se han quedado sin gasolina?
+es-ES | ¿Se quedaron fuera?
+es-ES | ¿Quién lidera?
+es-ES | ¿Quién lidera la carrera?
+es-ES | Baja la voz.
+es-ES | Cambia la voz.
+es-ES | ¿Me escucha el equipo?
+es-ES | ¿Se escucha bien?
+es-ES | ¿Tiene la vuelta rápida?
+es-ES | ¿A qué hora acaba?
+es-ES | Hay plantas en la pista.
+es-ES | ¿Qué bombas hay?
+es-ES | Repita el plan.
+es-ES | ¿Va a llover en la recta?
+es-ES | ¿Dónde adelanta mejor?
+es-ES | ¿Dónde me adelanta?
+es-ES | ¿Por dónde adelanto?
+es-ES | ¿Me adelanta?
+es-ES | Me adelanta ahora.
+es-419 | ¿El líder para esta vuelta?
+es-419 | ¿Quién lidera?
+es-419 | ¿Cuántos autos quedan?
+es-419 | ¿El de adelante para ahora?
+en | Did he pit this lap?
+en | Did the leader pit?
+en | When does the leader pit?
+en | Who has pitted this lap?
+en | Is the leader in the pits now?
+en | I lose the rear in turn five.
+en | I keep losing the rear.
+en | Do I lose the lead if I pit?
+en | Is it clear?
+en | Am I clear?
+en | Clear left?
+en | Clear right?
+en | Is it clear behind?
+en | Is anyone behind on fresh tires?
+en | What is behind the pit wall?
+en | What's the car behind doing?
+en | How far can I go?
+en | Which gear is best here?
+en | What year is this car?
+en | Get him to move.
+en | Get me his lap times.
+en | Keep me posted.
+en | Keep me in the loop.
+en | Keep me up to date.
+en | Keep me in front.
+en | Give me the lead.
+en | Give me a break.
+en | Gimme a second.
+en | My brake pedal is long.
+en | Tell the leader to move.
+en | I got a flat.
+en | I have a flat tire.
+en | Is it a flat?
+en | Flat spot on the front left.
+en | Do I have flats?
+en | Is turn one flat?
+en | Can I take turn one flat?
+en | Is it flat out?
+en | Is it a new lap record?
+en | What's the lap record?
+en | What's the record?
+en | What is a good lap here?
+en | The track is full of marbles.
+en | Tower, how do you read?
+en | Read me the tower.
+en | What does the card say?
+en | Black flag?
+en | Blue flag?
+en | Yellow flag?
+en | Green flag?
+en | Is there a yellow?
+en | Is the race over?
+en | Did I win?
+en | Is he fighting me?
+en | Should I fight him?
+en | Don't fight him.
+en | Fight on.
+en | I want to fight.
