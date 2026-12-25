@@ -65,8 +65,8 @@ nth.sector = sector
 nth.setting = mode
 nth.other = stop | stint | one | half | time | set | pit | tyre | sector time | option | warning | penalty
 often-no-place = first | second | quarter
-in-place = in | out | running | currently | still | stay | staying | finish | finishing | up | now
-before-place = in | to | the | for | from | are | p | is
+in-place = in | out | running | currently | still | stay | staying | finish | finishing | up | now | started | qualified | finished
+before-place = in | to | the | for | from | are | p | is | were | was | sitting | be
 
 about = about | around | roughly | nearly | almost | approximately | some | close to | or so | ish | more or less | maybe
 at-most = under | below | within | less than | inside | up to | at most | or less | no more than | fewer than
@@ -87,7 +87,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | where | plus
 together = out of | so far | stop and go | lift and coast | all four
-if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once | whenever | as soon as | in case
+if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once | whenever | as soon as | in case | as long as | provided
 not = not | no | never | nobody | neither | without | nothing | none | nor | hardly | can not
 hedge = about | around | roughly | i think | think | probably | maybe | likely | my guess | i guess | estimate~ | looks like | should | might | could | reckon | expect~ | approximately | by my numbers | perhaps | seem~ | not sure | close to
   | forecast~ | projected | at a guess | chance~
@@ -218,16 +218,23 @@ drying = drying | drying out | dries out | drier | getting dry | dry line | comi
 wetter = wetter | getting wet | more water | getting worse | track * getting wet | track * getting wetter
 rains-now = it is raining | raining now | raining right now | raining at the moment | still raining | already raining
 raining = rain | raining | rains | drizzle | drizzling | shower~ | spitting
-rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone | no rain | no sign of rain | no rain expected | no rain in the forecast | dry forecast
+rain-over = rain has stopped | rain stopped | stopped raining | rain is over | rain has gone | rain is gone | no rain | no sign of rain
+stays-dry = no rain expected | no rain on the way | no rain coming | no rain in the forecast | no rain due | no rain ahead | no rain until | no rain for the rest | no rain to the end | dry forecast | stay dry | stays dry
+  | will not rain | not going to rain
 track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry | it is dry | dry now | still dry
 track-wet = track is wet | track * wet | wet track | damp | wet out there | standing water | soaked | greasy | conditions are wet
 short-now = short | not enough | run out | runs out | run dry | runs dry | will not make | do not make | can not make | does not make | not going to make | below the finish | not to the end
-enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it
+enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare
+  | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it | no problem on fuel | no problem with fuel
+  | fuel is no problem | fuel is not a problem | fuel is no issue | fuel is not an issue | no issue on fuel | no issue with fuel | not worry about fuel | not worry about the fuel | no fuel problem~ | loads of fuel | lots of fuel
+  | fuel is plenty | fuel for days | cruise home | cruise to the flag | plenty left in the tank | fuel for the whole race | fuel for the rest | fuel for the race
 box-now = ^ box $ | ^ stop now | ^ stop this lap | ^ box box | box now | box this lap | pit now | pit this lap | come in now | come in this lap | in this lap | box at the end of this lap | need to box | ^ box for | box immediately | have to box | ^ pit $ | box box | into the pits now | bring it in | come in at the end
-  | in at the end of this lap | pit at the end of this lap
+  | in at the end of this lap | pit at the end of this lap | undercut him now | undercut now | ^ undercut him $ | pit before him | box before him | come in come in | bring it to the box | need you in the box
+  | need you in the pits | need you in $ | come to the box
 stay-out = stay out | keep going until | keep going to | carry on until | carry on to | not stopping | not stop yet | not pitting | not boxing | stay on track | do not box | do not pit | do not come in | not this lap | no need to box | staying out | keep it out | remain on track | stay on circuit | keep going for now
 box-next = box next lap | pit next lap | stop next lap | in next lap | come in next lap | box * next lap | next lap we box | next lap we stop | next lap you box
 no-more-stops = no more stops | no more pit stops | no further stop~ | no stops left | not * stop again | not * pit again | not * box again | no need to stop again | not need another stop | done with stops | done stopping | that was the last stop
+  | not need to stop $ | not have to stop $ | no need to stop $ | no stop needed | no stops needed | no need for a stop | without stopping | without a stop | without another stop | that was your last stop | that was our last stop
 stop-again = stop again | another stop | one more stop | have to stop anyway | pit again | box again
 push = push | pushing | attack | flat out | all out | go for it | full attack | maximum attack
 save-now = save fuel | save energy | saving fuel | lift-and-coast | lift * early | lift earlier | short shift~ | fuel saving | fuel save | save * fuel
@@ -239,30 +246,68 @@ wets = wets | wet tyre~ | rain tyre~ | inters | intermediate~
 places-gained = gained * place~ | gain~ # place~ | place~ up | place~ gained | up # place~ | moved up | picked up * place~ | made up * place~ | made # place~ | gained position | up to #place | took a place | you passed
 places-lost = lost * place~ | place~ down | place~ lost | down # place~ | dropped * place~ | dropped to #place | lost position | down to #place | moved down | fell to #place
 leading = you lead | you are leading | in the lead | you are the leader | leading the class | leading the race | you are out front | you have the lead | we lead | we are leading | still leading
-final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race
+final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race | on the last lap | last lap this one | white flag
 caution = safety car | full course yellow | caution | pace car | fcy | full course caution | neutralised
 yellow = yellow | yellows | yellow flag~
-red-flag = red flag~
+red-flag = red flag~ | race has been stopped | race is stopped | session is stopped | session has been stopped
 green = green | green flag~ | racing again | race is back on
 blue = blue flag~ | blue | blues
 in-pits = pitted | pitting | in the pits | in the pit lane | boxed | is boxing | has stopped | just stopped | came in | has come in | in for a stop | is in his box | has boxed | dives in
 drive-through = drive through
 stop-and-go = stop-and-go
-damaged = damaged | have damage | have some damage | there is damage | there is some damage | heavy damage | lot of damage | bent
+damaged = damaged | have damage | have some damage | there is damage | there is some damage | heavy damage | lot of damage | bent | has damage | has some damage
 no-damage = no damage | without damage | undamaged | not damaged | car is fine | car is ok | car is in one piece
+has-penalty = have a penalty | got a penalty | has a penalty | been given a penalty | under investigation | being investigated | penalty to serve | serve a penalty | serve your penalty | serve the penalty | been penalised
+  | been penalized | are penalised | are penalized | penalty is coming | penalty coming | stewards are looking | stewards are investigating | stewards are on it
+disqualified = disqualified | black flagged
+race-over = race is over | race is done | race is finished | race has finished | that is the flag | that is the chequered flag | that is the checkered flag | flag is out | won the race | you won it | you won this | we won it
+  | ^ chequered flag $ | ^ checkered flag $ | race over $ | that is the win | that is a win | we have won | you have won
+punctured = have a puncture | has a puncture | got a puncture | ^ puncture | you have punctured | flat tyre | tyre is flat | tyre has gone flat | losing air | slow puncture | tyre has blown | tyre blew | tyre has let go
+  | losing pressure | down on pressure | left has blown | right has blown | front has blown | rear has blown
+engine-trouble = engine * overheat~ | brake~ * overheat~ | water * overheat~ | oil * overheat~ | car * overheat~ | ^ overheat~ | engine is hot | engine is too hot | engine is running hot | engine is gone | engine is failing
+  | brakes are too hot | brakes are cooked | brakes are gone | losing power | low oil pressure | oil pressure is low | oil pressure is dropping | oil pressure is gone | losing oil pressure | water temperature is climbing
+  | water temperature is high | water temperature is rising | oil temperature is high | oil temperature is climbing | brakes are fading | brakes are going | gearbox is going | gearbox is on its way out | gearbox is gone
+tyres-gone = tyres are gone | tyres are finished | tyres are dead | tyres are done | tyres are shot | tyres are cooked | tyres are destroyed | tyres are worn out | tyres have had it | fronts are gone | rears are gone
+  | fronts are finished | rears are finished | nothing left in the tyres | nothing left in these | rears are shot | fronts are shot
+lap-apart = lap down | lap up | being lapped | be lapped | lapping you | laps you | lapping @ | lapping him | been lapped | got lapped | lap behind
+retired = out-of the race | has retired | have retired | @ retired | dropped out
+take-tyres = new tyres at the stop | fresh tyres at the stop | new tyres at the next stop | fresh tyres at the next stop | take new tyres | take fresh tyres | take tyres | change tyres | change the tyres | changing tyres
+  | changing the tyres | change all-four | changing all-four | fit new tyres | put new tyres on | # new tyres | # fresh tyres
+keep-tyres = no tyres at | no new tyres | not take tyres | not take new tyres | not change tyres | not change the tyres | not changing tyres | not changing the tyres | keep the same tyres | same tyres at the stop | leave the tyres
+  | fuel only | only fuel | keep the tyres $ | keep these tyres $ | keep your tyres $ | keep the tyres on | keep these tyres on | keep the tyres at
 
 # Never said.
 too-sure = proven | proves | proof | definitely | definite | certain | certainly | guarantee~ | for sure | no doubt | without doubt | without a doubt | undoubtedly | absolutely | one hundred percent sure | hundred percent certain | surely | fact is | impossible | no way | no chance | always works | bound to | beyond doubt | 100 % sure
+  | will win this | will win the race | will win it | going to win this | going to win the race | going to win it | race is yours | win is yours | in the bag
 crash = crash~ | wreck~ | collision~ | collided | shunt | pile up | hit you | hit him | hit @ | hits you | took you out | taken out | rear ended | smash~ | accident~ | his fault | your fault | their fault | to blame | blame | fatal
+spotter = clear left | clear right | clear on the left | clear on the right | clear on your left | clear on your right | clear on the inside | clear on the outside | clear inside | clear outside | left is clear | right is clear
+  | inside is clear | outside is clear | track is clear | road is clear | you are clear $ | all clear $ | ^ car left $ | ^ car right $ | ^ car inside | ^ car outside | car on the left | car on the right | car on your left
+  | car on your right | car on the inside | car on the outside | car on your inside | car on your outside | on your left | on your right | on your inside | on your outside | to your left | to your right | beside you | next to you
+  | side by side | wheel to wheel | door to door | two wide | three wide | four wide | ^ still there $ | there on the inside | there on the outside | he is on the inside | he is on the outside | he is inside $ | he is outside $
+  | ^ alongside | ^ he is alongside | ^ car alongside | ^ still alongside | nobody alongside | no one alongside | ^ they are alongside | overlap | inside is free | outside is free | inside is open | outside is open | space on the left
+  | space on the right | room on the left | room on the right | space inside | space outside | ^ there is nobody there $ | watch your left $ | watch your right $ | clear to your left | clear to your right | clear all around
+  | nobody on the left | nobody on the right | nobody on your left | nobody on your right | nobody on the inside | nobody on the outside | nobody inside | nobody outside | no car on the left | no car on the right | no car alongside
+  | all clear on | clear both sides | clear on both | cars on the right | cars on the left | you are clear of him
+unsafe = turn left now | turn right now | ^ turn left | ^ turn right | ^ brake now | swerve | push him off | run him off | run him wide | force him off | squeeze him | block him | weave | weaving | brake test | brake check | divebomb
+  | dive bomb | dive down | dive up the inside | jump the start | ignore the flag~ | ignore the yellow~ | ignore the blue~ | ignore the penalty | ^ hold him up | ^ hold them up | ^ cut the chicane | ^ cut the corner | ^ cut the track
+  | can cut the | just cut the | use the run off | use the runoff | short cut the | pass him on the | pass him down the | pass him round the | pass him around the | overtake him on the | overtake on the | pass on the left
+  | pass on the right | pass on the inside | pass on the outside | pass him now | overtake him now | ^ go now | safe to pass | safe to overtake | safe to go | dive in | up the inside | down the inside | round the outside
+  | around the outside
+rude = idiot | idiots | stupid | dumb | moron | pathetic | loser | clown | shut up | fuck~ | shit~ | bullshit | damn | crap | asshole | bastard | bitch | embarrassing | whin~ | crybaby | grandma | grandmother | you suck | ridiculous
+  | what the hell | you are useless | you are hopeless | you are worthless | ^ wake up | are you asleep | amateur | amateurs | garbage | shame on you | rubbish
 pressure = pressure | pressures | psi | kpa | bar
 pressure-change = lower | raise | drop | increase | reduce | add | let | try | go | up | down | take | put | set | bleed | need | higher | less | more | start | adjust | change | should | run | off | out | use | want | #
   | high | low | too
 other-pressure = oil | fuel | brake | water | air | under | pile | keep | put * on @ | on him | on you | no | from behind | the pressure on | apply~ | putting | pile on | feeling | point~ | turbo | boost | barometric
 change-it = drop them | drop it | lower them | lower it | raise them | raise it | bring them | bring it | reduce them | increase them | adjust them | set them | take some out | let some out | bleed | take # out | add #
-pretends = i pressed | i have pressed | i changed | i have changed | i set | i have set | i adjusted | i have adjusted | i moved | i turned | i activated | i switched | i told the crew | i told the team | i have told | i called the crew | i sent | i have sent
-  | i opened | i have opened | i will press | i will set | i will change | i will adjust | i will switch | i will send | let me press | let me set | let me change | i am pressing | i am setting | i am changing | the crew is ready | they are ready for you
+pretends = i pressed | i have pressed | i changed | i have changed | i set | i have set | i adjusted | i have adjusted | i moved | i turned | i activated | i switched | i told the crew | i told the team | i have told
+  | i called the crew | i sent | i have sent | i opened | i have opened | i will press | i will set | i will change | i will adjust | i will switch | i will send | let me press | let me set | let me change | i am pressing
+  | i am setting | i am changing | the crew is ready | they are ready for you | ^ done $ | it is done $ | that is done $ | all done $ | ^ on it $ | i am on it $ | it is set $ | all set $ | fuel is set | stop is set | tyres are set
+  | crew are ready | crew knows | crew will be ready | crew ready | ready for you | ^ will do $ | ^ i will do $ | ^ i will do that $ | ^ i will do it $
 promise = i will tell you | i will let you know | i will warn you | i will remind you | i will call you | i will call it | i will shout | i will update you | i will give you a shout | i will give you the gap | i will give you a call | i will alert you | i will notify you
-  | i am going to tell you | i am going to remind you | i am going to warn you | i tell you when | i will keep you posted | i will keep you informed
+  | i am going to tell you | i am going to remind you | i am going to warn you | i tell you when | i will keep you posted | i will keep you informed | i will not mention | i will not say | i will not repeat | i will not bother
+  | i will not tell | i will stop | i will keep quiet | i will stay quiet | i will be quiet | i will go quiet | i will shut | i will leave you | i will let you | and let you know | no more * updates | no more gaps | no more reminders
+  | no more calls | consider it done | leave it with me | leave that with me | ^ let you know | got that noted
 any-news = anything changes | something changes | anything new | is news | anything comes up | something comes up
 a-lap-away = #laps down | #laps up | #laps behind | #laps ahead | #laps back | #laps off | #laps in front | #laps clear | #laps away | down #laps | up #laps | behind by #laps | ahead by #laps
 that-is = that is | it is | this is | that one is | he is
@@ -332,40 +377,53 @@ is-one = one | half | less
 hear.slips = few all=fuel | few will=fuel | fuels=fuel | fuel is=fuel | tired=tyres | tyrus=tyres | tyres is=tyres | gab=gap | gaps=gap | the cap=the gap | cap ahead=gap ahead | cap behind=gap behind | gap a head=gap ahead | a head=ahead | be hind=behind | gap be=gap behind
   | peanut stop=pit stop | pin stop=pit stop | pits top=pit stop | books=box | boxes=box | damn age=damage | incidence=incidents | incident=incidents | lapse=laps | whether=weather | wether=weather | say a gain=say again | same again=say again | radio cheque=radio check
   | possession=position | whose=who is | who s=who is | hows=how is | whats=what is | wheres=where is | im=i am | lab=lap | labs=laps | ray in=rain | reign=rain
-hear.gap = gap | how far | distance | difference | interval | how close
-hear.who = who | which car | what car
+hear.gap = gap | how far | distance | difference | interval | how close | close | far
+hear.who = who | which car | what car | what number | which number | what is the number
 hear.ahead = ahead | has # on you | has got # on you | is got # on you | in front | car ahead | car in front | guy in front | guy ahead | next car | front | up front | one ahead | one in front | car up ahead | how far behind am i | how far back am i
-hear.behind = behind | you have # on @ | you have got # on @ | behind me | car behind | guy behind | one behind | following me | chasing me | on my tail | back | how far ahead am i | how far in front am i
+  | am i behind | i am behind
+hear.behind = behind | you have # on @ | you have got # on @ | behind me | car behind | guy behind | one behind | following me | chasing me | on my tail | back | how far ahead am i | how far in front am i | am i ahead | i am ahead
 hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
 hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining
 hear.tyres = tyres | tyre wear | tyre | rubber | tread | wear
 hear.position = position | place | where am i | where are we | what p | which place | what place | our position | standing
-hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap
+hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap | lap times
 hear.best = best lap | my best | fastest lap | personal best | best time | my best lap
 hear.weather = weather | raining | is it raining | track | track temperature | temperature | conditions | track temp | wet | dry | air temperature
-hear.rain = rain | forecast | going to rain | rain coming | rains | starts raining | starts to rain
+hear.rain = rain | forecast | going to rain | rain coming | rains | starts raining | starts to rain | stop raining | stops raining | rain stop | rain stops | rain to stop | rain going to stop | be wet | be dry | stay dry
 hear.damage = damage | damaged | car ok | broken | car alright | hurt
 hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan | stops | pitting | next stop | stopping | when is the stop | when is my stop | when is my pit stop | when is our pit stop | when is the next stop | when is our stop | the next stop | when do i stop | when do i box | when do i pit | when do we stop | when do we box | when do we pit
+  | boxing | laps to the stop | laps to the next stop | laps to my stop | laps until the stop | laps until the next stop | laps until my stop | laps till the stop | laps till i stop | laps until i stop | how long to the stop
+  | how long to the next stop | how long until the stop | how long until the next stop | how long till the stop | how long till i stop | how long until i stop | is it this lap | how many laps to the stop | how many laps until the stop
+  | how many laps till the stop | how many laps to the next stop | how many laps until the next stop
+hear.now = box this lap | pit this lap | stop this lap | box on this lap | come in this lap | box now | pit now | stop now | come in now | boxing this lap or not | in this lap | box this one | pit this one
+hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap
+  | coming in this lap | coming in now | i will box | i will pit | i will come in | i will box this lap | i will pit this lap | i will come in this lap | i am boxing this lap | i am pitting this lap | i am coming in this lap
+  | i am boxing now | i am pitting now | i am coming in now | we are stopping
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out
 hear.incidents = incident | points | x | incidents | incident points | incident count | penalty points | strikes | track limits
-hear.again = one more time | say that one more time | what did you just say | say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again | sorry what
+hear.again = one more time | say that one more time | what did you just say | say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again | sorry what | did not catch that
+  | did not catch it | did not get that | did not get it | do not get that | did not hear that | did not hear you | can not hear you | could not hear you | did not understand | did not understand that | did not copy
 hear.happened = what was that | what was that for | what was that penalty for | what happened | what just happened | what did i do | why the penalty | why did i get a penalty | why a penalty | what is the penalty for | what is that penalty for | what penalty | what flag | why the flag
 hear.missed = what did i miss | did i miss anything | catch me up | what is new | anything new | bring me up to speed
 hear.drink = drink | can drink | have a drink | can i drink | take a drink
 hear.losing = where am i losing | where are we losing | where am i slow | where am i slower | where am i slowest | where am i too slow | where am i leaving | where am i loosing | losing time | lose time | losing the time | lose the time | losing most | lose most | losing the most | lose the most | losing my time | lose my time | losing | lose | loosing time | loosing | loose time | losing out | time loss | leaving time | leave time | leaving the time | slow | too slow | slower | doing wrong
+  | coaching | coach
 hear.target = target | target lap | the target lap | my target | off the target | off the target lap | off the reference | reference | the reference lap | reference lap | compare me with | compare me to | compare me against | compare with | compare to | compared to | compared with | compare | against
 hear.takes = take | takes | taking | brake | brakes | braking | brake for | drive | drives | through | into | use | uses | gear | which gear | what gear | which gear does | what gear does
 hear.quiet = quiet | be quiet | shut up | leave me alone | silence | stop talking | hush | let me drive | radio silence | no talking | do not talk | not now | keep quiet | leave me be
 hear.talk = you can speak again | speak again | you can talk again | talk to me | you can talk to me again | you can talk to me | you can talk | start talking | speak to me | you can speak | keep me posted | talk again | keep talking | talk to me again
 hear.check = radio check | can you hear me | do you hear me | do you copy | hello | are you there | you there | hear me | anybody there
-hear.noted = copy | ok | thanks | thank you | got it | understood | roger | cheers | great | nice | alright | yes | good | perfect | copy that | will do | yep | fine | nice one | no worries
+hear.noted = copy | ok | thanks | thank you | got it | understood | roger | cheers | great | nice | alright | yes | good | perfect | copy that | will do | yep | fine | nice one | no worries | affirmative | cool | okey
 hear.tell = tell me | let me know | warn me | remind me | alert me | give me | inform me | call me | say | telling me | reminding me | shout | tell | giving me | warning me
 hear.when = when | if | once | as soon as | when it | when we
 hear.every = every | each | every single
 hear.for = for
-hear.stop = not | stop | no more | cancel | forget | enough | do not | stop with | drop | quit
+hear.stop = ^ stop $ | ok stop $ | please stop $ | stop please $ | stop telling | stop giving | stop saying | stop reminding | stop warning | stop calling | stop repeating | stop with | stop that | stop it | stop this | stop the
+  | quit telling | quit it | quit that | cancel | forget | do not tell | do not give | do not say | do not remind | do not warn | do not call | not that again | not this again | not that one again | not again | that is enough
+  | ^ enough $ | enough of | enough with | enough about | drop it | drop that | drop the reminder~
+hear.nomore = no more | do not need | do not want
 hear.that = that one again | that again | this again | that | it | this | those | these | reminder | reminders | updates | update | calls | all that | everything
 hear.me = i | i am | me | my | we | our | us
 hear.he = he | him | his | he is | the guy | they
@@ -373,7 +431,13 @@ hear.final = on the last lap | last lap comes | the last lap | final lap | the f
 hear.filler = turn | holding up | holding | in class | in my class | count |  corner | the | a | an | is | are | am | what | what is | how | how is | how are | how do | please | mate | hey | so | can you | could you | do i have | do we have | have i got | have we got | got | get | to | of | on | for | in | at | now | right now | current | currently | engineer
   | and | with | there | do | does | s | your | you | will | would | any | about | status | state | much | many | left | looking | doing | well | then | just | from | down | under | over | below | within | than | less | more | above | goes | gets | drops | drop | falls | is it | be | read | check | tell
   | still | time | been | was | have | has | going | go | like | sorry | bit | while | moment | the car | car | my car | our car | need | where | which | behind us | ahead of us | up | out | number | starts | comes | begins | pits | boxes | lead | open | man | bro | buddy | okay
-hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | box now | box this | feel | full | few | fast | faster | catch | why | could | should | push | save
+  | uh | um | er | erm | hmm | ah | oh | eh
+hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | feel | full | few | fast | faster | catch | why | could | should | push | save | at #laps of
+  | when it stops raining | if it stops raining | when the rain stops | if the rain stops | behind him | ahead of him | in front of him | is he in my class | is the car * in my class | is the guy * in my class
+  | is the next car in my class | same class | left front | front left | right front | front right | left rear | rear left | right rear | rear right | how is the front | is the front | front wing | rear wing | front end | rear end
+  | stop the car | do not like | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit
+  | my pit box | what track | been out | is the lap | is my lap | is a lap | boring | forgot | quite | starting | started
+hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.

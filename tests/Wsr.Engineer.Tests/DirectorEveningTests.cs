@@ -2,6 +2,7 @@ using System.Text;
 using Wsr.Core.Race;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -40,7 +41,7 @@ public sealed class DirectorEveningTests
     [Fact]
     public void Half_an_hour_with_traps_a_slippery_place_a_bad_stop_and_a_penalty()
     {
-        var race = new DirectorRace(Planted.Trouble, knowledge: new TestShelf()) { Alone = false };
+        var race = new DirectorRace(Planted.Trouble, knowledge: new KeptKnowledge()) { Alone = false };
         race.Modules = Planted.Strategy;
         var (said, spoke, from) = (new StringBuilder(), false, "");
         race.Then = state =>

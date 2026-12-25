@@ -19,7 +19,7 @@ This page is the contract between all parts. Read it before writing code.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
 - Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
-- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in three small forms of ours: a reminder, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
+- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in three small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
 ## Projects
@@ -28,15 +28,19 @@ This page is the contract between all parts. Read it before writing code.
 |---|---|---|
 | `Wsr.Core` | anything | Everything that can be thought through without Windows: data model, game formats, race calculations, overlays, settings pages, buttons, setups, learning |
 | `Wsr.Engineer` | anything | The talking engineer: AI services, facts, what to say and when |
-| `Wsr.App` | Windows | Windows, input devices, sound, shared memory, tray, service, start-up |
-| `Wsr.Lab` | anything | Tools for us: simulated races, pictures of overlays and pages, accuracy reports |
+| `Wsr.App` | Windows | Windows, input devices, sound, shared memory, tray, start-up |
+| `tools/Wsr.Lab` | anything | Tools for us: simulated races, pictures of overlays and pages, accuracy reports. Without arguments it lists what it can do |
+| `tools/Wsr.Pretender`, `tools/Wsr.Strangers` | Windows | A pretend game, and programs that push themselves in front of it |
+| `tools/Wsr.Sign` | anything | Signs a release |
 
 `Core` knows nobody. `Engineer` knows `Core`. `App` knows both. No packages: everything needed is in .NET or written here.
+
+**Where to begin.** `Wsr.App/Host/Parts.cs` lists everything the app consists of. `Race/RaceState.cs` lists the modules that work out a race, in their order. `Overlays/AllOverlays.cs` lists the overlays. Every sentence of the engineer stands in the text files of `Wsr.Engineer/Words/Data`.
 
 ## How data flows
 
 ```
-game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> overlays --> display list --> changed rectangles --> window
+game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) --> overlays --> display list --> changed rectangles --> window
                                                           |
                                                           +--> engineer (asks questions on the race thread)
                                                           +--> recorder, knowledge store (background thread)
@@ -45,7 +49,10 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (23 modules) --> 
 - **Frame**: one reading in the same units for every game. Reused, never kept. The recorder gets it first and rounds its numbers to what a recording stores (5 mm of road, 1 ml of fuel), so a replay gives the race state exactly the same numbers and comes to exactly the same results. A new field of the frame belongs into `Recording/FrameFields.cs` too; a test notices a missing one.
 - **RaceInfo**: who, where, which rules. Never changes; a new object replaces it.
 - **RaceState**: everything worked out from it. One instance for the running session, one thread. It forgets everything when `Frame.SessionId` changes and only then; it forgets one car when another entry takes its place. When the game falls silent it is no longer `Live`: overlays hide, nothing is lost.
-- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file. Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home. Of a longer session the last six hours come back. A session that he has only watched has no entry in the history: its recording stays for six hours, in case he comes back to it. What nobody saw stays a hole: those laps are `Incomplete`, and in the first frame behind it `Session.Away` says how long it was. Whatever follows something from frame to frame must ask for it, or it makes up what happened meanwhile. `DayOneEveningTests` looks for that.
+- **After a restart in the middle of a session** (`Comeback`): the recording of its first part goes through the same race state before the first live frame is let in, and the recording goes on in the same file.
+  - Only when it is certainly the same session: iRacing's own name for it, elsewhere the same people and a clock that began at the same time of day, or identical best laps. What is damaged, slow, doubtful or was tried before in vain ends in an empty start and one line on Home.
+  - Of a longer session the last six hours come back. A session that he has only watched has no entry in the history: its recording stays for six hours, in case he comes back to it.
+  - What nobody saw stays a hole: those laps are `Incomplete`, and in the first frame behind it `Session.Away` says how long it was. Whatever follows something from frame to frame must ask for it, or it makes up what happened meanwhile. `DayOneEveningTests` looks for that.
 - **While iRacing shows a replay** (`ReplayRace`): a second race state is fed from our recording up to the moment in the picture. `RaceState.OnScreen` is the one the driver is looking at: overlays and answers take it. Whatever acts for him (pit orders, checks) takes the running one.
 - Everything that is timed uses `RaceState.Passed`, so laps, sectors, curves and stops fit together whether a game measures cars 60 or 5 times per second.
 - **Old telemetry** (`Learning`): the files that the games wrote before this app came are cut into laps, and those laps are driven once more through a race state of its own. So the same code finds the same things as on the track: fuel, corners, map, the normal lap, the pace of the class. What was learned live is never replaced; an older game version is only a hint; for a car that was rebuilt since (`CarFacts.RebuiltIn`) only the map counts.
@@ -85,6 +92,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 - Numbers format the same everywhere: the whole app runs without cultures.
 - Catch exceptions only where something sensible can be done: at the edge of a thread, a module, a file or a service. Then log once and carry on without that part.
 - Every rule that is easy to get wrong has a test with a name that reads like a sentence. Tests run without Windows, without a game, without internet and without private recordings.
+- What stands in for something else in tests is in `tests/Shared`, once: the games (`FakeIRacing`, and `FakeGame` beside the tests of its readers), the internet (`FakeWeb`, `SlowBody`), what was learned (`KeptKnowledge`), logins (`MemorySecrets`), a clock (`StandingClock`), the app behind a page (`Stage`), a folder that goes with the test (`WithFolder`). `Demo/RaceSimulator` plays the races, and a `Plant` lets something happen in them.
 
 ## Folders of the user
 
@@ -143,7 +151,11 @@ A question about a race of another day is answered from its recording: `Garage/P
 - The comparison (`TargetReview`) measures both laps with the same code, `DrivingReview`, at the same cuts, so all corners together are exactly the difference of the lap times. What is missing at the braking because he came slowly is the loss of the corner before. What is missing everywhere (tank, tyres, another day) is said once and is no corner's fault. A corner is only called *clear* when it costs more than chance explains, and the engineer speaks on his own of no other: everything is looked at again after every lap, and with every look something else would seem slow.
 - His own best lap (`race.Target.Own`) comes from driving and from old telemetry, always through `OwnLapDocument.Keep`: with every new season of the game a new one counts. A lap file of his own from an earlier season counts only when there is nothing else.
 - What was found in the dry says nothing on a wet road: `Corners` and `Worst` are empty as long as it is wet, so nobody can pass it on, least of all a lap that must stay on this PC.
-- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment. How late a speaker is belongs to that speaker (`EngineerSettings.SpeakerDelays`): with the number of another one every tick could come too late. How hard a driver can brake is asked for every corner by itself: what he does there, or what others prove. A target brakes with a third of the force in one corner and with all of it in the next, and a soft one, where everybody is as good as the target, says nothing about the end of a long straight. With "only where it is worth most" a corner keeps its ticks as long as there is anything to find or until another one is worth twice as much, because whoever waits for a tick that does not come brakes too late. The moment is on the clock of the race; the speaker plays by that of the PC, which begins anew when the PC is started again in the middle of a race. `TargetService` turns one into the other.
+- Three questions, three answers: `TargetCues` says when a tick would be right for this car today, `CueCaller` whether he may hear it now (not in the pits, on the out lap, behind another car, under yellow, or while the engineer says something urgent), and `CueSound` in the mixer when it has to leave so that it is heard at that moment.
+  - How late a speaker is belongs to that speaker (`EngineerSettings.SpeakerDelays`): with the number of another one every tick could come too late.
+  - How hard a driver can brake is asked for every corner by itself: what he does there, or what others prove. A target brakes with a third of the force in one corner and with all of it in the next, and a soft one, where everybody is as good as the target, says nothing about the end of a long straight.
+  - With "only where it is worth most" a corner keeps its ticks as long as there is anything to find or until another one is worth twice as much, because whoever waits for a tick that does not come brakes too late.
+  - The moment is on the clock of the race; the speaker plays by that of the PC, which begins anew when the PC is started again in the middle of a race. `TargetService` turns one into the other.
 - A lap file of somebody else is treated like a bought setup (`TargetLap.Bought`): nothing of it goes to an AI until the driver allows it, or to viewers at all (`OverlayContext.ForViewers`). The name in it stands on the page and nowhere else. What the engineer says of such a lap stands on a sheet marked `StaysHere`: only fixed sentences, only Windows' own voice, and a brain learns no more than that he has said something. Asked for the lap, it hands the question back to the app.
 - iRacing's folders are only read, apart from telemetry files that we have asked for ourselves. Every part asks `IRacingFolder.Place` where they are. A run with `--data` gets documents of its own inside that folder, so no test touches those of a person.
 - `tools/beside-a-game.ps1` plays an evening against a pretend coach on real Windows and measures how far every tick is from the place where he brakes.

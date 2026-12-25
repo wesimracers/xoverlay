@@ -3,6 +3,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -53,11 +54,11 @@ public sealed class StrategyGapTests
 
         static float After(float noise)
         {
-            var notes = new Notebook();
+            var notes = new KeptKnowledge();
             var (race, simulator) = (new RaceState(notes), new RaceSimulator(DemoScript.Dry with { Noise = noise }));
             simulator.RunUntil(1700, 1, new Frame(), frame => race.Update(frame, simulator.Info));
             race.Keep();
-            return JsonSerializer.Deserialize(notes.Pages[new KnowledgeKey("gap-ranges", Sim.IRacing)], StrategyJson.Default.RangeNote)!.Five;
+            return JsonSerializer.Deserialize(notes.Texts[new KnowledgeKey("gap-ranges", Sim.IRacing)], StrategyJson.Default.RangeNote)!.Five;
         }
     }
 }

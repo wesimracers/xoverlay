@@ -13,7 +13,7 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class ChatDeskTests : IDisposable
+public sealed class ChatDeskTests : WithFolder
 {
     private const string Validate = "https://id.twitch.tv/oauth2/validate", Subscribe = "https://api.twitch.tv/helix/eventsub/subscriptions", Write = "https://api.twitch.tv/helix/chat/messages";
     private readonly FakeWeb _web = new();
@@ -22,7 +22,6 @@ public sealed class ChatDeskTests : IDisposable
     private readonly FakeVoice _voice = new();
     private readonly FakeEars _ears = new("thanks, box in two laps");
     private readonly AppSettings _settings = new() { Chat = { Twitch = true } };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-chat-{Guid.NewGuid():N}");
     private readonly List<string> _links = [], _notices = [];
     private int _pictures;
     private volatile int _beats;
@@ -43,10 +42,10 @@ public sealed class ChatDeskTests : IDisposable
         });
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
         _desk.DisposeAsync().AsTask().Wait(3000);
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+        base.Dispose();
     }
 
     private ChatView View => _desk.View;

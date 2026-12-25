@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-using System.Text.Json;
 using Wsr.Core.Net;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;

@@ -11,8 +11,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     public StrategyRanges Ranges { get; } = new(race);
     public StrategyLifts Lifts { get; } = new(race);
 
-    /// <summary>Seconds: a stint and a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
-    private const float UsualStint = 3000, UsualStand = 41, LongestStand = 90, ShortestStand = 10;
+    /// <summary>Seconds: a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
+    private const float UsualStand = 41, LongestStand = 90, ShortestStand = 10;
     /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
     private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
     /// <summary>A stint that ended with other tyres was one for fuel, too, when it was as long as this share of what is to be expected.</summary>
@@ -173,7 +173,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         if (_classes.TryGetValue(driver.ClassId, out var known)) return known;
         var mine = driver.ClassId == race.Info.Driver(race.Me)?.ClassId ? _ownTank : float.NaN;
-        var guess = mine > 0 ? Math.Max(1, mine - LastLaps) : UsualStint / race.Pace.ClassGuess(driver.ClassId);
+        var guess = mine > 0 ? Math.Max(1, mine - LastLaps) : RaceFinish.UsualStint / race.Pace.ClassGuess(driver.ClassId);
         Span<float> stints = stackalloc float[Frame.MaxCars];
         var (count, emptied) = (0, 0);
         for (var car = 0; car < race.Frame.CarCount; car++)

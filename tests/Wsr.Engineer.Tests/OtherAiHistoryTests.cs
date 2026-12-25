@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Wsr.Core.Net;
 using Wsr.Engineer.Ai;
@@ -13,7 +12,7 @@ namespace Wsr.Engineer.Tests;
 public sealed class OtherAiHistoryTests
 {
     private readonly FakeWeb _web = new();
-    private readonly OtherAiTill _till = new();
+    private readonly FakeSpending _till = new();
 
     [Theory]
     [InlineData("anthropic")]
@@ -28,7 +27,7 @@ public sealed class OtherAiHistoryTests
         Assert.Empty(service.Complaints);
         Assert.True(service.ThinkingChecked > 5000, $"only {service.ThinkingChecked} pieces of thinking came back");
         Assert.True(history.OfType<BrainTurn>().Count(turn => turn.Calls.Count > 0) > 50);
-        Assert.Equal(service.Accepted, _till.Usages.Count);
+        Assert.Equal(service.Accepted, _till.All.Count);
     }
 
     [Theory]
