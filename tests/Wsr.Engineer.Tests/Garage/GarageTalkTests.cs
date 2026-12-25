@@ -148,60 +148,13 @@ public sealed class GarageTalkTests
     public void An_answer_in_the_middle_of_a_question_is_one_and_the_question_does_not_come_back(CommandKind button, string answer)
     {
         var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary());
-        // He is at "Testing today? How ..." now.
-        Assert.Equal(LineState.Speaking, stage.Line.State);
+        Assert.True(stage.Tell("I want to test something."));
+        // He is at "How long ..." now.
+        Assert.True(stage.Until(() => stage.Line.State == LineState.Speaking, 10));
         stage.Press(button);
         stage.Live(90);
         Assert.Contains(answer, stage.Said);
-        Assert.DoesNotContain("setup.open", stage.Said.SkipWhile(call => call != answer));
-    }
-
-    // ---- the right moment to ask for his time ----
-
-    private static GarageStage Test(Action<GarageStage> begins) => new(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary(), begins: begins);
-
-    [Fact]
-    public void Whoever_sits_down_in_the_car_at_once_is_asked_there_how_long_he_has()
-    {
-        var stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        Say(stage, "About 45 minutes.", "setup.complaint");
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-    }
-
-    [Fact]
-    public void Sitting_down_does_not_end_the_question_and_driving_off_leaves_time_for_the_answer()
-    {
-        var stage = Test(stage => stage.Live(5));
-        stage.Sits = true;
-        stage.Live(10);
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
-        Hear(stage, "setup.complaint");
-        stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        stage.GoOut();
-        stage.Live(60);
-        Assert.False(stage.Desk.TakesButtons);
-        Say(stage, "About 45 minutes.", "setup.complaint");
-    }
-
-    /// <summary>A driver came back from a test session to leave it, and was asked how long he had, one second before the game was closed.</summary>
-    [Fact]
-    public void Whoever_comes_back_from_the_track_is_not_asked_how_long_he_has()
-    {
-        var stage = Test(stage => stage.GoOut());
-        stage.Live(100);
-        stage.ComeIn();
-        stage.Live(120);
-        Assert.DoesNotContain("setup.open", stage.Said);
-        // He can still begin it himself, and the next session is a new one.
-        stage.IsOwn();
-        Say(stage, "I have 45 minutes and it pushes on exit.", "setup.offer");
-        var next = Test(stage => stage.GoOut());
-        next.Live(100);
-        next.NextSession();
-        Hear(next, "setup.open");
+        Assert.DoesNotContain("setup.time", stage.Said.SkipWhile(call => call != answer));
     }
 
     // ---- second thoughts and late answers ----
@@ -210,7 +163,7 @@ public sealed class GarageTalkTests
     public void Whoever_thinks_again_does_not_lose_the_plan()
     {
         var stage = Garage();
-        Hear(stage, "setup.open");
+        stage.WantsTest();
         Say(stage, "About 45 minutes.", "setup.complaint");
         Say(stage, "The rear.", "test.when");
         var from = stage.Line.Heard.Count;
@@ -225,7 +178,7 @@ public sealed class GarageTalkTests
     public void Whoever_answers_after_minutes_is_still_understood()
     {
         var stage = Garage();
-        Hear(stage, "setup.open");
+        stage.WantsTest();
         stage.Live(200);
         Say(stage, "About 45 minutes.", "setup.complaint");
         // One moment: the question stays, and nothing is asked again meanwhile.
@@ -247,7 +200,7 @@ public sealed class GarageTalkTests
         foreach (var (said, least, most) in new[] { ("Twenty laps.", 30, 45), ("All evening.", 120, 120), ("Three quarters of an hour.", 45, 45) })
         {
             var stage = Garage();
-            Hear(stage, "setup.open");
+            stage.WantsTest();
             Say(stage, said, "setup.complaint");
             Say(stage, "It pushes on exit.", "setup.offer");
             Say(stage, "Quick.", "test.first-run");
@@ -260,7 +213,7 @@ public sealed class GarageTalkTests
     public void Whose_setup_it_is_he_says_of_the_one_he_was_asked_about()
     {
         var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary());
-        Hear(stage, "setup.open");
+        stage.WantsTest();
         Say(stage, "45 minutes, and it pushes on exit.", "setup.origin");
         stage.Load(new(GarageSetups.Gt3()) { ["Chassis/FrontBrakes/ArbBlades"] = "6" });
         Say(stage, "It's my own.", "setup.origin");
@@ -318,7 +271,8 @@ public sealed class GarageTalkTests
     public void A_session_that_ends_in_the_middle_of_his_sentence_does_not_leave_him_without_a_word()
     {
         var stage = new GarageStage(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary());
-        Assert.Equal(LineState.Speaking, stage.Line.State);
+        Assert.True(stage.Tell("I want to test something."));
+        Assert.True(stage.Until(() => stage.Line.State == LineState.Speaking, 10));
         stage.NextSession();
         stage.IsOwn();
         stage.Live(30);
@@ -331,8 +285,6 @@ public sealed class GarageTalkTests
     public void A_test_that_is_planned_on_the_track_begins_there()
     {
         var stage = Garage();
-        Hear(stage, "setup.open");
-        Say(stage, "Later.", "setup.later");
         stage.GoOut();
         stage.Live(200);
         Say(stage, "Let's test the setup, I have 45 minutes and it pushes on exit.", "setup.first");
@@ -472,7 +424,7 @@ public sealed class GarageTalkTests
     public void The_passage_of_the_manual_never_hides_what_there_is_to_do()
     {
         var stage = Garage();
-        Hear(stage, "setup.open");
+        stage.WantsTest();
         Say(stage, "What does the manual say about the heave spring?", "manual.found");
         Assert.StartsWith("It holds the nose up.", stage.Desk.Card.Passage, StringComparison.Ordinal);
         Say(stage, "45 minutes, and it pushes on exit.", "setup.offer");

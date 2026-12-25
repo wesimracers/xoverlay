@@ -358,7 +358,7 @@ place-article = in on_the - at at | - the - - - | at at_the at at at
 place-bare = after | before | from | to | into | until | of | past | near | by | for | through | towards | than | between | behind | corner is | turn is
 
 # Names of people start with a capital letter. These do too, or can start a sentence before a verb.
-capital = races | box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | portuguese | spanish | brazilian | brazil | portugal | spain | safety | hypercar | prototype | drs
+capital = races | box | windows | plan | monday | tuesday | wednesday | thursday | friday | saturday | sunday | english | safety | hypercar | prototype | drs
 after-name = is | has | was | pitted | boxed | stopped | gained | lost | did | leads | passed | came | went | will | just | looks | seems | needs | runs | drives | dropped | got
 common = traffic | everything | everyone | everybody | nobody | someone | weather | strategy | balance | grip | downforce | traction | setup | engine | brakes | brake | race | class | radio | plan | finish | start | session | pole | position | time | times
   | problem | question | answer | reason | nothing | anything | something | conditions | temperature | temperatures | consumption | level | number | numbers | data | game | call | window | understood | copy | sorry | careful | good | great | nice | keep
@@ -372,6 +372,8 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
   | entry=on the way in | kerbs=on the kerbs | straight=on the straight | no grip=no grip, front and rear | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
   | locks rear=locking rears | no traction=wheelspin | bottoms=touching the ground | bouncy=a car that jumps
+  | slow corners=in slow corners | medium corners=in medium corners | fast corners=in fast corners | against understeer=more grip at the front | against oversteer=a calmer rear | against snappy=a rear that warns you | against slow to react=a quicker front | against unstable braking=a calm car on the brakes
+  | against locks front=less locking at the front | against locks rear=less locking at the rear | against no traction=more traction | against bottoms=more room under the car | against bouncy=a calmer car over the bumps | against no grip=more grip all round
 title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track | race=Race | practice=Practice | testing=Testing | qualifying=Qualifying | warmup=Warm-up
 
 # The settings of the garage by the ids of the car library, as people call them over the radio, and what can be done with them: "_" is where the
@@ -507,21 +509,22 @@ hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
-garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct
+garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct | ^ good $ | ^ great $ | ^ perfect $ | ^ ready $
   | of course | please do | right
 garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | never mind | nevermind | another time | do not bother | rather not
-garage.wait = wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
-garage.better = better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive | liked | prefer
+garage.notnow = not now | not today | ^ later $ | maybe later | another time | not in this session
+garage.wait = another lap | give me another lap | wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
+garage.better = does not push | not pushing any more | push is gone | push has gone | no more push | less push | better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive | liked | prefer
   | better than * before | better than * first | better than * old | better than * last
-garage.same = same | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before
+garage.same = same | do not feel anything | did not feel anything | can not feel anything | feel nothing | do not notice anything | did not notice anything | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before
 garage.worse = worse | not as good | no good | not good | not great | i hate it | i do not like it | do not like it | do not like that | did not like it | did not like that | horrible | terrible | awful | horrendous | dreadful | atrocious | harder to drive
   | worse than * before | worse than * first | worse than * old | worse than * last
 garage.unsure = not sure | dunno | bit of both | little of both | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | none of them | none of those | something else | friend | friends | somebody else | someone else
 garage.leave = does not matter | not important | not that important | leave it | tell you later | explain later | explain it later | explain that later | talk later | talk about it later | talk about that later | i am going out | i am heading out | i am going back out | let me drive | i want to drive
-garage.nothing = nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
+garage.nothing = ^ ok $ | ^ alright $ | ^ all right $ | it is ok | feels ok | car is ok | it is alright | it is all right | feels alright | feels all right | not bad | ^ none $ | ^ fine $ | ^ good $ | ^ great $ | ^ perfect $ | ^ really good $ | ^ pretty good $ | ^ very good $ | fine now | good now | it is great | it is perfect | feels great | car is great | nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
   | well balanced | nicely balanced | balance is good | predictable | responsive | planted | on rails | hooked up | dialed in | dialled in
 # The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
-garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | refuse~ to turn | refuse~ to rotate | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | slid~ wide | no front | front slides
+garage.understeer = understeer~ | ^ still pushing $ | under steer~ | plow~ | plough~ | will not turn | refuse~ to turn | refuse~ to rotate | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | slid~ wide | no front | front slides
   | front goes | front is going | front gives up | front lets go | front washes | lacks front | lack of front | no bite | front will not bite | will not rotate | does not rotate | not enough rotation | front grip is missing
   | front is sliding | front end slides | front is gone | no front end | not feel the front | not trust the front | no grip * front | front does not grip | front does not bite | front does not hold | it push | it pushing | car push~ | car is pushing | it is pushing | front push~ | front is pushing | she is pushing | still pushes | pushy
   | pushing on exit | pushing on entry | pushing on the way | pushing in the middle | pushing mid~ | pushing everywhere | of push | much push | more push | some push | corner push | exit push | entry push | car is tight
@@ -561,7 +564,7 @@ garage.after = after | the second one | second | second one | after it | afterwa
 garage.quick = quick | quickly | quick one~ | quick test~ | short one~ | direction | several | more of them | more changes
 garage.thorough = thorough~ | proper | properly | proof | prove it | for sure | just one | only one | one change | a single one | single | long one
 garage.keep = keep | keep it | keep that | leave it on | leave it in | stay with it | stick with it | we keep it | the new one | new one | new version | the new version | the new setup | new setup | with the change
-garage.stay = leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
+garage.stay = ^ leave it $ | leave it like that | leave it like this | leave it as it is | leave it as is | leave the car as it is | leave the car like that | leave the car like this | leave it alone | leave the car alone | keep this | keep this one | keep it like this
   | keep it like that | keep it as it is | keep the car like this | keep the car as it is | stay like this | stay with this | stay with this one | stick with this | stick with this one | as it is now
 garage.repeat = once more | again | one more time | repeat it | try it again | run it again | another run | do it again | one more run
 garage.back = back | go back | back to the first | back to the old | undo | revert | take it off | take it out | old one | old setup | old version | the first setup | first setup | drop it | lose it | the one before | from before | without it
@@ -572,9 +575,10 @@ garage.test = test~ * setup | setup * test~ | setup work | work on the setup | w
 garage.compare = compare * setups | compare * setup | which setup is | which setup is better | which setup is best | which setup is the best | which setup is faster | which setup is quicker | which of my setups | setups against each other | best setup | better setup | which setup
 garage.stop = stop * test~ | end * test~ | cancel * test~ | abort | no more testing | finish * test~ | quit * test~ | test is over | done testing | done with testing | enough testing | stop testing
 garage.done = done | it is done | ready | all set | it is on the car | is on the car | it is on | changed it | i have changed it | i changed it | i have done it | i did it | it is in | i have done that | loaded | it is loaded | done it
-garage.enough = enough | that is enough | coming in | i am coming in | enough laps
+garage.enough = enough | that is enough | enough laps
+garage.coming = coming in | i am coming in | i will come in | on my way in
 garage.skip = skip | skip it | skip this one | skip that one | leave * out | not this one | next one | not that one
-garage.next = what is next | what now | what next | what do i do | what do i have to do | what do you want | how is the test | how is the testing | what was the change | what do i change | what am i changing | list again | what is the plan | what is the question | where are we with the test
+garage.next = one more | one more thing | another one | another thing | try another | try something else | next thing | the next | what else | carry on | what is next | what now | what next | what do i do | what do i have to do | what do you want | how is the test | how is the testing | what was the change | what do i change | what am i changing | list again | what is the plan | what is the question | where are we with the test
   | what do i have to change
 garage.helped = did that help | did it help | has that helped | has it helped | is that better | is it better now | did that click help | did that do anything | did that do something | was that better | did the change help | does that help | did that change help | did that make * difference | any better
 garage.own = my own | mine | i made it | own setup | i built it | i did it myself | myself | own | my setup
@@ -596,7 +600,7 @@ garage.others = i am * nervous | i was * nervous | i got * nervous | he | him | 
 garage.long = all evening | all night | all day | whole evening | whole night | as long as you need | as long as it takes | as long as you like | no limit | plenty of time | all the time in the world
 garage.little = bit | little | slightly | somewhat | kind of | sort of | a bit | a little
 garage.much = does not stop | will not stop | never stops | lot | much | very | really | massively | badly | heavily | horribly | completely | way too | too much | a lot | super
-garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess
+garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | had | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess
   | maybe | like | about | around | say | said | uh | um | er | eh | hey | mate | please | be | bit of | some | thing | time | minutes | minute | hour | would | will | let | us | are | was | were | do | did | as | if | or | an | off | up | out | over | into | through | all | fast | slow | medium | speed | long | tight | hairpin | chicane | especially | mostly
   | mainly | always | sometimes | often | most | more | than | wants | want | keeps | starts | goes | going | comes | makes | bothers | biggest | problem | issue | main | complaint | laps | lap | only | also | yeah | actually | probably | roughly | left | right | side | end | those | these | they | them | its | thanks | thank | copy | good
 
@@ -702,14 +706,3 @@ pit.filler = please | mate | the | a | an | of | to | on | in | at | for | and |
 racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height
   | downforce | kerb | chicane | apex | hairpin | marbles | dirty air | slipstream | safety car | pace car | full course yellow | blue flag | backmarker | lapped car | class leader | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive-through | stop and go | incident points | track limits
   | virtual energy | fuel save | gallons | litres | P one | setup | rear wing | third spring | heave spring | differential | preload | bump stops
-
-# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there.
-say = brakes a touch early 1=you brake a touch early | brakes a touch early 2=a touch early on the brake | brakes a touch early 3=you're a touch early on the brake
-  | brakes early 1=you brake early | brakes early 2=early on the brake | brakes early 3=you're early on the brake
-  | slow inside 1=slow in the middle | slow inside 2=you're slow in the middle | slow inside 3=too slow through the middle
-  | late throttle 1=late on the throttle | late throttle 2=you're late on the throttle | late throttle 3=you wait with the throttle
-  | rolls 1=you roll too long | rolls 2=you coast too long | rolls 3=too long off the pedals | lifts 1=you lift before the brake | lifts 2=you lift early | lifts 3=off the throttle too soon
-  | slow exit 1=slow onto the straight | slow exit 2=you lose it on the way out | slow exit 3=slow down the straight after it
-  | brake later 1=brake later | brake later 2=later on the brake | brake later 3=hold off the brake | more speed 1=more speed in the middle | more speed 2=let it roll | more speed 3=carry more speed
-  | throttle earlier 1=earlier on the throttle | throttle earlier 2=throttle sooner | throttle earlier 3=back on it sooner
-  | keep down 1=stay on it until the brake | keep down 2=no lift before the brake | keep down 3=foot down until the brake
