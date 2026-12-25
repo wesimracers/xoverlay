@@ -217,10 +217,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var loop = _parts.Loop.Status;
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race. A game that has closed leaves its last moment behind.
         if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
-        _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);
-        _parts.Overlays.Slower = _usage.Slower;
+        _usage.Measure();
+        _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
+        var slower = _usage.SlowdownFor(_store.Current.Limits);
+        _parts.Loop.Post(() => _parts.Overlays.Slower = slower);
         if (_store.Current.Limits.Debug
-            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {
@@ -233,17 +235,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         if (!_demo && Settings.Meet(loop.Sim)) Save(sameStep: true);
         if (_store.Current.SetupLab.CheckManuals && loop.Connected) _parts.Manuals.Drives(loop.Sim, loop.CarPath, loop.Car);
         var parts = new List<PartStatus>(_parts.Services.Count);
-        var (trouble, isWatched) = ("", _demo || isOpen);
+        var trouble = "";
         foreach (var service in _parts.Services)
         {
             service.Check();
-            isWatched |= service.NeedsEveryFrame;
             var state = service.State;
             if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == Health.Broken) trouble = state.Text;
         }
-        _parts.Loop.IsWatched = isWatched;
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
         if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
