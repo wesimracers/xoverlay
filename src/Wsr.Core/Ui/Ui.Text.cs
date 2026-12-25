@@ -124,10 +124,11 @@ public sealed partial class Ui
     // ---- text entry ----
 
     /// <summary>One line of text. Reports the change when the user is done: Enter, or leaving the box.</summary>
-    public bool TextBox(string title, ref string value, string placeholder = "", string help = "", bool secret = false, int most = 256)
+    /// <param name="live">Reports every letter: for a box that can go away while he is writing.</param>
+    public bool TextBox(string title, ref string value, string placeholder = "", string help = "", bool secret = false, int most = 256, bool live = false)
     {
         if (!Row(title, help, RowControl, out var place)) return false;
-        return TextBoxAt(new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32)), title, ref value, placeholder, secret, most);
+        return TextBoxAt(new Box(place.X, place.Y + ((place.Height - Px(32)) / 2), place.Width, Px(32)), title, ref value, placeholder, secret, most, live);
     }
 
     public bool TextBoxAt(Box box, string name, ref string value, string placeholder = "", bool secret = false, int most = 256, bool live = false)

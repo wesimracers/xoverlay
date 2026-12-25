@@ -44,7 +44,8 @@ internal sealed class Lexicon
         Progressive = this["progressive"].FirstOrDefault() ?? "";
         Numbers = new NumberWords(this);
         Spelled = Pairs("spell");
-        _words = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key != "hear.slips")));
+        // The lists "car." hold what may stand around a word of the driver's own, and have no meaning themselves.
+        _words = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key != "hear.slips" && !list.Key.StartsWith("car.", StringComparison.Ordinal))));
         _heardWords = new Lazy<HashSet<string>>(() => WordsOf(_lists.Where(list => list.Key.StartsWith("hear.", StringComparison.Ordinal) && list.Key != "hear.slips")));
         _garageWords = new Lazy<HashSet<string>>(() => [.. WordsOf(_lists.Where(list => list.Key.StartsWith("garage.", StringComparison.Ordinal))).Where(word => word.Length > 6)]);
         Subjects = new PatternSet<Subject>(Named<Subject>("no-subject"));

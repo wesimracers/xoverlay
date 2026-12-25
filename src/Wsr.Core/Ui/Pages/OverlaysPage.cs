@@ -434,8 +434,7 @@ public sealed class OverlaysPage : Page
         if (ui.Slider("Size", ref percent, 60, 200, "%", "Compared with the other overlays.")) it.Change(changed => changed.TextSize = percent / 100f, ui.SameStep);
         if (spec.FreeSize.Width > 0)
         {
-            var look = app.Settings.Look;
-            var size = PixelsOn(app, now) * look.TextSize * now.TextSize / 15;
+            var size = OverlayStyle.SizeOf(PixelsOn(app, now), app.Settings.Look, now.TextSize) / 15f;
             var start = spec.StartSize(now.Options);
             int startWidth = (int)(start.Width * size), startHeight = (int)(start.Height * size);
             var (width, height) = (now.Width > 0 ? now.Width : startWidth, now.Height > 0 ? now.Height : startHeight);
