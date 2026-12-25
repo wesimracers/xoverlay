@@ -66,6 +66,23 @@ public sealed class OtherAiCostTests : WithFolder
         Assert.Equal(201, Lines());
     }
 
+    /// <summary>An order for the workshop lasts longer than a practice. "What has it cost so far" is one sum minus another, and must not begin at nothing again with the next race.</summary>
+    [Fact]
+    public void What_an_order_has_cost_goes_on_over_the_next_race()
+    {
+        var book = Open("practice");
+        book.Add(ThreeCents);
+        var before = book.All.Usd;
+        book.Add(ThreeCents);
+        book.StartSession("race");
+        book.Add(ThreeCents);
+        Assert.Equal((0.06m, 0.03m), (book.All.Usd - before, book.Session.Usd));
+        // And over midnight at the end of the month.
+        _clock.Now = new(2027, 1, 1, 0, 5, 0, TimeSpan.Zero);
+        book.Add(ThreeCents);
+        Assert.Equal(0.09m, book.All.Usd - before);
+    }
+
     [Fact]
     public void A_race_over_New_Year_keeps_its_sum_and_the_month_begins_at_zero()
     {

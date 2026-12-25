@@ -12,7 +12,7 @@ public sealed class HeartOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = Id, Title = "Heart rate", Purpose = "Your pulse, from a watch or a chest strap.", Rate = 2, SeeThrough = true,
+        Id = Id, Title = "Heart rate", Purpose = "Your pulse, from a watch or a chest strap.", Rate = 2, HundredPercent = 1.2f, SeeThrough = true,
         Options = [new NumberOption("highest", "Your highest pulse", "The number changes its colour at 80 and 90 percent of it. 0 = never.", 0, 0, 230, 1, "bpm")],
     };
 
