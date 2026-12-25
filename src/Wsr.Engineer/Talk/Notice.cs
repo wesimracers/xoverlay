@@ -155,6 +155,10 @@ internal abstract class Notice(string kind)
     /// <summary>He is on his way in, in his box, or on the first lap after it: how to drive this stint and what to decide in it is over, and the next one has not begun.</summary>
     protected static bool IsBetweenStints(RaceState race) => race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race);
 
+    /// <summary>In LMU and rFactor 2 the crew does nothing else at a stop as long as a penalty is open. Seconds that LMU adds are served beside its work.</summary>
+    protected static bool ServesFirst(RaceState race) =>
+        race.Info.Sim is Sim.LeMansUltimate or Sim.RFactor2 && race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.TimeAdded;
+
     /// <summary>He serves a penalty without standing. Whether iRacing's black flag asks for a stop nobody tells us: most do not.</summary>
     protected static bool DrivesThrough(RaceState race) => race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.StopAndGo;
 

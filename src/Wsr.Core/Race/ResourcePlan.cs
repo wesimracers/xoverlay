@@ -230,8 +230,8 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
         // Counted from the line on, so that the number stands still for a lap.
         var after = Race.Pits[_me].InLane ? toGo : MathF.Floor(toGo);
         var isEnergy = Kind == ResourceKind.Energy;
-        ToSet = !Info.Sim.FillsUpTo() ? ToAdd : Other.Available && !isEnergy ? float.NaN
-            : ToAdd > 0 || (isEnergy && Other.ToAdd > 0) ? Math.Min(Capacity, MathF.Ceiling((after * _thirsty) + reserve)) : 0;
+        ToSet = !Info.Sim.FillsUpTo() || !(ToAdd > 0 || (isEnergy && Other.ToAdd > 0)) ? ToAdd
+            : Other.Available && !isEnergy ? float.NaN : Math.Min(Capacity, MathF.Ceiling((after * _thirsty) + reserve));
 
         if (LapsLeft > LowLaps * 2) _low = false;
         if (_low || !(LapsLeft < LowLaps) || Margin >= 0 || Race.Laps[_me].Finished) return;

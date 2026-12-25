@@ -134,7 +134,7 @@ public sealed class NowOverlay : Overlay
             case NowKind.Penalty: return Penalty(race, style, list, line, topic, detail);
             case NowKind.PitLane: return PitLane(race, style, list, line, topic, detail);
             case NowKind.BoxThisLap:
-                var refill = topic.Before > 0 ? Format.Line(first, $"{Format.Number(number, topic.Before)}%")
+                var refill = topic.Before > 0 ? Format.Line(first, $"NRG {Format.Number(number, topic.Before)}%")
                     : topic.Value > 0 ? Format.Line(first, $"{Format.Number(number, style.Units.Refill(topic.Value), style.Units.RefillDecimals)} {style.Units.VolumeUnit}") : "";
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", refill);
                 if (isSure || race.Strategy.Plan is not { Stops: [var stop, ..] }) return race.Energy.Limiting ? "the energy does not last another lap" : "the tank does not last another lap";

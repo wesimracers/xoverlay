@@ -155,8 +155,8 @@ public sealed class CockpitPictureTests
 
     /// <summary>Everything he has to set in the pit menu of LMU: energy, fuel ratio, tyres.</summary>
     [Theory]
-    [InlineData(Trust.Estimated, "47% | fuel ratio 0.98, with new tyres")]
-    [InlineData(Trust.Measured, "47% | the energy does not last another lap")]
+    [InlineData(Trust.Estimated, "NRG 47% | fuel ratio 0.98, with new tyres")]
+    [InlineData(Trust.Measured, "NRG 47% | the energy does not last another lap")]
     public void In_LMU_the_call_for_the_box_shows_the_level_after_the_stop(Trust trust, string words)
     {
         var stage = new CockpitStage(Sim.LeMansUltimate).Calm().Topic(NowTopic.None with { Kind = NowKind.BoxThisLap, Car = 7, Seconds = 25, Before = 47, Trust = trust });

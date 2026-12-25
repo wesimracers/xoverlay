@@ -149,10 +149,15 @@ es    any  {penalty.kind}. Box en esta vuelta.
 en    any  {penalty.kind}. Box this lap.
 pt    any  {penalty.kind}. Box nesta volta.
 es    any  {penalty.kind}. Box en esta vuelta.
-? me.flag=black
+? me.flag=black penalty.kind=black_flag
 en    any  Black flag. Box this lap.
 pt    any  Bandeira preta. Box nesta volta.
 es    any  Bandera negra. Box en esta vuelta.
+? me.flag=black
+en    any  Penalty to serve. Box this lap.
+pt-BR any  Punição para cumprir. Box nesta volta.
+pt-PT any  Penalização para cumprir. Box nesta volta.
+es    any  Sanción por cumplir. Box en esta vuelta.
 
 [flag.repair] 0 me.flag=repair
 en    any  Repair flag. Box this lap.

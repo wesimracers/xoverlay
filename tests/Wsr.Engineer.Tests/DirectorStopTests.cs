@@ -519,6 +519,36 @@ public sealed class DirectorStopTests
         Assert.True(race.Line.Heard.Any(heard => heard.Text.Contains("Box this lap", StringComparison.Ordinal)), race.Story());
     }
 
+    /// <summary>
+    /// In LMU and rFactor 2 the crew does nothing but watch the clock as long as a penalty is open. He heard "drive-through, box this lap" and "box this lap, box" on the same
+    /// lap, and would have waited in his box for energy that does not come.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate, "Drive-through. Box this lap.")]
+    [InlineData(Sim.RFactor2, "Penalty to serve. Box this lap.")]
+    public void While_a_penalty_is_open_he_serves_it_first_and_stops_a_lap_later(Sim sim, string words)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = sim }).Stops(6);
+        race.To(6, 0.05f);
+        var (given, open) = (false, true);
+        race.Game = frame =>
+        {
+            frame.PlayerCar.PenaltyCount = open ? 1 : 0;
+            if (open) frame.PlayerCar.Flags |= CarFlags.Black;
+            if (given || sim != Sim.LeMansUltimate) return;
+            given = true;
+            frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.TrackLimits));
+        };
+        // On the lap on which it is given the game says it, and on the next one he does.
+        race.To(8, 0.05f);
+        Assert.Equal([words], Calls());
+        open = false;
+        race.To(9, 0.05f);
+        Assert.Contains("Box this lap. Box.", Calls());
+
+        IEnumerable<string> Calls() => race.Line.Heard.Where(heard => heard.Call.Name is "flag.black" or "box.now" or "box.clean-air" or "box.sooner" or "box.changed").Select(heard => heard.Text);
+    }
+
     [Fact]
     public void After_a_drive_through_the_window_is_not_told_again()
     {
