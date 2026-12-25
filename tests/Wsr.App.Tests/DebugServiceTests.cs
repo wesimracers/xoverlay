@@ -266,6 +266,8 @@ public sealed class DebugServiceTests : WithFolder
         Assert.Contains("failed: ", Read("ai.txt"), StringComparison.Ordinal);
         Assert.Contains("[relative]", Read("overlays.txt"), StringComparison.Ordinal);
         Assert.Contains(web.Calls, call => call.Headers.Any(header => header.Value.Contains(secret, StringComparison.Ordinal)));
+        // Seen from inside: what is packed shows nothing of its words to whoever only opens it.
+        Assert.Contains("\"SessionId\"", System.Text.Encoding.Latin1.GetString(ContentOf(Assert.Single(Directory.GetFiles(Place, "*.wsr")))), StringComparison.Ordinal);
         foreach (var file in Directory.GetFiles(Place, "*", SearchOption.AllDirectories))
         {
             var text = System.Text.Encoding.Latin1.GetString(ContentOf(file));
@@ -282,8 +284,18 @@ public sealed class DebugServiceTests : WithFolder
     {
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var all = new MemoryStream();
-        if (Path.GetExtension(file) != ".look") stream.CopyTo(all);
-        else using (var zip = new System.IO.Compression.GZipStream(stream, System.IO.Compression.CompressionMode.Decompress)) zip.CopyTo(all);
+        switch (Path.GetExtension(file))
+        {
+            case ".look":
+                using (var zip = new System.IO.Compression.GZipStream(stream, System.IO.Compression.CompressionMode.Decompress)) zip.CopyTo(all);
+                break;
+            case ".wsr":
+                foreach (var place in RecordingFile.Parts(stream)) all.Write(RecordingFile.TextOf(RecordingFile.Read(stream, place)));
+                break;
+            default:
+                stream.CopyTo(all);
+                break;
+        }
         return all.ToArray();
     }
 
