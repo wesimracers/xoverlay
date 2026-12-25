@@ -75,11 +75,12 @@ public sealed partial class Ui
     }
 
     /// <summary>A row with a button at its right end. The row gives the button its name for the keyboard, so many may say "Open".</summary>
-    public bool RowButton(string title, string help, string button, ButtonLook look = ButtonLook.Normal, bool enabled = true)
+    /// <param name="also">See <see cref="Matches"/>.</param>
+    public bool RowButton(string title, string help, string button, ButtonLook look = ButtonLook.Normal, bool enabled = true, string also = "")
     {
         using var own = Scope(title);
         var width = ButtonWidth(button, -1);
-        return Row(title, help, (int)MathF.Ceiling(width / Scale), out var place) && ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - Px(34)) / 2), width, Px(34)), button, look, enabled: enabled);
+        return Row(title, help, (int)MathF.Ceiling(width / Scale), out var place, also) && ButtonAt(new Box(place.Right - width, place.Y + ((place.Height - Px(34)) / 2), width, Px(34)), button, look, enabled: enabled);
     }
 
     /// <summary>A row that goes away with a click on its bin.</summary>

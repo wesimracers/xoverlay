@@ -8,7 +8,8 @@ namespace Wsr.Engineer.Talk;
 /// Settings for the next stop on their way from a proposal into the game. Nothing is sent before the driver has pressed, and
 /// "set" is said only when the game shows it. Any thread; nobody waits.
 /// </summary>
-public sealed class PitDesk(IPitCommands commands, Func<double> clock) : IPitDesk, IDisposable
+/// <param name="canAgree">The driver has a button to say yes with. Without one a proposal would ask for what he cannot do.</param>
+public sealed class PitDesk(IPitCommands commands, Func<double> clock, Func<bool>? canAgree = null) : IPitDesk, IDisposable
 {
     // In seconds.
     /// <summary>A proposal that nobody answers rests on old numbers.</summary>
@@ -24,7 +25,7 @@ public sealed class PitDesk(IPitCommands commands, Func<double> clock) : IPitDes
     /// <summary>The state has changed. On the thread that did it.</summary>
     public event Action? Changed;
 
-    public bool Supported => commands.Supported;
+    public bool Supported => commands.Supported && canAgree?.Invoke() != false;
     public PitDeskState State => Volatile.Read(ref _now).State;
     public PitProposal? Proposal => Volatile.Read(ref _now).Proposal;
     public double Since => Volatile.Read(ref _now).Since;
