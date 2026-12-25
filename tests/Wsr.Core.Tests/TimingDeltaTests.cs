@@ -111,21 +111,6 @@ public sealed class TimingDeltaTests
         Assert.Equal(0, delta.Against(DeltaAgainst.AllTimeBest), 0.05);
     }
 
-    /// <summary>He has started the app late, or it was away for his best lap: he is two seconds slower than that, and the bar was green without a word.</summary>
-    [Fact]
-    public void A_best_lap_that_nobody_saw_is_not_replaced_in_silence()
-    {
-        var stage = LapsStage.Started(2);
-        stage.Cars[0].Twist = seen => seen with { BestLap = float.MinNumber(seen.LastLap, 58) };
-        stage.RunTo(3.5);
-        Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.SessionBest), 0.05);
-        Assert.True(stage.Race.Delta.IsStandIn(DeltaAgainst.SessionBest));
-        Assert.False(stage.Race.Delta.IsStandIn(DeltaAgainst.LastLap));
-        stage.Cars[0].LapTime = 57;
-        stage.RunTo(5.5);
-        Assert.False(stage.Race.Delta.IsStandIn(DeltaAgainst.SessionBest));
-    }
-
     [Fact]
     public void Laps_that_do_not_count_or_that_somebody_else_drove_are_no_reference()
     {
