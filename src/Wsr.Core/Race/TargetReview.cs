@@ -56,14 +56,15 @@ internal static partial class TargetReview
     internal const float Before = 15;
     /// <summary>Seconds beside another car or in a slide after which a pass does not count, as in <see cref="DrivingReview"/>.</summary>
     private const float Spoils = 0.3f;
-    private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.OffTrack | TraceMarks.Pits;
+    private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.HeldUp | TraceMarks.OffTrack | TraceMarks.Pits;
     private const byte On = TargetBraking.On, Down = TargetBraking.FootDown;
     /// <summary>Seconds. Less is not worth a word.</summary>
     public const float Least = 0.05f;
 
     /// <summary>One corner between two cuts, as numbers of steps counted on over the line.</summary>
     /// <param name="Index">In the list of all corners.</param>
-    private sealed record Section(int Index, Corner Corner, float Cut, int From, int Until, CornerPass His);
+    /// <param name="Behind">The middle of the corner before: whoever has not had his foot down since then comes out of that one.</param>
+    private sealed record Section(int Index, Corner Corner, float Behind, int From, int Until, CornerPass His);
 
     /// <param name="drives">Oldest first. The newest one says what is like now; laps with another tank or on another road are left out.</param>
     public static TargetComparison Compare(TargetLap target, IReadOnlyList<TargetDrive> drives, IReadOnlyList<Corner> corners, IReadOnlyList<float> cuts)
@@ -174,8 +175,9 @@ internal static partial class TargetReview
         for (var i = 0; i < corners.Count; i++)
         {
             if (his[i] is not { } pass) continue;
-            var (corner, cut, first) = (corners[i], cuts[i], SlowsAt(target, pass, corners[i], cuts[i]));
-            var own = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? BackTo(SlowsAt(drive.Lap, known, corner, cut)) : float.NaN));
+            var (corner, cut, behind) = (corners[i], cuts[i], Behind(corners, i));
+            var first = SlowsAt(target, pass, corner, cut, behind);
+            var own = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? BackTo(SlowsAt(drive.Lap, known, corner, cut, behind)) : float.NaN));
             if (float.IsNaN(first) && !(corner.Slows && !float.IsNaN(own))) continue;
             // As a way back from the slowest point, because the line may lie in between.
             var late = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? LapPlace.Way(pass.SlowestAt, known.SlowestAt) : float.NaN));
@@ -194,18 +196,20 @@ internal static partial class TargetReview
         for (var i = 0; i < from.Length; i++)
         {
             var until = i + 1 < from.Length ? from[i + 1] : from[0] + steps;
-            if (until > from[i]) sections.Add(new Section(chosen[i].Index, corners[chosen[i].Index], cuts[chosen[i].Index], from[i], until, his[chosen[i].Index]!));
+            if (until > from[i]) sections.Add(new Section(chosen[i].Index, corners[chosen[i].Index], Behind(corners, chosen[i].Index), from[i], until, his[chosen[i].Index]!));
         }
         return sections;
     }
 
+    private static float Behind(IReadOnlyList<Corner> corners, int index) => corners[(index + corners.Count - 1) % corners.Count].Apex;
+
     /// <summary>Lap fraction where he brakes for the first time behind the cut, or lifts: before that, or when he does not brake. NaN = flat out.</summary>
-    private static float SlowsAt(TargetLap lap, CornerPass pass, Corner corner, float cut)
+    private static float SlowsAt(TargetLap lap, CornerPass pass, Corner corner, float cut, float behind)
     {
         if (!float.IsNaN(pass.BrakePoint))
         {
             var brakes = FirstBrake(lap, cut, BrakesAt(lap, pass, corner));
-            return LapPlace.Within(brakes - (RollsBefore(lap, cut, brakes) / lap.Length));
+            return LapPlace.Within(brakes - (RollsBefore(lap, behind, brakes) / lap.Length));
         }
         if (float.IsNaN(pass.ThrottlePoint)) return float.NaN;
         var step = (int)MathF.Round(pass.SlowestAt * lap.Steps);
@@ -222,11 +226,15 @@ internal static partial class TargetReview
         return measured;
     }
 
-    /// <summary>Metres from where his foot has left the throttle to where he brakes. 0 when it was not down since the cut: then he comes out of another corner.</summary>
-    private static float RollsBefore(TargetLap lap, float cut, float brakes)
+    /// <summary>
+    /// Metres from where his foot has left the throttle to where he brakes, and on a short straight that can be before the middle of it. 0 when it was not down since the corner
+    /// before: then he comes out of that one.
+    /// </summary>
+    private static float RollsBefore(TargetLap lap, float behind, float brakes)
     {
-        for (var step = (int)(brakes * lap.Steps); LapPlace.Way(cut, step / (float)lap.Steps) > 0; step--)
-            if (lap.Throttle[Step(lap, step)] > Down) return MathF.Max(0, LapPlace.Way(step / (float)lap.Steps, brakes) * lap.Length);
+        var (step, most) = ((int)(brakes * lap.Steps), (int)(LapPlace.Ahead(behind, brakes) * lap.Steps));
+        for (var back = 0; back < most; back++)
+            if (lap.Throttle[Step(lap, step - back)] > Down) return MathF.Max(0, LapPlace.Way((step - back) / (float)lap.Steps, brakes) * lap.Length);
         return 0;
     }
 
@@ -265,7 +273,7 @@ internal static partial class TargetReview
         };
         return new Found(found, takes, spread, Math.Max(slowest, 5), parts, exit);
 
-        float Rolls(TargetLap lap, CornerPass pass) => float.IsNaN(pass.BrakePoint) ? float.NaN : RollsBefore(lap, section.Cut, BrakesAt(lap, pass, corner));
+        float Rolls(TargetLap lap, CornerPass pass) => float.IsNaN(pass.BrakePoint) ? float.NaN : RollsBefore(lap, section.Behind, BrakesAt(lap, pass, corner));
     }
 
     /// <summary>
