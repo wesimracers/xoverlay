@@ -68,6 +68,8 @@ internal sealed partial class StrategyBrain
             if (inLane) continue;
             road.Add((LapPlace.Way(mine, his), car));
         }
+        // Behind the safety car the field closes up: who passes him while he stands can still be told, but not who will be near him then.
+        if (_in.Yellow) return RejoinForecast.Unknown with { ClassPosition = place, PitLoss = loss * (laps < 2 ? 1 - StintProblem.CheaperUnderYellow : 1), Trust = Trust.Estimated };
         road.Sort(static (a, b) => a.Laps.CompareTo(b.Laps));
         var next = road.FindIndex(static other => other.Laps >= 0);
         var (first, last) = (next < 0 ? default : road[next], next < 0 ? road.Count - 1 : next - 1);

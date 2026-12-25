@@ -20,8 +20,14 @@ public sealed class RaceState
     private readonly RaceModule[] _modules;
     private readonly (float Place, double At)[] _before = new (float, double)[Frame.MaxCars], _now = new (float, double)[Frame.MaxCars];
     private readonly long[] _entries = new long[Frame.MaxCars];
-    /// <summary>The laps iRacing has counted for a car that has rolled back over the line, -1 for all others.</summary>
-    private readonly int[] _rolledBack = new int[Frame.MaxCars];
+    /// <summary>
+    /// The first laps of whoever came into the race with none, as we count them at the line: -1 before it, one more with every time over it, and when that was. Later, and
+    /// for all others, the <see cref="GameCounts"/>.
+    /// </summary>
+    private readonly (int Laps, double At)[] _own = new (int, double)[Frame.MaxCars];
+    private const int GameCounts = int.MinValue;
+    /// <summary>The laps iRacing has counted for a car that is not as far: it has rolled back over the line, or was towed to a box before it. -1 for all others.</summary>
+    private readonly int[] _oneTooMany = new int[Frame.MaxCars];
     private readonly ConcurrentQueue<(int Epoch, Action Take)> _finished = new();
     private readonly IWorker _worker;
     /// <summary>Jobs on the worker that have not answered yet.</summary>
@@ -69,7 +75,8 @@ public sealed class RaceState
         ];
         _failures = new int[_modules.Length];
         Array.Fill(_now, (float.NaN, double.NaN));
-        Array.Fill(_rolledBack, -1);
+        Array.Fill(_own, (GameCounts, 0));
+        Array.Fill(_oneTooMany, -1);
     }
 
     public IKnowledge Knowledge { get; }
@@ -185,18 +192,38 @@ public sealed class RaceState
     }
 
     /// <summary>
-    /// iRacing's count of laps does not always fit to the place. Who spins or rolls back over the line keeps the lap he has just begun: with it he
-    /// would lead the race by most of a lap, and everybody else would seem that far behind. And whoever is over the line at the green flag, or
-    /// starts from the pits behind it, has no lap yet. Our readers of the other games count by the place itself.
+    /// iRacing's count of laps does not always fit to the place. It says "first lap" of whoever has just come into his box, and of a class that starts later, while they are
+    /// still before the line; it says nothing yet of whoever is over it at the green flag; and after the first time over it some have a lap too many for five seconds. So the
+    /// first laps we count ourselves. Who spins or rolls back over the line keeps the lap he has just begun, and who is towed stands in his box at once: where that lies
+    /// before the line, each of them would lead the race by most of a lap. Our readers of the other games count by the place itself.
     /// </summary>
     private sbyte MiscountOf(int car, in CarSample sample)
     {
-        const float roll = 0.01f, justOver = 0.2f;
-        if (Frame.Sim != Sim.IRacing || !sample.InWorld || Frame.Phase < SessionPhase.Racing) _rolledBack[car] = -1;
-        else if (sample.LapsCompleted < 0) return (sbyte)(sample.LapFraction < justOver ? 1 : 0);
-        else if (_before[car].Place + 1 - _now[car].Place is >= 0 and < roll && _now[car].At - _before[car].At < 2) _rolledBack[car] = sample.LapsCompleted;
-        else if (sample.LapFraction < 0.5f || sample.LapsCompleted != _rolledBack[car]) _rolledBack[car] = -1;
-        return (sbyte)(_rolledBack[car] >= 0 ? -1 : 0);
+        const float roll = 0.01f, justOver = 0.2f, atOnce = 0.1f, metre = 1;
+        const double unseen = 2, takenBack = 8;
+        ref var own = ref _own[car];
+        ref var counted = ref _oneTooMany[car];
+        if (Frame.Sim != Sim.IRacing || Frame.Phase < SessionPhase.Racing) (own.Laps, counted) = (GameCounts, -1);
+        if (Frame.Sim != Sim.IRacing || Frame.Phase < SessionPhase.Racing || !sample.InWorld) return 0;
+
+        var ((from, since), (to, now)) = (_before[car], _now[car]);
+        var (way, length) = (LapPlace.Way(from, to), Track.AboutLength);
+        var rollsBack = from + 1 - to is >= 0 and < roll && now - since < unseen;
+        if (!(MathF.Abs(way) < atOnce && (now - since < unseen || MathF.Abs(way) * length < metre))) own.Laps = GameCounts;
+        else if (own.Laps != GameCounts && MathF.Round(from - to) is not 0 and var over) own = (own.Laps + (int)over, now);
+        // Who was away at the green flag comes back on his first lap at once. So far nobody has come since then.
+        var tooFar = sample is { LapsCompleted: 0, LapFraction: > 0.5f } && sample.LapFraction * length > TrafficTrail.FastestCar * Session.TimeGone;
+        if (own.Laps == GameCounts && (sample.LapsCompleted < 0 || tooFar)) own = (sample.LapFraction < justOver ? 0 : -1, now);
+        if (own.Laps >= 0 && now - own.At > takenBack && (own.Laps > 0 || sample.LapsCompleted > 0)) own.Laps = GameCounts;
+        if (own.Laps != GameCounts)
+        {
+            counted = -1;
+            return (sbyte)Math.Clamp(own.Laps - sample.LapsCompleted, -1, 1);
+        }
+        var isTowed = sample.Spot == TrackSpot.PitStall && (to - from) * length > (TrafficTrail.FastestCar * (now - since)) + 20;
+        if (rollsBack || (isTowed && to > 0.5f)) counted = sample.LapsCompleted;
+        else if (sample.LapFraction < 0.5f || sample.LapsCompleted != counted || (now - since > unseen && sample.Spot != TrackSpot.PitStall)) counted = -1;
+        return (sbyte)(counted >= 0 ? -1 : 0);
     }
 
     /// <summary>
@@ -365,7 +392,8 @@ public sealed class RaceState
         Info = RaceInfo.Empty;
         Array.Clear(_entries);
         Array.Fill(_now, (float.NaN, double.NaN));
-        Array.Fill(_rolledBack, -1);
+        Array.Fill(_own, (GameCounts, 0));
+        Array.Fill(_oneTooMany, -1);
         Each(static module => module.Reset());
     }
 }

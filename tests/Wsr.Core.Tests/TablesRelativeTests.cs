@@ -53,6 +53,18 @@ public sealed class TablesRelativeTests
         Assert.Equal("\u22121L", Cell(picture, "44", "gap").Text);
     }
 
+    /// <summary>The leader is right behind me on the road, nearly a lap ahead of me and a little more than one ahead of the car behind him. That one is still a second behind me, and no lap.</summary>
+    [Fact]
+    public void Between_two_cars_on_the_same_lap_there_is_no_lap_even_when_the_leader_has_lapped_only_one_of_them()
+    {
+        var context = Around((0, 3), (0, 3), (1, 3), (0, 3));
+        var standings = context.Race.Standings;
+        Assert.True(standings.TryRow(0, out var mine) && standings.TryRow(4, out var his) && (mine.LapsDown, his.LapsDown) == (0, 1));
+        var picture = TablesStage.Draw(new RelativeOverlay(), context, new() { Columns = [new() { Id = "number" }, new() { Id = "gap" }] });
+        Assert.Matches("^\u22120\\.[1-9]$", Cell(picture, "44", "gap").Text);
+        Assert.Equal("+1L", Cell(picture, "43", "gap").Text);
+    }
+
     [Fact]
     public void The_car_the_engineer_talks_about_has_a_frame_until_he_has_finished()
     {

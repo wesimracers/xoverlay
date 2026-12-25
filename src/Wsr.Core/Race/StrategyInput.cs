@@ -98,6 +98,8 @@ internal sealed record StrategyInput
     /// <summary>Full-course yellows per hour, 0 where the rules have none; one is running now.</summary>
     public float Yellows { get; init; }
     public bool Yellow { get; init; }
+    /// <summary>The pit lane is closed: nobody can say whether it is open again when he comes by on this lap.</summary>
+    public bool Closed { get; init; }
 
     public StrategyCar[] Cars { get; init; } = [];
     public ClassPrice[] Prices { get; init; } = [];
