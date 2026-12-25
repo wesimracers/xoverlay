@@ -110,8 +110,8 @@ internal static class PageSheet
         {
             // The page of the same name comes first.
             var stage = Open(at, "Overlays");
-            var rpm = stage.Find("RPM")!.Value;
-            return stage.Click(rpm.X + 5, rpm.Y + rpm.Height + (int)(18 * at.Scale));
+            var map = stage.Find("Map")!.Value;
+            return stage.Click(map.X + 5, map.Y + map.Height + (int)(18 * at.Scale));
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
@@ -158,6 +158,7 @@ internal static class PageSheet
         ("setup-setups", at => Open(at, "Setup").Click("Setups")),
         ("setup-results", at => Open(at, "Setup").Click("Results")),
         ("setup-laps", at => Open(at, "Setup").Click("Laps")),
+        ("setup-laps-none", at => Open(at, "Setup", app => app.Extras.Insert(0, new StandInTelemetry())).Click("Laps")),
         ("car", at => Open(at, "Setup").Click("Car")),
         ("target", at => Open(at, "Target lap")),
         ("target-corners", at => Open(at, "Target lap", app => app.Settings.Race.Target.Sound = true).ScrollTo("Where the time is", (int)(600 * at.Scale), (int)(480 * at.Scale)).Turn(at, 3)),
@@ -273,9 +274,13 @@ internal static class PageSheet
     private static Stage After((int Width, int Height, float Scale) at, params SessionRecord[] races) => Open(at, "After the race", app =>
     {
         var memory = new RaceMemory(Directory.CreateDirectory(Path.Combine(Old.FullName, Guid.NewGuid().ToString("N"))).FullName, RunAtOnce.Instance);
-        // As after a real race: with its recording.
-        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(memory.Recordings).FullName, "race.wsr"), [1]);
-        foreach (var race in races) memory.History.Add(race with { Recordings = ["race.wsr"] });
+        // As after a real race: with its recording. Two with the same one would be the same race.
+        Directory.CreateDirectory(memory.Recordings);
+        foreach (var race in races)
+        {
+            File.WriteAllBytes(Path.Combine(memory.Recordings, race.Id + ".wsr"), [1]);
+            memory.History.Add(race with { Recordings = [race.Id + ".wsr"] });
+        }
         app.Extras.Insert(0, memory);
     });
 
