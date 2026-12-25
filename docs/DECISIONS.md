@@ -19,7 +19,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | Voices never think. What is said is written first, checked against the race, and only then spoken | A voice that thinks by itself says numbers before anybody can check them |
 | The engineer works completely without AI, with fixed sentences and a Windows voice | No service, no internet and no money must ever be needed to hear "box this lap" |
 | He speaks after corners, and only when the sentence is over before the next braking point | Talk while braking costs time and attention |
-| The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
+| The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder or what he wants to hear no more of, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
 | Nothing of a bought setup goes to an AI unless the driver allows it | Many shops forbid it |
 | Keys are encrypted by Windows and never written anywhere else. Those that several Windows users share are locked with a code | A folder that is copied, shared or sent to somebody for help must not hold them |
 | *Quiet* moves and hides ordinary windows only. Security questions of Windows, services and administrator rights are never touched | A program that hides security questions is unwanted software by Microsoft's own rules, and rightly so |
@@ -56,3 +56,6 @@ What was decided, why, and how we know. Newest things go to the end.
 | No value for a safety car in series that have none, and nothing about how hard to fight in the first third of a race or while the track dries. Only that he has to save fuel he hears at once | The one nobody can know then, and the other gets harder with every lap |
 | Every game keeps its own places, sizes, monitors and switches of the overlays; columns, options and looks are the same in all | Drivers have other windows on their screens in every game, but nobody wants to choose his columns twice |
 | The page before a race shows where it keeps going wrong on this track, only when it is hardly luck | What was learned about incidents helps before the race, not only for ten seconds in it |
+| What the engineer shall tell in every race is a list beside the driver's own rules, not only something he can say | Without a key nobody understands what he says. These wishes do not count among the six orders he can give while he drives, and a car that is close from the start on is no news |
+| Beside a word about the wind stands always a corner with a number or a name, and only a wind from behind is told | A headwind helps the brakes. "At thirty percent of the lap" helps nobody at the wheel |
+| While an answer for the chat is spoken the engineer keeps quiet, except for what cannot wait | The microphone would hear both, and his words would stand in the chat for everybody |

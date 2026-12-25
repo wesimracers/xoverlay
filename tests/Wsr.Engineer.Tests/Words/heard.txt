@@ -244,7 +244,7 @@ en | there's rain on the windscreen | Unsure
 en | I'm out of fuel | Unsure
 en | he's behind me | gap-behind
 en | I lost the rear | Unsure
-en | box this lap | Unsure
+en | box this lap | pit
 en | box box | Unsure
 en | come on | Unsure
 en | what the hell was that | Unsure
@@ -367,7 +367,7 @@ pt-BR | Posso acelerar? | Unsure
 pt-BR | Onde eu tô perdendo tempo? | losing-time
 pt-BR | Ele me tocou? | Unsure
 pt-BR | gap ahead | gap-ahead
-pt-BR | box this lap? | Unsure
+pt-BR | box this lap? | pit
 pt-BR | e aí, como tá o combustível, cara? | fuel
 pt-BR | quanto combustível eu tenho | fuel
 pt-BR | quanto combustível ele tem | Unsure
@@ -799,3 +799,226 @@ es-ES | dónde frena en la curva tres | target-corner 3
 es-419 | ¿Dónde pierdo tiempo? | losing-time
 es-419 | ¿qué marcha usa en la curva siete? | target-corner 7
 es-419 | compárame con la vuelta de referencia | target
+
+# "Stop", "enough" and "no more" are words of a race too: whoever asks about them must not be taken for somebody who wants silence.
+en | do we have enough fuel | Unsure
+en | enough fuel? | Unsure
+en | is my fuel enough | Unsure
+en | have we got enough energy | Unsure
+en | do I still have to stop | Unsure
+en | does he have to stop | Unsure
+en | does the car ahead have to stop | Unsure
+en | is the leader going to stop | Unsure
+en | will he stop | Unsure
+en | how was the stop | Unsure
+en | how long is the stop | Unsure
+en | was that my last stop | Unsure
+en | no more stops? | Unsure
+en | cancel the pit stop | Unsure
+en | forget the stop | Unsure
+en | how many laps to the stop | pit
+en | how long until the next stop | pit
+en | when am I boxing | pit
+en | is it this lap | pit
+en | will the rain stop | forecast
+en | when will it stop raining | forecast
+en | tell me when it stops raining | Unsure
+en | not good | Unsure
+en | that's not good | Unsure
+en | it's not raining | Unsure
+en | that's not my gap | Unsure
+en | I do not have fuel | Unsure
+en | I'm not stopping | Unsure
+en | not on this lap | Unsure
+en | is that enough | Unsure
+en | don't stop | Unsure
+en | that's enough | StopOrder
+en | enough about the gap | StopOrder gap
+en | stop it | StopOrder
+en | I don't need the gap | StopOrder gap
+en | cancel the reminder to pit | StopOrder pit
+pt-BR | vai parar de chover? | forecast
+pt-BR | quando para de chover | forecast
+pt-BR | me avisa quando parar de chover | Unsure
+pt-BR | não tem mais combustível? | Unsure
+pt-BR | não tenho mais pneu | Unsure
+pt-BR | não chove mais? | Unsure
+pt-BR | não vou parar mais | Unsure
+pt-BR | sem mais paradas? | Unsure
+pt-BR | cancela a parada | Unsure
+pt-BR | ele tem que parar? | Unsure
+pt-BR | quanto falta para a parada | pit
+pt-BR | para de me dar o gap | StopOrder gap
+pt-BR | não me fala mais a diferença | StopOrder gap
+pt-BR | não me avisa mais nada | Quiet
+pt-BR | para | StopOrder
+pt-PT | não tenho mais combustível | Unsure
+pt-PT | não há mais chuva? | Unsure
+pt-PT | o da frente ainda pára? | Unsure
+pt-PT | não digas mais nada | Quiet
+es-ES | no me queda gasolina | Unsure
+es-ES | ya no llueve | Unsure
+es-ES | ¿no más paradas? | Unsure
+es-ES | ¿basta con esta gasolina? | Unsure
+es-ES | ¿tiene que parar? | Unsure
+es-ES | ¿el de delante para? | Unsure
+es-ES | cancela la parada | Unsure
+es-ES | ¿va a parar de llover? | forecast
+es-ES | ¿para de llover? | forecast
+es-ES | avísame cuando pare de llover | Unsure
+es-ES | ¿en qué vuelta paro? | pit
+es-ES | deja de darme la diferencia | StopOrder gap
+es-ES | ya no quiero la diferencia | StopOrder gap
+es-ES | para ya | StopOrder
+es-419 | ya no me queda nafta | Unsure
+es-419 | no me alcanza la gasolina | Unsure
+es-419 | olvidate de la parada | Unsure
+es-419 | ¿el de adelante todavía para? | Unsure
+
+# The last lap that comes is not the last lap that was.
+en | is it the last lap? | laps
+pt-BR | é a última volta? | laps
+pt-BR | essa é a última? | laps
+pt-BR | qual é a última volta | last-lap
+pt-PT | esta é a última volta? | laps
+es-ES | ¿es la última vuelta? | laps
+es-ES | ¿esta es la última? | laps
+es-ES | ¿cuál es mi última vuelta? | last-lap
+es-419 | ¿es la última? | laps
+
+# "Okay" needs no answer, "is that okay" does.
+en | are we good? | Unsure
+en | is that okay | Unsure
+en | is the car good | Unsure
+en | I'm fine | Noted
+en | affirmative | Noted
+pt-BR | tá tudo certo? | Unsure
+pt-BR | tudo certo | Noted
+pt-BR | positivo | Noted
+pt-BR | entendi | Noted
+pt-PT | percebido | Noted
+es-ES | ¿va bien? | Unsure
+es-ES | todo bien | Noted
+es-ES | oído | Noted
+
+# He is not the car ahead, and the front of the car is not either.
+en | how's the left front | Unsure
+en | how is the front left | Unsure
+en | who is behind him | Unsure
+en | what's ahead of him | Unsure
+en | is the car behind in my class | Unsure
+en | what's the gap to the car ahead in my class | gap-ahead
+en | what number is the car behind | who-behind
+en | I'm in the pits | Unsure
+en | I'm pitting | Coming
+en | where's my box | Unsure
+pt-BR | por que o líder está tão longe | Unsure
+es-ES | el coche se me va de atrás | Unsure
+es-ES | ¿cuánto me saca el de delante? | gap-ahead
+es-ES | ¿cuánto le saco al de atrás? | gap-behind
+
+# With the noises between the words, and the way people talk.
+en | uh how's my fuel | fuel
+en | um, gap behind? | gap-behind
+en | I didn't catch that | SayAgain
+en | I can't hear you | SayAgain
+en | warn me at five laps of fuel | Unsure
+pt-BR | hum, combustível? | fuel
+pt-BR | não escutei | SayAgain
+pt-BR | cala boca | Quiet
+pt-BR | foi boa essa volta | last-lap
+pt-BR | me conta o gap da frente | gap-ahead
+pt-PT | quem é o gajo de trás | who-behind
+pt-PT | a quanto está o gajo da frente | gap-ahead
+pt-PT | o que é que aconteceu | what-was-that
+pt-PT | não te ouvi | SayAgain
+es-ES | eh, cómo vamos de gasolina | fuel
+es-ES | ¿cómo van las ruedas? | tyres
+es-ES | ¿cómo dices? | SayAgain
+es-ES | ¿me recibes? | RadioCheck
+es-419 | podés hablar | Talk
+es-419 | decime el gap con el de atrás | gap-behind
+
+# Ordinary words that are one letter away from one of ours are themselves.
+en | this is boring | Unsure
+en | that's quite good | Unsure
+en | I forgot the fuel | Unsure
+pt-BR | esqueci o combustível | Unsure
+pt-BR | falha no carro | Unsure
+pt-BR | vou pra garagem | Unsure
+es-ES | voy a pasar | Unsure
+es-ES | lo quiero adelantar | Unsure
+es-ES | olvidé el combustible | Unsure
+es-419 | esto es un desastre | Unsure
+es-ES | coger | Unsure
+
+# Whoever is behind himself wants to know about the car ahead.
+en | how far am I behind | gap-ahead
+en | how much am I behind the leader | gap-leader
+en | how far am I ahead | gap-behind
+en | how far am I behind him | gap-ahead
+pt-BR | quanto eu tô atrás | gap-ahead
+pt-BR | quanto eu tô atrás do líder | gap-leader
+pt-BR | quanto eu tô na frente | gap-behind
+es-ES | ¿cuánto voy por detrás? | gap-ahead
+es-419 | ¿por cuánto voy adelante? | gap-behind
+
+# In or not, the question of every race; our own call said back; and what he does already.
+en | box this lap? | pit
+en | pit this lap? | pit
+en | box now? | pit
+en | in this lap? | pit
+en | box? | pit
+en | do we box this lap | pit
+en | am I boxing this lap | pit
+en | boxing this lap | Coming
+pt-BR | box nessa volta? | pit
+pt-BR | entro agora? | pit
+pt-BR | paro agora? | pit
+pt-BR | entro nessa? | pit
+pt-PT | entro agora? | pit
+pt-PT | paro nesta volta? | pit
+es-ES | ¿entro ahora? | pit
+es-ES | ¿paro en esta vuelta? | pit
+es-ES | ¿box esta vuelta? | pit
+es-419 | ¿entro ahora? | pit
+es-419 | ¿entro esta vuelta? | pit
+en | copy, box this lap | Noted
+en | copy box box | Unsure
+en | okay, boxing this lap | Noted
+en | roger, I'm coming in | Noted
+en | okay do we box this lap | pit
+en | I'm boxing this lap | Coming
+en | I'm coming in | Coming
+en | coming in | Coming
+en | am I pitting | pit
+en | are we boxing? | pit
+en | I'm coming in two laps | Unsure
+en | is he boxing this lap | Unsure
+en | is there rain coming in | forecast
+en | I'll pit this lap | Coming
+en | should I box this lap | Unsure
+pt-BR | copiado, box nessa volta | Noted
+pt-BR | tô entrando | Coming
+pt-BR | vou entrar nessa volta | Coming
+pt-BR | vou pro box | Coming
+pt-BR | beleza, tô entrando | Noted
+pt-BR | quando vou parar | pit
+pt-BR | quando vou entrar? | pit
+pt-BR | ele vai entrar agora? | Unsure
+pt-PT | vou entrar | Coming
+pt-PT | estou a entrar | Coming
+pt-PT | entendido, entro nesta volta | Noted
+es-ES | voy a entrar | Coming
+es-ES | recibido, entro en esta vuelta | Noted
+es-ES | voy a boxes | Coming
+es-ES | ¿cuándo voy a parar? | pit
+es-419 | voy a los pits | Coming
+es-419 | dale, entro ahora | Noted
+es-419 | ¿tengo que entrar? | pit
+en | we're stopping now | Coming
+pt-BR | que volta que eu paro | pit
+pt-BR | quando que para | pit
+es-ES | cuándo toca parar | pit
+es-ES | repite porfa | SayAgain
+es-ES | a cuánto está el de alante | gap-ahead
