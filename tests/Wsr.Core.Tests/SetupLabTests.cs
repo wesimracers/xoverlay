@@ -400,7 +400,7 @@ public sealed class SetupLabTests
         var run = Assert.Single(book.Runs);
         Assert.Equal([(1, 1f), (4, 2f)], run.Passes.Select(pass => (pass.Corner, pass.Time)));
         Assert.Equal([0, 1, 4, 0], run.Feelings.Select(note => note.Corner));
-        Assert.Equal(["Turn 1", "Turn 2, part 1", "Turn 2, part 2", "Corner at 50%"], book.Corners.Values.Select(corner => corner.Name));
+        Assert.Equal(["Turn 1", "Turn 2, part 1", "Turn 2, part 2", "Right-hander at 50 % of the lap"], book.Corners.Values.Select(corner => corner.Name));
 
         static Corner At(int number, float place, int official = 0) => new() { Number = number, Official = official, Apex = place };
     }

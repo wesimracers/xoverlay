@@ -126,7 +126,7 @@ public sealed partial class SetupPage
         var settings = app.Settings.SetupLab;
         using var card = ui.Card("Kept after a drive");
         var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
-            $"They hold every lap with its ride heights: see Laps.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Format.Count(settings.KeepTelemetryDays, "day")}." : "")}");
+            $"They hold every lap with its ride heights, which iRacing shows nowhere else: see Laps.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Format.Count(settings.KeepTelemetryDays, "day")}." : "")}");
         changed |= ui.Toggle("A summary of every session", ref settings.Summaries, "After more than ten laps: a page of text beside its numbers, by track and car in a folder of their own. When your engineer has an AI, it writes the text.");
         if (changed) app.Save();
     }
@@ -167,11 +167,12 @@ public sealed partial class SetupPage
 
     // ---- results ----
 
-    private void DrawResults(Ui ui, SetupLab lab, LabView view)
+    private void DrawResults(Ui ui, IAppModel app, SetupLab lab, LabView view)
     {
         if (view.Entry(view.Reference) is not { } reference)
         {
             ui.Paragraph("Nothing has been driven here yet. Every clean lap in practice counts, also without a plan.", UiTheme.Soft);
+            DrawFeeling(ui, app, lab, view);
             return;
         }
         using (ui.Card("What your laps say"))
@@ -183,7 +184,16 @@ public sealed partial class SetupPage
             else DrawStandings(ui, view);
         }
         DrawClicks(ui, view);
-        DrawScores(ui, view);
+        DrawFeeling(ui, app, lab, view);
+    }
+
+    /// <summary>How far his feeling can be trusted, and beside it what his words mean.</summary>
+    private void DrawFeeling(Ui ui, IAppModel app, SetupLab lab, LabView view)
+    {
+        List<Action> cards = view.Scores.Any(score => score.Asked > 0) ? [() => DrawScores(ui, view)] : [];
+        // Without the engineer nobody listens to them.
+        if (lab.Words is var words && (words.Count > 0 || app.Settings.Engineer.On)) cards.Add(() => DrawWords(ui, lab, words));
+        ui.Cards(cards);
     }
 
     /// <summary>Every change in the cockpit that was followed by enough laps, the newest first.</summary>
@@ -256,10 +266,37 @@ public sealed partial class SetupPage
 
     private static void DrawScores(Ui ui, LabView view)
     {
-        var known = view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked).ToList();
-        if (known.Count == 0) return;
         using var card = ui.Card("Your feeling", "How often it and the numbers said the same, before you had seen them.");
-        foreach (var score in known) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
+        foreach (var score in view.Scores.Where(score => score.Asked > 0).OrderByDescending(score => score.Asked)) ui.Value(PhaseName(score.Phase), score.IsKnown ? $"{score.Right} of {score.Asked} times" : $"Known after {10 - score.Asked} more answers");
+    }
+
+    // ---- his own words ----
+
+    private (string Word, Feeling Means, FeelingPhase Where) _newWord = ("", Feeling.NoGrip, FeelingPhase.Everywhere);
+
+    private static readonly (FeelingPhase, string)[] Parts =
+    [
+        (FeelingPhase.Everywhere, "Everywhere"), (FeelingPhase.Braking, "On the brakes"), (FeelingPhase.Entry, "Turning in"), (FeelingPhase.Middle, "In the middle"), (FeelingPhase.Exit, "On exit"), (FeelingPhase.Kerbs, "On kerbs"),
+        (FeelingPhase.Straight, "On the straight"),
+    ];
+
+    /// <summary>What the engineer takes his words for. He asks when he does not know one, so nobody has to come here for it.</summary>
+    private void DrawWords(Ui ui, SetupLab lab, IReadOnlyList<OwnWord> words)
+    {
+        using var card = ui.Card("Your words", "What you call it when your car does something. The engineer asks once when he does not know a word.");
+        foreach (var word in words)
+            if (ui.RowRemove($"{word.Word}: {Small(TitleOf(Complaints, word.Means))}{(word.Where == FeelingPhase.Everywhere ? "" : $", {Small(TitleOf(Parts, word.Where))}")}", "")) Ask(ui, () => lab.ForgetWord(word.Word));
+        if (!ui.More("Add a word")) return;
+        ui.TextBox("Your word", ref _newWord.Word, "sleepy", most: Util.OwnText.Longest, live: true);
+        ui.Choice("What the car does then", ref _newWord.Means, [.. Complaints.Where(one => OwnWord.CanMean(one.Item1))]);
+        ui.Choice("Where in the corner", ref _newWord.Where, Parts);
+        if (!ui.Button("Add", enabled: Util.OwnText.Clean(_newWord.Word).Length > 0)) return;
+        var (added, means, where) = _newWord;
+        Ask(ui, () => lab.LearnWord(added, means, where));
+        _newWord.Word = "";
+
+        static string TitleOf<T>((T, string)[] all, T one) where T : struct => Array.Find(all, title => title.Item1.Equals(one)).Item2;
+        static string Small(string title) => char.ToLowerInvariant(title[0]) + title[1..];
     }
 
     private static string PhaseName(FeelingPhase phase) => phase switch

@@ -13,19 +13,19 @@ internal sealed partial class Blocks
 
     // ---- how he drives ----
 
-    /// <param name="turn">The official number of a corner, 0 = where he loses most.</param>
-    public void Driving(int turn)
+    /// <param name="corner">The number or the name of a corner, empty = where he loses most.</param>
+    public void Driving(string corner)
     {
         const int worst = 3;
         var driving = race.Driving;
-        if (turn > 0)
+        if (corner.Length > 0)
         {
             if (driving.Corners.Count == 0)
             {
                 NotMeasured();
                 return;
             }
-            if (CornerNumbered(turn) is not { } asked)
+            if (CornerWords.Of(corner, race.Track) is not { } asked)
             {
                 UnknownCorner();
                 return;

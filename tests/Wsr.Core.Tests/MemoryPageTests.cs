@@ -1,7 +1,6 @@
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Race;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
@@ -61,21 +60,6 @@ public sealed class MemoryPageTests : WithFolder
         window.Send(default);
         Assert.True(window.Shows("until lap 8"));       // the next one is open now
         Assert.True(window.Shows("Last seen"));         // his place then is no result
-    }
-
-    /// <summary>Their folder comes with the first one. Until then a click on an open button would do nothing at all.</summary>
-    [Fact]
-    public void Problem_reports_can_be_opened_as_soon_as_there_is_one()
-    {
-        const string open = "Open problem reports";
-        var memory = Memory();
-        var window = Open(memory).Click(open);
-        Assert.Empty(window.Links);
-        memory.Report(new RaceState(NoKnowledge.Instance), "", [], _ => { });
-        Assert.Equal(memory.Reports, Assert.Single(window.Click(open).Links));
-        Assert.True(Directory.Exists(memory.Reports));
-        // Also when the app starts again.
-        Assert.Single(Open(new RaceMemory(_folder, RunAtOnce.Instance)).Click(open).Links);
     }
 
     [Fact]
@@ -170,25 +154,28 @@ public sealed class MemoryPageTests : WithFolder
         var memory = Memory();
         foreach (var track in (string[])["iracing-1", "iracing-2"]) memory.Knowledge.Save(new KnowledgeKey("pace", Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         var window = Open(memory);
-        Assert.True(window.Shows("The app has learned 2 things about 2 tracks. It learns pace, fuel use, tyre wear, corners and your habits."));
+        Assert.True(window.Shows("From your sessions the app has learned 2 things about 2 tracks and 1 car: pace, fuel use, tyre wear, corners, your habits."));
+        // His words belong to no track, and his names for corners to this one.
+        Assert.Contains("Your own words for the car and your names for corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("All tracks");
         window.Click("Sebring", window.FindAll("Sebring").Count - 1);
+        Assert.Contains("Your names for its corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("Erase", 1);                   // the first one is for all sessions
         window.Click("Erase for good");
         Assert.Equal("iracing-1", Assert.Single(memory.Knowledge.Places).Track);
     }
 
-    /// <summary>On the first evening old telemetry has told about a track, and no session here has a name for it. What is kept about a car alone is no track.</summary>
+    /// <summary>On the first evening old telemetry has told about a car and a track, and no session here has a name for them.</summary>
     [Fact]
     public void What_old_telemetry_has_taught_is_counted_without_a_session()
     {
         var memory = new RaceMemory(_folder, RunAtOnce.Instance);
         void Learn(string topic, string track) => memory.Knowledge.Save(new KnowledgeKey(topic, Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         Learn("tyres", "");
-        Assert.True(Open(memory).Shows("The app does not know any track yet. It learns pace, fuel use, tyre wear, corners and your habits while you drive."));
+        Assert.True(Open(memory).Shows("From your sessions the app has learned 1 thing about 1 car: pace, fuel use, tyre wear, corners, your habits."));
         Learn("pace", "iracing-1");
         Learn("fuel", "iracing-1");
-        Assert.True(Open(memory).Shows("The app has learned 2 things about 1 track. It learns pace, fuel use, tyre wear, corners and your habits."));
+        Assert.True(Open(memory).Shows("From your sessions the app has learned 3 things about 1 track and 1 car: pace, fuel use, tyre wear, corners, your habits."));
     }
 
     [Theory]

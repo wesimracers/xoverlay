@@ -344,8 +344,8 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
         var after = place.Kind == PlaceKind.StraightAfterTurn;
-        if (place.Turn > 0) return Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}");
-        return place.Name is { Length: > 0 and < 16 } ? Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}") : "";
+        if (place.Name is { Length: > 0 and < 16 }) return Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}");
+        return place.Turn > 0 ? Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}") : "";
     }
 
     /// <summary>"T6–T8", or nothing where the turns have no numbers.</summary>
@@ -481,20 +481,12 @@ public sealed class NowOverlay : Overlay
         if (next.Kind == NextKind.StopWindow && race.Me >= 0 && next.FirstLap <= race.Frame.PlayerCar.Lap) return Format.Line(buffer, $"window until L{next.LastLap}");
         if (next.Kind == NextKind.RivalStop && next.Car >= 0 && race.Standings.PlaceOf(next.Car) is > 0 and var place)
             return Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} P{place} stops");
-        Span<char> sun = stackalloc char[16];
         var what = next.Kind switch
         {
-            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => LowSun(sun, race, next),
+            NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun",
             _ => "a rival stops",
         };
         return Format.Line(buffer, $"L{next.FirstLap} {what}");
-    }
-
-    /// <summary>"low sun T5", on the strip of the strategy overlay too.</summary>
-    internal static ReadOnlySpan<char> LowSun(Span<char> buffer, RaceState race, in NextMark mark)
-    {
-        Span<char> turn = stackalloc char[8];
-        return ShortPlace(turn, race.Track.PlaceAt(mark.At)) is { IsEmpty: false } where ? Format.Line(buffer, $"low sun {where}") : "low sun";
     }
 
     // ---- what it remembers ----

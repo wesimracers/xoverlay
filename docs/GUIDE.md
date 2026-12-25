@@ -46,7 +46,6 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | Red `−2.3` | He is a lap ahead of you: let him go |
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
-| `L24` and `~6L` | Lap 24, and about six laps from now |
 | `!` beside a name | You marked this driver |
 | `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
@@ -78,7 +77,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
-| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
+| Delta | Faster or slower than your best lap? With ~ it is compared with a lap that did not count, because there is no other yet |
 | Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |
@@ -98,6 +97,8 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 Drive against a better lap: one of a coaching service, or your own best one. There is nothing to set up. When you get into a car, the app looks at the lap files (`.blap`) in iRacing's folders and takes the fastest one for this car on this track. It goes by what stands in the file, because folders and names are often wrong. Without a file it is your own best lap, in all three games.
 
 The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
+
+**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
 
 **To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
 
@@ -133,7 +134,7 @@ Good things to try:
 - "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.
-- *Mark this moment*: it stands under *After the race*, with the time at which iRacing's replay shows it. OBS and Twitch can mark it too (page *Chat*).
+- *Mark this moment*: you find it after the race, in iRacing's recording and in your stream too.
 
 **In the pits (iRacing):** he proposes fuel and tyres, you press *Confirm*, the app sets it, and he says "set" only when the game shows it. Without a button for that he just tells you the numbers.
 
@@ -145,9 +146,11 @@ He speaks English, Portuguese (Brazil and Portugal) and Spanish (Spain and Latin
 
 Get into a car once, and its setup stands on the page *Setup*. From then on every clean lap in practice counts.
 
-**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "This can prove 0.5 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
+**A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
+
+**He learns your words.** Say "The car feels sleepy", and in the garage he asks once what you mean by it. From then on he knows it, in a race too, and an AI reads it as you mean it. "No, I mean the rear slides" puts him right. Your words stand on the page *Setup*, *Results*, where you can also add and remove them.
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 
@@ -221,7 +224,7 @@ Several Windows accounts can share their settings and laps: *General*, *Other Wi
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
 - **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
-- **A gap looks wrong?** Switch on the column *Report a row that looks wrong* in Relative and click the `?` in that row, or give a button the job *Save the last minute*. The moment is kept without names: *Races*, *Open problem reports*.
+- **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 
 Your data lies in `%LocalAppData%\wesimracers`. *Remove from this PC* on the page *Help and updates* takes the program away.

@@ -81,19 +81,12 @@ public sealed class AfterRacePage : Page
         if (bill is not null) DrawBill(ui, memory, race, bill);
         if (_words.Has(app, race))
             using (ui.Card("Your engineer about this race")) _words.Draw(ui, app, race);
-        var wide = ui.Width >= ui.Px(760);
         var cards = new List<Action>(4);
-        if (bill is not null && BillWords.OnTheLap(bill) is { Length: > 0 } where) cards.Add(() => DrawLap(ui, bill, where));
+        if (bill is not null && BillWords.OnTheLap(bill) is { Length: > 0 } where) cards.Add(() => DrawLap(ui, app, race, bill, where));
         if (race.Marks.Count > 0) cards.Add(() => DrawMoments(ui, race, memory.IsRecorded(race)));
         if (race.Smoothness is { } smooth) cards.Add(() => DrawSmoothness(ui, smooth));
         if (race.Calls.Count > 0) cards.Add(() => DrawCalls(ui, race.Calls));
-        foreach (var row in cards.Chunk(wide ? 2 : 1))
-        {
-            var columns = row.Length == 1 ? ui.Split(1) : ui.Split(1, 1);
-            foreach (var draw in row)
-                using (columns.Next()) draw();
-            columns.Done();
-        }
+        ui.Cards(cards);
         var line = ui.Take(ui.Px(36));
         ui.LinkAt(line.X, line.Y, line.Height, "Who was there, and all your other races", out var others);
         if (others) ui.GoTo = "Races";
@@ -211,7 +204,7 @@ public sealed class AfterRacePage : Page
     // ---- the lap ----
 
     /// <summary>Twenty pieces of the lap from left to right: up = lost, down = won.</summary>
-    private static void DrawLap(Ui ui, RaceBill bill, string where)
+    private static void DrawLap(Ui ui, IAppModel app, SessionRecord race, RaceBill bill, string where)
     {
         using var card = ui.Card("Where on the lap");
         ui.Paragraph(where);
@@ -231,6 +224,7 @@ public sealed class AfterRacePage : Page
         }
         ui.List.Fill(new Box(box.X, zero, box.Width, Math.Max(1, ui.Px(1))), UiTheme.InputBorder);
         DrawPlaces(ui, bill, ui.Take(ui.Px(22)));
+        if (bill.Places is [var worst, ..]) TargetPage.DrawWayToName(ui, app, race.Track, worst.Fraction);
     }
 
     /// <summary>Under the worst columns what people call these places, and the ends of the lap where there is room.</summary>

@@ -132,12 +132,11 @@ internal sealed partial class Blocks
         if (Sheet.Facts is [.., { Path: "cheap.where" }]) Sheet.Word("why", "being passed costs him least there");
     }
 
-    /// <summary>Where the sun will stand in the driver's eyes when he brakes: the same corner as on the strip of the next laps.</summary>
+    /// <summary>Where the sun stands in the driver's eyes when he brakes.</summary>
     public void Sun()
     {
         Sheet.Block("sun");
-        foreach (var mark in race.Strategy.Next)
-            if (mark.Kind == NextKind.LowSun) At("where", mark.At);
+        if (StrategyDesk.Blinded(race.Track, Frame.Weather.SunHeight, Frame.Weather.SunFrom) is { } corner) At("where", corner.Apex);
     }
 
     public void Wind()
@@ -162,6 +161,14 @@ internal sealed partial class Blocks
     }
 
     // ---- driving ----
+
+    /// <summary>What he calls corners himself, so that a brain knows what "Karussell" is when he says it.</summary>
+    public void CornerNames()
+    {
+        const int most = 400;
+        var names = string.Join(", ", race.Track.Corners.Where(corner => corner.Own.Length > 0 && corner.Called == corner.Own).Select(corner => corner.Official > 0 ? $"{corner.Own} = turn {corner.Official}" : corner.Own));
+        if (names.Length > 0) Sheet.Block("corners").Read("his_names_for_them", names, most);
+    }
 
     /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
     /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
