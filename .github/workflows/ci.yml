@@ -78,6 +78,7 @@ jobs:
           Start-Sleep 5
           if ((Run $program '--uninstall', '--silent', '--delete-data') -ne 0) { throw 'It could not be removed.' }
           if ((Test-Path ($places + "$env:LOCALAPPDATA/wesimracers")) -contains $true) { throw 'Something was left behind.' }
+          if (Get-Process wesimracers -ErrorAction Ignore | Where-Object { -not $_.WaitForExit(1500) }) { throw 'It was closed, but it does not end.' }
       - name: What Windows' virus scanner thinks
         if: ${{ !cancelled() }}
         shell: pwsh
