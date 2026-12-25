@@ -466,13 +466,13 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     }
 
     /// <summary>
-    /// Class position with everybody's remaining stops counted, 0 when unknown. A place is won or lost only when it is by more than a second
-    /// and a half: two cars that are level would change it every time.
+    /// Class position with everybody's remaining stops counted, 0 when unknown: in a replay from a file nobody knows how far a tank goes before some cars
+    /// have stopped. A place is won or lost only when it is by more than a second and a half: two cars that are level would change it every time.
     /// </summary>
     public int CountPlaces()
     {
         const float play = 1.5f;
-        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar.LapsCompleted < 3) return 0;
+        if (race.Me < 0 || !IsRacing(race.Me) || race.Frame.PlayerCar.LapsCompleted < 3 || !_tanks[race.Me].Known) return 0;
         var place = 1;
         for (var car = 0; car < race.Frame.CarCount; car++)
         {
