@@ -115,6 +115,7 @@ internal abstract class Notice(string kind)
         if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
+        else if (_isNoted) Log.Keep(gone, Clock);
     }
 
     /// <summary>The director has done with it.</summary>
@@ -122,6 +123,7 @@ internal abstract class Notice(string kind)
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
         if (!_isNoted && fate is Fate.Said or Fate.CutOff) Log.Add(this, remark);
+        if (_isNoted || fate == Fate.CutOff) Log.Keep(remark, race.Now);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         try
         {

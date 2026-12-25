@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Text;
+using Wsr.Core.Doctor;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Words;
@@ -50,6 +51,9 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     public string Provider => Id;
     public int SampleRate => Rate;
 
+    /// <summary>What they have heard and how sure they were goes in there, as long as somebody keeps it.</summary>
+    public DebugBook Book { get; init; } = DebugBook.None;
+
     public bool IsThere => store.IsReady;
 
     /// <summary>The helper runs or is just being started.</summary>
@@ -86,15 +90,15 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         var spoken = Languages.Parse(language);
         // Our own words are among them. What is left are names, and they may sound like anything.
         string[] names = [.. words.Except(Hearing.RacingWords(spoken))];
-        return Open(text => NearSounds.Repair(text, spoken, names));
+        return Open(text => NearSounds.Repair(text, spoken, names), Book);
     }
 
-    private Task<ISpeechToTextSession> Open(Func<string, string> repair)
+    private Task<ISpeechToTextSession> Open(Func<string, string> repair, DebugBook book)
     {
         Volatile.Write(ref _asked, clock.GetTimestamp());
         if (!IsThere) throw Error("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
         if (obstacle() is { Length: > 0 } why) throw Error("ears_off", why);
-        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), repair));
+        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), repair, book));
     }
 
     private static AiException Error(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
@@ -103,16 +107,15 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     {
         public string Provider => ears.Provider;
         public int SampleRate => ears.SampleRate;
-        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(text => text);
+        public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(text => text, DebugBook.None);
     }
 
-    private sealed class Session(Talk talk, Func<string, string> repair) : ISpeechToTextSession
+    private sealed class Session(Talk talk, Func<string, string> repair, DebugBook book) : ISpeechToTextSession
     {
+        private const string Ears = "EARS";
         /// <summary>A button that is stuck must not fill the memory: one minute.</summary>
         private const int Most = Rate * 2 * 60;
         private readonly MemoryStream _sound = new();
-
-        public float Certainty { get; private set; } = float.NaN;
 
         public void Send(ReadOnlySpan<byte> pcm)
         {
@@ -124,13 +127,15 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         {
             byte[] sound;
             lock (_sound) sound = _sound.ToArray();
-            if (!Noise.MayBeSpeech(sound)) return "";
+            if (!Noise.MayBeSpeech(sound))
+            {
+                book.Say(Ears, "(no voice)", "nothing in the sound rises above the noise, so it was not listened to");
+                return "";
+            }
             var (text, certainty) = await talk.AskAsync(sound, stop).WaitAsync(stop).ConfigureAwait(false);
-            if (Noise.IsInvented(text, certainty)) return "";
-            var said = repair(text);
-            // What only makes sense with other words than those that were heard is a good guess, and no more.
-            Certainty = said == text ? certainty : 0;
-            return said;
+            var words = Noise.IsInvented(text, certainty) ? "" : repair(text);
+            book.Say(Ears, text, $"{certainty * 100:0} % certain{(words.Length == 0 ? ", taken for noise" : words != text ? $", understood as \"{words}\"" : "")}");
+            return words;
         }
 
         public ValueTask DisposeAsync() => default;
