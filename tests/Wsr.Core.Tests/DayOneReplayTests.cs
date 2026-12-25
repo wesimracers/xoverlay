@@ -5,21 +5,16 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>The driver sits in the garage, winds back the replay, and the overlays know what was then.</summary>
-public sealed class DayOneReplayTests : IDisposable
+public sealed class DayOneReplayTests : WithFolder
 {
     private const string Race = "iracing-71-0";
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 2), (DemoScript.Gt3, 4)], Player = 1, Formation = 20, FuelAtStart = 0.3f, Incidents = [new(300, 4, IncidentCause.CarContact)] };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private double _clock = 10;
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     private ReplayRace Follower(AppRun app, IWorker? worker = null) => new(app.Memory.Recorder, worker ?? RunAtOnce.Instance, new WallClock(() => _clock));
 

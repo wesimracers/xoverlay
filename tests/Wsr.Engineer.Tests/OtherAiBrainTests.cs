@@ -14,7 +14,7 @@ public sealed class OtherAiBrainTests
     private static readonly List<BrainItem> Question = [new RaceFacts($$$"""{"ahead":{"name":"{{{OtherAi.Trap}}}"}}"""), new OperatorNote("From now on: quiet."), new DriverSaid("Can I catch him?")];
     private static readonly JsonElement Schema = JsonElement.Parse("""{"type":"object","properties":{"say":{"type":"string"}},"required":["say"],"additionalProperties":false}""");
     private readonly FakeWeb _web = new();
-    private readonly OtherAiTill _till = new();
+    private readonly FakeSpending _till = new();
 
     [Fact]
     public async Task Claude_answers_with_a_look_up()
@@ -41,7 +41,7 @@ public sealed class OtherAiBrainTests
         Assert.Equal(StopReason.NeedsTools, first.Reason);
         Assert.Equal([new ToolCall("toolu_01", "get_car", """{"car": "ahead"}""")], first.Turn.Calls);
         // The usage at the end is the total and not something to be added.
-        Assert.Equal([new AiUsage("anthropic", opus, FreshTokens: 120, CacheWriteTokens: 3000, OutputTokens: 89)], _till.Usages);
+        Assert.Equal([new AiUsage("anthropic", opus, FreshTokens: 120, CacheWriteTokens: 3000, OutputTokens: 89)], _till.All);
         var asked = _web.Calls.Single();
         Assert.Contains(new WebHeader("x-api-key", "key-of-anthropic"), asked.Headers);
         Assert.Contains(new WebHeader("anthropic-version", "2026-10-21"), asked.Headers);
@@ -57,7 +57,7 @@ public sealed class OtherAiBrainTests
         var (text, second) = await claude.RunAsync(OtherAi.Ask(opus, [.. Question, first.Turn, new ToolAnswered("toolu_01", "get_car", """{"gap_s":4.2}""", false)], mayLookUp: false, schema: Schema));
 
         Assert.Equal(("Yes. In four laps.", StopReason.Finished), (text, second.Reason));
-        Assert.Equal(new AiUsage("anthropic", opus, FreshTokens: 40, CachedTokens: 3120, CacheWriteTokens: 200, OutputTokens: 9), _till.Usages[^1]);
+        Assert.Equal(new AiUsage("anthropic", opus, FreshTokens: 40, CachedTokens: 3120, CacheWriteTokens: 200, OutputTokens: 9), _till.All.Last());
         var body = LastBody();
         Assert.Equal("none", body.GetProperty("tool_choice").GetProperty("type").GetString());
         // Look-ups stay in the call: leaving them out would make Claude refuse its own thinking.
@@ -99,7 +99,7 @@ public sealed class OtherAiBrainTests
 
         Assert.Equal(StopReason.NeedsTools, first.Reason);
         Assert.Equal([new ToolCall("un6k8t18", "get_car", """{"car":"ahead"}""")], first.Turn.Calls);
-        Assert.Equal([new AiUsage("google", helium, FreshTokens: 205, CachedTokens: 100, OutputTokens: 41)], _till.Usages);
+        Assert.Equal([new AiUsage("google", helium, FreshTokens: 205, CachedTokens: 100, OutputTokens: 41)], _till.All);
         var asked = _web.Calls.Single();
         Assert.Contains(new WebHeader("x-goog-api-key", "key-of-google"), asked.Headers);
         Assert.DoesNotContain("key", asked.Address, StringComparison.Ordinal);
@@ -151,7 +151,7 @@ public sealed class OtherAiBrainTests
         Assert.Equal(StopReason.NeedsTools, first.Reason);
         Assert.Equal([new ToolCall("call_9", "get_car", """{"car":"ahead"}""")], first.Turn.Calls);
         // Grok knows the price itself.
-        Assert.Equal([new AiUsage("xai", model, FreshTokens: 118, CachedTokens: 1152, OutputTokens: 294, CostUsd: 0.002576m)], _till.Usages);
+        Assert.Equal([new AiUsage("xai", model, FreshTokens: 118, CachedTokens: 1152, OutputTokens: 294, CostUsd: 0.002576m)], _till.All);
         Assert.Contains(new WebHeader("Authorization", "Bearer key-of-xai"), _web.Calls.Single().Headers);
         // For Grok thinking does not count as a part of the answer, for the others it does.
         Assert.Equal(300, LastBody().GetProperty("max_output_tokens").GetInt32());
@@ -209,7 +209,7 @@ public sealed class OtherAiBrainTests
         // Nothing of the service's own text: it could show a part of the key.
         Assert.DoesNotContain("***", error.Message + error.Code, StringComparison.Ordinal);
         Assert.EndsWith(".", error.Message, StringComparison.Ordinal);
-        Assert.Empty(_till.Usages);
+        Assert.Empty(_till.All);
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed class OtherAiBrainTests
 
         Assert.Equal((kind, true), (error.Error.Kind, error.Error.Retryable));
         Assert.Equal("You can catch", heard);
-        var used = Assert.Single(_till.Usages);
+        var used = Assert.Single(_till.All);
         Assert.True(used is { OutputTokens: > 0, FreshTokens: > 0, Guessed: true }, used.ToString());
     }
 
@@ -309,7 +309,7 @@ public sealed class OtherAiBrainTests
         await foreach (var _ in brain.RunAsync(OtherAi.Ask(model, [.. history, done.Turn, new DriverSaid("And now?")]), default)) break;
 
         // Pressed again. In full it would cost ten to twenty times as much, and the driver's limit would end his evening.
-        var (whole, cut) = (_till.Usages[0], _till.Usages[1]);
+        var (whole, cut) = (_till.All.First(), _till.All.ElementAt(1));
         Assert.False(whole.Guessed);
         Assert.True(cut is { CachedTokens: > 39_000, FreshTokens: > 0 and < 500, Guessed: true }, cut.ToString());
     }
@@ -361,7 +361,7 @@ public sealed class OtherAiBrainTests
         var (_, done) = await brain.RunAsync(OtherAi.Ask(model, Question));
 
         Assert.Equal((StopReason.Refused, JsonValueKind.Undefined), (done.Reason, done.Turn.Raw.ValueKind));
-        Assert.Single(_till.Usages);
+        Assert.Single(_till.All);
     }
 
     [Theory]
@@ -377,7 +377,7 @@ public sealed class OtherAiBrainTests
         var (text, done) = await brain.RunAsync(OtherAi.Ask(model, Question));
 
         Assert.Equal(("You can catch", StopReason.CutOff, JsonValueKind.Undefined), (text, done.Reason, done.Turn.Raw.ValueKind));
-        Assert.Equal(400, _till.Usages.Single().OutputTokens);
+        Assert.Equal(400, _till.All.Single().OutputTokens);
     }
 
     [Theory]
@@ -396,7 +396,7 @@ public sealed class OtherAiBrainTests
                 if (happened is BrainText { Delta: "catch" }) await stop.CancelAsync();
         });
 
-        Assert.True(_till.Usages.Single().OutputTokens > 0);
+        Assert.True(_till.All.Single().OutputTokens > 0);
     }
 
     [Theory]
@@ -420,7 +420,7 @@ public sealed class OtherAiBrainTests
         Assert.Equal((AiErrorKind.BadKey, false), (oddKey.Kind, oddKey.Retryable));
         Assert.Equal((AiErrorKind.LimitReached, "own_limit", false), (limit.Kind, limit.Code, limit.Retryable));
         Assert.Empty(_web.Calls);
-        Assert.Empty(_till.Usages);
+        Assert.Empty(_till.All);
     }
 
     [Fact]
@@ -440,11 +440,11 @@ public sealed class OtherAiBrainTests
         Assert.Equal(0, warm.GetProperty("max_tokens").GetInt32());
         // Only when all of this is the same does the question find the rules in the cache.
         foreach (var part in new[] { "model", "thinking", "output_config", "tools", "system" }) Assert.Equal(real.GetProperty(part).GetRawText(), warm.GetProperty(part).GetRawText());
-        Assert.Equal(new AiUsage("anthropic", Haiku, FreshTokens: 12, CacheWriteTokens: 3000), _till.Usages[0]);
+        Assert.Equal(new AiUsage("anthropic", Haiku, FreshTokens: 12, CacheWriteTokens: 3000), _till.All.First());
         // With a JSON format the cache cannot be filled in advance. Then only the line is opened, and that is free.
         _web.On("https://api.anthropic.com/v1/models/claude-haiku-5-5", 200, "{}");
         await claude.WarmUpAsync(OtherAi.Ask(Haiku, [], schema: Schema), default);
-        Assert.Equal(2, _till.Usages.Count);
+        Assert.Equal(2, _till.All.Count);
     }
 
     [Theory]
@@ -459,7 +459,7 @@ public sealed class OtherAiBrainTests
         await OtherAi.Brain(provider, _web, _till).WarmUpAsync(OtherAi.Ask(model, []), default);
 
         Assert.Single(_web.Calls);
-        Assert.Empty(_till.Usages);
+        Assert.Empty(_till.All);
     }
 
     [Theory]

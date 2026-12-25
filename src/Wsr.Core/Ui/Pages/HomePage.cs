@@ -1,6 +1,5 @@
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
-using Wsr.Core.Settings;
 using Wsr.Core.Shops;
 using Wsr.Core.Util;
 

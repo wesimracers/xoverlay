@@ -194,6 +194,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         switch (call.Name)
         {
             case Forms.RemindName:
+                if (Forms.EndingFrom(call.ArgumentsJson) is { } ending) return direct(ending, race) ? "" : "This cannot be done now.";
                 if (Forms.OrderFrom(call.ArgumentsJson, out var why) is not { } order) return why;
                 return direct(new Heard(HeardKind.Order, order.Topic, order), race) ? "" : "This cannot be noted now.";
             case Forms.ForecastName:

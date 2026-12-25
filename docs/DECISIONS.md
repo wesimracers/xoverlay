@@ -19,7 +19,7 @@ What was decided, why, and how we know. Newest things go to the end.
 | Voices never think. What is said is written first, checked against the race, and only then spoken | A voice that thinks by itself says numbers before anybody can check them |
 | The engineer works completely without AI, with fixed sentences and a Windows voice | No service, no internet and no money must ever be needed to hear "box this lap" |
 | He speaks after corners, and only when the sentence is over before the next braking point | Talk while braking costs time and attention |
-| The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
+| The AI cannot press, change or send anything. It may fill three forms on the driver's word: a reminder or what he wants to hear no more of, a forecast he has read aloud, and what he says about his car or a setup test | What an AI misunderstands must never reach the car |
 | Nothing of a bought setup goes to an AI unless the driver allows it | Many shops forbid it |
 | Keys are encrypted by Windows and never written anywhere else. Those that several Windows users share are locked with a code | A folder that is copied, shared or sent to somebody for help must not hold them |
 | *Quiet* moves and hides ordinary windows only. Security questions of Windows, services and administrator rights are never touched | A program that hides security questions is unwanted software by Microsoft's own rules, and rightly so |
