@@ -187,10 +187,8 @@ public sealed class LimitSettings
     /// <summary>Share of the whole processor in percent. Above it, overlays update less often.</summary>
     public float MaxCpuPercent = 5;
     public int MaxMemoryMb = 4096;
-    /// <summary>Keep everything that helps to find a fault, see <see cref="Doctor.DebugBook"/>, and write into the log what the app and every overlay cost.</summary>
+    /// <summary>Write into the log what the app and every overlay cost, see <see cref="Doctor.CostDiary"/>.</summary>
     public bool Debug;
-    /// <summary>For what it keeps.</summary>
-    public int DebugMaxMb = 5000;
 }
 
 /// <summary>The point of the monitor an overlay hangs on; it grows away from it.</summary>

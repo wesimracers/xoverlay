@@ -40,6 +40,20 @@ public sealed class WorkshopPageTests
         Assert.Contains("Engineer", stage.Read(), StringComparison.Ordinal);
     }
 
+    /// <summary>No key is needed for that, only an AI that works on this PC.</summary>
+    [Fact]
+    public void Another_AI_gets_the_source_and_the_order()
+    {
+        _desk.Worker = "";
+        var stage = Open().Click("With another AI on this PC").Click("Get the source ready");
+        Assert.Empty(_desk.Asked);
+        stage.Click("For example: show two decimals in the column INT of Relative").Type("Three rows").Click("Get the source ready");
+        Assert.Equal(["hand: Three rows"], _desk.Asked);
+        (_desk.State, _desk.Wish) = (new(WorkshopStep.Waits, "The source is ready."), "Three rows");
+        stage = Open().Click("Copy the order");
+        Assert.Equal("Another AI, please: Three rows", stage.Clipboard);
+    }
+
     [Theory]
     [InlineData(WorkshopStep.Asks, "Answer", "answer: Four")]
     [InlineData(WorkshopStep.Asks, "Stop", "stop")]
@@ -48,6 +62,8 @@ public sealed class WorkshopPageTests
     [InlineData(WorkshopStep.Builds, "Stop", "stop")]
     [InlineData(WorkshopStep.Rests, "Go on", "go on")]
     [InlineData(WorkshopStep.Rests, "Stop and take it back", "stop")]
+    [InlineData(WorkshopStep.Waits, "Build it", "take")]
+    [InlineData(WorkshopStep.Waits, "Stop", "stop")]
     [InlineData(WorkshopStep.Ready, "Start it now", "take")]
     [InlineData(WorkshopStep.Ready, "Take it back", "stop")]
     public void In_every_step_he_can_do_what_fits(WorkshopStep step, string button, string asked)

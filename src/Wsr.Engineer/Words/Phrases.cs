@@ -1,5 +1,4 @@
 using Wsr.Core.Settings;
-using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -73,9 +72,6 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
         }
         return null;
     }
-
-    /// <summary>Several short things in one row, "twenty litres, no tyres": each of these calls that the sheet has facts for.</summary>
-    internal string Row(IEnumerable<string> calls, FactSheet sheet) => string.Join(", ", calls.Select(call => Say(call, sheet)?.Text.TrimEnd('.')).OfType<string>().Select(Format.Small));
 
     /// <summary>Everything urgent that needs no number, in the words of this character: a voice can make that long before.</summary>
     public IEnumerable<string> CannotWait()

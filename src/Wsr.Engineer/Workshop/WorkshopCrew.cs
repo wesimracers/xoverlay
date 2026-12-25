@@ -64,8 +64,12 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
     private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
     private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
+    private readonly List<string> _set = [];
     private int _rounds, _letters;
     private bool _isProven = true;
+
+    /// <summary>The settings that it has changed, not in its words but as the app has seen it: "Relative / Cars ahead: 7, it was 5". Empty = none.</summary>
+    public string Settings => string.Join(", ", _set);
 
     /// <summary>What it does at this moment, for the driver: "Reads StandingsOverlay.cs".</summary>
     public event Action<string>? Does;
@@ -148,7 +152,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         {
             case AppTools.Find or AppTools.Change when hands is not null:
                 Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
-                return await AppTools.TextAsync(call, hands, stop).ConfigureAwait(false);
+                return await AppTools.TextAsync(call, hands, _set.Add, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));

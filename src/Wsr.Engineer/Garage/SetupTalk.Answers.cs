@@ -125,11 +125,10 @@ internal sealed partial class SetupTalk
         return words.HasComplaint && Hear(words, race, canThink);
     }
 
-    /// <summary>The question was taken back some minutes ago, but he still means it. On the track only how much time he has, right after he was asked in the car: there minutes may soon be about something else.</summary>
+    /// <summary>The question was taken back some minutes ago, but he still means it.</summary>
     private bool AnswerLate(GarageWords words, RaceState race)
     {
-        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate) return false;
-        if (race.Frame.Player.Driving && (_unanswered != Asks.Time || race.Now - _askedAt > StaysOpen)) return false;
+        if (_asks != Asks.Nothing || _unanswered == Asks.Nothing || race.Now - _askedAt > IsLate || race.Frame.Player.Driving) return false;
         var late = _unanswered;
         _asks = late;
         if (Answer(words, race)) return true;

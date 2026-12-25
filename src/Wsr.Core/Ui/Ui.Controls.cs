@@ -71,10 +71,9 @@ public sealed partial class Ui
         return true;
     }
 
-    /// <param name="also">See <see cref="Matches"/>.</param>
-    public bool Toggle(string title, ref bool value, string help = "", string also = "")
+    public bool Toggle(string title, ref bool value, string help = "")
     {
-        if (!Row(title, help, 44, out var place, also)) return false;
+        if (!Row(title, help, 44, out var place)) return false;
         var row = new Box(place.Right - Width, place.Y, Width, place.Height);
         var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = Interact(Id(title), row);
