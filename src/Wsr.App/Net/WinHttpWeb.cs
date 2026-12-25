@@ -77,8 +77,8 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
         var target = WebRules.Address(address);
         // Live connections have a session of their own: there they never get a connection that an earlier call left behind and that may be dead by now.
         var connection = WinHttp.Connect(live ? Session(ref _liveSession) : Session(ref _session), target.IdnHost, (ushort)target.Port, 0);
-        var flags = WinHttp.LeaveAddressAlone | (target.Scheme is "https" or "wss" ? WinHttp.Secure : 0);
-        var opened = connection == 0 ? 0 : WinHttp.OpenRequest(connection, method, target.PathAndQuery, 0, 0, 0, flags);
+        var isEncrypted = target.Scheme is "https" or "wss";
+        var opened = connection == 0 ? 0 : WinHttp.OpenRequest(connection, method, target.PathAndQuery, 0, 0, 0, WinHttp.LeaveAddressAlone | (isEncrypted ? WinHttp.Secure : 0));
         if (opened == 0)
         {
             var error = WinHttpHandle.LastError;
@@ -89,7 +89,7 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
         try
         {
             var text = HeaderText(headers, contentType);
-            request.Ask(handle => Prepare(handle, live, target.IsLoopback) && (text.Length == 0 || WinHttp.AddHeaders(handle, text, uint.MaxValue, WinHttp.AddHeader)) ? true : throw request.FaultOf(WinHttpHandle.LastError));
+            request.Ask(handle => Prepare(handle, live, isEncrypted, target.IsLoopback) && (text.Length == 0 || WinHttp.AddHeaders(handle, text, uint.MaxValue, WinHttp.AddHeader)) ? true : throw request.FaultOf(WinHttpHandle.LastError));
             return request;
         }
         catch
@@ -108,12 +108,14 @@ internal sealed class WinHttpWeb : IWeb, IDisposable
     }
 
     /// <summary>Time limits are ours alone: WinHTTP's own would cut off long thinking after 30 seconds. Redirects and cookies stay with the caller, as in <see cref="DotNetWeb"/>.</summary>
-    private static unsafe bool Prepare(nint request, bool live, bool thisPc)
+    private static unsafe bool Prepare(nint request, bool live, bool isEncrypted, bool thisPc)
     {
-        uint noCookiesNoRedirects = 1 | 2, forever = uint.MaxValue, nothing = 0, gzipAndDeflate = 1 | 2, http2 = 1;
+        const uint cookies = 1, redirects = 2, signIn = 4;
+        // By itself Windows signs in with the driver's account, his name and a proof of his password, when somebody on this PC asks for it. Without a certificate nobody knows who that is.
+        uint left = isEncrypted ? cookies | redirects : cookies | redirects | signIn, forever = uint.MaxValue, nothing = 0, gzipAndDeflate = 1 | 2, http2 = 1;
         WinHttp.SetTimeouts(request, 0, 0, 0, 0);
         WinHttp.SetOption(request, WinHttp.ReceiveResponseTimeout, &forever, sizeof(uint));
-        WinHttp.SetOption(request, WinHttp.DisableFeature, &noCookiesNoRedirects, sizeof(uint));
+        WinHttp.SetOption(request, WinHttp.DisableFeature, &left, sizeof(uint));
         // Hanging up must really hang up. Otherwise the rest of a stopped answer is still fetched, and an AI goes on writing it for our money.
         WinHttp.SetOption(request, WinHttp.MaxDrain, &nothing, sizeof(uint));
         if (thisPc)
