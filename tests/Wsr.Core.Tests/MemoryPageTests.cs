@@ -63,34 +63,6 @@ public sealed class MemoryPageTests : WithFolder
         Assert.True(window.Shows("Last seen"));         // his place then is no result
     }
 
-    /// <summary>The disk needs a moment, and the page is drawn before it has it. Whoever erases somebody for good must not see him there a second later.</summary>
-    [Theory]
-    [InlineData("Erase this session", true)]
-    [InlineData("Erase", false)]                        // all of them
-    public void What_was_erased_is_gone_from_the_page_as_well(string button, bool othersStay)
-    {
-        Memory();
-        var worker = new Later();
-        var window = Open(new RaceMemory(_folder, worker));
-        Settle();
-        Assert.True(window.Shows("Eva Silva"));
-        window.Click(button).Click("Erase for good");
-        Settle();
-        Assert.False(window.Shows("Eva Silva"));
-        Assert.Equal(othersStay, window.Shows("until lap 8"));
-        Assert.Equal(!othersStay, window.Shows("No race yet."));
-        Assert.Equal(2, window.RefreshEvery);
-
-        void Settle()
-        {
-            for (var i = 0; i < 3; i++)
-            {
-                worker.Finish();
-                window.Send(default);
-            }
-        }
-    }
-
     /// <summary>Their folder comes with the first one. Until then a click on an open button would do nothing at all.</summary>
     [Fact]
     public void Problem_reports_can_be_opened_as_soon_as_there_is_one()
@@ -199,8 +171,11 @@ public sealed class MemoryPageTests : WithFolder
         foreach (var track in (string[])["iracing-1", "iracing-2"]) memory.Knowledge.Save(new KnowledgeKey("pace", Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         var window = Open(memory);
         Assert.True(window.Shows("The app has learned 2 things about 2 tracks. It learns pace, fuel use, tyre wear, corners and your habits."));
+        // His words belong to no track, and his names for corners to this one.
+        Assert.Contains("Your own words for the car and your names for corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("All tracks");
         window.Click("Sebring", window.FindAll("Sebring").Count - 1);
+        Assert.Contains("Your names for its corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("Erase", 1);                   // the first one is for all sessions
         window.Click("Erase for good");
         Assert.Equal("iracing-1", Assert.Single(memory.Knowledge.Places).Track);

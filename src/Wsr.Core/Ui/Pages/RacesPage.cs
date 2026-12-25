@@ -2,6 +2,7 @@ using Wsr.Core.Drawing;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
 
@@ -98,8 +99,6 @@ public sealed class RacesPage : Page
         ui.Segments("Your sessions", ref _races, [(true, "Races"), (false, "All")]);
         List<SessionRecord> shown = [.. memory.Sessions.Where(session => !_races || session.Kind == SessionKind.Race)];
         if (memory.Running is { } running) shown.Insert(0, running);
-        // What was erased is still in the list for a moment, until the disk has done it.
-        if (_chosen != Now && !memory.Sessions.Any(session => session.Id == _chosen)) _chosen = "";
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
         // In the smallest window there is just enough room for "Circuit de Spa-Francorchamps" and "out on lap 112". Only a long car ends with dots there.
@@ -167,14 +166,8 @@ public sealed class RacesPage : Page
         }
         if (!AskFirst(ui, below, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
-        TellErased(ui);
-    }
-
-    private void TellErased(Ui ui)
-    {
         _chosen = "";
         ui.Toast("Erased");
-        ui.WakeIn(0.2);
     }
 
     private void TellAboutCopy(Ui ui, IPastRaces memory)
@@ -301,7 +294,8 @@ public sealed class RacesPage : Page
         if (memory.Sessions.Count > 0 && AskRow(ui, "Erase all sessions", "Every entry above with its recording and its numbers. Marked drivers stay marked."))
         {
             memory.EraseAll();
-            TellErased(ui);
+            _chosen = "";
+            ui.Toast("Erased");
         }
         if (ui.Filter.Length == 0 && memory.Sessions.Count > 0)
         {
@@ -309,10 +303,10 @@ public sealed class RacesPage : Page
             ui.Divider();
             ui.Space(6);
         }
-        DrawLearned(ui, memory);
+        DrawLearned(ui, app, memory);
     }
 
-    private void DrawLearned(Ui ui, IPastRaces memory)
+    private void DrawLearned(Ui ui, IAppModel app, IPastRaces memory)
     {
         var places = memory.Knowledge.Places;
         var names = NamesOf(memory.Sessions);
@@ -328,8 +322,11 @@ public sealed class RacesPage : Page
         ui.Choice("Forget which track", ref _track, Choices("All tracks", places.Select(place => place.Track)));
         ui.Choice("Forget which car", ref _car, Choices("All cars", places.Select(place => place.Car)));
         var what = (_track, _car) switch { ("", "") => "everything that was learned", (_, "") => $"what was learned about {names[_track]}", ("", _) => $"what was learned about the {names[_car]}", _ => $"what was learned about the {names[_car]} at {names[_track]}" };
-        if (!AskRow(ui, $"Erase {what}", "What the app learns in the running session is lost too. Recordings and past sessions stay.")) return;
+        // Words belong to no track, and names for corners to no car.
+        var own = (_track, _car) switch { ("", "") => "Your own words for the car and your names for corners go with it, and what the app learns in the running session.", (_, "") => "Your names for its corners go with it, and what the app learns in the running session.", _ => "What the app learns in the running session is lost too." };
+        if (!AskRow(ui, $"Erase {what}", $"{own} Recordings and past sessions stay.")) return;
         memory.Knowledge.Erase(track: _track, car: _car);
+        app.Service<TargetWatch>().Forget();
         (_track, _car) = ("", "");
         ui.Toast("Erased");
 
