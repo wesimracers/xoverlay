@@ -92,7 +92,7 @@ public sealed class DirectorSprintTests
     {
         var race = Play(level);
         Assert.InRange(race.Director.Calls.All.Count(remark => remark.Call == "race.close"), 1, 4);
-        Assert.InRange(race.Director.Calls.All.Count(), 6, 14);
+        Assert.InRange(race.Director.Calls.All.Count, 6, 14);
     }
 
     /// <summary>The number is still right, but the words are not: the car behind has gone past while the sentence waited.</summary>
