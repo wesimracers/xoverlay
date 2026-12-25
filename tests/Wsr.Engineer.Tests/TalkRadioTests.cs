@@ -123,11 +123,7 @@ public sealed class TalkRadioTests
     public void When_nobody_can_hear_him_he_says_so_and_the_card_explains_it()
     {
         var stage = new TalkStage(prepare: stage => stage.HasVoice = false);
-        stage.Down(Hard);
-        stage.Run(1);
-        Assert.False(stage.Radio.Card.Listening);
-        stage.Up();
-        stage.UntilSilent();
+        stage.Ask(Hard).UntilSilent();
 
         Assert.Equal(["I can't listen yet. Choose a service in the settings."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));

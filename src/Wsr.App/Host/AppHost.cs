@@ -292,7 +292,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     {
         try
         {
-            if (_instance is { _tray: not null } host && host.Receive(message, w, l)) return message == User32.WM_QUERYENDSESSION ? 1 : 0;
+            // While it ends it answers nothing any more: whoever starts the app at that moment then knows that this one does not stay.
+            if (_instance is { _shell: not null, _ended: false } host && host.Receive(message, w, l)) return message is OpenMessage or User32.WM_QUERYENDSESSION ? 1 : 0;
         }
         catch (Exception error)
         {
