@@ -9,7 +9,7 @@ namespace Wsr.Core.Tests;
 public sealed class TimingStandingsTests
 {
     /// <summary>iRacing's way: places change at the line, and the time behind the leader comes 2.5 seconds after it.</summary>
-    private sealed class Scoring(LapsStage stage, double placesAfter = 0)
+    private sealed class Scoring(LapsStage stage)
     {
         private readonly List<double> _first = [];
         private readonly (int Laps, double At, float Behind)[] _cars = new (int, double, float)[stage.Cars.Length];
@@ -28,7 +28,6 @@ public sealed class TimingStandingsTests
                 }
                 if (_cars[i].Laps > 0 && stage.Time - _cars[i].At > 2.5) car.Behind = _cars[i].Behind;
             }
-            if (_cars.Any(car => car.Laps > 0 && stage.Time - car.At < placesAfter)) return;
             var order = Enumerable.Range(0, _cars.Length).Where(i => _cars[i].Laps > 0).OrderByDescending(i => _cars[i].Laps).ThenBy(i => _cars[i].At).ToList();
             for (var i = 0; i < order.Count; i++)
             {
@@ -264,50 +263,40 @@ public sealed class TimingStandingsTests
         Assert.False(stage.Race.Standings.TryRow(1, out _));
     }
 
-    /// <summary>iRacing counts a place some seconds after the line. A recorded race ended with "That's the flag. We finish P five" for a driver who was fourth.</summary>
+    /// <summary>iRacing gives the places four seconds after the line. In a recorded race somebody passed two cars on the last lap and was sixteenth when he took the flag. He was fourteenth.</summary>
     [Theory]
-    [InlineData(0.005)]
-    // By a nose, one metre before the line.
-    [InlineData(0.0003)]
-    public void Whoever_passes_in_the_last_lap_has_his_place_as_soon_as_he_has_finished(double ahead)
-    {
-        var stage = LapsStage.Started(4);
-        var scoring = new Scoring(stage, placesAfter: 3);
-        stage.Run(400, scoring.Step);
-        stage.Phase = SessionPhase.Checkered;
-        while (stage.Cars[0].Distance < 6.97) stage.Run(0.1, scoring.Step);
-        Assert.Equal([1, 2, 3, 4], Enumerable.Range(0, 4).Select(stage.Race.Standings.PlaceOf));
-        stage.Cars[2].Distance = stage.Cars[1].Distance + ahead;
-        var finished = 0;
-        stage.Run(20, () =>
-        {
-            scoring.Step();
-            // The table is made seven times a second.
-            if (!stage.Race.Laps[2].Finished || finished++ < 2) return;
-            Assert.Equal([1, 3, 2, 4], Enumerable.Range(0, 4).Select(stage.Race.Standings.PlaceOf));
-        });
-        Assert.True(finished > 100);
-    }
-
-    /// <summary>iRacing leaves a car that is gone where it was until the others are over the line and counted. Who wins like that must not hear "We finish P two".</summary>
-    [Fact]
-    public void Whoever_wins_because_the_leader_is_gone_in_the_last_lap_is_first_as_soon_as_he_has_finished()
+    [InlineData(58, 2)]
+    [InlineData(58.5, 2)]     // by a tenth of a second
+    [InlineData(59, 3)]     // a tenth of a second too late
+    public void Who_passes_somebody_on_the_last_lap_has_his_place_at_the_flag(double lapTime, int place)
     {
         var stage = LapsStage.Started(3);
-        var scoring = new Scoring(stage, placesAfter: 3);
-        stage.Run(390, scoring.Step);
-        var leader = stage.Cars[0];
-        (leader.Away, leader.Reported, leader.Stands, leader.Laps) = (true, true, true, -1);
+        var scoring = new Scoring(stage);
+        stage.Run(6 + 333, scoring.Step);
         stage.Phase = SessionPhase.Checkered;
-        var finished = new int[3];
-        stage.Run(60, () =>
-        {
-            scoring.Step();
-            // The table is made seven times a second.
-            for (var car = 1; car < 3; car++)
-                if (stage.Race.Laps[car].Finished && finished[car]++ > 1) Assert.Equal(car, stage.Race.Standings.PlaceOf(car));
-        });
-        Assert.True(finished[2] > 100);
+        Assert.Equal((2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
+        stage.Cars[2].LapTime = lapTime;
+        while (!stage.Race.Laps[1].Finished || !stage.Race.Laps[2].Finished) stage.Run(0.1);
+        stage.Run(3, () => Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2))));
+        stage.Run(12, scoring.Step);
+        Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
+    }
+
+    /// <summary>In the same race a car had gone home on the last lap. For the game it was still fifteenth when the others took the flag, and five of them heard a place too low.</summary>
+    [Fact]
+    public void Who_has_gone_home_on_the_last_lap_is_behind_all_who_take_the_flag()
+    {
+        var stage = LapsStage.Started(4);
+        var scoring = new Scoring(stage);
+        stage.Run(6 + 313, scoring.Step);
+        stage.Cars[1].Away = stage.Cars[1].Reported = true;
+        // The game counts one lap less than he has begun.
+        stage.Cars[1].Laps = 5;
+        stage.Run(20);
+        Assert.Equal((2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
+        stage.Phase = SessionPhase.Checkered;
+        while (!stage.Race.Laps[3].Finished) stage.Run(0.1);
+        stage.Run(3, () => Assert.Equal((4, 2, 3), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2), stage.Race.Standings.PlaceOf(3))));
     }
 
     /// <summary>What was remembered eight laps ago for another lap must not come back for one that nobody saw.</summary>
