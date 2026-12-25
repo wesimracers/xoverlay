@@ -60,7 +60,7 @@ public sealed class MapOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 2, FreeSize = (240, 170), OtherSize = ("shape", "strip", 440, 62),
+        Id = "map", Title = "Map", Purpose = "Where is everybody, and where is it wet or slippery?", Rate = 2, HundredPercent = 1.6f, FreeSize = (240, 170), OtherSize = ("shape", "strip", 440, 62),
         Options =
         [
             new ChoiceOption("shape", "Shape", "A strip is easier to read. It is also used until the map is known, after one lap.", "map", [("map", "Map"), ("strip", "Strip")]),
