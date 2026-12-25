@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build --nologo -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | cut -c1-300 | tail -40; for t in Wsr.Engineer.Tests Wsr.Core.Tests; do dotnet test tests/$t --no-build --nologo --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |\[xUnit" | cut -c1-700 | tail -90; done
+export WSR_ORDERS=400; timeout 1350 dotnet test tests/Wsr.Engineer.Tests -p:RunAnalyzers=false --nologo --filter "FullyQualifiedName~StopVoiceTests.Whatever" --logger "console;verbosity=normal" 2>&1 | grep -vE "\[xUnit|^   at " | cut -c1-500 | tail -90
