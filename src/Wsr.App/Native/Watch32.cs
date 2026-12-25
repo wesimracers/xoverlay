@@ -59,9 +59,6 @@ internal static unsafe partial class Kernel32
     [LibraryImport("kernel32")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
 
-    [LibraryImport("kernel32")]
-    public static partial int TerminateProcess(nint process, uint exitCode);
-
     /// <summary>Times in units of 100 nanoseconds since 1601.</summary>
     [LibraryImport("kernel32")]
     [return: MarshalAs(UnmanagedType.Bool)]
