@@ -188,7 +188,7 @@ internal static class WholeApp
         Give yourself more room in turn 7. The most to gain is in turn 10. Your brake point there moves by 9 metres from lap to lap: choose one and keep it.
 
         Learned about car and track
-        The car takes 2.31 litres a lap. A visit to the pits costs 33 s in the lane.
+        The car takes 2.31 litres a lap. A visit to the pits takes 33 s, from entry to exit.
         """;
 
     private static RaceMemory Races(string folder)
