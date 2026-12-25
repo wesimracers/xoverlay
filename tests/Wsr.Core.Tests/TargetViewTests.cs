@@ -96,6 +96,22 @@ public sealed class TargetViewTests
         Garbage.AssertNone(() => Garbage.Of(() => watch.Follow(stage.Race)));
     }
 
+    /// <summary>In the evening, with the game closed, he looks at the page and takes another lap. No frame comes any more that would do the work.</summary>
+    [Fact]
+    public void Another_lap_is_compared_when_the_game_is_closed_too()
+    {
+        var (stage, watch) = (new TargetStage(perSecond: 20), new TargetWatch());
+        stage.Race.Target.Choose(Coach);
+        for (var lap = 0; lap < 6; lap++) stage.Drive(Coach);
+        watch.Follow(stage.Race);
+        var slower = TargetStage.Lap(TargetStage.AtTheLimit(1.05f), 1.05f);
+        stage.Race.Target.Choose(slower);
+        stage.Race.TakeResults();
+        watch.Follow(stage.Race);
+        Assert.Same(slower, watch.Now.Lap);
+        Assert.True(watch.Now.IsCompared);
+    }
+
     [Fact]
     public void The_next_session_of_the_evening_and_rain_leave_the_comparison_on_the_page()
     {

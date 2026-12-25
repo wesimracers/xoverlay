@@ -161,9 +161,15 @@ public sealed class RaceState
             _begun = Epoch;
             Each(static module => module.Begin());
         }
+        TakeResults();
+        for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
+    }
+
+    /// <summary>Takes over what was worked out in the background. That comes with every frame; when the game has closed, whoever still asks for something calls it.</summary>
+    public void TakeResults()
+    {
         while (_finished.TryDequeue(out var done))
             if (done.Epoch == Epoch) Guard("result", done.Take);
-        for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
     }
 
     /// <summary>
