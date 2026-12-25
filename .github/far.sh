@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:" | cut -c1-900 | head -220
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; for i in $(seq 1 12); do for k in 1 2 3 4 5 6; do dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --logger "console;verbosity=normal" --filter "FullyQualifiedName~ChatDesk" > out$k.txt 2>&1 & done; wait; cat out?.txt | grep -A14 -E "^  Failed " | cut -c1-500; done; date -u

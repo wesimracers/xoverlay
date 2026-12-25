@@ -428,12 +428,11 @@ public sealed class GarageEveningTests
     [Fact]
     public void Whatever_a_driver_does_the_evening_goes_on_and_nothing_is_said_twice_in_a_row()
     {
-        var faults = new List<string>();
-        var here = Environment.CurrentManagedThreadId;
-        // Other tests run at the same time, and two of them plant a fault in their director.
+        var (faults, me) = (new List<string>(), Environment.CurrentManagedThreadId);
         void Read(string line)
         {
-            if (Environment.CurrentManagedThreadId == here && line.Contains(" error ", StringComparison.Ordinal) && line.Contains("director", StringComparison.Ordinal)) faults.Add(line);
+            // Other tests write into the same log at the same time, and one of them makes the director stumble on purpose.
+            if (Environment.CurrentManagedThreadId == me && line.Contains(" error ", StringComparison.Ordinal) && line.Contains("director", StringComparison.Ordinal)) faults.Add(line);
         }
         Log.Written += Read;
         try

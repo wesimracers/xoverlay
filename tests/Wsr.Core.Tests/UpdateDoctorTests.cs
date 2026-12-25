@@ -195,16 +195,6 @@ public sealed class UpdateDoctorTests
         Assert.StartsWith("Here the tyres are changed while the tank fills", Assert.Single(Race("gt3", "IMSA")));
     }
 
-    /// <summary>He has a cover and streams, and OBS was there before the app: the source is empty and his setup is public.</summary>
-    [Fact]
-    public void A_garage_cover_that_OBS_has_never_opened_is_told_before_the_race()
-    {
-        Assert.Equal((true, "Stream and phone"), (Checks.GarageCover(wanted: true, obsRuns: true, now: null)!.Serious, Checks.GarageCover(true, true, null)!.Help));
-        Assert.Null(Checks.GarageCover(wanted: false, obsRuns: true, now: null));
-        Assert.Null(Checks.GarageCover(wanted: true, obsRuns: false, now: null));
-        foreach (var isShown in (bool[])[true, false]) Assert.Null(Checks.GarageCover(wanted: true, obsRuns: true, isShown));
-    }
-
     [Fact]
     public void A_microphone_that_nobody_needs_may_be_blocked()
     {

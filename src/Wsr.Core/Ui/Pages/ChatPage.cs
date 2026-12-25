@@ -103,7 +103,6 @@ public sealed class ChatPage : Page
         Habits(ui, app);
         Heart(ui, app, desk, view);
         Marks(ui, app, desk, view);
-        if (ui.ShowsSecret && ui.Filter.Length == 0) ui.Paragraph(KeyBox.NotInRecordings, UiTheme.Soft, ui.Small);
     }
 
     // ---- the chat itself ----
