@@ -101,7 +101,7 @@ public sealed class PastRaceTalk(IRaceArchive archive, TimeProvider? clock = nul
             var said = new StringBuilder();
             var thinker = new Thinker(setup with { Knows = knows }, known, static (_, _) => false, new SpeakingTime(language), _clock);
             await thinker.AnswerAsync(new Inquiry(known.Story, question, sentence => said.Append(said.Length > 0 ? " " : "").Append(CardText.Of(sentence.Text, language, sentence.Facts)),
-                static () => { }, static (_, _) => { }, stop.Token)).ConfigureAwait(false);
+                static (_, _) => { }, stop.Token)).ConfigureAwait(false);
             return said.Length > 0 ? said.ToString() : new Phrases(language, setup.Settings.Character, new SpeakingTime(language)).Say("radio.unknown", new FactSheet(default, sendNames: false))?.Text ?? "";
         }
         finally

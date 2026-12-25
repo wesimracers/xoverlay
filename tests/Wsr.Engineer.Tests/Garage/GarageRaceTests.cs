@@ -306,13 +306,13 @@ public sealed class GarageRaceTests : WithFolder
         Race();
         var brain = new Pen("""
             good: You went from {race.start_place} to {race.place}, a strong drive. Your best lap was a 1:32.0.
-            time: Most of the {bill.behind_s} to the winner is {bill.most}. You lost forty seconds in the pits.
+            time: Most of the {bill.behind_s} to the winner is {bill.most}. That was his fault.
             next: Look at your braking {corner_1.where}, there are {corner_1.lost_s} in it.
             """);
         var text = await Text(new SummaryWriter(_memory, RunAtOnce.Instance), new Chosen<IBrain>(brain, "deep", ""));
         Assert.Contains("a strong drive", text, StringComparison.Ordinal);
         Assert.DoesNotContain("1:32.0", text, StringComparison.Ordinal);
-        Assert.DoesNotContain("in the pits", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("his fault", text, StringComparison.Ordinal);
         Assert.Contains("Look at your braking in turn 11", text, StringComparison.Ordinal);
         // What it has left out comes from the fixed sentences.
         Assert.Contains("What went wrong", text, StringComparison.Ordinal);
@@ -425,10 +425,10 @@ public sealed class GarageRaceTests : WithFolder
         var session = _memory.Newest(1)[0];
         Assert.NotNull(_memory.RecordingOf(session));
         using var talk = new PastRaceTalk(_memory);
-        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}. Lap nine took {me_laps.lap_9_time}. Lap forty was slower.", "That's all I can see."]);
+        var brain = new Planned(["""tool:list_laps {"car":"me","count":20}""", """tool:get_past_race {"race":"the_last_one","about":"rivals","from_lap":0,"count":5}""", "Your best lap was {me_laps.best_lap_time}. Lap nine took {me_laps.lap_9_time}. Lap eight was a 3:31.7."]);
         var answer = await talk.AskAsync(session, "What was my best lap?", Reader(brain));
-        // As something to read: numbers in digits.
-        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9]\\. Lap 9 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
+        // As something to read: numbers in digits. The wrong lap time is put right.
+        Assert.Matches("^Your best lap was 1:[0-9]{2}\\.[0-9]\\. Lap 9 took 1:[0-9]{2}\\.[0-9]\\. Lap 8 was a 1:[0-9]{2}\\.[0-9]\\.$", answer);
         Assert.Contains("rival_1", brain.LastRequest, StringComparison.Ordinal);
         Assert.Contains("is over", brain.LastRequest, StringComparison.Ordinal);
         // No recording knows against which lap he drove then. "You have no target lap" would be wrong.
@@ -464,12 +464,12 @@ public sealed class GarageRaceTests : WithFolder
         var session = _memory.Newest(1)[0];
         File.Delete(_memory.RecordingOf(session)!);
         using var talk = new PastRaceTalk(_memory);
-        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap five was a disaster, 2:31.7.", "That's all I can see."]);
+        var brain = new Planned(["""tool:get_past_race {"race":"","about":"laps","from_lap":3,"count":2}""", "Lap three took {lap_3.time}. Lap four was a 2:31.7, so that one hurt."]);
         var answer = await talk.AskAsync(session, "How was lap three?", Reader(brain));
-        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\. That's all I can see\\.$", answer);
+        Assert.Matches("^Lap 3 took 1:[0-9]{2}\\.[0-9]\\.$", answer);
         Assert.Contains("there is none any more", brain.LastRequest, StringComparison.Ordinal);
         // Nothing at all to say: then he says that.
-        Assert.Contains((await talk.AskAsync(session, "Who was at fault?", Reader(new Planned(["Number 38 hit you on purpose.", "It was number 38."])))).TrimEnd('.'), new[] { "I don't know that", "I can't tell you that" });
+        Assert.Contains((await talk.AskAsync(session, "Who was at fault?", Reader(new Planned(["Number 38 hit you on purpose.", "It was his fault."])))).TrimEnd('.'), new[] { "I don't know that", "I can't tell you that" });
     }
 
     [Fact]
