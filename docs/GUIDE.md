@@ -54,7 +54,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -199,6 +199,8 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 **Races** keeps every session with everybody who was there. A driver can be marked and gets a `!` beside the name the next time. *Copy without names* makes a file you can pass on.
 
 **The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
+
+**A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay. How long the race still lasts is told once you have played it over the green flag.
 
 **Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 

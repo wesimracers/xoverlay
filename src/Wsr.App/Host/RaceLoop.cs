@@ -314,7 +314,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void FollowReplay()
     {
         var moment = _reader?.Replay ?? ReplayMoment.None;
-        _replay!.Follow(moment);
+        _replay!.Settings = _race.Settings;
+        _replay.Follow(moment, _reader?.Picture);
         _race.OnScreen = _replay.Race ?? _race;
         _overlays.Follow(_race.OnScreen, _replay.IsBehind, moment.Car);
     }
@@ -334,14 +335,16 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Publish(double now)
     {
         _nextStatus = now + 1;
-        var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
+        var (info, seen, inReplay) = (_race.Info, _race.OnScreen, _race.OnScreen.IsPast);
+        // A replay from a file has no session beside it: then this one is what he is looking at.
+        var isAlone = inReplay && _replay is { IsPictured: true };
         // A game that was closed, has crashed or hangs with him in the car leaves its last moment behind: nobody drives any more.
         var drives = _reader is not null && _race.Frame.Player.Driving && now - _givenAt < 60;
         var problem = inReplay ? "" : FallsOver ? "The game cannot be read at the moment. The log says why." : (_reader ?? _silent)?.Problem ?? "";
-        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, info.Track.Name, _race.Session.Name,
-            info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, isAlone ? seen.Info.Track.Name : info.Track.Name,
+            isAlone ? "Replay" : _race.Session.Name, isAlone ? seen.Info.PlayerCar.Name : info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
-            inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
+            isAlone ? "The overlays follow the replay. It holds all cars and the pedals of whoever saved it, but no fuel and no tyres." : inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
         _framesSeen = 0;
         _worstStep = 0;
     }
