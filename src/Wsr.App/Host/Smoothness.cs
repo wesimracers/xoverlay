@@ -19,7 +19,8 @@ internal sealed class Smoothness
     private readonly OverlayHost _overlays;
     private readonly Worker _worker;
     private readonly Func<TimeSpan> _helper;
-    private readonly string[] _games;
+    /// <summary>The games, and our helper, which has the same name as we.</summary>
+    private readonly string[] _notForeign;
     private HitchWatch? _watch;
     private LoopStatus? _status;
     private string _track = "";
@@ -33,7 +34,7 @@ internal sealed class Smoothness
     /// <param name="games">Their programs, without ".exe".</param>
     public Smoothness(RaceMemory memory, RaceLoop loop, OverlayHost overlays, Worker worker, Func<TimeSpan> helper, IEnumerable<string> games)
     {
-        (_memory, _loop, _overlays, _worker, _helper, _games) = (memory, loop, overlays, worker, helper, [.. games]);
+        (_memory, _loop, _overlays, _worker, _helper, _notForeign) = (memory, loop, overlays, worker, helper, [.. games, Path.GetFileNameWithoutExtension(Environment.ProcessPath!)]);
         memory.Smoothness = () => _watch?.Report;
         loop.Watch(Follow);
     }
@@ -65,7 +66,7 @@ internal sealed class Smoothness
 
     private void TakeSecond(double now)
     {
-        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime + _helper());
+        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Usage.Worked + _helper());
         // After a break without a game the difference would be more than a second's work.
         if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.Microseconds) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
         (_background, _cleanUp, _processor, _second) = (background, cleanUp, processor, now);
@@ -87,7 +88,7 @@ internal sealed class Smoothness
         _askAgain = double.PositiveInfinity;
         _worker.Run(() =>
         {
-            var program = BusyProgram.Between(_first.Programs, Programs.Times(), Stopwatch.GetElapsedTime(_first.At), _games);
+            var program = BusyProgram.Between(_first.Programs, Programs.Times(), Stopwatch.GetElapsedTime(_first.At), _notForeign);
             var memory = _first.Memory;
             _loop.Post(() => _watch?.Note(memory, program));
         });

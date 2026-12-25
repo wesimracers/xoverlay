@@ -49,6 +49,21 @@ public sealed class LightnessTests
         }
     }
 
+    /// <summary>On an older Windows the app said "0.00 % processor" with every overlay on, and the driver's limit did nothing.</summary>
+    [Fact]
+    public void Work_that_is_done_between_two_looks_of_Windows_counts_too()
+    {
+        var (before, watch, worked) = (Usage.Worked, Stopwatch.StartNew(), 0);
+        while (watch.Elapsed.TotalSeconds < 1)
+        {
+            Thread.Sleep(1);            // wakes with the clock of Windows
+            for (var began = Stopwatch.GetTimestamp(); Stopwatch.GetElapsedTime(began).TotalMilliseconds < 2;) Thread.SpinWait(10);
+            worked += 2;
+        }
+        // The threads of the tests work too, but no more than there are cores.
+        Assert.InRange((Usage.Worked - before).TotalMilliseconds, worked / 2, watch.ElapsedMilliseconds * Environment.ProcessorCount);
+    }
+
     /// <summary>Heavy tables that are all due at once used to hold up the race thread together, on a slow PC for several milliseconds.</summary>
     [Fact]
     public void Heavy_overlays_come_one_after_the_other_and_the_quick_ones_never_wait_for_them()

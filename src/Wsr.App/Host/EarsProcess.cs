@@ -45,7 +45,7 @@ internal sealed class EarsProcess : IEarsHelper
         {
             try
             {
-                return (_process.TotalProcessorTime, Usage.MemoryOf(_process.Handle));
+                return (Usage.WorkedBy(_process.Handle) ?? _process.TotalProcessorTime, Usage.MemoryOf(_process.Handle));
             }
             catch (Exception error) when (error is InvalidOperationException or Win32Exception)
             {
