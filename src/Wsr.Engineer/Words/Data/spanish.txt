@@ -389,7 +389,7 @@ is-one = un | una | uno | medio | media | menos
 
 # ---- What the driver says. Every word must be in one of these lists, or the question goes to the AI. "slips" are typical mistakes of recognisers.
 hear.slips = gab=gap | cap=gap | gaps=gap | boxe=box | bos=box | boxs=boxes | neumatico=neumaticos | conbustible=combustible | combustibles=combustible | con bustible=combustible | bueltas=vueltas | buelta=vuelta | ultima buelta=ultima vuelta | dano=danos | posiciones=posicion | repita=repite | repiteme=repite
-  | repitelo=repite | adelantes=adelante | radio cheque=radio check | lluvias=lluvia | incidente=incidentes
+  | repitelo=repite | adelantes=adelante | radio cheque=radio check | lluvias=lluvia | incidente=incidentes | alante=delante
 hear.gap = gap | diferencia | distancia | hueco | intervalo | que tan lejos | que tan cerca | ventaja | cerca | lejos
 hear.who = quien | que coche | que auto | cual coche | cual auto | quien es | que numero | cual es el numero
 hear.ahead = delante | adelante | de delante | de adelante | el de delante | el de adelante | por delante | enfrente | coche de delante | auto de adelante | siguiente coche | delante de mi | adelante mio | siguiente auto
@@ -413,7 +413,12 @@ hear.rain = lluvia | llover | prevision | pronostico | va a llover | empiece a l
 hear.damage = danos | danado | roto | averia | golpeado
 hear.pit = cuando entramos | box | boxes | parada | pit | pits | pit stop | ventana | estrategia | plan | parar | paro | paramos | entro | cuando paro | cuando paramos | cuando entro | cuando es la parada | paradas | entrar a boxes | entre a boxes | entre en boxes | entrar en boxes | pare | detencion
   | en que vuelta paro | en que vuelta paramos | en que vuelta entro | en que vuelta entramos | es esta vuelta | es en esta vuelta | cuanto falta para la parada | cuantas vueltas para la parada | cuantas vueltas faltan para la parada
-  | cuantas vueltas quedan para la parada
+  | cuantas vueltas quedan para la parada | cuando voy a parar | cuando voy a entrar | cuando vamos a parar | cuando vamos a entrar | cuando toca parar | cuando toca entrar | cuando me toca parar | cuando nos toca parar
+hear.now = box esta vuelta | box en esta vuelta | box ahora | paro en esta vuelta | paro esta vuelta | paro en esta | paro ahora | paro ya | paramos en esta vuelta | paramos esta vuelta | paramos ahora | entro en esta vuelta
+  | entro esta vuelta | entro en esta | entro ahora | entro ya | entramos en esta vuelta | entramos esta vuelta | entramos ahora | hay que entrar | hay que entrar ahora | tengo que entrar | tengo que entrar ahora
+hear.coming = estoy entrando | estoy parando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a entrar esta vuelta | voy a parar | voy a parar ahora | voy a parar en esta vuelta | voy a parar esta vuelta
+  | voy a boxes | voy a los boxes | voy a pits | voy a los pits | voy para boxes | voy para los boxes | voy para los pits | voy entrando | ^ entrando | entrando a boxes | entrando en boxes | entrando a los boxes | entrando a pits
+  | entrando a los pits | entrando ya | me voy a boxes
 hear.rejoin = si paro | si entro | si paro ahora | si entro ahora | salgo | donde salgo | si paramos ahora | en que posicion salgo | donde saldria
 hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones | x
 hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
@@ -444,7 +449,7 @@ hear.he = él | lo | le | el tipo | ellos
 hear.final = en la ultima vuelta | la ultima vuelta | empiece la ultima vuelta | sea la ultima vuelta | llegue la ultima vuelta | vuelta final
 hear.filler = pronto | llevo | ese | esa | rato | ya | menor | mayor | curva | por | durante | el | la | los | las | un | una | es | esta | estan | estoy | voy | cuanto | cuanta | como | como voy | como va | como estan | cual | cual es | que | por favor | oye | entonces | puedes | tu | tengo | tenemos | tiene | tienes | hay | para | de | del | en | con | ahora | actual | ingeniero | y | ahi | a | al | sobre | aun | todavia
   | mas | menos | debajo | encima | por debajo | por encima | pase | sea | este | baje | suba | caiga | llegue | entre | haya | quede | supere | situacion | estado | nivel | vamos | coche | auto | mi coche | mi auto | el coche | el auto | solo | aqui | hoy | saber | quiero | necesito | bien | todo | carrera | va | van | son | ser
-  | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el | eh | em | pues | ratito | que tal
+  | se | nivel de | cuantos | cuantas | restantes | donde | fue | era | ha sido | tio | hermano | che | viene | esta el | eh | em | pues | ratito | que tal | porfa
 hear.other = en que vuelta | que vuelta | siento | alcanzo | cojo | rapido | porque | aprieto | ahorro | cuando pare de llover | cuando deje de llover | si para de llover | si deja de llover | cuando pare la lluvia
   | en cuanto pare de llover | en cuanto deje de llover | tiene que parar | tiene que entrar | va a parar | va a entrar | el de delante para $ | el de adelante para $ | el de detras para $ | el de atras para $ | el lider para $
   | el de delante todavia para $ | el de adelante todavia para $ | el de atras todavia para $ | se me va | se va de atras | se va de cola | ha sido la parada | fue la parada | por que | adelanta | adelantar | adelanto | atencion

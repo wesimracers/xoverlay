@@ -17,6 +17,8 @@ public enum HeardKind : byte
     Order,
     /// <summary>Stop telling me: whatever starts with <see cref="Heard.Topic"/>, "gap" is both gaps; the last thing said when it is empty.</summary>
     StopOrder,
+    /// <summary>"I'm coming in."</summary>
+    Coming,
 }
 
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
@@ -49,6 +51,8 @@ public static class Hearing
         Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000, Losing = 0x8_0000_0000, Target = 0x10_0000_0000, Takes = 0x20_0000_0000,
         /// <summary>"No more", "I do not need": an order only with what he is to stop doing. "No more fuel" is none.</summary>
         NoMore = 0x40_0000_0000,
+        /// <summary>"Box this lap", and "I'm boxing this lap".</summary>
+        Now = 0x80_0000_0000, Coming = 0x100_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -85,6 +89,7 @@ public static class Hearing
         // A number asks for something particular: "what if I stop three laps later".
         if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
         words &= ~(aside | Word.He);
+        if ((words & Word.Now) != 0) words = (words & ~Word.Now) | Word.Pit;
         // "Am I losing time with this fuel?"
         var topic = TopicOf((words & ~driving) == Word.None ? words : words & ~driving);
         return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" or "losing-time" or "target" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
@@ -99,8 +104,16 @@ public static class Hearing
         if (Meanings(items, lexicon) is not { } words) return Heard.Unsure;
         var numbers = items.Where(item => item.Number is not null).Select(item => item.Number!).ToList();
         var core = words & ~(Word.Filler | Word.Me | Word.He | Word.That);
+        // "Okay, do we box this lap": recognisers may leave out the question mark.
+        var asks = said.AsSpan().TrimEnd() is [.., '?'] || items.SkipWhile(item => lexicon["hear.noted"].Contains(item.Word)).Take(1).Any(item => lexicon["hear.asks"].Contains(item.Word));
         // "Is that okay?" waits for an answer, "okay" does not.
-        if (core == Word.Noted && (said.AsSpan().TrimEnd() is [.., '?'] || lexicon["hear.asks"].Contains(items[0].Word))) return Heard.Unsure;
+        if (core == Word.Noted && asks) return Heard.Unsure;
+        if ((core & (Word.Now | Word.Coming)) != 0)
+        {
+            if ((core & ~(Word.Now | Word.Coming | Word.Noted | Word.Pit)) != 0 || (words & Word.He) != 0 || numbers.Count > 0) return Heard.Unsure;
+            // "Copy, box this lap" is our own call said back. Without a "copy" it may be a question that has lost its question mark: the plan answers both.
+            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted) : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
+        }
         if (core != Word.Noted) core &= ~Word.Noted; // "Okay, how much fuel?"
         if ((core & Word.NoMore) != 0)
         {

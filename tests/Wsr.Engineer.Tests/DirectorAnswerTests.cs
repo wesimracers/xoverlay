@@ -540,6 +540,25 @@ public sealed class DirectorAnswerTests
         Assert.Equal("order.none", race.Said.Last());
     }
 
+    /// <summary>"I'm coming in." "I don't know that."</summary>
+    [Fact]
+    public void Whoever_says_that_he_comes_in_hears_copy_and_after_our_own_call_nothing()
+    {
+        var race = OnTrack();
+        Assert.True(race.Director.Handle(Hearing.Understand("I'm coming in", Language.English), race.Race));
+        race.Run(5);
+        Assert.Equal(["radio.copy"], race.Said);
+
+        race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        Assert.True(race.Director.Handle(Hearing.Understand("I'm coming in", Language.English), race.Race));
+        Assert.True(race.Director.Handle(Hearing.Understand("Copy, boxing this lap", Language.English), race.Race));
+        race.Run(5);
+        Assert.DoesNotContain("radio.copy", race.Said);
+    }
+
     /// <summary>"Last lap?" "Last lap, thirty-five two." With two laps to go he would take that for a yes.</summary>
     [Fact]
     public void Near_the_end_nobody_mistakes_his_last_lap_time_for_the_last_lap()

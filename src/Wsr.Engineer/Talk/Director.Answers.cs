@@ -131,7 +131,9 @@ public sealed partial class Director
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
             case HeardKind.RadioCheck: Answer(race, "radio.check"); return true;
-            case HeardKind.Noted: _stops.Answer(); return true;
+            // Right after our call it is his answer to it.
+            case HeardKind.Coming when !_stops.Waiting: Answer(race, "radio.copy"); return true;
+            case HeardKind.Noted or HeardKind.Coming: _stops.Answer(); return true;
             case HeardKind.Order: return heard.Order is { } order && Take(race, order);
             case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;
             default: return false;

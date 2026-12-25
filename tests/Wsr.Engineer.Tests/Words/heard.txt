@@ -244,7 +244,7 @@ en | there's rain on the windscreen | Unsure
 en | I'm out of fuel | Unsure
 en | he's behind me | gap-behind
 en | I lost the rear | Unsure
-en | box this lap | Unsure
+en | box this lap | pit
 en | box box | Unsure
 en | come on | Unsure
 en | what the hell was that | Unsure
@@ -367,7 +367,7 @@ pt-BR | Posso acelerar? | Unsure
 pt-BR | Onde eu tô perdendo tempo? | losing-time
 pt-BR | Ele me tocou? | Unsure
 pt-BR | gap ahead | gap-ahead
-pt-BR | box this lap? | Unsure
+pt-BR | box this lap? | pit
 pt-BR | e aí, como tá o combustível, cara? | fuel
 pt-BR | quanto combustível eu tenho | fuel
 pt-BR | quanto combustível ele tem | Unsure
@@ -910,7 +910,7 @@ en | is the car behind in my class | Unsure
 en | what's the gap to the car ahead in my class | gap-ahead
 en | what number is the car behind | who-behind
 en | I'm in the pits | Unsure
-en | I'm pitting | Unsure
+en | I'm pitting | Coming
 en | where's my box | Unsure
 pt-BR | por que o líder está tão longe | Unsure
 es-ES | el coche se me va de atrás | Unsure
@@ -962,3 +962,63 @@ pt-BR | quanto eu tô atrás do líder | gap-leader
 pt-BR | quanto eu tô na frente | gap-behind
 es-ES | ¿cuánto voy por detrás? | gap-ahead
 es-419 | ¿por cuánto voy adelante? | gap-behind
+
+# In or not, the question of every race; our own call said back; and what he does already.
+en | box this lap? | pit
+en | pit this lap? | pit
+en | box now? | pit
+en | in this lap? | pit
+en | box? | pit
+en | do we box this lap | pit
+en | am I boxing this lap | pit
+en | boxing this lap | Coming
+pt-BR | box nessa volta? | pit
+pt-BR | entro agora? | pit
+pt-BR | paro agora? | pit
+pt-BR | entro nessa? | pit
+pt-PT | entro agora? | pit
+pt-PT | paro nesta volta? | pit
+es-ES | ¿entro ahora? | pit
+es-ES | ¿paro en esta vuelta? | pit
+es-ES | ¿box esta vuelta? | pit
+es-419 | ¿entro ahora? | pit
+es-419 | ¿entro esta vuelta? | pit
+en | copy, box this lap | Noted
+en | copy box box | Unsure
+en | okay, boxing this lap | Noted
+en | roger, I'm coming in | Noted
+en | okay do we box this lap | pit
+en | I'm boxing this lap | Coming
+en | I'm coming in | Coming
+en | coming in | Coming
+en | am I pitting | pit
+en | are we boxing? | pit
+en | I'm coming in two laps | Unsure
+en | is he boxing this lap | Unsure
+en | is there rain coming in | forecast
+en | I'll pit this lap | Coming
+en | should I box this lap | Unsure
+pt-BR | copiado, box nessa volta | Noted
+pt-BR | tô entrando | Coming
+pt-BR | vou entrar nessa volta | Coming
+pt-BR | vou pro box | Coming
+pt-BR | beleza, tô entrando | Noted
+pt-BR | quando vou parar | pit
+pt-BR | quando vou entrar? | pit
+pt-BR | ele vai entrar agora? | Unsure
+pt-PT | vou entrar | Coming
+pt-PT | estou a entrar | Coming
+pt-PT | entendido, entro nesta volta | Noted
+es-ES | voy a entrar | Coming
+es-ES | recibido, entro en esta vuelta | Noted
+es-ES | voy a boxes | Coming
+es-ES | ¿cuándo voy a parar? | pit
+es-419 | voy a los pits | Coming
+es-419 | dale, entro ahora | Noted
+es-419 | ¿tengo que entrar? | pit
+en | we're stopping now | Coming
+pt-BR | que volta que eu paro | pit
+pt-BR | quando que para | pit
+es-ES | cuándo toca parar | pit
+es-ES | repite porfa | SayAgain
+es-ES | a cuánto está el de alante | gap-ahead

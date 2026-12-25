@@ -393,6 +393,10 @@ hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan |
   | boxing | laps to the stop | laps to the next stop | laps to my stop | laps until the stop | laps until the next stop | laps until my stop | laps till the stop | laps till i stop | laps until i stop | how long to the stop
   | how long to the next stop | how long until the stop | how long until the next stop | how long till the stop | how long till i stop | how long until i stop | is it this lap | how many laps to the stop | how many laps until the stop
   | how many laps till the stop | how many laps to the next stop | how many laps until the next stop
+hear.now = box this lap | pit this lap | stop this lap | box on this lap | come in this lap | box now | pit now | stop now | come in now | boxing this lap or not | in this lap | box this one | pit this one
+hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap
+  | coming in this lap | coming in now | i will box | i will pit | i will come in | i will box this lap | i will pit this lap | i will come in this lap | i am boxing this lap | i am pitting this lap | i am coming in this lap
+  | i am boxing now | i am pitting now | i am coming in now | we are stopping
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out
 hear.incidents = incident | points | x | incidents | incident points | incident count | penalty points | strikes | track limits
 hear.again = one more time | say that one more time | what did you just say | say again | repeat | repeat that | come again | say that again | what did you say | pardon | again | say it again | sorry what | did not catch that
@@ -424,12 +428,11 @@ hear.filler = turn | holding up | holding | in class | in my class | count |  co
   | and | with | there | do | does | s | your | you | will | would | any | about | status | state | much | many | left | looking | doing | well | then | just | from | down | under | over | below | within | than | less | more | above | goes | gets | drops | drop | falls | is it | be | read | check | tell
   | still | time | been | was | have | has | going | go | like | sorry | bit | while | moment | the car | car | my car | our car | need | where | which | behind us | ahead of us | up | out | number | starts | comes | begins | pits | boxes | lead | open | man | bro | buddy | okay
   | uh | um | er | erm | hmm | ah | oh | eh
-hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | box now | box this | feel | full | few | fast | faster | catch | why | could | should | push | save | at #laps of
+hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | feel | full | few | fast | faster | catch | why | could | should | push | save | at #laps of
   | when it stops raining | if it stops raining | when the rain stops | if the rain stops | behind him | ahead of him | in front of him | is he in my class | is the car * in my class | is the guy * in my class
   | is the next car in my class | same class | left front | front left | right front | front right | left rear | rear left | right rear | rear right | how is the front | is the front | front wing | rear wing | front end | rear end
-  | stop the car | do not like | i am pitting | i am boxing | i am stopping | we are pitting | we are boxing | we are stopping | ^ pitting now $ | ^ boxing now $ | ^ stopping now $ | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel
-  | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit | my pit box | what track | been out | is the lap | is my lap | is a lap | boring | forgot | quite | starting
-  | started
+  | stop the car | do not like | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit
+  | my pit box | what track | been out | is the lap | is my lap | is a lap | boring | forgot | quite | starting | started
 hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
 # ---- What the driver says about his car, a setup test and the race that is over. What a word means depends on what he was asked, so several lists may
