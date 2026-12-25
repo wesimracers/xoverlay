@@ -122,6 +122,8 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.Equal("BOX L24", ViewsStage.Texts(missed)[0]);
         Assert.Equal(Theme.Standard.Off, missed.Commands.ToArray().First(command => command.Kind == DrawKind.Text).Color);
         Assert.Contains("40 L|no tyres", Rows(Moment with { Plan = Plan(Stop(26, 40, '\0')) })[1]);
+        // The order on the card takes them, and the engineer says so.
+        Assert.Contains("40 L|new tyres", Rows(Moment with { Plan = Plan(Stop(26, 40, '\0')), TyresAreFree = true })[1]);
         Assert.Equal("TO THE FLAG", Rows(Moment with { Plan = Plan() })[0]);
     }
 
