@@ -233,7 +233,7 @@ internal sealed class GarageStage
         Live(0.6 + (0.3 * words.Split(' ').Length));
         Line.Listening = false;
         var language = Languages.Parse(Settings.Engineer.Language);
-        return Director.Handle(Hearing.Understand(words, language, Lab.Words), Race);
+        return Director.Handle(Hearing.Understand(words, language) with { Car = GarageWords.Read(words, language) }, Race);
     }
 
     /// <summary>The driver has said on the page that the setup is his own.</summary>

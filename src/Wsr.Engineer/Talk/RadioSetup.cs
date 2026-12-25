@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 
@@ -61,9 +60,6 @@ public sealed record Knowledge(Func<RaceState, PictureRules, FactSheet> Picture,
 
     /// <summary>There is somebody who works on the setup with the driver: then the brains may pass on what he says about his car.</summary>
     public bool HasGarage { get; init; }
-
-    /// <summary>What the driver's own words for his car mean.</summary>
-    public Func<IReadOnlyList<OwnWord>> Words { get; init; } = static () => [];
 
     /// <summary>The race is one of another day: nothing can be noted down for it.</summary>
     public bool IsOver { get; init; }

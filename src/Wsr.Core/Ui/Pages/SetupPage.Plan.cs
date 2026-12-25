@@ -37,7 +37,7 @@ public sealed partial class SetupPage
     [
         (Feeling.Good, "Nothing special, make it faster"), (Feeling.Understeer, "It does not turn (understeer)"), (Feeling.Oversteer, "The rear steps out (oversteer)"), (Feeling.Snappy, "The rear goes all of a sudden"),
         (Feeling.NoTraction, "No traction out of corners"), (Feeling.UnstableBraking, "It moves around under braking"), (Feeling.LocksFront, "The front wheels lock"), (Feeling.LocksRear, "The rear wheels lock"),
-        (Feeling.SlowToReact, "It reacts slowly"), (Feeling.Bottoms, "It hits the ground"), (Feeling.Bouncy, "It bounces"), (Feeling.NoGrip, "It has no grip, front and rear"),
+        (Feeling.SlowToReact, "It reacts slowly"), (Feeling.Bottoms, "It hits the ground"), (Feeling.Bouncy, "It bounces"),
     ];
 
     private bool HasPlace => _complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.Snappy;
