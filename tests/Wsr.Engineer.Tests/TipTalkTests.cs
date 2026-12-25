@@ -109,6 +109,18 @@ public sealed class TipTalkTests
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
     }
 
+    /// <summary>He was to brake a little later, and it was far too late.</summary>
+    [Fact]
+    public void Whoever_overdoes_it_hears_that_it_was_too_much()
+    {
+        var evening = Practice().Drive(With("brakes early", 3), 3, Spread);
+        Assert.Empty(evening.Said("tip.deep"));
+        var driver = (TargetTurn[])Limit.Clone();
+        driver[3] = driver[3] with { Brakes = driver[3].Brakes + 18 };
+        evening.Drive(driver, 1, Spread);
+        Assert.True(evening.Said("tip.deep").Any() && !evening.Said("tip.better").Any(), Story(evening));
+    }
+
     /// <summary>On cold tyres and under a yellow flag nobody is told to brake later.</summary>
     [Fact]
     public void Under_a_yellow_flag_he_reminds_of_nothing()
