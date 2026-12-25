@@ -63,7 +63,7 @@ public sealed class RaceNightTests
             using (var before = new Recorder(folder, RunAtOnce.Instance)) Drive(before, 30);
             var file = Assert.Single(Directory.GetFiles(folder));
             var old = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.Read | FileShare.Delete);
-            _ = Task.Delay(3000).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
+            _ = Task.Delay(700).ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
             using (var after = new Recorder(folder, RunAtOnce.Instance))
             {
                 after.GoOn(race, simulator.Info.SessionId, Path.GetFileName(file), new FileInfo(file).Length, 300);

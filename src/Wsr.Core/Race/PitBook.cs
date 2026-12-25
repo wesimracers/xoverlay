@@ -258,7 +258,7 @@ public sealed partial class PitBook : RaceModule
     private float BestPace(int car, in CarSample sample)
     {
         const int oneOfThemIsClean = 4;
-        var best = float.MinNumber(Race.Laps[car].Best, sample.BestLap);
+        var best = float.MinNumber(Race.Laps[car].Guess, sample.BestLap);
         if (sample.LapsCompleted >= oneOfThemIsClean) return best;
         for (var other = 0; other < Frame.CarCount; other++)
             if (Info.Driver(other)?.ClassId == Info.Driver(car)?.ClassId) best = float.MinNumber(best, Frame.Cars[other].BestLap);
