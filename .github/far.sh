@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-echo hello; exit 3
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build

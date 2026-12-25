@@ -38,11 +38,6 @@ public readonly record struct ReplayMoment(string EventKey, double Time, int Car
     public static readonly ReplayMoment None = new("", double.NaN, -1);
 }
 
-/// <summary>What the game itself hands out of a replay from a file: all cars at the moment in the picture, as if somebody had come into that session just now.</summary>
-/// <param name="Frame">The next reading overwrites it.</param>
-/// <param name="Info">With the same <see cref="RaceInfo.SessionId"/>. No running session ever has it.</param>
-public sealed record ReplayPicture(Frame Frame, RaceInfo Info);
-
 /// <summary>
 /// Turns one game's own format into <see cref="Frame"/> and <see cref="RaceInfo"/>. One thread calls it. Reading never
 /// waits, never takes a lock of the game and never allocates once a session is running; long texts are taken apart on a
@@ -69,9 +64,6 @@ public interface IGameReader : IDisposable
 
     /// <summary>What the replay shows that the driver is looking at, as of the last reading. <see cref="ReplayMoment.None"/> where nobody can tell.</summary>
     ReplayMoment Replay => ReplayMoment.None;
-
-    /// <summary>While the game plays a replay from a file. Null otherwise, and where the cars of a replay are not handed out.</summary>
-    ReplayPicture? Picture => null;
 
     /// <summary>
     /// The app was restarted in the middle of this session and knows its earlier part from a recording: from the next frame on

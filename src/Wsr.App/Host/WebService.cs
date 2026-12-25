@@ -10,7 +10,7 @@ namespace Wsr.App.Host;
 internal sealed class WebService : WebHost, IAppService
 {
     public WebService(RaceLoop loop, OverlayHost overlays, ISecretStore secrets)
-        : base(() => new WebPages(AllOverlays.Create, overlays.Context, loop.Post, () => ((IRaceAccess)loop).Clock, () => loop.GameRuns, () => overlays.Past), HomeNetwork.Address, secrets) =>
+        : base(() => new WebPages(AllOverlays.Create, overlays.Context, loop.Post, () => ((IRaceAccess)loop).Clock, () => loop.GameRuns), HomeNetwork.Address, secrets) =>
         loop.Watch(_ => Step(overlays.Slower));
 
     public string Name => "Stream and phone";
