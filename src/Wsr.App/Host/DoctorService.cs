@@ -67,7 +67,8 @@ internal sealed class DoctorService : IAppService
 
     private bool RaceIsOn => _loop.Status is { Connected: true, Driving: true, Racing: true };
 
-    public CheckUp Result => _result ?? CheckUp.Fine;
+    /// <summary>Null before the first look and as long as the race is on.</summary>
+    public CheckUp? Result => _result;
 
     /// <summary>Gets what was found, for the grid; null as soon as it says nothing any more. Called on any thread.</summary>
     public Action<CheckUp?>? Found { get; init; }
