@@ -32,13 +32,16 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// </summary>
     private const uint WaitForNews = 20, WaitWithGame = 16, WaitInMenu = 100, WaitWhenUnwatched = 200, WaitForAnswer = 20;
     private const double SearchEvery = 2;
+    /// <summary>Seconds in which a game that stands still has only taken a break.</summary>
+    private const double OnlyAPause = 5;
+    private const int NotThere = -1;
     private readonly Thread _thread;
     /// <summary>Never closed: a check or the background thread may still have something to say while the app ends.</summary>
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly IReadOnlyList<IGameReader> _readers;
     private readonly string[] _programs;
-    private readonly Frame _frame = new();
+    private readonly Frame _frame = new(), _otherFrame = new();
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly Comeback? _comeback;
@@ -46,7 +49,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
+    /// <summary>The game we follow. / One that runs but gives nothing.</summary>
     private IGameReader? _reader, _silent;
+    /// <summary>How often each game had news since ours stands still.</summary>
+    private readonly int[] _news;
+    private bool _looksAround;
     private volatile bool _stop, _isWatched = true;
     private bool _hurries, _isPunctual;
     private volatile Action<RaceState>? _follower;
@@ -68,6 +75,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
         (_readers, _overlays, _comeback, _replay, _worker, _programs) = (readers, overlays, comeback, replay, worker, [.. readers.SelectMany(reader => reader.ProcessNames)]);
+        _news = [.. readers.Select(_ => NotThere)];
         _race = new RaceState(knowledge, new Waking(worker, _wake));
         _overlays.Attach(_race);
         (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, () =>
@@ -214,7 +222,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         var running = Programs.Running(_programs);
         foreach (var reader in _readers)
         {
-            if (reader.ProcessNames.Count > 0 && !reader.ProcessNames.Any(running.Contains)) continue;
+            if (!Runs(reader, running)) continue;
             if (reader.Read(_frame) == ReadResult.NoGame)
             {
                 _silent = reader;       // it runs but gives nothing: it may know why
@@ -226,7 +234,35 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         }
     }
 
-    private static bool Runs(IGameReader reader) => reader.ProcessNames.Count == 0 || Programs.Runs(reader.ProcessNames);
+    private static bool Runs(IGameReader reader, IReadOnlyCollection<string> running) => reader.ProcessNames.Count == 0 || reader.ProcessNames.Any(running.Contains);
+
+    /// <summary>
+    /// Ours stands still: is there life in another one? A game that did not end well can stay in the background for hours, with its last numbers in the memory.
+    /// So what lies there at the first look says nothing, only what is new at the next one. iRacing shows itself only to somebody who looks all the time.
+    /// </summary>
+    private IGameReader? Other()
+    {
+        for (var i = 0; i < _news.Length; i++)
+            if (_news[i] >= 0 && _readers[i].Read(_otherFrame) == ReadResult.Fresh && ++_news[i] > 1) return _readers[i];
+        return null;
+    }
+
+    private void FindOthers(IReadOnlyCollection<string> running)
+    {
+        for (var i = 0; i < _news.Length; i++) _news[i] = _readers[i] != _reader && Runs(_readers[i], running) ? Math.Max(0, _news[i]) : NotThere;
+        _looksAround = true;
+    }
+
+    /// <summary>Ours goes on, or we have gone over to another one.</summary>
+    private void ForgetOthers()
+    {
+        _looksAround = false;
+        for (var i = 0; i < _news.Length; i++)
+        {
+            if (_news[i] >= 0 && _readers[i] != _reader) _readers[i].Close();
+            _news[i] = NotThere;
+        }
+    }
 
     private void Step()
     {
@@ -237,18 +273,22 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 if (Clock - _race.Frame.Clock < 2) return;
                 // Paused, frozen or closed. The memory cannot tell: Windows keeps it as long as we hold it open.
                 _race.GoSilent();
+                if (Clock - _givenAt > OnlyAPause && Other() is { } other)
+                {
+                    Leave($"stands still, and {other.Sim} runs", other);
+                    return;
+                }
                 if (Clock < _nextSearch) return;
                 _nextSearch = Clock + 1;
-                if (Runs(_reader)) return;
-                goto case ReadResult.NoGame;
+                var running = Programs.Running(_programs);
+                if (Runs(_reader, running)) FindOthers(running);
+                else Leave("has closed");
+                return;
             case ReadResult.NoGame:
-                Log.Info(Runs(_reader) ? $"{_reader.Sim} has no session now" : $"{_reader.Sim} has closed");
-                _reader.Close();
-                _reader = null;
-                _race.GoSilent();
-                if (!CatchesUp) _race.Keep();
+                Leave(Runs(_reader, Programs.Running(_programs)) ? "has no session now" : "has closed");
                 return;
         }
+        if (_looksAround) ForgetOthers();
         _framesSeen++;
         frame.Clock = _givenAt = Clock;
         if (_comeback?.Holds(_race, _reader, frame) == true) return;
@@ -258,6 +298,16 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         _race.Update(frame, info);
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);
+    }
+
+    private void Leave(string why, IGameReader? next = null)
+    {
+        Log.Info($"{_reader!.Sim} {why}");
+        _reader.Close();
+        _reader = next;
+        ForgetOthers();
+        _race.GoSilent();
+        if (!CatchesUp) _race.Keep();
     }
 
     /// <summary>The overlays go with the picture, also when it shows a replay.</summary>
@@ -285,8 +335,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         _nextStatus = now + 1;
         var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
-        // A game that was closed, or has crashed, with him in the car leaves its last moment behind: nobody drives any more.
-        var drives = _reader is not null && _race.Frame.Player.Driving;
+        // A game that was closed, has crashed or hangs with him in the car leaves its last moment behind: nobody drives any more.
+        var drives = _reader is not null && _race.Frame.Player.Driving && now - _givenAt < 60;
         var problem = inReplay ? "" : FallsOver ? "The game cannot be read at the moment. The log says why." : (_reader ?? _silent)?.Problem ?? "";
         _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,

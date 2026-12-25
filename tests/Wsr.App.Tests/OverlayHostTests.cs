@@ -7,6 +7,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
 
@@ -126,6 +127,23 @@ public sealed class OverlayHostTests
                 host.Step(clock);
             }
         }
+    }
+
+    /// <summary>Programs that start and end others together with the game do that. Before, just this one overlay was gone for the rest of the evening.</summary>
+    [Fact]
+    public void Whoever_asks_an_overlay_to_close_asks_the_app_to_end()
+    {
+        using var host = new OverlayHost([new StandingsOverlay()]);
+        host.Attach(new RaceState(NoKnowledge.Instance));
+        host.Apply(new AppSettings());
+        host.Edit(true, "");
+        host.Step(1);
+        var (window, asked) = (User32.FindWindow("wesimracers.overlay", "wesimracers Standings"), new List<AppCommand>());
+        host.Clicked += asked.Add;
+        User32.SendMessage(window, User32.WM_CLOSE, 0, 0);
+        Assert.Equal([new AppCommand(CommandKind.Quit)], asked);
+        Assert.NotEqual(0, window);
+        Assert.Equal(window, User32.FindWindow("wesimracers.overlay", "wesimracers Standings"));
     }
 
     [Fact]
