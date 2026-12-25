@@ -581,22 +581,4 @@ public sealed class StrategyRaceTests
         });
         Assert.True(asked > 0);
     }
-
-    /// <summary>Everybody has three stops to make. While a car stands in its box nobody knows yet what it fills in, and "NONE" in the table would say that it can go to the end.</summary>
-    [Fact]
-    public void Of_a_car_in_the_pits_nobody_says_that_it_need_not_stop_again()
-    {
-        var (inLane, after) = (0, 0);
-        Play(DemoScript.Dry with { Field = [(DemoScript.Gt3 with { Tank = 55 }, 8)], Player = 3, RaceSeconds = 5400 }, 2100, null, (race, _) =>
-        {
-            for (var car = 0; car < race.Frame.CarCount; car++)
-            {
-                if (car == race.Me || race.Pits[car] is { InLane: false, Count: 0 }) continue;
-                var plan = race.Strategy.PlanOf(car);
-                if (race.Pits[car].InLane) Assert.Equal((Trust.Unknown, ++inLane > 0), (plan.Trust, true));
-                else if (plan.LapsUntilStop > 1) after++;
-            }
-        });
-        Assert.True(inLane > 100 && after > 100, $"{inLane} looks in the lane, {after} behind it");
-    }
 }

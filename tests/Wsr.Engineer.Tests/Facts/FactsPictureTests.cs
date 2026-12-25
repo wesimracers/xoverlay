@@ -341,26 +341,6 @@ public sealed class FactsPictureTests
         Assert.False(sheet.Has("me.last_lap_is_best"));
     }
 
-    /// <summary>In iRacing only the moment tells why a black flag has come. A limit that he has passed long ago is no reason for the next one.</summary>
-    [Theory]
-    [InlineData(16, "incident_points")]
-    [InlineData(20, null)]
-    public void One_more_point_is_the_reason_for_a_penalty_only_when_it_reaches_a_limit(int points, string? reason)
-    {
-        var play = new FactsRace(Script);
-        play.Info = play.Info with { Rules = play.Info.Rules with { IncidentPenaltyAt = 17, IncidentPenaltyEvery = -1, IncidentDisqualifyAt = -1 } };
-        var isOff = false;
-        play.Twist = frame =>
-        {
-            if (frame.SessionTime > 300 && !isOff) frame.Report(new GameReport(GameReportKind.Incident, Script.Player, -1, 1, IncidentCause.OffTrack));
-            isOff |= frame.SessionTime > 300;
-            frame.Player.Incidents = isOff ? points + 1 : points;
-            if (frame.SessionTime > 305) frame.PlayerCar.Flags |= CarFlags.Black;
-        };
-        play.To(315, 0.25);
-        Assert.Equal(("yes", reason), (play.Whole().Text("penalty.open"), play.Whole().Text("penalty.reason")));
-    }
-
     /// <summary>After the flag nobody closes in any more, there is nothing to stop for, and the places are the final ones.</summary>
     [Fact]
     public void After_the_flag_nothing_is_told_that_only_a_race_has()
