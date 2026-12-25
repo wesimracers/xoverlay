@@ -117,7 +117,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 - Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
 - Portuguese from Portugal he understands worse than the other languages.
-- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back.
+- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
 
 **With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. What he does not know by heart the AI thinks about.
 

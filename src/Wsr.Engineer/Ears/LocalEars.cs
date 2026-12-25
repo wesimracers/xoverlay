@@ -16,6 +16,12 @@ public interface IEarsHelper : IDisposable
 
     /// <summary>Processor time since it has begun, and memory in MB. Zero when it is gone.</summary>
     (TimeSpan Processor, float Memory) Cost { get; }
+
+    /// <summary>
+    /// It works behind everybody else, and when a game leaves a gap now and then, which is nearly always, that takes no longer. Any other place cost
+    /// a game that needs nearly the whole processor two pictures with every question. This lets it come forward when a game leaves nothing over.
+    /// </summary>
+    void Hurry(bool on);
 }
 
 /// <summary>
@@ -34,6 +40,8 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
     public const string Lost = "ears_lost";
     /// <summary>In seconds. A slow drive may need a while for 700 MB, and beside a game everything takes longer.</summary>
     private const double LongestStart = 120, LongestThought = 20;
+    /// <summary>In seconds, and a quarter of what the sound takes: an answer that is not there by then is late.</summary>
+    private const double Late = 1;
 
     private readonly Lock _gate = new();
     private Talk? _talk;
@@ -132,7 +140,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         private Task _last;
         private volatile AiException _why = Error(Lost, "His ears on this PC have stopped. They start again by themselves.", passes: true);
 
-        public Talk(Func<IEarsHelper> start, Action spoiled, TimeProvider clock)
+        public Talk(Func<IEarsHelper> start, Action<string> spoiled, TimeProvider clock)
         {
             _clock = clock;
             _last = BeginAsync(start, spoiled);
@@ -143,9 +151,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         public string Fault => _isOver && _why.Error is { Retryable: false } error ? error.Message : "";
 
-        public (TimeSpan, float) Cost => _helper?.Cost ?? default;
+        /// <summary>Asked every second, also by the race: one that has ended is not asked, because Windows would answer with an error.</summary>
+        public (TimeSpan, float) Cost => IsOver ? default : _helper?.Cost ?? default;
 
-        private async Task BeginAsync(Func<IEarsHelper> start, Action spoiled)
+        private async Task BeginAsync(Func<IEarsHelper> start, Action<string> spoiled)
         {
             try
             {
@@ -164,12 +173,12 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 {
                     case EarsLine.Ready: return;
                     case EarsLine.Damaged:
-                        _why = Error("ears_off", "One of the files of his ears was damaged. Please get them again on the page Engineer.");
-                        spoiled();
+                        _why = Error("ears_off", "One of the files of his free ears is damaged or gone. The page Engineer gets it again.");
+                        spoiled(Encoding.UTF8.GetString(said.Value.Content));
                         break;
                     case EarsLine.Broken:
                         Log.Warn($"free ears: {Encoding.UTF8.GetString(said.Value.Content)}");
-                        _why = Error("ears_off", "His free ears do not work on this PC. The log says why.");
+                        _why = Error("ears_off", "His free ears did not start. The log says why.");
                         break;
                 }
             }
@@ -197,23 +206,27 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         private async Task<(string, float)> AskAsync(Task before, byte[] sound, CancellationToken stop)
         {
-            await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ForceYielding);
-            if (IsOver) throw _why;
-            // The driver has gone on to something else before his turn came.
-            stop.ThrowIfCancellationRequested();
-            var began = _clock.GetTimestamp();
+            var seconds = sound.Length / 2.0 / Rate;
+            var usual = TimeSpan.FromSeconds(Late + (seconds / 4));
+            using var late = _clock.CreateTimer(_ => Hurry(true), null, usual, Timeout.InfiniteTimeSpan);
             try
             {
+                await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ForceYielding);
+                if (IsOver) throw _why;
+                // The driver has gone on to something else before his turn came.
+                stop.ThrowIfCancellationRequested();
+                late.Change(usual, Timeout.InfiniteTimeSpan);
+                var began = _clock.GetTimestamp();
                 var said = await Task.Run(() =>
                 {
                     EarsLine.Write(_helper!.Input, EarsLine.Sound, sound);
                     return EarsLine.Read(_helper.Output);
-                }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(LongestThought + (sound.Length / 2.0 / Rate)), _clock, CancellationToken.None).ConfigureAwait(false);
+                }, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(LongestThought + seconds), _clock, CancellationToken.None).ConfigureAwait(false);
                 if (said is { Kind: EarsLine.Text, Content: { Length: >= sizeof(float) } content })
                 {
                     var certainty = BinaryPrimitives.ReadSingleLittleEndian(content);
                     // Never what he has said.
-                    Log.Info($"free ears: {sound.Length / 2.0 / Rate:F1} s of sound took {_clock.GetElapsedTime(began).TotalSeconds:F2} s, {certainty * 100:F0} % certain");
+                    Log.Info($"free ears: {seconds:F1} s of sound took {_clock.GetElapsedTime(began).TotalSeconds:F2} s, {certainty * 100:F0} % certain");
                     return (Encoding.UTF8.GetString(content.AsSpan(sizeof(float))).Trim(), certainty);
                 }
             }
@@ -221,8 +234,18 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             {
                 Log.Info($"free ears: {error.Message}");
             }
+            finally
+            {
+                Hurry(false);
+            }
             Dispose();
             throw _why;
+        }
+
+        private void Hurry(bool on)
+        {
+            lock (_gate)
+                if (!_isOver) _helper?.Hurry(on);
         }
 
         /// <summary>Ends the helper, whatever it is doing.</summary>

@@ -175,6 +175,20 @@ public sealed class OtherAiServicesTests
         Assert.Equal(["windows"], AiServices.All.Where(service => Services("").IsReady(service.Id)).Select(service => service.Id));
     }
 
+    /// <summary>The free ears hear "fox nesta volta" where a voice has said "box nesta volta": of 130 right sentences, 46 would have been made twice, paid twice and thrown away.</summary>
+    [Theory]
+    [InlineData("openai", "")]
+    [InlineData("openai", "pc")]
+    [InlineData("google", "pc")]
+    [InlineData("xai", "pc")]
+    public void What_a_paid_voice_has_said_is_written_down_by_its_own_service_whoever_hears_the_driver(string voice, string ears)
+    {
+        (_hasEars, _settings.Voice.Provider, _settings.Ears.Provider) = (true, voice, ears);
+        Assert.Equal(voice, Make(voice).Checker!.Provider);
+        _settings.Voice.Provider = "windows";
+        Assert.Null(Make(voice).Checker);
+    }
+
     private EngineerParts Make(string keys) => Services(keys).Make(_settings);
 
     private AiServices Services(string keys) => new(new FakeWeb(), new OtherAiKeys([.. AiServices.All.Select(service => service.Id).Except(keys.Split(' '))]), new FakeSpending(),

@@ -84,6 +84,7 @@ internal sealed class EarsCard
         }
         else if (desk.Lacks is > 0 and var lacks) ui.Notice($"There is not enough room on the drive. Please make {Math.Ceiling(lacks / 1e6):F0} MB free first.", UiTheme.Warn, Shapes.Info);
         else if (ui.Button(state.Step == EarsStep.Stopped ? "Try again" : "Get his free ears", ButtonLook.Primary)) desk.Get();
+        if (state is { Step: EarsStep.Stopped, Share: > 0 } && ui.Button("Remove what has arrived")) desk.Remove();
     }
 
     private bool DrawReady(Ui ui, IAppModel app, IEarsDesk desk)

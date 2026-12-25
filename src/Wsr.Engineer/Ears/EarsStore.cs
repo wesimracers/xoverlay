@@ -25,7 +25,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
     private volatile EarsState _state = new(EarsStep.Missing);
     private CancellationTokenSource _stop = new();
     /// <summary>The driver has asked for it and it is not all there yet. What an earlier evening has begun counts too.</summary>
-    private volatile bool _isWanted = Directory.Exists(folder) && Directory.EnumerateFiles(folder, $"*{Arriving}").Any();
+    private volatile bool _isWanted = downloads.Any(download => File.Exists(Path.Combine(folder, download.File.Name + Arriving)));
     private volatile bool _isReady = downloads.All(download => IsHere(folder, download));
 
     public string Folder => folder;
@@ -64,11 +64,17 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         });
     }
 
-    /// <summary>One of the files is not what it was. They are fetched again when the driver wants it.</summary>
-    public void Spoiled()
+    /// <summary>One of the files is gone or is not what it was. Only this one has to come again, when the driver wants it.</summary>
+    public void Spoiled(string name)
     {
-        Remove();
-        Tell(EarsStep.Stopped, "One of the files was damaged, so they were thrown away. Please get them again.");
+        (_isWanted, _isReady) = (false, false);
+        InTurn(_ =>
+        {
+            var place = Path.Combine(folder, name);
+            if (File.Exists(place)) SafeFile.Patiently(() => File.Delete(place));
+            return Task.CompletedTask;
+        });
+        Tell(EarsStep.Stopped, "One of his files is damaged or gone. A virus scanner may be the reason. Please get it again.");
     }
 
     /// <summary>Once per second: a game has the line, the drive and the processor for itself.</summary>
@@ -175,6 +181,12 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         if (answer.Status is 408 or 429 or >= 500) return Math.Max(BusyPause, OpenAiErrors.Wait(answer, clock.GetUtcNow())?.TotalSeconds ?? 0);
         // Not every server goes on in the middle. Then it begins again.
         var goesOn = answer.Status == 206 && answer.Header("Content-Range").StartsWith($"bytes {from}-", StringComparison.OrdinalIgnoreCase);
+        if (from > 0 && !goesOn && answer.Status is 206 or 416)
+        {
+            // It has lost its place, and would lose it every time. The next call asks for all of it.
+            file.SetLength(0);
+            throw new WebFault(WebFaultKind.Closed, "The server does not go on where it was.");
+        }
         if (!goesOn && answer.Status != 200) throw new WebFault(WebFaultKind.Other, $"The server does not give out the files (answer {answer.Status}). Please try again another day.");
         if (goesOn) Log.Info($"free ears: {download.File.Name} goes on after {from >> 20} MB");
         else file.SetLength(0);

@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Wsr.App.Host;
+using Wsr.App.Native;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Settings;
@@ -16,13 +18,14 @@ public sealed class EarsServiceTests : WithFolder
     private readonly AppSettings _settings = new();
     private bool _session, _listensHere = true;
     private int _starts;
+    private ulong _free = 8UL << 30;
     private Func<IEarsHelper> _start = () => new Quiet();
     private readonly EarsService _service;
 
     public EarsServiceTests()
     {
         _settings.Buttons.Always.Add(new Mapping { Input = "Key:F9", Action = new() { Kind = ActionKind.App, Command = "talk" } });
-        _service = new EarsService(new EarsSurroundings { GameRuns = () => _session, HasSession = () => _session, InUse = () => _listensHere, Post = work => work() }, new NoSound(),
+        _service = new EarsService(new EarsSurroundings { GameRuns = () => _session, HasSession = () => _session, InUse = () => _listensHere, Post = work => work(), FreeMemory = () => _free }, new NoSound(),
             new EarsStore(new FakeWeb(), _folder, [], _clock), _ =>
             {
                 Interlocked.Increment(ref _starts);
@@ -59,6 +62,22 @@ public sealed class EarsServiceTests : WithFolder
         Assert.Equal((false, 1), (_service.Local.IsAwake, _starts));
     }
 
+    /// <summary>The page says of the engineer that is switched off: no cost.</summary>
+    [Fact]
+    public void With_the_engineer_they_go_at_once()
+    {
+        _session = true;
+        Pass(2);
+        Assert.True(_service.Local.IsAwake);
+        (_settings.Engineer.On, _listensHere) = (false, false);
+        _service.Apply(_settings.Copy());
+        Assert.False(_service.Local.IsAwake);
+        // And when he comes back, they come with him.
+        (_settings.Engineer.On, _listensHere) = (true, true);
+        Pass(62);
+        Assert.Equal((true, 2), (_service.Local.IsAwake, _starts));
+    }
+
     [Fact]
     public void Nobody_wakes_them_when_somebody_else_listens_or_no_button_asks_them()
     {
@@ -85,6 +104,34 @@ public sealed class EarsServiceTests : WithFolder
         Assert.False(_service.Local.IsAwake);
     }
 
+    /// <summary>16 GB, and a game that takes 13 of them: measured, a question then costs the game seconds, because all of the helper's memory comes back from the drive.</summary>
+    [Fact]
+    public void When_the_game_needs_the_memory_they_give_theirs_back_and_he_sees_why()
+    {
+        const ulong mb = 1 << 20;
+        (_session, _free) = (true, 1400 * mb);
+        Pass(5);
+        Assert.Equal((false, 0), (_service.Local.IsAwake, _starts));
+        Assert.Contains("the game comes first", _service.State.Text, StringComparison.Ordinal);
+        _free = 2500 * mb;
+        Pass(2);
+        Assert.Equal((true, ""), (_service.Local.IsAwake, _service.State.Text));
+        // What they have taken themselves does not send them away.
+        _free = 1000 * mb;
+        Pass(120);
+        Assert.Equal((true, 1), (_service.Local.IsAwake, _starts));
+        _free = 500 * mb;
+        Pass(1);
+        Assert.False(_service.Local.IsAwake);
+        // What they have given back is not enough for them to come again.
+        _free = 1300 * mb;
+        Pass(600);
+        Assert.Equal((false, 1, Health.Attention), (_service.Local.IsAwake, _starts, _service.State.Health));
+        _free = 4000 * mb;
+        Pass(2);
+        Assert.True(_service.Local.IsAwake);
+    }
+
     [Fact]
     public void A_helper_that_does_not_come_up_is_tried_less_and_less_and_he_sees_why()
     {
@@ -107,6 +154,21 @@ public sealed class EarsServiceTests : WithFolder
     }
 
     [Fact]
+    public void What_lies_in_the_box_works_behind_everybody_else_until_it_may_come_forward()
+    {
+        using var program = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        using (var box = new Job(Job.Idle))
+        {
+            box.Add(program.Handle);
+            Assert.Equal(ProcessPriorityClass.Idle, program.PriorityClass);
+            Assert.True(box.Rank(Job.BelowNormal));
+            program.Refresh();
+            Assert.Equal(ProcessPriorityClass.BelowNormal, program.PriorityClass);
+        }
+        Assert.True(program.WaitForExit(10_000));
+    }
+
+    [Fact]
     public void What_the_helper_costs_is_shown_as_ours()
     {
         var usage = new Usage(() => (TimeSpan.FromSeconds(3), 940));
@@ -121,6 +183,10 @@ public sealed class EarsServiceTests : WithFolder
         public Stream Input => Stream.Null;
         public Stream Output { get; } = new MemoryStream([EarsLine.Ready, 0, 0, 0, 0]);
         public (TimeSpan, float) Cost => default;
+
+        public void Hurry(bool on)
+        {
+        }
 
         public void Dispose()
         {

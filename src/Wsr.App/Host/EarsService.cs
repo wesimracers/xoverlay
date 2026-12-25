@@ -23,6 +23,12 @@ internal sealed record EarsSurroundings
     public required Func<bool> InUse { get; init; }
     /// <summary>On the thread of the window.</summary>
     public required Action<Action> Post { get; init; }
+    /// <summary>Bytes that programs can still get, also where Windows may not put anything on the drive.</summary>
+    public Func<ulong> FreeMemory { get; init; } = static () =>
+    {
+        var status = new MemoryStatus { Size = (uint)Marshal.SizeOf<MemoryStatus>() };
+        return Kernel32.GlobalMemoryStatusEx(ref status) ? Math.Min(status.Free, status.FreePages) : ulong.MaxValue;
+    };
 }
 
 /// <summary>
@@ -35,8 +41,11 @@ internal sealed class EarsService : IAppService, IEarsDesk
     private static readonly TimeSpan StaysAwake = TimeSpan.FromMinutes(5), StartsAgain = TimeSpan.FromMinutes(1);
     /// <summary>In the folder of the Windows user.</summary>
     public const string Folder = "ears";
-    /// <summary>Bytes that must be free before they wake up. The game will want some more too.</summary>
-    private const ulong Room = 1500UL << 20;
+    /// <summary>
+    /// Bytes that must be free before they wake up, because the game will want some more too, and so that they may stay awake. With less Windows
+    /// takes their memory first, but every question would fetch it back from the drive, and the game would stand still for that.
+    /// </summary>
+    private const ulong Room = 1500UL << 20, LastRoom = 600UL << 20;
     /// <summary>Milliseconds of a try: the longest one, what is still recorded after the button is up, and until an answer comes.</summary>
     private const int LongestTry = 20_000, Tail = 250, LongestWait = 60_000;
     private readonly EarsSurroundings _with;
@@ -78,7 +87,16 @@ internal sealed class EarsService : IAppService, IEarsDesk
         _ => ServiceState.Off with { Text = "" },
     };
 
-    public void Apply(AppSettings settings) => _settings = settings;
+    public void Apply(AppSettings settings)
+    {
+        // Off is off: whoever does without the engineer gets the memory back at once, and when he comes back that start was not in vain.
+        if (_settings.Engineer.On && !settings.Engineer.On)
+        {
+            Local.Sleep();
+            _vain = 0;
+        }
+        _settings = settings;
+    }
 
     public void Check()
     {
@@ -86,12 +104,12 @@ internal sealed class EarsService : IAppService, IEarsDesk
         // Without a button to talk with nobody would ever ask them.
         var isNeeded = _store.IsReady && _with.HasSession() && _with.InUse() && _settings.Buttons.Has(CommandKind.Talk);
         if (isNeeded) _neededAt = _clock.GetTimestamp();
-        var obstacle = isNeeded ? Obstacle() : "";
-        _trouble = isNeeded && obstacle.Length == 0 ? Local.Fault : obstacle;
+        var obstacle = isNeeded || Local.IsAwake ? Obstacle() : "";
+        _trouble = !isNeeded ? "" : obstacle.Length > 0 ? obstacle : Local.Fault;
         if (Local.IsAwake)
         {
             if (Since(_startedAt) > StartsAgain) _vain = 0;
-            if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb || Since(Math.Max(_neededAt, Local.Asked)) > StaysAwake) Local.Sleep();
+            if (obstacle.Length > 0 || Since(Math.Max(_neededAt, Local.Asked)) > StaysAwake) Local.Sleep();
         }
         else if (isNeeded && obstacle.Length == 0 && Since(_startedAt) > StartsAgain * (1 << Math.Min(_vain, 5)))
         {
@@ -103,21 +121,11 @@ internal sealed class EarsService : IAppService, IEarsDesk
         TimeSpan Since(long at) => at == 0 ? TimeSpan.MaxValue : _clock.GetElapsedTime(at);
     }
 
-    /// <summary>Why they may not wake up now. Any thread.</summary>
+    /// <summary>Why they may not wake up now, or not stay awake. Any thread.</summary>
     private string Obstacle()
     {
         if (_settings.Limits.MaxMemoryMb < IEarsDesk.NeedsMb) return $"With his free ears the app needs up to {IEarsDesk.NeedsMb} MB of memory, and your limit on the page General is {_settings.Limits.MaxMemoryMb} MB. So he does not hear you.";
-        return !Local.IsAwake && FreeMemory < Room ? "Too little memory is free for his ears now, and the game comes first. So he does not hear you. Closing other programs helps." : "";
-    }
-
-    /// <summary>What programs can still get, also where Windows may not put anything on the drive.</summary>
-    private static ulong FreeMemory
-    {
-        get
-        {
-            var status = new MemoryStatus { Size = (uint)Marshal.SizeOf<MemoryStatus>() };
-            return Kernel32.GlobalMemoryStatusEx(ref status) ? Math.Min(status.Free, status.FreePages) : ulong.MaxValue;
-        }
+        return _with.FreeMemory() < (Local.IsAwake ? LastRoom : Room) ? "Too little memory is free for his ears now, and the game comes first. So he does not hear you. Closing other programs helps." : "";
     }
 
     public bool Handle(AppCommand command) => false;

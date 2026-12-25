@@ -31,6 +31,7 @@ public sealed class EarsStoreTests : WithFolder
     private static EarsFile FileOf(string name, byte[] content) => new(name, content.Length, Convert.ToHexString(SHA256.HashData(content)));
 
     private string Place => Path.Combine(_folder, "ears");
+    private IEnumerable<EarsFile> Kept => _downloads.SelectMany(download => download.Kept);
 
     private EarsStore Store() => new(_web, Place, _downloads, _clock, _ => _free);
 
@@ -61,8 +62,8 @@ public sealed class EarsStoreTests : WithFolder
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_folder)!, "evil.dll"));
         using var again = Store();
         Assert.True(again.IsReady);
-        var held = EarsParts.Hold(Place, _downloads.SelectMany(download => download.Kept));
-        Assert.Equal(2, held!.Count);
+        var held = EarsParts.Hold(Place, Kept, out var wrong);
+        Assert.Equal((2, ""), (held.Count, wrong));
         foreach (var file in held) file.Dispose();
     }
 
@@ -109,6 +110,20 @@ public sealed class EarsStoreTests : WithFolder
         store.Get();
         await store.Work;
         Assert.True(store.IsReady);
+    }
+
+    /// <summary>Asked to go on after 100,000 bytes it gives something else, however often he tries.</summary>
+    [Theory]
+    [InlineData(206, "bytes 0-299999/300000")]
+    [InlineData(416, "bytes */300000")]
+    public async Task A_server_that_loses_its_place_is_asked_for_the_whole_file(int status, string range)
+    {
+        _web.On(Package, call => Give(call, _package)).On(Model, call => Give(call, _model, until: 100_000)).On(Model, status, "something else", new WebHeader("Content-Range", range)).On(Model, call => Give(call, _model));
+        using var store = Store();
+        store.Get();
+        await store.Work;
+        Assert.True(store.IsReady);
+        Assert.Empty(_web.Calls.Last().Headers);
     }
 
     [Fact]
@@ -223,21 +238,47 @@ public sealed class EarsStoreTests : WithFolder
         Assert.Equal((EarsStep.Stopped, "Windows could not save the files. Please try again."), (store.State.Step, store.State.Text));
     }
 
-    [Fact]
-    public async Task A_file_that_somebody_has_changed_is_noticed_before_it_is_used()
+    /// <summary>A virus scanner that takes the small library away again and again must not cost him 680 MB every time.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_file_that_is_changed_or_gone_is_noticed_before_it_is_used_and_only_this_one_comes_again(bool isGone)
     {
         _web.On(Package, call => Give(call, _package)).On(Model, call => Give(call, _model));
         using var store = Store();
         store.Get();
         await store.Work;
         var engine = Path.Combine(Place, "engine.dll");
-        await File.WriteAllBytesAsync(engine, [.. _engine[..^1], 1]);
-        // It has the right length, so only a look at every byte finds it.
-        Assert.True(Store().IsReady);
-        Assert.Null(EarsParts.Hold(Place, _downloads.SelectMany(download => download.Kept)));
-        store.Spoiled();
+        if (isGone) File.Delete(engine);
+        else
+        {
+            // It has the right length, so only a look at every byte finds it.
+            await File.WriteAllBytesAsync(engine, [.. _engine[..^1], 1]);
+            Assert.True(Store().IsReady);
+        }
+        var held = EarsParts.Hold(Place, Kept, out var wrong);
+        foreach (var file in held) file.Dispose();
+        Assert.Equal("engine.dll", wrong);
+        store.Spoiled(wrong);
         await store.Work;
-        Assert.Equal((false, EarsStep.Stopped, false), (store.IsReady, store.State.Step, Directory.Exists(Place)));
+        Assert.Equal((false, EarsStep.Stopped), (store.IsReady, store.State.Step));
+        Assert.Equal(["model.onnx"], Files);
+
+        _web.On(Package, call => Give(call, _package));
+        store.Get();
+        await store.Work;
+        Assert.Equal((true, 1), (store.IsReady, _web.Calls.Count(call => call.Address == Model)));
+    }
+
+    [Fact]
+    public async Task A_file_that_another_program_has_for_itself_just_now_is_not_called_damaged()
+    {
+        _web.On(Package, call => Give(call, _package)).On(Model, call => Give(call, _model));
+        using var store = Store();
+        store.Get();
+        await store.Work;
+        using (new FileStream(Path.Combine(Place, "engine.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => EarsParts.Hold(Place, Kept, out _));
     }
 
     [Fact]

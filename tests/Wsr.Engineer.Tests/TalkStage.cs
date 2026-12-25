@@ -102,7 +102,7 @@ internal sealed class TalkStage
             var isWindows = Settings.Voice.Provider == "windows";
             var mouth = isWindows ? Windows : Mouth;
             var parts = new EngineerParts(new(HasQuick ? Quick : null, "quick-model", HasQuick ? "" : "No key yet."), new(HasDeep ? Deep : null, "deep-model", ""),
-                new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore");
+                new(HasVoice && !Writes ? Voice : null, "", ""), new(Writes ? null : mouth, "", ""), new(HasVoice ? Ears : null, "", HasVoice ? "" : "To hear you, the engineer needs a key."), "Kore") { Checker = HasVoice ? Ears : null };
             return new RadioSetup(parts, Windows, Settings, new PictureRules(new Units(true, true), Allowed.Names, Allowed.BoughtSetups) { BoughtLaps = Allowed.BoughtLaps })
             {
                 // The app takes its own voice of two parts for somebody who only reads. That one has a time of its own.

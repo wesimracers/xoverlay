@@ -5,7 +5,7 @@ namespace Wsr.Engineer.Ears;
 /// <summary>What the app and its helper say to each other: one letter, a length, and so many bytes.</summary>
 public static class EarsLine
 {
-    /// <summary>From the helper, once: it can hear now, its files are damaged, or it cannot use them on this PC.</summary>
+    /// <summary>From the helper, once: it can hear now, one of its files is not right (which one), or it cannot use them (why).</summary>
     public const byte Ready = (byte)'r', Damaged = (byte)'d', Broken = (byte)'b';
     /// <summary>A question as sound (16 bit, one channel, <see cref="LocalEars.Rate"/>), and what it says: how certain that is, 0 to 1 as a number of four bytes, and the text.</summary>
     public const byte Sound = (byte)'s', Text = (byte)'t';

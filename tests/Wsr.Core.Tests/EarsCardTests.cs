@@ -68,8 +68,20 @@ public sealed class EarsCardTests
     {
         var stage = Page(new(EarsStep.Stopped, "One of the files was damaged."));
         Assert.True(stage.Shows("One of the files was damaged."));
+        Assert.False(stage.Shows("Remove"));
         stage.Click("Try again");
         Assert.Equal(["get"], _ears.Asked);
+    }
+
+    /// <summary>Hundreds of MB would lie there for good, and nothing on the page would take them away.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(600_000_000)]
+    public void Whoever_gives_up_after_a_part_of_it_gets_his_room_back(long lacks)
+    {
+        _ears.Lacks = lacks;
+        Page(new(EarsStep.Stopped, "The drive is full.", 0.3f, 680_658_249)).Click("Remove what has arrived");
+        Assert.Equal(["remove"], _ears.Asked);
     }
 
     [Fact]

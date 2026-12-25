@@ -6,13 +6,14 @@ namespace Wsr.Engineer.Ears;
 /// Noise is no sentence. Out of an engine, a click or nothing at all the recogniser makes a word now and then: "Yeah.", "Okay.", "Thank you."
 /// Any of them could answer a question of the engineer or tell him that a call was heard. So a press without a voice in it is not even
 /// listened to, and what may be invented is believed only when it was heard clearly. Then he asks again, which costs the driver less.
-/// <para>The limits are from 1,800 noises, of which 524 became words, and 1,467 spoken sentences, a third of them with an engine only 6 dB
-/// below the voice: no noise is left, and of 1,033 sentences that are understood 3 have to be said again.</para>
+/// <para>Measured with 2,408 presses in which only real recorded noises are to be heard, from a dog to an engine: 435 became words and 17 of those are
+/// left, one "no", four times "I don't know", and nothing else that means anything to us. Of 1,033 spoken sentences that are understood 3 have to
+/// be said again, and of 824 people who say a single "yes" or "no" 27.</para>
 /// </summary>
 public static class Noise
 {
     /// <summary>What noises turn into, and a "nope" or a "pior" that was not understood. A real one is heard much more clearly.</summary>
-    private static readonly HashSet<string> Invented = [.. "yeah yep yup sure uh um mm mmm mhm hm hmm mm-hmm uh-huh oh ah ha okay ok thank you well wait what it is it's but i'm h t th w u m p".Split(' ')];
+    private static readonly HashSet<string> Invented = [.. "yeah yep yup sure alright all right uh um mm mmm mhm hm hmm mm-hmm mm-mm uh-huh huh oh ah ahhh ha sh okay ok thank you well wait wow whoa yahoo hello what it is it's but i'm a h o t th w u m p".Split(' ')];
 
     private const float ClearEnough = 0.5f, BeyondDoubt = 0.85f;
 

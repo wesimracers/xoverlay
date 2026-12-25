@@ -25,17 +25,19 @@ internal static partial class EarsHelper
         var folder = Environment.CurrentDirectory;
         using var input = Console.OpenStandardInput();
         using var output = Console.OpenStandardOutput();
-        if (EarsParts.Hold(folder, EarsParts.All.SelectMany(download => download.Kept)) is not { } held)
-        {
-            EarsLine.Write(output, EarsLine.Damaged, []);
-            return 1;
-        }
+        IReadOnlyList<FileStream> held;
         Sherpa ears;
         try
         {
+            held = EarsParts.Hold(folder, EarsParts.All.SelectMany(download => download.Kept), out var wrong);
+            if (wrong.Length > 0)
+            {
+                EarsLine.Write(output, EarsLine.Damaged, Encoding.UTF8.GetBytes(wrong));
+                return 1;
+            }
             ears = new Sherpa(folder, Threads);
         }
-        catch (Exception error) when (error is Win32Exception or InvalidOperationException or EntryPointNotFoundException)
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
             EarsLine.Write(output, EarsLine.Broken, Encoding.UTF8.GetBytes(error.Message));
             return 1;

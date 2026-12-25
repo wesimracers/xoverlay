@@ -91,8 +91,11 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal("Box this lap?", await question);
         Assert.Equal("gap ahead", await AskAsync(_ears));
         Assert.Single(_started);
+        Assert.Equal(900, _ears.Cost.Memory);
         _ears.Sleep();
         Assert.Equal((false, true), (_ears.IsAwake, _started.First().IsGone));
+        // The race asks every second, and what has ended would answer with an error every time.
+        Assert.Equal(default, _ears.Cost);
     }
 
     [Fact]
@@ -175,16 +178,47 @@ public sealed class LocalEarsTests : WithFolder
         Assert.InRange(clock.Seconds, 20, 30);
     }
 
+    /// <summary>Beside a game that needs every core each question cost two pictures, and behind everybody else none, with the same time to the answer.</summary>
     [Fact]
-    public async Task Damaged_files_are_thrown_away_and_he_knows_what_to_do()
+    public async Task It_works_behind_everybody_else_and_comes_forward_only_when_an_answer_is_late()
     {
-        _scripts.Enqueue((_, output) => EarsLine.Write(output, EarsLine.Damaged, []));
+        var clock = new FakeTime(running: 0);
+        using var ears = Ears(clock);
+        using var goOn = new ManualResetEventSlim();
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            Say(output, "How is my fuel?");
+            EarsLine.Read(input);
+            goOn.Wait();
+            Say(output, "Box this lap?");
+            EarsLine.Read(input);
+        });
+        Assert.Equal("How is my fuel?", await AskAsync(ears));
+        var helper = _started.Single();
+        Assert.DoesNotContain(true, helper.Hurries);
+        var question = AskAsync(ears);
+        await clock.Until(() => helper.Hurries.Contains(true));
+        Assert.InRange(clock.Seconds, 1, 3);
+        goOn.Set();
+        Assert.Equal("Box this lap?", await question);
+        Assert.False(helper.Hurries.Last());
+    }
+
+    [Fact]
+    public async Task A_damaged_file_is_thrown_away_and_he_knows_what_to_do()
+    {
+        Directory.CreateDirectory(_store.Folder);
+        foreach (var name in (string[])["bad.onnx", "good.onnx"]) await File.WriteAllTextAsync(Path.Combine(_store.Folder, name), "x");
+        _scripts.Enqueue((_, output) => EarsLine.Write(output, EarsLine.Damaged, "bad.onnx"u8));
         var error = await FailsAsync(_ears);
         Assert.Equal(("ears_off", false), (error.Code, error.Retryable));
-        Assert.Contains("get them again", error.Message, StringComparison.Ordinal);
+        Assert.Contains("The page Engineer gets it again", error.Message, StringComparison.Ordinal);
         await _store.Work;
         Assert.Equal(EarsStep.Stopped, _store.State.Step);
         Assert.False(_ears.IsThere);
+        Assert.Equal(["good.onnx"], Directory.GetFiles(_store.Folder).Select(file => Path.GetFileName(file)));
     }
 
     [Fact]
@@ -228,8 +262,13 @@ public sealed class LocalEarsTests : WithFolder
     // "Nope" and "pior", when they are not understood.
     [InlineData("Yep.", 0.8f, "")]
     [InlineData("Sure.", 0.75f, "")]
-    // No noise has ever said this one.
+    // Real recordings: somebody claps, a pig grunts, somebody sneezes.
+    [InlineData("All right.", 0.54f, "")]
+    [InlineData("Alright.", 0.63f, "")]
+    [InlineData("Yahoo", 0.81f, "")]
+    // These a driver has to be heard with. Of 2,408 noises one became a "no" that is believed, and none a "yes".
     [InlineData("No.", 0.55f, "No.")]
+    [InlineData("Yes.", 0.6f, "Yes.")]
     [InlineData("Remind me on lap twenty.", 0.7f, "Remind me on lap twenty.")]
     public async Task A_word_that_noise_becomes_counts_only_when_it_was_clearly_heard(string text, float certainty, string heard)
     {
@@ -325,6 +364,16 @@ public sealed class LocalEarsTests : WithFolder
         foreach (var line in Words.Picture.Lines(sentences)) Assert.Equal(line[1], NearSounds.Repair(line[1], Languages.Parse(line[0]), []));
     }
 
+    /// <summary>The search in a minute of talk took a core of the processor for one or two seconds, beside a game.</summary>
+    [Fact]
+    public void In_a_long_story_nobody_looks_for_words_that_only_sound_alike()
+    {
+        const string slip = "What's my best lot?", meant = "What's my best lap?";
+        Assert.Equal(meant, NearSounds.Repair(slip, Language.English, []));
+        var story = string.Join(' ', Enumerable.Repeat(meant, 5).Append(slip));
+        Assert.Equal(story, NearSounds.Repair(story, Language.English, []));
+    }
+
     [Fact]
     public void The_name_of_a_rival_or_a_corner_is_never_taken_for_another_word()
     {
@@ -371,8 +420,11 @@ public sealed class LocalEarsTests : WithFolder
 
         public Stream Input => _in;
         public Stream Output => _out;
-        public (TimeSpan, float) Cost => (TimeSpan.FromSeconds(1), 900);
+        public (TimeSpan, float) Cost => IsGone ? throw new InvalidOperationException("Windows knows no such program.") : (TimeSpan.FromSeconds(1), 900);
         public bool IsGone { get; private set; }
+        /// <summary>Whenever it was told how much of the processor it gets.</summary>
+        public ConcurrentQueue<bool> Hurries { get; } = [];
+        public void Hurry(bool on) => Hurries.Enqueue(on);
 
         public void Dispose()
         {

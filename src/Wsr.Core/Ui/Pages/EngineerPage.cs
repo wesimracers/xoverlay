@@ -147,7 +147,7 @@ public sealed class EngineerPage : Page
             }
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
-        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. The free ears hear you and Windows speaks, or a key does both.", 220, out var end))
+        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking only. He hears you with his free ears or a key, and speaks with Windows or a key.", 220, out var end))
         {
             var manage = ui.LinkAt(end.X, end.Y, end.Height, "Manage usage", out var open);
             if (open) ui.Host.OpenLink("https://chatgpt.com/settings/usage");

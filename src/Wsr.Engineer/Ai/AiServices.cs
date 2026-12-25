@@ -21,10 +21,16 @@ public sealed record AiService(string Id, string Name, AiAccess Access, bool Thi
 public sealed record Chosen<T>(T? Part, string Model, string Missing) where T : class;
 
 /// <param name="Mouth">The same voice as <paramref name="Voice"/>, for calls that are prepared.</param>
-/// <param name="Ears">Listens for a voice that cannot hear itself, and checks the clips of a mouth that may change words.</param>
+/// <param name="Ears">Listens for a voice that cannot hear itself.</param>
 /// <param name="VoiceName">For <paramref name="Voice"/> and <paramref name="Mouth"/>.</param>
 public sealed record EngineerParts(Chosen<IBrain> Quick, Chosen<IBrain> Deep, Chosen<ILiveVoice> Voice, Chosen<ITextToSpeech> Mouth, Chosen<ISpeechToText> Ears, string VoiceName)
 {
+    /// <summary>
+    /// Writes down what the mouth has said, before that is kept: of the same service, whoever hears the driver. The free ears of this PC take "box"
+    /// in a Portuguese or Spanish sentence for something else, and would throw away every third of the sentences that he has paid for.
+    /// </summary>
+    public ISpeechToText? Checker { get; init; }
+
     /// <summary>The service that gets to hear the driver. Null when nobody can.</summary>
     public string? Listener => Voice.Part is null or CascadeVoice or OtherEars ? Ears.Part?.Provider : Voice.Part.Provider;
 
@@ -85,18 +91,19 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
 
         var model = mouth.Provider == settings.Voice.Provider ? settings.Voice.Model : "";
         var name = VoiceNameFor(mouth.Voices, settings);
+        var checker = EarsOf(mouth.Provider);
         // OpenAI's live voice hears the driver itself. It also makes the clips: another model could be another person.
         if (mouth.Provider == "openai")
         {
             if (model.Length == 0) model = OpenAiModels.Live[0];
             var live = new GptLiveVoice(web, credentials, spending);
             // Whoever has said that this PC listens must not be heard by anybody else, also not while its ears are missing.
-            return settings.Ears.Provider != LocalEars.Id ? new(quick, deep, new(live, model, silent), new(mouth, model, silent), ears with { Missing = "" }, name)
-                : new(quick, deep, new(ears.Part is { } own ? new OtherEars(live, own, ears.Model) : new CascadeVoice(null, "", mouth), model, silent), new(mouth, model, silent), ears, name);
+            return settings.Ears.Provider != LocalEars.Id ? new(quick, deep, new(live, model, silent), new(mouth, model, silent), ears with { Missing = "" }, name) { Checker = checker }
+                : new(quick, deep, new(ears.Part is { } own ? new OtherEars(live, own, ears.Model) : new CascadeVoice(null, "", mouth), model, silent), new(mouth, model, silent), ears, name) { Checker = checker };
         }
         // Two sentences at once only where the mouth is ours: whether others can do it is not known.
         var voice = new CascadeVoice(ears.Part, ears.Model, mouth, mouth.Provider == "windows" ? 1 : 2);
-        return new(quick, deep, new(voice, model, silent), new(mouth, model, silent), ears, name);
+        return new(quick, deep, new(voice, model, silent), new(mouth, model, silent), ears, name) { Checker = checker };
     }
 
     /// <summary>The voice the driver has chosen, otherwise one for his language. The first three of every list are meant for the three characters.</summary>
@@ -123,16 +130,17 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     private Chosen<ISpeechToText> ChooseEars(ProviderChoice choice, string? voice)
     {
         var (id, missing) = Choose(choice.Provider, [.. Ears.Where(id => id == voice), LocalEars.Id, .. Ears], service => service.Hears, "listen", NoEars);
-        ISpeechToText? ears = id switch
-        {
-            "openai" => new OpenAiEars(web, credentials, spending),
-            "google" => new GeminiEars(web, credentials, spending),
-            "xai" => new GrokEars(web, credentials, spending),
-            LocalEars.Id => here,
-            _ => null,
-        };
-        return new(ears, choice.Provider.Length > 0 ? choice.Model : "", missing);
+        return new(EarsOf(id), choice.Provider.Length > 0 ? choice.Model : "", missing);
     }
+
+    private ISpeechToText? EarsOf(string id) => id switch
+    {
+        "openai" => new OpenAiEars(web, credentials, spending),
+        "google" => new GeminiEars(web, credentials, spending),
+        "xai" => new GrokEars(web, credentials, spending),
+        LocalEars.Id => here,
+        _ => null,
+    };
 
     /// <summary>The engineer is never silent for want of a key: until there is one, Windows speaks.</summary>
     private (ITextToSpeech? Mouth, string Missing) ChooseMouth(EngineerSettings settings)
