@@ -82,7 +82,7 @@ public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car
 /// <param name="PerLap">Seconds a saving lap costs against the driver's own normal laps.</param>
 /// <param name="ExtraStop">Seconds one more stop would cost.</param>
 /// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
-public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust)
+public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust)
 {
     /// <summary>He has saved for some laps, and only a few normal ones could tell what that costs.</summary>
     public bool NeedsNormalLaps => Trust == Trust.Unknown && SavingLaps >= 5;

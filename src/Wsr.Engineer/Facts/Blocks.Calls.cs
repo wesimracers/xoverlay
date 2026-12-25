@@ -242,7 +242,7 @@ internal sealed partial class Blocks
             // "P six in class, P six overall" says the same thing twice.
             var place = _order.PlaceOf(race.Me);
             if (race.Strategy.NetPosition == place) Sheet.Drop("me.net_place");
-            if (race.Standings.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
+            if (_order.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
@@ -408,6 +408,8 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
+            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
+            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
