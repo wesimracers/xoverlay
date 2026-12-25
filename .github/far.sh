@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -c Release --nologo -v q 2>&1 | grep -vE "VSTEST|Test run for|A total|^$" | tail -60
+export PLAN_OUT=$PWD/out; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q -p:RunAnalyzers=false --filter FullyQualifiedName~ZPlanProbe 2>&1 | tail -15
