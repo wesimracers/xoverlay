@@ -21,6 +21,8 @@ internal sealed class StageLine : IVoiceLine
 
     public List<(double From, double Until, string Text, Call Call)> Heard { get; } = [];
     public List<Call> Prepared { get; } = [];
+    /// <summary>How much of the sentence on the air is over.</summary>
+    public float Share => _call is null ? 1 : (float)Math.Clamp((_now - _from) / (_until - _from), 0, 1);
     public LineState State => Listening ? LineState.Listening : _call is not null ? LineState.Speaking : LineState.Silent;
     public Spoken? Last { get; private set; }
 

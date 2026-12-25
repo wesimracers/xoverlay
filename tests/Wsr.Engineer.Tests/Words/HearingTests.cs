@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Words;
 
@@ -11,7 +12,7 @@ public sealed class HearingTests
         var wrong = new List<string>();
         foreach (var line in Picture.Lines("heard.txt"))
             if (Text(Hearing.Understand(line[1], Languages.Parse(line[0]))) is var heard && heard != line[2]) wrong.Add($"{line[0]} \"{line[1]}\" is {line[2]}, not {heard}");
-        Assert.Empty(wrong);
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
     }
 
     [Fact]
@@ -44,6 +45,50 @@ public sealed class HearingTests
         Assert.All(Enum.GetValues<Language>(), language => Assert.InRange(Hearing.RacingWords(language).Distinct().Count(), 50, 100));
         Assert.Contains("freada", Hearing.RacingWords(Language.Brazil));
         Assert.Contains("travagem", Hearing.RacingWords(Language.Portugal));
+    }
+
+    [Fact]
+    public void What_a_driver_orders_for_his_stop_is_understood_in_all_languages()
+    {
+        var wrong = new List<string>();
+        foreach (var line in Picture.Lines("ordered.txt"))
+            if (Text(Hearing.Understand(line[1], Languages.Parse(line[0])).Wish) is var heard && heard != line[2]) wrong.Add($"{line[0]} \"{line[1]}\" is {line[2]}, not {heard}");
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>Nobody wants to hear "four new tyres, yes?" when he has asked something or speaks of his car.</summary>
+    [Theory]
+    [InlineData("said.txt")]
+    [InlineData("puzzles.txt")]
+    [InlineData("for-a-brain.txt")]
+    public void What_he_asks_and_what_he_says_of_his_car_is_no_order(string file)
+    {
+        string[] orders = ["Fill her up at the next stop.", "Fill the tank.", "Fill it up.", "Put in a full tank.", "P\u00f5e um litro a mais."];
+        var wrong = Picture.Lines(file).Where(line => !orders.Contains(line[1]) && Hearing.Understand(line[1], Languages.Parse(line[0])).Kind == HeardKind.PitOrder).Select(line => $"{line[0]} {line[1]}").ToList();
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>In the order of the file: fuel, tyres, windscreen, repair, answer.</summary>
+    private static string Text(StopWish? wish)
+    {
+        if (wish is null) return "nothing";
+        var tyres = wish.Tyres switch
+        {
+            null => "", PitService.None => "no tyres", PitService.AllTyres => "tyres",
+            var some => "tyres" + string.Concat(new[] { (PitService.LeftFront, " lf"), (PitService.RightFront, " rf"), (PitService.LeftRear, " lr"), (PitService.RightRear, " rr") }.Where(wheel => (some & wheel.Item1) != 0).Select(wheel => wheel.Item2)),
+        };
+        string[] parts =
+        [
+            wish.Fuel switch
+            {
+                StopFuel.Unsaid => "", StopFuel.Nothing => "no fuel", StopFuel.ToTheEnd => "fuel to the end", StopFuel.FullTank => "full tank", StopFuel.Some => "some fuel",
+                _ => $"{wish.Change switch { > 0 => "+", < 0 => "-", _ => "" }}{wish.Amount:0.##}{wish.Unit switch { StopUnit.Litres => " L", StopUnit.Gallons => " gal", StopUnit.Laps => " laps", StopUnit.Percent => " %", _ => "" }}",
+            },
+            tyres + (wish.Kind == '\0' ? "" : $" {wish.Kind}"), wish.IsTwo ? "which two" : "", wish.Keeps == 0 ? "" : "keeps" + string.Concat(new[] { (PitService.LeftFront, " lf"), (PitService.RightFront, " rf"), (PitService.LeftRear, " lr"), (PitService.RightRear, " rr") }.Where(wheel => (wish.Keeps & wheel.Item1) != 0).Select(wheel => wheel.Item2)),
+            wish.Windscreen switch { true => "windscreen", false => "no windscreen", _ => "" }, wish.FastRepair switch { true => "repair", false => "no repair", _ => "" }, wish.Nothing ? "all off" : "",
+            wish.Agrees switch { true => "yes", false => "no", _ => "" },
+        ];
+        return (wish.Names && !wish.IsOrder ? "open " : "") + string.Join(", ", parts.Where(part => part.Length > 0));
     }
 
     /// <summary>"Order GapUnder 1.5 Behind", "fuel", "SayAgain", "Reply stay".</summary>

@@ -49,7 +49,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
-    private Action<IGameReader?, bool>? _looks;
     /// <summary>The game we follow. / One that runs but gives nothing.</summary>
     private IGameReader? _reader, _silent;
     /// <summary>How often each game had news since ours stands still.</summary>
@@ -102,12 +101,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// the same ones. It must be quick and must not throw. Only before <see cref="Start"/>.
     /// </summary>
     public void WatchFirst(Action<RaceState, Frame, RaceInfo> watcher) => _first = watcher;
-
-    /// <summary>
-    /// Sees the game itself after every reading, whether that has brought news or not, and null when it has gone: for whoever writes down what the game hands out.
-    /// It must be quick. Only before <see cref="Start"/>.
-    /// </summary>
-    public void WatchGame(Action<IGameReader?, bool> looks) => _looks = looks;
 
     /// <summary>Runs something on the race thread soon.</summary>
     public void Post(Action action)
@@ -274,9 +267,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Step()
     {
         var frame = _frame;
-        var result = _reader!.Read(frame);
-        ShowGame(_reader, result == ReadResult.Fresh);
-        switch (result)
+        switch (_reader!.Read(frame))
         {
             case ReadResult.Nothing:
                 if (Clock - _race.Frame.Clock < 2) return;
@@ -314,7 +305,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         Log.Info($"{_reader!.Sim} {why}");
         _reader.Close();
         _reader = next;
-        ShowGame(null, hasNews: false);
         ForgetOthers();
         _race.GoSilent();
         if (!CatchesUp) _race.Keep();
@@ -339,18 +329,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         catch (Exception error)
         {
             Log.Error("watcher", error);
-        }
-    }
-
-    private void ShowGame(IGameReader? game, bool hasNews)
-    {
-        try
-        {
-            _looks?.Invoke(game, hasNews);
-        }
-        catch (Exception error)
-        {
-            Log.Error("watching the game", error);
         }
     }
 

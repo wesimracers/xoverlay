@@ -407,7 +407,7 @@ public sealed class LocalEarsTests : WithFolder
     }
 
     /// <summary>What it is told to do runs on a thread of its own, as in the real one.</summary>
-    internal sealed class PretendHelper : IEarsHelper
+    private sealed class PretendHelper : IEarsHelper
     {
         private readonly AnonymousPipeServerStream _in = new(PipeDirection.Out), _out = new(PipeDirection.In);
 

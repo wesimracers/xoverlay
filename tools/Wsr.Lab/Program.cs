@@ -88,7 +88,7 @@ static int Usage()
     Console.WriteLine("wsr-lab replay <recording.wsr> [nameless=<copy without names.wsr>]");
     Console.WriteLine("wsr-lab replay demo [scene=iracing|lmu] [time=600]");
     Console.WriteLine("wsr-lab target <lap.blap> ... [telemetry.ibt ...], or target <output.png> [scale=1] [ground=bright|dark] [colours=blind] [ahead=3]");
-    Console.WriteLine("wsr-lab look <game-....look of a debug folder, or file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
+    Console.WriteLine("wsr-lab look <file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
     Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble|short|oval] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
     Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");

@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
-using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -45,7 +44,7 @@ internal sealed class TalkStage
         (Quick, Deep, Ears) = (new StageBrain(this, "quick"), new StageBrain(this, "deep"), new StageEars(this));
         if (settings is not null) Settings = settings;
         prepare?.Invoke(this);
-        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump) { Book = Book };
+        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump);
         Radio.Changed += () => Cards.Add(Radio.Card);
         Radio.Tapped += () => Taps++;
         Radio.Direct = (heard, race) =>
@@ -74,8 +73,6 @@ internal sealed class TalkStage
     /// <summary>What may leave this PC.</summary>
     public (bool Names, bool BoughtSetups, bool BoughtLaps) Allowed { get; set; } = (true, false, false);
     public ClipStore? Store { get; set; }
-    /// <summary>What the switch "Debug" keeps. To be set before the radio is there.</summary>
-    public DebugBook Book { get; set; } = DebugBook.None;
     /// <summary>False: the driver's own limit is reached.</summary>
     public bool MaySpend { get; set; } = true;
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
