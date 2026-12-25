@@ -148,6 +148,23 @@ public sealed class PagesTests
         Assert.False(app.Settings.SamePlaces || app.Settings.Overlay(spec, null, Sim.LeMansUltimate).On);
     }
 
+    /// <summary>The shape is the same in every game, so no game may keep the size of the other shape.</summary>
+    [Fact]
+    public void Another_shape_begins_with_its_own_size_in_every_game()
+    {
+        var app = App(app => app.Settings.Meet(Sim.IRacing));
+        var spec = app.Overlays.Single(overlay => overlay.Spec.Id == "map").Spec;
+        app.Settings.Change(spec, Sim.IRacing, now => (now.Width, now.Height, now.TextSize) = (500, 400, 1.2f));
+        app.Settings.Meet(Sim.LeMansUltimate);
+        app.Status = app.Status with { Sim = Sim.LeMansUltimate };
+        Open("Overlays", app).Click("Map").Click("Strip");
+        foreach (var game in (Sim[])[Sim.IRacing, Sim.LeMansUltimate])
+        {
+            var now = app.Settings.Overlay(spec, null, game);
+            Assert.Equal(("strip", 0, 0, 1.2f), (now.Options["shape"], now.Width, now.Height, now.TextSize));
+        }
+    }
+
     [Fact]
     public void Gaps_in_the_standings_can_be_live()
     {
