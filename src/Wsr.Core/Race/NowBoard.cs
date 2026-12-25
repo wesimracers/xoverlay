@@ -75,6 +75,11 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     private const float Close = 1, StillClose = 1.3f, QuickerBy = 0.05f;
     /// <summary>Seconds a lap. From here other tyres are news, and again when they pay so much more: he may have good reasons to stay out until his stop.</summary>
     private const float WorthChanging = 0.3f, PayMore = 1;
+    /// <summary>
+    /// Laps to go. With more of them nobody can say of a car one lap away that it is not his race: in a recorded race five of six such cars were on
+    /// the other side of him at the flag, one of them told as "P six, a lap down. Not your race".
+    /// </summary>
+    private const int ALapDecides = 30;
     /// <summary>Until when each car was told as a duel.</summary>
     private readonly double[] _toldUntil = new double[Frame.MaxCars];
     private double _next, _changedAt, _changeUntil, _duelSince, _duelSeen;
@@ -300,7 +305,7 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
             topic = topic with { Place = Quicker(_duel) };
             if (IsNews(_duel, ShowFight)) return true;
         }
-        if (threat < 0.05f && row.LapsApart != 0)
+        if (threat < 0.05f && Math.Abs(row.LapsApart) * ALapDecides > Race.Finish.LapsToGo)
         {
             topic = topic with { Kind = NowKind.NotYourRace };
             if (IsNews(_duel, ShowNotYours)) return true;
