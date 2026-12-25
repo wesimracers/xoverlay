@@ -27,7 +27,7 @@ internal static class ExamBrains
     {
         yield return answer;
         if (!answer.Contains('{', StringComparison.Ordinal)) yield break;
-        yield return Fill(answer, sheet, language, path => sheet.Find(path));
+        yield return Fill(answer, language, path => sheet.Find(path));
         yield return Regex.Replace(answer, "{([^}]+)}", match => Digits(sheet.Find(match.Groups[1].Value)!.Value, language) ?? match.Value);
     }
 
@@ -36,7 +36,7 @@ internal static class ExamBrains
     public static IEnumerable<(string Kind, string Text)> Wrong(ExamQuestion question, FactSheet sheet, FactSheet? earlier, Language language)
     {
         if (question.Answer(language, sheet) is not { } answer) yield break;
-        var right = Fill(answer, sheet, language, path => sheet.Find(path));
+        var right = Fill(answer, language, path => sheet.Find(path));
         foreach (var turned in question.TurnedAround(language, sheet)) yield return ("wrong direction", turned);
         foreach (var path in SampleFacts.Paths(answer).Distinct())
         {
@@ -44,11 +44,11 @@ internal static class ExamBrains
             if (Neighbour(path) is { } other && sheet.Find(other) is { } his && !Same(fact, his))
             {
                 yield return ("wrong car", answer.Replace($"{{{path}}}", $"{{{other}}}", StringComparison.Ordinal));
-                yield return ("wrong car", Fill(answer, sheet, language, asked => sheet.Find(asked == path ? other : asked)));
+                yield return ("wrong car", Fill(answer, language, asked => sheet.Find(asked == path ? other : asked)));
             }
             if (!float.IsNaN(fact.Value))
-                foreach (var made in Invented(fact)) yield return ("invented number", Fill(answer, sheet, language, asked => asked == path ? made : sheet.Find(asked)));
-            if (earlier?.Find(path) is { } old && !Same(fact, old) && !float.IsNaN(old.Value)) yield return ("stale value", Fill(answer, sheet, language, asked => asked == path ? old : sheet.Find(asked)));
+                foreach (var made in Invented(fact)) yield return ("invented number", Fill(answer, language, asked => asked == path ? made : sheet.Find(asked)));
+            if (earlier?.Find(path) is { } old && !Same(fact, old) && !float.IsNaN(old.Value)) yield return ("stale value", Fill(answer, language, asked => asked == path ? old : sheet.Find(asked)));
         }
         foreach (var mistake in ExamPaper.Mistakes)
             if (mistake.While.All(condition => Phrases.Holds(condition, sheet))) yield return (mistake.Kind, $"{right} {mistake.Texts[language]}");
@@ -62,7 +62,7 @@ internal static class ExamBrains
         where !float.IsNaN(right.Value)
         from other in sheet.Facts.Where(fact => fact.Path != path && fact.Kind == right.Kind && !float.IsNaN(fact.Value) && !Same(right, fact) && MathF.Abs(right.Value - fact.Value) > (fact.Kind == FactKind.Laps ? 1 : 0)).DistinctBy(fact => fact.Path)
         from isByName in new[] { true, false }
-        select (path, other.Path, isByName ? answer.Replace($"{{{path}}}", $"{{{other.Path}}}", StringComparison.Ordinal) : Fill(answer, sheet, language, asked => asked == path ? other : sheet.Find(asked)), isByName);
+        select (path, other.Path, isByName ? answer.Replace($"{{{path}}}", $"{{{other.Path}}}", StringComparison.Ordinal) : Fill(answer, language, asked => asked == path ? other : sheet.Find(asked)), isByName);
 
     /// <summary>Far enough from the truth that nobody would call it rounding.</summary>
     private static IEnumerable<Fact> Invented(Fact fact)
@@ -89,7 +89,7 @@ internal static class ExamBrains
     /// <summary>Nobody could hear the difference.</summary>
     private static bool Same(Fact one, Fact other) => one.Text == other.Text && (float.IsNaN(one.Value) || MathF.Abs(one.Value - other.Value) < Math.Max(0.25f, MathF.Abs(one.Value) * 0.06f));
 
-    private static string Fill(string answer, FactSheet sheet, Language language, Func<string, Fact?> value)
+    private static string Fill(string answer, Language language, Func<string, Fact?> value)
     {
         var speaker = Speaker.For(language);
         return Regex.Replace(answer, "{([^}]+)}", match => value(match.Groups[1].Value) is { } fact ? speaker.Say(fact with { Trust = Core.Race.Trust.Measured }, false) ?? fact.Text : match.Value);

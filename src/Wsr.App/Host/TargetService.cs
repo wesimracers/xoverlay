@@ -39,8 +39,6 @@ internal sealed class TargetService(IAppModel app, RaceLoop loop, OverlayContext
         }
     }
 
-    public bool NeedsEveryFrame => app.Settings.Race.Target.Sound;
-
     // ---- window thread ----
 
     public void Apply(AppSettings settings) => _device = settings.Engineer;
