@@ -95,7 +95,8 @@ public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, floa
 public enum NextKind : byte { StopWindow, PlannedStop, RivalStop, LeaderLapsMe, LastLap, LowSun }
 
 /// <summary>Something to come within the next laps, for the strip. Only what is at least 70% sure.</summary>
-public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap, int Car);
+/// <param name="At">Share of the lap: the corner before which the low sun stands in his eyes. NaN for everything else.</param>
+public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap, int Car, float At = float.NaN);
 
 /// <summary>What a rival will probably do next.</summary>
 /// <param name="LapsUntilStop">Most likely laps until the next stop, NaN when none is expected.</param>
