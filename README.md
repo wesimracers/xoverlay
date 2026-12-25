@@ -52,7 +52,7 @@ It only reads the games. It never touches pedals, steering or the memory of a ga
 
 ## Your data
 
-Everything stays on your PC. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
+Everything stays on your PC. Keys are encrypted by Windows. With the free ears your voice stays here too. Only with a key or a sign-in an AI service gets the numbers of the race and what you say, and driver names only if you leave that switched on. We have no server and no statistics. [Privacy](docs/PRIVACY.md)
 
 ## Build it yourself
 
