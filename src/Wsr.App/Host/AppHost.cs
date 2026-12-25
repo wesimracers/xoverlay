@@ -36,6 +36,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
+    /// <summary>The page that the last notification was about.</summary>
+    private string _toldOf = "";
 
     public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
@@ -90,9 +92,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     }
 
     /// <summary>For a driver who has no window of ours before him: a notification of Windows, and a click on it opens the settings. Never while a game has a session.</summary>
-    public void Tell(string title, string text)
+    /// <param name="page">What it is about. Empty when the window shall open as he has left it.</param>
+    public void Tell(string title, string text, string page = "")
     {
-        if (!_parts.Loop.Status.Connected && !MainWindow.IsInFront) _tray.Notify(title, text);
+        if (_parts.Loop.Status.Connected || MainWindow.IsInFront) return;
+        _toldOf = page;
+        _tray.Notify(title, text);
     }
 
     public int Run(bool openWindow)
@@ -317,9 +322,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is Tray.NotificationClicked:
-                // Notifications tell about setups only.
-                Service<ShopDesk>().OpensPage = true;
-                _shell.Open("Setup");
+                if (_toldOf.Length > 0) _shell.Open(_toldOf);
+                // There the downloads have a tab of their own.
+                if (_toldOf == "Setup") Service<ShopDesk>().OpensPage = true;
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is User32.WM_RBUTTONUP:
