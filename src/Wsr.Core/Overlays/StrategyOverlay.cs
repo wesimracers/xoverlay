@@ -101,7 +101,7 @@ public sealed class StrategyOverlay : Overlay
         ],
     };
 
-    public override bool HasData(OverlayContext context) => context.Race.Session.IsRace && !context.Race.Finish.Finished;
+    public override bool HasData(OverlayContext context) => context.Race is { Session.IsRace: true, Finish.Finished: false, IsFilm: false };
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
         ((Laps * CellWidth(style)) + (4 * style.Unit), HeadHeight(style) + (style.Switch("strip") ? StripHeight(style) : 0) + ((int)style.Number("choices") * style.RowHeight) + style.Unit);
@@ -448,8 +448,6 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.LastLap => "last lap",
                 OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
-                OrderWhen.LapsLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} laps to go"),
-                OrderWhen.MinutesLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} min to go"),
                 _ => "reminder",
             }, ref used);
         }
