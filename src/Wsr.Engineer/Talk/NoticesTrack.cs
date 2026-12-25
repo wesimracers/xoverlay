@@ -1,6 +1,7 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
@@ -184,7 +185,7 @@ internal sealed class WindNotice() : Notice("wind")
     public override void Look(RaceState race)
     {
         var isKnown = MathF.Abs(MathF.IEEERemainder(race.Frame.Weather.WindFrom - _toldFrom, MathF.Tau)) < Turned;
-        if (race.Weather.WindMatters && race.Track.Corners.Count > 0 && !isKnown) Want(race, "wind.tail", AsLongAsTrue);
+        if (race.Weather.WindMatters && !isKnown && Blocks.Tailwind(race) is not null) Want(race, "wind.tail", AsLongAsTrue);
         else Drop();
     }
 

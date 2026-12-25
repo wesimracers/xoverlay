@@ -1,3 +1,4 @@
+using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -39,6 +40,21 @@ public sealed class FactsPlansTests : IDisposable
         foreach (var language in Enum.GetValues<Language>())
             Assert.Equal(new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call, sheet) is null, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet) is null);
         return new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet, room)?.Text;
+    }
+
+    /// <summary>Who changes to slicks has to know where they will not hold yet.</summary>
+    [Fact]
+    public void When_slicks_are_faster_he_names_the_corner_that_is_still_damp()
+    {
+        Plant(Race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
+        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Say("tyres.switch"));
+        var (corner, damp) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!);
+        _undo.Add(() => damp.SetValue(Race.Weather, 0UL));
+        damp.SetValue(Race.Weather, 1UL << (int)(corner.Apex * FieldScout.Parts));
+        Assert.Matches("^Slicks are faster now, by one point two seconds a lap. Still damp (in|after) turn .+\\.$", Say("tyres.switch"));
+        // When half of the lap is wet, no corner is worth naming.
+        damp.SetValue(Race.Weather, 0xFFFFFUL);
+        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Say("tyres.switch"));
     }
 
     [Fact]

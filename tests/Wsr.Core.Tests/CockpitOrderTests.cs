@@ -110,8 +110,8 @@ public sealed class CockpitOrderTests
     [Fact]
     public void What_he_wants_to_hear_in_every_race_is_watched_from_its_start_and_comes_again()
     {
-        _stage.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.AheadWithin, Value = 2 }, new() { Kind = TellMeKind.BehindEvery, Value = 2 }] };
-        // From 3 seconds to 1 and back again, twice.
+        _stage.Race.Settings = new RaceSettings { TellMe = [new() { Kind = TellMeKind.AheadWithin, Value = 2 }, new() { Kind = TellMeKind.BehindEvery, Value = 2 }, new() { Kind = TellMeKind.BehindWithin, Value = 5 }] };
+        // The car behind is within five seconds from the start on, which is no news. The one ahead goes from 3 seconds to 1 and back again, twice.
         for (var i = 0; i < 2; i++)
         {
             _stage.Cars[1].LapTime = 61;
@@ -121,6 +121,7 @@ public sealed class CockpitOrderTests
         }
         Assert.Equal(2, _due.Count(due => due.Order is { When: OrderWhen.GapUnder, Side: Side.Ahead, Topic: "gap-ahead" }));
         Assert.Equal(4, _due.Count(due => due.Order is { When: OrderWhen.EveryLaps, Side: Side.Behind, Topic: "gap-behind" }));
+        Assert.Equal(6, _due.Count);
         // They take no place away from what he orders while he drives.
         Assert.Null(Orders.Newest);
         for (var lap = 50; lap < 50 + OrderBook.Most; lap++) Assert.True(Ask(OrderWhen.OnLap, lap));

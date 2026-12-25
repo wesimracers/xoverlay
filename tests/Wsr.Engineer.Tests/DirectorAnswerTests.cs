@@ -1,4 +1,5 @@
 using Wsr.Core.Demo;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
@@ -416,6 +417,25 @@ public sealed class DirectorAnswerTests
     }
 
     // ---- orders ----
+
+    [Theory]
+    [InlineData(4, " Most of them in turn ")]
+    [InlineData(1, "left.")]
+    public void Asked_about_his_points_he_names_the_corner_that_has_cost_most_of_them(int each, string words)
+    {
+        var race = OnTrack();
+        var (here, there) = (race.Race.Track.Corners[0].Apex, race.Race.Track.Corners[2].Apex);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Incidents, nameof(IncidentBook.Points), 9);
+            Planted.Set(state.Incidents, nameof(IncidentBook.NextPenaltyAt), 25);
+            Planted.Set<IReadOnlyList<IncidentRecord>>(state.Incidents, nameof(IncidentBook.Session), [new() { Fraction = here, Points = each }, new() { Fraction = here, Points = each }, new() { Fraction = there, Points = 4 }]);
+        };
+        race.Run(1);
+        Assert.True(race.Director.Handle(new Heard(HeardKind.Question, "incidents"), race.Race));
+        race.Run(10);
+        Assert.Contains(words, race.Line.Heard.Last(heard => heard.Call.Name == "answer.incidents").Text, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void An_order_is_read_back_fires_and_is_gone()

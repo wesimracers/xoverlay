@@ -167,7 +167,9 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         var wanted = _settings.TellMe.Select(OrderOf).Distinct().ToList();
         foreach (var gone in _standing.Except(wanted)) Remove(gone);
         // After a restart of the app they may be there already.
-        foreach (var added in wanted.Except(_standing).Except(_open).ToList()) Put(added);
+        foreach (var added in wanted.Except(_standing).Except(_open).ToList())
+            // In the crowd of the start everybody is close: that is no news. It counts when he comes back.
+            if (Put(added) && added.When == OrderWhen.GapUnder) _watches[_open.Count - 1].Told = 1;
         _standing = wanted;
     }
 
