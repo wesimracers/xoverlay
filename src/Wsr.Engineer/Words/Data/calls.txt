@@ -1409,23 +1409,40 @@ es    any  {lap.time}. | {lap.time}, empatas con tu mejor.
 es    any  {lap.time}. | Clavada a tu mejor, {lap.time}.
 ? lap.off_s lap.time
 en    any  {lap.time}. | {lap.time}, {lap.off_s} off.
-en    any  {lap.off_s} off. | {lap.time}. {lap.off_s} off your best.
+en    any  {lap.off_s} off your best. | {lap.time}. {lap.off_s} off your best.
 en    any  {lap.time}. | {lap.off_s} off, {lap.time}.
-en    any  {lap.off_s} off. | {lap.time}, that's {lap.off_s} off.
+en    any  {lap.off_s} off your best. | {lap.time}, that's {lap.off_s} off.
 pt-BR any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-BR any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da sua melhor.
+pt-BR any  {lap.off_s} acima da melhor. | {lap.time}. {lap.off_s} acima da sua melhor.
 pt-BR any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-BR any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-BR any  {lap.off_s} acima da melhor. | {lap.time}, a {lap.off_s} da melhor.
 pt-PT any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-PT any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da tua melhor.
+pt-PT any  {lap.off_s} acima da melhor. | {lap.time}. {lap.off_s} acima da tua melhor.
 pt-PT any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-PT any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-PT any  {lap.off_s} acima da melhor. | {lap.time}, a {lap.off_s} da melhor.
 es    any  {lap.time}. | {lap.time}, a {lap.off_s}.
 es    any  A {lap.off_s} de tu mejor. | {lap.time}. A {lap.off_s} de tu mejor.
 es    any  {lap.time}. | A {lap.off_s}, {lap.time}.
 es    any  A {lap.off_s} de tu mejor. | {lap.time}, {lap.off_s} por encima.
 
 [tip.what] 3
+? tip.wide=yes tip.lost_s tip.where
+en    any  You ran wide {tip.where}, {tip.lost_s}.
+en    any  Wide {tip.where}, that's {tip.lost_s}.
+en    any  {tip.lost_s} went, you were wide {tip.where}.
+en    any  Too wide {tip.where}. {tip.lost_s}.
+pt-BR any  Você saiu aberto {tip.where}, {tip.lost_s}.
+pt-BR any  Aberto {tip.where}, foram {tip.lost_s}.
+pt-BR any  Perdeu {tip.lost_s}, saiu aberto {tip.where}.
+pt-BR any  Aberto demais {tip.where}. {tip.lost_s}.
+pt-PT any  Saíste largo {tip.where}, {tip.lost_s}.
+pt-PT any  Largo {tip.where}, foram {tip.lost_s}.
+pt-PT any  Perdeste {tip.lost_s}, saíste largo {tip.where}.
+pt-PT any  Largo demais {tip.where}. {tip.lost_s}.
+es    any  Te fuiste largo {tip.where}, {tip.lost_s}.
+es    any  Largo {tip.where}, son {tip.lost_s}.
+es    any  Se fueron {tip.lost_s}, te fuiste largo {tip.where}.
+es    any  Demasiado largo {tip.where}. {tip.lost_s}.
 ? tip.slip=yes tip.lost_s tip.where tip.corner
 en    any  {tip.lost_s} went {tip.where}.
 en    any  You left {tip.lost_s} {tip.where}.

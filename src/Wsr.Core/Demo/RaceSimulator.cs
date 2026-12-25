@@ -366,7 +366,9 @@ public sealed partial class RaceSimulator
         WritePlayer(frame, seconds, _cars[me]);
         frame.Weather = new WeatherSample
         {
-            AirTemp = 24, TrackTemp = 31 - weather.Wetness, Wetness = weather.Wetness, DeclaredWet = weather.Wetness >= WeatherSample.WetFrom, Rain = weather.Rain, WindSpeed = 4.2f, WindFrom = 1.1f,
+            AirTemp = 24, TrackTemp = 31 - weather.Wetness, Wetness = weather.Wetness, DeclaredWet = weather.Wetness >= WeatherSample.WetFrom, Rain = weather.Rain,
+            // Le Mans Ultimate keeps it for itself.
+            WindSpeed = _script.Sim == Sim.LeMansUltimate ? float.NaN : 4.2f, WindFrom = _script.Sim == Sim.LeMansUltimate ? float.NaN : 1.1f,
             Humidity = 0.5f + (weather.Wetness * 0.05f), AirDensity = 1.18f, Fog = 0, Rubber = float.NaN,
         };
         if (_script.Sim == Sim.IRacing) frame.Known |= KnownFacts.WetDeclared;

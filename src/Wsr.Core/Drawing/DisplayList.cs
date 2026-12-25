@@ -86,9 +86,6 @@ public sealed class DisplayList
         foreach (ref readonly var command in Commands) StillHash = Stir(StillHash, command.Hash);
     }
 
-    /// <summary>Both are something that moves over the same ground.</summary>
-    public bool StandsOnSame(DisplayList other) => Still > 0 && Still == other.Still && StillHash == other.StillHash && Width == other.Width && Height == other.Height;
-
     /// <summary>Keeps a place for a rectangle whose size is only known later: the card behind the rows written next.</summary>
     public int FillLater()
     {
@@ -261,7 +258,7 @@ public sealed class DisplayList
 public sealed class DirtyRegion
 {
     private const int Most = 12;
-    private readonly Box[] _boxes = new Box[Most + 1], _joined = new Box[Most];
+    private readonly Box[] _boxes = new Box[Most + 1];
 
     public int Count { get; private set; }
     public ReadOnlySpan<Box> Boxes => _boxes.AsSpan(0, Count);
@@ -304,14 +301,10 @@ public sealed class DirtyRegion
             Add(whole);
             return;
         }
-        if (after.StandsOnSame(before))
-        {
-            CompareMoving(before, after);
-            return;
-        }
         var old = before.Commands;
         var now = after.Commands;
-        int i = 0, j = 0;
+        // The same ground lies below both: only what moves over it is looked at.
+        int i = before.Still == after.Still && before.StillHash == after.StillHash ? after.Still : 0, j = i;
         while (i < old.Length || j < now.Length)
         {
             if (i < old.Length && j < now.Length && old[i].Hash == now[j].Hash)
@@ -324,52 +317,6 @@ public sealed class DirtyRegion
             for (var end = i + gone; i < end; i++) Add(old[i].Reach.Intersect(old[i].Clip));
             for (var end = j + added; j < end; j++) Add(now[j].Reach.Intersect(now[j].Clip));
         }
-    }
-
-    /// <summary>
-    /// Of a field of cars nearly every one has moved a little, and each is painted by itself, see <see cref="Painter.PaintMoving"/>. Here it only counts what has to be handed to
-    /// the screen: one rectangle for each quarter of the window.
-    /// </summary>
-    private void CompareMoving(DisplayList before, DisplayList after)
-    {
-        ReadOnlySpan<DrawCommand> old = before.Commands, now = after.Commands;
-        Span<Box> quarters = stackalloc Box[4];
-        quarters.Clear();
-        var (middleX, middleY) = (after.Width / 2, after.Height / 2);
-        for (var i = after.Still; i < Math.Max(old.Length, now.Length); i++)
-        {
-            if (i < old.Length && i < now.Length && old[i].Hash == now[i].Hash) continue;
-            if (i < old.Length) Take(old[i], quarters);
-            if (i < now.Length) Take(now[i], quarters);
-        }
-        foreach (var quarter in quarters) Add(quarter);
-
-        void Take(in DrawCommand command, Span<Box> quarters)
-        {
-            var box = command.Reach.Intersect(command.Clip);
-            ref var quarter = ref quarters[(box.X + (box.Width / 2) > middleX ? 1 : 0) + (box.Y + (box.Height / 2) > middleY ? 2 : 0)];
-            quarter = quarter.Union(box);
-        }
-    }
-
-    /// <summary>The same in fewer pieces: two become one where that adds fewer pixels than this.</summary>
-    public ReadOnlySpan<Box> Joined(int fewer)
-    {
-        Boxes.CopyTo(_joined);
-        var count = Count;
-        for (var i = 0; i < count; i++)
-        {
-            for (var j = i + 1; j < count; j++)
-            {
-                var union = _joined[i].Union(_joined[j]);
-                if (union.Area - _joined[i].Area - _joined[j].Area >= fewer) continue;
-                (_joined[i], _joined[j]) = (union, _joined[--count]);
-                // It is larger now, and may reach one that was looked at before.
-                i = -1;
-                break;
-            }
-        }
-        return _joined.AsSpan(0, count);
     }
 
     /// <summary>How many commands each list must skip until both go on with the same one, so that one extra marker does not repaint everything after it.</summary>
@@ -436,23 +383,6 @@ public static class Painter
     {
         if (list.Still > 0 && backdrop is not null) Paint(surface, list, list.Commands[list.Still..], fonts, areas, backdrop.Of(list, fonts));
         else Paint(surface, list, list.Commands, fonts, areas, ground: null);
-    }
-
-    /// <summary>
-    /// Paints everything that moves anew over the ground on which it moves: where it was the ground comes back, and then all of it is painted where it is now. For a window that
-    /// shows the picture before, on the same ground (<see cref="DisplayList.StandsOnSame"/>).
-    /// </summary>
-    public static void PaintMoving(Surface surface, DisplayList before, DisplayList list, FontSet fonts, Backdrop backdrop)
-    {
-        var ground = backdrop.Of(list, fonts);
-        surface.Clip = surface.Bounds;
-        foreach (ref readonly var gone in before.Commands[before.Still..]) surface.Copy(ground, gone.Reach.Intersect(gone.Clip));
-        foreach (ref readonly var command in list.Commands[list.Still..])
-        {
-            surface.Clip = command.Clip;
-            Draw(surface, list, fonts, command);
-        }
-        surface.Clip = surface.Bounds;
     }
 
     internal static void Paint(Surface surface, DisplayList list, ReadOnlySpan<DrawCommand> commands, FontSet fonts, ReadOnlySpan<Box> areas, Surface? ground)
