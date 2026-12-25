@@ -54,8 +54,6 @@ public abstract class Speaker
     private protected abstract Noun MetricSpeed { get; }
     private protected abstract Noun ImperialSpeed { get; }
 
-    /// <summary>He hears it more often than any other value.</summary>
-    private protected virtual string ATenth => Count(1, Tenth);
     private protected abstract string PerLap { get; }
     private protected abstract string Percent { get; }
     private protected abstract string Zero { get; }
@@ -215,12 +213,11 @@ public abstract class Speaker
 
     public string Seconds(double value)
     {
-        if (value == 0) return $"{LessThan} {ATenth}";
+        if (value == 0) return $"{LessThan} {Count(1, Tenth)}";
         if (Round(value * 1000) is < 100 and var thousandths && thousandths % 10 != 0) return Count(thousandths, Thousandth);
         if (Round(value * 100) is < 10 and var hundredths) return Count(hundredths, Hundredth);
         var tenths = Round(value * 10);
         if (tenths == 5) return Half(Second);
-        if (tenths == 1) return ATenth;
         if (tenths < 10) return Count(tenths, Tenth);
         if (tenths < 100 && tenths % 10 != 0) return Decimal(tenths / 10.0, 1);
         var whole = Round(tenths / 10.0);

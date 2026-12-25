@@ -39,8 +39,6 @@ internal sealed class DirectorRace
         Info = _simulator.Info;
         Race = new RaceState(knowledge ?? new KeptKnowledge(Learned.Value));
         Planted.Silence(Race);
-        // Of laps and gaps he speaks on every lap: a test that wants to hear that lets him.
-        Settings.Engineer.SilentKinds.AddRange(["coaching", "gaps"]);
         set?.Invoke(Settings);
         Director = facts is null ? new Director(Line, Desk, () => Settings) { Notes = notes } : new Director(Line, Desk, () => Settings) { Notes = notes, Facts = facts };
     }

@@ -24,7 +24,7 @@ public sealed class SettingsStore
     public SettingsStore(string folder)
     {
         _path = Path.Combine(folder, "settings.json");
-        var read = SafeFile.Read(_path, From);
+        var read = SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings));
         if (read is null && File.Exists(_path))
         {
             var kept = $"{_path}.unreadable-{DateTime.Now:yyMMdd-HHmmss}";
@@ -104,33 +104,13 @@ public sealed class SettingsStore
     {
         // The others may have let him go while his app runs: then Windows refuses to tell.
         if (_unwritten || SafeFile.WrittenAt(_path) is not { } written || written <= _written) return;
-        if (SafeFile.Read(_path, From) is not { } read) return;
+        if (SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings)) is not { } read) return;
         _written = written;
         Master = read;
         _saved = Bytes(Master);
         _undo.Clear();
         _current = Master.Copy();
         Changed?.Invoke(_current);
-    }
-
-    /// <summary>
-    /// A newer version may have written a choice that this one does not know: when he goes back, or his own workshop takes a change out again. Only that one gets its start value.
-    /// Without this he would lose all of his settings for it.
-    /// </summary>
-    internal static AppSettings? From(byte[] file)
-    {
-        for (var tries = 0; ; tries++)
-        {
-            try
-            {
-                return JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings);
-            }
-            catch (JsonException fault) when (tries < 50 && JsonWithout.Value(file, fault.Path) is { } rest)
-            {
-                Log.Warn($"settings: this version cannot read {fault.Path}, so it has its start value");
-                file = rest;
-            }
-        }
     }
 
     private void Publish(byte[] now)
@@ -141,5 +121,5 @@ public sealed class SettingsStore
         Changed?.Invoke(_current);
     }
 
-    internal static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
+    private static byte[] Bytes(AppSettings settings) => JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJson.Default.AppSettings);
 }

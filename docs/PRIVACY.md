@@ -9,10 +9,9 @@
 | Numbers of the race, what your own words for the car mean, and your question | The AI service you chose | Only while the engineer uses it: when you ask, for a call in his own words, and for the summary after a session. Your key, your contract with that company |
 | Driver names | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | Only while *Tell him the names of drivers* is on. Off: car numbers |
 | Your own names for corners, and your own words for the car | The same AI services: the one that thinks, the one that listens, the one whose voice you hear | When the engineer speaks or thinks about a corner, and with your question |
-| Your voice | The service that listens for you. With the free ears no service at all: it stays on your PC. Nothing of it is kept, unless *Debug* is on | Only while you hold the talk button, and while you dictate a message for the chat: that button also works with one tap to begin and one to end |
+| Your voice | The service that listens for you. With the free ears no service at all: it stays on your PC, and nothing of it is kept | Only while you hold the talk button, and while you dictate a message for the chat: that button also works with one tap to begin and one to end |
 | What the engineer says | The service whose voice you chose. A voice of Windows says it on your PC | When he speaks, and once in advance for the few sentences that cannot wait |
 | What you record for your next race here | Stays on your PC, for your Windows user alone. No service hears it | When the engineer asks "Anything for next time?" |
-| What *Debug* keeps for finding a fault: what the game hands out, with the names of everybody, your voice and what was understood of it, every word of the engineer, what an AI was asked and answered, the texts on your overlays, the log | Stays on your PC, for your Windows user alone. Never keys, never the chat | Only while you have switched it on, on the page *General*. When you switch it off it asks whether to delete all of it, and *Delete* stays there |
 | New files in your Windows folder *Downloads* | Stay on your PC. The app looks for setups and lap files among them and gives your game a copy when you want that. Of the place they came from it keeps the name of the shop, never the address | While the app runs and you are not driving. Every Windows user decides for himself, and it can be switched off: *Setup*, *Shops* |
 | Your name and password for a shop | Stay on your PC, encrypted by Windows. The one add-on that you have allowed gets them when it runs, and they are deleted when you no longer allow it | Only when you enter them for an add-on |
 | What an add-on does | Up to whoever wrote it. Add-ons are programs of others that you put in yourself; this app comes with none and sends them nothing but the race week, your cars and tracks, and that login | Only after you have allowed it. One changed byte, and you are asked again |
@@ -23,11 +22,7 @@
 | Your pulse | Comes from your strap to this PC over Bluetooth and goes nowhere else. Which strap is yours stays on your PC, encrypted by Windows. With a widget of Pulsoid instead it comes from their service, and the address of the widget stays on your PC, encrypted too | Only when you switched it on |
 | Is there a new version? | GitHub sees your internet address | Once a day while no game runs. Can be switched off |
 | The free ears of the engineer, 680 MB | Fetched from huggingface.co and nuget.org, which see your internet address | Once, after you have clicked *Get his free ears*. *Remove* deletes them |
-| Voices of Windows for his other languages, 160 MB | Windows fetches them from Microsoft | Only after you have clicked *Install* |
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
-| The settings that a wish of yours is about, and what they are set to | The AI service you chose | Only when you want something in the app to be different. Never a key, and nothing of the settings that only you can change |
-| Your wish for the *Workshop*, the source of this app (which is public anyway), and what the overlays show at that moment | The AI service you chose | Only when you order a change. Names of people are left out, and *Send what the overlays show now* switches that part off |
-| Microsoft's build tools, 300 MB, and the source of your version | Fetched from Microsoft and GitHub, which see your internet address | Once, before the first change that needs a new program |
 | A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
 **AI services** have rules of their own for what they keep. Google may use what you send with a free key; with a paid key it does not. The others do not train on what is sent with a key. With your ChatGPT plan instead of a key, the settings of your ChatGPT account count.
@@ -40,4 +35,4 @@
 
 **The diary for finding faults** (`logs` in the data folder) holds no names, keys or chat, and stays small.
 
-**Delete:** single sessions or everything on the page *Races*, and what *Debug* has kept of them on the page *General*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.
+**Delete:** single sessions or everything on the page *Races*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.

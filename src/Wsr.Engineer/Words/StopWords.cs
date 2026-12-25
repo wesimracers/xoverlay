@@ -1,4 +1,3 @@
-using System.Buffers;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Facts;
@@ -232,9 +231,6 @@ internal static class StopWords
         private bool Has(Word words) => (_all & words) != 0;
     }
 
-    /// <summary>Between two words: here a new part begins.</summary>
-    private static readonly SearchValues<char> Breaks = SearchValues.Create(",.;:!?");
-
     /// <summary>What he has said, without the words that say nothing here. Null when one of them means nothing to us.</summary>
     private static List<Part>? PartsOf(string said, Lexicon lexicon)
     {
@@ -242,7 +238,7 @@ internal static class StopWords
         var (parts, isCut, isNext) = (new List<Part>(), false, true);
         for (var at = 0; at < items.Count;)
         {
-            isCut |= at > 0 && said.AsSpan(items[at - 1].End, Math.Max(0, items[at].Start - items[at - 1].End)).ContainsAny(Breaks);
+            isCut |= at > 0 && said.AsSpan(items[at - 1].End, Math.Max(0, items[at].Start - items[at - 1].End)).IndexOfAny(",.;:!?") >= 0;
             if (items[at].Number is { } number)
             {
                 parts.Add(new Part(Word.Filler, number, isCut, isNext));

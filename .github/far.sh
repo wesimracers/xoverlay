@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build src/Wsr.Engineer --nologo -v q 2>&1 | grep -E " error |warn" | sort -u | head -20; dotnet test tests/Wsr.Core.Tests --nologo -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~TurnZones|FullyQualifiedName~Memory|FullyQualifiedName~Page" 2>&1 | grep -E " error |Error Message|^  Failed|     Passed:|     Failed:" -A9 | grep -v "^  Passed" | tail -60
+dotnet build --nologo -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300 | tail -40; dotnet test tests/Wsr.App.Tests --no-build --nologo --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |\[xUnit" | cut -c1-600 | tail -80
