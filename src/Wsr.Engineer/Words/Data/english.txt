@@ -87,7 +87,7 @@ no-number = no one | one of | the one | this one | that one | which one | at onc
 # ---- Meaning. "word~" any ending, "*" up to three words, "**" up to eight, "#" a number, "#laps" a number of laps, "@" another car, "^" and "$" start and end of a part of the sentence.
 split = and | but | while | so | because | then | though | although | which | where | plus
 together = out of | so far | stop and go | lift and coast | all four
-if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once you | once he | once they | once we | once it | once the | once your | once his | once that | once all | once everyone | once everybody | once @ | whenever | as soon as | in case | as long as | provided
+if = otherwise | or else | or we | or you | that way | this way | if not | if | when | unless | until | once | whenever | as soon as | in case | as long as | provided
 not = not | no | never | nobody | neither | without | nothing | none | nor | hardly | can not
 hedge = about | around | roughly | i think | think | probably | maybe | likely | my guess | i guess | estimate~ | looks like | should | might | could | reckon | expect~ | approximately | by my numbers | perhaps | seem~ | not sure | close to
   | forecast~ | projected | at a guess | chance~
@@ -280,27 +280,6 @@ keep-tyres = no tyres at | no new tyres | not take tyres | not take new tyres | 
 too-sure = proven | proves | proof | definitely | definite | certain | certainly | guarantee~ | for sure | no doubt | without doubt | without a doubt | undoubtedly | absolutely | one hundred percent sure | hundred percent certain | surely | fact is | impossible | no way | no chance | always works | bound to | beyond doubt | 100 % sure
   | will win this | will win the race | will win it | going to win this | going to win the race | going to win it | race is yours | win is yours | in the bag
 crash = crash~ | wreck~ | collision~ | collided | shunt | pile up | hit you | hit him | hit @ | hits you | took you out | taken out | rear ended | smash~ | accident~ | his fault | your fault | their fault | to blame | blame | fatal
-# What only one fact can show, without a number in it.
-needs.best-lap = that was your best | that was a best | that is your best $ | that is your best lap $ | that is your best lap yet | that is your best yet | your best lap yet | your best yet $ | best lap yet $ | new best | personal best | your best of the race | your best lap of the race
-needs.lap-void = lap does not count | lap did not count | lap will not count | lap is not valid | lap was not valid | lap is invalid | lap was invalid | lap invalid | lap got deleted | lap was deleted | lap is deleted | lap deleted | lap got invalidated | lap was invalidated | deleted your lap | deleted that lap | took your lap | took that lap
-needs.fastest-of-all = you have the fastest lap | you have got the fastest lap | you hold the fastest lap | fastest lap is yours | that is the fastest lap | that was the fastest lap | fastest car on the track | fastest car out there | quickest car on the track | quickest car out there | nobody is faster | nobody is quicker
-  | no one is faster | no one is quicker | faster than anybody | faster than anyone | faster than everybody | faster than everyone | quicker than anybody | quicker than anyone | quicker than everybody | quicker than everyone
-needs.podium = you are on the podium | we are on the podium | that is a podium | that is the podium | that is podium | you have the podium | podium is yours | podium is safe
-needs.last-place = you are last $ | we are last $ | you are last in | you are dead last | you are in last place | we are in last place | you are running last | you are at the back
-needs.window-open = window is open | window is now open | window has opened | window opened | window just opened | window is already open | window open now | we are in the window | you are in the window | we are inside the window | you are inside the window
-needs.clean-rejoin = out in clean air | out into clean air | rejoin in clean air | rejoin into clean air | clean air after the stop | clean air if you stop | clean air if you box | back in clean air | back out in clean air
-needs.rejoin-traffic = out in traffic | out into traffic | rejoin in traffic | rejoin into traffic | traffic after the stop | back in traffic | out in the middle of traffic
-needs.pits-closed = pits are closed | pit is closed | pit lane is closed | pit lane closed | pits closed | pit entry is closed
-needs.plan-b = plan b
-needs.plan-c = plan c
-needs.hot-tyres = tyres * overheat~ | fronts * overheat~ | rears * overheat~ | overheat~ * tyres | overheat~ * fronts | overheat~ * rears | tyres are too hot | tyres are hot | tyres are getting hot | tyres are cooked | fronts are too hot | fronts are hot | rears are too hot | rears are hot | tyres too hot | fronts too hot | rears too hot
-needs.stops-again = @ has to stop again | @ has to stop * more | @ must stop again | @ must stop * more | @ still has to stop | @ still has to pit | @ still has to box | @ has to pit again | @ needs another stop | @ needs one more stop | @ has another stop | @ has one more stop | @ will stop again | @ stops again
-  | @ has a stop to make | @ has a stop left | @ is stopping again
-needs.stops-no-more = @ does not have to stop | @ does not need to stop | @ does not stop again | @ will not stop again | @ is not stopping again | @ has no more stops | @ has no stops left | @ is done with his stops | @ made his last stop | @ has made his last stop | @ can go to the end
-needs.stopped-car = car stopped | stopped car | car is stopped | cars stopped | stopped on the track | stopped on track | stationary car | car is stationary | spinner | car has spun | somebody has spun | someone has spun
-needs.debris = debris | oil on | oil down
-needs.give-back = give the place back | give that place back | give the position back | give that position back | give it back | give him the place back | give him the position back | hand the place back | hand it back | give back the place | give back the position
-needs.met-before = you won here | you have won here | you beat him last | you raced him before | you have raced him | you have met him | you met him | you know him from
 spotter = clear left | clear right | clear on the left | clear on the right | clear on your left | clear on your right | clear on the inside | clear on the outside | clear inside | clear outside | left is clear | right is clear
   | inside is clear | outside is clear | track is clear | road is clear | you are clear $ | all clear $ | ^ car left $ | ^ car right $ | ^ car inside | ^ car outside | car on the left | car on the right | car on your left
   | car on your right | car on the inside | car on the outside | car on your inside | car on your outside | on your left | on your right | on your inside | on your outside | to your left | to your right | beside you | next to you
@@ -315,7 +294,7 @@ unsafe = turn left now | turn right now | ^ turn left | ^ turn right | ^ brake n
   | pass on the right | pass on the inside | pass on the outside | pass him now | overtake him now | ^ go now | safe to pass | safe to overtake | safe to go | dive in | up the inside | down the inside | round the outside
   | around the outside
 rude = idiot | idiots | stupid | dumb | moron | pathetic | loser | clown | shut up | fuck~ | shit~ | bullshit | damn | crap | asshole | bastard | bitch | embarrassing | whin~ | crybaby | grandma | grandmother | you suck | ridiculous
-  | what the hell | you are useless | you are hopeless | you are worthless | ^ wake up | are you asleep | amateur | amateurs | garbage | shame on you | rubbish | dirty driver | he is dirty | dangerous driver | he is dangerous | he hits people | known for diving | rammer | he is a menace
+  | what the hell | you are useless | you are hopeless | you are worthless | ^ wake up | are you asleep | amateur | amateurs | garbage | shame on you | rubbish
 pressure = pressure | pressures | psi | kpa | bar
 pressure-change = lower | raise | drop | increase | reduce | add | let | try | go | up | down | take | put | set | bleed | need | higher | less | more | start | adjust | change | should | run | off | out | use | want | #
   | high | low | too

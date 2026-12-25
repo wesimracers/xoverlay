@@ -1,7 +1,16 @@
 set -o pipefail
 mkdir -p out
-dotnet publish tools/Wsr.Lab -c Release -o out/lab -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; mkdir -p out/gen
-L=out/lab/Wsr.Lab
-for s in busy drying rain lmu iracing gt3; do for v in talkative normal; do $L engineer scene=$s level=$v lang=en character=calmpro numbers=yes > out/gen/eng-$s-$v-en-calmpro.txt 2>&1; done; done
-for l in pt-BR es-ES; do $L engineer scene=drying level=talkative lang=$l character=toughcoach numbers=yes > out/gen/eng-drying-talkative-$l-toughcoach.txt 2>&1; done
-for l in en pt-BR pt-PT es-ES es-419; do $L exam lang=$l show=all > out/gen/exam-$l.txt 2>&1; done; ls out/gen | wc -l
+
+powershell -Command "Set-DisplayResolution -Width 1920 -Height 1080 -Force" || true
+failed=0
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head -20
+for part in App Core Engineer; do dotnet test tests/Wsr.$part.Tests -c Release --nologo --no-build --logger "console;verbosity=minimal" 2>&1 | grep -vE "^\s*$" | tail -60 || failed=1; done
+dotnet publish src/Wsr.App -c Release -o out/app -v q 2>&1 | grep -E "error|warning" | sort -u | head
+ls -la out/app/wesimracers.exe
+out/app/wesimracers.exe --check "$(cygpath -w $PWD/out/check)" https://github.com; echo "self-check $?"; cat out/check/check.txt
+dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u | head -5
+grep -n "beside-a-game" -r .github/workflows/*.yml || true
+powershell -File tools/beside-a-game.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/games; echo "beside the games $?"
+cat out/games/cost.txt
+rm -rf out/app; find out -name "*.wsr" -delete; exit $failed
+

@@ -14,7 +14,7 @@ public static class SampleFacts
     [
         ("_s_per_lap", FactKind.SecondsPerLap, [0.3f, 0.1f, 1.2f, 0.5f, 0.2f, 0.04f]), ("_l_per_lap", FactKind.LitresPerLap, [2.65f, 2.05f, 3, 2.7f, 1.95f, 12.4f]),
         ("_laps", FactKind.Laps, [11.5f, 1, 2, 21, 0.5f, 4]),
-        ("_time", FactKind.LapTime, [103.2f, 65, 80.1f, 131.4f, 58.3f, 119.9f]), ("_lap", FactKind.LapNumber, [71, 1, 12, 21, 30, 101]), (".lap", FactKind.LapNumber, [71, 1, 12, 21, 30, 101]), ("_s", FactKind.Seconds, [3.8f, 0.4f, 1, 12, 0.5f, 68]),
+        ("_time", FactKind.LapTime, [103.2f, 65, 80.1f, 131.4f, 58.3f, 119.9f]), ("_lap", FactKind.LapNumber, [71, 1, 12, 21, 30, 101]), ("_s", FactKind.Seconds, [3.8f, 0.4f, 1, 12, 0.5f, 68]),
         ("_l", FactKind.Litres, [31.4f, 63, 8.3f, 1, 21, 45]), ("_pct", FactKind.Percent, [71, 30, 60, 1, 100, 45]),
         ("_min", FactKind.Minutes, [600, 3192, 60, 90, 4800, 1260]), ("_m", FactKind.Metres, [10, 5, 1, 21, 15, 2.5f]),
         ("_c", FactKind.Celsius, [27, 1, -3, 40, 21, 12]), ("points", FactKind.Points, [9, 1, 2, 21, 16, 5]), ("stops_left", FactKind.Count, [1, 2, 3, 1, 2, 4]), ("stop.count", FactKind.Count, [3, 2, 1, 3, 2, 1]), ("place", FactKind.Place, [4, 1, 12, 21, 2, 3]),
