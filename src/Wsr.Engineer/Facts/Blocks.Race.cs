@@ -186,15 +186,8 @@ internal sealed partial class Blocks
         return note.At - race.Session.GreenAt is >= 0 and < atTheStart ? ("jump_start", false) : (null, false);
     }
 
-    /// <summary>With these points the driver reached the next multiple that costs a penalty.</summary>
-    private bool CrossedALimit(in RaceEvent points)
-    {
-        var rules = race.Info.Rules;
-        var (now, before) = (race.Incidents.Points, race.Incidents.Points - points.Value);
-        for (var limit = rules.IncidentPenaltyAt; limit > 0 && limit <= now; limit += Math.Max(1, rules.IncidentPenaltyEvery))
-            if (before < limit) return true;
-        return false;
-    }
+    /// <summary>With these points the driver has reached what costs a penalty.</summary>
+    private bool CrossedALimit(in RaceEvent points) => IncidentBook.NextLimit(race.Incidents.Points - (int)points.Value, race.Info.Rules) is > 0 and var limit && race.Incidents.Points >= limit;
 
     // ---- the car ----
 

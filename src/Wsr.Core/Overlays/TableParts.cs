@@ -226,8 +226,6 @@ internal static class CarColumns
 /// <summary>One car in a table: draws the cells of <see cref="CarColumns"/>.</summary>
 internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, DisplayList list, int car, DriverEntry driver)
 {
-    /// <summary>From here on the order between the two can still change, so he is worth a fight.</summary>
-    private const float MyRace = 0.1f;
     private readonly RaceState _race = context.Race;
     /// <summary>On the lighter ground of the player's row everything is one step brighter.</summary>
     private readonly Rgba _quiet = car == context.Race.Me ? style.Theme.Key : style.Theme.Text, _label = car == context.Race.Me ? style.Theme.LabelOnMine : style.Theme.Label;
@@ -289,8 +287,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     {
         if (car == _race.Me) return true;
         if (!_race.SameClass(car, _race.Me)) return false;
-        var threat = context.HidesPlans ? float.NaN : _race.Strategy.PlanOf(car).Threat;
-        return float.IsNaN(threat) ? SameLap : threat >= MyRace;
+        var plan = context.HidesPlans ? RivalPlan.Unknown : _race.Strategy.PlanOf(car);
+        return float.IsNaN(plan.Threat) ? SameLap : plan.IsMyRace;
     }
 
     private void Last(Box cell)

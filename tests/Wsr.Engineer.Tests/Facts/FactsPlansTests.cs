@@ -408,7 +408,7 @@ public sealed class FactsPlansTests : IDisposable
         Plant(Race.Strategy, "Saving", new SavingBill(20 / toGo, 90, 35, 8, 6, 52, [], Trust.Estimated));
         Assert.Null(Say("saving.too-dear"));
         Assert.Null(Say("saving.where"));
-        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Estimated));
+        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Unknown));
         Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
     }
 
