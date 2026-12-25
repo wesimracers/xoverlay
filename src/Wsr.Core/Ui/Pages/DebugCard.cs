@@ -30,7 +30,7 @@ public interface IDebugDesk
 /// <summary>The switch that keeps everything for finding a fault, how much that is by now, and the way to be rid of it.</summary>
 internal sealed class DebugCard
 {
-    private const string Delete = "Delete", Words = "debug log record recording save saving microphone audio sound transcription telemetry data stutter";
+    private const string Words = "debug log record recording save saving microphone audio sound transcription telemetry data stutter";
     private static readonly (int, string)[] Most = [(1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (20000, "20 GB"), (50000, "50 GB")];
     /// <summary>He has switched it off, or wants to delete the files: is he sure?</summary>
     private bool _asks;
@@ -54,7 +54,7 @@ internal sealed class DebugCard
     private void DrawFiles(Ui ui, IDebugDesk desk, DebugState state)
     {
         var perHour = state.PerHour > 0 ? $"About {DebugState.InWords(state.PerHour)} for an hour in a game. " : "";
-        switch (TwoButtons(ui, $"Saved so far: {state.Size}", $"{perHour}One folder for each session. Begin with talk.txt in it.", "Open the folder", ButtonLook.Normal, Delete, enabled: state.Bytes > 0))
+        switch (TwoButtons(ui, $"Saved so far: {state.Size}", $"{perHour}One folder for each session. Begin with talk.txt in it.", "Open the folder", ButtonLook.Normal, "Delete", enabled: state.Bytes > 0))
         {
             case 0: ui.Host.OpenLink(desk.Folder); break;
             case 1: _asks = true; break;
@@ -65,7 +65,7 @@ internal sealed class DebugCard
     private void Ask(Ui ui, IDebugDesk desk, DebugState state)
     {
         using var other = ui.Scope("sure");
-        var answer = TwoButtons(ui, $"Delete what was saved ({state.Size})?", "For good. The recordings of your races stay.", Delete, ButtonLook.Danger, "Keep");
+        var answer = TwoButtons(ui, $"Delete what was saved ({state.Size})?", "For good. The recordings of your races stay.", "Delete", ButtonLook.Danger, "Keep");
         if (answer < 0) return;
         _asks = false;
         if (answer > 0) return;
@@ -76,7 +76,7 @@ internal sealed class DebugCard
     /// <returns>The number of the one that was pressed, or -1.</returns>
     private static int TwoButtons(Ui ui, string title, string help, string left, ButtonLook look, string right, bool enabled = true)
     {
-        var (gap, first, second) = (ui.Px(8), ui.ButtonWidth(left, -1), ui.ButtonWidth(Delete, -1));
+        var (gap, first, second) = (ui.Px(8), ui.ButtonWidth(left, -1), ui.ButtonWidth(right, -1));
         if (!ui.Row(title, help, (int)MathF.Ceiling((first + gap + second) / ui.Scale), out var place, Words)) return -1;
         var box = new Box(place.Right - second - gap - first, place.Y + ((place.Height - ui.Px(34)) / 2), first, ui.Px(34));
         var pressed = ui.ButtonAt(box, left, look, enabled: enabled) ? 0 : -1;

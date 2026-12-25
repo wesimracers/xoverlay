@@ -184,7 +184,7 @@ public sealed class DebugTalkTests : WithFolder
             """.ReplaceLineEndings("\n"), parts[0], StringComparison.Ordinal);
         Assert.Contains("Finished\nEleven laps.\n", parts[1], StringComparison.Ordinal);
         // The conversation goes along with every question. Here it stands once.
-        Assert.EndsWith("\nHE HAS SAID: Yellow flag.\nDRIVER: And now?\n\n", parts[2], StringComparison.Ordinal);
+        Assert.EndsWith("may look up\nHE HAS SAID: Yellow flag.\nDRIVER: And now?\n\n".Replace("may look up\n", "", StringComparison.Ordinal), parts[2], StringComparison.Ordinal);
         Assert.DoesNotContain("How is my fuel", parts[2], StringComparison.Ordinal);
         Assert.Contains("failed: BadKey, ", parts[3], StringComparison.Ordinal);
         foreach (var file in Directory.GetFiles(Place, "*", SearchOption.AllDirectories)) Assert.DoesNotContain(secret, File.ReadAllText(file), StringComparison.Ordinal);

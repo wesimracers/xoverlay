@@ -239,7 +239,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             Log.Info($"connected to {reader.Sim}");
             return;
         }
-        if (_silent is not null) ShowGame(_silent, hasNews: false);
     }
 
     private static bool Runs(IGameReader reader, IReadOnlyCollection<string> running) => reader.ProcessNames.Count == 0 || reader.ProcessNames.Any(running.Contains);

@@ -401,6 +401,8 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
+    /// <summary>How sure it is of what it has heard. Most do not say.</summary>
+    public float Certainty { get; set; } = float.NaN;
     /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
     public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
@@ -468,7 +470,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             }
             _question = $"q{++_questions}";
             Post(turn, new LiveHeard(words));
-            Post(turn, new LiveQuestion(_question, words));
+            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty });
         }
 
         /// <summary>The line is gone for good.</summary>
@@ -566,16 +568,21 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
 {
     public string Provider => provider;
     public int SampleRate => StageSpeaker.Rate;
-    public IReadOnlyList<VoiceInfo> Voices => [];
+    /// <summary>Empty = it speaks everything.</summary>
+    public IReadOnlyList<VoiceInfo> Voices { get; set; } = [];
     public bool Exact { get; set; } = true;
     public double FirstSound { get; set; } = 0.5;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "xai", "test").Error;
     public List<string> Made { get; } = [];
 
+    /// <summary>The language and the voice of each sentence.</summary>
+    public List<(string Language, string Voice)> Spoke { get; } = [];
+
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         Made.Add(text);
+        Spoke.Add((language, voice));
         await stage.Wait(FirstSound, stop);
         switch (OnSentence())
         {
