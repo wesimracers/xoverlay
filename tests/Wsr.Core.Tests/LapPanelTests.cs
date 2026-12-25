@@ -115,7 +115,8 @@ public sealed class LapPanelTests : IDisposable
     [Fact]
     public void Without_files_it_says_where_they_come_from()
     {
-        Assert.True(Open(new StandInTelemetry()).Shows("There are no files yet."));
+        var empty = Open(new StandInTelemetry());
+        Assert.True(empty.Shows("There are no files yet. When iRacing writes them, you choose below.") && empty.Shows("In testing and practice"), empty.Read());
         var stage = Open(new StandInTelemetry { Disk = Task.FromException(new IOException("no")) });
         Assert.True(stage.Shows("There are no files yet."), stage.Read());
     }

@@ -30,7 +30,8 @@ public sealed class IRacingTextTests
         Assert.Equal(truth.Track.PitSpeedLimit, info.Track.PitSpeedLimit, 0.002f);
         Assert.Equal(truth.Track.SectorStarts, info.Track.SectorStarts);
         Assert.Equal((truth.Rules.IncidentPenaltyAt, 10, -1, 1, "IMSA", false), (info.Rules.IncidentPenaltyAt, info.Rules.IncidentPenaltyEvery, info.Rules.IncidentDisqualifyAt, info.Rules.FastRepairs, info.Rules.SeriesTag, info.Rules.FullCourseCautions));
-        Assert.Equal(new SessionItem(0, SessionKind.Race, "RACE", 3600, -1), info.Session(0));
+        // The game shouts "RACE".
+        Assert.Equal(new SessionItem(0, SessionKind.Race, "Race", 3600, -1), info.Session(0));
         Assert.Equal((truth.PlayerCar.TankLitres, 8700f, 7, "demo.sto"), (info.PlayerCar.TankLitres, info.PlayerCar.ShiftRpm, info.PlayerCar.ForwardGears, info.PlayerCar.SetupName));
         // A race with half a tank.
         var half = Read(FakeIRacing.Describe(truth, frame, frame.PlayerIndex).Replace("DriverCarMaxFuelPct: 1.000", "DriverCarMaxFuelPct: 0.500", StringComparison.Ordinal)).Info.PlayerCar;
@@ -158,10 +159,10 @@ public sealed class IRacingTextTests
     public void Nonsense_in_numbers_and_colours_is_unknown()
     {
         var info = Read(Weekend.Replace("TrackID: 145", "TrackID: 145\n TrackLength: \n TrackPitSpeedLimit: unlimited\n WeekendOptions:\n  IncidentLimit: unlimited\n  FastRepairsLimit: unlimited", StringComparison.Ordinal)
-            + Drivers(" - CarIdx: 1", "   IRating: 0", "   LicColor: 0xundefined", "   CarClassColor: 0xffda59", "   CarClassEstLapTime: ", " - CarIdx: 200", "   UserName: \"Nobody\"", " - UserName: \"Lost\"")).Info;
+            + Drivers(" - CarIdx: 1", "   IRating: 0", "   LicColor: 0xundefined", "   CarClassColor: 0xffda59", "   CarClassEstLapTime: ", "   FlairID: 2147483647", " - CarIdx: 200", "   UserName: \"Nobody\"", " - UserName: \"Lost\"")).Info;
         Assert.True(float.IsNaN(info.Track.LengthMetres) && float.IsNaN(info.Track.PitSpeedLimit) && float.IsNaN(info.Driver(1)!.ReferenceLap));
         Assert.Equal((-1, -1, -1, 0xffda59, -1), (info.Rules.IncidentDisqualifyAt, info.Rules.FastRepairs, info.Driver(1)!.LicenceColor, info.Driver(1)!.ClassColor, info.Driver(1)!.Rating));
-        Assert.Equal(2, info.Drivers.Count);
+        Assert.Equal((2, ""), (info.Drivers.Count, info.Driver(1)!.Country));
     }
 
     [Fact]
