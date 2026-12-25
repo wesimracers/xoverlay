@@ -3,7 +3,7 @@ mkdir -p out
 dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
 dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
 cat > t.ps1 <<'XXX'
-$kind = 'lmu'; $program = 'Le Mans Ultimate'
+$kind = 'rf2'; $program = 'rFactor2'
 Add-Type -Namespace Win -Name Beats -MemberDefinition '[DllImport("kernel32.dll")] public static extern int QueryProcessCycleTime(IntPtr process, out ulong beats);'
 $cpu = Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0'
 $beat = $cpu.'~MHz' * 1e6
