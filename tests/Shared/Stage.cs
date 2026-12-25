@@ -67,6 +67,7 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 
     public Crew Crew { get; set; } = new("Windows voice", "", "", "", "");
     public TalkNow Talk { get; set; } = new();
+    public string Mute { get; set; } = "";
     public float Loudness { get; set; }
     public string? Microphone { get; set; } = "Headset";
     public IReadOnlyList<(string Id, string Title)> Voices { get; set; } = [];

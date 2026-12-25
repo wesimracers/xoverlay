@@ -24,6 +24,9 @@ public interface IEngineerDesk
 
     TalkNow Talk { get; }
 
+    /// <summary>Why the driver may not hear him, and what to do: Windows has no voice, no speaker, turned down. Empty = nothing that we know of.</summary>
+    string Mute { get; }
+
     /// <summary>How loud it is at the microphone, 0..1. 0 as long as nobody holds the talk button.</summary>
     float Loudness { get; }
 

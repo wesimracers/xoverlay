@@ -162,6 +162,7 @@ internal static class PageSheet
         ("talk-thinks", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Thinking))),
         ("talk-done", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Silent, "How is my fuel?", "I hear you. No game is running: ask me again on the track."))),
         ("talk-silent", at => Ears(at, new(EarsStep.Ready), app => app.Talk = new(TalkPhase.Silent, "", "I can't hear you. Check your microphone.", "The microphone is silent. Check its mute switch and its volume, and Windows Settings > Privacy & security > Microphone."))),
+        ("talk-mute", at => Ears(at, new(EarsStep.Ready), app => (app.Talk, app.Mute) = (new(TalkPhase.Silent, "How is my fuel?", "I hear you. No game is running: ask me again on the track."), "Windows has no voice for this language. Add one in Windows Settings > Time & language > Speech > Add voices."))),
         ("talk-none", at => Ears(at, new(EarsStep.Ready), app => app.Microphone = "")),
         ("talk-claude", at => Ears(at, new(EarsStep.Missing), app => (app.Secrets["anthropic"], app.Crew) = ("x", new("Windows voice", "", "Claude", "Claude", "")))),
         ("talk-warning", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Engineer.WarningAccepted = 0)),

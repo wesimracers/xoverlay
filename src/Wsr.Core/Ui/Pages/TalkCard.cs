@@ -152,13 +152,16 @@ internal sealed class TalkCard
     {
         var name = buttons.Now.NameOf(app.Settings.Buttons, line.Input);
         var isMissing = InputId.TryParse(line.Input, out var input) && buttons.Now.Missing.Contains(input.Device);
-        var isDone = talk is { Heard.Length: > 0, Answer.Length: > 0, Trouble.Length: 0, Phase: TalkPhase.Silent or TalkPhase.Speaking };
+        var isAnswered = talk is { Heard.Length: > 0, Answer.Length: > 0, Trouble.Length: 0, Phase: TalkPhase.Silent or TalkPhase.Speaking };
+        // An answer that he can only read is no answer in a car.
+        var isDone = isAnswered && desk.Mute.Length == 0;
         var (icon, color, title, text) = talk.Phase switch
         {
             TalkPhase.Listening => (Shapes.Microphone, UiTheme.Accent, "Speak now, then let go", "For example \"How is my fuel?\""),
             TalkPhase.Thinking => (Shapes.Microphone, UiTheme.Accent, "One moment", desk.Crew.Ears == EarsCard.Name && talk.Heard.Length == 0 ? "The first time his ears need some seconds to wake up." : "He works it out."),
             _ when desk.Microphone?.Length == 0 => (Shapes.Warning, UiTheme.Warn, "There is no microphone", "Plug one in, or switch it on in the Windows sound settings. Then hold the button again."),
             _ when talk.Trouble.Length > 0 => (Shapes.Warning, UiTheme.Warn, "He does not hear you", talk.Trouble),
+            _ when isAnswered && !isDone => (Shapes.Warning, UiTheme.Warn, "He hears you, but you may not hear him", desk.Mute),
             _ when isDone => (Shapes.Check, UiTheme.Good, "He hears you", $"Hold {name} whenever you want to ask him something. It works like this in the car too."),
             _ when isMissing => (Shapes.Warning, UiTheme.Warn, "Your button is not connected", $"It is {name}. Switch the wheel on, or take another button."),
             _ => (Shapes.Microphone, UiTheme.Accent, $"Hold {name} and say something", "For example \"How is my fuel?\" No game has to run. Without the wheel at hand, hold the button here with the mouse."),
@@ -170,15 +173,18 @@ internal sealed class TalkCard
             if (talk.Answer.Length > 0) ui.Paragraph($"He: \"{talk.Answer}\"", UiTheme.Strong);
             if (talk.Heard.Length + talk.Answer.Length > 0) ui.Space(6);
             DrawHold(ui, app);
-            if (talk.Trouble.Length > 0 || desk.Microphone?.Length == 0) DrawWayOut(ui, talk);
+            var trouble = talk.Trouble.Length > 0 ? talk.Trouble : isAnswered ? desk.Mute : "";
+            if (trouble.Length > 0 || desk.Microphone?.Length == 0) DrawWayOut(ui, trouble);
         });
     }
 
     /// <summary>The place in Windows where it is put right. Whoever has closed the microphone to all programs would not look there.</summary>
-    private static void DrawWayOut(Ui ui, TalkNow talk)
+    private static void DrawWayOut(Ui ui, string trouble)
     {
-        var isClosed = talk.Trouble.Contains("Privacy", StringComparison.Ordinal);
-        if (ui.Link(isClosed ? "Open the microphone settings of Windows" : "Open the sound settings of Windows")) ui.Host.OpenLink(isClosed ? "ms-settings:privacy-microphone" : "ms-settings:sound");
+        var (name, place) = Speaks("Privacy") ? ("microphone", "privacy-microphone") : Speaks("> Speech") ? ("speech", "speech") : Speaks("volume mixer") ? ("volume", "apps-volume") : ("sound", "sound");
+        if (ui.Link($"Open the {name} settings of Windows")) ui.Host.OpenLink($"ms-settings:{place}");
+
+        bool Speaks(string of) => trouble.Contains(of, StringComparison.Ordinal);
     }
 
     /// <summary>Which microphone it is, and that it hears something.</summary>

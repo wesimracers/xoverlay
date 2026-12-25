@@ -169,14 +169,18 @@ public sealed class EngineerServiceTests
     }
 
     /// <summary>xAI hears and thinks, Windows speaks.</summary>
-    private static EngineerRoom Hearing(bool isLive, string said)
+    /// <param name="said">What is understood at each press of the button.</param>
+    private static EngineerRoom Hearing(bool isLive, params string[] said)
     {
         var room = new EngineerRoom(isLive);
         room.Secrets.Write("xai", Key);
         room.Web.On("https://api.grok.com/v1/models/", 200, "{}");
-        var ears = room.Web.Live("wss://api.grok.com/v1/stt");
-        ears.Arrive("""{"type":"transcript.created"}""");
-        ears.Arrive($$"""{"type":"transcript.done","text":"{{said}}","duration":0.5}""");
+        foreach (var text in said)
+        {
+            var ears = room.Web.Live("wss://api.grok.com/v1/stt");
+            ears.Arrive("""{"type":"transcript.created"}""");
+            ears.Arrive($$"""{"type":"transcript.done","text":"{{text}}","duration":0.5}""");
+        }
         room.Apply(settings => settings.Engineer.Voice.Provider = "windows");
         return room;
     }
@@ -317,6 +321,25 @@ public sealed class EngineerServiceTests
         room.Service.Handle(new AppCommand(CommandKind.Talk, Released: true));
         room.Until(() => !room.Voice.Spoken.IsEmpty && !room.Service.IsBusy, "his answer");
         Assert.Equal((0, TalkPhase.Silent), (desk.Loudness, room.Service.Talk.Phase));
+    }
+
+    /// <summary>He is heard and gets his answer, but no sound: the page has to say so, or he would try the button again and again.</summary>
+    [Fact]
+    public void Without_a_voice_in_Windows_his_page_knows_that_nobody_hears_the_answer()
+    {
+        const string missing = "Windows has no voice for this language.";
+        using var room = Hearing(isLive: false, "How is my fuel?", "Radio check.");
+        IEngineerDesk desk = room.Service;
+        room.Voice.Missing = missing;
+        room.Press(held: 500);
+        room.Until(() => room.Service.Talk.Answer.Length > 0 && desk.Mute.Length > 0, "the reason");
+        Assert.Equal(("How is my fuel?", missing), (room.Service.Talk.Heard, desk.Mute));
+        Assert.Equal((Health.Attention, missing), (room.Service.State.Health, room.Service.State.Text));
+
+        // He has added one.
+        room.Voice.Missing = "";
+        room.Press(held: 500);
+        room.Until(() => !room.Voice.Spoken.IsEmpty && desk.Mute.Length == 0, "his voice");
     }
 
     [Fact]
@@ -652,6 +675,8 @@ internal sealed class QuickVoice : ILocalVoice
 
     public double SecondsPerWord { get; set; } = 0.03;
     public ConcurrentQueue<string> Spoken { get; } = new();
+    /// <summary>Windows has no voice for this language, as <see cref="LocalVoice"/> says it.</summary>
+    public string Missing { get; set; } = "";
     /// <summary>How often somebody wanted to know the voices or to hear one.</summary>
     public int Asked => _asked;
 
@@ -672,6 +697,7 @@ internal sealed class QuickVoice : ILocalVoice
     {
         Interlocked.Increment(ref _asked);
         await Task.Yield();
+        if (Missing.Length > 0) throw new AiException(new AiError(AiErrorKind.BadRequest, "no-voice", Missing, null, Retryable: false));
         Spoken.Enqueue(text);
         var sound = new byte[(int)(text.Split(' ').Length * SecondsPerWord * SampleRate) * 2];
         // A tone that every ear would hear.

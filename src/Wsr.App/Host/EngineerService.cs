@@ -205,6 +205,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         LineState.Listening => TalkPhase.Listening, LineState.Thinking => TalkPhase.Thinking, LineState.Speaking => TalkPhase.Speaking, _ => TalkPhase.Silent,
     }, shift.Talk.Heard, shift.Talk.Answer, shift.Talk.Trouble);
 
+    /// <summary>A service that fails is no reason: Windows speaks meanwhile.</summary>
+    public string Mute => _speaker.Problem.Length > 0 ? _speaker.Problem : _shift?.VoiceFault is { } fault && _parts?.Mouth.Part is null or ILocalVoice ? fault.Message : "";
+
     public float Loudness => _microphone.Loudness;
 
     string? IEngineerDesk.Microphone => AudioDevice.InUse(_microphone.Devices, _settings.Engineer.Microphone) is { } used ? used.Name : _microphone.KnowsDevices ? "" : null;

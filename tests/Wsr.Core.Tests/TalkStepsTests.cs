@@ -359,6 +359,25 @@ public sealed class TalkStepsTests
         Assert.Equal(["ms-settings:privacy-microphone"], stage.Links);
     }
 
+    /// <summary>He is understood and there is an answer, but nothing comes out of the speaker: then it is not done, and the page says so.</summary>
+    [Theory]
+    [InlineData("Windows has no voice for this language. Add one in Windows Settings > Time & language > Speech > Add voices.", "Open the speech settings of Windows", "ms-settings:speech")]
+    [InlineData("wesimracers is turned down in the volume mixer of Windows. Right-click the speaker in the task bar to open it.", "Open the volume settings of Windows", "ms-settings:apps-volume")]
+    [InlineData("No speaker or headset found. Plug one in, or switch it on in the Windows sound settings.", "Open the sound settings of Windows", "ms-settings:sound")]
+    public void Whoever_cannot_hear_his_answer_is_told_why_with_the_way_out(string mute, string link, string place)
+    {
+        var stage = Page(There);
+        _app.Mute = mute;
+        // Nobody has tried it yet: one thing after the other.
+        Assert.True(stage.Send(default).Shows("Hold Button 8") && !stage.Shows(link), stage.Read());
+        _app.Talk = new(TalkPhase.Silent, "How is my fuel?", "I hear you. No game is running: ask me again on the track.");
+        Assert.True(stage.Send(default).Shows("Step 3 of 3") && stage.Shows("He hears you, but you may not hear him") && stage.Shows(mute.Split('.')[0]), stage.Read());
+        stage.Click(link);
+        Assert.Equal([place], stage.Links);
+        _app.Mute = "";
+        Assert.True(stage.Send(default).Shows("He hears you") && !stage.Shows("may not") && !stage.Shows("Step "), stage.Read());
+    }
+
     // ---- the try ----
 
     /// <summary>It goes the same way as the button on the wheel, so what works here works in the car.</summary>
