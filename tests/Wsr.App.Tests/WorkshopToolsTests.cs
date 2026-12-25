@@ -3,7 +3,6 @@ using Wsr.App.Host;
 using Wsr.App.Net;
 using Wsr.App.Workshop;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui.Pages;
 using Wsr.Core.Update;
 using Wsr.Engineer.Workshop;
 using Wsr.Tests;
@@ -38,69 +37,6 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
     }
 
     /// <summary>
-    /// He has changed something himself in an older version, and an update comes: the real source of both from GitHub, the real tools, and nobody but the app does anything. Only where
-    /// somebody asks for it, with the older commit in a second variable.
-    /// </summary>
-    [Fact]
-    public async Task What_he_has_changed_is_in_the_next_version_by_itself()
-    {
-        if (Environment.GetEnvironmentVariable("WSR_WORKSHOP") is not { Length: 40 } commit || Environment.GetEnvironmentVariable("WSR_WORKSHOP_BEFORE") is not { Length: 40 } older) return;
-        const string file = "src/Wsr.Core/Overlays/TableParts.cs";
-        var (clock, place, taken) = (Stopwatch.StartNew(), Path.Combine(_folder, "workshop"), new List<string>());
-        using var web = new WinHttpWeb();
-        using (var tools = new BuildTools(web, place, older, "1.0.0", static () => false, static () => false, ""))
-        using (var desk = Desk(tools, older, 0))
-        {
-            desk.Hand("My own heading");
-            await OverAsync(desk);
-            Assert.Equal((WorkshopStep.Waits, ""), (desk.State.Step, desk.Said));
-            var source = Path.Combine(desk.Folder, file);
-            Assert.Contains("\"±AVG\"", File.ReadAllText(source), StringComparison.Ordinal);
-            File.WriteAllText(source, File.ReadAllText(source).Replace("\"±AVG\"", "\"MINE\"", StringComparison.Ordinal));
-            desk.Take();
-            await OverAsync(desk);
-            Tell($"{desk.State.Step}: {desk.State.Text}");
-            Assert.Equal(WorkshopStep.Ready, desk.State.Step);
-            desk.Check();
-        }
-        using (var ran = new BuildTools(web, place, older, "1.0.0", static () => false, static () => false, "")) Desk(ran, older, 1).Dispose();
-        Tell("he drives with it");
-
-        using var newer = new BuildTools(web, place, commit, "1.0.1", static () => false, static () => false, "");
-        using var updated = Desk(newer, commit, 0);
-        Assert.Contains("That goes in by itself now", updated.Said, StringComparison.Ordinal);
-        for (var second = 0; second < 25 && taken.Count < 2; second++)
-        {
-            await OverAsync(updated);
-            updated.Check();
-        }
-        Tell($"{updated.State.Step}: {updated.State.Text} {updated.Said}");
-        Assert.Equal(2, taken.Count);
-        Assert.Contains("\"MINE\"", File.ReadAllText(Path.Combine(updated.Folder, file)), StringComparison.Ordinal);
-        Assert.EndsWith($"{commit}.own3", FileVersionInfo.GetVersionInfo(taken[1]).ProductVersion, StringComparison.Ordinal);
-        using var next = Desk(newer, commit, 3);
-        Assert.Equal(("Your change is in 1.0.1 now: Written by hand on this PC.", false), (next.Said, next.Changes[0].IsGone || next.Changes[0].IsBack));
-
-        static async Task OverAsync(WorkshopDesk desk)
-        {
-            while (desk.State.Step is WorkshopStep.Fetches or WorkshopStep.Works or WorkshopStep.Builds) await Task.Delay(200);
-        }
-
-        void Tell(string what) => output.WriteLine($"{clock.Elapsed.TotalSeconds:F0} s: {what}");
-
-        WorkshopDesk Desk(BuildTools tools, string source, int number) => new(new WorkshopSurroundings
-        {
-            Brain = static () => new(null, "", ""), Spent = static () => 0, MaySpend = static () => true, Limit = static () => 0, Report = static _ => Task.FromResult(""), Drives = static () => false, Version = "1.0.1",
-            Take = program =>
-            {
-                taken.Add(program);
-                return "";
-            },
-            Post = static work => work(),
-        }, tools, place, source, number, TimeProvider.System);
-    }
-
-    /// <summary>
     /// The whole way with the real tools, the real source and the real program: some minutes and a gigabyte, so only where somebody asks for it. The variable
     /// holds the commit that lies on GitHub.
     /// </summary>
@@ -116,7 +52,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         his.Flush();
         using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false, static () => false, Path.Combine(_folder, "settings.json"));
         Assert.Equal(289, tools.ToFetch);
-        var source = await tools.PrepareAsync([], asItIs: false, static (_, _) => { }, CancellationToken.None);
+        var source = await tools.PrepareAsync([], static (_, _) => { }, CancellationToken.None);
         Assert.Equal(0, tools.ToFetch);
         Tell("tools and source are there");
 
@@ -141,7 +77,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         // A build that is stopped in the middle leaves half files behind. The next order begins without them, and has the change of the one before.
         source.Keep(Path.Combine(_folder, "change"));
         using (var stop = new CancellationTokenSource(TimeSpan.FromSeconds(8))) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tools.MakeAsync(1, stop.Token));
-        source = await tools.PrepareAsync([Path.Combine(_folder, "change")], asItIs: false, static (_, _) => { }, CancellationToken.None);
+        source = await tools.PrepareAsync([Path.Combine(_folder, "change")], static (_, _) => { }, CancellationToken.None);
         Assert.Empty(Directory.EnumerateDirectories(Path.Combine(source.Folder, "src"), "obj", SearchOption.AllDirectories));
         Assert.Contains("\"MINE\",", source.Read(file), StringComparison.Ordinal);
         Tell("stopped and laid out again");

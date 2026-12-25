@@ -3,10 +3,6 @@ using Wsr.Core.Settings;
 
 namespace Wsr.Core.Overlays;
 
-/// <summary>The part of an overlay that the driver holds with the mouse. A corner is two of them, None is its middle.</summary>
-[Flags]
-public enum Edges : byte { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8 }
-
 /// <summary>
 /// Where overlays stand: a monitor, one of its six anchor points and a distance from it. A layout therefore survives
 /// another resolution, another main monitor and other text sizes.
@@ -19,14 +15,14 @@ public static class Placement
     private static readonly Dictionary<string, (Anchor Anchor, float X, float Y)> Start = new()
     {
         ["now"] = (Anchor.Bottom, 0, 0.16f),
-        ["strategy"] = (Anchor.BottomLeft, 0.01f, 0.18f),
+        ["strategy"] = (Anchor.BottomLeft, 0.01f, 0.24f),
         ["map"] = (Anchor.TopRight, 0.01f, 0.52f),
-        ["engineer"] = (Anchor.TopLeft, 0.185f, 0.034f),
+        ["engineer"] = (Anchor.TopLeft, 0.2075f, 0.031f),
         ["chat"] = (Anchor.TopLeft, 0.01f, 0.36f),
         ["radar"] = (Anchor.Bottom, 0, 0.30f),
         ["relative"] = (Anchor.BottomLeft, 0.01f, 0.02f),
         ["standings"] = (Anchor.TopRight, 0.01f, 0.03f),
-        ["fuel"] = (Anchor.BottomLeft, 0.285f, 0.02f),
+        ["fuel"] = (Anchor.BottomLeft, 0.30f, 0.02f),
         ["info"] = (Anchor.TopLeft, 0.01f, 0.03f),
         ["weather"] = (Anchor.TopLeft, 0.01f, 0.08f),
         ["sectors"] = (Anchor.TopLeft, 0.01f, 0.14f),
@@ -35,8 +31,8 @@ public static class Placement
         ["alerts"] = (Anchor.Top, 0, 0.10f),
         ["inputs"] = (Anchor.BottomRight, 0.30f, 0.02f),
         ["tyres"] = (Anchor.BottomRight, 0.01f, 0.02f),
-        ["heart"] = (Anchor.BottomRight, 0.15f, 0.02f),
-        ["wind"] = (Anchor.BottomRight, 0.207f, 0.02f),
+        ["heart"] = (Anchor.BottomRight, 0.14f, 0.02f),
+        ["wind"] = (Anchor.BottomRight, 0.20f, 0.02f),
     };
 
     public static void PlaceNew(string id, OverlaySettings settings, Box screen, int order)
@@ -98,54 +94,6 @@ public static class Placement
                 if (screen.Id == settings.Monitor) return screen;
         return game;
     }
-
-    /// <summary>What he holds when the mouse is there: an edge, a corner, or all of it.</summary>
-    /// <param name="reach">So far from its edges, in pixels. Of a thin bar a third stays to move it by.</param>
-    public static Edges EdgesAt(Box overlay, int x, int y, int reach)
-    {
-        var (across, down) = (Math.Min(reach, overlay.Width / 3), Math.Min(reach, overlay.Height / 3));
-        int left = x - overlay.X, top = y - overlay.Y, right = overlay.Right - 1 - x, bottom = overlay.Bottom - 1 - y;
-        // Near a corner an edge is the corner: that is easier to hit.
-        var isSide = left < across || right < across;
-        var isEnd = top < down || bottom < down;
-        if (!isSide && !isEnd) return Edges.None;
-        var (wide, high) = (isEnd ? 2 * across : across, isSide ? 2 * down : down);
-        return (left < wide ? Edges.Left : right < wide ? Edges.Right : Edges.None) | (top < high ? Edges.Top : bottom < high ? Edges.Bottom : Edges.None);
-    }
-
-    /// <summary>The room that an overlay gets when he pulls it so far. An edge stops at that of the screen, and snaps to that of another overlay.</summary>
-    public static (int Width, int Height) Pull(Box overlay, Edges held, int dx, int dy, Box screen, ReadOnlySpan<Box> others)
-    {
-        int left = overlay.X, top = overlay.Y, right = overlay.Right, bottom = overlay.Bottom;
-        if (held.HasFlag(Edges.Left)) left = Math.Max(screen.X, left + dx);
-        if (held.HasFlag(Edges.Right)) right = Math.Min(screen.Right, right + dx);
-        if (held.HasFlag(Edges.Top)) top = Math.Max(screen.Y, top + dy);
-        if (held.HasFlag(Edges.Bottom)) bottom = Math.Min(screen.Bottom, bottom + dy);
-        switch (held)
-        {
-            case Edges.Left: left = Nearest(left, screen.X + Edge, others, static other => (other.X, other.Right + 4)); break;
-            case Edges.Right: right = Nearest(right, screen.Right - Edge, others, static other => (other.Right, other.X - 4)); break;
-            case Edges.Top: top = Nearest(top, screen.Y + Edge, others, static other => (other.Y, other.Bottom + 4)); break;
-            case Edges.Bottom: bottom = Nearest(bottom, screen.Bottom - Edge, others, static other => (other.Bottom, other.Y - 4)); break;
-        }
-        return (Math.Max(1, right - left), Math.Max(1, bottom - top));
-
-        static int Nearest(int line, int ofScreen, ReadOnlySpan<Box> others, Func<Box, (int, int)> lines)
-        {
-            var best = ofScreen;
-            foreach (var other in others)
-            {
-                var (one, two) = lines(other);
-                if (Math.Abs(one - line) < Math.Abs(best - line)) best = one;
-                if (Math.Abs(two - line) < Math.Abs(best - line)) best = two;
-            }
-            return Math.Abs(best - line) <= SnapDistance ? best : line;
-        }
-    }
-
-    /// <summary>In another size, with the sides that he does not hold where they were.</summary>
-    public static Box Resized(Box overlay, Edges held, int width, int height) =>
-        new(held.HasFlag(Edges.Left) ? overlay.Right - width : overlay.X, held.HasFlag(Edges.Top) ? overlay.Bottom - height : overlay.Y, width, height);
 
     private static Box KeepInside(Box place, Box screen) => place with
     {
