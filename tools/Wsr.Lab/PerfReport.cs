@@ -151,7 +151,11 @@ internal static class PerfReport
 
         public void LayOut(OverlayContext context, FontSet fonts, RaceInfo info)
         {
-            Style = new OverlayStyle(Overlay.Spec, new OverlaySettings { On = true }, new LookSettings(), info, fonts, 19);
+            // On a 4K screen everything has twice the pixels in both directions.
+            var pixels = float.Parse(Environment.GetEnvironmentVariable("PERF_PIXELS") ?? "19");
+            var settings = new OverlaySettings { On = true, SeeThrough = Environment.GetEnvironmentVariable("PERF_GLASS") == "1" ? true : null };
+            if (pixels > 30 && Overlay.Spec.FreeSize is { } free) (settings.Width, settings.Height) = (free.Width * 2, free.Height * 2);
+            Style = new OverlayStyle(Overlay.Spec, settings, new LookSettings(), info, fonts, pixels);
             var (width, height) = Overlay.Measure(context, Style);
             if ((width, height) == (Width, Height)) return;
             (Width, Height) = (Math.Max(8, width), Math.Max(4, height));
