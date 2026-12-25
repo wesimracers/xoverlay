@@ -298,9 +298,9 @@ public sealed class GarageTalkTests
     [Theory]
     [InlineData("bmwm4gt3", InCarControl.TractionControl, true, "From the seat you can increase the traction control")]
     [InlineData("bmwm4gt3", InCarControl.Abs, true, "Noted.")]
-    // On this one the first of two dials is the slip and the second the gain.
-    [InlineData("porsche963gtp", InCarControl.TractionControl, true, "From the seat you can increase the traction control slip")]
+    // On this one the second of two dials is the gain, and its setup shows no slip.
     [InlineData("porsche963gtp", InCarControl.TractionControl2, true, "From the seat you can increase the traction control gain")]
+    [InlineData("porsche963gtp", InCarControl.TractionControl, true, "Noted.")]
     // A game that shows no dial at all says nothing about the car.
     [InlineData("bmwm4gt3", InCarControl.TractionControl, false, "From the seat you can increase the traction control")]
     public void Only_what_the_game_shows_in_the_cockpit_is_advised_in_a_race(string car, InCarControl dial, bool isShown, string answer)

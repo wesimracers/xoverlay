@@ -226,7 +226,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.KeepMemoryBelow(_store.Current.Limits.MaxMemoryMb);
         var slower = _usage.SlowdownFor(_store.Current.Limits);
         _parts.Loop.Post(() => _parts.Overlays.Slower = slower);
-        if (_store.Current.Limits.Debug && loop.Connected && _costs.Take(new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, slower, _parts.Overlays.Costs))) Log.Info(_costs.Last);
+        if (_store.Current.Limits.Debug
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {
