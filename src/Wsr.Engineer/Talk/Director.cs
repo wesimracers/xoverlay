@@ -33,7 +33,7 @@ public sealed partial class Director
     /// <summary>Seconds: a voice that has not said it by then does not come, and what is nearly over may go on although the driver brakes.</summary>
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
     /// <summary>Seconds: "last lap" is over in a moment. When its time runs out it is said beside another car too: in a crowd there may be no better place on the whole lap.</summary>
-    private const float LastChance = 10, InAMoment = 1.2f;
+    private const float LastChance = 4, InAMoment = 1.2f;
     /// <summary>Whoever has heard this share of a sentence knows the rest.</summary>
     private const float MostlyHeard = 0.7f;
     /// <summary>Seconds: two reasons for the same sentence within this time are one.</summary>

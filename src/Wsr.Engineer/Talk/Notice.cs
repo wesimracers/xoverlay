@@ -138,8 +138,8 @@ internal abstract class Notice(string kind)
 
     protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
 
-    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track.</summary>
-    internal static float LapTime(RaceState race) => race.Me >= 0 && race.Pace[race.Me].Typical is > 0 and var known ? known : 100;
+    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track, or what the game expects on a short oval.</summary>
+    internal static float LapTime(RaceState race) => race.Me < 0 ? 100 : race.Pace[race.Me].Typical is > 0 and var known ? known : race.Info.Driver(race.Me)?.ReferenceLap is > 0 and < ShortLap and var expected ? expected : 100;
 
     /// <summary>Seconds: a race that is over before a stop, the fuel or a tyre decides anything.</summary>
     private const double Sprint = 1500;
