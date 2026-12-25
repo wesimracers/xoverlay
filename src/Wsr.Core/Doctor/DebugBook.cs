@@ -40,7 +40,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private volatile int _lap = -1, _turn;
     private volatile Sim _sim;
     private volatile DebugState _state = DebugState.Nothing;
-    private int _waiting, _voices, _begun;
+    private int _waiting, _voices;
     private double _seen;
 
     // ---- window thread ----
@@ -72,9 +72,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     /// <summary>Ask before anything is put together for it. Any thread.</summary>
     public bool IsOn => _on;
-
-    /// <summary>Another number for every folder: what somebody writes down only once he writes into each of them. Any thread.</summary>
-    public int FolderNumber => (Volatile.Read(ref _begun) * 2) + (Steady - Volatile.Read(ref _seen) > Epilogue ? 1 : 0);
 
     /// <summary>The recording that is being written, empty when none is. Any thread.</summary>
     public Func<string> Recording { get; init; } = static () => "";
@@ -112,7 +109,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
             // First the worker, then all the others: an entry that comes at once finds the book open.
             worker.Run(Open);
             _turn++;
-            Interlocked.Increment(ref _begun);
             _on = true;
             Log.Written += Note;
             return;
@@ -190,35 +186,28 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
 
     // ---- race thread ----
 
-    /// <summary>
-    /// After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept. Beside a saved replay too: nobody knows
-    /// which session it is, so it goes where everything goes that belongs to none.
-    /// </summary>
+    /// <summary>After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept.</summary>
     public void Follow(RaceState race, Func<IReadOnlyList<ShownText>> shown)
     {
-        if (!_on) return;
-        var isKnown = race.Info.SessionId != 0 && race.Info.SessionId == race.Frame.SessionId;
-        _lap = isKnown && race.Me >= 0 ? race.Frame.PlayerCar.Lap : -1;
-        if (isKnown) _hasFacts = true;
-        else if (!(Steady > _firstSeen + FactsComeWithin)) return;
+        if (!_on || race.Info.SessionId == 0 || race.Info.SessionId != race.Frame.SessionId) return;
+        (_hasFacts, _lap) = (true, race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap);
         // Whoever comes back after a long break finds his folder closed.
-        var isNew = isKnown && (_running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue);
-        if (isNew || race.Now >= _nextShown) Keep(race, isKnown, isNew, shown);
+        var isNew = _running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue;
+        if (isNew || race.Now >= _nextShown) Keep(race, isNew, shown);
     }
 
     /// <summary>Apart from the rest: what the worker gets here is an object, and that would be made with every picture.</summary>
-    private void Keep(RaceState race, bool isKnown, bool isNew, Func<IReadOnlyList<ShownText>> shown)
+    private void Keep(RaceState race, bool isNew, Func<IReadOnlyList<ShownText>> shown)
     {
         var at = Now;
         // What stands there when another session begins belongs to the one before.
-        if ((!isNew || _running.Turn == _turn) && shown() is var texts) worker.Run(() => Show(texts, at));
+        if (_running.Turn == _turn && shown() is var texts) worker.Run(() => Show(texts, at));
         _nextShown = race.Now + (isNew ? FirstShown : ShownEvery);
-        if (isKnown) Volatile.Write(ref _seen, Steady);
+        Volatile.Write(ref _seen, Steady);
         if (!isNew) return;
         _running = (race.Epoch, _turn);
         _look?.BeginAnew();
         Volatile.Write(ref _voices, 0);
-        Interlocked.Increment(ref _begun);
         var (info, kind) = (race.Info, race.Session.Kind);
         worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));
     }
@@ -260,9 +249,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         Try(() => Count());
     }
 
-    /// <summary>The session of this folder ended so long ago that what comes now has nothing to do with it.</summary>
-    private bool IsLongOver => _chapter.IsSession && Steady - Volatile.Read(ref _seen) > Epilogue;
-
     /// <summary>Everything from now on goes into this folder. It is made with the first entry.</summary>
     /// <param name="session">What is driven, empty when nothing is.</param>
     private void Turn(string name, string session, DateTimeOffset at)
@@ -274,10 +260,9 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>The folder for what comes now. Somebody may have deleted it meanwhile.</summary>
     private string Place()
     {
-        if (_chapter.Path.Length == 0 || IsLongOver) Turn($"{Now.ToString(TimeInName, CultureInfo.InvariantCulture)}_{(_sim == Sim.None ? "no-game" : FileName.From(_sim.Name()))}", "", Now);
+        var isLongOver = _chapter.IsSession && Steady - Volatile.Read(ref _seen) > Epilogue;
+        if (_chapter.Path.Length == 0 || isLongOver) Turn($"{Now.ToString(TimeInName, CultureInfo.InvariantCulture)}_{(_sim == Sim.None ? "no-game" : FileName.From(_sim.Name()))}", "", Now);
         if (Directory.Exists(_chapter.Path)) return _chapter.Path;
-        // The file with the memory of the game is gone too, and whoever goes on writing into it writes for nobody.
-        CloseLook();
         Directory.CreateDirectory(_chapter.Path);
         File.WriteAllText(Path.Combine(_chapter.Path, ReadMe), _chapter.About);
         (_recorded, _shown) = ("", "");
@@ -294,7 +279,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private void Flush()
     {
         // Lines of the log alone are not worth a folder. They wait for somebody who opens one.
-        if ((_chapter.Path.Length == 0 || IsLongOver) && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;
+        if (_chapter.Path.Length == 0 && _texts.All(text => text.Key == Diary || text.Value.Length == 0)) return;
         Try(() =>
         {
             foreach (var name in _texts.Keys.ToArray())
@@ -340,7 +325,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
                 CloseLook();
                 var began = Now.AddSeconds(block.Began - Steady);
                 // Others may read it, and delete it too.
-                _file = new FileStream(Unused(Path.Combine(Place(), $"game-{began:HHmmss}")), FileMode.CreateNew, FileAccess.Write, FileShare.Read | FileShare.Delete, bufferSize: 0);
+                _file = new FileStream(Path.Combine(Place(), $"game-{began:HHmmss}{LookEnding}"), FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete, bufferSize: 0);
                 _isLost = false;
             }
             if (_file is not { } file)
@@ -351,14 +336,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
             using var zip = new GZipStream(file, CompressionLevel.Fastest, leaveOpen: true);
             zip.Write(block.Bytes, 0, block.Length);
         });
-    }
-
-    /// <summary>At the end of summer time the clock of the PC goes back, and the same time comes twice in one race.</summary>
-    private static string Unused(string path)
-    {
-        var name = path + LookEnding;
-        for (var count = 2; File.Exists(name); count++) name = $"{path}-{count}{LookEnding}";
-        return name;
     }
 
     private void CloseLook()
@@ -489,13 +466,13 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
                       YOU                   The driver: what was understood, what the app took it for, and the sound file.
                       EARS                  What the free ears have written down, how sure they were, and what the app made of it.
                       HE                    The engineer.
-                      HELD BACK, CUT OFF    What he kept to himself or did not finish, and why. Of an AI too: what the check did not let through.
+                      HELD BACK, CUT OFF    What he kept to himself or did not finish, and why.
                       CAME TRUE, WAS WRONG  What became of something that he had said about the race to come.
         voice         What the driver said while he held the talk button.
         ai.txt        What an AI was asked and what it answered.
         overlays.txt  What stood on the overlays, every five seconds when something had changed.
         log.txt       The diary of the app, and every ten seconds what it costs.
-        *.look        What the game handed out, byte for byte, without the chat. The name says the time at which it begins. To play it: wsr-lab look <file>
+        *.look        What the game handed out, byte for byte. The name says the time at which it begins. To play it: wsr-lab look <file>
         *.wsr         The app's own recording of the session. To play it: wsr-lab replay <file>, and to hear the engineer again: wsr-lab engineer <file>
         wsr-lab is in the source of the app, https://github.com/wesimracers/xoverlay, folder tools.
 

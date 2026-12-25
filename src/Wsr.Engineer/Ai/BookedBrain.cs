@@ -18,7 +18,6 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     /// <summary>With every question the whole conversation goes along. What stands in the book already is not written again.</summary>
     private readonly ConditionalWeakTable<BrainItem, BrainItem> _written = [];
     private string _rules = "";
-    private int _folder;
 
     public string Provider => brain.Provider;
     public bool CostsNothing => brain.CostsNothing;
@@ -63,12 +62,6 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     private string Question(BrainRequest request)
     {
         var text = new StringBuilder();
-        // Whoever looks for a fault has the folder of one session.
-        if (book.FolderNumber is var folder && folder != _folder)
-        {
-            _written.Clear();
-            (_rules, _folder) = ("", folder);
-        }
         if (request.Rules != _rules) Line("RULES", _rules = request.Rules);
         foreach (var item in request.History)
         {

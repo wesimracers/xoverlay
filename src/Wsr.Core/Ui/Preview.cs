@@ -20,7 +20,6 @@ public sealed class Preview
     public const string Preparing = "The cars are on their way";
 
     private readonly Dictionary<Sim, Task<OverlayContext>> _races = [];
-    private readonly Dictionary<Sim, OverlayContext> _starts = [];
 
     /// <summary>The invented race of this game. Null for a second or two, while it is being driven.</summary>
     public OverlayContext? Race(Ui ui, Sim game)
@@ -30,9 +29,6 @@ public sealed class Preview
         if (!race.IsCompleted) ui.WakeIn(0.1);
         return null;
     }
-
-    /// <summary>The start of that race, at once: to measure an overlay with, whether anybody sees its picture or not.</summary>
-    public OverlayContext Start(Sim game) => _starts.GetValueOrDefault(game) ?? (_starts[game] = SampleRace.Begin(Scene.Script with { Sim = game }));
 
     private static Task<OverlayContext> Drive(Sim game)
     {
