@@ -30,7 +30,7 @@ public sealed partial class StrategyDesk
         if (me < 0 || Info.Driver(me) is not { } driver || _field.IsGuess(Race.Fuel) || _field.IsGuess(Race.Energy)) return null;
         var isRacing = Race.Session is { IsRace: true, Racing: true };
         if (isRacing && !Frame.PlayerCar.InWorld) return null;
-        var pace = _field.PaceOf(me) is > 0 and var own ? own : Race.Pace.Learned(driver.ClassId) is > 0 and var learned ? learned : driver.ReferenceLap * 1.04f;
+        var pace = _field.PaceOf(me) is > 0 and var own ? own : Race.Pace.Beforehand(driver, out _);
         ref readonly var car = ref Frame.PlayerCar;
         var lap = isRacing ? Math.Max(1, car.Lap) : 1;
         var lengths = Race.Session.IsRace ? LengthsOf(lap) : LengthsAhead(pace);
