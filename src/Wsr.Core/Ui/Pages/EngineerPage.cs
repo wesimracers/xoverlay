@@ -19,6 +19,9 @@ public interface IEngineerDesk
 
     IReadOnlyList<(string Id, string Title)> Microphones { get; }
 
+    /// <summary>What speaks against the one in use, also when it is the choice of Windows. Empty = nothing.</summary>
+    string MicrophoneNote { get; }
+
     IReadOnlyList<(string Id, string Title)> Speakers { get; }
 
     /// <summary>US dollars.</summary>
@@ -241,7 +244,7 @@ public sealed class EngineerPage : Page
         changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, Offers(app, talks: true, automatic: true, crew.Ears));
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
-        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones]);
+        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones], desk.MicrophoneNote);
         changed |= ui.Choice("Headphones or speakers", ref engineer.Speaker, [("", "As in Windows"), .. desk.Speakers]);
         changed |= ui.Toggle("Radio sound", ref engineer.RadioSound, "Like the radio in a real car.");
         changed |= ui.Toggle("Leave flags to Le Mans Ultimate", ref engineer.LeaveFlagsToGame, "Its race director reads out flags and penalties already.");

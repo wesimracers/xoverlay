@@ -116,9 +116,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
     /// <summary>The recordings of a session and the moments marked in it.</summary>
     private static IEnumerable<string> FilesOf(SessionRecord session) => session.Recordings.Concat(session.Marks.Select(mark => mark.Clip)).Select(name => Path.GetFileName(name));
 
-    /// <summary>Every file is asked by itself: in the list of a folder, Windows gives no size to one that is still being written.</summary>
-    private void CountFiles() => _worker.Run(() => (_files, _hasReports) =
-        (RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => new FileInfo(file.FullName) is { Exists: true } now ? now.Length : 0), Directory.Exists(Reports)));
+    private void CountFiles() => _worker.Run(() => (_files, _hasReports) = (RecordingFolder.All(Recorder.Folder).ToDictionary(file => file.Name, file => file.Length), Directory.Exists(Reports)));
 
     /// <summary>Who is there right now. What happened so far comes with the entry at the end. Any thread: the lists are replaced, never changed.</summary>
     public SessionRecord? Running
