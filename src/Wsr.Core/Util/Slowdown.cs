@@ -10,7 +10,7 @@ public sealed class Slowdown
     private int _count, _calm;
     private float _limit;
 
-    /// <summary>Percent of the whole processor over the last ten seconds.</summary>
+    /// <summary>Percent of the whole processor over the last ten seconds, the same way the Task Manager counts.</summary>
     public float Percent { get; private set; }
 
     /// <summary>So many times less often every overlay is painted. 1 = full speed.</summary>
