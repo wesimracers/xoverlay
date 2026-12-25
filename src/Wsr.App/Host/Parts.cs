@@ -62,7 +62,7 @@ internal sealed class Parts : IDisposable
         var lmu = new LmuGame(memory.Knowledge, Worker, _web, cars);
         IReadOnlyList<IGameReader> readers = played is not null ? [played] : demo ? [new DemoReader(DemoScript.Busy)] : [iRacing, .. lmu.Readers];
         Overlays = new OverlayHost(AllOverlays.Create());
-        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, isReal ? memory.Comeback : null, new ReplayRace(memory.Recorder, Worker));
+        Loop = new RaceLoop(readers, memory.Recorder.Listen(played?.Knowledge ?? memory.Knowledge), Worker, Overlays, isReal ? memory.Comeback : null, new ReplayRace(memory.Recorder, Worker, known: memory.Knowledge));
 
         // The minutes before and after a race.
         var preparation = new PreparationWatch();
@@ -106,7 +106,7 @@ internal sealed class Parts : IDisposable
             }),
         };
         Loop.Watch(laps.Follow);
-        var view = new TargetWatch(work => Loop.Post(() => work(Overlays.Context.Race)));
+        var view = new TargetWatch();
         var target = new TargetService(app, Loop, Overlays.Context, engineer.Speaker, laps, () => engineer.SaysUrgent, app.Post)
         {
             Choosing = race =>

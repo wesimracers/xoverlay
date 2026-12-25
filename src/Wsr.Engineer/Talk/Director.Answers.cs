@@ -3,7 +3,6 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
-using Wsr.Engineer.Garage;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -17,7 +16,7 @@ public sealed partial class Director
     private const int ProofLines = 3;
     /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
     private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
-    private const double NoteWithin = 60, HalfAnOrder = 15, NotNow = 180, SpokenOf = 600;
+    private const double NoteWithin = 60, HalfAnOrder = 15;
     /// <summary>So few laps before the flag, "last lap?" asks whether this is it.</summary>
     private const float NearlyOver = 3.5f;
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
@@ -26,16 +25,11 @@ public sealed partial class Director
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
     private bool _quiet;
-    /// <summary>He has said "not now": until then he hears only what he must know.</summary>
-    private double _quietUntil = double.NegativeInfinity;
     private Order? _halfOrder;
     private double _halfOrderAt;
 
     private int _point = -1;
     private double _pointBy, _proofUntil, _noteAsked = double.NegativeInfinity;
-    /// <summary>Where on the lap he was when he pressed the talk button, NaN when he stood; and the place that the engineer has spoken of last, and when.</summary>
-    private float _spokeAt = float.NaN;
-    private (float Fraction, double At) _spokenPlace = (float.NaN, double.NegativeInfinity);
     private (string Track, string Car) _notesFor;
 
     /// <summary>His sentence that the driver has cut off with the button, and how many seconds of it he had heard; and the last one he has heard to its end.</summary>
@@ -76,7 +70,7 @@ public sealed partial class Director
         _answers.Clear();
         (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
-        (_orderedAt, _quietUntil, _spokeAt, _spokenPlace) = (double.NegativeInfinity, double.NegativeInfinity, float.NaN, (float.NaN, double.NegativeInfinity));
+        _orderedAt = double.NegativeInfinity;
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
     }
 
@@ -113,38 +107,32 @@ public sealed partial class Director
         if (!ReferenceEquals(_race, race)) return false;
         _now = race.Now;
         Listen(race);
-        heard = CornerWords.WithNumber(heard, race.Track, Languages.Parse(_settings().Engineer.Language));
         // "Better, the same or worse?" In the garage his words belong to the talk about the car first. A clear question or order goes its
         // ordinary way, unless he was asked something.
         var isClear = heard.Kind is HeardKind.Question or HeardKind.Order or HeardKind.StopOrder;
-        if ((heard.Car ?? Named(heard, race)) is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
+        if (heard.Car is { } words && _desk is { } desk && (!isClear || desk.Expects(race)) && desk.Take(words, race, CanThink))
         {
             Reply(race);
             return true;
         }
-        if (heard.Kind == HeardKind.Reply)
-        {
-            if (TakeReply(race, heard.Topic)) return true;
-            heard = heard with { Kind = HeardKind.Unsure };
-        }
         // "How was it?" "Good." There is nothing in it to understand, but it is an answer. A longer one is better off with a brain.
-        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(heard, race, CanThink) == true)
+        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(race, CanThink && heard.Kind == HeardKind.Unsure) == true)
         {
             Reply(race);
             return true;
         }
         // "Ahead or behind?" "Behind."
-        if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" or "gaps" })
-            return Take(race, half with { Side = heard.Topic switch { "gap-ahead" => Side.Ahead, "gap-behind" => Side.Behind, "gap-leader" => Side.Leader, _ => Side.Unsaid }, Topic = heard.Topic });
+        if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
+        {
+            var side = heard.Topic switch { "gap-ahead" => Side.Ahead, "gap-behind" => Side.Behind, _ => Side.Leader };
+            return Take(race, half with { Side = side, Topic = half.When is OrderWhen.GapUnder or OrderWhen.GapOver ? heard.Topic : half.Topic });
+        }
         _halfOrder = null;
         switch (heard.Kind)
         {
             // In a race the time is lost to others too, and a brain can weigh that.
             case HeardKind.Question when heard.Topic == "losing-time" && race.Session.IsRace && CanThink && !heard.IsLast: return false;
-            // Without a target lap a brain can still say what he loses there against himself.
-            case HeardKind.Question when heard.Topic == "target-corner" && race.Target.Lap is null && CanThink && !heard.IsLast: return false;
-            case HeardKind.Question: return Ask(race, heard.Topic, float.IsNaN(heard.At) ? heard.Corner > 0 ? race.Track.PlaceOf(heard.Corner) : default : race.Track.PlaceAt(heard.At));
-            case HeardKind.NameCorner: NameCorner(race, heard.Corner, heard.Topic); return true;
+            case HeardKind.Question: return Ask(race, heard.Topic, heard.Corner);
             case HeardKind.SayAgain: SayAgain(race); return true;
             case HeardKind.Quiet: BeQuiet(race, true); return true;
             case HeardKind.Talk: BeQuiet(race, false); return true;
@@ -158,68 +146,11 @@ public sealed partial class Director
         }
     }
 
-    /// <summary>What he says back to "box this lap" and "press confirm". False = he was asked nothing of that kind, and it can mean anything.</summary>
-    private bool TakeReply(RaceState race, string reply)
-    {
-        var heard = _now - _silentSince < HalfAnOrder ? _last?.Call?.Name ?? "" : "";
-        var isAsked = heard == AsksToConfirm && _pits.State == PitDeskState.Waiting;
-        var isAboutStop = _stops.Waiting || isAsked || heard.Split('.')[0] is "box" or "window" or "plan" || heard == "answer.pit";
-        switch (reply)
-        {
-            // Only his button sends it: he hears the same once more.
-            case "confirm" when _pits.State == PitDeskState.Waiting: Answer(race, AsksToConfirm); return true;
-            case "no" when isAsked: Refuse(race); break;
-            case "no" when heard == "order.set" && race.Orders.Newest is { } order:
-                race.Orders.Remove(order);
-                Answer(race, "order.stopped");
-                return true;
-            case "later" when !isAboutStop: _quietUntil = _now + NotNow; break;
-            case "stay" when !isAboutStop && (CanThink || _desk?.Expects(race) == true): case "no" when !_stops.Waiting: case "confirm": return false;
-        }
-        // It is his decision, but not when the tank is empty.
-        var isEmpty = _stops is { Waiting: true, IsEmpty: true };
-        _stops.Answer();
-        Answer(race, isEmpty ? "box.empty" : "radio.copy");
-        return true;
-    }
+    /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
+    public void BeginsToSpeak(RaceState race) => _desk?.BeginsToSpeak(race);
 
-    /// <summary>"In which corner?" "Karussell."</summary>
-    private GarageWords? Named(Heard heard, RaceState race) => _desk?.Expects(race) == true && CornerWords.Find(heard.Said, race.Track) is not null ? new GarageWords { Text = heard.Said } : null;
-
-    /// <summary>The driver presses the talk button: what he says about the car or a corner now belongs to the place where he is. On the race thread.</summary>
-    public void BeginsToSpeak(RaceState race)
-    {
-        _spokeAt = race.Frame.Player is { Driving: true, InPitStall: false } ? race.Frame.PlayerCar.LapFraction : float.NaN;
-        _desk?.BeginsToSpeak(race);
-    }
-
-    /// <summary>
-    /// "Turn five is Karussell", "call this corner Karussell": the one he has just driven, and when he stands the one that was spoken of last. He hears what has become of it,
-    /// also when it is still called as before because the circuit has numbers of its own.
-    /// </summary>
-    private void NameCorner(RaceState race, int turn, string name)
-    {
-        var facts = new FactSheet(default, sendNames: false);
-        // One long turn can be two corners of ours: both are called so.
-        var places = turn > 0 ? [.. race.Track.Corners.Where(corner => corner.Official == turn).Select(corner => corner.Apex)]
-            : !float.IsNaN(_spokeAt) ? [_spokeAt] : _now - _spokenPlace.At < SpokenOf ? (float[])[_spokenPlace.Fraction] : [];
-        var place = default(Place);
-        for (var i = 0; i < places.Length; i++) place = race.Track.Call(places[i], name, moves: i == 0);
-        _spokenPlace = (place.Fraction, _now);
-        if (place.Kind == PlaceKind.Unknown)
-        {
-            if (race.Track.Corners.Count == 0) facts.Block("corner").Word("known", "no");
-            Answer(race, "corner.which", new CallSubject(-1) { Facts = facts });
-            return;
-        }
-        // The number tells him when it was another corner than he thought.
-        if ((place.Name.Length > 0 && turn > 0 ? turn : place.Turn) is > 0 and var number) facts.Block("corner").Add("turn", number, FactKind.Corner);
-        if (place.Name.Length > 0) facts.Block("word").Outside("said", place.Name, OwnText.Longest);
-        Answer(race, "corner.named", new CallSubject(-1) { Facts = facts });
-    }
-
-    /// <param name="corner">The corner it is about, else unknown.</param>
-    private bool Ask(RaceState race, string topic, Place corner = default)
+    /// <param name="corner">Official number of the corner it is about, 0 = none.</param>
+    private bool Ask(RaceState race, string topic, int corner = 0)
     {
         if (!Phrases.Calls.Contains("answer." + topic)) return false;
         if (!race.Live) Answer(race, "radio.old-data");
@@ -236,7 +167,7 @@ public sealed partial class Director
             case "last-lap" or "best-lap" or "losing-time" or "target" or "target-corner" when _desk?.FeelsFirst == true: Answer(race, "test.no-times"); break;
             // "Last lap, thirty-five two" would sound like a yes.
             case "last-lap" when race.Session.IsRace && race.Finish.LapsToGo is > 0 and < NearlyOver: Answer(race, [("answer.laps", new CallSubject(-1)), ("answer.last-lap", new CallSubject(-1))]); break;
-            default: Answer(race, "answer." + topic, corner.Kind != PlaceKind.Unknown ? new CallSubject(-1, corner) : null); break;
+            default: Answer(race, "answer." + topic, corner > 0 ? new CallSubject(-1, new Place(PlaceKind.Turn, corner, "", float.NaN)) : null); break;
         }
         return true;
     }
@@ -319,7 +250,7 @@ public sealed partial class Director
 
     private void BeQuiet(RaceState race, bool quiet)
     {
-        (_quiet, _quietUntil) = (quiet, double.NegativeInfinity);
+        _quiet = quiet;
         Answer(race, quiet ? "radio.quiet" : "radio.talk");
     }
 
@@ -360,16 +291,15 @@ public sealed partial class Director
     private bool Take(RaceState race, Order order)
     {
         _halfOrder = null;
-        var isBoth = order.Topic == "gaps";
-        if (!isBoth && order is { Side: Side.Unsaid, When: OrderWhen.GapUnder or OrderWhen.GapOver } or { Topic: "gap" })
+        if (order is { Side: Side.Unsaid, When: OrderWhen.GapUnder or OrderWhen.GapOver })
         {
             (_halfOrder, _halfOrderAt) = (order, _now);
             Answer(race, "order.which-side");
         }
-        else if (isBoth ? race.Orders.Add(order with { Side = Side.Behind, Topic = "gap-behind" }) & race.Orders.Add(order with { Side = Side.Ahead, Topic = "gap-ahead" }) : race.Orders.Add(order))
+        else if (race.Orders.Add(order))
         {
             _orderedAt = _now;
-            Answer(race, "order.set", isBoth ? null : new CallSubject(-1, Order: order));
+            Answer(race, "order.set", new CallSubject(-1, Order: order));
         }
         else if (race.Orders.IsFull) Answer(race, "order.full");
         else return false;

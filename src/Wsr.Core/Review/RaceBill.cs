@@ -78,16 +78,6 @@ public sealed record RaceBill
     /// <summary>At most two places where much of that loss sits, or of the gain when there is more of it, the largest first; empty when it is spread over the lap.</summary>
     public IReadOnlyList<Place> Places { get; set; } = [];
 
-    /// <summary>Laps of one of the two that nobody saw.</summary>
-    public int Unseen()
-    {
-        var line = Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
-        return Math.Max(line.MyCount, line.TheirCount);
-    }
-
-    /// <summary>With the stops of one car among the laps nobody saw, every other line can mislead.</summary>
-    public bool MissesTooMuch() => Unseen() > Laps * 0.25f;
-
     /// <param name="greenAt">Session time of the green flag, NaN when nobody knows it.</param>
     /// <param name="road">Share of a normal lap that the road beside the pit lane takes, 0 when unknown. Without it an extra stop looks dearer than it was, and the laps around it cheaper.</param>
     /// <returns>Null when one of the two has driven too few free laps to say what is normal for it.</returns>

@@ -1,5 +1,4 @@
 using Wsr.Core.Race;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Facts;
 
@@ -26,8 +25,8 @@ internal sealed partial class Blocks
     }
 
     /// <summary>The answer to the look-up. A lap that is closed is handled before it gets here.</summary>
-    /// <param name="corner">The number or the name of a corner, empty = where he loses most.</param>
-    public void CompareTarget(string corner)
+    /// <param name="turn">The official number of a corner, 0 = where he loses most.</param>
+    public void CompareTarget(int turn)
     {
         const string noTarget = "He has no target lap for this car on this track yet. A clean lap of his own is one, or a lap file that he adds on the page Target lap.";
         if (IsClosed(race)) Problem("not_for_you", "This lap belongs to somebody else and stays on his PC.");
@@ -37,13 +36,13 @@ internal sealed partial class Blocks
         else
         {
             WholeLap();
-            if (corner.Length == 0)
+            if (turn == 0)
             {
                 for (var i = 0; i < race.Target.Worst.Count; i++) Compared(race.Target.Worst[i], $"{InCorner}_{i + 1}");
                 if (race.Target.Worst.Count == 0) Sheet.Block(InCorner).Word("is", "no corner stands out");
             }
-            else if (CornerWords.Of(corner, race.Track) is not { } asked) UnknownCorner();
-            else if (race.Target.Corners.FirstOrDefault(one => one.Corner.Number == asked.Number) is { } found) Compared(found, InCorner);
+            else if (CornerNumbered(turn) is not { } asked) UnknownCorner();
+            else if (race.Target.Corners.FirstOrDefault(corner => corner.Corner.Number == asked.Number) is { } found) Compared(found, InCorner);
             else Problem("not_compared", "Both take this bend flat out, so there is nothing to compare: its time belongs to the corner before.");
         }
     }

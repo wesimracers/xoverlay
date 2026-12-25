@@ -13,47 +13,27 @@ public sealed partial class TargetPage
     private void DrawCorners(Ui ui, IAppModel app, ITargetLaps laps, TargetView view)
     {
         if (ui.Filter.Length > 0 || laps.Now is null || view.Lap is not { } lap) return;
-        var (units, wish) = (new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius), ui.Kept<Wish>());
-        if (view.Rows.FirstOrDefault(row => LapPlace.Ahead(row.From, wish.Place) < LapPlace.Ahead(row.From, row.Until)) is { } wished) _open = _asked = wished.From;
-        var isWished = !float.IsNaN(wish.Place);
-        wish.Place = float.NaN;
+        var units = new Units(app.Settings.Look.MetricUnits, app.Settings.Look.Celsius);
         using var card = ui.Card(view.IsCompared ? "Where the time is" : IsOwn(lap) ? "Your best lap, corner by corner" : "What the target does");
         if (!view.IsCompared)
         {
             ui.Paragraph("Drive three clean laps, then you see here how much time is in every corner, and why.", UiTheme.Soft);
             ui.Space(6);
             using var alone = ui.OneStop("corners");
-            foreach (var row in view.Rows) Draw(row, 0);
+            foreach (var row in view.Rows) DrawRow(ui, view, row, lap, units, 0);
             return;
         }
         var isBehind = DrawSum(ui, view, IsOwn(lap));
         ui.Space();
         var rows = view.Rows.OrderByDescending(row => row.Compared!.Worth).ToList();
         var most = Math.Max(0.1f, rows[0].Compared!.Worth);
-        var worth = rows.Where((row, i) => (i < 5 && row.Compared!.Worth >= Little) || row.From == _asked).ToList();
+        var worth = rows.TakeWhile((row, i) => i < 5 && row.Compared!.Worth >= Little).ToList();
         if (worth.Count == 0 && isBehind) ui.Paragraph("No single corner stands out. What is missing is missing everywhere alike.");
         using (ui.OneStop("corners"))
-            foreach (var row in worth) Draw(row, most);
+            foreach (var row in worth) DrawRow(ui, view, row, lap, units, most);
         if (rows.Count == worth.Count || !ui.More(worth.Count == 0 ? "All corners" : "The other corners")) return;
         using (ui.OneStop("other corners"))
-            foreach (var row in view.Rows.Except(worth)) Draw(row, most);
-
-        void Draw(TargetRow row, float most)
-        {
-            // The two halves of one turn are called the same.
-            using var own = ui.Scope($"{row.From}");
-            if (!DrawRow(ui, view, row, lap, units, most)) return;
-            if (view.HasCorners) DrawName(ui, app.Service<TargetWatch>(), row, isWished);
-            DrawGraph(ui, row, lap, units);
-        }
-    }
-
-    /// <summary>For the other pages that name places: the way to the box where he can call a corner as he likes. Nothing when this page shows another track.</summary>
-    internal static void DrawWayToName(Ui ui, IAppModel app, string track, float place)
-    {
-        var view = app.Service<TargetWatch>().Now;
-        if (view.Track != track || view.Rows.Count == 0 || !view.HasCorners || !ui.Link("Call a corner by your own name")) return;
-        (ui.Kept<Wish>().Place, ui.GoTo) = (place, Name);
+            foreach (var row in view.Rows.Except(worth)) DrawRow(ui, view, row, lap, units, most);
     }
 
     // ---- the sum ----
@@ -89,18 +69,17 @@ public sealed partial class TargetPage
 
     private static string Signed(float seconds) => seconds < 0 ? $"\u2212{-seconds:0.00} s" : $"{seconds:0.00} s";
 
-    private static string NameOf(TargetView view, TargetCorner corner) => view.Rows.FirstOrDefault(row => row.Compared == corner)?.Words ?? "";
+    private static string NameOf(TargetView view, TargetCorner corner) => view.Rows.FirstOrDefault(row => row.Compared == corner)?.Name is { } name ? char.ToLowerInvariant(name[0]) + name[1..] : "";
 
     // ---- one corner ----
 
     /// <param name="most">What the most expensive corner costs: the full length of a bar.</param>
-    /// <returns>True = it is open.</returns>
-    private bool DrawRow(Ui ui, TargetView view, TargetRow row, TargetLap lap, Units units, float most)
+    private void DrawRow(Ui ui, TargetView view, TargetRow row, TargetLap lap, Units units, float most)
     {
-        if (view.Rows.All(one => one.From != _open)) _open = row.From;
-        var isOpen = _open == row.From;
+        if (_open.Length == 0 || view.Rows.All(one => one.Name != _open)) _open = row.Name;
+        var isOpen = _open == row.Name;
         var line = ui.Take(ui.Px(50));
-        if (ui.SurfaceAt(line.Inset(-ui.Px(8), ui.Px(1)), row.Name, isOpen)) (_open, isOpen) = (row.From, true);
+        if (ui.SurfaceAt(line.Inset(-ui.Px(8), ui.Px(1)), row.Name, isOpen)) (_open, isOpen) = (row.Name, true);
         ui.List.Text(new Box(line.X, line.Y + ui.Px(5), line.Width / 2, ui.Px(20)), row.Name, ui.BodyBold, UiTheme.Strong);
         var (sentence, worth) = (Sentence(row, lap, units), "");
         ui.List.Text(new Box(line.X, line.Y + ui.Px(25), line.Width - ui.Px(80), ui.Px(18)), sentence, ui.Small, UiTheme.Text);
@@ -114,19 +93,7 @@ public sealed partial class TargetPage
             ui.List.Fill(bar, Target, Math.Min(ui.Px(4), bar.Width / 2f));
         }
         ui.Describe(ui.Id($"about {row.Name}"), UiRole.Text, worth.Length > 0 ? $"{worth}. {sentence}" : sentence, line, focusable: false);
-        return isOpen;
-    }
-
-    /// <summary>What he calls the corner himself. Every letter is kept at once: a click on another corner would take the box away with what stands in it.</summary>
-    private void DrawName(Ui ui, TargetWatch watch, TargetRow row, bool isWished)
-    {
-        const string title = "Your own name for it";
-        // It can also come from what he has said to the engineer.
-        if (_named != (row.From, row.Own) && (_named.From != row.From || !ui.Typing)) (_named, _name) = ((row.From, row.Own), row.Own);
-        if (isWished) ui.Act(new UiAction(ui.Id(title), UiActionKind.Focus));
-        if (!ui.TextBox(title, ref _name, "none", "For the engineer and for all pages. Leave it empty, and it is called as before.", most: Util.OwnText.Longest, live: true)) return;
-        watch.Call(row, _name);
-        ui.WakeIn(0.1);
+        if (isOpen) DrawGraph(ui, row, lap, units);
     }
 
     private static bool IsOwn(TargetLap lap) => lap.Source == TargetSource.OwnBest;

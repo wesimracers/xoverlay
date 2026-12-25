@@ -242,9 +242,9 @@ public sealed class IRacingSessionTests
         }
     }
 
-    /// <summary>A replay opened from a file, right after a race that was further than the replay is now. Its cars are not taken for real ones, but everybody can know which moment it shows.</summary>
+    /// <summary>A replay opened from a file, right after a race that was further than the replay is now. Its cars are not taken for real ones: they come apart from the session, with the moment that the picture shows.</summary>
     [Fact]
-    public void A_replay_file_names_the_moment_in_the_picture_and_nothing_else()
+    public void The_cars_of_a_replay_file_are_never_taken_for_a_running_session()
     {
         var evening = TwoSessions();
         var id = evening.Frame.SessionId;
@@ -260,11 +260,14 @@ public sealed class IRacingSessionTests
             game.Set("CamCarIdx", 3);
         };
         Assert.Equal(ReadResult.Fresh, evening.Wait(20));
-        Assert.Contains("recorded race", evening.Reader.Problem);
+        Assert.Null(evening.Reader.Problem);
         Assert.Equal(new ReplayMoment("iracing-71234567-1", 20, 3), evening.Reader.Replay);
         Assert.Equal((0, -1, true, true), (evening.Frame.CarCount, evening.Frame.PlayerIndex, evening.Frame.Player.InReplay, evening.Frame.SessionId != id && evening.Frame.SessionId != 0));
+        var (cars, info) = (evening.Reader.Picture!.Frame, evening.Reader.Picture.Info);
+        Assert.True(cars.CarCount > 5 && cars.PlayerIndex == evening.Truth.PlayerIndex && cars.Player.InReplay && info.Drivers.Count > 5);
+        Assert.True(cars.SessionId == info.SessionId && info.SessionId != id && info.SessionId != evening.Frame.SessionId);
         evening.Reader.Close();
-        Assert.Equal(ReplayMoment.None, evening.Reader.Replay);
+        Assert.Equal((ReplayMoment.None, null), (evening.Reader.Replay, evening.Reader.Picture));
     }
 
     [Theory]

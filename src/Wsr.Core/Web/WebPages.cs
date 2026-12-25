@@ -38,6 +38,7 @@ public sealed class WebPages
     private readonly Action<Action> _post;
     private readonly Func<double> _clock;
     private readonly Func<bool> _gameRuns;
+    private readonly Func<OverlayContext?>? _past;
     private readonly Action _step;
     private readonly WebPage _garagePage = new("garage.html"), _overlayPage = new("overlays.html"), _doorPage = new("door.html");
     private readonly WebOutput _viewers, _phone;
@@ -59,9 +60,10 @@ public sealed class WebPages
     /// <param name="post">Runs something on the race thread soon.</param>
     /// <param name="clock">Our steady clock, the one of the frames.</param>
     /// <param name="gameRuns">The program of a game runs, whether it gives data or not. Asked on the race thread.</param>
-    public WebPages(Func<IReadOnlyList<Overlay>> overlays, OverlayContext driver, Action<Action> post, Func<double> clock, Func<bool> gameRuns)
+    /// <param name="past">What the driver's overlays show of a replay, null when they show none.</param>
+    public WebPages(Func<IReadOnlyList<Overlay>> overlays, OverlayContext driver, Action<Action> post, Func<double> clock, Func<bool> gameRuns, Func<OverlayContext?>? past = null)
     {
-        (_driver, _post, _clock, _gameRuns, _step) = (driver, post, clock, gameRuns, Step);
+        (_driver, _post, _clock, _gameRuns, _past, _step) = (driver, post, clock, gameRuns, past, Step);
         _viewers = new WebOutput(overlays(), viewers: true, _overlayPage.Version);
         _phone = new WebOutput(overlays(), viewers: false, _overlayPage.Version);
     }
@@ -237,8 +239,10 @@ public sealed class WebPages
         if (clock > _exampleUntil || _driver.Race.Live) _example = null;
         if (_viewers.Readers + _phone.Readers == 0) return;
         _fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
-        _viewers.Step(_example ?? _driver, step, clock, Slower, _fonts);
-        _phone.Step(_example ?? _driver, step, clock, Slower, _fonts);
+        // Viewers see the running race also while he winds back. A replay from a file has none beside it: whoever makes a film of it wants the overlays in there.
+        var shown = _example ?? (_driver.Race.Me < 0 ? _past?.Invoke() : null) ?? _driver;
+        _viewers.Step(shown, step, clock, Slower, _fonts);
+        _phone.Step(shown, step, clock, Slower, _fonts);
     }
 
     private void StepNow()
