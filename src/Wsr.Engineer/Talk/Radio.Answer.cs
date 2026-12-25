@@ -37,7 +37,7 @@ public sealed partial class Radio
         try
         {
             ChangeOver(question.Text);
-            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words());
+            var heard = Hearing.Understand(question.Text, _language, _setup.Knows.Words()) with { IsSure = question.IsSure };
             if (await DirectAsync(heard, question)) _story.Asked(question.Text);
             else if (_thinker.CanThink) await ThinkAsync(question);
             else await NearestAsync(question, _setup.Parts.Quick.Missing);

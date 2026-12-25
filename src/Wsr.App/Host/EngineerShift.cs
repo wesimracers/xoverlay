@@ -154,7 +154,8 @@ internal sealed class EngineerShift : IAsyncDisposable
         var parts = setup.Parts;
         Take(parts.Mouth.Part);
         var thinks = parts.Quick.Part is not null || parts.Deep.Part is not null;
-        OnRaceThread(_ => (_director.CanThink, _director.StaysHere, _garage.Hears) = (thinks && setup.Line is not null, !thinks && (!setup.Speaks || setup.WindowsSpeaks), setup.Line is not null));
+        var hears = setup.Line is not null;
+        OnRaceThread(_ => (_director.CanThink, _director.StaysHere, _director.Hears, _garage.Hears) = (thinks && hears, !thinks && (!setup.Speaks || setup.WindowsSpeaks), hears, hears));
     }
 
     /// <summary>Some mouths keep a line open for the next sentence. The one that is not needed any more hangs up.</summary>
