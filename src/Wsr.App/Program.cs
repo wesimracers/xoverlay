@@ -64,8 +64,6 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--workshop", var folder, var wish] => WorkshopTry.Run(folder, OwnFolder, wish),
-            ["--talk", var folder, .. var more] => EngineerTry.Talk(folder, OwnFolder, more),
-            ["--hear", var folder, ..] => EngineerTry.Hear(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };
@@ -86,7 +84,7 @@ internal static class Program
         if (only is null) return 0;
         Log.Open(Path.Combine(OwnFolder, "logs"));
         Log.Info($"wesimracers {FullVersion} on Windows {Environment.OSVersion.Version}");
-        if (GoesBack(withWindow: !args.Contains(Background))) return 0;
+        if (GoesBack()) return 0;
         if (IsTest) IRacingFolder.Place = Path.Combine(OwnFolder, "Documents", "iRacing");
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
@@ -225,7 +223,7 @@ internal static class Program
     {
         try
         {
-            if (UpdateMemory.Load(OwnFolder).GivesUp(Version)) StartAfterThis(Environment.ProcessPath!, withWindow: false);
+            if (UpdateMemory.Load(OwnFolder).GivesUp(Version)) StartAfterThis(Environment.ProcessPath!);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -234,7 +232,7 @@ internal static class Program
     }
 
     /// <summary>A new version that has failed twice makes room for the one before.</summary>
-    private static bool GoesBack(bool withWindow)
+    private static bool GoesBack()
     {
         var program = new ProgramFile(Environment.ProcessPath!);
         try
@@ -250,7 +248,7 @@ internal static class Program
             Log.Error("going back to the version before", error);
             return false;
         }
-        return StartAfterThis(program.Path, withWindow);
+        return StartAfterThis(program.Path);
     }
 
     /// <summary>Whether Windows lets this program file run at all: it starts, says hello and ends.</summary>
@@ -271,8 +269,7 @@ internal static class Program
     }
 
     /// <summary>Starts a program file that waits until this one has ended. False when Windows does not allow it.</summary>
-    /// <param name="withWindow">False = only the icon beside the clock: he may be in a game.</param>
-    public static bool StartAfterThis(string program, bool withWindow) => Run(program, [After, Environment.ProcessId.ToString(), .. withWindow ? [] : new[] { Background }, .. TestFolder]);
+    public static bool StartAfterThis(string program) => Run(program, [After, Environment.ProcessId.ToString(), .. TestFolder]);
 
     private static bool Run(string program, IEnumerable<string> args)
     {

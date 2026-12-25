@@ -1,72 +1,83 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
-cat > whole.ps1 <<'PS'
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type -Namespace Win -Name Desk -MemberDefinition @'
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string kind, string title);
-[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out System.Drawing.Rectangle place);
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] public static extern void mouse_event(uint what, int x, int y, uint data, IntPtr extra);
-[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-'@ -ReferencedAssemblies System.Drawing
-[void][Win.Desk]::SetProcessDPIAware()
-function Shot($name) {
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-    $picture.Save("$PWD/out/$name.png")
-}
-function Place($title) {
-    $r = New-Object System.Drawing.Rectangle
-    if (-not [Win.Desk]::GetWindowRect([Win.Desk]::FindWindow('wesimracers.overlay', "wesimracers $title"), [ref]$r)) { return "$title is not there" }
-    # A RECT holds the right and the lower edge where .NET keeps width and height.
-    [pscustomobject]@{ X = $r.X; Y = $r.Y; Wide = $r.Width - $r.X; High = $r.Height - $r.Y }
-}
-function Drag([int]$x, [int]$y, [int]$dx, [int]$dy) {
-    [void][Win.Desk]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
-    [Win.Desk]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 100
-    1..20 | ForEach-Object { [void][Win.Desk]::SetCursorPos($x + $dx * $_ / 20, $y + $dy * $_ / 20); Start-Sleep -Milliseconds 25 }
-    Start-Sleep -Milliseconds 100
-    [Win.Desk]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700
-}
-$its = [Windows.Automation.AutomationElement]
-function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
-function Button($name) {
-    $window = $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window'))
-    $window.FindFirst('Descendants', (Having $its::NameProperty $name))
-}
-$data = Join-Path $PWD 'data/whole'; New-Item -ItemType Directory -Force $data | Out-Null
-'{ "format": 1, "general": { "firstRunDone": true }, "look": { "textSize": 0.8 }, "overlays": { "relative": { "on": true, "placed": true, "x": 40, "y": 60, "textSize": 1.36, "showInGarage": true }, "map": { "on": true, "placed": true, "x": 640, "y": 250, "textSize": 1.3, "showInGarage": true }, "info": { "on": true, "placed": true, "x": 40, "y": 560, "textSize": 1.2, "showInGarage": true }, "weather": { "on": true, "placed": true, "x": 420, "y": 560, "textSize": 1.1, "showInGarage": true } } }' | Set-Content -Encoding ascii "$data/settings.json"
-$app = Resolve-Path 'app/wesimracers.exe'
-$p = Start-Process $app -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru
-Start-Sleep 7
-(Button 'Overlays').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 2
-(Button 'Move overlays on screen').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 3
-Shot 'whole-1-arranging'
-"at first      relative $(Place 'Relative')  info $(Place 'Info')  weather $(Place 'Weather')"
-$r = Place 'Relative'; Drag ($r.X + $r.Wide - 3) ($r.Y + $r.High - 3) 180 65
-$i = Place 'Info'; Drag ($i.X + $i.Wide - 2) ($i.Y + [int]($i.High / 2)) 40 0
-$m = Place 'Map'; Drag ($m.X + 4) ($m.Y + $m.High - 4) -170 120
-$m = Place 'Map'; Drag ($m.X + [int]($m.Wide / 2)) ($m.Y + 2) 0 -60
-"map now $(Place 'Map')"
-Shot 'whole-2-pulled'
-$map = Place 'Map'; $relative = Place 'Relative'; $info = Place 'Info'; $weather = Place 'Weather'
-"after pulling relative $relative  info $info  weather $weather"
-(Button 'Done moving').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 4
-Stop-Process $p; $p.WaitForExit()
-$kept = Get-Content -Raw "$data/settings.json" | ConvertFrom-Json
-"format $($kept.format), look $($kept.look.textSize)"
-foreach ($id in 'relative', 'info', 'weather', 'map') { "$id $($kept.overlays.$id | Select-Object textSize, wide, high, x, y, anchor | ConvertTo-Json -Compress)" }
-$p = Start-Process $app -ArgumentList '--data', "`"$data`"", '--no-sound', '--background', '--demo' -PassThru
-Start-Sleep 14
-Shot 'whole-3-started-again'
-"started again relative $(Place 'Relative')  info $(Place 'Info')  weather $(Place 'Weather')"
-$same = "$(Place 'Relative')" -eq "$relative" -and "$(Place 'Info')" -eq "$info" -and "$(Place 'Weather')" -eq "$weather" -and "$(Place 'Map')" -eq "$map"
-"the same places and sizes: $same"
-Stop-Process $p; $p.WaitForExit()
-Get-Content "$data/logs/*.log" | Select-String ' error | warn '
-if (-not $same) { exit 1 }
-PS
-powershell -ExecutionPolicy Bypass -File whole.ps1
+dotnet build tests/Wsr.App.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u | head
+timeout 200 dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo -v q --filter "FullyQualifiedName~RevChat" 2>&1 | grep -vE "^\s+at |^$" | head -40
+dotnet publish src/Wsr.App -c Release -v q --nologo -p:RunAnalyzers=false -o out/app 2>&1 | grep -E " error |warning" | sort -u | head -5
+mkdir -p s
+cat > s/7.txt <<'E'
+say == 7. the finished program
+resolution 1920 1080
+app start
+where first start
+move 200 150 900 610
+where moved
+file
+app quit
+file
+app start
+where started again
+app x
+where closed with the cross
+app sign
+where from the sign beside the clock
+move 260 190 940 640
+app sign
+where the sign once more while it is open
+show 6
+app sign
+where the sign while it is minimised
+show 3
+where maximised
+app quit
+app start
+where started again, it was maximised
+app sign
+where the sign once more
+show 9
+where made small
+show 3
+app x
+app sign
+where maximised from the sign
+app quit
+app start max
+where a link that says maximised, it was maximised
+show 9
+app quit
+app start max
+where a link that says maximised, it was small
+app quit
+app start min
+where a link that says minimised
+app sign
+where the sign
+app quit
+say == Windows shuts down
+app start
+move 333 222 900 610
+where before
+app windows-ends
+app start
+where after Windows has started again
+app quit
+say == another program asks it to close
+app start
+move 100 80 900 610
+app asked-to-close
+app start background
+where in the background
+app sign
+where after that, from the sign
+app again
+where started a second time while it runs
+app quit
+app start background
+app quit
+app start
+where after a start without a window
+app log
+app quit
+file
+E
+PROBE_APP="$(pwd -W)/out/app/wesimracers.exe" PROBE_SCRIPT="$(pwd -W)/s/7.txt" PROBE_FOLDER="$(pwd -W)/data7" PROBE_OUT="$(pwd -W)/out/probe-7.txt" timeout 240 dotnet test tests/Wsr.App.Tests -c Release --no-build --nologo -v q --filter "FullyQualifiedName~RevProbe" 2>&1 | grep -E "Passed!|Failed!|error" | head -3; cat out/probe-7.txt
+rm -rf out/app

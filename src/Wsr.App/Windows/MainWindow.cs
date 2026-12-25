@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.Core.Drawing;
+using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
@@ -39,19 +40,17 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>For its place. Null = nobody will ask for it again.</summary>
     private readonly string? _folder;
     private readonly WindowPlaces _places;
-    /// <summary>
-    /// Its place without being maximised, what it covers, and whether it is maximised: now, and when it was opened. While he moves it that is only remembered
-    /// here; the file is written when it closes.
-    /// </summary>
-    private (Box Place, Box Covers, bool Maximised) _stands, _opened;
+    /// <summary>The monitors that are here, and the same in short.</summary>
+    private List<Screen> _screens = Screens.All();
+    private (Box, int, int, int) _desk = Screens.InShort();
 
     private MainWindow(Shell shell, IAppModel app, string? folder)
     {
         (_shell, _app, _folder, _places) = (shell, app, folder, folder is null ? new WindowPlaces() : WindowPlaces.Load(folder));
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
-        var screens = Screens.All();
-        var (place, isMaximised) = _places.Find(screens, Screens.Primary(screens));
+        const uint doubleClicks = 8;
+        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
+        var (place, isMaximised) = _places.Find(_screens, Screens.Primary(_screens));
         _open = this;
         Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, place.X, place.Y, place.Width, place.Height, 0, 0, Kernel32.GetModuleHandle(0), 0);
         if (Handle == 0) throw new InvalidOperationException("Windows refused to open the settings window.");
@@ -64,10 +63,10 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         Resize();
         Draw(default);
         User32.ShowWindow(Handle, isMaximised ? User32.SW_SHOWMAXIMIZED : User32.SW_SHOWNORMAL);
-        // Whatever Windows has made of its size on the way, for example to a monitor with another scale.
-        if (!isMaximised && _stands.Place != place) User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
+        // Whatever Windows has made of its size on the way, for example to a monitor with another scale. A link can say that it opens maximised or minimised.
+        if (!User32.IsZoomed(Handle) && !User32.IsIconic(Handle)) User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE);
         User32.SetForegroundWindow(Handle);
-        _opened = _stands;
+        _places.IsHis();
     }
 
     public nint Handle { get; private set; }
@@ -299,11 +298,17 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
             case User32.WM_MOVE:
                 NotePlace();
                 return 0;
+            case User32.WM_DISPLAYCHANGE:
+                NoteDesk();
+                NotePlace();
+                _places.IsHis();
+                return null;
             case User32.WM_GETMINMAXINFO:
                 ref var limits = ref *(MinMax*)l;
                 limits.MinTrack = new Point32 { X = (int)(WindowPlaces.LeastWidth * _ui.Scale), Y = (int)(WindowPlaces.LeastHeight * _ui.Scale) };
                 return 0;
             case User32.WM_DPICHANGED:
+                NoteDesk();
                 _ui.SetScale((ushort)w / 96f);
                 _editor?.UseFont(_ui.Body);
                 var wish = *(Rect32*)l;
@@ -427,24 +432,34 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         _ => UiKey.None,
     };
 
-    /// <summary>He has moved it, or Windows has. A minimised one stays what it was before.</summary>
+    /// <summary>He has moved it, or Windows has. That is only remembered; the file is written when it closes.</summary>
     private void NotePlace()
     {
+        // Windows takes it out of the way first, and only then says that the monitors are others.
+        if (Screens.InShort() is var desk && desk != _desk)
+        {
+            _desk = desk;
+            NoteDesk();
+        }
         if (User32.IsIconic(Handle)) return;
         User32.GetWindowRect(Handle, out var now);
-        var covers = Box.FromEdges(now.Left, now.Top, now.Right, now.Bottom);
-        _stands = User32.IsZoomed(Handle) ? _stands with { Covers = covers, Maximised = true } : (covers, covers, false);
+        _places.Follow(Box.FromEdges(now.Left, now.Top, now.Right, now.Bottom), User32.IsZoomed(Handle));
     }
 
-    /// <summary>Where he has not touched it nothing is new. So it also goes back to a monitor that was gone this time.</summary>
+    private void NoteDesk()
+    {
+        var screens = Screens.All();
+        if (screens.SequenceEqual(_screens)) return;
+        _places.DeskChanges(_screens);
+        _screens = screens;
+    }
+
     private void KeepPlace()
     {
-        if (_folder is null || _stands == _opened) return;
-        var screens = Screens.All();
-        _places.Keep(_stands.Place, _stands.Covers, _stands.Maximised, screens, Screens.Primary(screens));
+        if (_folder is null) return;
         try
         {
-            _places.Save(_folder);
+            _places.Close(_folder, Screens.All());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
