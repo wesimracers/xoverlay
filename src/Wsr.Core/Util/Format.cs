@@ -106,6 +106,9 @@ public static class Format
         return length;
     }
 
-    /// <summary>"A", "A and B", "A, B and C". The only one here that allocates: for pages.</summary>
+    /// <summary>"1 lap", "2 laps". Like <see cref="List"/> it allocates: for pages.</summary>
+    public static string Count(int number, string what) => number == 1 ? $"1 {what}" : $"{number} {what}s";
+
+    /// <summary>"A", "A and B", "A, B and C".</summary>
     public static string List(IReadOnlyList<string> words) => words.Count < 2 ? string.Concat(words) : $"{string.Join(", ", words.Take(words.Count - 1))} and {words[^1]}";
 }

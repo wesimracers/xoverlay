@@ -55,8 +55,8 @@ public static class BillWords
         var sentences = new List<string>(2);
         var unseen = bill.Lines.FirstOrDefault(line => line.Part == BillPart.NotSeen);
         if (bill.TheirLaps > bill.Laps && myLaps > bill.Laps) sentences.Add($"After lap {bill.Laps} the app has not seen both of you at the line.");
-        else if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
-        else if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Count(myLaps - bill.Laps, "more lap")}.");
+        else if (bill.TheirLaps > bill.Laps) sentences.Add($"The other car drove {Format.Count(bill.TheirLaps - bill.Laps, "more lap")} after that.");
+        else if (myLaps > bill.Laps) sentences.Add($"The other car did not drive further, you drove {Format.Count(myLaps - bill.Laps, "more lap")}.");
         if (unseen.MyCount + unseen.TheirCount > 0) sentences.Add("The app has not seen every lap. What was lost or won there has a line of its own.");
         return string.Join(' ', sentences);
     }
@@ -114,8 +114,8 @@ public static class BillWords
             // Two cars that are nearly the same must not look the same.
             BillPart.Pace => Format.LapTime(buffer, seconds, MathF.Abs(line.Mine - line.Theirs) < 0.1f ? 2 : 1).ToString(),
             _ when count == 0 => "none",
-            BillPart.PitLane => $"{Count(count, "visit")}, {Seconds(seconds)}",
-            _ => $"{Count(count, "lap")}, {Seconds(seconds)}",
+            BillPart.PitLane => $"{Format.Count(count, "visit")}, {Seconds(seconds)}",
+            _ => $"{Format.Count(count, "lap")}, {Seconds(seconds)}",
         };
     }
 
@@ -146,7 +146,5 @@ public static class BillWords
 
     /// <summary>"4 visits against 3", "1 lap against none", "3 visits each".</summary>
     private static string Against(BillLine line, string what) =>
-        line.MyCount == line.TheirCount ? $"{Count(line.MyCount, what)} each" : line.MyCount == 0 ? $"none against {Count(line.TheirCount, what)}" : $"{Count(line.MyCount, what)} against {(line.TheirCount == 0 ? "none" : $"{line.TheirCount}")}";
-
-    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
+        line.MyCount == line.TheirCount ? $"{Format.Count(line.MyCount, what)} each" : line.MyCount == 0 ? $"none against {Format.Count(line.TheirCount, what)}" : $"{Format.Count(line.MyCount, what)} against {(line.TheirCount == 0 ? "none" : $"{line.TheirCount}")}";
 }

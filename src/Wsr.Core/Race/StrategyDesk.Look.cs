@@ -5,8 +5,6 @@ namespace Wsr.Core.Race;
 /// <summary>Copies what the strategist needs out of the race, and looks what is coming up.</summary>
 public sealed partial class StrategyDesk
 {
-    /// <summary>An accident in one of the laps to come makes every length of the race uncertain: that is taken out of the finish forecast again.</summary>
-    private const float Repairs = 0.006f;
     /// <summary>Full-course yellows per hour before this race has shown its own: that of real American endurance races.</summary>
     private const float UsualYellows = 0.8f;
     /// <summary>The word for how hard to drive needs a race of an hour, a third of it gone, ten laps, and five clean laps of everybody it is about.</summary>
@@ -47,7 +45,7 @@ public sealed partial class StrategyDesk
         var (gain, trend) = isRacing && Race.Weather.Crossover.Active && Race.Now - _kindSince > OldComparison ? OtherTyres(Race.Weather.Crossover, pace, kind, Race.Weather.Track) : (float.NaN, 0);
         var input = new StrategyInput
         {
-            Lap = lap, Share = isRacing ? ShareOf(me, car.LapFraction) : 0, Exit = ShareOf(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
+            Lap = lap, Share = isRacing ? Race.Curves.ShareOfLap(me, car.LapFraction) : 0, Exit = Race.Curves.ShareOfLap(me, exit), ExitAfterLine = !(exit > entry), Class = driver.ClassId, ClassName = StrategyClass.NameOf(driver), Pace = pace,
             Gone = (float)gone, Minutes = (float)(Race.Session.TimeLimit > 0 ? Race.Session.TimeLimit : lengths[0].Laps * pace) / 60, IsAhead = !isRacing || !_begun, Lengths = lengths,
             Fuel = fuel, Energy = SupplyOf(Race.Energy, isRacing, lengths), HasEnergy = Race.Energy.Available, SavingPrice = _saving.Price,
             TyreAge = isRacing ? Math.Max(0, Race.Tyres.Laps >= 0 ? Race.Tyres.Laps : Race.Pits[me].StintLaps) : 0, TyreLife = Race.Tyres.LapsLeft.Value, NewTyreLife = LifeOfNewTyres(),
@@ -78,21 +76,13 @@ public sealed partial class StrategyDesk
         return (other is { Better: TyreKind.Unknown, Cars: > 0 } ? Math.Min(other.Gain, 0) : other.Gain, trend);
     }
 
-    /// <summary>Share of its lap time a car has behind it at a place of the lap.</summary>
-    private float ShareOf(int car, float place)
-    {
-        if (float.IsNaN(place)) return 0;
-        place = Math.Min(place, RaceFinish.JustBefore);
-        var share = Race.Curves.Seconds(car, 0, place).Value / (Race.Curves.Seconds(car, 0, 0.5f).Value + Race.Curves.Seconds(car, 0.5f, 0).Value);
-        return share is >= 0 and < 1 ? share : place;
-    }
-
     /// <summary>How many laps the player will have done: the likely number, the next likely one and the longest race that must be reckoned with.</summary>
     private RaceLength[] LengthsOf(int lap)
     {
         var finish = Race.Finish;
         if (finish.LapsTotal < lap) return [];
-        var sure = Math.Clamp(finish.Certainty * MathF.Exp(Repairs * finish.LapsToGo), 0.4f, 0.97f);
+        // An accident in one of the laps to come makes every length of the race uncertain: that is taken out again.
+        var sure = Math.Clamp(finish.Certainty * MathF.Exp(RaceFinish.Repairs * finish.LapsToGo), 0.4f, 0.97f);
         List<RaceLength> lengths = [new(finish.LapsTotal, sure)];
         var longest = finish.LapsTotalSafe > Math.Max(finish.LapsTotal, finish.LapsTotalOther) ? Math.Min(0.1f, (1 - sure) / 2) : 0;
         if (finish.LapsTotalOther != finish.LapsTotal && finish.LapsTotalOther >= lap) lengths.Add(new(finish.LapsTotalOther, 1 - sure - longest));
@@ -179,7 +169,7 @@ public sealed partial class StrategyDesk
             ref readonly var sample = ref Frame.Cars[car];
             var (plan, pace) = (_field.PlanOf(car), _field.PaceOf(car));
             if (!sample.InWorld || !(pace > 0)) continue;
-            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, ShareOf(car, sample.LapFraction), ShareOf(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
+            cars.Add(new StrategyCar(car, driver.ClassId, sample.LapsCompleted, Race.Curves.ShareOfLap(car, sample.LapFraction), Race.Curves.ShareOfLap(car, Race.Track.PitExit), pace, _field.StillInLane(car), plan.LapsUntilStop, _field.DoubtOf(car),
                 plan.MustStopIn, _field.NextStopLoss(car), plan.NetGap));
         }
         return [.. cars];
@@ -294,16 +284,18 @@ public sealed partial class StrategyDesk
         for (var on = lap; on <= last; on++)
         {
             var seconds = Race.Now - now.At + ((on - lap) * Race.Pace[Race.Me].Typical);
-            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || !Blinds((float)(now.From + (turns * seconds)))) continue;
+            if (Blinded(Race.Track, now.Height + (rises * seconds), (float)(now.From + (turns * seconds))) is null) continue;
             (first, until) = (first < 0 ? on : first, on);
         }
         if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1));
     }
 
-    private bool Blinds(float from)
+    /// <summary>The first corner for which he brakes towards a sun that stands so low and there. Null when it blinds nobody.</summary>
+    public static Corner? Blinded(TrackModel track, double height, float from)
     {
-        foreach (var corner in Race.Track.Corners)
-            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return true;
-        return false;
+        if (height is not (> 0 and < LowSun)) return null;
+        foreach (var corner in track.Corners)
+            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
+        return null;
     }
 }
