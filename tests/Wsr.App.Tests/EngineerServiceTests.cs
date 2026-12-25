@@ -558,7 +558,8 @@ internal sealed class EngineerRoom : IDisposable
 
     public void Until(Func<bool> happened, string what, double most = 8)
     {
-        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}");
+        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5))
+            Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The card: {Screen.Card.Text} {Screen.Card.Proposal} [{string.Join(", ", Screen.Card.Keys)}]. He has said: {string.Join(" | ", Voice.Spoken)}");
     }
 
     public void Dispose()
