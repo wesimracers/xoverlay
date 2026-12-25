@@ -82,8 +82,23 @@ internal static unsafe partial class User32
     public const uint SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;
     public const uint QS_ALLINPUT = 0x04FF, MWMO_INPUTAVAILABLE = 4, PM_REMOVE = 1;
 
-    [LibraryImport("user32", EntryPoint = "RegisterClassExW", SetLastError = true)]
-    public static partial ushort RegisterClassEx(in WindowClass windowClass);
+    /// <summary>Tells Windows which function gets the messages of this kind of window. More than once does no harm; when it is refused no such window can be made.</summary>
+    public static void RegisterWindow(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure, uint style = 0)
+    {
+        fixed (char* name = kind)
+            RegisterClassEx(new WindowClass { Size = (uint)sizeof(WindowClass), Style = style, Procedure = procedure, Instance = Kernel32.GetModuleHandle(0), ClassName = name });
+    }
+
+    /// <summary>A window that only gets messages. Nobody ever sees it.</summary>
+    public static nint CreateUnseen(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure)
+    {
+        const int onlyMessages = -3;
+        RegisterWindow(kind, procedure);
+        return CreateWindowEx(0, kind, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
+    }
+
+    [LibraryImport("user32", EntryPoint = "RegisterClassExW")]
+    private static partial ushort RegisterClassEx(in WindowClass windowClass);
 
     [LibraryImport("user32", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial nint CreateWindowEx(uint exStyle, string className, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);

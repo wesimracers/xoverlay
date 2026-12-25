@@ -287,7 +287,8 @@ public sealed class PaceBook : RaceModule
         return count < 3 ? 0 : MedianOf(all[..count]);
     }
 
-    private static float MedianOf(Span<float> values)
+    /// <summary>Sorts the values. NaN when there are none.</summary>
+    internal static float MedianOf(Span<float> values)
     {
         if (values.IsEmpty) return float.NaN;
         values.Sort();

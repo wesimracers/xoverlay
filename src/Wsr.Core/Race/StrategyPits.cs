@@ -241,8 +241,7 @@ internal sealed class StrategyPits(RaceState race)
         Span<float> sorted = stackalloc float[Kept];
         sorted = sorted[..values.Count];
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values).CopyTo(sorted);
-        sorted.Sort();
-        return sorted[values.Count / 2];
+        return PaceBook.MedianOf(sorted);
     }
 
     /// <summary>In every frame while the driver's car is in the pit lane: how fast does the fuel come in, and when does the crew begin with each pair of tyres?</summary>

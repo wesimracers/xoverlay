@@ -274,11 +274,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private static nint CreateWindow()
     {
-        fixed (char* name = WindowClass)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            User32.RegisterClassEx(type);
-        }
+        User32.RegisterWindow(WindowClass, &Handler);
         return User32.CreateWindowEx(0, WindowClass, "wesimracers host", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
     }
 

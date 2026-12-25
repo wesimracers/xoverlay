@@ -44,15 +44,21 @@ public sealed class SizedFont
     public int CapHeight { get; }
     /// <summary>Bytes held by the letter pictures.</summary>
 
+    /// <summary>The letter at this place, and on to the next one. Half a letter becomes a question mark.</summary>
+    private static int Next(ReadOnlySpan<char> text, ref int at)
+    {
+        if (Rune.DecodeFromUtf16(text[at..], out var letter, out var used) != System.Buffers.OperationStatus.Done) letter = Rune.ReplacementChar;
+        at += Math.Max(1, used);
+        return letter.Value;
+    }
+
     /// <summary>Width of the text in pixels.</summary>
     public float Measure(ReadOnlySpan<char> text)
     {
         var width = 0f;
         for (var i = 0; i < text.Length;)
         {
-            if (Rune.DecodeFromUtf16(text[i..], out var rune, out var used) != System.Buffers.OperationStatus.Done) rune = Rune.ReplacementChar;
-            i += Math.Max(1, used);
-            width += Find(rune.Value, 0).Advance;
+            width += Find(Next(text, ref i), 0).Advance;
         }
         return width;
     }
@@ -63,10 +69,9 @@ public sealed class SizedFont
         var sum = 0f;
         for (var i = 0; i < text.Length;)
         {
-            if (Rune.DecodeFromUtf16(text[i..], out var rune, out var used) != System.Buffers.OperationStatus.Done) rune = Rune.ReplacementChar;
-            sum += Find(rune.Value, 0).Advance;
-            if (sum > width + 0.01f) return i;
-            i += Math.Max(1, used);
+            var here = i;
+            sum += Find(Next(text, ref i), 0).Advance;
+            if (sum > width + 0.01f) return here;
         }
         return text.Length;
     }
@@ -102,10 +107,9 @@ public sealed class SizedFont
         var curve = color.Luminance > 0.18f ? TextContrast.Light : TextContrast.Dark;
         for (var i = 0; i < text.Length;)
         {
-            if (Rune.DecodeFromUtf16(text[i..], out var rune, out var used) != System.Buffers.OperationStatus.Done) rune = Rune.ReplacementChar;
-            i += Math.Max(1, used);
+            var letter = Next(text, ref i);
             var whole = (int)MathF.Floor(x);
-            ref readonly var glyph = ref Find(rune.Value, (int)((x - whole) * Phases));
+            ref readonly var glyph = ref Find(letter, (int)((x - whole) * Phases));
             if (glyph.Width != 0)
                 surface.BlendMask(whole + glyph.Left, baseline - glyph.Top, _pixels.AsSpan(glyph.Offset, glyph.Width * glyph.Height),
                     glyph.Width, glyph.Height, glyph.Width, color, curve);

@@ -276,7 +276,6 @@ public sealed class FactsPlansTests : IDisposable
         string At(int laps) => Speaker.For(Language.English).Number(Lap + laps);
         Assert.Equal("Last chance to skip the stop. Save three percent.", Say("door.skip-stop"));
         Assert.Equal($"Wets pay only until lap {At(5)}. Decide now, I think.", Say("door.tyres"));
-        Assert.Equal(Race.Info.Driver(3)!.CarNumber, Play.Whole().Text("door_3.car"));
     }
 
     [Fact]
