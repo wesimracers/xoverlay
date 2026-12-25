@@ -96,6 +96,22 @@ public sealed class DayOneHostTests : IDisposable
         Wait(() => loop.Status is { Connected: false, Driving: false, Moving: false }, "nobody drives");
     }
 
+    /// <summary>The file stays open, because the game may come back. But whoever reads "Recording" without a game wonders what is being recorded.</summary>
+    [Fact]
+    public void Nothing_is_called_a_recording_any_more_when_the_game_has_gone()
+    {
+        var game = new Game();
+        using var memory = new RaceMemory(_folder, RunAtOnce.Instance);
+        var overlays = new OverlayHost([]);
+        using var loop = new RaceLoop([game], memory.Recorder.Listen(memory.Knowledge), RunAtOnce.Instance, overlays);
+        using var recording = new RecordingService(memory, loop, overlays);
+        recording.Apply(new AppSettings());
+        loop.Start();
+        Wait(() => recording.State is { Health: ServiceHealth.Good } now && now.Text.StartsWith("Recording, ", StringComparison.Ordinal), "it records");
+        game.HasGone = true;
+        Wait(() => recording.State is { Health: ServiceHealth.Waiting, Text: "Begins with the next session." }, "it waits for the next one");
+    }
+
     [Fact]
     public void On_the_way_to_another_moment_the_old_numbers_stay_dimmed()
     {
