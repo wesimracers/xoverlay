@@ -28,11 +28,11 @@ internal static class TalkPaper
     [
         new("Race", "en", new DemoScript
         {
-            Field = [(Gtp, 8), (Lmp2, 6), (Gt3, 14)], Player = 19, RaceSeconds = 7200, Seed = 41, Incidents = [new(700, 1, IncidentCause.OffTrack), new(2100, 4, IncidentCause.CarContact)],
+            Field = [(Gtp, 8), (Lmp2, 6), (Gt3, 14)], Player = 19, RaceSeconds = 7200, Seed = 41, Incidents = [new(300, 1, IncidentCause.OffTrack), new(2300, 4, IncidentCause.CarContact)],
             Weather = [new(0, 1, 0), new(5400, 2, 0.1f), new(5700, 3, 0.2f)],
         }, IsPractice: false,
         [
-            new("first stint", 900,
+            new("first stint", 1700,
             [
                 new("Gap ahead?", "seconds to the next car of his class"),
                 new("Why do I lose time in the second sector?", "where he loses it, by turn, and what to do there"),
@@ -69,7 +69,7 @@ internal static class TalkPaper
                 new("Say again.", "the last answer once more"),
             ]),
         ]),
-        new("Practice", "pt-BR", new DemoScript { Field = [(Gt3, 6)], Player = 2, RaceSeconds = 5400, Seed = 57 }, IsPractice: true,
+        new("Practice", "pt-BR", new DemoScript { Field = [(Gt3, 3)], Player = 0, RaceSeconds = 5400, Seed = 57 }, IsPractice: true,
         [
             new("on the track", 1500,
             [
