@@ -6,8 +6,8 @@ permissions: {}
 jobs:
   far:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
-    strategy: { fail-fast: false, matrix: { case: ["lmu-128","iracing-64","rf2-104"] } }
+    timeout-minutes: 200
+    strategy: { fail-fast: false, matrix: { case: ["iracing","lmu","busy","rain"] } }
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

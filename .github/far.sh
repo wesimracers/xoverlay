@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.LongRace -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; IFS=- read sim cars <<< "$CASE"; mkdir -p out; tools/Wsr.LongRace/bin/Release/net10.0/Wsr.LongRace sim=$sim cars=$cars hours=24 | tee out/$CASE.txt
+dotnet build tools/Wsr.Lab -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; mkdir -p out; /usr/bin/time -v tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab engineer scene=$CASE minutes=1440 level=talkative > out/$CASE.txt 2> out/$CASE.err; tail -8 out/$CASE.txt; grep -E "Maximum resident|Elapsed|xception" out/$CASE.err || true
