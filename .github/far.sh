@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/j3 tools/tmp
+mkdir -p out/j1 tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,66 +106,79 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/j3.ps1 <<'EOF_FIRST'
+cat > tools/tmp/j1.ps1 <<'EOF_FIRST'
 param([string]$App, [string]$Game, [string]$Out)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
 . "$PSScriptRoot/lib.ps1"
 Write-Output "display: $([W]::Size(1920, 1080))"
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class K {
-  [DllImport("user32")] static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
-  public static void Press(byte key, bool shift, bool ctrl, bool alt) {
-    if (ctrl) keybd_event(0x11, 0, 0, UIntPtr.Zero); if (shift) keybd_event(0x10, 0, 0, UIntPtr.Zero); if (alt) keybd_event(0x12, 0, 0, UIntPtr.Zero);
-    bool far = key >= 0x21 && key <= 0x2E; keybd_event(key, 0, far ? 1u : 0u, UIntPtr.Zero); System.Threading.Thread.Sleep(30); keybd_event(key, 0, far ? 3u : 2u, UIntPtr.Zero);
-    if (alt) keybd_event(0x12, 0, 2, UIntPtr.Zero); if (shift) keybd_event(0x10, 0, 2, UIntPtr.Zero); if (ctrl) keybd_event(0x11, 0, 2, UIntPtr.Zero);
-    System.Threading.Thread.Sleep(140);
-  }
+function Say($what) { Write-Output "##### $what" }
+function Texts($title) { Write-Output "=== $title"; foreach ($e in (Nodes)) { try { $c = $e.Current; $kind = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; if ($kind -in 'Text', 'Button', 'Group', 'CheckBox', 'RadioButton', 'ComboBox', 'Slider', 'ListItem', 'Edit' -and -not ($kind -eq 'Edit' -and $c.Name -eq 'Find a setting')) { $value = ''; try { $value = $e.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}; try { $value = $e.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState } catch {}; "$kind | $($c.Name) $(if ($value -ne '') { "= $value" }) $(if ($c.HelpText) { "<<$($c.HelpText)>>" })" } } catch { "gone" } } }
+$old = "$env:LOCALAPPDATA/OverlayApp/Settings"; New-Item -ItemType Directory -Force $old | Out-Null
+@'
+{"ui":{"font_family":"Consolas","font_size":12,"row_height":20,"padding_x":3},
+ "windows":{"relative":{"x":700,"y":850,"width":420,"height":186,"enabled":true},"standings":{"x":1390,"y":60,"width":500,"height":300,"enabled":true},
+  "longest_sector":{"x":20,"y":660,"width":328,"height":300,"enabled":false},"info":{"x":20,"y":40,"width":365,"height":40,"enabled":true},"weather":{"x":20,"y":120,"width":730,"height":40,"enabled":true},
+  "fuel":{"x":1200,"y":960,"width":365,"height":40,"enabled":true},"rpm":{"x":660,"y":30,"width":600,"height":14,"enabled":true},"input":{"x":620,"y":700,"width":570,"height":100,"enabled":true},
+  "tyres":{"x":60,"y":850,"width":280,"height":160,"enabled":true},"alert":{"x":850,"y":200,"width":220,"height":80,"enabled":true},"hr":{"x":20,"y":500,"enabled":false},"wind":{"x":1700,"y":900,"width":110,"height":110,"enabled":true},
+  "garage":{"enabled":true},"racechat":{"enabled":true}},
+ "relative_settings":{"rows_ahead":3,"rows_behind":3},"standings_settings":{"top_per_class":3,"rows_ahead":3,"rows_behind":3},
+ "fuel_settings":{"reserve_liters":1.0,"extra_consumption_pct":2,"consumption_percentile":75},"alert_settings":{"gap_max_sec":5,"rate_threshold":0.8},
+ "race_protection":{"enabled":true,"alert_monitor":"auto","allowed_apps":[{"label":"Discord","process":"Discord","path":""}]},"heart_settings":{"widget_url":"https://example.com/widget"},
+ "garage_settings":{"label":"SETUP TIME","bg_color":"#202040"},"rpm_settings":{"max_rpm_by_car":{"path:ferrari296gt3":7900}}}
+'@ | Set-Content -Encoding ascii "$old/overlay.json"
+'{"ids":[11,12]}' | Set-Content -Encoding ascii "$old/blacklist.json"
+New-Item -ItemType Directory -Force "$env:APPDATA/InputForge" | Out-Null
+@'
+{"Version":1,"ActiveProfile":"Racing","ToggleHotkey":"Ctrl+Alt+F12","Profiles":[{"Name":"Racing","Mappings":[
+ {"Input":"Key:F6","Layer":0,"Action":{"Type":"SendKeys","Keys":"F17"},"Block":true,"Enabled":true,"Note":"black box"},
+ {"Input":"Joy:My Wheel:Button 4","Layer":0,"Action":{"Type":"Launch","Path":"C:\\Tools\\OverlayApp.exe"},"Enabled":true},
+ {"Input":"Joy:My Wheel:Button 5","Layer":0,"Action":{"Type":"ShiftHold","Layer":1},"Enabled":true}]}]}
+'@ | Set-Content -Encoding ascii "$env:APPDATA/InputForge/config.json"
+$user = (Resolve-Path 'out/user').Path; Copy-Item "$user/Documents/*" "$env:USERPROFILE/Documents" -Recurse -Force
+$down = "$env:USERPROFILE/Downloads"; New-Item -ItemType Directory -Force $down | Out-Null; Copy-Item $App "$down/wesimracers.exe" -Force
+$installed = "$env:LOCALAPPDATA/Programs/wesimracers/wesimracers.exe"
+Say 'download, first start'
+Start-Process "$down/wesimracers.exe"; Wait-Window | Out-Null; Shot 'install'; Texts 'install'
+Click 'Next'; Start-Sleep 4; Wait-Window | Out-Null; Shot 'step-1'; Texts 'step 1'
+for ($step = 2; $step -lt 9; $step++) {
+    $names = @(Nodes | ForEach-Object { $_.Current.Name })
+    if ($names -contains 'Bring them along') { Click 'Bring them along'; Start-Sleep 1 }
+    elseif ($names -contains 'I understand, start') { Click 'I understand, start'; break }
+    elseif ($names -contains 'Next') { Click 'Next' } else { break }
+    Shot "step-$step"; Texts "step $step"
 }
-'@
-function Tab($times = 1, [switch]$Back) { 1..$times | ForEach-Object { [K]::Press(9, [bool]$Back, $false, $false) } }
-function Down($times = 1) { 1..$times | ForEach-Object { [K]::Press(0x28, $false, $false, $false) } }
-function Right($times = 1) { 1..$times | ForEach-Object { [K]::Press(0x27, $false, $false, $false) } }
-function Enter { [K]::Press(13, $false, $false, $false); Start-Sleep -Milliseconds 400 }
-function Space { [K]::Press(32, $false, $false, $false); Start-Sleep -Milliseconds 300 }
-function Escape { [K]::Press(27, $false, $false, $false); Start-Sleep -Milliseconds 300 }
-function Focus { try { $e = [Windows.Automation.AutomationElement]::FocusedElement; $c = $e.Current; "$($c.ControlType.ProgrammaticName -replace 'ControlType\.', '') '$($c.Name)'" } catch { 'nothing' } }
-# Where Tab leads, until it comes back to where it began.
-function Round($title, $most = 45) { Write-Output "=== keyboard on: $title"; $seen = @(); for ($i = 0; $i -lt $most; $i++) { Tab; $f = Focus; if ($seen.Count -gt 2 -and $seen[0] -eq $f) { "  (round of $($seen.Count))"; return }; $seen += $f; "  $f" }; '  (no end)' }
-$data = "$Out/data"; New-Item -ItemType Directory -Force $data | Out-Null
-$p = Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; Wait-Window | Out-Null; Start-Sleep 2
-[W]::SetForegroundWindow((Window)) | Out-Null; Start-Sleep 1
-Write-Output "##### first start without a mouse. At the beginning: $(Focus)"
-Round 'pick your overlays'; Shot 'first-overlays'
-# From the start: the choice of a set, the ticks, the slider, next
-Write-Output "now: $(Focus)"
-for ($i = 0; $i -lt 30 -and (Focus) -notlike "*Next*"; $i++) { Tab }
-Write-Output "on: $(Focus)"; Enter; Start-Sleep 1; Write-Output "after Enter: $(Focus)"; Shot 'first-engineer'
-Round 'the engineer'
-for ($i = 0; $i -lt 30 -and (Focus) -notlike "*Yes*" -and (Focus) -notlike "*Not now*"; $i++) { Tab }
-Write-Output "on: $(Focus)"; Right; Write-Output "after the arrow: $(Focus)"; Space; Shot 'not-now'; Write-Output "after space: $(Focus)"
-for ($i = 0; $i -lt 30 -and (Focus) -notlike "*Start*" -and (Focus) -notlike "*start*"; $i++) { Tab }
-Write-Output "on: $(Focus)"; Enter; Start-Sleep 1; Shot 'home'; Write-Output "after the last Enter: $(Focus)"
-Write-Output '##### every page'
-Round 'Home'
-[K]::Press(0x46, $false, $true, $false); Write-Output "Ctrl+F: $(Focus)"
-foreach ($letter in 0x53, 0x49, 0x5A, 0x45) { [K]::Press($letter, $false, $false, $false) }; Start-Sleep 1; Shot 'search'; Write-Output "typed 'size': $(Focus)"; Enter; Start-Sleep 1; Shot 'search-enter'; Write-Output "Enter in the search: $(Focus)"; Escape; Start-Sleep 1; Shot 'search-escape'; Write-Output "Escape in the search: $(Focus)"
-foreach ($page in 'Before the race', 'After the race', 'Races', 'Setup', 'Target lap', 'Overlays', 'Look', 'Race', 'Engineer', 'Buttons', 'Chat', 'Stream and phone', 'Quiet', 'General', 'Help and updates') {
-    Click $page; Start-Sleep -Milliseconds 500; Round $page 60; Shot "keys-$page"
-}
-Write-Output '##### a column with the keyboard'
-Click 'Overlays'; Start-Sleep 1
-for ($i = 0; $i -lt 40 -and (Focus) -notlike "*Columns*"; $i++) { Tab }
-Write-Output "on: $(Focus)"; Right 3; Shot 'column-chosen'; [K]::Press(0x27, $false, $false, $true); Shot 'column-moved'; Write-Output "after Alt and arrow: $(Focus)"
-[K]::Press(0x5A, $false, $true, $false); Start-Sleep 1; Shot 'undone'; Write-Output "after Ctrl+Z: $(Focus)"
-Stop-Process $p; $p.WaitForExit(); Get-Content "$data/logs/*.log"
+Start-Sleep 2; Shot 'home'; Texts 'home'
+Say 'iRacing for the first time, places of the old app'
+Play 'iracing' @('scene=dry', 'at=1500', 'minutes=4'); Shot 'iracing'; Overlays
+End-Game
+Say 'Le Mans Ultimate: he moves, makes larger, switches off'
+Play 'lmu' @('at=2645', 'speed=0.0005', 'minutes=9'); Shot 'lmu'; Overlays
+Start-Process $installed; Start-Sleep 2; Click 'Overlays'; Start-Sleep 1; Shot 'lmu-page'; Texts 'overlays in LMU'
+$size = @(Nodes | Where-Object { $_.Current.Name -eq 'Size' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Slider' })[0]
+for ($i = 0; $i -lt 40 -and $size.Current.IsOffscreen; $i++) { Wheel 2 1300 700; $size = @(Nodes | Where-Object { $_.Current.Name -eq 'Size' -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Slider' })[0] }
+$r = $size.Current.BoundingRectangle; ClickAt ([int]($r.X + 170)) ([int]($r.Y + $r.Height / 2)); Start-Sleep 1; Shot 'lmu-larger'; Texts 'relative is larger'; Overlays
+Click 'Fuel on'; Start-Sleep 1
+Click 'Move overlays on screen'; Start-Sleep 2
+$line = (Overlays | Where-Object { $_ -like 'wesimracers Standings|seen*' }); if ($line -match '\|(-?\d+),(-?\d+) (\d+)x(\d+)') { Drag ([int]$Matches[1] + 200) ([int]$Matches[2] + 200) ([int]$Matches[1] - 100) ([int]$Matches[2] + 400) }
+Shot 'lmu-moved'; Click 'Done moving'; Start-Sleep 1; Overlays
+Say 'a layout for this car: another map'
+Click 'Own layout for a game or car'; Start-Sleep 1; Shot 'layout-new'; Texts 'a new layout'
+End-Game
+Say 'iRacing again: nothing may have moved or grown'
+Play 'iracing' @('scene=dry', 'at=1500', 'minutes=4'); Shot 'iracing-again'; Overlays
+Start-Process $installed; Start-Sleep 2; Click 'Overlays'; Start-Sleep 1; Shot 'iracing-page'; Texts 'overlays in iRacing'
+Click 'Home'; Start-Sleep 1; Texts 'home beside iRacing'
+End-Game; Start-Sleep 2
+foreach ($page in 'Races', 'Buttons', 'Chat', 'Stream and phone', 'Quiet') { Click $page; Start-Sleep 1; Shot $page; Texts $page }
+Get-Process wesimracers | Stop-Process; Start-Sleep 1
+Get-Content "$env:LOCALAPPDATA/wesimracers/logs/*.log"; Get-Content "$env:LOCALAPPDATA/wesimracers/settings.json"
 EOF_FIRST
 true
 dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/j3.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/j3  2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/j1.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/j1  2>&1
 rm -rf out/user out/app
