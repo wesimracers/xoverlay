@@ -366,8 +366,7 @@ public sealed class GarageEveningTests
         {
             if (line.Contains(" error ", StringComparison.Ordinal) && (line.Contains("at Wsr.Engineer.Garage.", StringComparison.Ordinal) || line.Contains("at Wsr.Core.Setup.", StringComparison.Ordinal))) faults.Add(line);
         }
-        // The last ones hold words that nobody knows.
-        List<string[]>[] all = [[.. Picture.Lines("said.txt")], [.. Picture.Lines("heard.txt")], [.. Picture.Lines("puzzles.txt")]];
+        var (aboutCars, aboutRaces) = (Picture.Lines("said.txt").ToList(), Picture.Lines("heard.txt").ToList());
         CommandKind[] buttons = [CommandKind.Confirm, CommandKind.Dismiss, CommandKind.NextTestStep, CommandKind.BetterThanBefore, CommandKind.SameAsBefore, CommandKind.WorseThanBefore];
         Log.Written += Read;
         try
@@ -384,7 +383,7 @@ public sealed class GarageEveningTests
                     var (what, from) = (random.Next(11), stage.Line.Heard.Count);
                     if (what < 4)
                     {
-                        var words = One([.. all[One(0, 0, 0, 1, 2)].Where(line => line[0][..2] == language[..2])])[1];
+                        var words = One([.. (random.Next(4) > 0 ? aboutCars : aboutRaces).Where(line => line[0][..2] == language[..2])])[1];
                         story.Add($"\"{words}\" {(stage.Tell(words) ? "" : "(not taken)")}");
                     }
                     else if (what < 7 && One(buttons) is var button)

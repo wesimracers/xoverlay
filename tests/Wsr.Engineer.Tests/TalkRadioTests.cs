@@ -141,7 +141,7 @@ public sealed class TalkRadioTests
         stage.Up();
         stage.UntilSilent();
 
-        Assert.Equal(["I can't listen yet. Choose a service in the settings."], stage.Speaker.Said);
+        Assert.Equal(["I can't hear you yet. The page Engineer in the settings shows what to do."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
         Assert.Equal(0, stage.Microphone.Opened);
     }
@@ -172,7 +172,7 @@ public sealed class TalkRadioTests
         };
         stage.Ask("What's the gap ahead?").UntilSilent();
 
-        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead") { Said = "What's the gap ahead?" }], stage.Handled);
+        Assert.Equal([new Heard(HeardKind.Question, "gap-ahead")], stage.Handled);
         Assert.StartsWith("Gap ahead three point eight.", stage.Speaker.Said.Single(), StringComparison.Ordinal);
         Assert.Equal(0, stage.Quick.Started);
         // Later the brain knows that this was asked and answered.
@@ -451,7 +451,9 @@ public sealed class TalkRadioTests
 
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
-    [InlineData("no_key", "I can't listen yet. Choose a service in the settings.")]
+    [InlineData("no_key", "I can't hear you yet. The page Engineer in the settings shows what to do.")]
+    [InlineData("ears_off", "I can't hear you yet. The page Engineer in the settings shows what to do.")]
+    [InlineData("ears_lost", "I lost you there. Ask me again in a moment.")]
     public void What_keeps_him_from_listening_is_told_as_soon_as_the_driver_has_finished(string code, string said)
     {
         var stage = new TalkStage();

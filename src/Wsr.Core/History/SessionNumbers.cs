@@ -68,14 +68,6 @@ internal sealed record SessionNumbers
         _ => null,
     };
 
-    /// <summary>The same on the track where he is, and "right-hander at 2950 m" for a corner that has neither number nor name.</summary>
-    internal static string WordsFor(RaceState race, float fraction) => WordsFor(race.Track.PlaceAt(fraction)) ?? WordsFor(race.Track.CornerAt(fraction), fraction, race.Info.Track.LengthMetres);
-
-    /// <summary>Which way the road goes is certain, and he sees it before him. A number of our own could be wrong.</summary>
-    /// <param name="length">Metres of a lap, NaN when nobody knows.</param>
-    internal static string WordsFor(Corner? corner, float fraction, float length) =>
-        corner?.Left switch { true => "left-hander at ", false => "right-hander at ", _ => "at " } + (length > 0 ? $"{MathF.Round(fraction * length / 10) * 10:F0} m" : $"{fraction * 100:F0} % of the lap");
-
     public static List<StintNumbers> StintsOf(ReadOnlySpan<LapRecord> laps)
     {
         var stints = new List<StintNumbers>();

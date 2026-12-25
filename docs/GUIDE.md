@@ -98,8 +98,6 @@ Drive against a better lap: one of a coaching service, or your own best one. The
 
 The page *Target lap* shows which lap it is. After three clean laps it also shows where your time is: which corners cost most and why, and how much is missing everywhere because of fuel and tyres.
 
-**Your own names for corners:** open a corner on this page and write what you call it, or say it right after you have driven it: "Call this corner Karussell." From then on all pages and the engineer call it so, and he knows it when you ask "What about Karussell?" On a track where nobody knows the numbers you can write a number too.
-
 **To see it:** switch on *In the overlay Inputs* there. The overlay has a line for "now". Left of it are your pedals as lines, and under them what the target did at the same places. On the right its next three seconds run towards you: when the red reaches the line, the target brakes.
 
 **To hear it:** switch on *Ticks before the braking point*: three ticks, and a fourth one where you brake. They come after three clean laps, begin near your own braking point and move a little towards the target's each time you manage it, never further than you and your car can do today. They are silent in the pits, behind another car, under yellow, on a wet road, and in races unless you allow them there. A wheel button can switch them. *Let me hear it* on the page also helps to set headphones right: those with Bluetooth are late. The app remembers it for every speaker.
@@ -110,9 +108,15 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
+**Without any key** he tells you what you must know, with a Windows voice and without internet. He answers buttons too: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Talk with him for free.** Click *Get his free ears* on the page *Engineer*, once 680 MB. From then on he hears you on this PC, without a key and without internet, and your voice stays here. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
+
+- Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
+- Portuguese from Portugal he understands worse than the other languages.
+- While you drive the ears need about MEMORY of memory. Some minutes after the session they give it back.
+
+**With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. What he does not know by heart the AI thinks about.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -120,6 +124,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Claude | yes | – | – |
 | Gemini | yes | yes | yes |
 | Grok | yes | yes | yes |
+| Free ears and Windows | – | yes | yes |
 
 You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
@@ -149,8 +154,6 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 **A test evening:** say what bothers you, how long you will drive, and whether it shall be quick or thorough. You get a plan that says before the first lap what it can prove: "from about 0.2 s a lap". Then you drive, first the old setup, then the new one, then the old one again. After each run you say how it felt, with a button; only then do you see the times.
 
 **Or just talk to the engineer.** In a test session he asks how long you have. At any other time say "It pushes on the way out" or "Let's test the setup". He asks one short question, puts the changes that are worth trying on the screen, sees in iRacing what you have really turned, and leads you through the runs. The buttons for tests and *Confirm* answer him too, so all of it works without a microphone and without any AI. A quick test takes two or three laps for each change and shows a direction; for a proof he needs more, and says how many. Change your mind whenever you like: "Skip this one." "No, the front." "One moment." "Stop the test." At the end he tells you what to keep, and what has to go on the car again for it.
-
-**He learns your words.** Say "The car feels sleepy", and in the garage he asks once what you mean by it. From then on he knows it, in a race too, and an AI reads it as you mean it. "No, I mean the rear slides" puts him right. Your words stand on the page *Setup*, *Results*, where you can also add and remove them.
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 

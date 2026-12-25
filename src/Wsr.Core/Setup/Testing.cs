@@ -78,8 +78,6 @@ public enum Feeling : byte
 {
     Better, Same, Worse,
     Understeer, Oversteer, Snappy, SlowToReact, UnstableBraking, LocksFront, LocksRear, NoTraction, Bottoms, Bouncy, Good,
-    /// <summary>All four slide.</summary>
-    NoGrip,
 }
 
 /// <summary>What the driver said, with the exact words, before any lap time was shown.</summary>

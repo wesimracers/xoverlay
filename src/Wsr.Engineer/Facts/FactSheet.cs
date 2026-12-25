@@ -91,9 +91,7 @@ public sealed class FactSheet(Units units, bool sendNames)
             (PlaceKind.StraightAfterTurn, _) => "straight after " + name,
             _ => name,
         };
-        // A name in letters that our voices do not know is for the eye. He hears the number then, or the place.
-        var isSpoken = own.Any(letter => char.IsAsciiLetterOrDigit(letter) || letter is >= '\u00C0' and <= '\u024F');
-        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = isSpoken ? own : "" });
+        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = own });
     }
 
     /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>
