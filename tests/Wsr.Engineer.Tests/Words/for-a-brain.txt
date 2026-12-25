@@ -407,3 +407,10 @@ pt-BR | Perdi tempo pela frente dos boxes?
 pt-BR | Qual nota você me dá?
 pt-BR | A moto 3 tá na pista.
 es-ES | Huertas viene por dentro.
+en | The car is a pig.
+en | The tyres are at their peak.
+en | My boss is watching.
+en | This truck is slow.
+pt-BR | Meu gato pulou no volante.
+es-ES | El hospital de campo está cerca.
+pt-BR | Esqueci isso.
