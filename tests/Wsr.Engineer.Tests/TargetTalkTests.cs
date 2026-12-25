@@ -413,8 +413,8 @@ public sealed class TargetTalkTests
         Assert.Contains(stage.Cards, card => card.Text.Contains("The target carries more speed", StringComparison.Ordinal));
         // His next question goes to a brain, with all that was said before.
         stage.Ask("What do you make of that?").UntilSilent();
-        Assert.NotEmpty(stage.Brain.Requests);
-        var told = string.Join('\n', stage.Brain.Requests.Concat(stage.Other.Requests).SelectMany(request => request.History).Select(item => $"{item}").Concat(stage.Mouth.Made)
+        Assert.NotEmpty(stage.Quick.Requests);
+        var told = string.Join('\n', stage.Quick.Requests.Concat(stage.Deep.Requests).SelectMany(request => request.History).Select(item => $"{item}").Concat(stage.Mouth.Made)
             .Concat(stage.Voice.Sessions.SelectMany(session => session.Told.Append(session.Request.ToString()))));
         Assert.DoesNotContain("turn seven", told, StringComparison.Ordinal);
         Assert.DoesNotContain("0.4", told, StringComparison.Ordinal);
@@ -440,11 +440,11 @@ public sealed class TargetTalkTests
             stage.Radio.Say(Closed(secret) with { Name = "answer." + topic, Line = new Line("answer." + topic, 1, secret, [], 3) });
             return true;
         };
-        stage.Brain.Script.Enqueue([$"tool:compare_target {{\"corner\":{corner}}}"]);
+        stage.Quick.Script.Enqueue([$"tool:compare_target {{\"corner\":{corner}}}"]);
         stage.Ask("What exactly does this guy do better than me there?").UntilSilent();
         Assert.Equal([secret], stage.Speaker.Said);
         Assert.Equal((topic, corner, true), (stage.Handled[^1].Topic, stage.Handled[^1].Corner, stage.Handled[^1].IsLast));
-        var answer = Assert.Single(stage.Brain.Requests);
+        var answer = Assert.Single(stage.Quick.Requests);
         Assert.DoesNotContain("turn seven", string.Join('\n', answer.History), StringComparison.Ordinal);
     }
 }

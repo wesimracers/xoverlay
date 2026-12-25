@@ -32,7 +32,7 @@ internal static class EngineerReport
         ["short"] = Planted.ShortOval, ["oval"] = Planted.ShortOval,
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, bool corners, bool cars, int seed, int player, string habit, bool coach)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player, string habit, bool coach)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
@@ -40,7 +40,7 @@ internal static class EngineerReport
         var (line, crew, now) = (new StageLine(), new Crew(), 0.0);
         using var pits = new PitDesk(crew, () => now);
         var director = new Director(line, pits, () => settings) { CanThink = true };
-        var show = new Show(director, line, held, numbers, why, corners)
+        var show = new Show(director, line, held, numbers, why)
         {
             Before = race =>
             {
@@ -72,7 +72,6 @@ internal static class EngineerReport
             using var replay = new ReplayReader(races[0]);
             replay.Feed(new RaceState(replay.Knowledge), new Frame(), each: show.After);
         }
-        else if (races[0].EndsWith(".ibt", StringComparison.Ordinal) && cars) show.Race(races[0], kind);
         else if (races[0].EndsWith(".ibt", StringComparison.Ordinal)) show.Drive(races, kind == SessionKind.Unknown ? SessionKind.Practice : kind);
         else show.Play(races, minutes * 60, kind);
         show.Print();
@@ -89,26 +88,22 @@ internal static class EngineerReport
 
     /// <param name="numbers">Also what he knew about the fuel and the end of the race at the beginning of every lap: was he right?</param>
     /// <param name="why">Also every new reason that lets a remark wait.</param>
-    /// <param name="corners">Also what every lap has lost in which corner, as the app has measured it: what he could have said.</param>
-    private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why, bool corners)
+    private sealed class Show(Director director, StageLine line, bool held, bool numbers, bool why)
     {
         private readonly List<string> _lines = [];
         private readonly HashSet<Remark> _known = [];
         private readonly Dictionary<Remark, string> _open = [];
         /// <summary>Everything he said without being asked, and on which lap.</summary>
-        private readonly List<(int Lap, string Call, string Text, double From, double Until)> _said = [];
+        private readonly List<(int Lap, string Call, string Text, double Seconds)> _said = [];
         /// <summary>His own best lap becomes the target by itself, as in the app.</summary>
         private readonly TargetShelf _shelf = new(NoKnowledge.Instance, NoCars.Instance, RunAtOnce.Instance, Path.GetTempPath());
-        private int _heard, _overBraking, _overFoot;
+        private int _heard, _overBraking;
         private double _raced, _driven, _last = double.NaN, _silentSince = double.NaN;
         private (double Seconds, int Lap) _silence;
         private int _laps;
         private string _from = "";
         private byte _load;
-        /// <summary>Seconds with his foot on the brake while he heard this: what the app makes of a place is one thing, what he really does another.</summary>
-        private double _foot;
         private (SessionKind Kind, RaceInfo Seen, RaceInfo Shown) _sign;
-        private TargetLosses _lost = TargetLosses.None;
 
         /// <summary>The same session under another name.</summary>
         public RaceInfo As(SessionKind kind, RaceInfo info)
@@ -136,10 +131,9 @@ internal static class EngineerReport
             else race.Target.Choose(Coach);
             var silent = line.State != LineState.Speaking;
             director.Watch(race);
-            if (silent && line.State == LineState.Speaking) (_from, _load, _foot) = (Place(race), 0, 0);
+            if (silent && line.State == LineState.Speaking) (_from, _load) = (Place(race), 0);
             var drives = race.Me >= 0 && race.Frame.Player.Driving && !race.Frame.PlayerCar.OnPitRoad && !race.Finish.Finished && race.Session.Phase == SessionPhase.Racing && race.Frame.Player.Speed > 10;
             if (line.State == LineState.Speaking && drives) _load = Math.Max(_load, race.Track.Load);
-            if (line.State == LineState.Speaking && drives && race.Frame.Player.Brake > 0.1f && race.Now - _last is > 0 and < 1) _foot += race.Now - _last;
             if (drives && race.Now - _last is > 0 and < 5) _driven += race.Now - _last;
             if (!drives || line.State == LineState.Speaking || double.IsNaN(_silentSince)) _silentSince = race.Now;
             else if (race.Now - _silentSince > _silence.Seconds) _silence = (race.Now - _silentSince, race.Frame.PlayerCar.Lap);
@@ -151,14 +145,12 @@ internal static class EngineerReport
                 var (fuel, finish, plan) = (race.Fuel, race.Finish, race.Strategy.Plan);
                 if (numbers) Tell(race, race.Now, "", "", $"{fuel.Level:0.0} L, {fuel.PerLap:0.00} a lap, lasts {fuel.LapsLeft:0.0}, margin {fuel.Margin:0.0}; race {finish.LapsTotal} laps, at most {finish.LapsTotalSafe}, sure {finish.Certainty:0.00}; stops {(plan is null ? "?" : string.Join(", ", plan.Stops.Select(stop => stop.Lap)))}");
             }
-            if (corners && !ReferenceEquals(race.Target.Newest, _lost)) TellCorners(race, _lost = race.Target.Newest);
             for (; _heard < line.Heard.Count; _heard++)
             {
                 var (from, until, text, call) = line.Heard[_heard];
-                if (Phrases.Calls.Contains(call.Name) && !call.Name.StartsWith("answer.", StringComparison.Ordinal)) _said.Add((race.Me >= 0 ? race.Frame.PlayerCar.Lap : 0, call.Name, text, from, until));
+                if (Phrases.Calls.Contains(call.Name) && !call.Name.StartsWith("answer.", StringComparison.Ordinal)) _said.Add((race.Me >= 0 ? race.Frame.PlayerCar.Lap : 0, call.Name, text, until - from));
                 if (_load >= 3 && call.Line!.Urgency > 0) _overBraking++;
-                if (_foot > Tap && call.Line!.Urgency > 0) _overFoot++;
-                Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s from {_from}, load up to {_load}{(_foot > Tap ? $", BRAKES for {_foot:0.0} s" : "")}, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
+                Tell(race, from, "SAID", call.Name, $"\"{text}\"  {until - from:0.0} s from {_from}, load up to {_load}, room {(call.Room > 99 ? "--" : call.Room.ToString("0.0"))}{(call.Car >= 0 ? $", car #{race.Info.Driver(call.Car)?.CarNumber}" : "")}");
             }
             if (!held) return;
             foreach (var remark in director.Calls.All)
@@ -176,17 +168,7 @@ internal static class EngineerReport
             }
         }
 
-        private void TellCorners(RaceState race, TargetLosses lost)
-        {
-            const float noticed = 0.05f;
-            var lap = race.Laps[race.Me].All is [.., var last] ? last : default;
-            Tell(race, race.Now, "lap", $"{lap.Time:0.00}", $"{lap.Marks}; " + string.Join("; ", lost.Corners.Where(loss => loss.Now >= noticed || loss.Corner.Worth >= noticed).OrderByDescending(loss => loss.Now).Select(loss =>
-                $"corner {loss.Corner.Corner.Number}{(race.Track.PlaceOfCorner(loss.Corner.Corner.Number).HasName() ? "" : " without a name")} ({loss.Corner.From * 100:0.0}-{loss.Corner.Until * 100:0.0}%) {loss.Now:0.00}{(loss.Spoiled ? " wide" : loss.IsSlip ? " slip" : "")}, lately {loss.Corner.Worth:0.00} {loss.Corner.Cause}, brake {loss.Corner.BrakesLater:0}, middle {loss.Corner.SlowestFaster:0.0}, throttle {loss.Corner.ThrottleEarlier:0}, lift {loss.Corner.LiftsLater:0}, of {loss.Against.Time:0.00}")));
-        }
-
         private const int SoonAgain = 10;
-        /// <summary>Seconds.</summary>
-        private const double Pause = 6, Tap = 0.2;
 
         private void Tell(RaceState race, double at, string what, string call, string text)
         {
@@ -207,13 +189,6 @@ internal static class EngineerReport
             var race = new RaceState(NoKnowledge.Instance);
             var steps = new SmoothTape(files, seconds);
             steps.Play((frame, info) => Step(race, frame, As(kind, info)));
-        }
-
-        /// <summary>The same with everybody else on the road, when the file holds them.</summary>
-        public void Race(string file, SessionKind kind)
-        {
-            var race = new RaceState(NoKnowledge.Instance);
-            TelemetryGame.Play(file, (frame, info) => Step(race, frame, As(kind, info)));
         }
 
         /// <summary>Telemetry of iRacing, sixty readings per second with everything his hands and feet did, and nobody else on the road. Several files are one drive.</summary>
@@ -246,9 +221,7 @@ internal static class EngineerReport
             var tips = said.Count(remark => remark.Kind == "coaching");
             var again = _said.Where((one, i) => _said.Take(i).Any(before => before.Text == one.Text && one.Lap - before.Lap <= SoonAgain)).ToList();
             Console.WriteLine($"tips: {tips} of {said.Count} ({(said.Count == 0 ? 0 : tips * 100 / said.Count)} %); the same words again within {SoonAgain} laps: {again.Count}{(again.Count > 0 ? $" ({string.Join(", ", again.GroupBy(one => one.Call).Select(call => $"{call.Key} {call.Count()}"))})" : "")}");
-            var close = _said.Zip(_said.Skip(1)).Where(two => two.Second.From - two.First.Until < Pause).ToList();
-            Console.WriteLine($"less than {Pause} s after another one: {close.Count}{(close.Count > 0 ? $" ({string.Join(", ", close.Select(two => $"{two.Second.Call} after {two.First.Call}"))})" : "")}");
-            Console.WriteLine($"over a braking zone: {_overBraking}, with his foot on the brake: {_overFoot}; he talks {_said.Sum(one => one.Until - one.From) / Math.Max(1, _driven) * 100:0} % of the time; longest silence {_silence.Seconds:0} s, on lap {_silence.Lap}");
+            Console.WriteLine($"over a braking zone: {_overBraking}; he talks {_said.Sum(one => one.Seconds) / Math.Max(1, _driven) * 100:0} % of the time; longest silence {_silence.Seconds:0} s, on lap {_silence.Lap}");
             Console.WriteLine("by kind: " + string.Join(", ", said.GroupBy(remark => remark.Kind).OrderByDescending(kind => kind.Count()).Select(kind => $"{kind.Key} {kind.Count()}")));
             Console.WriteLine($"forecasts: {judged.Count} checked, {judged.Count(remark => remark.Right == true)} right" + string.Concat(judged.Where(remark => remark.Right == false).Select(remark => $"; wrong: {remark.Call} on lap {remark.Lap}, {remark.Off}")));
         }

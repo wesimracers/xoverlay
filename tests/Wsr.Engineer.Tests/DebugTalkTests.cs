@@ -67,7 +67,8 @@ public sealed class DebugTalkTests : WithFolder
     public void What_the_check_did_not_let_through_is_there_with_the_reason()
     {
         var stage = Stage();
-        stage.Brain.Answers = _ => ["You are nineteen seconds behind him."];
+        stage.Quick.Answers = _ => ["You are nineteen seconds behind him."];
+        stage.Deep.Answers = stage.Quick.Answers;
         stage.Ask(Hard).UntilSilent();
         var held = Talk.Where(line => line.StartsWith("HELD BACK", StringComparison.Ordinal)).ToArray();
         // He gets one chance to say it right.

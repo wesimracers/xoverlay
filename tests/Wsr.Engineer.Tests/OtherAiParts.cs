@@ -2,7 +2,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Wsr.Core.Net;
-using Wsr.Core.Settings;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.Anthropic;
 using Wsr.Engineer.Ai.Google;
@@ -43,8 +42,8 @@ internal static class OtherAi
         _ => ("https://api.grok.com/v1/responses", "grok-4.7"),
     };
 
-    public static BrainRequest Ask(string model, IReadOnlyList<BrainItem> history, Manner? manner = null, bool mayLookUp = true, JsonElement? schema = null) =>
-        new(model, manner ?? new Manner(Effort.Low), "You are a calm race engineer.", [GetCar], history, 300, "race-1", schema, mayLookUp);
+    public static BrainRequest Ask(string model, IReadOnlyList<BrainItem> history, ThinkDepth depth = ThinkDepth.Low, bool mayLookUp = true, JsonElement? schema = null) =>
+        new(model, depth, "You are a calm race engineer.", [GetCar], history, 300, "race-1", schema, mayLookUp);
 
     /// <summary>A streamed answer, one line of JSON per entry.</summary>
     public static WebAnswer Stream(params IEnumerable<string> entries) => FakeWeb.Reply(200, string.Concat(entries.Select(entry => $"data: {entry}\n\n")));

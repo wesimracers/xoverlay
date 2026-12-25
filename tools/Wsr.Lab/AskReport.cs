@@ -61,7 +61,7 @@ internal static class AskReport
             {
                 if (!thinker.CanThink) throw new AiException(new AiError(AiErrorKind.BadKey, "no_brain", "There is no brain here.", null, Retryable: false));
                 using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts),
+                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts), () => Print("passed on to the deep one"),
                     (_, _) => Print("noted the forecast"), patience.Token));
                 Print($"{outcome}, {purse.Usd * 100:0.000} cents until now");
             }
@@ -104,7 +104,7 @@ internal static class AskReport
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            if (request.History is [.., RaceFacts why] && why.Json.StartsWith("{\"not_spoken\"", StringComparison.Ordinal)) print($"wrong: {why.Json}");
+            if (request.History is [.., RaceFacts why, OperatorNote]) print($"refused: {why.Json}");
             print($"{name} ({brain.Provider}, {request.Model}) is asked with {request.History.Count} parts of the story");
             await foreach (var news in brain.RunAsync(request, stop))
             {

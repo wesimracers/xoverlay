@@ -27,8 +27,8 @@ public sealed class GarageEveningTests
         return new CarTruth(0.3f * away, 0.4f * away, Where: FeelingPhase.Exit);
     }
 
-    private static GarageStage Garage(Func<IReadOnlyDictionary<string, string>, CarTruth> truth, string language = "en", Sim sim = Sim.IRacing) =>
-        new(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary()) { Truth = truth };
+    private static GarageStage Garage(Func<IReadOnlyDictionary<string, string>, CarTruth> truth, string language = "en", Sim sim = Sim.IRacing, bool hears = true) =>
+        new(GarageSetups.Gt3(), sim, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), hears: hears) { Truth = truth };
 
     /// <summary>What was said while a run was asked for, driven or not felt yet.</summary>
     private static List<Fact> FactsBeforeTheFeeling(GarageStage stage, List<(double At, TestPhase? Phase)> phases) =>

@@ -19,7 +19,7 @@ public sealed class TrialTests : WithFolder
     [Fact]
     public async Task What_the_engineer_answers_on_trial_stands_in_the_result_with_the_sentence_that_was_stopped_and_it_ends_when_the_money_is_spent()
     {
-        var brain = new Writer("Keep your rhythm and stay calm. The gap ahead is 99 seconds. Car 999 is right behind you.", "Stay calm.");
+        var brain = new Writer("Keep your rhythm and stay calm. The gap ahead is ninety nine seconds.", "Stay calm.");
         List<string> told = [];
         var trial = new TalkTrial(new AppSettings(), (purse, mouth, book) => Parts(purse, mouth, brain), limit: 0.004m) { Scenes = Asked("Gap ahead?", "What would you do now?", "And then?") };
 
@@ -33,12 +33,12 @@ public sealed class TrialTests : WithFolder
         Assert.Equal("ai", thought.GetProperty("by").GetString());
         Assert.StartsWith("Keep your rhythm", thought.GetProperty("answer").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("ninety", thought.GetProperty("answer").GetString(), StringComparison.Ordinal);
-        Assert.Equal(["spoken", "changed", "stopped"], thought.GetProperty("check").EnumerateArray().Take(3).Select(fate => fate.GetProperty("fate").GetString()));
+        Assert.Equal(["spoken", "stopped"], thought.GetProperty("check").EnumerateArray().Take(2).Select(fate => fate.GetProperty("fate").GetString()));
         Assert.InRange(thought.GetProperty("first_s").GetDouble(), 0.2, 10);
         Assert.InRange(result.GetProperty("cents").GetDouble(), 0.4, 1.2);
         var page = File.ReadAllText(Path.Combine(_folder, "result.md"));
         Assert.Contains("because 0.00 dollars are spent", page, StringComparison.Ordinal);
-        Assert.Contains("not spoken: \"Car 999 is right behind you.\"", page, StringComparison.Ordinal);
+        Assert.Contains("not spoken: \"The gap ahead is ninety nine seconds.\"", page, StringComparison.Ordinal);
         Assert.Equal("The money for this trial is spent.", told[^1]);
     }
 
@@ -52,11 +52,10 @@ public sealed class TrialTests : WithFolder
 
     [Theory]
     [InlineData("The gap is {ahead.gap_s}.", "The gap is four point two seconds.", "spoken")]
-    [InlineData("You keep P4 with 3.8 seconds.", "You keep P four with three point eight seconds.", "spoken")]
-    [InlineData("The gap is 9.9 seconds.", "The gap is three point eight seconds.", "changed")]
+    [InlineData("He laps in 1:41.2, you in 1:41.6.", "He laps in forty one point two, you in forty one point six.", "spoken")]
     [InlineData("Box this lap for 20 litres.", "I would box this lap for twenty litres.", "changed")]
     [InlineData("Your rear tyres are worn out.", "Save some fuel on the straight.", "stopped")]
-    public void Digits_and_paths_are_no_other_words_but_another_word_or_number_is(string written, string said, string fate)
+    public void Digits_and_paths_are_no_other_words_but_another_word_is(string written, string said, string fate)
     {
         var one = Assert.Single(SentenceFate.Of([written], said, Engineer.Words.Language.English));
         Assert.Equal(fate, one.IsStopped ? "stopped" : one.IsChanged ? "changed" : "spoken");
@@ -97,7 +96,7 @@ public sealed class TrialTests : WithFolder
 
         private sealed class Sheet((string Raw, string Repaired) text) : ISpeechToTextSession
         {
-            public string AsHeard => text.Raw == text.Repaired ? "" : text.Raw;
+            public string Raw => text.Raw == text.Repaired ? "" : text.Raw;
             public void Send(ReadOnlySpan<byte> pcm)
             {
             }
@@ -112,7 +111,7 @@ public sealed class TrialTests : WithFolder
     private static EngineerParts Parts(ISpending purse, ITextToSpeech mouth, Writer? brain)
     {
         brain?.Purse = purse;
-        return new(new(null, "", ""), new(brain, "claude-sonnet-5-6", brain is null ? "Paste a key." : ""), new(null, "", ""), new(mouth, "", ""), new(null, "", ""), "");
+        return new(new(brain, "claude-sonnet-5-6", brain is null ? "Paste a key." : ""), new(null, "", ""), new(null, "", ""), new(mouth, "", ""), new(null, "", ""), "");
     }
 
     /// <summary>Writes one answer after the other, the last one again and again, and each costs a third of a cent.</summary>

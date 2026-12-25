@@ -1,11 +1,9 @@
-using System.Globalization;
 using System.Text.Json.Nodes;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Tests;
 
@@ -77,65 +75,6 @@ public sealed class SizesTests : WithFolder
         Assert.Equal((99, 95, 73), (relative.PercentOf(Specs[0]), now.Overlays["standings"].PercentOf(Specs[1]), now.Overlays["fuel"].PercentOf(Specs[2])));
     }
 
-    /// <summary>
-    /// The numbers are what the version before drew with these settings on a screen like his. Its columns were wider, with an empty place at the right. He has lined his overlays up edge to edge, so each one
-    /// keeps its box, and its columns share the room.
-    /// </summary>
-    [Theory]
-    [InlineData(Sim.IRacing, "", 326, 366, 264, 314, 256)]
-    [InlineData(Sim.LeMansUltimate, "", 274, 400, 307, 314, 256)]
-    [InlineData(Sim.IRacing, "name best average gap level condition", 566, 562, 314, 314, 344)]
-    [InlineData(Sim.LeMansUltimate, "name best average gap level condition", 514, 596, 357, 314, 344)]
-    public void A_table_from_an_earlier_version_keeps_its_box_to_the_pixel(Sim game, string columns, int relative, int standings, int fuel, int info, int weather)
-    {
-        string[] tables = ["relative", "standings", "fuel", "info", "weather"];
-        var overlays = new JsonObject();
-        foreach (var id in tables)
-            overlays[id] = new JsonObject { ["on"] = true, ["textSize"] = 1.25, ["columns"] = new JsonArray([.. columns.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(column => new JsonObject { ["id"] = column })]) };
-        System.IO.File.WriteAllText(File, new JsonObject { ["format"] = 1, ["look"] = new JsonObject { ["textSize"] = 0.8 }, ["overlays"] = overlays }.ToJsonString());
-        var settings = new SettingsStore(_folder).Current;
-        var context = SampleRace.Make(DemoScript.Busy with { Sim = game, Player = 45 });
-        Assert.Equal([relative, standings, fuel, info, weather], tables.Select(id => WidthOf(id, settings.Overlays[id])));
-        // From here on it is his own size: twice as large is twice as wide.
-        var twice = new Sizing(Take("info").Overlay, context, settings.Overlays["info"], Look, CockpitStage.Fonts, 14.11f).Drawn(2);
-        Assert.InRange(WidthOf("info", twice), (2 * info) - 8, (2 * info) + 8);
-
-        int WidthOf(string id, OverlaySettings one)
-        {
-            var overlay = Take(id).Overlay;
-            return overlay.Measure(context, new OverlayStyle(overlay.Spec, one, Look, context.Race.Info, CockpitStage.Fonts, 14.11f)).Width;
-        }
-    }
-
-    /// <summary>He has fitted them into his scene in OBS, which has a look of its own. The phone had his. What he does with the overlays on his screen changes nothing on either.</summary>
-    [Fact]
-    public void The_overlays_for_viewers_and_on_the_phone_keep_their_size_too()
-    {
-        System.IO.File.WriteAllText(File, """
-            {
-              "format": 1, "look": { "textSize": 0.8 }, "overlays": { "info": { "on": true }, "weather": { "on": true, "wide": 1.4 } },
-              "stream": { "page": { "on": true, "look": { "textSize": 1.5 }, "overlays": { "info": { "on": true, "textSize": 1.2 } } }, "phone": { "on": true, "overlays": { "info": { "on": true } } } }
-            }
-            """);
-        var settings = new SettingsStore(_folder).Current;
-        settings.MakeLarger(3);
-        var (viewers, phone) = (settings.Stream.Page.Overlays["info"], settings.Stream.Phone.Overlays["info"]);
-        Assert.Equal(1.8f, viewers.TextSize, 0.0001f);
-        Assert.Equal(0.8f, phone.TextSize, 0.0001f);
-        Assert.Equal(2.4f, settings.Overlays["info"].TextSize, 0.0001f);
-        Assert.Equal(1, settings.Stream.Page.Look.TextSize);
-        // Pulled with a version that had not translated everything yet.
-        Assert.Equal((0f, 1.4f), (settings.Overlays["info"].Wide, settings.Overlays["weather"].Wide));
-        // What the version before drew for them.
-        Assert.Equal((809, 359), (WidthOf(viewers), WidthOf(phone)));
-
-        static int WidthOf(OverlaySettings one)
-        {
-            var overlay = new InfoOverlay();
-            return overlay.Measure(Race.Value, new OverlayStyle(overlay.Spec, one, Look, Race.Value.Race.Info, CockpitStage.Fonts, 20)).Width;
-        }
-    }
-
     /// <summary>He goes back, or another Windows user of the same folder has not updated yet.</summary>
     [Fact]
     public void An_earlier_version_that_reads_the_file_afterwards_shows_the_same_and_nothing_grows_with_every_start()
@@ -183,8 +122,8 @@ public sealed class SizesTests : WithFolder
 
         var stage = new Stage(app, [new LookPage(), new OverlaysPage()]).Open("Look").Wait();
         var name = stage.Find("Size of all overlays")!.Value;
-        stage.Click(name.X + 5, name.Y + 5).Key(UiKey.Tab);
-        for (var i = 0; i < 3 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(UiKey.Tab).Key(UiKey.PageUp);
+        stage.Click(name.X + 5, name.Y + 5).Key(Ui.UiKey.Tab);
+        for (var i = 0; i < 3 && Percent(0, Sim.IRacing) == 100; i++) stage.Key(Ui.UiKey.Tab).Key(Ui.UiKey.PageUp);
         Assert.Equal((110, 165, 110, 1f), (Percent(0, Sim.IRacing), Percent(0, Sim.LeMansUltimate), Percent(1, Sim.IRacing), app.Settings.Look.TextSize));
         Assert.True(stage.Shows("110 %"));
         stage.Click("Every overlay at 100 %");
@@ -299,6 +238,7 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(2 * table.Spec.HundredPercent, wider.To(wider.Now.Width, wider.Now.Height * 2, Edges.Bottom, out _).TextSize, 0.15f);
     }
 
+    /// <summary>Along the diagonal by the mouse, which is never exactly on it.</summary>
     [Theory]
     [MemberData(nameof(Overlays))]
     public void A_corner_keeps_the_shape(string id)
@@ -345,52 +285,6 @@ public sealed class SizesTests : WithFolder
         Assert.InRange(gaps.Max() - gaps.Min(), 0, 1);
     }
 
-    /// <summary>The same as pulling it on the screen, in numbers. An AI does it this way when he asks for it.</summary>
-    [Fact]
-    public void The_page_gives_an_overlay_its_size_its_width_and_its_height_and_has_a_way_back()
-    {
-        var app = new StandInApp();
-        app.Settings.General.FirstRunDone = true;
-        var (weather, _) = Take("weather");
-        app.Settings.EditOverlay(weather.Spec).On = true;
-        var (hands, pixels) = (new Hands([new OverlaysPage()], app), app.Screens[0].ValuePixels(app.Settings.Look));
-        var start = Now();
-        Assert.Equal(("100 %", $"{start.Width} px", $"{start.Height} px"), (Value("Size"), Value("Width"), Value("Height")));
-
-        // More width is air between the columns, more height with it makes everything larger.
-        hands.Set("Overlays / Weather / Width", "500");
-        Assert.Equal(((500, start.Height), "100 %"), (Now(), Value("Size")));
-        hands.Set("Overlays / Weather / Height", $"{start.Height * 2}");
-        Assert.Equal(500, Now().Width);
-        Assert.InRange(Now().Height, (start.Height * 2) - 3, start.Height * 2);
-        Assert.InRange(int.Parse(Value("Size").Split(' ')[0], CultureInfo.InvariantCulture), 180, 210);
-        // All of it smaller again, in the shape that he has given it.
-        var shape = (float)Now().Width / Now().Height;
-        hands.Set("Overlays / Weather / Size", "120");
-        Assert.InRange((float)Now().Width / Now().Height / shape, 0.93f, 1.07f);
-
-        var stage = new Stage(app, [new OverlaysPage()]).Open("Overlays").Wait().Click("Weather").Click("Back to the start size");
-        Assert.True(app.Settings.Overlay(weather.Spec).IsStart(weather.Spec));
-        Assert.Equal(start, Now());
-        Assert.False(stage.Shows("Back to the start size"));
-
-        string Value(string setting) => hands.All().Single(one => one.Id == $"Overlays / Weather / {setting}").Value;
-        (int Width, int Height) Now() => new Sizing(weather, Race.Value, app.Settings.Overlay(weather.Spec), app.Settings.Look, CockpitStage.Fonts, pixels).Now;
-    }
-
-    /// <summary>A monitor on which 100 % is hardly larger than what can be read: below that nothing would get smaller, so the page does not offer it.</summary>
-    [Fact]
-    public void The_smallest_size_on_the_page_is_the_smallest_that_can_be_read()
-    {
-        var app = new StandInApp();
-        app.Settings.EditOverlay(Specs[0]).TextSize = 0.6f;
-        var hands = new Hands([new OverlaysPage()], app);
-        var size = hands.All().Single(one => one.Id == $"Overlays / {Specs[0].Title} / Size");
-        var least = int.Parse(size.Value.Split(' ')[0], CultureInfo.InvariantCulture);
-        Assert.InRange(least, 60, 75);
-        Assert.Equal((11, 11), (OverlayStyle.SizeOf(app.Screens[0].ValuePixels(app.Settings.Look), least / 100f * Specs[0].HundredPercent), OverlayStyle.SizeOf(app.Screens[0].ValuePixels(app.Settings.Look), 0.6f)));
-    }
-
     // ---- the mouse ----
 
     [Fact]
@@ -413,24 +307,14 @@ public sealed class SizesTests : WithFolder
         var (screen, table) = (new Box(0, 0, 1920, 1080), new Box(1000, 500, 300, 100));
         Assert.Equal((340, 100), Placement.Pull(table, Edges.Left, -40, 77, screen, []));
         Assert.Equal((300, 130), Placement.Pull(table, Edges.Bottom, 12, 30, screen, []));
-        Assert.Equal(new Box(960, 500, 340, 100), Placement.Resized(table, Edges.Left, 340, 100, screen));
-        Assert.Equal(new Box(960, 470, 340, 130), Placement.Resized(table, Edges.Left | Edges.Top, 340, 130, screen));
-        Assert.Equal(new Box(1000, 500, 340, 130), Placement.Resized(table, Edges.Right | Edges.Bottom, 340, 130, screen));
-        // A round one in the lower right corner gets wider when he pulls it higher.
-        Assert.Equal(new Box(1780, 940, 140, 140), Placement.Resized(new Box(1820, 980, 100, 100), Edges.Top, 140, 140, screen));
+        Assert.Equal((340, 130), Placement.Pull(table, Edges.Right | Edges.Bottom, 40, 30, screen, []));
+        Assert.Equal(new Box(960, 500, 340, 100), Placement.Resized(table, Edges.Left, 340, 100));
+        Assert.Equal(new Box(960, 470, 340, 130), Placement.Resized(table, Edges.Left | Edges.Top, 340, 130));
+        Assert.Equal(new Box(1000, 500, 340, 130), Placement.Resized(table, Edges.Right | Edges.Bottom, 340, 130));
         // As wide as the one above it, up to the one beside it, and no farther than the screen goes.
         Assert.Equal(350, Placement.Pull(table, Edges.Right, 44, 0, screen, [new Box(1000, 300, 350, 90)]).Width);
         Assert.Equal(346, Placement.Pull(table, Edges.Right, 52, 0, screen, [new Box(1350, 300, 90, 90)]).Width);
         Assert.Equal(920, Placement.Pull(table, Edges.Right, 5000, 0, screen, []).Width);
         Assert.Equal(908, Placement.Pull(table, Edges.Right, 610, 0, screen, []).Width);
     }
-
-    [Theory]
-    [InlineData(30, 10, 330, 110)]
-    [InlineData(40, 30, 345, 115)]
-    [InlineData(-150, 0, 165, 55)]
-    [InlineData(5000, 5000, 920, 307)]
-    [InlineData(0, 5000, 444, 148)]
-    public void A_corner_goes_along_the_diagonal_and_not_beyond_the_screen(int dx, int dy, int width, int height) =>
-        Assert.Equal((width, height), Placement.Pull(new Box(1000, 500, 300, 100), Edges.Right | Edges.Bottom, dx, dy, new Box(0, 0, 1920, 1080), [new Box(1332, 300, 90, 90)]));
 }
