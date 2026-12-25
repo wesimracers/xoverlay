@@ -104,15 +104,6 @@ public sealed class AppSettings
         Overlays[spec.Id] = here;
     }
 
-    /// <summary>The start size again, in all games.</summary>
-    public void ForgetSize(OverlaySpec spec)
-    {
-        var normal = EditOverlay(spec);
-        (normal.Width, normal.Height) = (0, 0);
-        foreach (var places in Places.Values)
-            if (places.TryGetValue(spec.Id, out var place)) (place.Width, place.Height) = (0, 0);
-    }
-
     /// <summary>On or off in all games at once.</summary>
     public void Switch(OverlaySpec spec, bool on)
     {
@@ -236,13 +227,11 @@ public sealed class OverlayPlace
     public string Monitor = "";
     public Anchor Anchor;
     public int X, Y, Width, Height;
-    /// <summary>See <see cref="OverlaySettings.TextSize"/>.</summary>
-    public float TextSize = 1;
 
-    public static OverlayPlace Of(OverlaySettings from) => new() { On = from.On, Monitor = from.Monitor, Anchor = from.Anchor, X = from.X, Y = from.Y, Width = from.Width, Height = from.Height, TextSize = from.TextSize };
+    public static OverlayPlace Of(OverlaySettings from) => new() { On = from.On, Monitor = from.Monitor, Anchor = from.Anchor, X = from.X, Y = from.Y, Width = from.Width, Height = from.Height };
 
     public void PutInto(OverlaySettings settings) =>
-        (settings.On, settings.Placed, settings.Monitor, settings.Anchor, settings.X, settings.Y, settings.Width, settings.Height, settings.TextSize) = (On, true, Monitor, Anchor, X, Y, Width, Height, TextSize);
+        (settings.On, settings.Placed, settings.Monitor, settings.Anchor, settings.X, settings.Y, settings.Width, settings.Height) = (On, true, Monitor, Anchor, X, Y, Width, Height);
 }
 
 /// <summary>Reads and writes the settings file. Comments and trailing commas are accepted, because people edit it by hand.</summary>

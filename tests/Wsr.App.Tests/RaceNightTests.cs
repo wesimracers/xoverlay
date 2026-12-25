@@ -135,6 +135,38 @@ public sealed class RaceNightTests
         Assert.True(took[1] < 1 && took[2] < 1, $"The sentences came after {string.Join(", ", took.Select(seconds => $"{seconds:F1} s"))}.");
     });
 
+    /// <summary>So long everything of ours stands still, also the thread that Windows asks about every key and every move of the mouse. With a low priority in the background it was four seconds.</summary>
+    [Fact]
+    public void On_a_busy_PC_nobody_waits_for_seconds_until_the_background_has_cleaned_up()
+    {
+        // Another program: threads of our own would stand still too, and leave the processor to the clean-up.
+        var game = Enumerable.Range(0, Environment.ProcessorCount).Select(_ => Process.Start(new ProcessStartInfo("cmd", "/c for /l %i in (0,0,1) do @rem") { CreateNoWindow = true })!).ToList();
+        var (before, over, longest) = (Thread.CurrentThread.Priority, false, 0.0);
+        try
+        {
+            using var worker = new Worker();
+            worker.Run(() =>
+            {
+                while (!Volatile.Read(ref over)) GC.Collect(0);
+            });
+            Thread.CurrentThread.Priority = ThreadPriority.Highest;
+            for (var watch = Stopwatch.StartNew(); watch.Elapsed.TotalSeconds < 10;)
+            {
+                var began = Stopwatch.GetTimestamp();
+                Thread.Sleep(1);
+                longest = Math.Max(longest, Stopwatch.GetElapsedTime(began).TotalSeconds);
+            }
+            Volatile.Write(ref over, true);
+        }
+        finally
+        {
+            Thread.CurrentThread.Priority = before;
+            game.ForEach(program => program.Kill());
+            game.ForEach(program => program.Dispose());
+        }
+        Assert.True(longest < 1, $"everything stood still for {longest:F1} s");
+    }
+
     private static async Task WhileTheGameTakesEveryCore(Func<Task> test)
     {
         using var over = new CancellationTokenSource();
