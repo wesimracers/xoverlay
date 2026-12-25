@@ -23,6 +23,8 @@ internal static class TrackTurns
     /// <summary>Turns that one corner can stand for, and the other way round; and metres between the parts of one turn.</summary>
     private const int MostInOne = 4;
     private const float FarthestParts = 450;
+    /// <summary>Degrees. A bend that turns less is hardly two turns.</summary>
+    private const float Long = 120;
     private static (string Tracks, string Names, KnownTurn[] Turns)[]? _known;
 
     /// <summary>The turns of this track, empty when we have no list.</summary>
@@ -66,7 +68,7 @@ internal static class TrackTurns
 
     /// <summary>
     /// The turn every bend stands for, null for a bend that is on no list. An empty answer when the list does not fit: then the
-    /// track was rebuilt, or the bends are wrong. Where one bend stands for several turns it gets the last important one.
+    /// track was rebuilt, or the bends are wrong. Where one bend stands for several turns it gets the first important one.
     /// </summary>
     public static KnownTurn?[] Fit(KnownTurn[] turns, IReadOnlyList<RoadBend> bends, float metres)
     {
@@ -86,7 +88,7 @@ internal static class TrackTurns
                 for (var more = 0; more < MostInOne && i - more > 0 && turns[i - 1 - more].Left == bends[j - 1].Left; more++)
                 {
                     // Two turns that everybody knows as two are seldom one bend. It is likelier that a kink was not seen, and the turn after it is the next bend.
-                    joined += turns[i - 1 - more].Easy ? 0.08f : 0.15f;
+                    joined += turns[i - 1 - more].Easy ? 0.08f : MathF.Abs(bends[j - 1].Degrees) < Long ? 0.25f : 0.15f;
                     Try(more + 1, 1, more > 0 ? joined - 0.08f : Alike(turns[i - 1], bends[j - 1]));
                 }
                 for (var more = 1; more < MostInOne && j - more > 0 && bends[j - 1 - more].Left == turns[i - 1].Left; more++)
@@ -104,12 +106,12 @@ internal static class TrackTurns
         {
             var (ofTurns, ofBends) = step[i, j];
             if (ofBends == 0 && !turns[i - 1].Easy) return [];
-            if (ofTurns > 0) Array.Fill(found, turns[(i - ofTurns)..i].LastOrDefault(turn => !turn.Easy, turns[i - 1]), j - ofBends, ofBends);
+            if (ofTurns > 0) Array.Fill(found, turns[(i - ofTurns)..i].FirstOrDefault(turn => !turn.Easy, turns[i - 1]), j - ofBends, ofBends);
             (i, j) = (i - ofTurns, j - ofBends);
         }
         return found;
     }
 
     /// <summary>A turn that is easily missed should not be a hairpin, and an important one not a kink.</summary>
-    private static float Alike(in KnownTurn turn, in RoadBend bend) => turn.Easy && MathF.Abs(bend.Degrees) > 75 ? 0.25f : !turn.Easy && MathF.Abs(bend.Degrees) < 14 ? 0.2f : 0;
+    private static float Alike(in KnownTurn turn, in RoadBend bend) => turn.Easy ? MathF.Abs(bend.Degrees) > 75 ? 0.25f : 0 : Math.Max(0, 40 - MathF.Abs(bend.Degrees)) / 100;
 }

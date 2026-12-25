@@ -98,7 +98,7 @@ public sealed class LookPage : Page
         }
         using (ui.Card("Calm"))
         {
-            changed |= ui.Toggle("Keep still while I am busy", ref look.CalmWhenBusy, "Tables wait with new numbers while you brake or turn hard. Alerts, flags and RPM never wait.");
+            changed |= ui.Toggle("Keep still while I am busy", ref look.CalmWhenBusy, "Tables wait with new numbers while you brake or turn hard. Alerts, flags, RPM and the map never wait.");
             changed |= ui.Toggle("Alerts may blink", ref look.Blinking, "Twice a second, for one second. Otherwise they are steady from the start.");
             changed |= ui.Toggle("Hide everything in the pit box", ref look.HideInPitBox);
         }

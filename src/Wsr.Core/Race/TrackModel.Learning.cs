@@ -38,8 +38,8 @@ public sealed partial class TrackModel
     /// <summary>The shape in which corners were looked for. / The corners in use come from it: nobody has driven them for us yet.</summary>
     private IReadOnlyList<TrackPoint> _read = [];
     private bool _isRead;
-    /// <summary>The kinks of <see cref="Turns"/>, and the shape and the bends for which they were looked for.</summary>
-    private Corner[] _kinks = [];
+    /// <summary>The kinks of <see cref="Turns"/>, all of these, and the shape and the bends for which they were looked for.</summary>
+    private Corner[] _kinks = [], _withKinks = [];
     private (IReadOnlyList<TrackPoint> Shape, IReadOnlyList<RoadBend> Bends) _kinksOf;
     /// <summary>The numbers that were given by counting, and where.</summary>
     private readonly List<(float Place, bool Left, int Number)> _counted = [];
@@ -249,19 +249,19 @@ public sealed partial class TrackModel
         }
         _fromLastTime = Named([.. _fromLastTime]);
         Corners = RoadNow.Corners is { Count: > 0 } now ? now : _dryRoad.Corners is { Count: > 0 } dry ? dry : _wetRoad.Corners is { Count: > 0 } wet ? wet : _fromLastTime;
-        _withKinks = WithKinks();
+        FindKinks();
+        _withKinks = [.. Corners.Concat(_kinks).OrderBy(corner => corner.Apex)];
     }
 
-    private IReadOnlyList<Corner> WithKinks()
+    private void FindKinks()
     {
-        if (_turns.Length == 0 || Outline.Count == 0 || Corners.Count == 0 || Corners.Count != _bends.Count) return Corners;
-        if (!ReferenceEquals(_kinksOf.Shape, Outline) || !ReferenceEquals(_kinksOf.Bends, _bends))
+        if (_turns.Length == 0 || Outline.Count == 0 || Corners.Count == 0 || Corners.Count != _bends.Count) (_kinks, _kinksOf) = ([], default);
+        else if (!ReferenceEquals(_kinksOf.Shape, Outline) || !ReferenceEquals(_kinksOf.Bends, _bends))
         {
             var steps = TrackLap.StepsFor(Length);
             var found = TrackCorners.Kinks(TrackCorners.CurveOf(Outline, Length), Length / steps, _bends, _turns);
             (_kinksOf, _kinks) = ((Outline, _bends), [.. TrackCorners.Shown([.. found.Select(kink => kink.Bend)], steps).Zip(found, (corner, kink) => corner with { Number = 0, Official = kink.Turn.Number, Name = kink.Turn.Name })]);
         }
-        return _kinks.Length == 0 ? Corners : [.. Corners.Concat(_kinks).OrderBy(corner => corner.Apex)];
     }
 
     private Corner[] Named(Corner[] corners)
@@ -278,7 +278,11 @@ public sealed partial class TrackModel
             var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => LapPlace.Apart(corners[i].Apex, name.At)).FirstOrDefault(-1);
             if (here < 0) continue;
             var turn = OwnText.TurnIn(name.Name);
-            if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
+            if (turn > 0 && agreed) continue;
+            // No number stands twice.
+            for (var i = 0; i < corners.Length && turn > 0 && corners[here].Official != turn; i++)
+                if (corners[i].Official == turn) corners[i] = corners[i] with { Official = 0 };
+            corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }
         if (known.Length == 0) CountOn(corners);
         return corners;
@@ -373,7 +377,7 @@ public sealed partial class TrackModel
         _wetRoad.Clear();
         _laps.Clear();
         Trace.Reset();
-        (_bends, _found, _turns, _names, _fromLastTime, Corners, _withKinks, _kinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
+        (_bends, _found, _turns, _names, _fromLastTime, Corners, _kinks, _withKinks, _kinksOf) = ([], [], [], [], [], [], [], [], default);
         (_restsOn, _lineCount, _stretch, _raced, _read) = (0, 0, default, default, []);
         _counted.Clear();
         Ready = _wet = _drafting = _recalled = _areNamesKept = _isRead = false;

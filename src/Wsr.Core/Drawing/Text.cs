@@ -16,7 +16,7 @@ public sealed class SizedFont
     private readonly Dictionary<int, Glyph> _others = [];
     private readonly Rasterizer _rasterizer = new();
     private readonly float _digitWidth;
-    private byte[] _pixels = new byte[8192];
+    private byte[] _pixels = new byte[8192], _lowered = [];
     private int _used;
 
     internal SizedFont(int id, IFontFace face, IFontFace? fallback, int size)
@@ -101,7 +101,8 @@ public sealed class SizedFont
     }
 
     /// <summary>Draws with the baseline at <paramref name="baseline"/> and returns the end position.</summary>
-    public float Draw(Surface surface, float x, int baseline, ReadOnlySpan<char> text, Rgba color)
+    /// <param name="lower">Letters stand on whole rows, that keeps them sharp. One that glides lies this part of a pixel lower.</param>
+    public float Draw(Surface surface, float x, int baseline, ReadOnlySpan<char> text, Rgba color, float lower = 0)
     {
         var curve = color.Luminance > 0.18f ? TextContrast.Light : TextContrast.Dark;
         for (var i = 0; i < text.Length;)
@@ -110,11 +111,28 @@ public sealed class SizedFont
             var whole = (int)MathF.Floor(x);
             ref readonly var glyph = ref Find(letter, (int)((x - whole) * Phases));
             if (glyph.Width != 0)
-                surface.BlendMask(whole + glyph.Left, baseline - glyph.Top, _pixels.AsSpan(glyph.Offset, glyph.Width * glyph.Height),
-                    glyph.Width, glyph.Height, glyph.Width, color, curve);
+            {
+                ReadOnlySpan<byte> mask = _pixels.AsSpan(glyph.Offset, glyph.Width * glyph.Height);
+                if (lower > 0) mask = Lowered(mask, glyph.Width, lower);
+                surface.BlendMask(whole + glyph.Left, baseline - glyph.Top, mask, glyph.Width, mask.Length / glyph.Width, glyph.Width, color, curve);
+            }
             x += glyph.Advance;
         }
         return x;
+    }
+
+    /// <summary>Every row shows a part of the one above it, and there is one more.</summary>
+    private ReadOnlySpan<byte> Lowered(ReadOnlySpan<byte> mask, int width, float lower)
+    {
+        var length = mask.Length + width;
+        if (_lowered.Length < length) _lowered = new byte[length * 2];
+        var share = (int)(lower * 256);
+        for (var i = 0; i < length; i++)
+        {
+            var (here, above) = (i < mask.Length ? mask[i] : 0, i >= width ? mask[i - width] : 0);
+            _lowered[i] = (byte)(((here * (256 - share)) + (above * share)) >> 8);
+        }
+        return _lowered.AsSpan(0, length);
     }
 
     private ref readonly Glyph Find(int codepoint, int phase)

@@ -170,7 +170,10 @@ public sealed class ViewsMapTests
     {
         var truth = new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gt3, 1)], Player = 0 });
         return ([.. Enumerable.Range(0, 400).Select(i => truth.PointAt(i / 400f)).Select(point => new TrackPoint(point.X, point.Y))],
-            [.. DemoTrack.Default.Bends.Select((bend, i) => new Corner { Official = i + 1, Apex = bend.Start + (bend.Length / 2 / DemoTrack.Default.Length), Left = bend.Radius > 0, Turn = 60 })]);
+            [.. DemoTrack.Default.Bends.Select((bend, i) => new Corner
+            {
+                Official = i + 1, Entry = bend.Start, Apex = bend.Start + (bend.Length / 2 / DemoTrack.Default.Length), Exit = bend.Start + (bend.Length / DemoTrack.Default.Length), Left = bend.Radius > 0, Turn = 60,
+            })]);
     }
 
     /// <summary>Where the places of a lap are in a picture: found from the road that was drawn, whichever way up it is.</summary>
@@ -233,8 +236,14 @@ public sealed class ViewsMapTests
         var before = Texts(shape, corners);
         Assert.Equal(11, before.Length);
         Assert.Equal(before, Texts(shape, [.. corners.Select((corner, i) => corner with { Apex = corner.Apex + (i % 2 == 0 ? 0.008f : -0.008f), BrakingStart = 0.5f, ApexSpeed = 30 })]));
+        // The slowest place of the long third turn is at its end.
+        Assert.Equal(before, Texts(shape, [.. corners.Select((corner, i) => i == 2 ? corner with { Apex = corner.Exit } : corner)]));
         // Two metres farther out everywhere is less than a pixel.
         Assert.Equal(before, Texts([.. shape.Select(point => new TrackPoint(point.X + 2, point.Y - 2))], corners));
+        // Now the road is a little wider than everybody thought: every number goes along with it, and none hops over it.
+        foreach (var (one, other) in before.Zip(Texts([.. shape.Select(point => point with { X = point.X * 1.03f })], corners)))
+            Assert.True(one.Text == other.Text && Math.Abs(one.Box.X - other.Box.X) < 9 && Math.Abs(one.Box.Y - other.Box.Y) < 9, $"{one} and {other}");
+        before = Texts(shape, corners);
         // One that nobody knew yet: the others stay.
         var all = Texts(shape, [.. corners[..4], .. corners[5..]]);
         Assert.Equal(["5"], before.Except(all).Select(number => number.Text));
