@@ -180,7 +180,7 @@ public sealed partial class SentenceCheck
         // "Thirty-two laps of fuel are missing" has the words of the fuel that is left, and yet it is right.
         if (WrongFor(read, at, index, view, near) is { } fact && (support is null || (support.Subject & Meaning.Topic & view.About) == 0 && (support.Cars & view.Cars) == 0))
         {
-            problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {(fact.Kind == FactKind.LapTime ? FactSheet.LapTime(fact.Value) : fact.Value.ToString("0.###"))}."));
+            problems.Add(new Problem(ProblemKind.Number, words, $"{fact.Path} is {fact.Value:0.###}."));
             right.Add((item, fact));
         }
         else if (support is not null) used.Add(new Use(support, item.Start, item.End, number.Limit));

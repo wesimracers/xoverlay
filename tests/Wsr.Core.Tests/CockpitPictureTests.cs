@@ -42,7 +42,7 @@ public sealed class CockpitPictureTests
     [Fact]
     public void The_narrow_panel_still_says_everything_in_its_top_line()
     {
-        var (narrow, missing) = (new OverlaySettings { Options = { ["width"] = "70" } }, new List<string>());
+        var (narrow, missing) = (new OverlaySettings { Wide = 0.7f }, new List<string>());
         foreach (var (title, stage) in CockpitStage.Moments())
         {
             var list = stage.Draw(new NowOverlay(), 15, narrow);
@@ -60,8 +60,8 @@ public sealed class CockpitPictureTests
             foreach (var size in (float[])[11, 15, 22.5f, 30])
                 NothingIn(stage.Draw(overlay, size, settings), $"{title} at {size}");
         foreach (var (title, stage) in CockpitStage.Moments())
-            foreach (var width in (string[])["70", "150"])
-                NothingIn(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Options = { ["width"] = width } }), $"{title}, {width}% wide");
+            foreach (var wide in (float[])[0.7f, 1.5f])
+                NothingIn(stage.Draw(new NowOverlay(), 15, new OverlaySettings { Wide = wide }), $"{title}, {wide} times as wide");
 
         static void NothingIn(DisplayList list, string title) => Assert.True(CockpitStage.Covered(list) is [], $"{title}: {string.Join(", ", CockpitStage.Covered(list))}");
     }
@@ -73,7 +73,9 @@ public sealed class CockpitPictureTests
         {
             var list = stage.Draw(overlay, 15, settings);
             var window = new Box(0, 0, list.Width, list.Height);
-            foreach (var command in list.Commands.ToArray()) Assert.True(window.Union(CockpitStage.InkOf(list, command)) == window, $"{title}: {command.Kind} {command.Box}");
+            // The pointer of the wind is turned: its box may stand out where nothing is painted. Its real corners are measured in CockpitSignsTests, all the way round.
+            foreach (var command in list.Commands.ToArray().Where(command => overlay is not WindOverlay || command.Kind != DrawKind.Shape))
+                Assert.True(window.Union(CockpitStage.InkOf(list, command)) == window, $"{title}: {command.Kind} {command.Box}");
         }
     }
 

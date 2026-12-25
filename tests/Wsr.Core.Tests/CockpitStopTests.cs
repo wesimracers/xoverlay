@@ -298,6 +298,36 @@ public sealed class CockpitStopTests
         Assert.Equal(StopStep.Go, crew.Now.Step);
     }
 
+    /// <summary>Le Mans Ultimate says "the crew works" and "done" in turn for as long as a car stands in its box. "GO" was on the screen for as long as somebody had parked there.</summary>
+    [Fact]
+    public void Whoever_stays_in_his_box_after_the_work_has_parked_until_he_drives_or_gets_more_fuel()
+    {
+        var crew = new Crew { Wishes = PitService.Fuel };
+        WorkBegun(crew);
+        crew.Fuel += 40;
+        (crew.Wishes, crew.Status) = (PitService.None, PitStallStatus.Complete);
+        crew.Stand(1);
+        Assert.Equal(StopStep.Go, crew.Now.Step);
+        crew.Stand(18);
+        Assert.Equal(StopStep.Go, crew.Now.Step);
+        crew.Seen.Clear();
+        crew.Stand(3);
+        crew.Seen.Clear();
+        for (var i = 0; i < 20; i++)
+        {
+            crew.Status = i % 2 == 0 ? PitStallStatus.InProgress : PitStallStatus.Complete;
+            crew.Stand(4);
+        }
+        Assert.All(crew.Seen, stop => Assert.Equal(StopStep.None, stop.Step));
+        // More fuel is work again, and then he is sent away again.
+        crew.Fuel += 10;
+        crew.Stand(1);
+        Assert.Equal(StopStep.Go, crew.Now.Step);
+        crew.DriveOut();
+        Assert.Equal(OwnStop.None, crew.Now);
+        Assert.Contains(crew.Seen, stop => stop.Step == StopStep.Out);
+    }
+
     /// <summary>iRacing puts a towed car into its box at once.</summary>
     [Fact]
     public void After_a_tow_he_is_sent_away_when_the_crew_is_done()

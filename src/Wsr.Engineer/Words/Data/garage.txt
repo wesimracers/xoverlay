@@ -1,13 +1,587 @@
 # What the engineer says in the garage: planning a setup test, leading through it, what the driver feels, corners, the race that is over, the manual.
 # How to read this file: see calls.txt. Never more certain than the laps, and the feeling is always asked before any time is told.
 
-# ---- Planning
+# ---- He leads (SetupTalk.Lead): how much time is there, how does the car feel, then one thing after the other
 
+# When a test session begins, before the first lap.
 [setup.open] 3
 en    any  Testing today? How long do you have?
 pt-BR any  Hoje é dia de teste? Quanto tempo você tem?
 pt-PT any  Hoje é para testar? Quanto tempo tens?
 es    any  ¿Hoy toca probar? ¿Cuánto tiempo tienes?
+
+# He has said it. How the car feels today nobody knows before the first laps.
+[lead.time] 1 lead.have_min lead.run_laps
+en    any  Copy. {lead.run_laps}, then tell me how it feels. | Copy, {lead.have_min}. Do {lead.run_laps} without a mistake, then tell me how the car feels.
+en    any  Good. Give me {lead.run_laps}, then we talk. | Good, {lead.have_min}. Give me {lead.run_laps} without a mistake, then we talk about the car.
+en    any  Alright. {lead.run_laps}, then tell me what bothers you. | {lead.have_min} it is. Give me {lead.run_laps} without a mistake, then tell me what bothers you.
+pt-BR any  Copiado. {lead.run_laps}, e me diz como tá o carro. | Copiado, {lead.have_min}. Faz {lead.run_laps} sem erro e me diz como tá o carro.
+pt-BR any  Boa. {lead.run_laps}, depois a gente fala. | Boa, {lead.have_min}. Dá {lead.run_laps} sem erro, depois a gente fala do carro.
+pt-BR any  Beleza. {lead.run_laps}, e me conta o que incomoda. | Beleza, {lead.have_min}. Me dá {lead.run_laps} sem erro e me conta o que te incomoda.
+pt-PT any  Entendido. {lead.run_laps}, e diz-me como está o carro. | Entendido, {lead.have_min}. Faz {lead.run_laps} sem erros e diz-me como está o carro.
+pt-PT any  Certo. {lead.run_laps}, depois falamos. | Certo, {lead.have_min}. Dá {lead.run_laps} sem erros, depois falamos do carro.
+pt-PT any  Está bem. {lead.run_laps}, e diz-me o que incomoda. | Está bem, {lead.have_min}. Dá-me {lead.run_laps} sem erros e diz-me o que te incomoda.
+es    any  Recibido. {lead.run_laps}, y dime cómo lo sientes. | Recibido, {lead.have_min}. Da {lead.run_laps} sin errores y dime cómo lo sientes.
+es    any  Bien. {lead.run_laps}, luego hablamos. | Bien, {lead.have_min}. Da {lead.run_laps} sin errores, luego hablamos.
+es    any  De acuerdo. {lead.run_laps}, y dime qué te molesta. | De acuerdo, {lead.have_min}. Dame {lead.run_laps} sin errores y dime qué te molesta.
+
+# After three clean laps in practice. What was measured makes a better question, but what he feels comes first.
+[lead.ask] 3
+? lead.slides lead.corners
+en    any  The rear went {lead.slides} times {lead.corners}. Feel it too? | The rear stepped out {lead.slides} times {lead.corners}. Do you feel it too?
+en    any  I saw the rear go {lead.slides} times {lead.corners}. You too? | I saw the rear step out {lead.slides} times {lead.corners}. Is that how it feels?
+en    any  {lead.slides} times the rear slid {lead.corners}. Did you feel it? | {lead.slides} times the rear stepped out {lead.corners}. Does that bother you?
+en    any  The rear slid {lead.slides} times {lead.corners}. Notice it? | The rear came round {lead.slides} times {lead.corners}. Do you notice it?
+pt-BR any  A traseira escapou {lead.slides} vezes {lead.corners}. Você também sente isso?
+pt-BR any  Vi a traseira escapar {lead.slides} vezes {lead.corners}. É assim que você sente?
+pt-BR any  A traseira saiu {lead.slides} vezes {lead.corners}. Isso te incomoda?
+pt-BR any  {lead.slides} vezes a traseira escapou {lead.corners}. Você percebe?
+pt-PT any  A traseira fugiu {lead.slides} vezes {lead.corners}. Também sentes isso?
+pt-PT any  Vi a traseira fugir {lead.slides} vezes {lead.corners}. É assim que sentes?
+pt-PT any  A traseira saiu {lead.slides} vezes {lead.corners}. Isso incomoda-te?
+pt-PT any  {lead.slides} vezes a traseira fugiu {lead.corners}. Dás por isso?
+es-ES any  La trasera se te ha ido {lead.slides} veces {lead.corners}. ¿Lo notas tú también?
+es-ES any  He visto irse la trasera {lead.slides} veces {lead.corners}. ¿Lo sientes así?
+es-ES any  {lead.slides} veces se te ha ido la trasera {lead.corners}. ¿Te molesta?
+es-ES any  La trasera se ha movido {lead.slides} veces {lead.corners}. ¿Lo notas?
+es-419 any  La cola se te fue {lead.slides} veces {lead.corners}. ¿Tú también lo sientes?
+es-419 any  Vi irse la cola {lead.slides} veces {lead.corners}. ¿Lo sientes así?
+es-419 any  {lead.slides} veces se te fue la cola {lead.corners}. ¿Te molesta?
+es-419 any  La cola se movió {lead.slides} veces {lead.corners}. ¿Lo notas?
+? lead.corners
+en    any  The rear keeps stepping out {lead.corners}. Do you feel it too?
+en    any  I see the rear slide {lead.corners}, again and again. Does that bother you?
+en    any  The rear is restless {lead.corners}. Do you notice it?
+en    any  {lead.corners} the rear keeps sliding. Is that how it feels?
+pt-BR any  A traseira escapa toda hora {lead.corners}. Você também sente isso?
+pt-BR any  Vejo a traseira escapar sem parar {lead.corners}. Isso te incomoda?
+pt-BR any  A traseira não para quieta {lead.corners}. Você percebe?
+pt-BR any  {lead.corners} a traseira escapa toda hora. É assim que você sente?
+pt-PT any  A traseira escorrega constantemente {lead.corners}. Também sentes isso?
+pt-PT any  Vejo a traseira fugir sem parar {lead.corners}. Isso incomoda-te?
+pt-PT any  A traseira não para quieta {lead.corners}. Dás por isso?
+pt-PT any  {lead.corners} a traseira escorrega vez após vez. É assim que sentes?
+es-ES any  La trasera desliza una y otra vez {lead.corners}. ¿Lo notas tú también?
+es-ES any  Veo que la trasera se mueve sin parar {lead.corners}. ¿Te molesta?
+es-ES any  La trasera no se está quieta {lead.corners}. ¿Lo notas?
+es-ES any  {lead.corners} la trasera se mueve una y otra vez. ¿Lo sientes así?
+es-419 any  La cola desliza una y otra vez {lead.corners}. ¿Tú también lo sientes?
+es-419 any  Veo que la cola se mueve sin parar {lead.corners}. ¿Te molesta?
+es-419 any  La cola no está quieta {lead.corners}. ¿Lo notas?
+es-419 any  {lead.corners} la cola se mueve una y otra vez. ¿Lo sientes así?
+?
+en    any  How's the car? Does it push, or is the rear loose? | How does the car feel? Does it push, or does the rear step out?
+en    any  How's the car? Is it the front that slides, or the rear?
+en    any  What's the car like? Pushing, or loose at the rear? | What's the car like? Does the front wash out, or is the rear loose?
+en    any  Tell me about the car. Is it the front, or the rear? | Tell me about the car. Does it understeer, or is it nervous at the rear?
+pt-BR any  Como tá o carro? Sai de frente ou a traseira escapa?
+pt-BR any  E o carro, como tá? É a frente que escorrega ou a traseira?
+pt-BR any  Me fala do carro. Tá saindo de frente ou solto de traseira?
+pt-BR any  O que você sente no carro? A frente foge ou a traseira tá arisca?
+pt-PT any  Como está o carro? Foge de frente ou a traseira solta-se?
+pt-PT any  E o carro, como vai? É a frente que escorrega ou a traseira?
+pt-PT any  Fala-me do carro. Está a fugir de frente ou solto de trás?
+pt-PT any  O que sentes no carro? A frente foge ou a traseira está nervosa?
+es-ES any  ¿Cómo va el coche? ¿Se va de morro o se te va la trasera?
+es-ES any  Cuéntame del coche. ¿Es el morro el que desliza o la trasera?
+es-ES any  ¿Qué tal el coche? ¿Es el morro o se mueve de detrás?
+es-ES any  ¿Cómo lo sientes? ¿El morro no entra o la trasera está nerviosa?
+es-419 any  ¿Cómo va el auto? ¿Se va de trompa o se te va la cola?
+es-419 any  Cuéntame del auto. ¿Es la trompa la que desliza o la cola?
+es-419 any  ¿Qué tal el auto? ¿Es la trompa o se mueve de atrás?
+es-419 any  ¿Cómo lo sientes? ¿La trompa no entra o la cola está nerviosa?
+
+# Nothing bothers him, or he does not want to talk about it now.
+[lead.fine] 1
+? lead.why=later
+en    any  Alright, not now. Tell me when you want to try something.
+en    any  No problem. Just say when.
+pt-BR any  Tá, agora não. Me avisa quando quiser testar algo.
+pt-BR any  Sem problema. É só me chamar.
+pt-PT any  Está bem, agora não. Avisa-me quando quiseres testar algo.
+pt-PT any  Sem problema. É só dizeres.
+es    any  Está bien, ahora no. Avísame cuando quieras probar algo.
+es    any  Sin problema. Tú me dices.
+?
+en    any  Good. Tell me when something bothers you.
+en    any  Good to hear. If that changes, tell me.
+en    any  Then we leave it alone. Say so if something bothers you.
+en    any  Nice. You know where to find me.
+pt-BR any  Boa. Me diz quando algo incomodar.
+pt-BR any  Que bom. Se mudar, me avisa.
+pt-BR any  Então deixa quieto. Fala se algo incomodar.
+pt-BR any  Beleza. Qualquer coisa, me chama.
+pt-PT any  Boa. Diz-me quando algo te incomodar.
+pt-PT any  Ainda bem. Se mudar, avisa-me.
+pt-PT any  Então não mexemos. Fala se algo te incomodar.
+pt-PT any  Ótimo. Qualquer coisa, chama-me.
+es    any  Bien. Dime cuando algo te moleste.
+es    any  Me alegro. Si cambia, avísame.
+es    any  Entonces no tocamos nada. Di si algo te molesta.
+es    any  Perfecto. Cualquier cosa, me dices.
+
+# He is on the track: there nobody can do anything about it.
+[lead.come-in] 1
+? feel.what feel.phase
+en    any  Copy, {feel.what} {feel.phase}. We work on it when you're in. | Copy, {feel.what} {feel.phase}. Come in when you like, then we work on it.
+en    any  Understood, {feel.what} {feel.phase}. Next time you're in, we try something.
+en    any  {feel.what} {feel.phase}, got it. Come in when you're ready, then we change something.
+en    any  Alright, {feel.what} {feel.phase}. Come in and we do something about it.
+pt-BR any  Copiado, {feel.what} {feel.phase}. Entra quando quiser, que a gente trabalha nisso.
+pt-BR any  Entendi, {feel.what} {feel.phase}. Quando você entrar, a gente testa algo.
+pt-BR any  {feel.what} {feel.phase}, beleza. Entra e a gente muda alguma coisa.
+pt-BR any  Tá, {feel.what} {feel.phase}. A gente resolve isso quando você entrar.
+pt-PT any  Entendido, {feel.what} {feel.phase}. Entra quando quiseres, e trabalhamos nisso.
+pt-PT any  Percebi, {feel.what} {feel.phase}. Quando entrares, testamos algo.
+pt-PT any  {feel.what} {feel.phase}, certo. Entra e mudamos alguma coisa.
+pt-PT any  Está bem, {feel.what} {feel.phase}. Tratamos disso quando entrares.
+es    any  Recibido, {feel.what} {feel.phase}. Entra cuando quieras y lo trabajamos.
+es    any  Entendido, {feel.what} {feel.phase}. Cuando entres, probamos algo.
+es    any  {feel.what} {feel.phase}, anotado. Entra y cambiamos algo.
+es    any  Bien, {feel.what} {feel.phase}. Lo miramos cuando entres.
+? feel.what
+en    any  Copy, {feel.what}. We work on it when you're in. | Copy, {feel.what}. Come in when you like, then we work on it.
+en    any  Understood, {feel.what}. Next time you're in, we try something.
+en    any  {feel.what}, got it. Come in when you're ready, then we change something.
+en    any  Alright, {feel.what}. Come in and we do something about it.
+pt-BR any  Copiado, {feel.what}. Entra quando quiser, que a gente trabalha nisso.
+pt-BR any  Entendi, {feel.what}. Quando você entrar, a gente testa algo.
+pt-BR any  {feel.what}, beleza. Entra e a gente muda alguma coisa.
+pt-BR any  Tá, {feel.what}. A gente resolve isso quando você entrar.
+pt-PT any  Entendido, {feel.what}. Entra quando quiseres, e trabalhamos nisso.
+pt-PT any  Percebi, {feel.what}. Quando entrares, testamos algo.
+pt-PT any  {feel.what}, certo. Entra e mudamos alguma coisa.
+pt-PT any  Está bem, {feel.what}. Tratamos disso quando entrares.
+es    any  Recibido, {feel.what}. Entra cuando quieras y lo trabajamos.
+es    any  Entendido, {feel.what}. Cuando entres, probamos algo.
+es    any  {feel.what}, anotado. Entra y cambiamos algo.
+es    any  Bien, {feel.what}. Lo miramos cuando entres.
+
+# One thing, in the pits: what to turn, and how far. lead.why comes right behind it.
+[lead.try] 1
+? test.change test.clicks=1
+en    any  Try this: {test.change}, one click.
+en    any  One thing: {test.change}, by one click.
+en    any  I'd {test.change}. One click.
+en    any  Let's {test.change}, just one click.
+pt-BR any  Testa isso: {test.change}, um clique.
+pt-PT any  Testa isto: {test.change}, um clique.
+pt    any  Uma coisa só: {test.change}, um clique.
+pt    any  Vamos {test.change}. Um clique.
+pt    any  Agora é {test.change}, só um clique.
+es    any  Prueba esto: {test.change}, un clic.
+es    any  Una sola cosa: {test.change}, un clic.
+es    any  Vamos a {test.change}. Un clic.
+es    any  Ahora toca {test.change}, solo un clic.
+? test.change test.clicks
+en    any  Try this: {test.change}, {test.clicks} clicks.
+en    any  One thing: {test.change}, by {test.clicks} clicks.
+en    any  I'd {test.change}. {test.clicks} clicks.
+en    any  Let's {test.change}, {test.clicks} clicks.
+pt-BR any  Testa isso: {test.change}, {test.clicks} cliques.
+pt-PT any  Testa isto: {test.change}, {test.clicks} cliques.
+pt    any  Uma coisa só: {test.change}, {test.clicks} cliques.
+pt    any  Vamos {test.change}. {test.clicks} cliques.
+pt    any  Agora é {test.change}, {test.clicks} cliques.
+es    any  Prueba esto: {test.change}, {test.clicks} clics.
+es    any  Una sola cosa: {test.change}, {test.clicks} clics.
+es    any  Vamos a {test.change}. {test.clicks} clics.
+es    any  Ahora toca {test.change}, {test.clicks} clics.
+? test.change test.shows
+en    any  Try this: {test.change}, until it shows {test.shows}.
+en    any  One thing: {test.change}, until you read {test.shows}.
+en    any  I'd {test.change}, until you see {test.shows}.
+en    any  Let's {test.change}. Stop when it shows {test.shows}.
+pt-BR any  Testa isso: {test.change}, até mostrar {test.shows}.
+pt-BR any  Uma coisa só: {test.change}, até marcar {test.shows}.
+pt-BR any  Vamos {test.change}, até você ler {test.shows}.
+pt-BR any  Agora é {test.change}. Para quando mostrar {test.shows}.
+pt-PT any  Testa isto: {test.change}, até mostrar {test.shows}.
+pt-PT any  Uma coisa só: {test.change}, até marcar {test.shows}.
+pt-PT any  Vamos {test.change}, até leres {test.shows}.
+pt-PT any  Agora é {test.change}. Para quando mostrar {test.shows}.
+es    any  Prueba esto: {test.change}, hasta que marque {test.shows}.
+es    any  Una sola cosa: {test.change}, hasta leer {test.shows}.
+es    any  Vamos a {test.change}, hasta que veas {test.shows}.
+es    any  Ahora toca {test.change}. Para cuando marque {test.shows}.
+? test.change test.from test.about
+en    any  Try this: {test.change}, from {test.from} to about {test.about}.
+en    any  One thing: {test.change}. It's {test.from} now, make it about {test.about}.
+en    any  I'd {test.change}. From {test.from} to about {test.about}.
+en    any  Let's {test.change}, to about {test.about}. It's {test.from} now.
+pt-BR any  Testa isso: {test.change}, de {test.from} para uns {test.about}.
+pt-BR any  Uma coisa só: {test.change}. Está em {test.from}, põe uns {test.about}.
+pt-BR any  Vamos {test.change}. De {test.from} para uns {test.about}.
+pt-BR any  Agora é {test.change}, para uns {test.about}. Está em {test.from}.
+pt-PT any  Testa isto: {test.change}, de {test.from} para uns {test.about}.
+pt-PT any  Uma coisa só: {test.change}. Está em {test.from}, põe uns {test.about}.
+pt-PT any  Vamos {test.change}. De {test.from} para uns {test.about}.
+pt-PT any  Agora é {test.change}, para uns {test.about}. Está em {test.from}.
+es    any  Prueba esto: {test.change}, de {test.from} a unos {test.about}.
+es    any  Una sola cosa: {test.change}. Está en {test.from}, pon unos {test.about}.
+es    any  Vamos a {test.change}. De {test.from} a unos {test.about}.
+es    any  Ahora toca {test.change}, a unos {test.about}. Está en {test.from}.
+? test.change test.from test.to
+en    any  Try this: {test.change}, from {test.from} to {test.to}.
+en    any  One thing: {test.change}. It's {test.from} now, make it {test.to}.
+en    any  I'd {test.change}. From {test.from} to {test.to}.
+en    any  Let's {test.change}, to {test.to}. It's {test.from} now.
+pt-BR any  Testa isso: {test.change}, de {test.from} para {test.to}.
+pt-BR any  Uma coisa só: {test.change}. Está em {test.from}, põe {test.to}.
+pt-BR any  Vamos {test.change}. De {test.from} para {test.to}.
+pt-BR any  Agora é {test.change}, para {test.to}. Está em {test.from}.
+pt-PT any  Testa isto: {test.change}, de {test.from} para {test.to}.
+pt-PT any  Uma coisa só: {test.change}. Está em {test.from}, põe {test.to}.
+pt-PT any  Vamos {test.change}. De {test.from} para {test.to}.
+pt-PT any  Agora é {test.change}, para {test.to}. Está em {test.from}.
+es    any  Prueba esto: {test.change}, de {test.from} a {test.to}.
+es    any  Una sola cosa: {test.change}. Está en {test.from}, pon {test.to}.
+es    any  Vamos a {test.change}. De {test.from} a {test.to}.
+es    any  Ahora toca {test.change}, a {test.to}. Está en {test.from}.
+? test.change
+en    any  Try this: {test.change}. The value is on your screen.
+en    any  One thing: {test.change}. You see the value on your screen.
+en    any  I'd {test.change}. How far, you see on your screen.
+en    any  Let's {test.change}. Your screen shows how far.
+pt-BR any  Testa isso: {test.change}. O valor está na sua tela.
+pt-BR any  Uma coisa só: {test.change}. O valor tá na sua tela.
+pt-BR any  Vamos {test.change}. Quanto, você vê na sua tela.
+pt-BR any  Agora é {test.change}. A sua tela mostra quanto.
+pt-PT any  Testa isto: {test.change}. O valor está no teu ecrã.
+pt-PT any  Uma coisa só: {test.change}. Vês o valor no teu ecrã.
+pt-PT any  Vamos {test.change}. Quanto, vês no teu ecrã.
+pt-PT any  Agora é {test.change}. O teu ecrã mostra quanto.
+es    any  Prueba esto: {test.change}. El valor está en tu pantalla.
+es    any  Una sola cosa: {test.change}. Ves el valor en tu pantalla.
+es    any  Vamos a {test.change}. Cuánto, lo ves en tu pantalla.
+es    any  Ahora toca {test.change}. Tu pantalla muestra cuánto.
+?
+en    any  I have one thing for you. It's on your screen.
+en    any  One thing to try. You see it on your screen.
+pt-BR any  Tenho uma coisa pra você testar. Está na sua tela.
+pt-BR any  Uma coisa só. Você vê na sua tela.
+pt-PT any  Tenho uma coisa para testares. Está no teu ecrã.
+pt-PT any  Uma coisa só. Vês no teu ecrã.
+es    any  Tengo una cosa para probar. Está en tu pantalla.
+es    any  Una sola cosa. La ves en tu pantalla.
+
+# What it is good for, in half a sentence, and what comes then.
+[lead.why] 1
+? feel.helps test.run_laps test.rest=yes
+en    any  The rest is on your screen. {test.run_laps}, then tell me. | That's for {feel.helps}. The rest of it is on your screen. {test.run_laps}, then tell me.
+en    any  You see the rest on your screen. {test.run_laps}, then tell me. | It brings {feel.helps}. What goes with it is on your screen. {test.run_laps}, then tell me.
+en    any  The rest is on your screen. Give me {test.run_laps}, then tell me. | You get {feel.helps}. The rest is on your screen. Give me {test.run_laps}, then tell me.
+en    any  See your screen for the rest. {test.run_laps}, then tell me. | For {feel.helps}. See your screen for the rest. {test.run_laps}, then tell me.
+pt-BR any  O resto tá na sua tela. {test.run_laps}, depois me conta. | Isso é pra ter {feel.helps}. O que vai junto está na sua tela. {test.run_laps}, depois me conta.
+pt-BR any  Você vê o resto na sua tela. {test.run_laps}, depois me fala. | Traz {feel.helps}. O resto tá na sua tela. {test.run_laps}, depois me fala.
+pt-BR any  O resto tá na sua tela. Dá {test.run_laps} e me conta. | Assim você tem {feel.helps}. O resto tá na sua tela. Dá {test.run_laps} e me conta.
+pt-BR any  Olha o resto na sua tela. {test.run_laps} e me diz como ficou. | É pra ter {feel.helps}. Olha o resto na sua tela. {test.run_laps} e me diz como ficou.
+pt-PT any  O resto está no teu ecrã. {test.run_laps}, depois diz-me. | Isso é para ter {feel.helps}. O que vai com isso está no teu ecrã. {test.run_laps}, depois diz-me.
+pt-PT any  Vês o resto no teu ecrã. {test.run_laps}, depois conta-me. | Traz {feel.helps}. O resto está no teu ecrã. {test.run_laps}, depois conta-me.
+pt-PT any  O resto está no teu ecrã. Dá {test.run_laps} e diz-me. | Assim tens {feel.helps}. O resto está no teu ecrã. Dá {test.run_laps} e diz-me.
+pt-PT any  Vê o resto no teu ecrã. {test.run_laps} e diz-me como ficou. | É para ter {feel.helps}. Vê o resto no teu ecrã. {test.run_laps} e diz-me como ficou.
+es    any  El resto está en tu pantalla. {test.run_laps}, y me cuentas. | Eso es para tener {feel.helps}. Lo que va con eso está en tu pantalla. {test.run_laps}, y me cuentas.
+es    any  Ves el resto en tu pantalla. {test.run_laps}, y luego me dices. | Te da {feel.helps}. El resto está en tu pantalla. {test.run_laps}, y luego me dices.
+es    any  El resto está en tu pantalla. Da {test.run_laps} y me cuentas. | Así tienes {feel.helps}. El resto está en tu pantalla. Da {test.run_laps} y me cuentas.
+es    any  Mira el resto en tu pantalla. {test.run_laps} y me dices cómo va. | Es para tener {feel.helps}. Mira el resto en tu pantalla. {test.run_laps} y me dices cómo va.
+? feel.helps test.run_laps
+en    any  That's for {feel.helps}. {test.run_laps}, then tell me.
+en    any  It brings {feel.helps}. {test.run_laps}, and tell me.
+en    any  You get {feel.helps}. Give me {test.run_laps}, then tell me.
+en    any  For {feel.helps}. {test.run_laps}, then tell me. | For {feel.helps}. {test.run_laps}, and I want to know how it feels.
+pt-BR any  Isso é pra ter {feel.helps}. {test.run_laps}, depois me conta.
+pt-BR any  Traz {feel.helps}. {test.run_laps}, depois me fala.
+pt-BR any  Assim você tem {feel.helps}. Dá {test.run_laps} e me conta.
+pt-BR any  É pra ter {feel.helps}. {test.run_laps} e me diz como ficou.
+pt-PT any  Isso é para ter {feel.helps}. {test.run_laps}, depois diz-me.
+pt-PT any  Traz {feel.helps}. {test.run_laps}, depois conta-me.
+pt-PT any  Assim tens {feel.helps}. Dá {test.run_laps} e diz-me.
+pt-PT any  É para ter {feel.helps}. {test.run_laps} e diz-me como ficou.
+es    any  Eso es para tener {feel.helps}. {test.run_laps}, y me cuentas.
+es    any  Te da {feel.helps}. {test.run_laps}, y luego me dices.
+es    any  Así tienes {feel.helps}. Da {test.run_laps} y me cuentas.
+es    any  Es para tener {feel.helps}. {test.run_laps} y me dices cómo va.
+
+# It was no better.
+[lead.off] 1
+? lead.on=track lead.next=yes
+en    any  Copy. Then it comes off again. Come in, I have something else.
+en    any  Alright, then we take it off. Next time you're in, something else.
+en    any  Understood, that wasn't it. Come in, and we try the next thing.
+en    any  Fair enough. It goes, and I have another one when you're in.
+pt-BR any  Copiado. Então sai de novo. Entra, que eu tenho outra coisa.
+pt-BR any  Tá, então a gente tira. Quando você entrar, outra coisa.
+pt-BR any  Entendi, não era isso. Entra que a gente testa a próxima.
+pt-BR any  Beleza. Isso sai, e eu tenho outra pra quando você entrar.
+pt-PT any  Entendido. Então sai outra vez. Entra, que tenho outra coisa.
+pt-PT any  Está bem, então tiramos. Quando entrares, outra coisa.
+pt-PT any  Percebi, não era isso. Entra e testamos a próxima.
+pt-PT any  Certo. Isso sai, e tenho outra para quando entrares.
+es    any  Recibido. Entonces fuera. Entra, que tengo otra cosa.
+es    any  Bueno, entonces lo quitamos. Cuando entres, otra cosa.
+es    any  Entendido, no era eso. Entra y probamos lo siguiente.
+es    any  Bien. Eso se quita, y tengo otra para cuando entres.
+? lead.on=track
+en    any  Copy. Then it comes off again when you're in.
+en    any  Alright, then we take it off when you're in.
+pt-BR any  Copiado. Então isso sai quando você entrar.
+pt-BR any  Tá, então a gente tira quando você entrar.
+pt-PT any  Entendido. Então isso sai quando entrares.
+pt-PT any  Está bem, então tiramos quando entrares.
+es    any  Recibido. Entonces lo quitamos cuando entres.
+es    any  Bueno, eso lo quitamos cuando entres.
+?
+en    any  Alright, that one comes off again.
+en    any  Then that goes back to how it was.
+en    any  That wasn't it. Take it off again.
+en    any  Fine, we undo that one.
+pt-BR any  Tá, essa sai de novo.
+pt-BR any  Então isso volta como era.
+pt-BR any  Não era isso. Pode tirar.
+pt-BR any  Beleza, essa a gente desfaz.
+pt-PT any  Está bem, essa sai outra vez.
+pt-PT any  Então isso volta ao que era.
+pt-PT any  Não era isso. Podes tirar.
+pt-PT any  Certo, essa desfazemos.
+es    any  Bueno, eso se quita otra vez.
+es    any  Entonces eso vuelve a como estaba.
+es    any  No era eso. Quítalo.
+es    any  Bien, eso lo deshacemos.
+
+# The game shows that it is done.
+[lead.on] 1
+en    any  I see it, it's on the car.
+en    any  Good, that's on the car.
+en    any  That's it. Off you go.
+en    any  It's on. Go and feel it.
+pt-BR any  Tô vendo, tá no carro.
+pt-BR any  Boa, tá no carro.
+pt-BR any  É isso. Pode ir.
+pt-BR any  Pronto. Vai lá sentir.
+pt-PT any  Já vejo, está no carro.
+pt-PT any  Boa, está no carro.
+pt-PT any  É isso. Podes ir.
+pt-PT any  Pronto. Vai lá sentir.
+es    any  Lo veo, ya está puesto.
+es    any  Bien, ya está puesto.
+es    any  Eso es. Puedes salir.
+es    any  Listo. Sal y siéntelo.
+
+# He has gone out without it.
+[lead.still] 2
+en    any  You're out with the old setup. We try it next time.
+en    any  That's still the old setup. Never mind, next time you're in.
+pt-BR any  Você saiu com o acerto antigo. A gente testa na próxima.
+pt-BR any  Ainda é o acerto antigo. Tudo bem, fica pra próxima.
+pt-PT any  Saíste com a afinação antiga. Testamos na próxima.
+pt-PT any  Ainda é a afinação antiga. Tudo bem, fica para a próxima.
+es-ES any  Has salido con el reglaje viejo. Lo probamos a la próxima.
+es-ES any  Sigue el reglaje viejo. No pasa nada, a la próxima.
+es-419 any  Saliste con la puesta a punto vieja. Lo probamos en la próxima.
+es-419 any  Sigue la puesta a punto vieja. No pasa nada, en la próxima.
+
+[lead.how] 2 test.run_laps
+en    any  That's your {test.run_laps}. Better, the same or worse?
+en    any  So, how is it now? Better, the same or worse?
+en    any  What do you say? Better, the same or worse than before?
+en    any  Tell me. Better, the same or worse?
+pt-BR any  Foram {test.run_laps}. Melhor, igual ou pior?
+pt-BR any  E aí, como tá agora? Melhor, igual ou pior?
+pt-BR any  O que você achou? Melhor, igual ou pior que antes?
+pt-BR any  Me conta. Melhor, igual ou pior?
+pt-PT any  Foram {test.run_laps}. Melhor, igual ou pior?
+pt-PT any  Então, como está agora? Melhor, igual ou pior?
+pt-PT any  O que achaste? Melhor, igual ou pior do que antes?
+pt-PT any  Conta-me. Melhor, igual ou pior?
+es    any  Ya van {test.run_laps}. ¿Mejor, igual o peor?
+es    any  Bueno, ¿cómo va ahora? ¿Mejor, igual o peor?
+es    any  ¿Qué te parece? ¿Mejor, igual o peor que antes?
+es    any  Cuéntame. ¿Mejor, igual o peor?
+
+# He likes it.
+# A yes to all of these means one more thing, and "it's fine now" is understood too.
+[lead.better] 1
+? test.cured=yes
+en    any  Good, and the data agrees. Shall we try one more? | Good, and I see it in the data too. It stays. Shall we try one more thing?
+en    any  That matches the data. It stays. One more? | That matches what I see in the data. We keep it. Want to try something else?
+en    any  Good, the data says the same. Shall we try another one? | Good, the data says the same, so we keep it. Shall we try another one?
+en    any  I see that too. It stays. Do you want the next one?
+pt-BR any  Boa, e os dados mostram isso também. Vamos de mais uma? | Boa, e eu vejo isso nos dados também. Fica no carro. Vamos de mais uma?
+pt-BR any  Confere com o que eu vejo. Fica no carro. Testa mais uma?
+pt-BR any  Boa, os dados dizem o mesmo. Quer testar outra? | Boa, os dados dizem o mesmo, então fica. Quer testar outra?
+pt-BR any  Eu também vejo isso. Fica no carro. Quer a próxima?
+pt-PT any  Boa, e os dados também o mostram. Vamos a mais uma? | Boa, e também o vejo nos dados. Fica no carro. Vamos a mais uma?
+pt-PT any  Confere com o que eu vejo. Fica no carro. Testamos mais uma?
+pt-PT any  Boa, os dados dizem o mesmo. Queres testar outra? | Boa, os dados dizem o mesmo, por isso fica. Queres testar outra?
+pt-PT any  Também o vejo. Fica no carro. Queres a próxima?
+es    any  Bien, y los datos lo confirman. ¿Vamos con una más? | Bien, y lo veo también en los datos. Lo dejamos puesto. ¿Vamos con una más?
+es    any  Coincide con lo que veo. Lo dejamos puesto. ¿Probamos otra?
+es    any  Bien, los datos dicen lo mismo. ¿Quieres probar otra? | Bien, los datos dicen lo mismo, así que lo dejamos. ¿Quieres probar otra?
+es    any  Yo también lo veo. Lo dejamos puesto. ¿Quieres lo siguiente?
+?
+en    any  Good, it stays. Shall we try one more thing?
+en    any  Nice, we keep it. Want to try something else?
+en    any  That's what I wanted to hear. It stays. One more?
+en    any  Good, we leave that on. Do you want the next one?
+pt-BR any  Boa, fica no carro. Vamos de mais uma?
+pt-BR any  Show, a gente deixa. Quer testar mais uma coisa?
+pt-BR any  Era isso que eu queria ouvir. Fica. Mais uma?
+pt-BR any  Boa, isso fica. Quer a próxima?
+pt-PT any  Boa, fica no carro. Vamos a mais uma?
+pt-PT any  Ótimo, deixamos. Queres testar mais uma coisa?
+pt-PT any  Era isso que eu queria ouvir. Fica. Mais uma?
+pt-PT any  Boa, isso fica. Queres a próxima?
+es    any  Bien, lo dejamos puesto. ¿Vamos con una más?
+es    any  Genial, lo dejamos. ¿Quieres probar otra cosa?
+es    any  Eso quería oír. Lo dejamos. ¿Una más?
+es    any  Bien, eso lo dejamos puesto. ¿Quieres lo siguiente?
+
+# On the track, to "one more" and to "it's fine now".
+[lead.copy] 1
+? lead.next=yes
+en    any  Good. Come in when you like, I have it ready.
+en    any  Copy. You get it when you're in.
+en    any  Alright, I have it ready for when you're in.
+en    any  Good. Come in, and we change it.
+pt-BR any  Boa. Entra quando quiser, já tenho a próxima.
+pt-BR any  Copiado. Te falo quando você entrar.
+pt-BR any  Tá, deixo tudo pronto pra quando você entrar.
+pt-BR any  Beleza. Entra que a gente muda.
+pt-PT any  Boa. Entra quando quiseres, já tenho a próxima.
+pt-PT any  Entendido. Digo-te quando entrares.
+pt-PT any  Está bem, deixo tudo pronto para quando entrares.
+pt-PT any  Certo. Entra e mudamos.
+es    any  Bien. Entra cuando quieras, ya tengo lo siguiente.
+es    any  Recibido. Te digo cuando entres.
+es    any  Está bien, te lo preparo para cuando entres.
+es    any  De acuerdo. Entra y lo cambiamos.
+?
+en    any  Good, it stays like that.
+en    any  Copy, we keep it.
+en    any  Alright, we leave it there.
+en    any  Good. Then that stays on.
+pt-BR any  Boa, fica assim.
+pt-BR any  Copiado, a gente deixa.
+pt-BR any  Tá, então fica como está.
+pt-BR any  Beleza, isso fica no carro.
+pt-PT any  Boa, fica assim.
+pt-PT any  Entendido, deixamos.
+pt-PT any  Está bem, então fica como está.
+pt-PT any  Certo, isso fica no carro.
+es    any  Bien, así lo dejamos.
+es    any  Recibido, lo dejamos puesto.
+es    any  De acuerdo, entonces no lo tocamos más.
+es    any  Perfecto, eso va así.
+
+[lead.done] 1
+# None of it was any better.
+? test.cause=driving
+en    any  None of it helped, so it's not the car. Take it off again. | None of it helped, so it's not the car. Take that off again, then we look at how you drive it.
+en    any  That's not the car. Put it back, and we look at the driving. | Nothing helped, so I'd leave the car alone. Put it back as it was, and we look at the driving.
+pt-BR any  Nada ajudou, então não é o carro. Volta como era. | Nada disso ajudou, então não é o carro. Volta como era e a gente olha a pilotagem.
+pt-BR any  Não é o carro. Tira isso de novo, depois a gente vê como você guia.
+pt-PT any  Nada ajudou, por isso não é o carro. Volta ao que era. | Nada disto ajudou, por isso não é o carro. Volta ao que era e olhamos para a condução.
+pt-PT any  Não é o carro. Tira isso outra vez, depois vemos como conduzes.
+es-ES any  Nada ha ayudado, así que no es el coche. Déjalo como estaba. | Nada de eso ha ayudado, así que no es el coche. Déjalo como estaba y miramos la conducción.
+es-ES any  No es el coche. Quítalo otra vez, y luego vemos cómo conduces.
+es-419 any  Nada ayudó, así que no es el auto. Déjalo como estaba. | Nada de eso ayudó, así que no es el auto. Déjalo como estaba y miramos el manejo.
+es-419 any  No es el auto. Quítalo otra vez, y luego vemos cómo manejas.
+? test.kept=yes test.put_back=yes
+en    any  This one comes off again, the rest stays. Then save it. | Then this one comes off again, and the rest stays. Save it under a new name.
+en    any  Take this one off again, keep the rest. Then save it. | Take this one off again and keep the rest. And save it under a new name.
+pt-BR any  Então essa sai de novo e o resto fica. Salva com um nome novo.
+pt-BR any  Tira essa e deixa o resto. E salva com um nome novo.
+pt-PT any  Então essa sai outra vez e o resto fica. Guarda com um nome novo.
+pt-PT any  Tira essa e deixa o resto. E guarda com um nome novo.
+es    any  Entonces quita esto y deja el resto. Guárdalo con otro nombre.
+es    any  Quita esto y deja lo demás. Y guárdalo con otro nombre.
+? test.kept=yes
+en    any  Good, we leave it like that. Save it under a new name.
+en    any  Then that's your setup. Save it under a new name. | Then that's your setup. Save it under a new name before you forget.
+pt-BR any  Boa, a gente deixa assim. Salva com um nome novo.
+pt-BR any  Então esse é o seu acerto. Salva com um nome novo antes que esqueça.
+pt-PT any  Boa, deixamos assim. Guarda com um nome novo.
+pt-PT any  Então é essa a tua afinação. Guarda com um nome novo antes que te esqueças.
+es-ES any  Bien, lo dejamos así. Guárdalo con otro nombre.
+es-ES any  Pues ese es tu reglaje. Guárdalo con otro nombre antes de que se te olvide.
+es-419 any  Bien, lo dejamos así. Guárdalo con otro nombre.
+es-419 any  Entonces esa es tu puesta a punto. Guárdala con otro nombre antes de que se te olvide.
+? test.put_back=yes
+en    any  Then that comes off too. That's all I'd try for this. | Then that comes off again too. More than that I wouldn't change for it.
+en    any  Put that back as it was. That's all I'd try against it.
+pt-BR any  Então essa também sai. Mais do que isso eu não mudaria.
+pt-BR any  Volta isso como era. É tudo que eu testaria contra isso.
+pt-PT any  Então essa também sai. Mais do que isso eu não mudava.
+pt-PT any  Volta a pôr como estava. É tudo o que eu testava contra isso.
+es    any  Entonces eso también se quita. Más que eso yo no tocaría.
+es    any  Déjalo como estaba. Es todo lo que yo probaría contra eso.
+?
+en    any  Then we leave the car as it is.
+en    any  Alright, the car stays as it was.
+pt-BR any  Então o carro fica como está.
+pt-BR any  Tá, o carro fica como estava.
+pt-PT any  Então o carro fica como está.
+pt-PT any  Está bem, o carro fica como estava.
+es-ES any  Entonces dejamos el coche como está.
+es-419 any  Entonces dejamos el auto como está.
+
+# Once for an event with a fixed setup: what this car has in the cockpit.
+[fixed.today] 2
+? cockpit.dial_1 cockpit.dial_2 cockpit.dial_3 cockpit.dial_4
+en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | Fixed setup today. We have {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} and {cockpit.dial_4}.
+en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | The setup is fixed. What we can turn is {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} and {cockpit.dial_4}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje o acerto é fixo. Temos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje a afinação é fixa. Temos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. Dá pra mexer em {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. Dá para mexer em {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} e {cockpit.dial_4}.
+es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy el reglaje es fijo. Tenemos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
+es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
+es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | El reglaje es fijo. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
+es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | La puesta a punto es fija. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2}, {cockpit.dial_3} y {cockpit.dial_4}.
+? cockpit.dial_1 cockpit.dial_2 cockpit.dial_3
+en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | Fixed setup today. We have {cockpit.dial_1}, {cockpit.dial_2} and {cockpit.dial_3}.
+en    any  Fixed setup. We have {cockpit.dial_1} and {cockpit.dial_2}. | The setup is fixed. What we can turn is {cockpit.dial_1}, {cockpit.dial_2} and {cockpit.dial_3}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje o acerto é fixo. Temos {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | Hoje a afinação é fixa. Temos {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+pt-BR any  Acerto fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}. | O acerto é fixo. Dá pra mexer em {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+pt-PT any  Afinação fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}. | A afinação é fixa. Dá para mexer em {cockpit.dial_1}, {cockpit.dial_2} e {cockpit.dial_3}.
+es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy el reglaje es fijo. Tenemos {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
+es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
+es-ES any  Reglaje fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | El reglaje es fijo. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
+es-419 any  Puesta a punto fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}. | La puesta a punto es fija. Podemos tocar {cockpit.dial_1}, {cockpit.dial_2} y {cockpit.dial_3}.
+? cockpit.dial_1 cockpit.dial_2
+en    any  Fixed setup today. We have {cockpit.dial_1} and {cockpit.dial_2}.
+en    any  The setup is fixed. What we can turn is {cockpit.dial_1} and {cockpit.dial_2}.
+pt-BR any  Hoje o acerto é fixo. Temos {cockpit.dial_1} e {cockpit.dial_2}.
+pt-PT any  Hoje a afinação é fixa. Temos {cockpit.dial_1} e {cockpit.dial_2}.
+pt-BR any  O acerto é fixo. Dá pra mexer em {cockpit.dial_1} e {cockpit.dial_2}.
+pt-PT any  A afinação é fixa. Dá para mexer em {cockpit.dial_1} e {cockpit.dial_2}.
+es-ES any  Hoy el reglaje es fijo. Tenemos {cockpit.dial_1} y {cockpit.dial_2}.
+es-419 any  Hoy la puesta a punto es fija. Tenemos {cockpit.dial_1} y {cockpit.dial_2}.
+es-ES any  El reglaje es fijo. Podemos tocar {cockpit.dial_1} y {cockpit.dial_2}.
+es-419 any  La puesta a punto es fija. Podemos tocar {cockpit.dial_1} y {cockpit.dial_2}.
+? cockpit.dial_1
+en    any  Fixed setup today. All we have is {cockpit.dial_1}.
+en    any  The setup is fixed. What we can turn is {cockpit.dial_1}, and that's it.
+pt-BR any  Hoje o acerto é fixo. Só temos {cockpit.dial_1}.
+pt-PT any  Hoje a afinação é fixa. Só temos {cockpit.dial_1}.
+pt-BR any  O acerto é fixo. Só dá pra mexer em {cockpit.dial_1}.
+pt-PT any  A afinação é fixa. Só dá para mexer em {cockpit.dial_1}.
+es-ES any  Hoy el reglaje es fijo. Solo tenemos {cockpit.dial_1}.
+es-419 any  Hoy la puesta a punto es fija. Solo tenemos {cockpit.dial_1}.
+es-ES any  El reglaje es fijo. Solo podemos tocar {cockpit.dial_1}.
+es-419 any  La puesta a punto es fija. Solo podemos tocar {cockpit.dial_1}.
+?
+en    any  Fixed setup, and no dials either. It's all down to you. | Fixed setup today, and nothing to turn in the cockpit. It's all down to you.
+en    any  The setup is fixed, and this car has no dials. | The setup is fixed, and this car has no dials. So we work on the driving.
+pt-BR any  Hoje o acerto é fixo, e no cockpit não tem nada pra mexer. É tudo com você.
+pt-BR any  O acerto é fixo e este carro não tem ajustes no volante. Então a gente trabalha a pilotagem.
+pt-PT any  Hoje a afinação é fixa, e no cockpit não há nada para mexer. É tudo contigo.
+pt-PT any  A afinação é fixa e este carro não tem ajustes no volante. Então trabalhamos a condução.
+es-ES any  Hoy el reglaje es fijo, y en el coche no hay nada que tocar. Depende todo de ti.
+es-419 any  Hoy la puesta a punto es fija, y en el auto no hay nada que tocar. Depende todo de ti.
+
+# ---- Planning
 
 [setup.time] 1
 en    any  How long do you have? | How long do you have for testing?
@@ -723,27 +1297,6 @@ es    any  {word.said}, o sea, {feel.what}, {feel.phase}.
 en    any  {word.said}, so {feel.what}.
 pt    any  {word.said}, ou seja, {feel.what}.
 es    any  {word.said}, o sea, {feel.what}.
-
-# In the garage he comes back to it.
-[feel.data] 3
-? feel.what feel.agrees=yes
-en    any  About {feel.what}: the data shows it too. Shall we try something? | You told me about {feel.what}. The data shows it too. Shall we try something against it?
-pt-BR any  Você falou de {feel.what}. Os dados mostram também. Testamos algo? | Você falou de {feel.what}. Os dados mostram também, não é impressão sua. Vamos testar algo contra isso?
-pt-PT any  Falaste de {feel.what}. Os dados também o mostram. Testamos algo? | Falaste de {feel.what}. Os dados também o mostram, não é impressão tua. Vamos testar algo contra isso?
-es-ES any  Me has hablado de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Me has hablado de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
-es-419 any  Me hablaste de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Me hablaste de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
-? feel.what feel.agrees=no
-en    any  About {feel.what}: in the data it looks as usual. Shall we test it? | You told me about {feel.what}. In the data it looks as usual. A quick test would tell who's right. Shall we?
-pt-BR any  Você falou de {feel.what}. Nos dados está como sempre. Vamos testar? | Você falou de {feel.what}. Nos dados está como sempre. Um teste rápido mostraria quem tem razão. Vamos?
-pt-PT any  Falaste de {feel.what}. Nos dados está como sempre. Vamos testar? | Falaste de {feel.what}. Nos dados está como sempre. Um teste rápido mostrava quem tem razão. Vamos?
-es-ES any  Me has hablado de {feel.what}. En los datos está como siempre. ¿Lo probamos? | Me has hablado de {feel.what}. En los datos está como siempre. Una prueba corta diría quién tiene razón. ¿Vamos?
-es-419 any  Me hablaste de {feel.what}. En los datos está como siempre. ¿Lo probamos? | Me hablaste de {feel.what}. En los datos está como siempre. Una prueba corta diría quién tiene razón. ¿Vamos?
-? feel.what
-en    any  You told me about {feel.what}. Shall we try something against it?
-pt-BR any  Você falou de {feel.what}. Vamos testar algo contra isso?
-pt-PT any  Falaste de {feel.what}. Vamos testar algo contra isso?
-es-ES any  Me has hablado de {feel.what}. ¿Probamos algo contra eso?
-es-419 any  Me hablaste de {feel.what}. ¿Probamos algo contra eso?
 
 # In a race only what can be turned from the seat.
 [feel.cockpit] 1

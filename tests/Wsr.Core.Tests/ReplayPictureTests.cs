@@ -139,6 +139,48 @@ public sealed class ReplayPictureTests : WithFolder
         Assert.All<Overlay>([new RelativeOverlay(), new StandingsOverlay(), new InputsOverlay(), new RpmOverlay()], overlay => Assert.True(overlay.HasData(film)));
     }
 
+    /// <summary>The cars of a film glide over the map as in a race, also when it plays faster. When it stands still they do too, and after a jump they are there at once.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void On_the_map_the_cars_go_with_the_film(int speed)
+    {
+        var (film, glide, before, pictures) = (new Film(_folder).JumpTo(500).Play(3), new CarGlide(), new float[Frame.MaxCars], 0);
+        Look();
+        film.Play(24.0 / speed, speed, () =>
+        {
+            // Every second picture of the game.
+            if (++pictures % 2 != 0) return;
+            var last = before.ToArray();
+            Look();
+            for (var car = 0; car < film.Race.Frame.CarCount; car++)
+                if (film.Race.Frame.Cars[car].InWorld) Assert.InRange(LapPlace.Way(last[car], before[car]) * film.Race.Track.Length, 0, (130 * speed / 30f) + 0.1f);
+        });
+        AssertThere(8 * speed);
+        film.Play(0.5, 0, Look);
+        var still = before.ToArray();
+        film.Play(1, 0, () =>
+        {
+            Look();
+            Assert.Equal(still, before);
+        });
+        AssertThere(1);
+        film.JumpTo(700).Play(0.3, 0, Look);
+        AssertThere(1);
+
+        void Look()
+        {
+            glide.Follow(film.Race, film.Race.Now);
+            for (var car = 0; car < before.Length; car++) before[car] = glide[car];
+        }
+
+        void AssertThere(float metres)
+        {
+            for (var car = 0; car < film.Race.Frame.CarCount; car++)
+                if (film.Race.Frame.Cars[car].InWorld) Assert.InRange(LapPlace.Way(before[car], film.Race.Frame.Cars[car].LapFraction) * film.Race.Track.Length, -0.1f, metres);
+        }
+    }
+
     /// <summary>For one picture the game counts a lap too many for whoever comes to the line.</summary>
     [Theory]
     [InlineData(1)]
