@@ -87,8 +87,10 @@ internal sealed partial class SetupTalk
     /// <param name="canThink">There is a brain that can answer what he wants to know.</param>
     public bool Take(GarageWords words, RaceState race, bool canThink)
     {
+        // "What do you mean by floaty?" "Sleepy." Then they speak of the other word.
+        var isAnswer = AsksForWord;
         var isTaken = TakeWord(words, race, canThink) ?? TakeClear(words, race, canThink);
-        if (isTaken && words is { Own: { } own, HasComplaint: true }) Use(own, words, race);
+        if (isTaken && !isAnswer && words is { Own: { } own, HasComplaint: true }) Use(own, words, race);
         return isTaken;
     }
 

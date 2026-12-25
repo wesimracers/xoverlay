@@ -504,7 +504,7 @@ garage.both = ^ los dos $ | ^ las dos $ | ^ los dos a la vez $ | ^ las dos cosas
   | morro y la trasera | trompa y cola | trompa y la cola | cola y trompa | los dos ejes | todo el coche | todo el auto | coche entero | auto entero | todos lados | todos los lados | todas partes
 garage.braking = fren~
 garage.entry = entrada | entradas | al girar | al entrar | cuando giro | entrando | cuando entro | al soltar el gas | al levantar | cuando suelto el gas | sin gas
-garage.middle = mitad | medio | vertice | apice | mitad de curva | en el medio | en medio
+garage.middle = mitad | ^ medio $ | al medio | vertice | apice | mitad de curva | en el medio | en medio
 garage.exit = salida | salidas | al acelerar | acelerando | cuando acelero | saliendo | al dar gas | con gas | traccionando | cuando doy gas | aceleracion
 garage.straight = recta | rectas | en linea recta | pista abierta | volante recto | ruedas rectas | asfalto
 garage.kerbs = piano | pianos | bordillo | bordillos | cordon | cordones
@@ -540,7 +540,8 @@ garage.question = por que | ^ porque | ^ como | ^ cual | ^ cuales | ^ cuanto | ^
 garage.not = no | ni | sin | nunca | menos | dejo de | ya no
 garage.denies = no | ni | nunca
 garage.others = estoy * nervios~ | pista * resbal~ | pista * sin agarre | pista * sin grip | pista no tiene * agarre | pista no tiene * grip | resbala * la pista | agarre en la pista | grip en la pista | safety car | su coche | su auto | ese coche | ese auto | aquel coche | aquel auto | el de delante | el de adelante | el de atras | el de detras | coche de delante | coche de atras | coche de detras | auto de adelante | auto de atras | alguien | todos | lider | otro coche | otro auto | otros coches | otros autos | los demas | delante de mi | adelante mio | detras de mi | atras mio | el tipo | ese tipo | ese piloto
-garage.little = un poco | poco | un poquito | poquito | ligeramente | algo
+# "Medio tonta" is a little, and not the middle of the corner.
+garage.little = medio | media | un poco | poco | un poquito | poquito | ligeramente | algo
 garage.much = mucho | mucha | muy | demasiado | bastante | totalmente | un monton | muchisimo
 garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | es | que | con | para | por | yo | me | te | se | le | lo | mi | tu | coche | auto | carro | curva | curvas | reglaje | setup | puesta | punto | esta | estoy | son | fue | era | tiene | tengo | tener | va | voy | solo | mas | aun | todavia | ya | alli | ahi | aqui | eso | ese | esa | este | bien
   | creo | entonces | pero | tipo | asi | unos | unas | minuto | minutos | hora | horas | cuando | sobre | todo | toda | casi | lenta | lentas | rapida | rapidas | media | medias | lado | parte | quisiera | queria | hacer | dar | da | hace | queda | siento | parece | molesta | problema | mayor | principal | horquilla | chicana | chicane | favor | gracias | vueltas | vuelta
@@ -569,7 +570,6 @@ car.a = un | una | el | la
 car.like = como | tipo
 # "El Porsche de atrás".
 car.of = de | del | en
-car.half = medio | media
 car.vague = nervioso | nerviosa | nerviosos | nerviosas | inquieto | inquieta | tonto | tonta | burro | burra | dormido | dormida | pesado | pesada | ligero | ligera | duro | dura | blando | blanda
 car.plain = genial | excelente | perfecto | perfecta | increible | fantastico | fantastica | estupendo | estupenda | maravilloso | maravillosa | espectacular | barbaro | barbara | guay | chevere | padre | bacan | copado | lindo | linda | bonito | bonita | precioso | bueno | buena
   | raro | rara | extrano | extrana | gracioso | especial | interesante | malo | mala | mierda | basura | porqueria | asco | jodido | jodida | cagado | cagada | desastre | horrible | imposible | inconducible | inmanejable | dificil | facil | complicado | complicada | diferente | distinto | distinta | normal | loco

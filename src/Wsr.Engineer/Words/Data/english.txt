@@ -559,8 +559,6 @@ car.a = a | an
 car.like = like
 # "The Porsche in front".
 car.of = in | of | at
-# "Meio boba" is a little, and not the middle of the corner.
-car.half =
 # We know them from elsewhere, but not what they mean of a car.
 car.vague = nervous | heavy | light | stiff | soft | hard | tight | lively | dead | flat | greasy | slick | restless | pointy
 # They say that it is good or bad and no more, or have nothing to do with it: nobody wants to be asked about them.

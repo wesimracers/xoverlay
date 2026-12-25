@@ -64,8 +64,6 @@ public sealed partial record GarageWords
                     words = words with { Own = words.Own ?? word };
                     at += count - 1;
                 }
-                else if (length == 1 && lexicon["car.half"].Contains(items[at].Word) && at + 1 < items.Count && (OwnAt(items, at + 1, own, lexicon) is not null || ComplaintIn(Longest(items, at + 1, lexicon).Says) != Feeling.Good || IsStrange(items[at + 1], lexicon)))
-                    changes.Add((items[at].Start, items[at].End, lexicon["garage.little"][0]));
                 // "The rear is loose" is one of ours, unless he has explained the "loose" in it.
                 else if (length > 0) at = Enumerable.Range(at + 1, length - 1).FirstOrDefault(later => OwnAt(items, later, own, lexicon) is not null, at + length) - 1;
                 else if (lexicon["garage.filler"].Contains(items[at].Word)) continue;

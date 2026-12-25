@@ -515,7 +515,7 @@ garage.both = ^ os dois $ | ^ as duas $ | ^ os dois juntos $ | ^ as duas juntas 
   | traseira e frente | traseira e a frente | traseira e de frente | atras e na frente | os dois eixos | nos dois eixos | carro todo | carro inteiro | todos os lados | todo o lado | todo lado
 garage.braking = frea~ | freio~ | quando eu freio | travage~ | trava~ | brecada
 garage.entry = entrada | entradas | na entrada | ao virar | quando viro | quando eu viro | quando solto o pe | quando eu solto o pe | tirando o pe | quando tiro o pe | quando eu tiro o pe | quando eu entro | ao tirar o pe | insercao | ao entrar | quando entro | entrando na curva | sem acelerador
-garage.middle = meio | no meio | meio da curva | apice | tangencia | contorno | vertice | a meio
+garage.middle = ^ meio $ | no meio | pelo meio | meio de curva | meio da curva | apice | tangencia | contorno | vertice | a meio
 garage.exit = saida | saidas | na saida | acelerando | quando acelero | quando eu acelero | ao acelerar | saindo da curva | no acelerador | retomada | quando dou acelerador | quando volto a acelerar | aceleracao
 garage.straight = reta | retas | em linha reta | pista aberta | rodas retas | volante reto | volante direito | asfalto
 garage.kerbs = zebra | zebras | corretor | corretores | lancil | lancis
@@ -551,7 +551,8 @@ garage.question = por que | ^ porque | ^ como | ^ qual | ^ quais | ^ quanto | ^ 
 garage.not = nao | nem | sem | nunca | menos | parou | deixou | acabou | mais nada
 garage.denies = nao | nem | nunca
 garage.others = estou * nervos~ | fiquei * nervos~ | pista * escorregadia | pista * escorregando | pista * sem aderencia | pista * sem grip | pista nao tem * grip | pista nao tem * aderencia | safety car | aquele carro | o cara | cara da frente | cara de tras | carro da frente | carro de tras | o da frente | o de tras | alguem | todo mundo | toda a gente | lider | outro carro | outros carros | os outros | na minha frente | a minha frente | atras de mim
-garage.little = meio que | um pouco | pouco | um pouquinho | pouquinho | ligeiramente | levemente | um bocado | um bocadinho | bocadinho
+# "Meio boba" is a little, and not the middle of the corner.
+garage.little = meio | meia | meio que | um pouco | pouco | um pouquinho | pouquinho | ligeiramente | levemente | um bocado | um bocadinho | bocadinho
 garage.much = muito | muita | demais | bastante | totalmente | completamente | demasiado | pra caramba | para caramba
 garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na | nos | nas | em | e | é | que | com | para | por | ao | eu | ele | ela | voce | tu | a gente | me | se | carro | curva | curvas | acerto | setup | afinacao | esta | estou | sao | foi | era | tem | tenho | ter | vai | vou | so | mais | ainda | ja | la | ai | aqui | ali
   | isso | esse | essa | este | esta | bem | bom | boa | acho | ne | entao | mas | tipo | assim | uns | umas | cerca | mais ou menos | minuto | minutos | hora | horas | quando | principalmente | quase | lenta | lentas | rapida | rapidas | media | medias | todo | toda | tudo | lado | parte | gostaria | queria | fazer | dar | da | faz | fica | ficou | sinto | senti
@@ -580,7 +581,6 @@ car.a = um | uma | o | a
 car.like = como | tipo | feito
 # "O Porsche da frente".
 car.of = da | de | do | na | no
-car.half = meio | meia
 car.vague = nervoso | nervosa | nervosos | nervosas | inquieto | inquieta | burro | burra | dormindo | pesado | pesada | leve | duro | dura | mole | macio | macia | preso | presa
 car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | maravilhosa | incrivel | fantastico | fantastica | sensacional | espetacular | legal | massa | show | bacana | fixe | porreiro | porreira | top | lindo | linda | gostoso | gostosa | delicia | firmeza
   | estranho | estranha | esquisito | esquisita | engracado | especial | interessante | ruim | mau | pessimo | pessima | merda | bosta | lixo | porcaria | droga | fodido | fodida | cagado | cagada | zoado | zoada | ferrado | ferrada | desastre | horrivel | impossivel | inguiavel | dificil | facil | complicado | complicada | diferente | normal | louco | louca
@@ -591,7 +591,7 @@ car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | mara
   | estavel | estabilidade | colado | colada | grudado | grudada | plantado | confortavel | neutro | neutra | afiado | afiada | suave | razoavel | justo | controlavel | calmo | calma | firme
   | brutal | intenso | tenso | tensa | caotico | caos | confusao | bagunca | loucura | carnificina | apertado | irritante | frustrante | cansado | cansada | exaustivo | desgastante | emocionante | vergonha | decepcionante | promissor | impressionante | inutil | serio | perigoso | injusto | relaxante | engracada | assustador | puxado | pesadelo
   | feio | feia | sujo | suja | limpo | limpa | barulhento | ensolarado | nublado | nevando | simples | desgraca | desgracado | filho | treta | cu | erro | acidente | culpa | sorte | azar | ideia | problema | pena | feriado | chuva | transito | trafego | briga | disputa | toque | gasolina | combustivel | economizando | salvando | salvar | morreu | quebrou | parou | travou | bateu | capotou
-  | sol | escurecendo | garoando | correr | correndo | aviao | nave | bala | bomba | impecavel | afinado | bonito | bonita | vermelho | azul | preto | branco | amarelo | verde | esperto | devendo | brincadeira | mentira | questao | maluco | maluca | malucos | giro | canja | lixado | caracas | sacanagem | palhacada | sofrido | suado | arriscado | dor | defeito | asa | motor | mapa
+  | sol | escurecendo | garoando | correr | correndo | aviao | nave | bala | bomba | impecavel | afinado | bonito | bonita | vermelho | azul | preto | branco | amarelo | verde | esperto | devendo | brincadeira | mentira | questao | maluco | maluca | malucos | giro | canja | lixado | caracas | sacanagem | palhacada | sofrido | suado | arriscado | dor | defeito | asa | motor | mapa | bati | rodei
 
 # Racing words a recogniser should expect. Brazil / Portugal.
 racing-words = box | nos boxes/nas boxes | stint | undercut | overcut | splash and dash | lift and coast | slicks | pneu de chuva | intermediário/intermédio | volta de saída | delta | gap | degradação | desgaste | subesterço/subviragem | sobresterço/sobreviragem | sai de frente/foge de frente

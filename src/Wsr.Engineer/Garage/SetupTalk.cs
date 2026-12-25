@@ -107,7 +107,7 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         _next.Clear();
         (_news, _lab, _isLooking, _test, _told, _outSince, _lost) = (null, new LabForAi(), false, null, Told.Nothing, double.NaN, 0);
         ForgetPlan();
-        (_opened, _feeling, _toldTrust, _explained.At, _ignored) = (false, null, false, double.NegativeInfinity, 0);
+        (_opened, _feeling, _toldTrust, _explained, _ignored) = (false, null, false, ("", null, double.NegativeInfinity), 0);
         _askedAbout.Clear();
         Close();
     }
