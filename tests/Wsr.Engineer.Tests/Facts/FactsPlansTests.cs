@@ -248,13 +248,25 @@ public sealed class FactsPlansTests : IDisposable
     [InlineData(GoalKind.Hold, GoalReason.NobodyNear, "goal.hold", "Hold this pace. With all stops counted it's about thirty-five seconds ahead and about fifty-three seconds behind.")]
     [InlineData(GoalKind.Hold, GoalReason.PointsNearlyGone, "goal.hold", "Hold this pace and leave room. Any contact is a penalty now.")]
     [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now. Nobody threatens you, and it spares us a stop.")]
-    [InlineData(GoalKind.Save, GoalReason.SavingReachesTheFlag, "goal.save", "Save fuel now. That way we reach the flag without another stop.")]
     public void The_word_for_the_pace_comes_with_its_reason(GoalKind kind, GoalReason reason, string call, string spoken)
     {
         Plant(Race.Strategy, "Goal", new PaceGoal(kind, reason, 1, 35.2f, 52.8f, 0.1f, Lap));
         Assert.Equal(spoken, Say(call));
         foreach (var other in new[] { "goal.push", "goal.hold", "goal.save" }.Where(other => other != call))
             Assert.True(Say(other) is null || other == "goal.hold", other);
+    }
+
+    /// <summary>"Half a litre to the flag" he can drive. With virtual energy, or when it is next to nothing, the word alone has to do.</summary>
+    [Fact]
+    public void Who_has_to_save_to_the_flag_hears_how_much_in_all()
+    {
+        var toGo = Race.Finish.LapsToGo;
+        void Save(float litres) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 35.2f, 52.8f, litres / toGo, Lap));
+        Save(0.5f);
+        Assert.Equal("Save about zero point five litres to the flag. Then we need no other stop.", Say("goal.save"));
+        Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
+        Save(0.04f);
+        Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
     }
 
     [Fact]

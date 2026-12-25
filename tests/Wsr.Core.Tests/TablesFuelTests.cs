@@ -184,6 +184,9 @@ public sealed class TablesFuelTests
         picture = Draw(context);
         Assert.Equal("SAVING ~ +12 s STOP ~ 35 s", picture.Lines[^1]);
         Assert.Equal(picture.Style.Theme.Key, picture.Find("+12 s").Color);
+        // The plan asks for saving, and he has not begun: how much is missing is what he needs then.
+        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 35, 0, 9, 40, [1, 7], Trust.Unknown));
+        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
     }
 
     [Fact]
@@ -290,7 +293,7 @@ public sealed class TablesFuelTests
         });
         // He comes in when there is less than 1.6 laps in the tank, so one lap later at the latest it would have been over.
         Assert.InRange(stoppedOn, 5, 12);
-        Assert.All(said.Where(lap => lap.Key < stoppedOn && lap.Value.StartsWith("STOP BY", StringComparison.Ordinal)), lap => Assert.InRange(int.Parse(lap.Value[(lap.Value.LastIndexOf('L') + 1)..]), stoppedOn, stoppedOn + 1));
+        Assert.All(said.Where(lap => lap.Key < stoppedOn && lap.Value.StartsWith("STOP BY", StringComparison.Ordinal)), lap => Assert.InRange(int.Parse(lap.Value["STOP BY L".Length..].Split(' ')[0]), stoppedOn, stoppedOn + 1));
         Assert.Contains(said.Values, text => text.StartsWith("STOP BY", StringComparison.Ordinal));
     }
 }
