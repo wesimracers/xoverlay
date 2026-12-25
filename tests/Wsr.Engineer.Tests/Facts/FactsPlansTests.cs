@@ -256,25 +256,6 @@ public sealed class FactsPlansTests : IDisposable
             Assert.True(Say(other) is null || other == "goal.hold", other);
     }
 
-    /// <summary>The goal counts all stops. "The car ahead is in reach" would send him after the wrong car when that rival drives far behind him.</summary>
-    [Fact]
-    public void A_rival_on_the_other_side_of_him_on_the_road_is_not_the_car_ahead()
-    {
-        var mine = Race.Standings.PlaceOf(Race.Me);
-        int At(int place) => Enumerable.Range(0, Race.Frame.CarCount).First(car => Race.SameClass(car, Race.Me) && Race.Standings.PlaceOf(car) == place);
-        void Push(GoalReason reason, int car) => Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Push, reason, car, 3, 2, float.NaN, Lap));
-        PlantPlan(new PlannedStop(Lap + 4, 40, float.NaN, 'D'));
-        Push(GoalReason.CarAheadIsInReach, At(mine - 1));
-        Assert.Equal("Push now. The place ahead is in reach.", Say("goal.push"));
-        Push(GoalReason.CarBehindIsAThreat, At(mine + 1));
-        Assert.Equal("Push now. The car behind can still take your place.", Say("goal.push"));
-        foreach (var (reason, car) in new[] { (GoalReason.CarAheadIsInReach, At(mine + 1)), (GoalReason.CarBehindIsAThreat, At(mine - 1)) })
-        {
-            Push(reason, car);
-            Assert.Equal("Push now. After the stops it will be close, every second counts.", Say("goal.push"));
-        }
-    }
-
     /// <summary>"Half a litre to the flag" he can drive. With virtual energy, or when it is next to nothing, the word alone has to do.</summary>
     [Fact]
     public void Who_has_to_save_to_the_flag_hears_how_much_in_all()

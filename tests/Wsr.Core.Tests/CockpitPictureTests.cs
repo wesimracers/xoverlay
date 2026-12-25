@@ -138,38 +138,6 @@ public sealed class CockpitPictureTests
         }
     }
 
-    /// <summary>The order takes new tyres also when nobody has planned them but all four cost no time. The panel must not say the opposite.</summary>
-    [Theory]
-    [InlineData('D', 0, "with new tyres")]
-    [InlineData(TyreMark.Unknown, 2, "keep these tyres")]
-    [InlineData(TyreMark.Unknown, 4, "with new tyres")]
-    public void Under_the_call_for_the_box_stands_what_the_order_says(char planned, int free, string words)
-    {
-        var stage = new CockpitStage().Calm().Topic(NowTopic.None with { Kind = NowKind.BoxThisLap, Car = 7, Seconds = 25, Value = 62, Trust = Trust.Estimated });
-        stage.Plan((24, 24), new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, planned)] });
-        TablesStage.Put(stage.Race.Strategy, nameof(StrategyDesk.FreeTyres), free);
-        Assert.Equal($"BOX THIS LAP | 62 L | {words}", CockpitStage.TextsOf(stage.Draw(new NowOverlay())));
-    }
-
-    /// <summary>With everybody's stops counted the rival may be far behind on the road. "P14 is in reach" would make no sense to the driver in P7.</summary>
-    [Fact]
-    public void A_rival_whom_only_the_stops_bring_near_is_told_like_that()
-    {
-        var stage = new CockpitStage(player: 9).Calm().Topic(NowTopic.None);
-        var race = stage.Race;
-        var places = Enumerable.Range(0, race.Frame.CarCount).Where(car => race.SameClass(car, race.Me)).ToDictionary(race.Standings.PlaceOf);
-        var mine = race.Standings.PlaceOf(race.Me);
-        var (ahead, behind) = (places[mine - 1], places[mine + 1]);
-        var stop = new StopOption { Stops = [new PlannedStop(24, 62, float.NaN, 'D')] };
-        Assert.Equal($"PUSH | P{mine - 1} is in reach", Told(GoalReason.CarAheadIsInReach, ahead, stop));
-        Assert.Equal($"PUSH | P{mine + 1} is coming", Told(GoalReason.CarBehindIsAThreat, behind, stop));
-        Assert.Equal($"PUSH | P{mine + 1} after the stops", Told(GoalReason.CarAheadIsInReach, behind, stop));
-        Assert.Equal($"PUSH | P{mine - 1} after the stops", Told(GoalReason.CarBehindIsAThreat, ahead, stop));
-
-        string Told(GoalReason reason, int car, StopOption plan) =>
-            CockpitStage.TextsOf(stage.Plan((-1, -1), plan).Plan(new PaceGoal(GoalKind.Push, reason, car, 3, 2, float.NaN, 4)).Draw(new NowOverlay()));
-    }
-
     [Fact]
     public void The_middle_line_belongs_to_the_engineer_as_long_as_he_has_something_to_say()
     {

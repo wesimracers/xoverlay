@@ -217,18 +217,15 @@ public sealed partial class ButtonsPage : Page
     private void DrawFirstSteps()
     {
         if (_ui.Filter.Length > 0) return;
-        // Two of them go to the list below: when he has made one, it must not say "nothing yet" and ask for the same again.
-        static ButtonAction Ours(CommandKind job) => new() { Kind = ActionKind.App, Command = new AppCommand(job).ToString() };
-        (string Text, ButtonAction Action, bool Always, bool IsThere)[] all =
-        [
-            ("Talk to the engineer", Ours(CommandKind.Talk), true, Settings.Has(CommandKind.Talk)), ("Press a key in the game", new ButtonAction(), false, false),
-            ("Show or hide all overlays", Ours(CommandKind.ToggleAllOverlays), true, Settings.Has(CommandKind.ToggleAllOverlays)), ("Start a program", new ButtonAction { Kind = ActionKind.Launch }, false, false),
-        ];
-        var steps = Array.FindAll(all, step => !step.IsThere);
-        _ui.Paragraph(steps.Length == all.Length ? "Nothing here yet. Choose what you want first, then press the button for it." : "Choose what you want next, then press the button for it.");
+        _ui.Paragraph("Nothing here yet. Choose what you want first, then press the button for it.");
         _ui.Space(6);
-        var pressed = _ui.Buttons([.. steps.Select((step, i) => (step.Text, i == 0 ? ButtonLook.Primary : ButtonLook.Normal))]);
-        if (pressed >= 0) StartNew(steps[pressed].Action, steps[pressed].Always, layer: 0);
+        switch (_ui.Buttons(("Talk to the engineer", ButtonLook.Primary), ("Press a key in the game", ButtonLook.Normal), ("Show or hide all overlays", ButtonLook.Normal), ("Start a program", ButtonLook.Normal)))
+        {
+            case 0: StartNew(new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(CommandKind.Talk).ToString() }, always: true, layer: 0); break;
+            case 1: StartNew(new ButtonAction(), always: false, layer: 0); break;
+            case 2: StartNew(new ButtonAction { Kind = ActionKind.App, Command = new AppCommand(CommandKind.ToggleAllOverlays).ToString() }, always: true, layer: 0); break;
+            case 3: StartNew(new ButtonAction { Kind = ActionKind.Launch }, always: false, layer: 0); break;
+        }
     }
 
     private void DrawLayerTitle(int layer)

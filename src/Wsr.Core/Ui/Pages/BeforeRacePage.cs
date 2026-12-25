@@ -251,7 +251,7 @@ public sealed class BeforeRacePage : Page
         }
         if (now.Plans.Count < 2) return;
         ui.Space(4);
-        ui.Paragraph("The letters stay for the whole race, only the laps move. So the engineer only has to say \"Plan B\".", UiTheme.Soft, ui.Small);
+        ui.Paragraph("The letters stay for the whole race, only the laps move. In the car \"Plan B\" is enough.", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>"No stop", "One stop, on lap 24", "Two stops, on laps 16 and 32".</summary>

@@ -229,17 +229,6 @@ public sealed partial class StrategyDesk : RaceModule
 
     public RivalPlan PlanOf(int car) => _field.PlanOf(car);
 
-    /// <summary>
-    /// The goal counts everybody's stops, so on the road its car may be on the other side of the player: far behind him it "is in reach", ahead of
-    /// him it "is coming". Only the stops bring the two together, and whoever tells the goal has to say so.
-    /// </summary>
-    public bool MeetsAfterStops(in PaceGoal goal)
-    {
-        if (goal is not { Kind: GoalKind.Push, Car: >= 0 } || Race.Me < 0) return false;
-        var (his, mine) = (Race.Standings.PlaceOf(goal.Car), Race.Standings.PlaceOf(Race.Me));
-        return his > 0 && mine > 0 && his < mine != (goal.Reason == GoalReason.CarAheadIsInReach) && (Plan is { Stops.Count: > 0 } || PlanOf(goal.Car).StopsOwed > 0);
-    }
-
     public override void Reset()
     {
         // The old one may still be thinking, and it keeps some megabytes for that.
