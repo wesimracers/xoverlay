@@ -201,7 +201,7 @@ public sealed partial class Ui
             _reveal = (id, box);
         }
         var focused = _focus == id && !covered;
-        if (focused && _event.Kind == UiEventKind.Key && _event.Key is UiKey.Enter or UiKey.Space && _event.Kind == UiEventKind.Key && focused) clicked = true;
+        if (focused && _event is { Kind: UiEventKind.Key, Key: UiKey.Enter or UiKey.Space }) clicked = true;
         return new Touch(hover, _active == id, clicked, focused, started);
     }
 
