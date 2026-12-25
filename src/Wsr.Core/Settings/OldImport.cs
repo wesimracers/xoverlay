@@ -163,7 +163,7 @@ public static class OldImport
         foreach (var (group, name, start, overlay, option) in Options)
             if (overlays.FirstOrDefault(spec => spec.Id == overlay) is { } spec && Number(Child(old, group), name) is { } value && value != start) TakeOption(spec, option, value, into.EditOverlay(spec));
         if (overlays.FirstOrDefault(spec => spec.Id == "alerts") is { } alerts) TakeWarnings(Child(old, "alert_settings"), alerts, into);
-        if (count > 0) taken.Add($"{(count == 1 ? "1 overlay: whether it is on" : $"{count} overlays: which are on")}{(moved > 0 ? ", and the places on the screen in iRacing" : "")}");
+        if (count > 0) taken.Add($"{(count == 1 ? "1 overlay: whether it is on" : $"{count} overlays: which are on")}{(moved > 0 ? ", and the places on the screen" : "")}");
         if (columns.Count > 0) taken.Add($"Your columns in {Format.List(columns)}");
         if (outside.Count > 0) left.Add($"{string.Join(", ", outside)}: the old place is outside of your screens now, so {(outside.Count == 1 ? "it has its" : "they have their")} start place.");
     }
