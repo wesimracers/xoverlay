@@ -127,12 +127,9 @@ public sealed class ViewsMapTests
         }
     }
 
-    /// <summary>
-    /// "Safety car is counting for stop-car alert = should not": two of them led him to the start under the sign for a car that stands. In two recorded races it stood in the pit
-    /// lane for a third and for half of the time, a little behind the start line.
-    /// </summary>
+    /// <summary>In two recorded races it stood in the pit lane for a third and for half of the time, a little behind the start line.</summary>
     [Fact]
-    public void The_safety_car_has_its_name_on_the_track_and_is_never_a_warning()
+    public void The_safety_car_is_a_warning_on_the_track_and_nothing_while_it_waits()
     {
         var pace = _stage.Frame.CarCount;
         _stage.Others = _stage.Info with { Version = 99, Drivers = [.. _stage.Info.Drivers, new DriverEntry { CarIndex = pace, EntryId = 77, Name = "Pace Car", CarNumber = "0", IsPaceCar = true, ClassId = 11 }] };
@@ -145,11 +142,7 @@ public sealed class ViewsMapTests
             };
             _stage.Run(_stage.Frame.SessionTime + 5);
             foreach (var shape in new[] { "map", "strip" })
-            {
-                var list = Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape));
-                Assert.Equal(waits ? 0 : 1, ViewsStage.Texts(list).Count(text => text == "SC"));
-                Assert.DoesNotContain(list.Commands.ToArray(), IsWarning);
-            }
+                Assert.Equal(waits ? 0 : 1, Map(new TrackView { Outline = Circle, Corners = [] }, ("shape", shape)).Commands.ToArray().Count(IsWarning));
         }
     }
 

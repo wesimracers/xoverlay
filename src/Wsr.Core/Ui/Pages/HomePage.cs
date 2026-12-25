@@ -25,17 +25,12 @@ public sealed class HomePage : Page
         {
             Headline(ui, status, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, on > 0);
             ui.Space();
-            switch (ui.Buttons((OverlaysPage.MoveText(status), status.Hidden ? ButtonLook.Normal : ButtonLook.Primary), (status.Hidden ? "Show all overlays" : "Hide all overlays", status.Hidden ? ButtonLook.Primary : ButtonLook.Normal), ("Change this app", ButtonLook.Normal)))
+            switch (ui.Buttons((OverlaysPage.MoveText(status), status.Hidden ? ButtonLook.Normal : ButtonLook.Primary), (status.Hidden ? "Show all overlays" : "Hide all overlays", status.Hidden ? ButtonLook.Primary : ButtonLook.Normal)))
             {
                 case 0: OverlaysPage.Move(ui, app); break;
                 case 1: app.Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
-                // Something is wrong in it, or he has an idea.
-                case 2: ui.GoTo = WorkshopPage.Name; break;
             }
         }
-        if (status.Debug.Length > 0)
-            using (ui.Card())
-                if (ui.RowButton(status.Debug, "Everything is kept on this PC for finding a fault.", "Show")) ui.GoTo = "General";
         var shops = app.Service<ShopDesk>();
         DrawSetups(ui, app, shops);
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);

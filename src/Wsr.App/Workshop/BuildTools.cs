@@ -1,9 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Text;
 using Wsr.App.Native;
 using Wsr.Core.Net;
-using Wsr.Core.Settings;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ears;
@@ -17,19 +17,14 @@ namespace Wsr.App.Workshop;
 /// </summary>
 /// <param name="commit">The source of the running program.</param>
 /// <param name="version">Of the running program, without our own number: "1.0.0".</param>
-/// <param name="drives">He sits in the car: then nothing large is fetched.</param>
-/// <param name="settings">His settings file, which a new program has to understand.</param>
-internal sealed class BuildTools(IWeb web, string folder, string commit, string version, Func<bool> gameRuns, Func<bool> drives, string settings) : IWorkshopTools, IDisposable
+internal sealed class BuildTools(IWeb web, string folder, string commit, string version, Func<bool> gameRuns) : IWorkshopTools, IDisposable
 {
-    /// <summary>Beside the other things of this Windows user.</summary>
-    public const string Place = "workshop";
-
     /// <summary>One fixed version, with the fingerprint from Microsoft's own list.</summary>
     private static readonly EarsDownload Sdk = new("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip",
         new EarsFile("sdk.zip", 303_609_984, "d88229e853e254122027af63a802d62bbc70e3e83779b1a7adfebb00def9c794"));
 
     /// <summary>Bytes on the drive for the tools, what they fetch and what they build.</summary>
-    private const long Room = 2_500L << 20, RoomToBuild = 700L << 20;
+    private const long Room = 2_500L << 20;
     private const int LargestSource = 80 << 20, KeptPrograms = 2;
     private static readonly TimeSpan LongestBuild = TimeSpan.FromMinutes(15), LongestCheck = TimeSpan.FromMinutes(2);
     private readonly EarsStore _store = new(web, Path.Combine(folder, "arriving"), [Sdk], TimeProvider.System, called: "build tools");
@@ -37,34 +32,19 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
     private string Tools => Path.Combine(folder, "dotnet");
     /// <summary>Written when everything has been unpacked.</summary>
     private string ToolsMark => Path.Combine(folder, "dotnet.txt");
-    private string DotNet => Path.Combine(Tools, "dotnet.exe");
-    private string Source => Path.Combine(folder, WorkshopDesk.Source);
-    /// <summary>As GitHub gives out this version.</summary>
-    private string SourceZip => Path.Combine(folder, $"source-{commit}.zip");
-    /// <summary>There as long as the tools work. When it is there before they begin, they were cut off and what they have built is not to be trusted.</summary>
-    private string BuildsMark => Path.Combine(folder, "builds.txt");
+    private string Source => Path.Combine(folder, "source");
+    private string SourceMark => Path.Combine(folder, "source.txt");
 
-    private bool HasTools => File.Exists(DotNet) && File.Exists(ToolsMark) && File.ReadAllText(ToolsMark) == Sdk.File.Sha256;
+    private bool HasTools => Holds(ToolsMark, Sdk.File.Sha256);
 
     public int ToFetch => HasTools ? 0 : (int)(Sdk.File.Size >> 20);
 
-    public async Task<SourceFolder> PrepareAsync(IReadOnlyList<string> changes, bool asItIs, Action<string, float> tells, CancellationToken stop)
+    public async Task<SourceFolder> PrepareAsync(Action<string, float> tells, CancellationToken stop)
     {
         if (commit.Length != 40) throw new WorkshopException("This program was built from a source that is not on GitHub, so the workshop has nothing to work with.");
         if (!HasTools) await FetchToolsAsync(tells, stop).ConfigureAwait(false);
-        // After every order: before a race he would not know why his drive is full.
-        if (SafeFile.FreeSpace(folder) < RoomToBuild) throw new WorkshopException($"To build the program {RoomToBuild >> 20} MB of room are needed on the drive of {folder}.");
-        if (!File.Exists(SourceZip)) await FetchSourceAsync(tells, stop).ConfigureAwait(false);
-        if (File.Exists(BuildsMark)) ForgetBuilt();
-        try
-        {
-            return SourceFolder.Lay(Source, SourceZip, changes, asItIs);
-        }
-        catch (InvalidDataException)
-        {
-            File.Delete(SourceZip);
-            throw new WorkshopException("The source of this version is damaged. It is fetched again the next time.");
-        }
+        if (!Holds(SourceMark, commit)) await FetchSourceAsync(tells, stop).ConfigureAwait(false);
+        return new SourceFolder(Source);
     }
 
     public async Task<BenchResult> BuildAsync(CancellationToken stop)
@@ -85,8 +65,6 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
     public async Task<BenchResult> MakeAsync(int number, CancellationToken stop)
     {
         var place = Path.Combine(folder, "build", $"{number}");
-        // An app that was closed before the exchange gives the same number again. An old program, or what its check had said, must not pass for the new one.
-        Remove(place);
         string[] whole =
         [
             "publish", "src/Wsr.App/Wsr.App.csproj", "-c", "Release", "-o", place, "--self-contained", "true", "-p:PublishAot=false", "-p:PublishSingleFile=true", "-p:IncludeNativeLibrariesForSelfExtract=true",
@@ -94,24 +72,14 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         ];
         var (code, lines) = await RunAsync(whole, LongestBuild, stop).ConfigureAwait(false);
         var program = Path.Combine(place, "wesimracers.exe");
-        CleanUp(number);
-        return code == 0 && File.Exists(program) ? new(true, program) : new(false, Said(ToolTalk.Errors(lines, Source), lines));
-    }
-
-    public async Task<BenchResult> CheckAsync(string program, CancellationToken stop)
-    {
-        var place = Path.GetDirectoryName(program)!;
+        if (code != 0 || !File.Exists(program)) return new(false, Said(ToolTalk.Errors(lines, Source), lines));
         var check = Path.Combine(place, "check");
-        var copy = Path.Combine(check, "settings.json");
-        Directory.CreateDirectory(check);
-        if (SettingsCheck.AsHeHasThem(settings) is { } his) File.WriteAllBytes(copy, his);
-        var (code, lines) = await StartAsync(program, ["--check", check], place, LongestCheck, stop).ConfigureAwait(false);
-        File.Delete(copy);
+        await StartAsync(program, ["--check", check], place, LongestCheck, stop).ConfigureAwait(false);
         var told = Path.Combine(check, "check.txt");
         if (!File.Exists(told)) return new(false, "The program did not even begin to check itself.");
-        // The last line of a program that has died in the middle says what it was trying.
-        var problems = (await File.ReadAllLinesAsync(told, stop).ConfigureAwait(false)).Where(static line => line.StartsWith("PROBLEM", StringComparison.Ordinal) || line.StartsWith("TRYING", StringComparison.Ordinal)).ToList();
-        return code == 0 && problems.Count == 0 ? new(true, "") : new(false, problems.Count > 0 ? string.Join('\n', problems) : Said("", [$"It ended with {code}.", .. lines]));
+        var problems = (await File.ReadAllLinesAsync(told, stop).ConfigureAwait(false)).Where(static line => line.StartsWith("PROBLEM", StringComparison.Ordinal)).ToList();
+        CleanUp(number);
+        return problems.Count > 0 ? new(false, string.Join('\n', problems)) : new(true, program);
     }
 
     public void Dispose() => _store.Dispose();
@@ -125,8 +93,6 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         _store.Get();
         while (!_store.IsReady)
         {
-            // It waits while he drives, and begins again when something has stopped it.
-            _store.Look(drives);
             var state = _store.State;
             if (state.Step == EarsStep.Stopped) throw new WorkshopException(state.Text);
             tells(state.Text.Length > 0 ? state.Text : "Microsoft's free build tools are on their way.", state.Share);
@@ -152,39 +118,31 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         _store.Remove();
     }
 
-    /// <summary>Of just this version. That of the one before is of no use any more.</summary>
+    /// <summary>Of just this version. Whatever was changed in the one before is not in the running program either.</summary>
     private async Task FetchSourceAsync(Action<string, float> tells, CancellationToken stop)
     {
         tells("The source of this version is on its way.", 0);
+        var (zip, fresh) = (Path.Combine(folder, "source.zip"), Source + ".new");
         try
         {
             using var answer = await web.FollowAsync(WebCall.Get($"https://github.com/wesimracers/xoverlay/archive/{commit}.zip"), stop).ConfigureAwait(false);
             if (!answer.Good) throw new WorkshopException($"GitHub does not give out the source of this version (answer {answer.Status}). Please try again later.");
-            var zip = await answer.ReadAllAsync(stop, LargestSource).ConfigureAwait(false);
-            foreach (var old in Directory.EnumerateFiles(folder, "source-*.zip")) File.Delete(old);
-            SafeFile.Write(SourceZip, zip.Span, keepOld: false);
+            await File.WriteAllBytesAsync(zip, (await answer.ReadAllAsync(stop, LargestSource).ConfigureAwait(false)).ToArray(), stop).ConfigureAwait(false);
         }
         catch (WebFault fault)
         {
             throw new WorkshopException($"The source could not be fetched. {fault.Message}");
         }
+        Remove(fresh);
+        ZipFile.ExtractToDirectory(zip, fresh);
+        File.Delete(zip);
+        Remove(Source);
+        SafeFile.Patiently(() => Directory.Move(Directory.GetDirectories(fresh).Single(), Source));
+        Remove(fresh);
+        File.WriteAllText(SourceMark, commit);
     }
 
-    /// <summary>What the tools have made of the source. They look at the time of a file only, and would build on one that is half written.</summary>
-    private void ForgetBuilt()
-    {
-        if (Directory.Exists(Source))
-            foreach (var built in Directory.EnumerateDirectories(Source, "*", SearchOption.AllDirectories).Where(static place => Path.GetFileName(place) is "obj" or "bin").ToList()) Remove(built);
-        File.Delete(BuildsMark);
-    }
-
-    /// <summary>Somebody has written where only the tools may. What they have built is made again, and when it was in themselves they are fetched again.</summary>
-    /// <param name="place">In the folder of the workshop, "dotnet/sdk/a.dll".</param>
-    public void Distrust(string place)
-    {
-        File.WriteAllText(BuildsMark, "");
-        if (place.Split('/')[0] is "dotnet" or "packages" or "home") File.Delete(ToolsMark);
-    }
+    private static bool Holds(string mark, string wanted) => File.Exists(mark) && File.ReadAllText(mark) == wanted;
 
     private static void Remove(string place)
     {
@@ -207,17 +165,6 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
         }
     }
 
-    /// <summary>The program goes. What was changed for him is his; everything else, some gigabytes, can be fetched again.</summary>
-    public static void Leave(string folder)
-    {
-        if (!Directory.Exists(folder)) return;
-        foreach (var part in Directory.GetFileSystemEntries(folder).Where(static part => !Path.GetFileName(part).StartsWith(WorkshopDesk.Kept, StringComparison.Ordinal)))
-        {
-            Remove(part);
-            File.Delete(part);
-        }
-    }
-
     // ---- running ----
 
     /// <summary>Half of the processor, and beside a game two cores of it. Nothing stays behind after the end.</summary>
@@ -225,35 +172,53 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
 
     private static string Said(string words, IReadOnlyList<string> lines) => words.Length > 0 ? words : string.Join('\n', lines.TakeLast(15));
 
-    private async Task<(int Code, IReadOnlyList<string> Lines)> RunAsync(string[] arguments, TimeSpan patience, CancellationToken stop)
-    {
-        File.WriteAllText(BuildsMark, "");
-        var end = await StartAsync(DotNet, arguments, Source, patience, stop).ConfigureAwait(false);
-        if (end.Code != HiddenProgram.CutOff) File.Delete(BuildsMark);
-        return end;
-    }
+    private Task<(int Code, IReadOnlyList<string> Lines)> RunAsync(string[] arguments, TimeSpan patience, CancellationToken stop) => StartAsync(Path.Combine(Tools, "dotnet.exe"), arguments, Source, patience, stop);
 
     private async Task<(int Code, IReadOnlyList<string> Lines)> StartAsync(string program, string[] arguments, string place, TimeSpan patience, CancellationToken stop)
     {
-        var start = new ProcessStartInfo(program, arguments)
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        limit.CancelAfter(patience);
+        using var box = new Job(gameRuns() ? Job.Idle : Job.BelowNormal);
+        using var process = new Process
         {
-            WorkingDirectory = place,
-            Environment =
+            StartInfo = new ProcessStartInfo(program, arguments)
             {
-                ["DOTNET_ROOT"] = Tools, ["DOTNET_CLI_HOME"] = Path.Combine(folder, "home"), ["NUGET_PACKAGES"] = Path.Combine(folder, "packages"), ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1", ["DOTNET_NOLOGO"] = "1",
-                ["DOTNET_MULTILEVEL_LOOKUP"] = "0", ["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1", ["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "0",
+                WorkingDirectory = place, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8,
+                Environment =
+                {
+                    ["DOTNET_ROOT"] = Tools, ["DOTNET_CLI_HOME"] = Path.Combine(folder, "home"), ["NUGET_PACKAGES"] = Path.Combine(folder, "packages"), ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1", ["DOTNET_NOLOGO"] = "1",
+                    ["DOTNET_MULTILEVEL_LOOKUP"] = "0", ["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1", ["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "0",
+                },
             },
         };
         var lines = new List<string>();
+        void Take(object sender, DataReceivedEventArgs line)
+        {
+            if (line.Data is null) return;
+            lock (lines) lines.Add(line.Data);
+        }
+        process.OutputDataReceived += Take;
+        process.ErrorDataReceived += Take;
         try
         {
-            var code = await HiddenProgram.RunAsync(start, "", lines.Add, patience, patience, gameRuns() ? Job.Idle : Job.BelowNormal, stop).ConfigureAwait(false);
-            return (code, code == HiddenProgram.CutOff ? [$"It was not ready after {patience.TotalMinutes:F0} minutes."] : lines);
+            process.Start();
+            box.Add(process.Handle);
         }
         catch (Win32Exception error)
         {
             Log.Error("starting the build tools", error);
             throw new WorkshopException("Windows does not let the build tools run on this PC. A virus scanner or Smart App Control may be the reason.");
         }
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        try
+        {
+            await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+        {
+            return (-1, [$"It was not ready after {patience.TotalMinutes:F0} minutes."]);
+        }
+        lock (lines) return (process.ExitCode, [.. lines]);
     }
 }

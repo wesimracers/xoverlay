@@ -459,6 +459,7 @@ internal sealed class GapNotice() : Notice("gaps")
     private double _looked;
 
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
+    public override bool AnyWords => false;
 
     public override void Reset()
     {

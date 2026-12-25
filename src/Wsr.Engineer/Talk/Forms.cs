@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
@@ -10,13 +9,12 @@ using Wsr.Engineer.Words;
 namespace Wsr.Engineer.Talk;
 
 /// <summary>
-/// The only four things a brain may write down, and only on the driver's word: a reminder, the forecast he has read aloud, what he says
-/// about his car or a setup test, and what he orders for his next stop, which he hears read back and has to agree to himself. It fills in a
-/// form of ours, and this code decides whether that makes sense.
+/// The only three things a brain may write down, and only on the driver's word: a reminder, the forecast he has read aloud, and what he says
+/// about his car or a setup test. It fills in a form of ours, and this code decides whether that makes sense.
 /// </summary>
 internal static class Forms
 {
-    public const string RemindName = "remind_me", ForecastName = "note_forecast", SetupName = "setup_work", StopName = "order_for_the_stop";
+    public const string RemindName = "remind_me", ForecastName = "note_forecast", SetupName = "setup_work";
     private const int LongestWords = 60, MostPeriods = 12, OneDay = 1440;
 
     /// <summary>What each kind of reminder needs as its number.</summary>
@@ -87,58 +85,6 @@ internal static class Forms
         Value(json, "gear", "integer", "The gear he wants to try there, 0 = none.");
         Value(json, "brake_later_m", "integer", "Metres he wants to brake later there, below 0 = earlier, 0 = none.");
     }, "says", "minutes", "complaint", "where", "turn", "gear", "brake_later_m");
-
-    private static readonly (string Name, StopFuel Fuel, StopUnit Unit)[] Fuels =
-    [
-        ("not_said", StopFuel.Unsaid, StopUnit.Own), ("none", StopFuel.Nothing, StopUnit.Own), ("litres", StopFuel.Amount, StopUnit.Litres), ("gallons", StopFuel.Amount, StopUnit.Gallons), ("for_laps", StopFuel.Amount, StopUnit.Laps),
-        ("number_without_unit", StopFuel.Amount, StopUnit.Own), ("to_the_end", StopFuel.ToTheEnd, StopUnit.Own), ("full_tank", StopFuel.FullTank, StopUnit.Own), ("he_has_not_said_how_much", StopFuel.Some, StopUnit.Own),
-    ];
-
-    private static readonly (string Name, int Change)[] Changes = [("exactly", 0), ("more_than_before", 1), ("less_than_before", -1)];
-
-    private static readonly (string Name, PitService? Wheels)[] Tyres =
-    [
-        ("not_said", null), ("all_four", PitService.AllTyres), ("none", PitService.None), ("left_side", PitService.LeftFront | PitService.LeftRear), ("right_side", PitService.RightFront | PitService.RightRear),
-        ("front", PitService.LeftFront | PitService.RightFront), ("rear", PitService.LeftRear | PitService.RightRear),
-        ("front_left", PitService.LeftFront), ("front_right", PitService.RightFront), ("rear_left", PitService.LeftRear), ("rear_right", PitService.RightRear),
-    ];
-
-    private static readonly (string Name, char Mark)[] TyreKinds = [("not_said", '\0'), ("dry", 'D'), ("wet", 'W'), ("soft", 'S'), ("medium", 'M'), ("hard", 'H')];
-
-    private static readonly (string Name, bool? Wanted)[] Extras = [("not_said", null), ("yes", true), ("no", false)];
-
-    public static ToolSpec Stop { get; } = Form(StopName, "Only when the driver orders something for his next pit stop. The app reads it back and asks him: nothing is set before he has said yes to that. Everything that he does not name is not_said and stays as it is.", json =>
-    {
-        Choice(json, "fuel", "What the number is, or how much without a number.", Fuels.Select(fuel => fuel.Name));
-        Value(json, "number", "number", "How much, 0 when there is none.");
-        Choice(json, "how", "Whether the number is all of it, or so much more or less than ordered before.", Changes.Select(change => change.Name));
-        Choice(json, "tyres", "Which ones are changed.", Tyres.Select(tyres => tyres.Name));
-        Choice(json, "kind", "Of the new tyres.", TyreKinds.Select(kind => kind.Name));
-        Choice(json, "windscreen", "Whether it is cleaned.", Extras.Select(extra => extra.Name));
-        Choice(json, "fast_repair", "Whether he wants it.", Extras.Select(extra => extra.Name));
-    }, "fuel", "number", "how", "tyres", "kind", "windscreen", "fast_repair");
-
-    /// <summary>What he has ordered for the stop, as if he had said it in the words we know. Never a yes: that has to come from him.</summary>
-    /// <returns>Null when there is nothing in it.</returns>
-    public static StopWish? StopFrom(string form, out string why)
-    {
-        _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
-        why = "";
-        var (_, fuel, unit) = Array.Find(Fuels, fuel => Same(fuel.Name, root.Text("fuel")));
-        var number = (float)root.Amount("number");
-        if (fuel == StopFuel.Amount && !(number is > 0 and < 1000)) return Wrong<StopWish>("\"number\" is missing.", out why);
-        var isAmount = fuel == StopFuel.Amount;
-        var wish = new StopWish
-        {
-            Fuel = fuel, Amount = isAmount ? number : float.NaN, Unit = unit, Change = isAmount ? Array.Find(Changes, change => Same(change.Name, root.Text("how"))).Change : 0,
-            Tyres = Array.Find(Tyres, tyres => Same(tyres.Name, root.Text("tyres"))).Wheels, Kind = Array.Find(TyreKinds, kind => Same(kind.Name, root.Text("kind"))).Mark,
-            Windscreen = Array.Find(Extras, extra => Same(extra.Name, root.Text("windscreen"))).Wanted, FastRepair = Array.Find(Extras, extra => Same(extra.Name, root.Text("fast_repair"))).Wanted, IsOrder = true,
-        };
-        if (wish.Tyres == PitService.None) wish = wish with { Kind = '\0' };
-        // Everything off: he has called the stop off.
-        if (wish is { Fuel: StopFuel.Nothing, Tyres: PitService.None, Windscreen: false, FastRepair: false }) wish = new StopWish { Nothing = true, IsOrder = true };
-        return wish.Names ? wish : Wrong<StopWish>("The form is empty. Answer him yourself.", out why);
-    }
 
     /// <summary>What he has said about the car, in the words of our own hearing.</summary>
     /// <param name="said">His words as they were understood.</param>

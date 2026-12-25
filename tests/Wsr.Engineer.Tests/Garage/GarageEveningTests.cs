@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
@@ -309,38 +308,29 @@ public sealed class GarageEveningTests
         }
     }
 
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_found")]
-    private static extern ref TargetComparison FoundOf(TargetBoard board);
-
-    /// <summary>In a test the car is on trial and not the driver: what he loses against his target lap is a time like any other.</summary>
+    /// <summary>In a test the car is on trial and not the driver: the time of a lap and what one corner has cost him have to wait.</summary>
     [Fact]
-    public void As_long_as_he_tests_a_setup_nobody_tells_him_by_himself_what_he_loses_against_his_target_lap()
+    public void As_long_as_he_tests_a_setup_nobody_tells_him_by_himself_what_a_lap_or_a_corner_has_cost()
     {
         var stage = Garage(WantsSoftBar);
-        // What stands out after every lap, whatever he does. The other notices have less to say then.
-        List<TargetCorner>? found = null;
         var lap = -1;
         var phases = new List<(double At, TestPhase? Phase)> { (0, null) };
         stage.Modules = race =>
         {
             var now = stage.Lab.ForAi().Test?.Phase;
             if (now != phases[^1].Phase) phases.Add((race.Now, now));
-            if (race.Track.Corners.Count == 0 || race.Me < 0) return;
-            if (race.Frame.PlayerCar.LapsCompleted != lap)
-            {
-                lap = race.Frame.PlayerCar.LapsCompleted;
-                found = [.. race.Track.Corners.Take(3).Select(corner => new TargetCorner(corner, 0.4f, 0.4f, 15, 0, 0, 3, 3, TargetCause.BrakesLater, 8) { Clear = true })];
-            }
+            if (race.Track.Corners.Count == 0 || race.Me < 0 || race.Target.Own is not { } own || race.Laps[race.Me].All is not [.., { Number: var ended }]) return;
             Planted.Set(race.Track, nameof(TrackModel.Corners), (IReadOnlyList<Corner>)[.. race.Track.Corners.Select(corner => corner with { Official = corner.Number })]);
-            race.Target.Choose(race.Target.Own);
-            FoundOf(race.Target) = new TargetComparison(found!, found!, [], 0, null);
+            if (ended == lap) return;
+            // One corner stands out after every lap, whatever he does.
+            lap = ended;
+            var corner = new TargetCorner(race.Track.Corners[1], 0.4f, 0.4f, 15, 0, 0, 3, 3, TargetCause.BrakesLater, 3);
+            Planted.Set(race.Target, nameof(TargetBoard.Newest), new TargetLosses(ended, [new TargetLoss(corner, 0.4f, own, own, Spoiled: false)]));
         };
         new GarageDriver(stage) { Minutes = 60 }.Evening(100);
-        // The time of a lap, the corner that has cost most, and what to do there.
-        static bool TellsLoss(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("tip.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal);
-        var told = stage.Director.Calls.All.Where(note => TellsLoss(note.Call)).ToList();
-        Assert.True(told.Exists(note => note.Why.StartsWith("a setup test was running", StringComparison.Ordinal)), string.Join("\n", stage.Director.Calls.All.Select(note => $"{note.Clock:0} {note.Call} {note.Fate} {note.Why}")));
-        Assert.DoesNotContain(stage.Line.Heard, heard => TellsLoss(heard.Call.Name) && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
+        Assert.Contains(stage.Director.Calls.All, note => note.Call.StartsWith("lap.", StringComparison.Ordinal) && note.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
+        Assert.DoesNotContain(stage.Line.Heard, heard => (heard.Call.Name.StartsWith("lap.", StringComparison.Ordinal) || heard.Call.Name.StartsWith("tip.", StringComparison.Ordinal))
+            && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
     }
 
     [Fact]
