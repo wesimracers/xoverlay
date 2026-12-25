@@ -113,7 +113,7 @@ public sealed class GarageBrainTests
         shelf.Save(new KnowledgeKey("balance", Sim.IRacing, Car: "bmwm4gt3"), new SuitsDocument { Tracks = [new SuitsOnTrack("elsewhere", less, more)] }, SuitsJson.Default.SuitsDocument);
         var (_, said, brain) = await Ask(Garage(shelf: shelf), "Which balance do I like?", """tool:get_setup {"about":"test_results"}""", "In this car you were better with more understeer, {suits_him.times} of {suits_him.of} times.");
         Assert.Equal(expected, said);
-        Assert.Equal(expected.Length > 0, brain.LastRequest.Contains("more understeer", StringComparison.Ordinal));
+        Assert.Equal(expected.Length > 0, brain.LastRequest.Contains("balance\":\"more understeer", StringComparison.Ordinal));
     }
 
     [Theory]
