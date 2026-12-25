@@ -189,7 +189,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = After(ReviewStage.Race() with { Bills = [], Calls = [], Smoothness = null });
         Assert.True(stage.Shows("P4"));
-        Assert.True(stage.Shows("I have seen too little of this race."));
+        Assert.True(stage.Shows("The app has seen too little of this race."));
         Assert.False(stage.Shows("Your engineer"));
         Assert.False(stage.Shows("Did the game run smoothly?"));
     }
@@ -224,7 +224,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = Before(ReviewStage.Practice(), app => app.Status = AppStatus.Empty);
         Assert.True(stage.Shows("This PC is ready."));
-        Assert.False(stage.Shows("What I still need from you"));
+        Assert.False(stage.Shows("What is still missing"));
     }
 
     [Fact]
@@ -245,8 +245,8 @@ public sealed class ReviewPageTests : IDisposable
             CheckUp = new CheckUp([new Finding(true, "The microphone is blocked", "Windows does not let this app hear you.", "ms-settings:privacy-microphone"), new Finding(true, "A monitor is not connected", "Switch it on.", "Overlays")]),
         }));
         Assert.True(stage.Shows("The microphone is blocked."));
-        Assert.False(stage.Shows("Three things would help me."));
-        Assert.True(stage.Shows("What I still need from you"));
+        Assert.False(stage.Shows("Three things are still missing."));
+        Assert.True(stage.Shows("What is still missing"));
         stage.Click("Show");
         Assert.Equal("ms-settings:privacy-microphone", Assert.Single(stage.Links));
         stage.Click("One more to look at");
@@ -258,13 +258,13 @@ public sealed class ReviewPageTests : IDisposable
     {
         var preparation = new StandInPreparation(ReviewStage.Practice());
         var stage = Open("Before the race", app => app.Extras.Add(preparation));
-        Assert.True(stage.Shows("Three things would help me."));
+        Assert.True(stage.Shows("Three things are still missing."));
         Assert.True(stage.Shows("First: drive through the pit lane once. In all about 9 minutes."));
         Assert.True(stage.Shows("2 of 5 laps"));
         Assert.True(stage.Shows("measured, 3 December") || stage.Shows("measured, 3 Dec 2026"));
         preparation.Now = ReviewStage.Practice() with { Needs = [new(NeedKind.Fuel, new(Trust.Estimated, 4), 5, 12), new(NeedKind.PitLane, new(Trust.Measured, 1), 1, 0)] };
         stage.Send(default);
-        Assert.True(stage.Shows("One thing would help me."));
+        Assert.True(stage.Shows("One thing is still missing."));
         Assert.True(stage.Shows("4 of 5 laps"));
         preparation.Now = ReviewStage.Known();
         stage.Send(default);
@@ -277,7 +277,7 @@ public sealed class ReviewPageTests : IDisposable
     {
         var stage = Before(ReviewStage.Practice() with { Stage = RaceStage.BeforeStart });
         Assert.True(stage.Shows("Ready."));
-        Assert.True(stage.Shows("I do not know this car on this track well yet. I learn while you drive."));
+        Assert.True(stage.Shows("The app does not know this car on this track well yet. It learns while you drive."));
         Assert.False(stage.Shows("Drive through the pit lane once."));
         Assert.True(Before(ReviewStage.Grid()).Shows("Plan A: two stops, on laps 38 and 75."));
     }

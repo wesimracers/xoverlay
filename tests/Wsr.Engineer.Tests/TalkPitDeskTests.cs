@@ -25,6 +25,19 @@ public sealed class TalkPitDeskTests : IDisposable
 
     public void Dispose() => _desk.Dispose();
 
+    /// <summary>"Press confirm", he said, and there was no such button.</summary>
+    [Fact]
+    public void Whoever_has_no_button_to_agree_with_is_not_asked()
+    {
+        var hasButton = false;
+        using var desk = new PitDesk(_game, () => _now, () => hasButton);
+        desk.Propose(Fuel);
+        Assert.Equal((false, PitDeskState.Nothing), (desk.Supported, desk.State));
+        hasButton = true;
+        desk.Propose(Fuel);
+        Assert.Equal((true, PitDeskState.Waiting), (desk.Supported, desk.State));
+    }
+
     [Fact]
     public void Nothing_is_sent_before_the_driver_has_agreed_and_it_is_set_only_when_the_game_shows_it()
     {

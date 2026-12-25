@@ -90,7 +90,7 @@ internal sealed class DataHome : IDataHome
     private string Join(Sharing wish)
     {
         var there = Directory.Exists(Shared) ? People(Shared) : [];
-        if (there is null) return "Others on this PC share a setup already, and it is closed to you. One of them can switch your name on at this place in his wesimracers.";
+        if (there is null) return "Others on this PC share their settings already, and those are closed to you. One of them can switch your name on at this place in his wesimracers.";
         var shares = DataPlace.Load(_app.Folders.Own).Shares;
         // Whoever joins does not decide about those who are there already.
         List<string> invited = [Me, .. wish.With, .. shares ? [] : there];
@@ -99,10 +99,10 @@ internal sealed class DataHome : IDataHome
         Wish(shares: true);
         if (wish.Logins != Now.Logins) return ShareLogins(wish.Logins);
         if (shares || _app.Folders.Data == Shared) return wish.With.Except(there).Any() ? $"Done. {TheOthers}" : "";
-        if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your setup. {TheOthers}";
+        if (OthersWhoUseIt() is not { Count: > 0 } others) return $"From the next start of wesimracers on you share your settings. {TheOthers}";
         // The questions of the first start have been answered by somebody else.
         if (_app.FirstStart) _app.Do(new AppCommand(CommandKind.StartAgain));
-        return $"From the next start of wesimracers on you use the setup of {Format.List([.. others.Select(user => user.Name)])}. Yours is kept.";
+        return $"From the next start of wesimracers on you use the settings of {Format.List([.. others.Select(user => user.Name)])}. Yours are kept.";
     }
 
     private void Wish(bool shares)
