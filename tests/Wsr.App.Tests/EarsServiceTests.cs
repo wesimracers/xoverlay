@@ -1,0 +1,129 @@
+using System.ComponentModel;
+using Wsr.App.Host;
+using Wsr.App.Sound;
+using Wsr.Core.Buttons;
+using Wsr.Core.Settings;
+using Wsr.Core.Ui;
+using Wsr.Engineer.Ears;
+using Wsr.Tests;
+
+namespace Wsr.App.Tests;
+
+/// <summary>When the free ears wake up and when they sleep, and the helper as a real program.</summary>
+public sealed class EarsServiceTests : WithFolder
+{
+    private readonly FakeTime _clock = new();
+    private readonly AppSettings _settings = new();
+    private bool _session, _listensHere = true;
+    private int _starts;
+    private Func<IEarsHelper> _start = () => new Quiet();
+    private readonly EarsService _service;
+
+    public EarsServiceTests()
+    {
+        _settings.Buttons.Always.Add(new Mapping { Input = "Key:F9", Action = new() { Kind = ActionKind.App, Command = "talk" } });
+        _service = new EarsService(new EarsSurroundings { GameRuns = () => _session, HasSession = () => _session, InUse = () => _listensHere, Post = work => work() }, new NoSound(),
+            new EarsStore(new FakeWeb(), _folder, [], _clock), _ =>
+            {
+                Interlocked.Increment(ref _starts);
+                return _start();
+            }, _clock);
+    }
+
+    /// <summary>The app looks once per second. An hour passes in no time here, so a helper that was just started gets as long as it needs.</summary>
+    private void Pass(double seconds)
+    {
+        _service.Apply(_settings.Copy());
+        for (var i = 0; i < seconds; i++)
+        {
+            _service.Check();
+            Assert.True(SpinWait.SpinUntil(() => _clock.Running == 0, 10_000));
+            _clock.Advance(1);
+        }
+    }
+
+    [Fact]
+    public void They_wake_up_beside_a_session_and_sleep_some_minutes_later()
+    {
+        Pass(30);
+        Assert.False(_service.Local.IsAwake);
+        _session = true;
+        Pass(2);
+        Assert.True(_service.Local.IsAwake);
+        Pass(3600);
+        Assert.True(_service.Local.IsAwake);
+        _session = false;
+        Pass(4 * 60);
+        Assert.True(_service.Local.IsAwake);
+        Pass(2 * 60);
+        Assert.Equal((false, 1), (_service.Local.IsAwake, _starts));
+    }
+
+    [Fact]
+    public void Nobody_wakes_them_when_somebody_else_listens_or_no_button_asks_them()
+    {
+        (_session, _listensHere) = (true, false);
+        Pass(10);
+        Assert.False(_service.Local.IsAwake);
+        (_listensHere, _settings.Buttons.Always) = (true, []);
+        Pass(10);
+        Assert.Equal((false, 0), (_service.Local.IsAwake, _starts));
+    }
+
+    [Fact]
+    public void His_limit_for_memory_counts_for_them_too()
+    {
+        (_session, _settings.Limits.MaxMemoryMb) = (true, 512);
+        Pass(5);
+        Assert.Equal((false, Health.Attention), (_service.Local.IsAwake, _service.State.Health));
+        Assert.Contains("your limit on the page General is 512 MB", _service.State.Text, StringComparison.Ordinal);
+        _settings.Limits.MaxMemoryMb = 2048;
+        Pass(2);
+        Assert.Equal((true, ""), (_service.Local.IsAwake, _service.State.Text));
+        _settings.Limits.MaxMemoryMb = 512;
+        Pass(2);
+        Assert.False(_service.Local.IsAwake);
+    }
+
+    [Fact]
+    public void A_helper_that_does_not_come_up_is_tried_less_and_less_and_he_sees_why()
+    {
+        (_session, _start) = (true, () => throw new Win32Exception(5));
+        Pass(1800);
+        // At once, and then after two, four and eight minutes more.
+        Assert.Equal(4, _starts);
+        Assert.Equal((Health.Attention, "Windows does not let his free ears start. A virus scanner may be the reason."), (_service.State.Health, _service.State.Text));
+    }
+
+    /// <summary>The real program with the real line between both, as far as it goes without 700 MB of files.</summary>
+    [Fact]
+    public void The_helper_of_the_real_program_says_that_its_files_are_not_right_and_ends()
+    {
+        using var helper = new EarsProcess(_folder, Path.Combine(AppContext.BaseDirectory, "wesimracers.exe"));
+        Assert.Equal(EarsLine.Damaged, EarsLine.Read(helper.Output)!.Value.Kind);
+        Assert.Null(EarsLine.Read(helper.Output));
+        // Whoever still talks to it notices that, and putting it away is no trouble.
+        Assert.ThrowsAny<IOException>(() => EarsLine.Write(helper.Input, EarsLine.Sound, new byte[100_000]));
+    }
+
+    [Fact]
+    public void What_the_helper_costs_is_shown_as_ours()
+    {
+        var usage = new Usage(() => (TimeSpan.FromSeconds(3), 940));
+        usage.Measure(new LimitSettings(), catchesUp: false, drives: false);
+        Assert.Equal(940, usage.HelperMb);
+        Assert.InRange(usage.MemoryMb, 945, 2000);
+    }
+
+    /// <summary>It is there and has nothing to say.</summary>
+    private sealed class Quiet : IEarsHelper
+    {
+        public Stream Input => Stream.Null;
+        public Stream Output { get; } = new MemoryStream([EarsLine.Ready, 0, 0, 0, 0]);
+        public (TimeSpan, float) Cost => default;
+
+        public void Dispose()
+        {
+        }
+    }
+}
