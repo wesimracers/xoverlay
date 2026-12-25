@@ -576,7 +576,7 @@ public sealed class IncidentsTests
             // The others are only places where it happened once.
             Assert.Single(drive.Book.HotSpots);
             // The page before the next race shows it.
-            Assert.Equal(("at 31 % of the lap", spot), Assert.Single(Preparation.Of(drive.Stage.Race, Remembered.Of(drive.Stage.Race)).Trouble));
+            Assert.Equal(("at 1230 m", spot), Assert.Single(Preparation.Of(drive.Stage.Race, Remembered.Of(drive.Stage.Race)).Trouble));
         }, 0.303, 0.05);
         Assert.NotEmpty(IncidentsIn(shelf));
         // Another class has its own memory.
