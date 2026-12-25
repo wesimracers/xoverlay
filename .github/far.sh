@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet test tests/Wsr.App.Tests -p:RunAnalyzers=false --nologo --filter "FullyQualifiedName~EngineerServiceTests" --logger "console;verbosity=normal" 2>&1 | grep -vE "^\s+Passed |\[xUnit" | cut -c1-600 | tail -40
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)|arning\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -30

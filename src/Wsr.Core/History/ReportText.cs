@@ -57,14 +57,22 @@ internal static class ReportText
         text.AppendLine($"Game: {info.Sim} {info.GameBuild}, {info.Track.Name} {info.Track.Layout}, {CarOf(info, info.PlayerCar.Name)}");
         text.AppendLine();
         text.AppendLine("What the overlays said");
+        text.AppendLine(Of(shown, cell => WithoutNames(cell, names)));
+        text.AppendLine("What the app knew");
+        foreach (var fact in facts) text.AppendLine("  " + fact);
+        return text.ToString();
+    }
+
+    /// <summary>The texts of every overlay, row by row as they stand on the screen.</summary>
+    /// <param name="clean">What becomes of each of them.</param>
+    public static string Of(IReadOnlyList<ShownText> shown, Func<string, string> clean)
+    {
+        var text = new StringBuilder();
         foreach (var overlay in shown.GroupBy(shown => shown.Overlay))
         {
             text.AppendLine($"[{overlay.Key}]");
-            foreach (var row in Rows(overlay)) text.AppendLine("  " + string.Join(" | ", row.Select(cell => WithoutNames(cell.Text, names))));
+            foreach (var row in Rows(overlay)) text.AppendLine("  " + string.Join(" | ", row.Select(cell => clean(cell.Text))));
         }
-        text.AppendLine();
-        text.AppendLine("What the app knew");
-        foreach (var fact in facts) text.AppendLine("  " + fact);
         return text.ToString();
     }
 
