@@ -71,6 +71,7 @@ public sealed class AppToolsTests
         stage.Ask("Speak Portuguese from now on").UntilSilent();
         Assert.Equal(["Relative shows seven cars ahead now."], stage.Speaker.Said);
         Assert.DoesNotContain("portugu\u00EAs do Brasil", stage.Quick.Requests[^1].Rules, StringComparison.Ordinal);
+        Assert.Contains("7 cars ahead", stage.Radio.Talk.Answer, StringComparison.Ordinal);
         stage.Quick.Answers = static _ => ["Combust\u00EDvel para {fuel.left_laps}."];
         stage.Ask("Como ficamos com a estrat\u00E9gia?").UntilSilent();
         Assert.Equal("Combust\u00EDvel para onze voltas e meia.", stage.Speaker.Said[^1]);

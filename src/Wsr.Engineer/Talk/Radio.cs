@@ -114,7 +114,11 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
 
     private void TakeNext()
     {
-        if (_next is { } next && _question is null) Become(next);
+        if (_next is not { } next || _question is not null) return;
+        // His answer stays on the page.
+        var talk = _talk;
+        Become(next);
+        _talk = talk;
     }
 
     private void Become(RadioSetup setup)
