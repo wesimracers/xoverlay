@@ -35,18 +35,24 @@ internal enum Says : ulong
     Wait = 0x80_0000_0000_0000,
     /// <summary>"All evening": longer than any plan.</summary>
     Long = 0x100_0000_0000_0000,
+    Grip = 0x200_0000_0000_0000,
+    /// <summary>Front and rear alike: "it slides on all four".</summary>
+    Both = 0x400_0000_0000_0000,
+    /// <summary>He explains or corrects himself: "no, I mean ...".</summary>
+    Mean = 0x800_0000_0000_0000,
 }
 
 /// <summary>
 /// What the driver has said about his car, a test or the race that is over, taken apart. Nothing in it is decided: what "before" or "back"
 /// means depends on what he was asked, and only <see cref="SetupTalk"/> knows that. The form of a brain ends in one of these too.
+/// GarageWords.Own.cs: his own words for the car.
 /// </summary>
-public sealed record GarageWords
+public sealed partial record GarageWords
 {
     private static readonly (Says Said, Feeling Feeling)[] Complaints =
     [
         (Says.Understeer, Feeling.Understeer), (Says.Oversteer, Feeling.Oversteer), (Says.Snappy, Feeling.Snappy), (Says.Slow, Feeling.SlowToReact), (Says.Unstable, Feeling.UnstableBraking), (Says.LocksFront, Feeling.LocksFront),
-        (Says.LocksRear, Feeling.LocksRear), (Says.Traction, Feeling.NoTraction), (Says.Bottoms, Feeling.Bottoms), (Says.Bouncy, Feeling.Bouncy),
+        (Says.LocksRear, Feeling.LocksRear), (Says.Traction, Feeling.NoTraction), (Says.Bottoms, Feeling.Bottoms), (Says.Bouncy, Feeling.Bouncy), (Says.Grip, Feeling.NoGrip),
     ];
 
     private static readonly (Says Said, FeelingPhase Phase)[] Phases =
@@ -64,6 +70,8 @@ public sealed record GarageWords
     internal int Strength { get; init; } = 2;
     /// <summary>He says that something is not so, or not any more: "it does not push there".</summary>
     internal bool Denies { get; init; }
+    /// <summary>"It's not the front."</summary>
+    internal bool DeniesSide { get; init; }
     /// <summary>NaN when he has said none. Bare: a number without a unit.</summary>
     internal float Minutes { get; init; } = float.NaN;
     internal float Bare { get; init; } = float.NaN;
@@ -100,22 +108,30 @@ public sealed record GarageWords
     }
 
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
+    /// <param name="own">What his own words for the car mean.</param>
     /// <returns>Null when nothing in it has to do with the garage.</returns>
-    public static GarageWords? Read(string said, Language language)
+    public static GarageWords? Read(string said, Language language, IReadOnlyList<OwnWord>? own = null)
     {
-        var words = Read(said, Lexicon.For(language));
+        var words = Read(said, Lexicon.For(language), own ?? []);
         if (words is not null || language == Language.English) return words;
         // One English word in a sentence of another language proves nothing.
-        return Read(said, Lexicon.For(Language.English)) is { Unknown: 0 } english ? english : null;
+        return Read(said, Lexicon.For(Language.English), own ?? []) is { } english && (english.Unknown == 0 || english is { Puzzle.Length: > 0, Strange.Length: > 0, About: Of.It or Of.Car }) ? english : null;
     }
 
-    private static GarageWords? Read(string said, Lexicon lexicon)
+    private static GarageWords? Read(string said, Lexicon lexicon, IReadOnlyList<OwnWord> own) => ReadAll(said, lexicon, own) is { IsEmpty: false } words ? words : null;
+
+    /// <summary>Nothing in it has to do with the garage.</summary>
+    private bool IsEmpty { get; init; }
+
+    private static GarageWords ReadAll(string said, Lexicon lexicon, IReadOnlyList<OwnWord> own)
     {
+        if (Definition(said, lexicon, own) is { } defined) return defined;
         var (has, unknown, complaint, where, denies) = (Says.None, 0, Feeling.Good, FeelingPhase.Everywhere, false);
-        var words = new GarageWords { Text = said };
-        foreach (var clause in new Sentence(Repair(said, lexicon), lexicon).Clauses)
+        var (ours, words) = InOurWords(Repair(said, lexicon, own), lexicon, own);
+        words = words with { Text = said };
+        foreach (var clause in new Sentence(ours, lexicon).Clauses)
         {
-            var (here, found, isDenied) = (Says.None, Feeling.Good, false);
+            var (here, found, isDenied, isTwice, deniedAt) = (Says.None, Feeling.Good, false, false, -1);
             for (var at = 0; at < clause.Items.Count;)
             {
                 if (clause.Items[at].Number is { } number)
@@ -128,28 +144,45 @@ public sealed record GarageWords
                 if (lexicon.Numbers.Ordinals.TryGetValue(clause.Items[at].Word, out var ordinal) && ordinal < 9) words = words with { OtherGear = ordinal };
                 else if (length == 0 && !lexicon["garage.filler"].Contains(clause.Items[at].Word)) unknown++;
                 here |= isDenied ? Denied(says) : says;
-                isDenied |= lexicon["garage.denies"].Contains(clause.Items[at].Word);
-                foreach (var (one, feeling) in Complaints)
-                    if (found == Feeling.Good && (says & one) != 0) found = feeling;
+                // "Not the front, the rear": only the first of them is meant.
+                if (isDenied && (says & (Says.Front | Says.Rear)) != 0) (isDenied, words) = (false, words with { DeniesSide = true });
+                if (ComplaintIn(says) is not Feeling.Good and var complains)
+                {
+                    // "It has no grip any more" and "it doesn't turn any more" say it twice. "It doesn't push any more" says that it is over.
+                    if (found == Feeling.Good) (found, isTwice) = (complains, deniedAt <= 0 && clause.Items[at..(at + length)].Exists(item => lexicon["garage.not"].Contains(item.Word)));
+                }
+                else if (lexicon["garage.denies"].Contains(clause.Items[at].Word)) (isDenied, deniedAt) = (true, at);
                 at += Math.Max(1, length);
             }
+            if (IsOfOthers(clause.Items, lexicon)) here |= Says.Others;
             has |= here;
             if ((here & Says.Others) != 0) continue;
             var phase = Array.Find(Phases, pair => (here & pair.Said) != 0) is { Said: not Says.None } named ? named.Phase : FeelingPhase.Everywhere;
             var isFirst = complaint == Feeling.Good && found != Feeling.Good;
-            if (isFirst) (complaint, denies) = (found, (here & (Says.Not | Says.No)) != 0);
+            // "The rear has no grip" is a rear that slides.
+            if (found == Feeling.NoGrip && (here & (Says.Front | Says.Rear)) is Says.Front or Says.Rear) found = (here & Says.Front) != 0 ? Feeling.Understeer : Feeling.Oversteer;
+            if (isFirst) (complaint, denies) = (found, !isTwice && (here & (Says.Not | Says.No)) != 0);
             // "Fine on entry, but it pushes on exit": what stands beside the complaint counts.
             if (phase != FeelingPhase.Everywhere && (isFirst || (where == FeelingPhase.Everywhere && (here & Says.Nothing) == 0))) where = phase;
         }
         if (said.AsSpan().TrimEnd() is [.., '?']) has |= Says.Question;
+        // "The front and the rear slide." And what his own word stands for has a place of its own, unless he names another one.
+        if (AnyOf("garage.both", new Sentence(ours, lexicon, whole: true), lexicon)) has |= Says.Both;
+        if ((has & Says.Both) != 0 && complaint is Feeling.Understeer or Feeling.Oversteer) complaint = Feeling.NoGrip;
+        if (words.Own is { } his && where == FeelingPhase.Everywhere && complaint != Feeling.Good) where = his.Where;
         // A complaint about braking says where by itself.
         if (where == FeelingPhase.Braking && complaint is Feeling.UnstableBraking or Feeling.LocksFront or Feeling.LocksRear) where = FeelingPhase.Everywhere;
+        // "It's sleepy on exit" is the car, and so is "the car sleeps on exit" when that is the only strange word.
+        var isPlaced = where != FeelingPhase.Everywhere;
+        if (words.About switch { Of.It => isPlaced || (has & (Says.Front | Says.Rear)) != 0, Of.Near => isPlaced && words.Strange.Length > 0, _ => false }) words = words with { About = Of.Car };
+        if (unknown > TooManyUnknown) words = words with { Puzzle = "", Strange = "" };
+        if (words.About == Of.Near) words = words with { Puzzle = "" };
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };
         // "Let me try third in turn five."
         if (words is { Gear: 0, OtherGear: > 0, Turn: > 0 } && (has & (Says.Try | Says.Test)) != 0) words = words with { Gear = words.OtherGear };
-        // "Thirty laps" alone answers how long he has. With words around it that mean nothing to us it is about something else.
-        var hasNumber = !float.IsNaN(words.Minutes) || !float.IsNaN(words.Bare) || !float.IsNaN(words.Metres) || words.Gear > 0 || (words.Laps > 0 && unknown == 0);
-        return hasNumber || (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) != 0 ? words : null;
+        // "Thirty laps" alone answers how long he has, and "turn five" where. With words around it that mean nothing to us it is about something else.
+        var hasNumber = !float.IsNaN(words.Minutes) || !float.IsNaN(words.Bare) || !float.IsNaN(words.Metres) || words.Gear > 0 || ((words.Laps > 0 || words.Turn > 0) && unknown == 0);
+        return words with { IsEmpty = !hasNumber && !words.DeniesSide && words.Puzzle.Length == 0 && (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) == 0 };
     }
 
     /// <summary>What it means behind a "not": "it does not feel better", "I do not want to keep it", "it is not mine".</summary>
@@ -159,7 +192,7 @@ public sealed record GarageWords
         _ when (says & (Says.Keep | Says.Repeat | Says.Back | Says.Stay | Says.Yes | Says.Test | Says.Compare | Says.Stop)) != 0 => Says.No,
         // It decides what may leave this PC.
         _ when (says & (Says.Own | Says.Bought | Says.Default)) != 0 => Says.Unsure,
-        _ => says & ~(Says.Same | Says.Done | Says.Enough),
+        _ => says & ~(Says.Same | Says.Done | Says.Enough | Says.Nothing | Says.Front | Says.Rear),
     };
 
     private GarageWords With(FoundNumber number)
@@ -192,12 +225,14 @@ public sealed record GarageWords
     private static readonly (Says Name, string List)[] Lists = [.. Enum.GetValues<Says>().Where(name => name != Says.None).Select(name => (name, "garage." + name switch { Says.LocksFront => "locks-front", Says.LocksRear => "locks-rear", _ => name.ToString().ToLowerInvariant() }))];
 
     /// <summary>What recognisers get wrong: a word one or two letters away from one of ours.</summary>
-    private static string Repair(string said, Lexicon lexicon)
+    private static string Repair(string said, Lexicon lexicon, IReadOnlyList<OwnWord> own)
     {
         var text = said;
         foreach (var token in Enumerable.Reverse(Token.Split(said, lexicon)))
         {
             if (token.Kind != TokenKind.Word || token.Text.Length < 7 || token.End - token.Start != token.Text.Length || lexicon.Knows(token.Text)) continue;
+            // Names, "salvando" beside "saltando", and what he calls it himself.
+            if ((token.Start > 0 && char.IsUpper(said[token.Start])) || lexicon["car.plain"].Contains(token.Text) || own.Any(one => Token.Fold(one.Word).Contains(token.Text, StringComparison.Ordinal))) continue;
             var near = lexicon.GarageWords.Select(known => (Word: known, Distance: Fuzzy.Distance(known, token.Text))).MinBy(match => match.Distance);
             if (near.Distance <= (token.Text.Length > 9 ? 2 : 1)) text = string.Concat(text.AsSpan(0, token.Start), near.Word, text.AsSpan(token.End));
         }

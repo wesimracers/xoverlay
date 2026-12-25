@@ -67,6 +67,12 @@ internal sealed class SpanishSpeaker : Speaker
         return (value < 2000 ? "mil" : Number(value / 1000, Form.Masculine) + " mil") + (value % 1000 == 0 ? "" : " " + Number(value % 1000, form));
     }
 
+    private protected override string Fraction(string digits)
+    {
+        var rest = digits.TrimStart('0');
+        return string.Concat(Enumerable.Repeat("cero ", digits.Length - rest.Length)) + Number(long.Parse(rest));
+    }
+
     public override string Gear(int gear) => gear switch
     {
         < 0 => _spain ? "marcha atrás" : "reversa",

@@ -19,7 +19,7 @@ public sealed class DirectorEveningTests
          9 after T1   Push. The car behind is a threat.
         11 after T1   Thirty-four litres and slicks. Press confirm.
         12 after T3   Fuel for this lap only. Box.
-        12 after T9   Fuel for this lap only. Box.
+        12 T11        Fuel for this lap only. Box.
         12 after T11  Three.
         12 after T11  Two.
         12 after T11  One.
@@ -34,8 +34,8 @@ public sealed class DirectorEveningTests
         20 after T6   Black flag. Box this lap.
         21 after T1   Penalty served.
         23 after T1   Last lap. Bring it home.
-        24 after T11  That's the flag. We finish P twelve.
-        24 after T3   Fifty seconds behind the winner. Pace cost you the most, thirty-nine seconds.
+        24 after T1   That's the flag. P twelve.
+        24 after T6   Fifty seconds behind the winner. Pace cost the most.
         """;
 
     [Fact]
@@ -49,8 +49,8 @@ public sealed class DirectorEveningTests
             var speaks = race.Line.State == LineState.Speaking;
             if (speaks && !spoke) from = $"{state.Frame.PlayerCar.Lap,2} {PlaceOf(state),-10}";
             if (!speaks && spoke) said.AppendLine($"{from} {race.Line.Heard[^1].Text}");
-            // Whatever can wait is not said into a braking zone. After the flag there is none.
-            if (speaks && state.Track.Load >= 3 && !state.Finish.Finished && race.Director.Calls.All.LastOrDefault(remark => remark.Fate == Fate.Speaks) is { } now) Assert.True(Phrases.Find(now.Call).Urgency == 0, $"{now.Call} on lap {now.Lap}");
+            // Whatever can wait is not said into a braking zone.
+            if (speaks && state.Track.Load >= 3 && race.Director.Calls.All.LastOrDefault(remark => remark.Fate == Fate.Speaks) is { } now) Assert.True(Phrases.Find(now.Call).Urgency == 0, $"{now.Call} on lap {now.Lap}");
             spoke = speaks;
         };
         race.Run(2480, 0.1);

@@ -91,7 +91,9 @@ public sealed class FactSheet(Units units, bool sendNames)
             (PlaceKind.StraightAfterTurn, _) => "straight after " + name,
             _ => name,
         };
-        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = own });
+        // A name in letters that our voices do not know is for the eye. He hears the number then, or the place.
+        var isSpoken = own.Any(letter => char.IsAsciiLetterOrDigit(letter) || letter is >= '\u00C0' and <= '\u024F');
+        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = isSpoken ? own : "" });
     }
 
     /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>
@@ -104,10 +106,7 @@ public sealed class FactSheet(Units units, bool sendNames)
     public FactSheet Change(string key, string setting, string way) => Keep(key, FactKind.Change, float.NaN, way.Length > 0 ? $"{setting}: {way}" : setting);
 
     /// <summary>A name from outside. Left out when the driver sends car numbers only.</summary>
-    public FactSheet Name(string key, string text) => sendNames ? Outside(key, WithoutNumber(text), 24) : this;
-
-    /// <summary>iRacing puts a number behind a name that somebody else has, too, as in "Ann Smith2". Read aloud it would be the number of the car.</summary>
-    private static string WithoutNumber(string name) => name.AsSpan().TrimEnd("0123456789") is [.., var last] plain && char.IsLetter(last) ? plain.ToString() : name;
+    public FactSheet Name(string key, string text) => sendNames ? Outside(key, text, 24) : this;
 
     /// <summary>Any other text from outside, for example a chat message.</summary>
     public FactSheet Outside(string key, string text, int most) => Keep(key, FactKind.Name, float.NaN, Clean(text, most));

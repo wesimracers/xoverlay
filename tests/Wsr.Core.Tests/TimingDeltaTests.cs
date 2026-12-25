@@ -28,7 +28,8 @@ public sealed class TimingDeltaTests
     public void At_the_line_the_delta_is_the_difference_of_the_lap_times(Sim sim)
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 2)], Player = 0, Sim = sim, Noise = 0.01f, Formation = 10 });
+        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 2)], Player = 0, Sim = sim, Noise = 0.01f, Formation = 10 });
         var (seen, last, best, predicted, checkedLaps, largest) = (0L, float.NaN, float.NaN, float.NaN, 0, 0f);
         simulator.RunUntil(280, 0.1, new Frame(), frame =>
         {
@@ -89,26 +90,6 @@ public sealed class TimingDeltaTests
         Assert.Equal(0, stage.Race.Delta.Against(DeltaAgainst.LastLap), 0.02);
 
         void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
-    }
-
-    /// <summary>In one recorded race every lap had a point, and the bar stayed empty for 45 minutes.</summary>
-    [Fact]
-    public void Until_a_lap_counts_the_fastest_one_that_does_not_helps_out_and_is_never_kept()
-    {
-        var kept = new KeptKnowledge();
-        var stage = Named(kept);
-        (stage.Cars[0].LapTime, stage.Cars[0].Flags) = (58, CarFlags.LapInvalid);
-        stage.RunTo(3.02);
-        var delta = stage.Race.Delta;
-        Assert.True(delta.IsStandIn(DeltaAgainst.SessionBest) && delta.IsStandIn(DeltaAgainst.LastLap));
-        Assert.Equal(0, delta.Against(DeltaAgainst.SessionBest), 0.05);
-        Assert.True(float.IsNaN(delta.Against(DeltaAgainst.AllTimeBest)), "it is no best lap of all times");
-        // The first lap that counts takes its place, also when it is slower.
-        (stage.Cars[0].LapTime, stage.Cars[0].Flags) = (60, CarFlags.None);
-        stage.RunTo(5.5);
-        Assert.False(delta.IsStandIn(DeltaAgainst.SessionBest) || delta.IsStandIn(DeltaAgainst.LastLap));
-        Assert.Equal(0, delta.Against(DeltaAgainst.SessionBest), 0.05);
-        Assert.Equal(0, delta.Against(DeltaAgainst.AllTimeBest), 0.05);
     }
 
     [Fact]

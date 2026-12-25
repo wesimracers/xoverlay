@@ -32,7 +32,6 @@ public sealed partial class ButtonsPage : Page
 
     public override string Title => "Buttons";
     public override int Icon => Shapes.Keys;
-    public override bool StartsGroup => true;
     /// <summary>Keeps the controllers awake while the page is open. A pressed button redraws the page at once.</summary>
     public override double RefreshEvery => 1;
     public override IReadOnlyList<(string What, string Words)> Topics => [("Give a button a job", "hotkey shortcut key bind macro joystick assign")];

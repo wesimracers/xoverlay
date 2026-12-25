@@ -87,7 +87,9 @@ public sealed class Shell(IReadOnlyList<Page> pages)
         if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
         ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
         ui.Space(10);
-        var clicked = ui.SideMenu([.. _menu.Select(page => (page.Title, page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));
+        Span<(string, int)> entries = new (string, int)[_menu.Length];
+        for (var i = 0; i < _menu.Length; i++) entries[i] = (_menu[i].Title, _menu[i].Icon);
+        var clicked = ui.SideMenu(entries, _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));
         if (clicked >= 0)
         {
             (_page, _search) = (clicked, "");

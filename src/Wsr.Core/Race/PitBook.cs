@@ -46,10 +46,8 @@ public sealed class CarPits
     internal float FuelIn, EnergyIn;
     /// <summary>Session time the car left the lane after its latest visit, NaN while it is in or never was.</summary>
     internal double LeftAt = double.NaN;
-    /// <summary>In the lane, or out of it for less than a second: this stop is not in the book yet, and every plan still holds it.</summary>
-    public bool Visiting { get; internal set; }
-    /// <summary>The pit flag is on, but it may still be a flicker.</summary>
-    internal bool Unsure;
+    /// <summary>The pit flag is on: Unsure = it may still be a flicker, Visiting = it is not.</summary>
+    internal bool Unsure, Visiting;
     /// <summary>Seconds the car has not moved, 0 while it moves.</summary>
     internal float Still;
 
