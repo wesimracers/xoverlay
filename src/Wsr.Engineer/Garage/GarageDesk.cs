@@ -6,6 +6,7 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 using Notice = Wsr.Engineer.Talk.Notice;
 
 namespace Wsr.Engineer.Garage;
@@ -34,7 +35,7 @@ public sealed class GarageDesk
         Knows = Knowledge.Everything with
         {
             Picture = Picture, LookUps = [.. Lookups.All, .. GarageLookups.All],
-            LookUpAsync = LookUpAsync, HasGarage = true,
+            LookUpAsync = LookUpAsync, HasGarage = true, Words = () => lab.Words,
         };
     }
 
@@ -80,7 +81,8 @@ public sealed class GarageDesk
     internal bool IsAtWork(RaceState race) => _setup.IsAtWork || _race.IsAsking(race) || _race.Waits is not null;
 
     /// <summary>What he says to the last words or the last button at once.</summary>
-    internal IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies() => [.. _setup.TakeReplies(), .. _race.TakeReplies()];
+    /// <remarks>A question comes last, or it is forgotten behind the numbers of the race.</remarks>
+    internal IReadOnlyList<(string Call, FactSheet Facts)> TakeReplies() => _setup.AsksForWord ? [.. _race.TakeReplies(), .. _setup.TakeReplies()] : [.. _setup.TakeReplies(), .. _race.TakeReplies()];
 
     internal void BeginsToSpeak(RaceState race) => _setup.BeginsToSpeak(race);
 
@@ -96,14 +98,20 @@ public sealed class GarageDesk
             return true;
         }
         // "How was it?" "The rear was loose all race." That is noted, and then he hears the numbers.
-        var isAnswer = words.HasComplaint && _race.IsAsking(race);
+        var isAsked = _race.IsAsking(race);
+        // "Brutal." That was the race, and no word for the car.
+        if (isAsked && words.About != GarageWords.Of.Car) words = words with { Puzzle = "" };
         if (!_setup.Take(words, race, canThink)) return _race.Take(words, race, canThink);
-        if (isAnswer) _race.TellNow(race);
+        if (isAsked && (words.HasComplaint || _setup.AsksForWord)) _race.TellNow(race);
         return true;
     }
 
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>
-    internal bool TakeAnything(RaceState race, bool isForBrain) => _race.TakeAnything(race, isForBrain);
+    internal bool TakeAnything(Heard heard, RaceState race, bool canThink)
+    {
+        var isUnsure = heard.Kind == HeardKind.Unsure;
+        return _race.TakeAnything(race, isUnsure && canThink) || (isUnsure && !canThink && heard.Said.AsSpan().TrimEnd() is not [.., '?'] && _setup.TakeAnything(race));
+    }
 
     /// <summary>The text about a session is ready.</summary>
     public void HasWritten() => _race.HasWritten = true;
