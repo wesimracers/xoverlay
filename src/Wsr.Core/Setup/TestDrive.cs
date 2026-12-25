@@ -233,8 +233,8 @@ internal sealed class TestDrive
             _times.Clear();
         }
         _driven[Now] = onCar;
-        // For what he feels a cold tyre and a slow lap are good enough.
-        if (_isByFeel && why == ColdLap) why = "";
+        // For what he feels every whole lap is good enough: on cold tyres, behind another car, with a mistake.
+        if (_isByFeel && why is not (OutLap or InLap)) why = "";
         (_lapNote, _isOtherSetup) = (why, false);
         if (why.Length == 0)
         {

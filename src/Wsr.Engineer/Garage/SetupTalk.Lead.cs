@@ -40,6 +40,8 @@ internal sealed partial class SetupTalk
     private (Feeling What, FeelingPhase Where) _seen = NoComplaint;
     /// <summary>What was tried last goes again, and he has not heard that yet.</summary>
     private bool _comesOff;
+    /// <summary>What he says now is most likely the answer. On the track only for a while: later on "no" is said to something else.</summary>
+    private bool _awaits;
     /// <summary>What they work on, or have worked on last.</summary>
     private (Feeling What, FeelingPhase Where) _against = NoComplaint;
     /// <summary>The event and the car for which he has said that the setup is fixed: not again in qualifying and in the race.</summary>
@@ -191,6 +193,13 @@ internal sealed partial class SetupTalk
     private void FollowLead(RaceState race, TestForAi test)
     {
         var (drives, isIn) = (race.Frame.Player.Driving, IsIn(race));
+        _awaits = !drives || race.Now - _phaseSince < InThisRun;
+        // He was asked in the garage and has driven off without a word: then the car stays as it is, and nobody asks any more.
+        if (drives && _phaseSince < _wentOutAt)
+        {
+            if (test.Phase == TestPhase.Choose) lab.KeepAsIs();
+            else if (test.Phase == TestPhase.Ask && (_told & Told.Feeling) != 0) lab.Stop();
+        }
         switch (test.Phase)
         {
             case TestPhase.Load when isIn && Once(Told.ToDo): TellOne(test); break;
@@ -269,6 +278,8 @@ internal sealed partial class SetupTalk
     {
         var drives = race.Frame.Player.Driving;
         var isOther = words.HasComplaint && words.Complaint != test.Complaint;
+        // A lonely yes or no, long after he was asked.
+        if (!_awaits && !words.HasComplaint && (words.Has & ~(Says.Yes | Says.No | Says.Not | Says.Nothing | Says.Done)) == 0) return false;
         switch (test.Phase)
         {
             // "What should I change?"
