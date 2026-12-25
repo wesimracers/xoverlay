@@ -314,6 +314,11 @@ es-ES any  No tengo datos de energía de este coche.
 es-419 any  No tengo datos de energía de este auto.
 
 [answer.laps] 1
+? me.finished=yes
+en    any  The race is over.
+pt    any  A corrida acabou.
+es-ES any  La carrera ha terminado.
+es-419 any  La carrera terminó.
 ? session.last_lap=yes
 en    any  This is the last lap.
 pt-BR any  Essa é a última volta.
