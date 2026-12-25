@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
@@ -8,6 +9,7 @@ using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Tests.FactTests;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests.GarageTests;
 
@@ -16,7 +18,7 @@ public sealed class GarageBrainTests
 {
     private const string Manual = "RACER | GARAGE\nFRONT\nHEAVE SPRING\nIt holds the nose up. The spring goes from 90 to 450 N/mm in steps of 30.\nTIRE DATA\nCOLD PRESSURES\nStart with 152 kPa.\nRACER | USER MANUAL\t1\n";
 
-    private static GarageStage Garage(SessionKind kind = SessionKind.Testing, string language = "en") => new(GarageSetups.Gt3(), kind: kind, set: settings => settings.Engineer.Language = language, car: "bmwm4gt3", cars: new CarLibrary(), manual: _ => Manual);
+    private static GarageStage Garage(SessionKind kind = SessionKind.Testing, string language = "en", KeptKnowledge? shelf = null) => new(GarageSetups.Gt3(), kind: kind, set: settings => settings.Engineer.Language = language, shelf: shelf, car: "bmwm4gt3", cars: new CarLibrary(), manual: _ => Manual);
 
     /// <summary>One question to him, and what came of it.</summary>
     private static async Task<(Outcome Outcome, string Said, Planned Brain)> Ask(GarageStage stage, string question, params string[] rounds)
@@ -99,6 +101,19 @@ public sealed class GarageBrainTests
         var (_, said, brain) = await Ask(stage, "Why would you take off wing?", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", "It goes from {change_1.from} to {change_1.to}. Less wing moves the balance forward.");
         Assert.Equal("It goes from seven to six. Less wing moves the balance forward.", said);
         Assert.Contains("\"does\":\"", brain.LastRequest, StringComparison.Ordinal);
+    }
+
+    /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>
+    [Theory]
+    [InlineData(1, 3, "In this car you were better with more understeer, three of four times.")]
+    [InlineData(2, 2, "")]
+    public async Task He_knows_which_balance_suits_him_in_this_car(int less, int more, string expected)
+    {
+        var shelf = new KeptKnowledge();
+        shelf.Save(new KnowledgeKey("balance", Sim.IRacing, Car: "bmwm4gt3"), new SuitsDocument { Tracks = [new SuitsOnTrack("elsewhere", less, more)] }, SuitsJson.Default.SuitsDocument);
+        var (_, said, brain) = await Ask(Garage(shelf: shelf), "Which balance do I like?", """tool:get_setup {"about":"test_results"}""", "In this car you were better with more understeer, {suits_him.times} of {suits_him.of} times.");
+        Assert.Equal(expected, said);
+        Assert.Equal(expected.Length > 0, brain.LastRequest.Contains("more understeer", StringComparison.Ordinal));
     }
 
     [Theory]
