@@ -406,9 +406,10 @@ public sealed partial class Director
         return happened.Before > 0 ? sheet.Add("stint", happened.Before, FactKind.Laps) : sheet;
     }
 
-    /// <summary>The numbers of the sentence are still what the driver would call the same.</summary>
+    /// <summary>The numbers of the sentence are still what the driver would call the same, and "the car behind" has not become the one ahead.</summary>
     private static bool StillRight(Line line, FactSheet now)
     {
+        if (!line.Fits(now)) return false;
         foreach (var fact in line.Facts)
         {
             var found = false;

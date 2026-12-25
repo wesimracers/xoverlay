@@ -6,7 +6,14 @@ namespace Wsr.Engineer.Words;
 /// <param name="Urgency">0 cannot wait, 1 answers the driver, 2 is over soon, 3 is useful, 4 is nice.</param>
 /// <param name="Facts">What it rests on, for "Prove it".</param>
 /// <param name="Seconds">Estimated speaking time.</param>
-public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<Fact> Facts, float Seconds);
+public sealed record Line(string Call, int Urgency, string Text, IReadOnlyList<Fact> Facts, float Seconds)
+{
+    /// <summary>What has to be so for these words and is not said in them: "fight.he_is=behind".</summary>
+    internal IReadOnlyList<string> When { get; init; } = [];
+
+    /// <summary>These words would still be chosen. Whether the numbers in them have changed is another question.</summary>
+    internal bool Fits(FactSheet now) => When.All(condition => Phrases.Holds(condition, now));
+}
 
 /// <summary>
 /// The fixed calls: everything the engineer says without an AI. The texts are in Data/calls.txt, advice.txt, answers.txt, radio.txt and garage.txt,
@@ -60,7 +67,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
             {
                 if (check.Say(Agree(text, sheet), brief) is not var (words, facts)) return null;
                 _said[call] = turn + 1;
-                return new Line(call, found.Urgency, words, facts, time.Seconds(words));
+                return new Line(call, found.Urgency, words, facts, time.Seconds(words)) { When = part.Conditions };
             }
         }
         return null;

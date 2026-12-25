@@ -1,7 +1,9 @@
 using System.Text;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
 
@@ -63,6 +65,48 @@ public sealed class DirectorSprintTests
         Assert.Contains("laps.left", Calls(TalkLevel.Normal));
     }
 
+    /// <summary>
+    /// The sentence waits up to 40 seconds for a quiet place. In a crowd of ten cars two others may be between them by then, or he has gone past.
+    /// </summary>
+    [Theory]
+    [InlineData(5, 3), InlineData(38, 19), InlineData(24, 19), InlineData(38, 7)]
+    public void The_rival_he_names_is_the_next_car_at_the_moment_he_says_it(int player, int seed)
+    {
+        var race = Stage(TalkLevel.Normal, Planted.ShortOval with { Player = player, Seed = seed });
+        var past = new List<(double At, int[] Places, double[] Distances)>();
+        race.Then = state => past.Add((state.Now, [.. Enumerable.Range(0, Frame.MaxCars).Select(state.Standings.PlaceOf)], [.. Enumerable.Range(0, Frame.MaxCars).Select(car => state.Frame.Cars[car].RaceDistance)]));
+        race.Run(440, 0.2);
+        foreach (var (from, _, text, call) in race.Line.Heard.Where(heard => heard.Call.Name == "race.close"))
+        {
+            var (_, places, distances) = past.FindLast(look => look.At <= from);
+            var (mine, his, side) = (places[race.Race.Me], places[call.Car], distances[call.Car] < distances[race.Race.Me] ? "behind" : "ahead");
+            var named = call.Line!.Facts.Single(fact => fact.Path == "fight.place").Value;
+            Assert.True(Math.Abs(mine - his) == 1 && named == Math.Min(mine, his) && text.Contains(side, StringComparison.Ordinal), $"\"{text}\" at {from:f1}: he is P{his} and {side}, the driver P{mine}\n{race.Story()}");
+        }
+    }
+
+    /// <summary>His log keeps what he did not say too. A reason that comes back every second would push out what he has said.</summary>
+    [Theory]
+    [InlineData(TalkLevel.Quiet), InlineData(TalkLevel.Normal), InlineData(TalkLevel.Talkative)]
+    public void What_he_keeps_to_himself_does_not_come_again_and_again(TalkLevel level)
+    {
+        var race = Play(level);
+        Assert.InRange(race.Director.Calls.All.Count(remark => remark.Call == "race.close"), 1, 4);
+        Assert.InRange(race.Director.Calls.All.Count(), 6, 14);
+    }
+
+    /// <summary>The number is still right, but the words are not: the car behind has gone past while the sentence waited.</summary>
+    [Fact]
+    public void A_sentence_that_waits_is_made_again_when_its_words_are_not_right_any_more()
+    {
+        DirectorRace race = null!;
+        race = Stage(TalkLevel.Normal, Planted.ShortOval with { Player = 24, Seed = 19 }, (call, state, rules, subject) => call != "race.close" ? RacePicture.For(call, state, rules, subject)
+            : new FactSheet(rules.Units, false).Block("fight").Word("he_is", race.Line.Prepared.Exists(early => early.Name == call) ? "ahead" : "behind").Add("place", 3, FactKind.Place));
+        race.Run(Planted.ShortOval.Formation + 130, 0.2);
+        Assert.Equal("Car behind is your rival for P three.", race.Line.Prepared.First(early => early.Name == "race.close").Line!.Text);
+        Assert.Equal("Car ahead is your rival for P three.", race.Line.Heard.First(heard => heard.Call.Name == "race.close").Text);
+    }
+
     /// <summary>A longer race has enough to tell: strategy, stops, tyres. There nothing of this is said.</summary>
     [Fact]
     public void A_long_race_stays_as_it_was()
@@ -97,10 +141,12 @@ public sealed class DirectorSprintTests
         Assert.Equal(0, race.Times("start.place"));
     }
 
-    private static DirectorRace Play(TalkLevel level, DemoScript? script = null, double seconds = 440)
+    private static DirectorRace Play(TalkLevel level, DemoScript? script = null, double seconds = 440) => Stage(level, script ?? Planted.ShortOval).Run(seconds, 0.2);
+
+    private static DirectorRace Stage(TalkLevel level, DemoScript script, Func<string, RaceState, PictureRules, CallSubject, FactSheet>? facts = null)
     {
-        var race = new DirectorRace(script ?? Planted.ShortOval, set: settings => settings.Engineer.TalkLevel = level, knowledge: new KeptKnowledge()) { Alone = false };
+        var race = new DirectorRace(script, set: settings => settings.Engineer.TalkLevel = level, knowledge: new KeptKnowledge(), facts: facts) { Alone = false };
         race.Game = frame => Planted.Apart(frame, race.Info);
-        return race.Run(seconds, 0.2);
+        return race;
     }
 }

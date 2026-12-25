@@ -88,6 +88,12 @@ internal sealed class FightNotice() : Notice("fights")
     public override void Look(RaceState race)
     {
         if (Waits is { } waits && (!IsNear(race, waits.Subject.Car) || (waits.Call == "race.close" && race.Finish.LapsToGo < TooLate))) Drop();
+        // In a crowd others get in between. He may be the next one again a moment later: then it counts anew.
+        if (Waits is { Call: "race.close" } crowd && !IsNextToHim(race, crowd.Subject.Car))
+        {
+            Drop();
+            _rival = -1;
+        }
         var topic = race.Moment.Topic;
         // The board shows a fight for some seconds after it is over.
         if (!IsRacing(race) || topic.Car < 0 || topic.Kind is not (NowKind.Fight or NowKind.NotYourRace) || !IsNear(race, topic.Car))
