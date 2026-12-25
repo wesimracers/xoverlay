@@ -88,7 +88,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 **Every game keeps its own places.** The second game begins with a copy of the places in your first one; what you move, resize or switch off there stays there. Columns and options are the same in all games. The choice at the top of the page *Overlays* shows which game you are looking at. Choose the other one there to prepare its places before you start it.
 
-**Another layout for a car or a session:** *Overlays*, *Own layout for a car or session*. It switches by itself, or with a button. What you move in it is at the same place in every game, unless you choose a game for it.
+**Another layout for a car or a session:** *Overlays*, *Own layout for a car or session*. It switches by itself, or with a button.
 
 **Tyre wear in iRacing:** the game tells it only in the pits. The app learns how fast each compound wears for you, dry and on a drying track, and estimates the rest. That is why it says `~`.
 

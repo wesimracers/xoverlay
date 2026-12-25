@@ -163,16 +163,6 @@ public sealed class PagesTests
         Assert.False(Open("Overlays").Shows("Places in"));
     }
 
-    /// <summary>What he moves in such a layout moves in every game, so he is told.</summary>
-    [Fact]
-    public void A_layout_says_when_its_places_are_the_same_in_every_game()
-    {
-        const string told = "What you move in it";
-        var stage = Open("Overlays").Click("Own layout for a car or session");
-        Assert.True(stage.Shows(told), stage.Read());
-        Assert.False(stage.Click("Any game").Click("Le Mans Ultimate").Shows(told), stage.Read());
-    }
-
     [Fact]
     public void Gaps_in_the_standings_can_be_live()
     {

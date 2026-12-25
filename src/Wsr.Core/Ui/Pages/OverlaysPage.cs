@@ -531,7 +531,6 @@ public sealed class OverlaysPage : Page
         }
         string NameOf(string car) => app.Service<CarLibrary>().Find(car)?.Name ?? car;
         var rule = when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 } ? "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons)." : $"It comes by itself {WhenRows.InWords(when, NameOf)}.";
-        if (when is { Game: Sim.None, Cars.Count: 0 } && !settings.SamePlaces) rule += " What you move in it is at the same place in every game. Choose a game when it shall be for one only.";
         using (ui.Card("When it comes by itself", rule)) changed |= WhenRows.Draw(ui, when, "Any game", [(app.Status.CarPath, app.Status.Car)], NameOf);
         if (ui.Button("Remove this layout"))
         {
