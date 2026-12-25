@@ -9,7 +9,7 @@ public sealed class RelativeOverlay : Overlay
 {
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 5, OnByDefault = true,
+        Id = "relative", Title = "Relative", Purpose = "Who is near you on the road: fight or let go?", Rate = 10, OnByDefault = true,
         Columns =
         [
             CarColumns.Position, CarColumns.Number, CarColumns.Name, CarColumns.Car, CarColumns.Flag, CarColumns.Rating, CarColumns.Gained, CarColumns.Best, CarColumns.Average, CarColumns.Last,
@@ -90,7 +90,7 @@ public sealed class RelativeOverlay : Overlay
             list.Text(new Box(style.BarWidth, y, style.Unit * 2, style.RowHeight), "!", style.ValueBold, style.Theme.Caution, TextAlign.Center);
         var cells = new CarRow(context, style, list, row.Car, driver)
         {
-            Place = race.Standings.TryRow(row.Car, out var place) ? place.ClassPosition : race.Frame.Cars[row.Car].ClassPosition, SameLap = row.LapsApart == 0, Plate = plate.Plate, Ink = plate.Ink,
+            Place = race.Standings.TryRow(row.Car, out var place) ? place.ClassPosition : race.Frame.Cars[row.Car].ClassPosition, PlacesGained = place.PlacesGained, SameLap = row.LapsApart == 0, Plate = plate.Plate, Ink = plate.Ink,
         };
         foreach (var column in style.Columns)
         {

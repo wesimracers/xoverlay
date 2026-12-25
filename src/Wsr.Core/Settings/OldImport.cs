@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -36,7 +37,11 @@ public sealed record OldFiles(string Overlay, string Blacklist = "", string Revi
 }
 
 /// <summary>What came out of an import, in plain sentences for the driver.</summary>
-public sealed record ImportReport(IReadOnlyList<string> Taken, IReadOnlyList<string> Left, IReadOnlyList<DriverMark> Marks);
+public sealed record ImportReport(IReadOnlyList<string> Taken, IReadOnlyList<string> Left, IReadOnlyList<DriverMark> Marks)
+{
+    /// <summary>The widget at Pulsoid with his pulse, empty = none. Private: it belongs into the secret store and nowhere else.</summary>
+    public string Widget { get; init; } = "";
+}
 
 /// <summary>
 /// Brings the settings of Overlay Manager 1.2 into this app. Pure: it reads texts and never touches the old files. The old
@@ -98,6 +103,7 @@ public static class OldImport
     public static ImportReport Apply(OldFiles files, AppSettings into, IReadOnlyList<OverlaySpec> overlays, IReadOnlyList<Screen> screens, DateTimeOffset now)
     {
         List<string> taken = [], left = [];
+        var widget = "";
         using var parsed = Parse(files.Overlay);
         if (parsed is { RootElement: { ValueKind: JsonValueKind.Object } old })
         {
@@ -108,7 +114,9 @@ public static class OldImport
             TakeGarageCover(old, into.Stream, taken);
             var anew = NotTaken.Where(entry => entry.Values.Any(value => (Number(Child(old, entry.Settings), value.Name) ?? value.Start) != value.Start)).Select(entry => entry.InWords).ToArray();
             if (anew.Length > 0) left.Add($"Not taken over: {Format.List(anew)}.");
-            if (Text(Child(old, "heart_settings"), "widget_url").Length > 0) left.Add("Heart rate: connect Pulsoid once more.");
+            widget = WidgetIn(old);
+            if (widget.Length > 0) taken.Add("Your heart rate from Pulsoid");
+            else if (Text(Child(old, "heart_settings"), "widget_url").Length > 0) left.Add("Heart rate: the old address leads to no widget of Pulsoid. The page Chat shows how to get one.");
             if (Flag(Child(Child(old, "windows"), "racechat"), "enabled") == true)
             {
                 TakeChat(files.Chat, into.Chat, taken);
@@ -118,8 +126,17 @@ public static class OldImport
         else if (files.Overlay.Length > 0) left.Add("The settings of Overlay Manager could not be read.");
         var marks = Marks(files, now, left);
         if (marks.Count > 0) taken.Add(Format.Count(marks.Count, "marked driver"));
-        return new ImportReport(taken, left, marks);
+        return new ImportReport(taken, left, marks) { Widget = widget };
     }
+
+    /// <summary>The widget with which Overlay Manager shows his pulse, empty = none. For whoever brought his settings along before this app could read one.</summary>
+    public static string WidgetIn(OldFiles files)
+    {
+        using var parsed = Parse(files.Overlay);
+        return parsed is null ? "" : WidgetIn(parsed.RootElement);
+    }
+
+    private static string WidgetIn(JsonElement old) => Pulsoid.WidgetIn(Text(Child(old, "heart_settings"), "widget_url"));
 
     /// <summary>The id under which he had registered his chat at Twitch still counts: with it he only has to sign in.</summary>
     private static void TakeChat(string settings, ChatSettings chat, List<string> taken)

@@ -78,6 +78,7 @@ public sealed partial class Ui
         List = list;
         list.Begin(width, height, UiTheme.Window);
         _event = happened;
+        KeyTaken = _popup != 0;
         if (happened.Kind is UiEventKind.Move or UiEventKind.Down or UiEventKind.Up or UiEventKind.DoubleClick or UiEventKind.Wheel) (_mouseX, _mouseY) = (happened.X, happened.Y);
         if (happened.Kind == UiEventKind.Leave) _mouseX = _mouseY = -1;
         if (happened.Kind is UiEventKind.Key or UiEventKind.Down) _keyboard = happened.Kind == UiEventKind.Key;

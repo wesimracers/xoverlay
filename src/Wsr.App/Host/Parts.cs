@@ -3,11 +3,12 @@ using Wsr.App.Guard;
 using Wsr.App.Net;
 using Wsr.App.Sound;
 using Wsr.App.Windows;
+using Wsr.App.Workshop;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
 using Wsr.Core.Doctor;
-using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
+using Wsr.Core.Games;
 using Wsr.Core.Guard;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
@@ -17,14 +18,15 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Review;
-using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
-using Wsr.Core.Ui;
+using Wsr.Core.Setup;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Workshop;
 
 namespace Wsr.App.Host;
 
@@ -91,6 +93,7 @@ internal sealed class Parts : IDisposable
         Manuals = new ManualShelf(Path.Combine(folder, "manuals"), cars, _web, () => !Loop.Status.Driving, PdfProcess.ReadAsync);
         var pit = new IRacingPitCommands(Loop);
         var logins = new EngineerLogins(secrets, new ChatGptSignIn(_web, secrets, link => app.Post(() => WindowsDesktop.OpenLink(link))));
+        var oldApps = new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks));
         ChatService? chat = null;
         engineer = new EngineerService(new EngineerSurroundings
         {
@@ -124,20 +127,27 @@ internal sealed class Parts : IDisposable
         };
         Loop.Watch(target.Follow);
         Loop.Watch(view.Follow);
-        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy));
+        chat = new ChatService(app, Loop, Overlays, _web, secrets, folder, new ChatSound(engineer.Microphone, engineer.EarsFor, voice, new Speaker(sound), () => engineer.IsBusy), () => oldApps.Widget);
         var pages = new WebService(Loop, Overlays, secrets);
         var telemetry = new IRacingTelemetry(iRacing, Worker, app.Post, ownFolder);
         var quiet = new QuietRace(app.Post, ownFolder);
         var doctor = new DoctorService(app, Loop, Worker, memory.Knowledge) { Found = found => Overlays.Context.CheckUp = found };
         doctor.Add(() => [Checks.Logins(ownSecrets.Problem), Checks.Logins(secrets.Problem)]);
         updates = new UpdateService(app, Loop, doctor, _web);
+        var workplace = Path.Combine(ownFolder, "workshop");
+        var tools = new BuildTools(_web, workplace, Program.Commit, Program.Version.ToString(3), () => updates.GameRuns);
+        var workshop = new WorkshopDesk(new WorkshopSurroundings
+        {
+            Brain = () => engineer.Thinker, Spent = () => engineer.SpentUsd, MaySpend = () => engineer.MaySpend, Limit = () => app.Settings.Engineer.WorkshopLimit, Drives = () => Loop.Status.Driving,
+            Take = updates.TakeOwn, Post = app.Post, Changed = static () => MainWindow.Current?.Refresh(), Report = wish => WorkshopReport(app, updates, wish),
+        }, tools, workplace, Program.Commit, Math.Max(0, Program.Version.Revision), TimeProvider.System);
         var slow = new SlowWorker();
         var oldFiles = new AllTelemetryFiles((".ibt", new IbtFiles(IbtFiles.UsualPlace, cars, slow)), (".duckdb", lmu.RecordingsBy(slow)));
         // Whoever shares his data with others in the house still has old files of his own.
         var oldDrives = new Learning(isReal ? app.Folders.Own : memoryFolder, memory.Knowledge, oldFiles, cars, slow) { Driven = (sim, run, test) => lab.Learn(sim, run.Car.Path, run.Track.Key, test, run.Setup) };
         var learning = new LearningService(oldDrives, slow, [.. readers.SelectMany(reader => reader.ProcessNames)],
             () => isReal ? [("iRacing", IbtFiles.UsualPlace, "*.ibt"), ("Le Mans Ultimate", lmu.UserData is { Length: > 0 } root ? Path.Combine(root, "Telemetry") : "", "*.duckdb")] : []);
-        Services = [recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, updates];
+        Services = [recording, buttons, engineer, Ears, target, chat, pages, telemetry, lmu, new SetupService(lab, shops, places.Downloads, () => Loop.Status, () => updates.GameRuns), .. isReal ? [learning] : Array.Empty<IAppService>(), quiet, doctor, new WorkshopService(workshop, tools, app.Tell), updates];
 
         // What the settings pages ask for.
         app.Offer(cars);
@@ -161,13 +171,25 @@ internal sealed class Parts : IDisposable
         app.Offer<IPlanSignIn>(logins);
         app.Offer<IDataHome>(new DataHome(app, secrets));
         app.Offer<IHelpDesk>(updates);
+        app.Offer<IWorkshopDesk>(workshop);
         app.Offer<IOldTelemetry>(learning);
-        app.Offer<IOldApps>(new OldApps(file => InputForgeImport.Read(file) is var found ? (found.Settings, found.Notes) : default, marks => memory.Marks.Add(marks)));
+        app.Offer<IOldApps>(oldApps);
         Pages =
         [
             new InstallPage(), new FirstRunPage(), new HomePage(), new BeforeRacePage(), new AfterRacePage(), new RacesPage(), new SetupPage(), new TargetPage(), new OverlaysPage(), new LookPage(), new RacePage(), new EngineerPage(), new ButtonsPage(), new ChatPage(), new StreamPage(), new QuietPage(),
-            new GeneralPage(), new UpdatesPage(),
+            new GeneralPage(), new WorkshopPage(), new UpdatesPage(),
         ];
+    }
+
+    /// <summary>What he sees and what the app knows: the screen comes from the race thread, the state of the app from that of the window.</summary>
+    private async Task<string> WorkshopReport(AppHost app, UpdateService updates, string wish)
+    {
+        var (state, screen) = (new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously));
+        app.Post(() => state.SetResult(updates.Report));
+        Loop.Post(() => screen.SetResult(RaceMemory.Describe(Overlays.Context.Race, wish, Overlays.Shown())));
+        // Without a game the race thread looks up only every two seconds.
+        await Task.WhenAny(Task.WhenAll(state.Task, screen.Task), Task.Delay(5000)).ConfigureAwait(false);
+        return $"{(screen.Task.IsCompletedSuccessfully ? await screen.Task.ConfigureAwait(false) : "")}\n{(state.Task.IsCompletedSuccessfully ? await state.Task.ConfigureAwait(false) : "")}";
     }
 
     public Worker Worker { get; }

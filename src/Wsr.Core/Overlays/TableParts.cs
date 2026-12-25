@@ -196,13 +196,14 @@ public static class TableParts
         if (context.Pointed.Car == car && context.Race.Now < context.Pointed.Until) list.Stroke(new Box(0, y, list.Width, style.RowHeight), style.Theme.Key, Math.Max(2, style.Unit / 2));
     }
 
-    /// <summary>First letters of a car maker for the CAR column, from the car's name.</summary>
+    /// <summary>First letters of a car maker for the CAR column, from the car's name. A name that begins with a type keeps its number: "MX5", not "MXC" for an MX-5 Cup.</summary>
     public static ReadOnlySpan<char> Maker(Span<char> buffer, string carName)
     {
         var used = 0;
+        var isType = carName.AsSpan(0, carName.IndexOf(' ') is > 0 and var end ? end : carName.Length).ContainsAnyInRange('0', '9');
         foreach (var letter in carName)
         {
-            if (!char.IsLetter(letter)) continue;
+            if (!char.IsLetter(letter) && !(isType && char.IsAsciiDigit(letter))) continue;
             buffer[used++] = char.ToUpperInvariant(letter);
             if (used == 3) break;
         }
@@ -222,7 +223,7 @@ internal static class CarColumns
         Rating = new("rating", "iR", "Licence and iRating", 6.2f, Only: Sim.IRacing),
         Gained = new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
         Best = new("best", "BEST", "Best lap", 7, OnByDefault: false),
-        Average = new("average", "AVG", "Your average lap minus theirs", 5, OnByDefault: false),
+        Average = new("average", "±AVG", "Your average lap minus theirs", 5, OnByDefault: false),
         Last = new("last", "LAST", "Last lap", 7),
         Incidents = new("incidents", "INC", "Incident points (a guess for other iRacing drivers, not in rFactor 2)", 3.4f, OnByDefault: false, Not: Sim.RFactor2),
         Tyre = new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
@@ -247,6 +248,8 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
     public bool SameLap { get; init; }
     /// <summary>His last lap is the best one of the class.</summary>
     public bool Fastest { get; init; }
+    /// <summary>Places won since the start, for the column of that name. Null when nobody knows.</summary>
+    public int? PlacesGained { get; init; }
     public Rgba Plate { get; init; }
     public Rgba Ink { get; init; }
 
@@ -338,10 +341,10 @@ internal readonly ref struct CarRow(OverlayContext context, OverlayStyle style, 
 
     private void Gained(Box cell)
     {
-        if (!_race.Standings.TryRow(car, out var row)) return;
+        if (Place <= 0) return;
         Span<char> buffer = stackalloc char[12];
         var theme = style.Theme;
-        if (row.PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
+        if (PlacesGained is { } places) list.Text(cell, Format.Signed(buffer, places, 0), style.Value, places == 0 ? _label : places > 0 ? theme.Gain : theme.Loss, TextAlign.Right);
         else list.Text(cell, Format.Missing, style.Value, theme.Off, TextAlign.Right);
     }
 }

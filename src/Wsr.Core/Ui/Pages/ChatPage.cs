@@ -1,6 +1,7 @@
 using Wsr.Core.Chat;
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
@@ -27,6 +28,17 @@ public interface IChatDesk
     void Keep(string secret, string value);
 
     void TestObs();
+
+    /// <summary>His pulse on the screen now, 0 = none.</summary>
+    int Beats { get; }
+
+    /// <summary>Looks for heart rate straps, for some seconds. See <see cref="ChatView.Search"/>.</summary>
+    void SearchStraps();
+
+    void StopSearch();
+
+    /// <summary>From now on this one is his.</summary>
+    void Choose(Strap strap);
 }
 
 /// <summary>A sign-in that is going on, or why the last one failed.</summary>
@@ -68,8 +80,10 @@ public sealed record ChatView
     public bool TwitchClosed { get; init; }
     /// <summary>The login has ended.</summary>
     public bool YouTubeNeedsLogin { get; init; }
-    public bool PulsoidWantsId { get; init; }
-    public bool PulsoidClosed { get; init; }
+    /// <summary>The search for straps that goes on or has just ended, null = he looks for none.</summary>
+    public StrapSearch? Search { get; init; }
+    /// <summary>What his strap calls itself, empty = he has chosen none.</summary>
+    public string StrapName { get; init; } = "";
     public int YouTubeUsed { get; init; }
     public string Obs { get; init; } = "";
 }
@@ -84,7 +98,7 @@ public sealed class ChatPage : Page
     private double _shownSince;
     private string _draft = "";
     private int _draftNumber = -1;
-    private bool _wasOpen, _setsUpAnswers;
+    private bool _wasOpen, _setsUpAnswers, _otherWay, _noWidget;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -96,7 +110,7 @@ public sealed class ChatPage : Page
         var view = desk.View;
         ui.PageTitle("Chat", "Read Twitch, YouTube and Discord while you race, and answer with a button and your voice.");
         // Before the first chat is open there is nothing to read and nobody to answer. After that a broken line takes nothing away.
-        _wasOpen = view.Messages.Count > 0 || view.Services.Any(service => service.Key != ChatPlatform.Pulsoid && (_wasOpen || service.Value.Health == Health.Good));
+        _wasOpen = view.Messages.Count > 0 || view.Services.Any(service => service.Key != ChatPlatform.Heart && (_wasOpen || service.Value.Health == Health.Good));
         if (_wasOpen) Messages(ui, app, desk, view);
         else if (view.Note.Length > 0) ui.Notice(view.Note, UiTheme.Warn, Shapes.Info);
         // Two of them have a box called "Channel": without names of their own they would be one box.
@@ -179,10 +193,11 @@ public sealed class ChatPage : Page
     // ---- services ----
 
     /// <summary>The first line of every card: name, state in words, switch.</summary>
-    private static bool Switch(Ui ui, ChatView view, ChatPlatform platform, string title, string whenOff, ref bool on)
+    /// <param name="more">What changes too often for the state, behind it.</param>
+    private static bool Switch(Ui ui, ChatView view, ChatPlatform platform, string title, string whenOff, ref bool on, string more = "")
     {
         var status = on ? view.Services.GetValueOrDefault(platform) : null;
-        if (!ui.Row(title, status?.Text ?? whenOff, 180, out var place)) return false;
+        if (!ui.Row(title, status is null ? whenOff : status.Text + more, 180, out var place)) return false;
         if (status is not null)
         {
             var (word, color) = status.Health switch { Health.Good => ("Connected", UiTheme.Good), Health.Attention => ("Needs you", UiTheme.Warn), Health.Waiting => ("Waiting", UiTheme.Soft), _ => ("Not possible yet", UiTheme.Soft) };
@@ -318,25 +333,73 @@ public sealed class ChatPage : Page
         app.Save();
     }
 
-    private static void Heart(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
+    private void Heart(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
     {
         if (app.Overlays.FirstOrDefault(overlay => overlay is HeartOverlay) is not { } overlay) return;
         using var card = ui.Card();
         var on = app.Settings.Overlay(overlay.Spec, null, app.Status.Sim).On;
-        if (Switch(ui, view, ChatPlatform.Pulsoid, "Heart rate", "Your pulse on the screen, from a watch or a chest strap through the app Pulsoid.", ref on))
+        if (Switch(ui, view, ChatPlatform.Heart, "Heart rate", "Your pulse on the screen, straight from your strap or watch.", ref on, desk.Beats > 0 ? $" {desk.Beats} beats a minute." : ""))
         {
             app.Settings.Switch(overlay.Spec, on);
             app.Save();
         }
-        if (!on) return;
-        var signedIn = view.Kept.Contains(Pulsoid.Secret);
-        if (view.PulsoidWantsId)
+        if (!on)
         {
-            if (view.PulsoidClosed) Open(ui, "1. Register an app of your own at Pulsoid", "Any name, redirect address http://localhost. The secret beside the client ID is not needed.", "https://pulsoid.net/ui/api-clients");
-            if (OwnId(ui, view.PulsoidClosed ? "2. Paste its client ID here" : "Client ID of your own app", ref app.Settings.Chat.PulsoidClient)) app.Save();
+            if (view.Search is not null) desk.StopSearch();
+            return;
         }
-        if (view.PulsoidClosed) Secret(ui, desk, view, Pulsoid.Secret, "Or a token from Pulsoid", "With their paid plan you can make one yourself: pulsoid.net/ui/keys.");
-        else SignIn(ui, desk, view, ChatPlatform.Pulsoid, !signedIn || NeedsYou(view, ChatPlatform.Pulsoid), signedIn ? Pulsoid.Secret : "");
+        MyStrap(ui, desk, view);
+        // With a strap of his own a widget is only noise.
+        if (view.StrapName.Length == 0) Widget(ui, desk, view);
+    }
+
+    /// <summary>The first and simplest way: one search, one click.</summary>
+    private static void MyStrap(Ui ui, IChatDesk desk, ChatView view)
+    {
+        if (view.StrapName.Length > 0)
+        {
+            if (ui.Row("My strap", view.StrapName, 200, out var place))
+            {
+                var width = ui.ButtonWidth("Another one", -1);
+                var side = ui.Px(32);
+                if (ui.ButtonAt(new Box(place.Right - side - ui.Px(8) - width, place.Y + ((place.Height - side) / 2), width, side), "Another one", enabled: view.Search is not { Running: true })) desk.SearchStraps();
+                if (ui.IconAt(new Box(place.Right - side, place.Y + ((place.Height - side) / 2), side, side), "Forget my strap", Shapes.Trash)) desk.Keep(Strap.Secret, "");
+            }
+        }
+        else if (view.Search is null && ui.RowButton("My strap, directly", "Over the Bluetooth of this PC: no account, no phone, nothing to pair.", "Search", ButtonLook.Primary, also: "bluetooth watch")) desk.SearchStraps();
+        if (view.Search is not { } search || ui.Filter.Length > 0) return;
+        if (search.Running && ui.RowButton("Searching", "Wear the strap: on the table it may be silent.", "Stop")) desk.StopSearch();
+        for (var i = 0; i < search.Found.Count; i++)
+        {
+            var (strap, signal) = search.Found[i];
+            using var own = ui.Scope($"strap {i}");
+            if (ui.RowButton(strap.Name.Length > 0 ? strap.Name : Strap.Nameless, signal >= -60 ? "Strong signal." : signal >= -78 ? "Good signal." : "Weak signal: come closer, or give Bluetooth an antenna.", "This is mine", ButtonLook.Primary)) desk.Choose(strap);
+        }
+        if (search.Running) return;
+        if (search.Trouble.Length > 0) ui.Notice(search.Trouble, UiTheme.Warn, Shapes.Warning);
+        else if (search.Found.Count == 0) ui.Notice($"No strap found. {StrapLine.OneAtATime} An Amazfit shows itself only when \"Heart rate push\" is on in the app Zepp. Wear it, then search again.", UiTheme.Warn, Shapes.Info);
+        switch (ui.Buttons(("Search again", ButtonLook.Normal), ("Close", ButtonLook.Quiet)))
+        {
+            case 0: desk.SearchStraps(); break;
+            case 1: desk.StopSearch(); break;
+        }
+    }
+
+    private void Widget(Ui ui, IChatDesk desk, ChatView view)
+    {
+        var hasWidget = view.Kept.Contains(Pulsoid.Widget);
+        if (!hasWidget && !_otherWay)
+        {
+            _otherWay = ui.RowButton("Another way", "A widget of Pulsoid, for a strap that your phone holds or that is too far away.", "Show", also: "pulsoid");
+            return;
+        }
+        if (!hasWidget) Open(ui, "1. Copy the address of a widget", "Any widget will do, and the free plan is enough. Press Configure there and copy its URL.", "https://pulsoid.net/ui/configuration");
+        Secret(ui, desk, view, Pulsoid.Widget, hasWidget ? "Address of your Pulsoid widget" : "2. Paste it here", hasWidget ? "Kept encrypted on this PC: whoever has it can see your pulse." : "It begins with https://pulsoid.net/widget/view/.", typed =>
+        {
+            _noWidget = Pulsoid.WidgetIn(typed).Length == 0;
+            if (!_noWidget) desk.Keep(Pulsoid.Widget, typed);
+        });
+        if (_noWidget) ui.Notice("That was no address of a Pulsoid widget. Please copy it once more.", UiTheme.Warn, Shapes.Warning);
     }
 
     private static void Marks(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
@@ -378,13 +441,14 @@ public sealed class ChatPage : Page
     }
 
     /// <summary>A key, a token or a password. What is stored is never shown again.</summary>
-    private static void Secret(Ui ui, IChatDesk desk, ChatView view, string secret, string title, string help)
+    /// <param name="keep">Gets what was typed, when it has to be looked at first.</param>
+    private static void Secret(Ui ui, IChatDesk desk, ChatView view, string secret, string title, string help, Action<string>? keep = null)
     {
         if (!ui.Row(title, help, 260, out var place)) return;
         var kept = view.Kept.Contains(secret);
         var typed = "";
         var box = new Box(place.X, place.Y + ((place.Height - ui.Px(32)) / 2), place.Width - (kept ? ui.Px(40) : 0), ui.Px(32));
-        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
+        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) (keep ?? (text => desk.Keep(secret, text)))(typed);
         if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "Forget: " + title, Shapes.Trash)) desk.Keep(secret, "");
     }
 }

@@ -20,7 +20,7 @@ internal sealed record SuitsOnTrack(string Track, int Less, int More);
 
 internal sealed record SuitsDocument : KnowledgeDocument
 {
-    public IReadOnlyList<SuitsOnTrack> Tracks { get; init; } = [];
+    public IReadOnlyList<SuitsOnTrack> Tracks { get; set; } = [];
 }
 
 /// <summary>Adds up over all tracks what the comparisons of setups say about the balance that suits him in one car. Belongs to the worker.</summary>

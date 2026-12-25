@@ -1,5 +1,6 @@
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
+using Wsr.Core.Pulse;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Chat;
@@ -38,6 +39,12 @@ public sealed record ChatSurroundings
     public required Action<string> OpenLink { get; init; }
     public Action<ChatPanel> ShowPanel { get; init; } = _ => { };
     public Action<HeartRate> ShowHeart { get; init; } = _ => { };
+    /// <summary>Null = this PC cannot talk to straps.</summary>
+    public IStrapRadio? Straps { get; init; }
+    /// <summary>The widget with which Overlay Manager shows his pulse, out of its settings. Empty = none. Asked at most once.</summary>
+    public Func<string> OldWidget { get; init; } = () => "";
+    /// <summary>It was asked: that is remembered for good.</summary>
+    public Action SawOldWidget { get; init; } = () => { };
     /// <summary>A few words on the screen for two seconds.</summary>
     public Action<string> ShowNotice { get; init; } = _ => { };
     /// <summary>Null = no dictation.</summary>
@@ -46,5 +53,4 @@ public sealed record ChatSurroundings
     public IChatVoice? Voice { get; init; }
     public TimeProvider Time { get; init; } = TimeProvider.System;
     public string TwitchClient { get; init; } = ClientIds.Twitch;
-    public string PulsoidClient { get; init; } = ClientIds.Pulsoid;
 }

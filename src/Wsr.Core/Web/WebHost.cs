@@ -15,7 +15,8 @@ namespace Wsr.Core.Web;
 /// </summary>
 /// <param name="makePages">Called when the first page is wanted.</param>
 /// <param name="homeAddress">Our address in the home network, null = none. May take a moment.</param>
-public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISecretStore secrets) : IStreamPages, IDisposable
+/// <param name="holderOf">The name of the program that has a port, empty when nobody knows.</param>
+public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISecretStore secrets, Func<int, string>? holderOf = null) : IStreamPages, IDisposable
 {
     private const string WallName = "pit-wall-code", DoorName = "door-code";
     /// <summary>Without letters that look alike.</summary>
@@ -36,6 +37,9 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
 
     /// <summary>When something is in the way it tries again after this time.</summary>
     internal int TryAgainMs { get; init; } = 2000;
+
+    /// <summary>The last trouble with the port that stands in the diary, empty = it is open.</summary>
+    private string _told = "";
 
     /// <summary>Something is switched on.</summary>
     public bool On => IsWanted(_wanted.Stream);
@@ -155,7 +159,7 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
     }
 
     /// <summary>Makes sure that a server is open at this address, or none if it is empty. Returns what is wrong, in words for the user.</summary>
-    private static string KeepOpen(ref LocalServer? server, ref (string, int) place, string address, int port, Func<LocalRequest, LocalAnswer> answer)
+    private string KeepOpen(ref LocalServer? server, ref (string, int) place, string address, int port, Func<LocalRequest, LocalAnswer> answer)
     {
         if (server is not null && place == (address, port)) return "";
         Close(ref server);
@@ -164,15 +168,28 @@ public class WebHost(Func<WebPages> makePages, Func<IPAddress?> homeAddress, ISe
         {
             server = new LocalServer(IPAddress.Parse(address), port, answer);
             place = (address, port);
+            if (_told.Length > 0) Log.Info($"port {port} is open now");
+            _told = "";
             return "";
+        }
+        catch (SocketException error) when (error.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            var holder = holderOf?.Invoke(port) ?? "";
+            Tell($"port {port} is taken by {(holder.Length > 0 ? holder : "another program")}: the pages for OBS and phones wait until it is free");
+            return $"{(holder.Length > 0 ? $"{holder} already uses port {port}" : $"Another program already uses port {port}, perhaps the old Overlay Manager")}. Close it and this starts by itself.";
         }
         catch (SocketException error)
         {
-            Log.Error($"opening port {port}", error);
-            return error.SocketErrorCode == SocketError.AddressAlreadyInUse
-                ? $"Another program already uses port {port}, perhaps the old Overlay Manager. Close it and this starts by itself."
-                : $"Windows does not let this app use port {port}. Choose another one on the page Stream and phone, and change the addresses in OBS.";
+            Tell($"Windows does not let this app use port {port} ({error.SocketErrorCode})");
+            return $"Windows does not let this app use port {port}. Choose another one on the page Stream and phone, and change the addresses in OBS.";
         }
+    }
+
+    /// <summary>It is tried again every minute, for hours when nobody cares. In the diary the same thing stands once.</summary>
+    private void Tell(string trouble)
+    {
+        if (trouble != _told) Log.Warn(trouble);
+        _told = trouble;
     }
 
     private static void Close(ref LocalServer? server)

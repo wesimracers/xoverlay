@@ -69,7 +69,10 @@ public sealed class AlertsOverlay : Overlay
         }
         var flash = style.Look.Blinking && race.Now - _since < Flashing && (race.Now - _since) * FlashesPerSecond % 1 >= 0.5;
         if (kind >= 0) Draw(race, style, list, kind, !flash);
-        else if (context.Example) Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
+        if (kind >= 0 || !context.Example) return;
+        // Both places: whoever moves it must see how much of the screen it can take.
+        Card(style, list, style.Theme.Panel, style.Theme.Key, style.Theme.Caution, "CLOSING FAST", "0.9 s");
+        Strip(style, list, lit: true, "");
     }
 
     /// <summary>Keeps count of what is true and since when. Little fuel is nothing for rivals who watch the stream.</summary>
@@ -218,12 +221,6 @@ public sealed class AlertsOverlay : Overlay
     /// <summary>Who comes is behind: a thin strip at the lower edge, blue with a white stripe at both ends as on the real flag.</summary>
     private static void Blue(RaceState race, OverlayStyle style, DisplayList list, bool lit)
     {
-        var theme = style.Theme;
-        var strip = Box.FromEdges(0, list.Height - StripHeight(style), list.Width, list.Height);
-        list.Fill(strip, theme.FlagBlue);
-        if (lit)
-            foreach (var x in (ReadOnlySpan<int>)[strip.X + style.Unit, strip.Right - style.Unit - strip.Height]) list.Shape(new Box(x, strip.Y, strip.Height, strip.Height), Stripe, Rgba.White);
-        Span<char> buffer = stackalloc char[24];
         var who = "";
         foreach (ref readonly var row in race.Relative.Behind)
         {
@@ -231,6 +228,17 @@ public sealed class AlertsOverlay : Overlay
             who = race.Info.Driver(row.Car) is { } driver ? ClassPlates.For(driver, style.Plates, 1).Code : "";
             break;
         }
+        Strip(style, list, lit, who);
+    }
+
+    private static void Strip(OverlayStyle style, DisplayList list, bool lit, string who)
+    {
+        var theme = style.Theme;
+        var strip = Box.FromEdges(0, list.Height - StripHeight(style), list.Width, list.Height);
+        list.Fill(strip, theme.FlagBlue);
+        if (lit)
+            foreach (var x in (ReadOnlySpan<int>)[strip.X + style.Unit, strip.Right - style.Unit - strip.Height]) list.Shape(new Box(x, strip.Y, strip.Height, strip.Height), Stripe, Rgba.White);
+        Span<char> buffer = stackalloc char[24];
         list.Text(strip, who.Length > 0 ? Format.Line(buffer, $"BLUE FLAG  {who}") : "BLUE FLAG", style.ValueBold, theme.Panel, TextAlign.Center);
     }
 }

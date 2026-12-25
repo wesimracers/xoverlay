@@ -32,10 +32,10 @@ public interface IKnowledge
 /// </summary>
 public abstract record KnowledgeDocument
 {
-    public string GameBuild { get; init; } = "";
+    public string GameBuild { get; set; } = "";
     /// <summary>Filled in by the store, like <see cref="Format"/>.</summary>
-    public DateTimeOffset SavedAt { get; init; }
-    public int Format { get; init; } = 1;
+    public DateTimeOffset SavedAt { get; set; }
+    public int Format { get; set; } = 1;
     /// <summary>The newest format this version of the app can read. A document whose numbers get another meaning overrides it with the next number; older ones then arrive with their old <see cref="Format"/>.</summary>
     [JsonIgnore]
     public virtual int Understands => 1;

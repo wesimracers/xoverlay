@@ -1,7 +1,7 @@
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
-using Wsr.Core.Settings;
+using Wsr.Core.Pulse;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 
@@ -9,7 +9,7 @@ namespace Wsr.Core.Chat;
 
 public sealed partial class ChatDesk
 {
-    private static readonly string[] Secrets = [TwitchAccount.Secret, YouTubeChat.Secret, YouTubeChat.KeySecret, DiscordChat.Secret, Pulsoid.Secret, Obs.Secret];
+    private static readonly string[] Secrets = [TwitchAccount.Secret, YouTubeChat.Secret, YouTubeChat.KeySecret, DiscordChat.Secret, Strap.Secret, Pulsoid.Widget, Obs.Secret];
     private readonly Dictionary<ChatPlatform, Link> _links = [];
     /// <summary>Names of the stored secrets, and how often each has changed since the start: a link with an old one begins anew.</summary>
     private readonly HashSet<string> _kept = [];
@@ -27,7 +27,7 @@ public sealed partial class ChatDesk
         public CancellationTokenSource Stop { get; } = new();
         public IChatSource? Source { get; private set; }
         public IReadOnlyList<ChatRoom> Rooms { get; private set; } = [];
-        public PartStatus Status { get; private set; } = new(platform.ToString(), Health.Waiting, "Starting.");
+        public PartStatus Status { get; private set; } = new(NameOf(platform), Health.Waiting, "Starting.");
 
         public void Run(IChatSource source)
         {
@@ -38,7 +38,7 @@ public sealed partial class ChatDesk
         /// <summary>The heart rate says the same every second: that is no news.</summary>
         public void Tell(Health health, string text) => desk.Post(() =>
         {
-            var status = new PartStatus(platform.ToString(), health, text);
+            var status = new PartStatus(NameOf(platform), health, text);
             if (IsInUse && status != Status) (Status, desk._changed) = (status, true);
         });
 
@@ -57,6 +57,16 @@ public sealed partial class ChatDesk
 
         void IChatSink.Rooms(IReadOnlyList<ChatRoom> rooms) => Order(() => Rooms = rooms);
 
+        /// <summary>A pulse. The last word of a link that has just been replaced must not take the number of the new one away.</summary>
+        public void Show(HeartRate rate) => desk.Post(() =>
+        {
+            if (!IsInUse && desk._links.ContainsKey(platform)) return;
+            desk._beats = rate.Beats;
+            desk._world.ShowHeart(rate);
+        });
+
+        private static string NameOf(ChatPlatform platform) => platform == ChatPlatform.Heart ? "Heart rate" : platform.ToString();
+
         private bool IsInUse => ReferenceEquals(desk._links.GetValueOrDefault(platform), this);
 
         private void Order(Action what) => desk.Post(() =>
@@ -71,7 +81,6 @@ public sealed partial class ChatDesk
 
     /// <summary>For a new sign-in: the id of this app, or one of the driver's own. Empty: nobody can sign in. A login that is there keeps the one it was made with.</summary>
     private string TwitchClient => _world.TwitchClient.Length > 0 ? _world.TwitchClient : _settings.Chat.TwitchClient;
-    private string PulsoidClient => _world.PulsoidClient.Length > 0 ? _world.PulsoidClient : _settings.Chat.PulsoidClient;
 
     /// <summary>
     /// Takes over what is stored under one name. Never more than that: a second object for a login that is in use would renew
@@ -90,6 +99,9 @@ public sealed partial class ChatDesk
             case YouTubeChat.Secret:
                 _google?.Retire();
                 _google = Login.Load(_world.Web, _world.Secrets, "YouTube", YouTubeChat.Secret, GoogleSignIn.TokenAt);
+                break;
+            case Strap.Secret:
+                _strap = Strap.Parse(_world.Secrets.Read(secret) ?? "");
                 break;
         }
     }
@@ -122,11 +134,7 @@ public sealed partial class ChatDesk
             else link.Tell(Health.Attention, "Discord needs the token of your own bot first.");
         });
         (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Choose(chat.DiscordChannels);
-        Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{PulsoidClient}/{Changes(Pulsoid.Secret)}", link =>
-        {
-            if (_world.Secrets.Read(Pulsoid.Secret) is { Length: > 0 } stored) Start(() => Pulsoid.RunAsync(_world.Web, Pulsoid.KeyIn(stored), _world.ShowHeart, link.Tell, _world.Time, link.Stop.Token));
-            else link.Tell(Health.Attention, PulsoidClient.Length == 0 ? "This version is not registered at Pulsoid. An id or a token of your own makes it work." : "Sign in to Pulsoid first.");
-        });
+        FollowPulse();
         _marksByItself = _settings.Recording.MarkObsReplay && _settings.Stream.ObsAddress.Length > 0;
         _active = _links.Count > 0 || _settings.Stream.ObsAddress.Length > 0 || chat.TwitchMarks;
     }
@@ -143,16 +151,6 @@ public sealed partial class ChatDesk
 
     private int Changes(string secret) => _changes.GetValueOrDefault(secret);
 
-    /// <summary>The heart rate is fetched exactly while some screen shows it: the driver's, a layout, the stream page or a phone.</summary>
-    private bool ShowsHeart()
-    {
-        return Shows(_settings.Overlays) || InAGame(_settings.Places) || _settings.Layouts.Any(layout => Shows(layout.Overlays) || InAGame(layout.Places))
-            || (_settings.Stream.Page.On && Shows(_settings.Stream.Page.Overlays)) || (_settings.Stream.Phone.On && Shows(_settings.Stream.Phone.Overlays));
-
-        static bool Shows(Dictionary<string, OverlaySettings> overlays) => overlays.GetValueOrDefault(HeartOverlay.Id)?.On == true;
-        static bool InAGame(Dictionary<Sim, Dictionary<string, OverlayPlace>> places) => places.Values.Any(there => there.GetValueOrDefault(HeartOverlay.Id)?.On == true);
-    }
-
     private bool CanWrite(ChatPlatform platform) =>
         _settings.Chat.Replies && _links.GetValueOrDefault(platform) is { Rooms.Count: > 0, Source: not null } && (platform != ChatPlatform.Twitch || _twitch?.Allows(TwitchAccount.WriteRight) == true);
 
@@ -163,9 +161,10 @@ public sealed partial class ChatDesk
         var forget = value.Length == 0;
         // A key copied from a web page may bring spaces, line breaks and letters nobody can see. A password may hold any letter.
         if (secret != Obs.Secret) value = new string([.. value.Where(letter => letter is > ' ' and <= '~')]);
+        if (secret == Pulsoid.Widget) value = Pulsoid.WidgetIn(value);
         if (value.Length == 0 && !forget)
         {
-            Say("That is no key. Please copy it once more.");
+            Say(secret == Pulsoid.Widget ? "That is no address of a Pulsoid widget. Please copy it once more." : "That is no key. Please copy it once more.");
             return;
         }
         var old = _world.Secrets.Read(secret);
@@ -196,8 +195,6 @@ public sealed partial class ChatDesk
         {
             TwitchAccount.Secret => Json.Form("https://id.twitch.tv/oauth2/revoke", "client_id", Login.ClientIn(old), "token", Login.KeyIn(old)),
             YouTubeChat.Secret => Json.Form("https://oauth2.googleapis.com/revoke", "token", Login.KeyIn(old)),
-            // A token the user has made himself may be in use elsewhere.
-            Pulsoid.Secret when Pulsoid.KeyIn(old) != old => Json.Form("https://dev.pulsoid.net/oauth2/revoke", "token", Pulsoid.KeyIn(old)),
             _ => null,
         };
         if (call is not null) Start(() => _world.Web.JsonAsync(call, _over.Token));
@@ -208,7 +205,7 @@ public sealed partial class ChatDesk
         _signingIn?.Cancel();
         var stop = _signingIn = new CancellationTokenSource();
         (_signIn, _hurry) = (new SignInStep(platform, "", ""), true);
-        var (rights, twitch, pulsoid) = (TwitchRights, TwitchClient, PulsoidClient);
+        var (rights, twitch) = (TwitchRights, TwitchClient);
         Start(async () =>
         {
             var trouble = "";
@@ -217,7 +214,6 @@ public sealed partial class ChatDesk
                 await (platform switch
                 {
                     ChatPlatform.Twitch => WithCodeAsync(CodeSignIn.Twitch, twitch, rights, TwitchAccount.Secret),
-                    ChatPlatform.Pulsoid => WithCodeAsync(CodeSignIn.Pulsoid, pulsoid, Pulsoid.Right, Pulsoid.Secret),
                     _ => AtGoogleAsync(),
                 }).ConfigureAwait(false);
             }

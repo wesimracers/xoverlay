@@ -69,6 +69,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 | Worker | files, texts of the game, strategy search, learning | energy-saving mode, except while the overlays wait for it after a restart in a race, and when the app ends. Beside a game a job takes a few milliseconds or comes in portions: a thread that is busy for a whole second delays a third of the pictures of a game that fills every core |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and memory only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
+| Strap | exists only while a heart rate strap is searched, connected or listened to (`WindowsStraps`) | asks once a second whether the line stands. Every step has a limit, and when Windows does not answer the thread is left behind |
 | Network | ordinary async code | every call has a time limit |
 | Radio | the talk button, the lines to the AI services, every word that is said | no thread of its own: one step after the other on the thread pool, and nothing at all while nobody talks |
 

@@ -19,8 +19,13 @@ public enum RelativeRole : byte
 public struct RelativeRow
 {
     public int Car;
-    /// <summary>Seconds on the road. Positive = the car is ahead of the player, negative = behind.</summary>
+    /// <summary>
+    /// Seconds on the road, counted as iRacing's own Relative does it: what the player's car needs for the way between the two, whoever is in
+    /// front and whatever the other one drives, see <see cref="PaceCurves.AsInTheGame"/>. Positive = the car is ahead of the player, negative = behind.
+    /// </summary>
     public float Interval;
+    /// <summary>Seconds until the one behind is where the one ahead is now, at its own pace: a prototype is here sooner than <see cref="Interval"/> says. For traffic.</summary>
+    public float Arrives;
     public Trust Trust;
     /// <summary>Distance on the road in metres, same sign.</summary>
     public float Metres;
@@ -83,9 +88,11 @@ public sealed class RelativeBoard : RaceModule
                 if (ahead && LapPlace.Way(here.LapFraction, other.LapFraction) <= 0) gap = Reading.Estimated(road * Race.Track.Length / other.Speed);
                 else if (Race.Curves.Since(ahead ? car : me, ahead ? here.LapFraction : place) is > 0 and var since) gap = Reading.Estimated(since);
             }
+            var shown = Race.Curves.AsInTheGame(me, here.LapFraction, car, place);
+            if (!shown.IsKnown) shown = gap;
             var row = new RelativeRow
             {
-                Car = car, Interval = ahead ? gap.Value : -gap.Value, Trust = gap.Trust, Metres = road * Race.Track.Length, LapsApart = LapsApart(here, other, road),
+                Car = car, Interval = ahead ? shown.Value : -shown.Value, Arrives = gap.Value, Trust = shown.Trust, Metres = road * Race.Track.Length, LapsApart = LapsApart(here, other, road),
             };
             row.Role = RoleOf(mine, driver, row.LapsApart);
             if (ahead) Insert(_ahead, ref _aheadCount, row, road);

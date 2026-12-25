@@ -16,7 +16,7 @@ public sealed record OwnWord(string Word, Feeling Means, FeelingPhase Where, int
 
 internal sealed record OwnWordsDocument : KnowledgeDocument
 {
-    public IReadOnlyList<OwnWord> Words { get; init; } = [];
+    public IReadOnlyList<OwnWord> Words { get; set; } = [];
 }
 
 /// <summary>What the driver's own words for his car mean. Only what he has said or written himself gets in here, and it goes with everything else that is erased. Changed on the worker, read by anybody.</summary>

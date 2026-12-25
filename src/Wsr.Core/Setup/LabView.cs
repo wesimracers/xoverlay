@@ -11,7 +11,7 @@ internal sealed record LabPlace(Sim Sim, string Car, string CarName, string Trac
 /// <summary>Where the driver has tested, the newest first. The page can open them without the game.</summary>
 internal sealed record PlacesDocument : KnowledgeDocument
 {
-    public IReadOnlyList<LabPlace> Places { get; init; } = [];
+    public IReadOnlyList<LabPlace> Places { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, UseStringEnumConverter = true)]

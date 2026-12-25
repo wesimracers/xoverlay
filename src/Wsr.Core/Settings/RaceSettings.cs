@@ -61,7 +61,7 @@ public sealed class RaceSettings
     public float MostFuelPerLap = 50;
     /// <summary>The closing alert: the gap ahead is below ClosingGap seconds and shrinks by ClosingRate seconds per second for ClosingTime seconds.</summary>
     public float ClosingRate = 0.8f, ClosingGap = 5, ClosingTime = 2;
-    /// <summary>Gaps in the standings of iRacing: false = as the game measures them at the line, once per lap. True = measured all the time; on the line both say the same.</summary>
+    /// <summary>The table of the standings in a race: false = places, gaps and intervals stand still until his car comes over the line. True = they change all the time.</summary>
     public bool LiveGaps;
     /// <summary>Read rain forecast and pit-stop times from the page LMU serves on this PC, at most twice per session, only in the garage.</summary>
     public bool LmuLocalPage;

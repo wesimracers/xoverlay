@@ -43,7 +43,7 @@ public sealed class CarNames
 
 internal sealed record CarNamesDocument : KnowledgeDocument
 {
-    public Dictionary<string, string> Cars { get; init; } = [];
+    public Dictionary<string, string> Cars { get; set; } = [];
 }
 
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]

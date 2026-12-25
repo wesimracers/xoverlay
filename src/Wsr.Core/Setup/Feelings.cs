@@ -16,7 +16,7 @@ public sealed record FeelingCheck(FeelingNote Note, bool? Agrees);
 
 internal sealed record FeelingDocument : KnowledgeDocument
 {
-    public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
+    public IReadOnlyList<FeelingScore> Scores { get; set; } = [];
 }
 
 /// <summary>Puts what the driver feels beside what was measured, and learns how far his feeling can be trusted. Belongs to the worker.</summary>

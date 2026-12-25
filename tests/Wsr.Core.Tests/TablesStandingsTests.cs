@@ -3,6 +3,7 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Tests;
@@ -19,7 +20,17 @@ public sealed class TablesStandingsTests
         var column = picture.Style.Columns[0];
         var rows = picture.Texts.Where(text => text.Box.X == column.X && text.Box.Width == column.Width && int.TryParse(text.Text, out _)).Select(text => (Middle: text.Box.Y + (text.Box.Height / 2), text.Text));
         var dots = picture.Texts.Where(text => text.Text.StartsWith('·')).Select(text => (Middle: text.Box.Y + (text.Box.Height / 2), Text: "..."));
-        return string.Join(' ', rows.Concat(dots).OrderBy(row => row.Middle).Select(row => row.Text));
+        // Below it the other classes begin with a place one of their own.
+        var last = 0;
+        return string.Join(' ', rows.Concat(dots).OrderBy(row => row.Middle).Select(row => row.Text).TakeWhile(text => text == "..." || (int.Parse(text) is var place && place > last && (last = place) > 0)));
+    }
+
+    /// <summary>As many cars as he can choose, of every class.</summary>
+    private static OverlaySettings Everybody(params string[] columns)
+    {
+        var all = TablesStage.With(("top", "10"), ("ahead", "15"), ("behind", "15"), ("others", "5"));
+        if (columns.Length > 0) all.Columns = [.. columns.Select(id => new ColumnSettings { Id = id })];
+        return all;
     }
 
     /// <summary>What stands in a column of the row with this car number. The text is null when nothing does.</summary>
@@ -60,8 +71,10 @@ public sealed class TablesStandingsTests
 
     /// <summary>The window keeps its size while he drives. Who goes out first and gets company on the track had two rows of other classes there, and did not find himself in the table.</summary>
     [Theory]
-    [InlineData(12, "1 2 3 ... 6 7 8 9 10 11 12", 2)]
-    [InlineData(11, "1 2 3 ... 6 7 8 9 10 11 12", 1)]
+    [InlineData(14, "1 2 3 ... 6 7 8 9 10 11 12", 2)]
+    [InlineData(13, "1 2 3 ... 6 7 8 9 10 11 12", 1)]
+    [InlineData(12, "1 2 3 ... 6 7 8 9 10 11 12", 1)]
+    [InlineData(11, "1 2 3 ... 6 7 8 9 10 11 12", 0)]
     [InlineData(8, "1 2 3 ... 6 7 8 9 10", 0)]
     [InlineData(5, "1 ... 6 7 8 9", 0)]
     [InlineData(2, "8 9", 0)]
@@ -69,28 +82,33 @@ public sealed class TablesStandingsTests
     public void Who_joins_while_he_drives_takes_no_row_away_from_him(int rows, string expected, int others)
     {
         var full = TablesStage.Draw(new StandingsOverlay(), Race(19));
-        var picture = new TablePicture(new StandingsOverlay(), Race(19), full.Style, full.Fonts, full.Width, full.Height - ((12 - rows) * full.Style.RowHeight));
+        var picture = new TablePicture(new StandingsOverlay(), Race(19), full.Style, full.Fonts, full.Width, full.Height - ((14 - rows) * full.Style.RowHeight));
         Assert.Equal(expected, Places(picture));
         Assert.Equal(others, picture.Texts.Count(text => text.Text is "GTP" or "P2" && text.Box.Y > full.Style.RowHeight));
         // The head and the headings stay free.
         Assert.All(picture.Texts.Where(text => text.Box.Height == full.Style.RowHeight), text => Assert.True(text.Box.Y == 0 || text.Box.Y >= full.Style.RowHeight + full.Style.HeaderHeight, text.Text));
     }
 
-    [Fact]
-    public void Other_classes_have_one_line_each_with_their_leader()
+    /// <summary>His word: the classes must stand apart in the car as they do outside of it, and out of the car there are not more cars than he has set.</summary>
+    [Theory]
+    [InlineData("0", 0)]
+    [InlineData("1", 1)]
+    [InlineData("3", 3)]
+    public void Every_other_class_has_a_heading_and_its_first_cars_in_the_car_and_out_of_it(string others, int rows)
     {
-        var context = TablesStage.Shared();
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        var race = context.Race;
-        foreach (var table in race.Standings.Classes)
+        var race = TablesStage.Shared().Race;
+        var (driving, garage) = (Lines(garage: false), Lines(garage: true));
+        Assert.Equal(driving, garage);
+        foreach (var table in race.Standings.Shown)
         {
-            var code = ClassPlates.For(race.Info.Driver(table.Rows[0].Car)!, PlateStyle.RealPlates, 1).Code;
-            var line = picture.Line(code);
-            if (table == race.Standings.Mine) Assert.StartsWith($"{code} P{table.Rows.ToArray().First(row => row.Car == race.Me).ClassPosition} /14", line, StringComparison.Ordinal);
-            else Assert.StartsWith($"{code} {race.Info.Driver(table.Rows[0].Car)!.CarNumber} ", line, StringComparison.Ordinal);
+            var isMine = table.ClassId == race.Standings.Mine!.ClassId;
+            var heading = $"{ClassPlates.For(race.Info.Driver(table.Rows[0].Car)!, PlateStyle.RealPlates, 1).Code} {(isMine ? $"P{table.Rows.ToArray().First(row => row.Car == race.Me).ClassPosition} /14" : $" {table.Count}  CARS")}";
+            var at = Array.FindIndex(driving, line => line.StartsWith(heading, StringComparison.Ordinal));
+            Assert.Equal(isMine || rows > 0, at >= 0);
+            for (var i = 0; !isMine && i < rows; i++) Assert.StartsWith($"{i + 1} {race.Info.Driver(table.Rows[i].Car)!.CarNumber} ", driving[at + 1 + i], StringComparison.Ordinal);
         }
-        Assert.DoesNotContain(TablesStage.Draw(new StandingsOverlay(), context, TablesStage.With(("others", "0"))).Lines, line => line.StartsWith("GTP", StringComparison.Ordinal));
-        Assert.Equal(2, TablesStage.Draw(new StandingsOverlay(), context, TablesStage.With(("others", "3"))).Lines.Count(line => line.StartsWith("GTP", StringComparison.Ordinal) || line.StartsWith("P2", StringComparison.Ordinal)));
+
+        string[] Lines(bool garage) => TablesStage.Draw(new StandingsOverlay(), new OverlayContext(race) { Garage = garage }, TablesStage.With(("others", others))).Lines;
     }
 
     /// <summary>Every number stands where it belongs, also in classes the driver does not race in: his old complaint.</summary>
@@ -98,36 +116,52 @@ public sealed class TablesStandingsTests
     public void Gaps_of_every_class_are_those_to_its_own_leader()
     {
         var context = TablesStage.Shared();
-        context = new OverlayContext(context.Race) { Garage = true };
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
+        var picture = TablesStage.Draw(new StandingsOverlay(), context, Everybody());
         var race = context.Race;
         var (gap, interval) = (picture.Style.Columns[^2], picture.Style.Columns[^1]);
         Assert.Equal(("gap", "interval"), (gap.Spec.Id, interval.Spec.Id));
         Span<char> buffer = stackalloc char[16];
-        foreach (var table in race.Standings.Classes)
-            for (var i = 1; i < table.Count; i++)
+        foreach (var table in race.Standings.Shown)
+            for (var i = 1; i < (table.ClassId == race.Standings.Mine!.ClassId ? table.Count : Math.Min(5, table.Count)); i++)
             {
                 var row = table.Rows[i];
                 var y = picture.Texts.First(text => text.Text == race.Info.Driver(row.Car)!.CarNumber && text.Box.X == picture.Style.Columns[1].X).Box.Y;
                 var written = picture.Texts.Where(text => text.Box.Y == y).ToArray();
                 Assert.Equal(row.LapsDown > 0 ? $"{row.LapsDown}L" : Format.Number(buffer, row.GapToLeader, row.GapToLeader >= 99.95f ? 0 : 1).ToString(), Assert.Single(written, text => text.Box.X == gap.X).Text);
-                Assert.Equal(Format.Number(buffer, row.Interval, row.Interval >= 99.95f ? 0 : 1).ToString(), Assert.Single(written, text => text.Box.X == interval.X).Text);
+                Assert.Equal(row.IntervalLaps > 0 ? $"{row.IntervalLaps}L" : Format.Number(buffer, row.Interval, row.Interval >= 99.95f ? 0 : 1).ToString(), Assert.Single(written, text => text.Box.X == interval.X).Text);
             }
+    }
+
+    [Theory]
+    [InlineData("MX-5 Cup", "MX5")]
+    [InlineData("BMW M2 CS", "BMW")]
+    [InlineData("Porsche 911 RSR", "POR")]
+    [InlineData("Corvette C8.R", "COR")]
+    [InlineData("911 GT3 R", "911")]
+    [InlineData("", "")]
+    public void Three_letters_say_which_car_it_is(string name, string expected) => Assert.Equal(expected, TableParts.Maker(new char[8], name).ToString());
+
+    /// <summary>"-5.6" under "AVG" is no average.</summary>
+    [Fact]
+    public void The_heading_of_the_averages_says_that_they_are_differences()
+    {
+        Assert.Equal("±AVG", CarColumns.Average.Header);
+        Assert.All("±AVG", letter => Assert.True(new BuiltInFonts().Find(BuiltInFonts.Family, 400)!.GlyphIndex(letter) > 0));
     }
 
     [Fact]
     public void A_quicker_class_is_no_loss_in_the_averages()
     {
-        var context = new OverlayContext(TablesStage.Shared().Race) { Garage = true };
+        var context = TablesStage.Shared();
         var race = context.Race;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context, new() { Columns = [new() { Id = "average" }] });
-        foreach (var table in race.Standings.Classes)
-            foreach (var row in table.Rows)
+        var picture = TablesStage.Draw(new StandingsOverlay(), context, Everybody("average"));
+        foreach (var table in race.Standings.Shown)
+            foreach (var row in table.ClassId == race.Standings.Mine!.ClassId ? table.Rows : table.Rows[..Math.Min(5, table.Count)])
             {
                 if (row.Car == race.Me) continue;
                 var cell = Cell(picture, race.Info.Driver(row.Car)!.CarNumber, "average");
                 var seconds = double.Parse(cell.Text.Replace('\u2212', '-'));
-                Assert.Equal(table != race.Standings.Mine || Math.Abs(seconds) < 0.05 ? picture.Style.Theme.Text : seconds > 0 ? picture.Style.Theme.Loss : picture.Style.Theme.Gain, cell.Color);
+                Assert.Equal(table.ClassId != race.Standings.Mine.ClassId || Math.Abs(seconds) < 0.05 ? picture.Style.Theme.Text : seconds > 0 ? picture.Style.Theme.Loss : picture.Style.Theme.Gain, cell.Color);
             }
     }
 
@@ -159,32 +193,6 @@ public sealed class TablesStandingsTests
         Assert.Equal(winners.Reverse().Select(car => $"L{race.Laps[car].All[^1].Number}"), picture.Texts.Where(text => text.Box.X == gap.X && text.Text.StartsWith('L')).OrderBy(text => text.Box.Y).Select(text => text.Text));
     }
 
-    [Fact]
-    public void In_the_garage_every_car_is_there()
-    {
-        var context = new OverlayContext(TablesStage.Shared().Race) { Garage = true };
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        foreach (var driver in context.Race.Info.Drivers) Assert.Contains(picture.Texts, text => text.Text == driver!.CarNumber);
-        Assert.True(picture.Height > TablesStage.Draw(new StandingsOverlay(), new OverlayContext(context.Race)).Height);
-    }
-
-    [Fact]
-    public void With_more_cars_than_rows_his_class_is_complete_and_no_other_one_is_missing()
-    {
-        var context = TablesStage.Play(DemoScript.Busy with { Player = 50 }, 100);
-        context.Garage = true;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        var race = context.Race;
-        Assert.InRange(picture.Height, 0, 1200);
-        foreach (var table in race.Standings.Classes)
-        {
-            var shown = table.Rows.ToArray().Count(row => picture.Texts.Exists(text => text.Text == race.Info.Driver(row.Car)!.CarNumber));
-            Assert.InRange(shown, table == race.Standings.Mine ? table.Count : 5, table.Count);
-        }
-        // No line stays empty.
-        Assert.InRange(picture.Texts.Max(text => text.Box.Bottom), picture.Height - 2, picture.Height);
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
@@ -195,7 +203,7 @@ public sealed class TablesStandingsTests
         (DemoClass, int)[] field = [(DemoScript.Gt3, 12), (DemoScript.Gtp, 3), (DemoScript.Lmp2, 2), (Lmp3, 2), (Gt4, 1), (Tcr, 2)];
         var context = TablesStage.Play(new DemoScript { Field = field[..classes], Player = 6 }, 80);
         var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        Assert.Equal(picture.Style.RowHeight * (1 + 10 + classes - 1) + picture.Style.HeaderHeight, picture.Height);
+        Assert.Equal(picture.Style.RowHeight * (1 + 10 + (2 * (classes - 1))) + picture.Style.HeaderHeight, picture.Height);
         Assert.Equal(10, Places(picture).Split(' ').Count(place => place != "..."));
         foreach (var (type, _) in field[..classes]) Assert.True(picture.Shows(ClassPlates.For(new DriverEntry { ClassName = type.Name }, PlateStyle.RealPlates, 1).Code));
         Assert.Equal(classes - 1 + 11, picture.Texts.Where(text => text.Box.X == picture.Style.Columns[1].X).Select(text => text.Box.Y).Distinct().Count());
@@ -215,28 +223,33 @@ public sealed class TablesStandingsTests
         var context = TablesStage.Play(TablesStage.Script with { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 6)], Player = 7 }, 100);
         var picture = TablesStage.Draw(new StandingsOverlay(), context);
         var before = picture.Find("GTP").Box;
-        TablesStage.Put(context.Race.Standings.Mine!, nameof(ClassTable.Count), 5);
+        TablesStage.Put(context.Race.Standings.Shown[1], nameof(ClassTable.Count), 5);
         picture.Again();
         Assert.Equal(before, picture.Find("GTP").Box);
     }
 
+    /// <summary>At the line he sees at once what has changed since the last time.</summary>
     [Fact]
-    public void Who_has_just_won_or_lost_a_place_has_an_arrow_for_five_seconds()
+    public void Who_has_won_or_lost_a_place_since_the_last_time_at_the_line_has_an_arrow_for_five_seconds()
     {
-        var context = TablesStage.Play(TablesStage.Script, 100);
-        var race = context.Race;
-        var picture = TablesStage.Draw(new StandingsOverlay(), context);
-        race.Frame.Clock += 10;
-        picture.Again();
-        var theme = picture.Style.Theme;
-        Assert.Equal((0, 0), (picture.Count(DrawKind.Shape, theme.Gain), picture.Count(DrawKind.Shape, theme.Loss)));
-        race.Events.Add(RaceEventKind.PositionGained, race.Me);
-        race.Events.Add(RaceEventKind.PositionLost, race.Standings.Mine!.Rows[0].Car);
-        picture.Again();
-        Assert.Equal((1, 1), (picture.Count(DrawKind.Shape, theme.Gain), picture.Count(DrawKind.Shape, theme.Loss)));
-        race.Frame.Clock += 5.1;
-        picture.Again();
-        Assert.Equal((0, 0), (picture.Count(DrawKind.Shape, theme.Gain), picture.Count(DrawKind.Shape, theme.Loss)));
+        var (picture, moves, before, seen) = ((TablePicture?)null, 0, new Dictionary<int, int>(), 0);
+        TablesStage.Play(TablesStage.Script with { Noise = 0.02f }, 600, after: context =>
+        {
+            var race = context.Race;
+            if (race.Standings.Shown.Length == 0 || race.Standings.Mine is not { } mine || !race.Session.Racing) return;
+            picture ??= TablesStage.Draw(new StandingsOverlay(), context, Everybody());
+            picture.Again();
+            var now = race.Standings.Shown.ToArray().First(table => table.ClassId == mine.ClassId).Rows.ToArray().ToDictionary(row => row.Car, row => row.ClassPosition);
+            var (won, lost) = (now.Count(car => before.GetValueOrDefault(car.Key) > car.Value), now.Count(car => before.GetValueOrDefault(car.Key, 99) < car.Value));
+            if (before.Count > 0 && won + lost > 0)
+            {
+                Assert.True(picture.Count(DrawKind.Shape, picture.Style.Theme.Gain) >= won && picture.Count(DrawKind.Shape, picture.Style.Theme.Loss) >= lost);
+                (moves, seen) = (moves + 1, 0);
+            }
+            else if (before.Count > 0 && ++seen > 110) Assert.Equal((0, 0), (picture.Count(DrawKind.Shape, picture.Style.Theme.Gain), picture.Count(DrawKind.Shape, picture.Style.Theme.Loss)));
+            before = now;
+        });
+        Assert.True(moves > 0);
     }
 
     [Fact]
@@ -310,7 +323,7 @@ public sealed class TablesStandingsTests
         // The last one stands in the pits for repairs from his third lap on.
         var context = TablesStage.Play(TablesStage.Script with { Field = [(DemoScript.Gt3, 5)], Player = 1, Plants = [new Plant(PlantKind.RepairFlag, 180, 200, 4, Strength: 420)] }, 780);
         var race = context.Race;
-        var (row, number) = (race.Standings.Mine!.Rows[^1], race.Info.Driver(4)!.CarNumber);
+        var (row, number) = (race.Standings.Shown[0].Rows[^1], race.Info.Driver(4)!.CarNumber);
         Assert.Equal((4, 3), (row.Car, row.LapsDown));
         var picture = TablesStage.Draw(new StandingsOverlay(), context);
         Assert.Equal(("3L", $"{row.IntervalLaps}L"), (Cell(picture, number, "gap").Text, Cell(picture, number, "interval").Text));
@@ -345,7 +358,7 @@ public sealed class TablesStandingsTests
         Assert.NotEqual(fastest, TableParts.FastestLast(context.Race, context.Race.Standings.Mine!));
         foreach (var (now, struck) in new[] { (race, 0), (context.Race, 1) })
         {
-            var picture = TablesStage.Draw(new StandingsOverlay(), new OverlayContext(now) { Garage = true });
+            var picture = TablesStage.Draw(new StandingsOverlay(), new OverlayContext(now), Everybody());
             Assert.Equal((3, struck), (picture.Count(DrawKind.Shape, picture.Style.Theme.Best), picture.Count(DrawKind.Fill, picture.Style.Theme.Label)));
         }
     }

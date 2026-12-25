@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using Wsr.App.Pulse;
 using Wsr.App.Windows;
 using Wsr.Core.Chat;
 using Wsr.Core.Net;
@@ -31,7 +32,8 @@ internal sealed class ChatService : IAppService
     private volatile AppSettings _settings = new();
 
     /// <param name="folder">The user's folder, for the count of YouTube's free units.</param>
-    public ChatService(AppHost app, RaceLoop loop, OverlayHost overlays, IWeb web, ISecretStore secrets, string folder, ChatSound sound)
+    /// <param name="oldWidget">What Overlay Manager shows his pulse with.</param>
+    public ChatService(AppHost app, RaceLoop loop, OverlayHost overlays, IWeb web, ISecretStore secrets, string folder, ChatSound sound, Func<string> oldWidget)
     {
         // The overlays compare with the clock of the race, which can be ahead of that of the PC.
         IRaceAccess race = loop;
@@ -39,8 +41,13 @@ internal sealed class ChatService : IAppService
         {
             Web = web, Secrets = secrets, Folder = folder, OpenLink = link => app.Post(() => WindowsDesktop.OpenLink(link)),
             ShowPanel = panel => overlays.Context.Chat = panel, ShowHeart = rate => overlays.Context.Heart = rate.Beats > 0 ? rate with { Clock = race.Clock } : rate,
-            ShowNotice = text => overlays.Context.Notice = new Notice(text, race.Clock),
-            Ears = new ChatEars(sound, () => _settings.Engineer), Voice = new ChatVoice(sound, () => _settings.Engineer),
+            ShowNotice = text => overlays.Context.Notice = new Notice(text, race.Clock), OldWidget = oldWidget,
+            SawOldWidget = () => app.Post(() =>
+            {
+                app.Settings.Chat.OldWidgetSeen = true;
+                app.Save(sameStep: true);
+            }),
+            Ears = new ChatEars(sound, () => _settings.Engineer), Voice = new ChatVoice(sound, () => _settings.Engineer), Straps = new WindowsStraps(),
         });
         app.Offer<IChatDesk>(_desk);
         loop.Watch(_desk.Watch);

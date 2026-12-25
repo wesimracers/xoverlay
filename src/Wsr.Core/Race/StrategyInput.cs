@@ -47,39 +47,39 @@ internal sealed record StrategyInput
     public float Share { get; init; }
     public float Exit { get; init; }
     /// <summary>The pit lane ends behind the line.</summary>
-    public bool ExitAfterLine { get; init; } = true;
+    public bool ExitAfterLine { get; set; } = true;
     public int Class { get; init; }
-    public string ClassName { get; init; } = "";
+    public string ClassName { get; set; } = "";
     public float Pace { get; init; }
     /// <summary>Share of the race that is over, and how long it is in minutes. NaN when unknown.</summary>
-    public float Gone { get; init; } = float.NaN;
-    public float Minutes { get; init; } = float.NaN;
+    public float Gone { get; set; } = float.NaN;
+    public float Minutes { get; set; } = float.NaN;
     /// <summary>The race has not begun: plans are agreed on now.</summary>
     public bool IsAhead { get; init; }
     /// <summary>The most likely one first.</summary>
-    public RaceLength[] Lengths { get; init; } = [];
+    public RaceLength[] Lengths { get; set; } = [];
     public Supply Fuel { get; init; }
     public Supply Energy { get; init; }
     public bool HasEnergy { get; init; }
     /// <summary>The pit menu asks for the level after the stop, see <see cref="Names.FillsUpTo"/>.</summary>
     public bool FillsUpTo { get; init; }
     /// <summary>What saving costs this driver, as a multiple of what it usually costs.</summary>
-    public float SavingPrice { get; init; } = 1;
+    public float SavingPrice { get; set; } = 1;
 
     public int TyreAge { get; init; }
     /// <summary>Laps until the fitted set, and a new one, is worn to the point where it costs real time. NaN when unknown.</summary>
-    public float TyreLife { get; init; } = float.NaN;
-    public float NewTyreLife { get; init; } = float.NaN;
+    public float TyreLife { get; set; } = float.NaN;
+    public float NewTyreLife { get; set; } = float.NaN;
     public float Fade { get; init; }
     public bool FadeKnown { get; init; }
     /// <summary>The fitted compound, and what a dry and a wet set are called in this car.</summary>
     public char Tyre { get; init; }
-    public char Dry { get; init; } = 'D';
-    public char Wet { get; init; } = 'W';
+    public char Dry { get; set; } = 'D';
+    public char Wet { get; set; } = 'W';
     /// <summary>Sets of dry tyres left, -1 = no limit.</summary>
-    public int Sets { get; init; } = -1;
+    public int Sets { get; set; } = -1;
     /// <summary>Seconds per lap the other kind of tyre would bring now, and how that changes per lap. NaN = no question.</summary>
-    public float Gain { get; init; } = float.NaN;
+    public float Gain { get; set; } = float.NaN;
     public float GainTrend { get; init; }
     public RainAhead Rain { get; init; }
     /// <summary>The track dries or gets wetter, or the car is on wet tyres and nobody knows for how long: every lap may show that other tyres are the right ones.</summary>
@@ -88,7 +88,7 @@ internal sealed record StrategyInput
     public int Wetness { get; init; }
     public bool IsDrying { get; init; }
 
-    public PitTimes Crew { get; init; } = new();
+    public PitTimes Crew { get; set; } = new();
     /// <summary>Seconds through the lane, and what the laps in and out cost beside that. The part that is lost after the pit exit does not change where the car comes back.</summary>
     public float Drive { get; init; }
     public float Extra { get; init; }
@@ -101,19 +101,19 @@ internal sealed record StrategyInput
     /// <summary>The pit lane is closed: nobody can say whether it is open again when he comes by on this lap.</summary>
     public bool Closed { get; init; }
 
-    public StrategyCar[] Cars { get; init; } = [];
-    public ClassPrice[] Prices { get; init; } = [];
+    public StrategyCar[] Cars { get; set; } = [];
+    public ClassPrice[] Prices { get; set; } = [];
     /// <summary>The plan we stand by, null when there is none.</summary>
     public PlannedStop[]? Standing { get; init; }
     public float StandingSave { get; init; }
-    public AgreedPlan[] Agreed { get; init; } = [];
+    public AgreedPlan[] Agreed { get; set; } = [];
     /// <summary>Real stops made so far.</summary>
-    public PlannedStop[] Made { get; init; } = [];
-    public PaceGoal Goal { get; init; } = PaceGoal.None;
+    public PlannedStop[] Made { get; set; } = [];
+    public PaceGoal Goal { get; set; } = PaceGoal.None;
     public bool GoalPossible { get; init; }
     /// <summary>The word that was wished for last time, and since which lap: a new one is said only when it is wished for on two laps.</summary>
     public GoalWish Wish { get; init; }
-    public int PointsLeft { get; init; } = -1;
+    public int PointsLeft { get; set; } = -1;
 }
 
 /// <summary>What the strategist makes of it.</summary>

@@ -23,6 +23,9 @@ public sealed partial class Ui
     /// <summary>Title of the page to open next. The frame around the pages takes care of it.</summary>
     public string GoTo { get; set; } = "";
 
+    /// <summary>The page has used this key itself, so it must not lead to the page before as well. An open list keeps all of them.</summary>
+    public bool KeyTaken { get; set; }
+
     /// <summary>Something large that a page needs only while the window is open: it goes away with the window.</summary>
     public T Kept<T>() where T : class, new()
     {

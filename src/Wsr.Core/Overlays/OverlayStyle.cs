@@ -42,14 +42,18 @@ public sealed class OverlayStyle
         Label = fonts.Get(look.Font, 500, Math.Max(9, (int)MathF.Round(size * 0.76f)));
         Key = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.22f));
         Hero = fonts.Get(look.Font, 600, (int)MathF.Round(size * 1.85f));
-        Unit = Math.Max(1, (int)MathF.Round(size / 5f * look.Padding));
+        // Never less than two pixels: with one the last letters touch the edge, and the coloured part of a side bar is gone.
+        Unit = Math.Max(2, (int)MathF.Round(size / 5f * look.Padding));
         var roomy = look.RowSpacing <= 0 ? 1.42f : look.RowSpacing;
-        RowHeight = (int)MathF.Round(size * roomy / 2f) * 2;
-        HeaderHeight = (int)MathF.Round(Label.Size * roomy / 2f) * 2;
+        RowHeight = HeightOfRow(size * roomy, Key);
+        HeaderHeight = HeightOfRow(Label.Size * roomy, Label);
         DigitWidth = WidthOfDigit(fonts);
         SeeThrough = settings.SeeThrough ?? spec.SeeThrough;
         _columns = [.. PlaceColumns(settings.ColumnsInOrder(spec))];
     }
+
+    /// <summary>However close he wants the rows, two pixels of air stay above and below the largest letters in them.</summary>
+    private static int HeightOfRow(float wanted, SizedFont largest) => Math.Max((largest.CapHeight + 5) / 2, (int)MathF.Round(wanted / 2)) * 2;
 
     /// <summary>General choices an overlay must respect, for example blinking.</summary>
     public LookSettings Look { get; }

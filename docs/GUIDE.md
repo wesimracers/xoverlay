@@ -32,7 +32,7 @@ Drive in a window without a border. In exclusive full screen no overlay of any p
 
 **You have telemetry files of iRacing or Le Mans Ultimate?** The first start asks whether it may read them. Then the app knows your fuel use, the corners and the map before your first race. It reads the newest drives of every car and track, bit by bit and only while no game runs. The switch is under *General*, *Learn from my old telemetry*.
 
-The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit.
+The app lives beside the Windows clock, perhaps behind the small arrow. Click its sign to open the window, right-click it to quit. The arrow beside the name goes back to the page before, like Alt+Left and the back button of a mouse.
 
 ## Reading the numbers
 
@@ -54,9 +54,9 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | `NRG` 61% | Le Mans Ultimate: the virtual energy this car has left, grey when that is some seconds old |
 | `TAP` say again | What a short press of your talk button does now |
 
-**Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
+**Relative** counts the seconds as iRacing's own Relative (F3) does: what your own car needs for the way between you and the other one, whoever is in front and whatever he drives. So both boxes show the same number. A GTP that stands 3.0 s behind your GT3 is there a little sooner than that; when it really arrives is what the traffic line and the engineer tell you.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** is the same table in the car and out of it: your class with the first places and the cars around you, and below it the first cars of every other class under a heading of their own. How many rows each part has is your choice. In a race the table stands still: when your own car crosses the start/finish line, places, GAP and INT of all cars are measured in that one moment, and nothing moves until you come there again. LAST, tyres, PIT and the like come as they happen. While you stand in the pits or watch, the first car of your class sets the beat. If you would rather see it move all the time, choose *All the time* on the page *Race*.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -227,9 +227,12 @@ Everything comes from your own PC, nothing goes to the internet.
 
 Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI.
 
-**Twitch and Pulsoid want to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
+**Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
-The pulse comes from the app Pulsoid.
+**Your pulse** comes straight from your strap or watch, over the Bluetooth of this PC: no account, no phone, nothing to pair. Switch *Heart rate* on, press *Search*, and click *This is mine* beside the name of your strap. From then on it is found by itself at every start.
+
+- **It is not in the list?** A strap talks to one device at a time. Close Pulsoid, or what else holds it on your phone. Watches and bands send their pulse only when that is switched on: with Amazfit it is "Heart rate push" in the app Zepp. Wear it, on the table it may be silent.
+- **The strap must stay with the phone?** *Another way* takes the address of a widget of Pulsoid; its free plan is enough. Whoever used Overlay Manager has one already: it is taken over by itself. It shows your pulse to everybody who has it, so the app keeps it encrypted. If it ever got out, delete that widget at Pulsoid.
 
 ## Sharing a PC
 

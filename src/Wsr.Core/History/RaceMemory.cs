@@ -393,6 +393,9 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     private string TextFileOf(SessionRecord session) => Path.ChangeExtension(Path.Combine(_folder, "summaries", session.Numbers[^1]), ".txt");
 
+    /// <summary>The readable part of a problem report alone, without names of people. On the race thread.</summary>
+    public static string Describe(RaceState race, string what, IReadOnlyList<ShownText> shown) => ReportText.Write(what, ReportText.Facts(race, what), shown, race.Info);
+
     /// <summary>
     /// "This looks wrong": the last two minutes and what the overlays said, in a folder that can be given to others. Nothing
     /// in it tells who drove.

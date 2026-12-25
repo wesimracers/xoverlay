@@ -39,6 +39,16 @@ public sealed class ClassTable
     internal float ReferenceLap = float.NaN;
     /// <summary>Cars the strength was worked out for.</summary>
     internal int Rated = -1;
+    /// <summary>The lap its first car is on, or the laps it has done when it has finished. 0 outside of races.</summary>
+    public int LeaderLap { get; internal set; }
+
+    internal void Take(ClassTable other)
+    {
+        (ClassId, Name, StrengthOfField, Leader, LeaderLap, Speed, ReferenceLap) = (other.ClassId, other.Name, other.StrengthOfField, other.Leader, other.LeaderLap, other.Speed, other.ReferenceLap);
+        if (Buffer.Length < other.Count) Buffer = new StandingRow[other.Buffer.Length];
+        other.Rows.CopyTo(Buffer);
+        Count = other.Count;
+    }
 }
 
 /// <summary>
@@ -58,11 +68,13 @@ public sealed class StandingsBoard : RaceModule
     private const float SideBySide = 1;
     /// <summary>Metres, the length of a car. Whose nose is not farther ahead than this has not passed yet: side by side nobody can read who is in front.</summary>
     private const float Passed = 5;
+    /// <summary>Seconds. Whoever stands still for longer than this is not at a pit stop.</summary>
+    private const float LongestStop = 90;
     /// <summary>Seconds behind his own pace since the line. A mistake or traffic costs less.</summary>
     private const float Late = 2;
     /// <summary>Laps for which the times at the line are remembered.</summary>
     private const int KeptLaps = 8;
-    private readonly List<ClassTable> _classes = new(8);
+    private readonly List<ClassTable> _classes = new(8), _shown = new(8);
     private readonly Entry[] _cars = new Entry[Frame.MaxCars];
     /// <summary>For each lap of each car the game's time behind the leader, and when it was at the line (session time).</summary>
     private readonly (float Behind, double At)[] _atLine = new (float, double)[Frame.MaxCars * KeptLaps];
@@ -70,6 +82,10 @@ public sealed class StandingsBoard : RaceModule
     private double _next;
     /// <summary>The game has said who is where.</summary>
     private bool _gavePlaces;
+    /// <summary>The table for the driver was made in the race, after the green flag.</summary>
+    private bool _isOfTheRace;
+    /// <summary>How often the first car of his class was at the line since he was there himself.</summary>
+    private int _beats;
 
     public StandingsBoard(RaceState race) : base(race) => Reset();
 
@@ -77,6 +93,15 @@ public sealed class StandingsBoard : RaceModule
     public ReadOnlySpan<ClassTable> Classes => CollectionsMarshal.AsSpan(_classes);
     /// <summary>The player's class, null when unknown.</summary>
     public ClassTable? Mine { get; private set; }
+
+    /// <summary>
+    /// The table for the driver. In a race it stands still: places, gaps and intervals are those of the moment when HIS car came over the line, all of
+    /// them measured then, and nothing moves until it comes there again. Outside of a race, and when he has finished, it is as it is now.
+    /// </summary>
+    public ReadOnlySpan<ClassTable> Shown => CollectionsMarshal.AsSpan(_shown);
+
+    /// <summary>When a car has last won (above 0) or lost (below 0) places in the table for the driver, on our clock.</summary>
+    public (double At, int Places) MovedIn(int car) => (_cars[car].MovedAt, _cars[car].Moved);
 
     /// <summary>The place of a car in its class, 0 when nobody knows. Not the same as in the frame, which holds what the game said last.</summary>
     public int PlaceOf(int car) => (uint)car < (uint)_cars.Length ? _cars[car].ClassPlace : 0;
@@ -111,7 +136,8 @@ public sealed class StandingsBoard : RaceModule
     public override void Reset()
     {
         _classes.Clear();
-        (Mine, _info, _next, _gavePlaces) = (null, null, 0, false);
+        _shown.Clear();
+        (Mine, _info, _next, _gavePlaces, _isOfTheRace, _beats) = (null, null, 0, false, false, 0);
         for (var car = 0; car < _cars.Length; car++) Forget(car);
     }
 
@@ -139,13 +165,78 @@ public sealed class StandingsBoard : RaceModule
             if (Info.Driver(car) is not { IsPaceCar: false, IsSpectator: false } driver) continue;
             Follow(car);
             ref readonly var sample = ref Frame.Cars[car];
-            if (sample.InWorld || sample.ClassPosition > 0 || sample.Position > 0) Insert(TableOf(driver.ClassId)!, car);
+            // He himself is there from the start, also while he still sits in the garage.
+            if (sample.InWorld || sample.ClassPosition > 0 || sample.Position > 0 || car == Race.Me) Insert(TableOf(driver.ClassId)!, car);
         }
         foreach (var table in _classes)
         {
             Fill(table);
             if (news || table.Rated != table.Count) (table.StrengthOfField, table.Rated) = (StrengthOf(table), table.Count);
         }
+        Show();
+    }
+
+    // ---- what the driver sees ----
+
+    /// <summary>Makes the table for the driver anew when it is time for it.</summary>
+    private void Show()
+    {
+        var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
+        var stands = racing && !Race.Settings.LiveGaps && !(Race.Me >= 0 && Race.Laps[Race.Me].Finished);
+        if (stands && _isOfTheRace && !IsHisLine()) return;
+        while (_shown.Count < _classes.Count) _shown.Add(new ClassTable());
+        if (_shown.Count > _classes.Count) _shown.RemoveRange(_classes.Count, _shown.Count - _classes.Count);
+        for (var i = 0; i < _classes.Count; i++)
+        {
+            _shown[i].Take(_classes[i]);
+            if (stands) Measure(_shown[i]);
+            foreach (ref readonly var row in _shown[i].Rows)
+            {
+                ref var car = ref _cars[row.Car];
+                if (racing && _isOfTheRace && car.ShownPlace > 0 && row.ClassPosition != car.ShownPlace) (car.MovedAt, car.Moved) = (Race.Now, car.ShownPlace - row.ClassPosition);
+                car.ShownPlace = row.ClassPosition;
+            }
+        }
+        _isOfTheRace = racing;
+    }
+
+    /// <summary>
+    /// His car has just come over the line, in the pit lane too. While he stands in the pits, watches or is out he never comes there, and the table would
+    /// stay as it was for the rest of the race: then the first car of his class sets the beat.
+    /// </summary>
+    private bool IsHisLine()
+    {
+        var me = Race.Me;
+        if (me >= 0 && _cars[me].CrossedAt == Race.Now)
+        {
+            _beats = 0;
+            return true;
+        }
+        var first = (Mine is { Count: > 0 } mine ? mine : _classes.Find(static table => table.Count > 0))?.Leader ?? -1;
+        if (first < 0 || _cars[first].CrossedAt != Race.Now) return false;
+        // Whoever is being lapped sees him there twice before he comes himself.
+        return ++_beats > 2 || me < 0 || !Frame.Cars[me].InWorld || Race.Pits[me].Still > LongestStop;
+    }
+
+    /// <summary>Everything from one moment, so that the columns fit each other: who is a second behind the car ahead has a second more to the leader than that one.</summary>
+    private void Measure(ClassTable table)
+    {
+        var rows = table.Buffer.AsSpan(0, table.Count);
+        if (rows.Length > 0) table.Leader = rows[0].Car;
+        for (var i = 1; i < rows.Length; i++)
+        {
+            ref var row = ref rows[i];
+            ref readonly var next = ref rows[i - 1];
+            (row.LapsDown, row.GapToLeader) = (Laps(row.Car, table.Leader), LiveGap(row.Car, table.Leader));
+            (row.IntervalLaps, row.Interval) = (Laps(row.Car, next.Car), LiveGap(row.Car, next.Car));
+            var gap = i == 1 ? 0 : next.GapToLeader;
+            if (row.LapsDown > 0 || next.LapsDown > 0 || float.IsNaN(row.GapToLeader) || float.IsNaN(gap)) continue;
+            // Of two side by side the one that has the place may be a metre behind.
+            row.GapToLeader = Math.Max(row.GapToLeader, gap);
+            row.Interval = row.GapToLeader - gap;
+        }
+
+        int Laps(int car, int ahead) => _cars[ahead].Distance - _cars[car].Distance is >= 1 and var laps ? (int)laps : 0;
     }
 
     private bool GivesPlaces()
@@ -266,10 +357,13 @@ public sealed class StandingsBoard : RaceModule
     {
         var rows = table.Buffer.AsSpan(0, table.Count);
         var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
+        table.LeaderLap = 0;
         // The places the game gives, in their order: some may be missing, for cars that nobody sees.
         for (var i = 0; i < rows.Length; i++) (rows[i].ClassPosition, _cars[rows[i].Car].Measured) = (Frame.Cars[rows[i].Car].ClassPosition is > 0 and var place ? place : i + 1, false);
         FollowTheRoad(rows);
         var leader = table.Leader = rows.Length == 0 ? -1 : racing ? LeaderOf(rows) : rows[0].Car;
+        // Who has finished has done that many laps, whatever the game goes on counting.
+        if (racing && leader >= 0) table.LeaderLap = Race.Laps[leader] is { Finished: true, All: [.., var last] } ? last.Number : Math.Max(0, Frame.Cars[leader].Lap);
         for (var i = 0; i < rows.Length; i++)
         {
             ref var row = ref rows[i];
@@ -360,6 +454,7 @@ public sealed class StandingsBoard : RaceModule
         else if (finished && double.IsNaN(entry.Distance)) (entry.Distance, entry.SeenAt) = (sample.LapsCompleted, double.NaN);
         // The last lap is in the book some seconds after the flag. Until then the car stays where it was before the line.
         else if (!finished) (entry.Distance, entry.LapFraction, entry.SeenAt) = (Raced(ref entry, sample), Math.Min(sample.LapFraction, PaceCurves.JustBefore), sample.SeenAt);
+        if (place > 0.5f && entry.LapFraction < 0.5f && LapPlace.Way(place, entry.LapFraction) > 0) entry.CrossedAt = Race.Now;
         if (Frame.Sim != Sim.IRacing || sample.LapsCompleted < 0) return;
 
         // The game shows the time of a lap some seconds after the line. Until then it is that of the lap before.
@@ -456,8 +551,12 @@ public sealed class StandingsBoard : RaceModule
 
     private struct Entry
     {
-        public static readonly Entry New = new() { Distance = double.NaN, SureAt = double.NaN, LapFraction = float.NaN, SeenAt = double.NaN, OldTime = float.NaN, LateAt = double.NaN, Lap = -1, Newest = -1 };
+        public static readonly Entry New = new() { CrossedAt = double.NegativeInfinity, MovedAt = double.NegativeInfinity, Distance = double.NaN, SureAt = double.NaN, LapFraction = float.NaN, SeenAt = double.NaN, OldTime = float.NaN, LateAt = double.NaN, Lap = -1, Newest = -1 };
 
+        /// <summary>Our clock when it was last at the line, and when it last had another place in the table for the driver.</summary>
+        public double CrossedAt, MovedAt;
+        /// <summary>Its place in that table, and by how many places the last change was.</summary>
+        public int ShownPlace, Moved;
         /// <summary>Laps raced as a decimal number; the last one known when the car is away, the final one after the flag.</summary>
         public double Distance;
         /// <summary>Our clock when the distance last fitted the one before.</summary>

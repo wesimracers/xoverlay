@@ -72,12 +72,13 @@ public sealed class TyresOverlay : Overlay
         y += style.RowHeight;
         Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
         var line = new Box(x, y, TyreWidth(style), style.HeaderHeight + (style.Unit / 2));
+        var pressure = player.TyrePressure[(int)wheel];
+        var hasPressure = style.Switch("pressure") && !float.IsNaN(pressure);
         var tread = isExample ? Reading.Estimated(ExampleTread[(int)wheel]) : race.Tyres.Tread(wheel);
         var color = tread.Value < NearlyGone ? theme.Loss : tread.Value < TyreBook.Worn ? theme.Caution : theme.Text;
         TableParts.Value(list, style, line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, tread.IsKnown ? Format.Line(buffer, $"{Format.Number(number, tread.Value * 100)}%") : Format.Missing,
-            tread.Trust, color, style.Label, isLeft ? TextAlign.Left : TextAlign.Right);
-        var pressure = player.TyrePressure[(int)wheel];
-        if (style.Switch("pressure") && !float.IsNaN(pressure))
+            tread.Trust, color, style.Label, !hasPressure ? TextAlign.Center : isLeft ? TextAlign.Left : TextAlign.Right);
+        if (hasPressure)
         {
             var text = style.Units.Metric ? Format.Line(buffer, $"{Format.Number(number, pressure)} kPa") : Format.Line(buffer, $"{Format.Number(number, pressure * 0.14503774f, 1)} psi");
             list.Text(line with { X = line.X + (style.Unit / 2), Width = line.Width - style.Unit }, text, style.Label, theme.Label, isLeft ? TextAlign.Right : TextAlign.Left);

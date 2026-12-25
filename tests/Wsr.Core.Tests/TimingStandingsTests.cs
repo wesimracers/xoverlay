@@ -489,6 +489,115 @@ public sealed class TimingStandingsTests
     }
 
     /// <summary>
+    /// His word: "only update when cross the finish line, it is static", places, GAP and INT. In a race with three classes nothing in his table moves
+    /// except in the moment in which HIS car is at the line, and then every class is measured in that same moment.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void His_table_stands_still_until_his_car_comes_over_the_line(Sim sim)
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Busy with { Sim = sim, Player = 19 });
+        var frame = new Frame();
+        var (before, laps, changes, wrong) = ("", -1, 0, new List<string>());
+        simulator.RunUntil(900, 0.1, frame, now =>
+        {
+            race.Update(now, simulator.Info);
+            if (!race.Session.Racing) return;
+            var table = TextOf(race);
+            var crossed = Math.Floor(simulator.Distance(race.Me)) != laps;
+            laps = (int)Math.Floor(simulator.Distance(race.Me));
+            // The look at the line comes up to a seventh of a second after it, and LMU tells the places of the cars five times a second.
+            if (crossed) _lineAt = simulator.Time;
+            if (table != before && before.Length > 0)
+            {
+                changes++;
+                if (simulator.Time - _lineAt > 0.5) wrong.Add($"{simulator.Time:F1}");
+                Fits(race, simulator);
+            }
+            before = table;
+        });
+        Assert.True(wrong.Count == 0, $"moved at {string.Join(", ", wrong.Take(9))}");
+        Assert.InRange(changes, laps, laps + 3);
+        // Outside of the table everything goes on.
+        Assert.NotEqual(before, string.Join('\n', race.Standings.Classes.ToArray().Select(LineOf)));
+    }
+
+    private double _lineAt;
+
+    private static string TextOf(RaceState race) => string.Join('\n', race.Standings.Shown.ToArray().Select(LineOf));
+
+    private static string LineOf(ClassTable table) => table.LeaderLap + ": " + string.Join(' ', table.Rows.ToArray().Select(row => $"{row.ClassPosition}/{row.Car}/{row.LapsDown}/{row.GapToLeader:F2}/{row.IntervalLaps}/{row.Interval:F2}"));
+
+    /// <summary>What the driver adds up in his head: 23.9 behind the leader and the car ahead has 0.6, so it is 23.3 to that one. He saw 24.5, and "3L" beside "2L".</summary>
+    private static void Fits(RaceState race, RaceSimulator simulator)
+    {
+        foreach (var table in race.Standings.Shown)
+        {
+            var rows = table.Rows;
+            Assert.True(rows.Length == 0 || (rows[0].Car == table.Leader && float.IsNaN(rows[0].GapToLeader) && float.IsNaN(rows[0].Interval)));
+            for (var i = 1; i < rows.Length; i++)
+            {
+                Assert.InRange(rows[i].LapsDown, rows[i - 1].LapsDown, 99);
+                Assert.InRange(rows[i].IntervalLaps, 0, rows[i].LapsDown);
+                Assert.Equal(simulator.Distance(rows[0].Car) - simulator.Distance(rows[i].Car), rows[i].LapsDown + 0.5, 0.6);
+                if (rows[i].LapsDown == 0) Assert.Equal(rows[i].GapToLeader, (i == 1 ? 0 : rows[i - 1].GapToLeader) + rows[i].Interval, 0.06);
+            }
+        }
+    }
+
+    /// <summary>In the pits, or when he only watches, he never comes to the line. The table of the start would stand there until the end of the race.</summary>
+    [Fact]
+    public void While_he_stands_in_the_pits_the_first_car_of_his_class_sets_the_beat()
+    {
+        var stage = WithReferenceLaps(LapsStage.Started(3));
+        stage.Run(70);
+        stage.Cars[1].Slower = 1e6;
+        var (before, changes) = (TextOf(stage.Race), new List<double>());
+        stage.Run(400, () =>
+        {
+            var now = TextOf(stage.Race);
+            if (now != before) changes.Add(stage.Cars[0].Distance - Math.Floor(stage.Cars[0].Distance));
+            before = now;
+        });
+        // As soon as it is clear that this is no pit stop, then with every lap of the leader.
+        Assert.InRange(changes.Count, 5, 6);
+        Assert.All(changes, place => Assert.InRange(place, 0, 0.01));
+        Assert.InRange(stage.Race.Standings.Shown[0].Rows.ToArray().Single(row => row.Car == 1).LapsDown, 5, 7);
+    }
+
+    /// <summary>Who likes it better may have it move all the time. In practice the best laps count, those come when they come.</summary>
+    [Fact]
+    public void Live_gaps_and_practice_do_not_wait_for_the_line()
+    {
+        foreach (var isRace in new[] { true, false })
+        {
+            var stage = WithReferenceLaps(LapsStage.Started(3));
+            stage.Race.Settings = new RaceSettings { LiveGaps = isRace };
+            if (!isRace) stage.Info = stage.Info with { Version = 3, Sessions = [.. stage.Info.Sessions.Select(static session => session with { Kind = SessionKind.Practice })] };
+            stage.Cars[1].Slower = 1.1;
+            stage.Run(150, () => Assert.Equal(string.Join('\n', stage.Race.Standings.Classes.ToArray().Select(LineOf)), TextOf(stage.Race)));
+        }
+    }
+
+    /// <summary>On the grid of his race he still sat in the garage, and his class had ten of eleven cars: without him.</summary>
+    [Fact]
+    public void He_is_in_his_own_table_before_he_sits_in_the_car()
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(DemoScript.Busy with { Player = 19 });
+        var frame = new Frame();
+        for (var i = 0; i < 150; i++)
+        {
+            simulator.Step(0.1, frame);
+            frame.Cars[19] = CarSample.Unknown;
+            race.Update(frame, simulator.Info);
+        }
+        Assert.Contains(race.Standings.Shown.ToArray().Single(table => table.ClassId == simulator.Info.Driver(19)!.ClassId).Rows.ToArray(), row => row.Car == 19);
+    }
+
+    /// <summary>
     /// Places are those on the road, the game's times those of the line. In every fourth look at recorded races a car was closer to the leader than the one
     /// in front of it: P2 at 2.8 seconds and P3 at 0.7.
     /// </summary>

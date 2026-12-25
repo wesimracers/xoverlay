@@ -15,7 +15,7 @@ internal sealed record CornerName(string Name, float At, float From, float Exit,
 /// <param name="Length">Metres of a lap when he gave the names.</param>
 internal sealed record CornerNamesDocument(float Length) : KnowledgeDocument
 {
-    public IReadOnlyList<CornerName> Names { get; init; } = [];
+    public IReadOnlyList<CornerName> Names { get; set; } = [];
 }
 
 /// <summary>The names are kept beside everything else that is known about the track, and go when that is erased.</summary>

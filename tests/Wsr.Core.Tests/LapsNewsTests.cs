@@ -249,6 +249,39 @@ public sealed class LapsNewsTests
         Assert.Equal(CarStatus.None, stage.Race.Status[1]);
     }
 
+    /// <summary>In his race of four classes on an oval, prototypes and GT cars that sat behind a Mazda for some corners were marked SLOW. They had nothing.</summary>
+    [Fact]
+    public void Who_is_stuck_behind_a_slower_class_is_not_slow()
+    {
+        var stage = LapsStage.Started(4);
+        stage.Info = stage.Info with { Version = 2, Drivers = [.. stage.Info.Drivers.Select(static driver => driver! with { ClassId = driver.CarIndex == 3 ? 2 : 1 })] };
+        stage.Cars[3].LapTime = 80;
+        stage.RunTo(6.3);
+        stage.Cars[1].Slower = 1.42;
+        stage.Run(100, () => Assert.Equal(CarStatus.None, stage.Race.Status[1]));
+        // Slower than even that class would be here: now it is his own trouble.
+        stage.Cars[1].Slower = 1.75;
+        stage.Run(12);
+        Assert.Equal(CarStatus.Slow, stage.Race.Status[1]);
+    }
+
+    /// <summary>Three percent slower from the ninth lap on: with a free road ahead that is damage, right behind a slower class it is only traffic.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Only_who_is_slow_on_a_free_road_is_damaged(bool isStuck)
+    {
+        var stage = LapsStage.Started(3);
+        stage.Info = stage.Info with { Version = 2, Drivers = [.. stage.Info.Drivers.Select(static driver => driver! with { ClassId = driver.CarIndex == 2 ? 2 : 1, ReferenceLap = 60 })] };
+        stage.Cars[2].Distance = stage.Cars[1].Distance + (isStuck ? 0.01 : 0.4);
+        stage.RunTo(8.3);
+        stage.Cars[1].Slower = stage.Cars[2].Slower = 1.03;
+        var damaged = false;
+        stage.Run(600, () => damaged |= stage.Race.Strategy.PlanOf(1).Damaged);
+        Assert.True(stage.Race.Pace[1].Shift > 1);
+        Assert.Equal(!isStuck, damaged);
+    }
+
     [Fact]
     public void A_connection_that_hangs_makes_no_news()
     {

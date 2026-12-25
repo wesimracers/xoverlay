@@ -23,43 +23,34 @@ public readonly record struct ClassPlate(string Code, Rgba Plate, Rgba Ink, int 
 /// <summary>Class colours and short names.</summary>
 public static class ClassPlates
 {
-    private static readonly (string Code, int Plate, string[] Words)[] Known =
-    [
-        ("GTP", 0xF2F4F7, ["GTP"]),
-        ("HY", 0xD81E3C, ["HYPER", "LMH", "LMDH"]),
-        ("P2P", 0x4B52F2, ["LMP2 PRO", "LMP2_ELMS"]),
-        ("P2", 0x6BA6F2, ["LMP2", "P217"]),
-        ("P3P", 0xD9B45A, ["LMP3 PRO"]),
-        ("P3", 0xF08A24, ["LMP3", "P320", "LMP 3"]),
-        ("GTE", 0xF7E733, ["GTE", "GTLM"]),
-        ("PRO", 0xD81E3C, ["GTD PRO", "GTDPRO"]),
-        ("GT3", 0x3DDC8A, ["GT3", "GTD", "IMSA23"]),
-        ("GT4", 0x1FA6C2, ["GT4"]),
-        ("TCR", 0xD42A86, ["TCR"]),
-        ("CUP", 0x9C7DFF, ["CUP", "PCUP"]),
-    ];
+    private static readonly Dictionary<string, int> Plates = new()
+    {
+        ["GTP"] = 0xF2F4F7, ["HY"] = 0xD81E3C, ["P2P"] = 0x4B52F2, ["P2"] = 0x6BA6F2, ["P3P"] = 0xD9B45A, ["P3"] = 0xF08A24, ["GTE"] = 0xF7E733, ["PRO"] = 0xD81E3C, ["GT3"] = 0x3DDC8A, ["GT4"] = 0x1FA6C2,
+        ["TCR"] = 0xD42A86, ["CUP"] = 0x9C7DFF,
+    };
 
     public static ClassPlate For(DriverEntry driver, PlateStyle style, int rankFromFastest)
     {
         var notches = Math.Clamp(rankFromFastest, 1, 4);
-        var (code, plate) = Look(driver.ClassName, driver.CarName);
-        if (style == PlateStyle.SameAsGame && driver.ClassColor >= 0) plate = driver.ClassColor;
+        var code = CodeOf(driver.ClassName, driver.CarName);
+        // A class without a colour of its own takes that of the game: two grey ones beside each other look like one.
+        if (!Plates.TryGetValue(code, out var plate) || (style == PlateStyle.SameAsGame && driver.ClassColor >= 0)) plate = driver.ClassColor >= 0 ? driver.ClassColor : 0x8C96A5;
         var color = Rgba.Rgb(plate);
         return new ClassPlate(code, color, color.ReadableInk, notches);
     }
 
     /// <summary>Asked for every row of every picture, so each pair of names is searched once.</summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string ClassName, string CarName), (string Code, int Plate)> Seen = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string ClassName, string CarName), string> Seen = new();
 
-    private static (string Code, int Plate) Look(string className, string carName) => Seen.GetOrAdd((className, carName), static names => Search(names.ClassName, names.CarName));
+    private static string CodeOf(string className, string carName) => Seen.GetOrAdd((className, carName), static names => Search(names.ClassName, names.CarName));
 
-    private static (string Code, int Plate) Search(string className, string carName)
+    private static string Search(string className, string carName)
     {
-        foreach (var text in (ReadOnlySpan<string>)[className, carName])
-            foreach (var (code, plate, words) in Known)
-                foreach (var word in words)
-                    if (text.Contains(word, StringComparison.OrdinalIgnoreCase)) return (code, plate);
+        if (ClassWords.CodeIn(className) is { Length: > 0 } known) return known;
+        // Short enough already: the class "MX5" is no "CUP", though its car is called one.
+        if (className.Length is > 0 and <= 4) return className.ToUpperInvariant();
+        if (ClassWords.CodeIn(carName) is { Length: > 0 } ofTheCar) return ofTheCar;
         var name = className.Length > 0 ? className : carName;
-        return (name.Length <= 4 ? name.ToUpperInvariant() : name[..4].ToUpperInvariant(), 0x8C96A5);
+        return name[..Math.Min(4, name.Length)].ToUpperInvariant();
     }
 }
