@@ -81,16 +81,17 @@ internal sealed partial class Blocks
         var (worst, most) = (-1, 0f);
         for (var wheel = 0; wheel < PlayerSample.Wheels; wheel++)
         {
-            var tread = Tread(wheel);
+            var tread = tyres.Tread((Wheel)wheel);
             Put(Wheels[wheel] + "_tread", tread, FactKind.Share);
             if (!tread.IsKnown) continue;
             most = MathF.Max(most, tread.Value);
-            if (worst < 0 || tread.Value < Tread(worst).Value) worst = wheel;
+            if (worst < 0 || tread.Value < tyres.Tread((Wheel)worst).Value) worst = wheel;
         }
         if (worst >= 0)
         {
-            if (most - Tread(worst).Value >= even) Sheet.Word("worst", Wheels[worst]);
-            Put("worst_tread", Tread(worst), FactKind.Share);
+            var tread = tyres.Tread((Wheel)worst);
+            if (most - tread.Value >= even) Sheet.Word("worst", Wheels[worst]);
+            Put("worst_tread", tread, FactKind.Share);
         }
         Put("good_for", tyres.LapsLeft.Value, FactKind.Laps, 0, tyres.LapsLeft.Trust);
         if (!everything) return;
@@ -104,9 +105,6 @@ internal sealed partial class Blocks
     }
 
     private static readonly string[] Wheels = ["lf", "rf", "lr", "rr"];
-
-    /// <summary>In iRacing new tyres are 100% until somebody measures them again. Laps later that says nothing about them.</summary>
-    private Reading Tread(int wheel) => race.Tyres.Tread((Wheel)wheel) is var tread && tread is { Trust: Trust.Old, Value: > 0.995f } && race.Tyres.Laps != 0 ? Reading.Unknown : tread;
 
     // ---- stops ----
 
