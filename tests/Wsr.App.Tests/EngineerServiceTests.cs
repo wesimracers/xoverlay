@@ -558,7 +558,8 @@ internal sealed class EngineerRoom : IDisposable
 
     public void Until(Func<bool> happened, string what, double most = 8)
     {
-        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5)) Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}");
+        for (var watch = Stopwatch.StartNew(); !happened(); Thread.Sleep(5))
+            Assert.True(watch.Elapsed.TotalSeconds < most, $"did not happen: {what}. The card: {Screen.Card.Text} {Screen.Card.Proposal} [{string.Join(", ", Screen.Card.Keys)}]. He has said: {string.Join(" | ", Voice.Spoken)}");
     }
 
     public void Dispose()
@@ -613,7 +614,8 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     public int Frames { get; private set; }
     public Action<RaceState>? Follower => _follower;
     public ConcurrentQueue<Exception> Faults { get; } = new();
-    public double Clock => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+    /// <summary>It goes on behind the laps that were driven before: on a PC that has just been switched on Windows' own clock stands at two minutes, and then the session would begin anew.</summary>
+    public double Clock => 1000 + (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
 
     public void Follow(Action<RaceState>? everyFrame)
     {

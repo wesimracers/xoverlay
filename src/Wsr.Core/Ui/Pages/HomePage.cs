@@ -25,10 +25,12 @@ public sealed class HomePage : Page
         {
             Headline(ui, status, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, on > 0);
             ui.Space();
-            switch (ui.Buttons((OverlaysPage.MoveText(status), status.Hidden ? ButtonLook.Normal : ButtonLook.Primary), (status.Hidden ? "Show all overlays" : "Hide all overlays", status.Hidden ? ButtonLook.Primary : ButtonLook.Normal)))
+            switch (ui.Buttons((OverlaysPage.MoveText(status), status.Hidden ? ButtonLook.Normal : ButtonLook.Primary), (status.Hidden ? "Show all overlays" : "Hide all overlays", status.Hidden ? ButtonLook.Primary : ButtonLook.Normal), ("Change this app", ButtonLook.Normal)))
             {
                 case 0: OverlaysPage.Move(ui, app); break;
                 case 1: app.Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
+                // Something is wrong in it, or he has an idea.
+                case 2: ui.GoTo = WorkshopPage.Name; break;
             }
         }
         if (status.Debug.Length > 0)

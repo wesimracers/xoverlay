@@ -27,6 +27,7 @@
 | Car manuals | Fetched from iRacing's public pages, which see your internet address | About once a week, for cars you drive. Can be switched off |
 | The settings that a wish of yours is about, and what they are set to | The AI service you chose | Only when you want something in the app to be different. Never a key, and nothing of the settings that only you can change |
 | Your wish for the *Workshop*, the source of this app (which is public anyway), and what the overlays show at that moment | The AI service you chose | Only when you order a change. Names of people are left out, and *Send what the overlays show now* switches that part off |
+| The same, when you have chosen that Claude Code on your PC does the work, with the names of the settings and the folder in which it works. In the name of that folder stands your Windows account | Anthropic, through your own Claude Code and the account you have signed in with there. This app never sees that sign-in. Claude Code keeps the conversation among its own files, like every other | Only when you order a change, and after an update when one of your changes does not fit any more |
 | Microsoft's build tools, 300 MB, and the source of your version | Fetched from Microsoft and GitHub, which see your internet address | Once, before the first change that needs a new program |
 | A passage of a manual | The AI service you chose | Only when you ask what the manual says |
 
