@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Setup;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
@@ -141,7 +142,7 @@ public sealed class TalkRadioTests
         stage.Up();
         stage.UntilSilent();
 
-        Assert.Equal(["I can't listen yet. Choose a service in the settings."], stage.Speaker.Said);
+        Assert.Equal(["I can't hear you yet. The settings show what to do."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
         Assert.Equal(0, stage.Microphone.Opened);
     }
@@ -258,6 +259,16 @@ public sealed class TalkRadioTests
         stage.Ask("And now?").UntilSilent();
         Assert.DoesNotContain(stage.Quick.Requests[2].History, item => item is BrainTurn { Text: var text } && text.Contains("two seconds", StringComparison.Ordinal));
         Assert.Equal("You are {me.place} at the moment. The car behind is {behind.gap_s} away.", stage.Quick.Requests[2].History.OfType<EngineerSaid>().Single().Text);
+    }
+
+    /// <summary>Who has no AI was often only misheard. Then he sees that, and does not think that he needs a key.</summary>
+    [Fact]
+    public void Without_a_brain_the_card_shows_what_was_heard_when_nothing_of_it_was_understood()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep) = (false, false));
+        stage.Ask("The flat gun is a hint.").UntilSilent();
+        Assert.Equal(["I didn't get that."], stage.Speaker.Said);
+        Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
     }
 
     [Fact]
@@ -451,7 +462,9 @@ public sealed class TalkRadioTests
 
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
-    [InlineData("no_key", "I can't listen yet. Choose a service in the settings.")]
+    [InlineData("no_key", "I can't hear you yet. The settings show what to do.")]
+    [InlineData("ears_off", "I can't hear you yet. The settings show what to do.")]
+    [InlineData("ears_lost", "I lost you there. Ask me again in a moment.")]
     public void What_keeps_him_from_listening_is_told_as_soon_as_the_driver_has_finished(string code, string said)
     {
         var stage = new TalkStage();
@@ -467,6 +480,17 @@ public sealed class TalkRadioTests
         stage.Voice.Deaf = null;
         stage.Ask(Hard).UntilSilent();
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
+    }
+
+    /// <summary>The helper of the free ears may just be starting. A service that says nothing for so long is gone.</summary>
+    [Theory]
+    [InlineData("stage", "The AI isn't answering. I keep going with the basics.")]
+    [InlineData("pc", Fuel)]
+    public void For_the_free_ears_he_waits_longer(string ears, string said)
+    {
+        var stage = new TalkStage(prepare: stage => (stage.Voice.Provider, stage.Voice.Understands) = (ears, 40));
+        stage.Ask(Hard).UntilSilent();
+        Assert.Equal(["Checking.", said], stage.Speaker.Said);
     }
 
     [Fact]
@@ -654,16 +678,18 @@ public sealed class TalkRadioTests
 
     /// <summary>Of fifty cars it is the ones around him that he speaks of, and a list of all of them helps no recogniser.</summary>
     [Fact]
-    public void Whoever_hears_him_is_told_the_names_of_those_who_are_near()
+    public void Whoever_hears_him_is_told_the_names_of_those_who_are_near_and_his_own_words()
     {
         var stage = new TalkStage();
         var (race, simulator) = (stage.Race.State, new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gt3, 50)], Player = 25 }));
         var frame = new Frame();
         RaceInfo? field = null;
         simulator.RunUntil(300, 0.25, frame, now => race.Update(now, field ??= simulator.Info with { Drivers = [.. simulator.Info.Drivers.Select((driver, car) => driver! with { Name = $"Driver {car}" })] }));
+        stage.OwnWords.Add(new OwnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere, 0));
         stage.Ask(Hard).UntilSilent();
 
         var words = stage.Voice.Sessions[0].Request.Words;
+        Assert.Contains("sleepy", words);
         var rivals = race.Info.Drivers.Where(driver => driver!.CarIndex != race.Me).ToLookup(driver => words.Contains(driver!.Name), driver => Math.Abs(race.Standings.PlaceOf(driver!.CarIndex) - race.Standings.PlaceOf(race.Me)));
         Assert.Equal((20, 29), (rivals[true].Count(), rivals[false].Count()));
         Assert.True(rivals[true].Max() <= rivals[false].Min());

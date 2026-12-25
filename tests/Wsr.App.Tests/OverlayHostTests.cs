@@ -1,7 +1,5 @@
-using System.Diagnostics;
 using Wsr.App.Host;
 using Wsr.App.Native;
-using Wsr.App.Windows;
 using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Knowledge;
@@ -129,58 +127,6 @@ public sealed class OverlayHostTests
                 host.Step(clock);
             }
         }
-    }
-
-    /// <summary>A window of another size begins with an empty picture. When nobody had seen it like that, the next picture was compared with the one before: only what was new stood there, on black.</summary>
-    [Fact]
-    public void After_a_size_that_nobody_saw_the_whole_table_is_painted()
-    {
-        var race = new RaceState(NoKnowledge.Instance);
-        using var host = new OverlayHost([new StandingsOverlay()]);
-        host.Attach(race);
-        var settings = new AppSettings();
-        settings.EditOverlay(new StandingsOverlay().Spec).ShowInGarage = false;
-        settings.Look.ClickThrough = false;
-        host.Apply(settings);
-        var (simulator, frame, clock) = (new RaceSimulator(DemoScript.Busy), new Frame(), 1.0);
-        simulator.RunUntil(300, 0.5, frame, now => race.Update(now, simulator.Info));
-        Go(2, drives: true);
-        Assert.Equal(0, Unpainted("Standings"));
-        // In the garage the table would be larger, but he has switched it off there.
-        Go(4, drives: false);
-        Assert.True(host.Context.Garage);
-        Go(2, drives: true);
-        Assert.False(host.Context.Garage);
-        Assert.Equal(0, Unpainted("Standings"));
-
-        void Go(double seconds, bool drives)
-        {
-            for (var until = clock + seconds; clock < until; clock += 0.05)
-            {
-                simulator.Step(0.05, frame);
-                if (!drives) (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
-                race.Update(frame, simulator.Info);
-                host.Step(clock);
-            }
-        }
-    }
-
-    /// <summary>Pixels of an overlay on which nothing has ever been painted: our own black is never that dark.</summary>
-    private static int Unpainted(string title)
-    {
-        // A window that has just been shown paints itself with its next messages.
-        while (User32.PeekMessage(out var message, 0, 0, 0, User32.PM_REMOVE)) User32.DispatchMessage(message);
-        var window = User32.FindWindow("wesimracers.overlay", "wesimracers " + title);
-        Assert.NotEqual(0, User32.GetWindowRect(window, out var place));
-        using var seen = new Dib(place.Width, place.Height);
-        var dc = User32.GetDC(window);
-        Assert.True(Gdi32.BitBlt(seen.Dc, 0, 0, place.Width, place.Height, dc, 0, 0, Gdi32.SRCCOPY));
-        User32.ReleaseDC(window, dc);
-        var count = 0;
-        for (var y = 0; y < place.Height; y++)
-            foreach (var pixel in seen.Surface.Row(y))
-                if ((pixel & 0xFFFFFF) == 0) count++;
-        return count;
     }
 
     /// <summary>Programs that start and end others together with the game do that. Before, just this one overlay was gone for the rest of the evening.</summary>

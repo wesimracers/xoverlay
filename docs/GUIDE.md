@@ -111,9 +111,15 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
+**Without any key** he tells you what you must know, with a Windows voice and without internet. He answers buttons too: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Talk with him for free.** Click *Get his free ears* on the page *Engineer*, once 680 MB. From then on he hears you on this PC, without a key and without internet, and your voice stays here. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
+
+- Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
+- Portuguese from Portugal he understands worse than the other languages.
+- While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back.
+
+**With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. What he does not know by heart the AI thinks about.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -121,6 +127,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Claude | yes | – | – |
 | Gemini | yes | yes | yes |
 | Grok | yes | yes | yes |
+| Free ears and Windows | – | yes | yes |
 
 Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemini and Grok need a key. You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
@@ -131,7 +138,7 @@ Only OpenAI lets an app like this one use the plan you already pay; Claude, Gemi
 Good things to try:
 
 - "What if I stop now?" · "Can I skip a stop?" · "When do I catch him?"
-- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds."
+- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds." · "Tell me when there are ten laps left."
 - "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.
@@ -193,7 +200,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 **The app crashed, or you did?** Start it again. It finds the race and goes on where it was: laps, stops, fuel use, plan, reminders, incident points. What happened while it was gone it does not know, and says `--` instead of a guess. When it is not sure that it is the same race it starts empty, and *Home* says why.
 
-**A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay, so *Fuel*, *Tyres* and *Strategy* stay away. How long the race still lasts is told once you have played it over the green flag.
+**A saved replay (iRacing):** open one, and the overlays that are switched on follow it, at any speed, wound back or paused: relative, standings, map, laps and weather of that moment, with revs and pedals of the driver who saved it. That is also the quickest way to try the app without a race, and to put the overlays into a video. Fuel, tyres and flags are in no replay. How long the race still lasts is told once you have played it over the green flag.
 
 **Pause the replay and ask (iRacing):** while iRacing shows a replay of a session that the app was in, the overlays show your fuel, your pedals and the gaps of that moment, and the engineer answers about it: "Why did I lose time here?" *After the race* lists the moments you marked with the session time at which you find them. The app never moves the replay.
 

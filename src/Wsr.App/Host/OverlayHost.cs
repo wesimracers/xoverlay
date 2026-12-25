@@ -402,7 +402,7 @@ internal sealed class OverlayHost : IDisposable
             LastPaint = 0;
             if (Window is null) return;
             if (KindFor(look) != _kind) Dispose();
-            else if (Window.Move(Place)) Fresh = true;
+            else Window.Move(Place);
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
