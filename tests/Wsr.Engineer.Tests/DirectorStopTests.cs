@@ -5,6 +5,7 @@ using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Tests;
 
@@ -92,6 +93,88 @@ public sealed class DirectorStopTests
         race.Stops(9);
         Assert.True(race.Until(() => race.Times("box.changed") == 1), race.Story());
         Assert.Equal("Change of plan. Stay out.", race.Line.Heard[^1].Text);
+    }
+
+    /// <summary>"Next lap. Box next lap." And half a minute later "Box this lap", as if he had never said the other.</summary>
+    [Fact]
+    public void Whoever_was_told_a_later_lap_hears_that_the_plan_has_changed()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("box.next") == 1), race.Story());
+        race.Run(3);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.sooner") == 1), race.Story());
+        Assert.Equal("Change of plan. Box this lap.", race.Line.Heard[^1].Text);
+        // The second time he only has to hear it.
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        // On the lap he was told there is no change.
+        race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(6);
+        Assert.True(race.Until(() => race.Times("box.next") == 1), race.Story());
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        Assert.Equal(0, race.Times("box.sooner"));
+    }
+
+    /// <summary>"I'm staying out." "I don't know that." And then "Box this lap" once more.</summary>
+    [Theory]
+    [InlineData("I'm staying out", Language.English)]
+    [InlineData("one more lap", Language.English)]
+    [InlineData("not now", Language.English)]
+    [InlineData("vou ficar na pista", Language.Brazil)]
+    [InlineData("mais uma volta", Language.Brazil)]
+    [InlineData("agora não", Language.Portugal)]
+    [InlineData("una vuelta más", Language.Spain)]
+    [InlineData("me quedo en pista", Language.LatinAmerica)]
+    public void Whoever_says_that_he_stays_out_hears_copy_and_no_second_call(string said, Language language)
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        race.Director.CanThink = true;
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        race.To(6, 0.02f);
+        Assert.Equal((1, 1), (race.Times("box.now"), race.Times("radio.copy")));
+        Assert.DoesNotContain("radio.quiet", race.Said);
+    }
+
+    [Fact]
+    public void With_an_empty_tank_staying_out_is_not_agreed_to()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        race.Modules = state =>
+        {
+            Planted.Set(state.Fuel, nameof(ResourcePlan.Level), state.Fuel.PerLap * (1.2f - state.Frame.PlayerCar.LapFraction));
+            Planted.Set(state.Fuel, nameof(ResourcePlan.LapsLeft), 1.2f - state.Frame.PlayerCar.LapFraction);
+        };
+        Assert.True(race.Until(() => race.Times("box.empty") == 1), race.Story());
+        Assert.True(race.Director.Handle(Hearing.Understand("one more lap", Language.English), race.Race));
+        race.Run(6);
+        Assert.Equal(2, race.Times("box.empty"));
+        Assert.DoesNotContain("radio.copy", race.Said);
+    }
+
+    /// <summary>Only his button may send something to the pits. A "no" is a no.</summary>
+    [Fact]
+    public void Confirm_said_aloud_asks_for_the_button_again_and_no_takes_the_card_away()
+    {
+        var race = new DirectorRace();
+        race.Desk.Supported = true;
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("pit.ask") == 1), race.Story());
+        Assert.True(race.Director.Handle(Hearing.Understand("Confirm", Language.English), race.Race));
+        race.Run(4);
+        Assert.Equal((2, PitDeskState.Waiting), (race.Times("pit.ask"), race.Desk.State));
+        Assert.True(race.Director.Handle(Hearing.Understand("No", Language.English), race.Race));
+        race.Run(4);
+        Assert.NotEqual(PitDeskState.Waiting, race.Desk.State);
+        Assert.Equal("radio.copy", race.Said.Last());
     }
 
     [Fact]
