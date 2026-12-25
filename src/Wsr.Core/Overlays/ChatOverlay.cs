@@ -12,7 +12,7 @@ public sealed class ChatOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "chat", Title = "Chat", Purpose = "What viewers and friends write, and who gets your answer.", Rate = 2, WorksWithoutGame = true, InGarageByDefault = true, FreeSize = (360, 210), Audience = Audience.DriverOnly,
+        Id = "chat", Title = "Chat", Purpose = "What viewers and friends write, and who gets your answer. The page Chat connects it.", Rate = 2, WorksWithoutGame = true, InGarageByDefault = true, FreeSize = (360, 210), Audience = Audience.DriverOnly,
     };
 
     /// <summary>No chat is switched on and signed in, so nothing can come.</summary>

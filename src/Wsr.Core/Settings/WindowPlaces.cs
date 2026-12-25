@@ -11,9 +11,10 @@ public sealed class WindowPlace
 {
     /// <summary>See <see cref="Overlays.Screen.Id"/>.</summary>
     public string Screen = "";
-    public float Scale = 1;
     /// <summary>In pixels, from the upper left corner of the monitor. Of a maximised window: where it goes back to.</summary>
     public int X, Y, Width, Height;
+    /// <summary>Of the monitor on which these pixels were counted.</summary>
+    public float Scale = 1;
     public bool Maximised;
     /// <summary>Pixels of it that could be seen: he may have left it half outside.</summary>
     public long Seen;
@@ -74,7 +75,8 @@ public sealed class WindowPlaces
     {
         const float standings = 0.77f;
         var work = screen.Work;
-        return new Box(work.X + Math.Max(0, Math.Min((work.Width - size.Width) / 2, (int)(work.Width * standings) - size.Width)), work.Y + ((work.Height - size.Height) / 2), size.Width, size.Height);
+        var x = Math.Max(0, Math.Min((work.Width - size.Width) / 2, (int)(work.Width * standings) - size.Width));
+        return new Box(work.X + x, work.Y + ((work.Height - size.Height) / 2), size.Width, size.Height);
     }
 
     private static long Seen(Box place, IReadOnlyList<Screen> screens) => screens.Sum(screen => place.Intersect(screen.Work).Area);
@@ -85,11 +87,16 @@ public sealed class WindowPlaces
     public void Keep(Box place, Box covers, bool maximised, IReadOnlyList<Screen> screens, Screen main)
     {
         Screen from = Under(place), home = Under(covers);
-        var there = place.Offset(home.Area.X - from.Area.X, home.Area.Y - from.Area.Y);
+        var there = place.Offset(-from.Area.X, -from.Area.Y);
+        var now = new WindowPlace
+        {
+            Screen = home.Id, Scale = from.Scale, X = there.X, Y = there.Y, Width = there.Width, Height = there.Height, Maximised = maximised,
+            Seen = Seen(there.Offset(home.Area.X, home.Area.Y), screens),
+        };
         // A monitor that is gone just now stays in front: as soon as it is back, the window is on it again.
         List<WindowPlace> gone = [.. Places.TakeWhile(known => screens.All(screen => screen.Id != known.Screen)).TakeLast(Most - 1)];
         var others = Places.Where(known => known.Screen != home.Id && !gone.Contains(known));
-        Places = [.. gone, new WindowPlace { Screen = home.Id, Scale = home.Scale, X = there.X - home.Area.X, Y = there.Y - home.Area.Y, Width = there.Width, Height = there.Height, Maximised = maximised, Seen = Seen(there, screens) }, .. others.Take(Most - 1 - gone.Count)];
+        Places = [.. gone, now, .. others.Take(Most - 1 - gone.Count)];
 
         Screen Under(Box box) => screens.MaxBy(screen => box.Intersect(screen.Area).Area) is { } best && best.Area.Overlaps(box) ? best : main;
     }

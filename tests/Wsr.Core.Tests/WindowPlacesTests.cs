@@ -110,6 +110,9 @@ public sealed class WindowPlacesTests : WithFolder
         var (place, maximised) = Opens(Wide);
         Assert.True(maximised);
         Whole(place, Wide);
+        // On one with finer pixels it has as much room for its pages.
+        Closes(new Box(500, 120, 1180, 820), [Wide, Fine], maximisedOn: Fine.Work.Inset(-12));
+        Assert.Equal((new Box(3440 + 500, 120, 1770, 1230), true), Opens(Wide, Fine));
     }
 
     [Theory]
