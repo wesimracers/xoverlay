@@ -66,4 +66,7 @@ public interface ISetupShelf
 
     /// <summary>What may be told about it. Nothing, unless the shelf knows better.</summary>
     SetupForAi ForAi(SetupSheet sheet) => SetupForAi.Unknown;
+
+    /// <summary>What may be told about the way from one setup to another. Null when one of them is restricted: the difference to a known setup would give it away.</summary>
+    IReadOnlyList<SettingChange>? ChangesForAi(SetupSheet from, SetupSheet to) => null;
 }

@@ -349,7 +349,7 @@ public sealed class ReviewPageTests : WithFolder
     public void Places_where_it_keeps_going_wrong_are_shown_with_what_they_have_in_common()
     {
         var stage = Before(ReviewStage.Known());
-        foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "At 57 % of the lap",
+        foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "Right-hander at 2330 m",
             "The engineer reminds you on the first two laps."]) Assert.True(stage.Shows(text), text);
         Assert.False(Before(ReviewStage.Known(), app => app.Settings.Engineer.On = false).Shows("The engineer reminds you"));
         Assert.False(Before(ReviewStage.Practice()).Shows("Where it keeps going wrong"));

@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Setup.Cars;
+using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
@@ -26,7 +27,7 @@ public sealed class GarageBrainTests
         var setup = new RadioSetup(parts, voice, settings, new PictureRules(new Units(true, true), Names: false, stage.Settings.SetupLab.BoughtSetupsAllowed, stage.Lab.Shelf)) { Knows = stage.Desk.Knows };
         var thinker = new Thinker(setup, new Still(stage.Race), stage.Director.Handle, new SpeakingTime(Languages.Parse(settings.Language)), TimeProvider.System);
         // The app hears every question first: whoever names the manual may have it read.
-        if (GarageWords.Read(question, Languages.Parse(settings.Language)) is { } words) stage.Desk.Take(words, stage.Race, canThink: true);
+        if (Hearing.Understand(question, Languages.Parse(settings.Language), stage.Lab.Words).Car is { } words) stage.Desk.Take(words, stage.Race, canThink: true);
         var said = new List<string>();
         var outcome = await thinker.AnswerAsync(new Inquiry(new Story(), question, sentence => said.Add(sentence.Text), static () => { }, static (_, _) => { }, CancellationToken.None));
         return (outcome, string.Join(' ', said), brain);
@@ -87,6 +88,66 @@ public sealed class GarageBrainTests
         Assert.Contains("noted\":\"no", brain.LastRequest, StringComparison.Ordinal);
         stage.Live(20);
         Assert.Equal(before, stage.Line.Heard.Count);
+    }
+
+    // ---- his own words ----
+
+    private const string TakesItForSlow = """tool:setup_work {"says":"nothing_of_these","minutes":0,"complaint":"slow_to_react","where":"exit","turn":0,"gear":0,"brake_later_m":0}""";
+
+    /// <summary>Everybody would take "sleepy" for a car that reacts slowly.</summary>
+    [Fact]
+    public async Task A_brain_reads_what_his_words_mean_and_cannot_make_something_else_of_them()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.Lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Entry);
+        var (outcome, _, brain) = await Ask(stage, "Why does it get so sleepy when the fuel goes down?", TakesItForSlow);
+        Assert.Contains("sleepy = no_grip entry", brain.LastRequest, StringComparison.Ordinal);
+        stage.Live(12);
+        Assert.Equal((Outcome.Noted, "Sleepy, so no grip, front and rear, on the way in."), (outcome, stage.Line.Heard[^2].Text));
+    }
+
+    [Theory]
+    [InlineData("Yes.", Feeling.SlowToReact)]
+    [InlineData("No, it has no grip.", Feeling.NoGrip)]
+    [InlineData("Forget about it, mate.", null)]
+    public async Task What_a_brain_takes_a_strange_word_for_is_only_kept_when_he_says_yes(string answer, Feeling? kept)
+    {
+        var stage = Garage(SessionKind.Practice);
+        var (outcome, _, _) = await Ask(stage, "Why does it get so sleepy when I go on the power?", TakesItForSlow);
+        stage.Live(12);
+        Assert.Equal((Outcome.Noted, "By sleepy, do you mean slow reactions, on the exit?"), (outcome, stage.Line.Heard[^1].Text));
+        Assert.Empty(stage.Lab.Words);
+        stage.Tell(answer);
+        stage.Live(12);
+        Assert.Equal(kept, stage.Lab.Words.SingleOrDefault()?.Means);
+    }
+
+    /// <summary>He was asked, and explains it as no list of words could hold it.</summary>
+    [Fact]
+    public async Task His_explanation_goes_through_the_brain_and_back_to_him()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.Tell("It feels sleepy.");
+        stage.Live(12);
+        var (_, _, brain) = await Ask(stage, "Like somebody had poured marbles under all of it", """tool:setup_work {"says":"nothing_of_these","minutes":0,"complaint":"no_grip","where":"everywhere","turn":0,"gear":0,"brake_later_m":0}""");
+        Assert.Contains("what he means by sleepy", brain.LastRequest, StringComparison.Ordinal);
+        stage.Live(12);
+        Assert.Equal(("By sleepy, do you mean no grip, front and rear?", true), (stage.Line.Heard[^1].Text, stage.Desk.WantsYes));
+        stage.Press(CommandKind.Confirm);
+        stage.Live(12);
+        Assert.Equal([new OwnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere, 0)], stage.Lab.Words);
+        Assert.StartsWith("How long do you have", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task On_the_track_nobody_asks_him_and_nothing_is_made_of_the_word()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.GoOut();
+        stage.Live(200);
+        var (outcome, said, _) = await Ask(stage, "It feels sleepy on exit", TakesItForSlow, "I don't know what you mean by that. Tell me when you are back.");
+        Assert.Equal((Outcome.Answered, "I don't know what you mean by that."), (outcome, said.Split(". Tell")[0] + "."));
+        Assert.Empty(stage.Lab.ForAi().Said);
     }
 
     // ---- questions about the setup ----

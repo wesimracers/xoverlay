@@ -31,11 +31,23 @@ public sealed partial class TargetPage : Page
     /// <summary>Seconds of the countdown that are shown before and after the line while it plays.</summary>
     private const float HeardAhead = 1.6f, HeardBehind = 0.8f;
 
-    private string _open = "";
+    /// <summary>Where the corner begins that is open, and the one that another page has asked for.</summary>
+    private float _open = float.NaN, _asked = float.NaN;
+    /// <summary>The name in the box, and which corner it belongs to with which name.</summary>
+    private string _name = "";
+    private (float From, string Own) _named = (float.NaN, "");
     private double _heardAt = double.NegativeInfinity, _drawnAt = double.NegativeInfinity;
     private bool _isAskingBought;
 
-    public override string Title => "Target lap";
+    /// <summary>The place on the lap whose corner another page wants to see open, with the cursor in the box for its name. Lives with the window, see <see cref="Ui.Kept"/>.</summary>
+    internal sealed class Wish
+    {
+        public float Place = float.NaN;
+    }
+
+    public const string Name = "Target lap";
+    public override string Title => Name;
+    public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners", "corner turn curve bend call rename")];
     public override int Icon => Shapes.Stopwatch;
     public override double RefreshEvery => 1;
 
@@ -178,7 +190,7 @@ public sealed partial class TargetPage : Page
             }
         }
         if (changed) app.Save(ui.SameStep);
-        DrawLetMeHear(ui, app);
+        DrawLetMeHear(ui, app, settings);
     }
 
     private static void DrawGraphSwitch(Ui ui, IAppModel app)
@@ -200,7 +212,7 @@ public sealed partial class TargetPage : Page
     }
 
     /// <summary>One countdown to listen to, and a picture of it that runs along: ears and eyes together tell whether the headphones are late.</summary>
-    private void DrawLetMeHear(Ui ui, IAppModel app)
+    private void DrawLetMeHear(Ui ui, IAppModel app, TargetSettings settings)
     {
         var desk = app.Service<ICueDesk>();
         if (ui.Filter.Length > 0)
