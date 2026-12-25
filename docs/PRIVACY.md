@@ -39,4 +39,4 @@
 
 **The diary for finding faults** (`logs` in the data folder) holds no names, keys or chat, and stays small.
 
-**Delete:** single sessions or everything on the page *Races*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.
+**Delete:** single sessions or everything on the page *Races*, and what *Debug* has kept of them on the page *General*. The rest is one folder: `%LocalAppData%\wesimracers`. What several Windows users share lies in `%ProgramData%\wesimracers`.

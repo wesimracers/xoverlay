@@ -366,7 +366,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         {
             if (error.HResult != _fault) Log.Error("debug", error);
             _fault = error.HResult;
-            Stop("The files could not be written. Is the disk full?", TriesAgain);
+            // While it is off it only counts what is there, and somebody may be deleting that just now.
+            if (_writes) Stop("The files could not be written. Is the disk full?", TriesAgain);
         }
     }
 
