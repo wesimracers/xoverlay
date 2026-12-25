@@ -249,8 +249,7 @@ es    any  Box en esta vuelta. Aire limpio.
 en    any  Take new tyres. They cost no time. | Take new tyres at the stop. They cost no time, the fuel takes longer.
 pt-BR any  Troca os pneus. Não custa tempo. | Troca os pneus na parada. Não custa tempo, o combustível demora mais.
 pt-PT any  Troca os pneus. Não custa tempo. | Troca os pneus na paragem. Não custa tempo, o combustível demora mais.
-es-ES any  Cambia neumáticos. No cuesta tiempo. | Cambia neumáticos en la parada. No cuesta tiempo, el combustible tarda más.
-es-419 any  Cambia llantas. No cuesta tiempo. | Cambia llantas en la parada. No cuesta tiempo, el combustible tarda más.
+es    any  Cambia neumáticos. No cuesta tiempo. | Cambia neumáticos en la parada. No cuesta tiempo, el combustible tarda más.
 
 [tyres.maybe] 3
 ? weather.maybe_tyre=dry
@@ -373,6 +372,12 @@ pt-BR any  Sol baixo {sun.where}. Pode atrapalhar a visão.
 pt-PT any  Sol baixo {sun.where}. Pode encandear-te.
 es    any  Sol bajo {sun.where}. Puede deslumbrarte.
 
+[wind.tail] 4 wind.where
+en    any  Strong tailwind {wind.where}. | Strong tailwind {wind.where}. Brake a little earlier.
+pt-BR any  Vento forte a favor {wind.where}. | Vento forte a favor {wind.where}. Freia um pouco antes.
+pt-PT any  Vento forte a favor {wind.where}. | Vento forte a favor {wind.where}. Trava um pouco antes.
+es    any  Viento fuerte de cola {wind.where}. | Viento fuerte de cola {wind.where}. Frena un poco antes.
+
 [rain.read-forecast] 4
 en    any  I can't see the forecast. Read it to me. | I can't see the forecast. Read it to me and I'll plan with it.
 pt-BR any  Eu não vejo a previsão. Lê pra mim. | Eu não vejo a previsão. Lê pra mim que eu conto com ela no plano.
@@ -469,14 +474,38 @@ es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.lef
 en    any  In this series the stop is fuel first, then tyres.
 pt-BR any  Nesta série é primeiro combustível, depois pneus.
 pt-PT any  Nesta série é primeiro combustível, depois pneus.
-es-ES any  En esta serie va primero el combustible y luego los neumáticos.
-es-419 any  En esta serie va primero el combustible y luego las llantas.
+es    any  En esta serie va primero el combustible y luego los neumáticos.
 ? rules.pit=together
 en    any  In this series fuel and tyres go together at the stop.
 pt-BR any  Nesta série combustível e pneus são ao mesmo tempo.
 pt-PT any  Nesta série combustível e pneus são ao mesmo tempo.
-es-ES any  En esta serie el combustible y los neumáticos van a la vez.
-es-419 any  En esta serie el combustible y las llantas van a la vez.
+es    any  En esta serie el combustible y los neumáticos van a la vez.
+
+[check.setup] 2
+? setup.for=qualifying
+en    any  That's your qualifying setup. | That's your qualifying setup. Load another one while you can.
+pt-BR any  Esse é o acerto de classificação. | Esse é o acerto de classificação. Carrega outro enquanto dá.
+pt-PT any  Essa é a afinação de qualificação. | Essa é a afinação de qualificação. Carrega outra enquanto podes.
+es-ES any  Ese es el reglaje de clasificación. | Ese es el reglaje de clasificación. Carga otro mientras puedas.
+es-419 any  Esa es la puesta a punto de clasificación. | Esa es la puesta a punto de clasificación. Carga otra mientras puedas.
+? setup.for=wet weather.track=dry
+en    any  The track is dry. This setup isn't made for that. | The track is dry. This setup isn't made for that, load another one while you can.
+pt-BR any  A pista está seca. Esse acerto não é pra isso. | A pista está seca. Esse acerto não é pra isso, carrega outro enquanto dá.
+pt-PT any  A pista está seca. Esta afinação não é para isso. | A pista está seca. Esta afinação não é para isso, carrega outra enquanto podes.
+es-ES any  La pista está seca. Este reglaje no es para eso. | La pista está seca. Este reglaje no es para eso, carga otro mientras puedas.
+es-419 any  La pista está seca. Esta puesta a punto no es para eso. | La pista está seca. Esta puesta a punto no es para eso, carga otra mientras puedas.
+? setup.for=dry weather.track
+en    any  The track is wet. This setup isn't made for that. | The track is wet. This setup isn't made for that, load another one while you can.
+pt-BR any  A pista está molhada. Esse acerto não é pra isso. | A pista está molhada. Esse acerto não é pra isso, carrega outro enquanto dá.
+pt-PT any  A pista está molhada. Esta afinação não é para isso. | A pista está molhada. Esta afinação não é para isso, carrega outra enquanto podes.
+es-ES any  La pista está mojada. Este reglaje no es para eso. | La pista está mojada. Este reglaje no es para eso, carga otro mientras puedas.
+es-419 any  La pista está mojada. Esta puesta a punto no es para eso. | La pista está mojada. Esta puesta a punto no es para eso, carga otra mientras puedas.
+? setup.for=older
+en    any  Your setup is older than the last change to this car. | Your setup is older than the last change to this car. Load another one while you can.
+pt-BR any  O seu acerto é mais antigo que a última mudança neste carro. | O seu acerto é mais antigo que a última mudança neste carro. Carrega outro enquanto dá.
+pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro. | A tua afinação é mais antiga do que a última mudança neste carro. Carrega outra enquanto podes.
+es-ES any  Tu reglaje es anterior al último cambio de este coche. | Tu reglaje es anterior al último cambio de este coche. Carga otro mientras puedas.
+es-419 any  Tu puesta a punto es anterior al último cambio de este auto. | Tu puesta a punto es anterior al último cambio de este auto. Carga otra mientras puedas.
 
 [need.first] 4
 ? need.first=pit_lane
@@ -542,10 +571,16 @@ en    any  Much better. That's the right amount of steering.
 pt    any  Muito melhor. Volante na medida certa.
 es    any  Mucho mejor. El volante, en su justa medida.
 
+[mark.ask] 4 marked.where marked.on_lap
+en    any  You marked something {marked.where}. What was it? | You marked something {marked.where} on {marked.on_lap}. What was it?
+pt-BR any  Você marcou algo {marked.where}. O que foi? | Você marcou algo {marked.where}, na {marked.on_lap}. O que foi?
+pt-PT any  Marcaste algo {marked.where}. O que foi? | Marcaste algo {marked.where}, na {marked.on_lap}. O que foi?
+es    any  Marcaste algo {marked.where}. ¿Qué pasó? | Marcaste algo {marked.where}, en la {marked.on_lap}. ¿Qué pasó?
+
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.
 pt-BR any  Alguma coisa pra próxima vez? Segura o botão e deixa um recado pra você.
-pt-PT any  Algo para a próxima vez? Mantém o botão carregado e deixa um recado para ti.
+pt-PT any  Alguma coisa para a próxima vez? Carrega no botão e deixa um recado para ti.
 es    any  ¿Algo para la próxima vez? Mantén el botón y déjate un mensaje.
 
 [note.play] 3

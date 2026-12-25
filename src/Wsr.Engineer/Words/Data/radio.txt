@@ -121,15 +121,13 @@ es    any  No hay ningún juego abierto. Pregúntame otra vez en la pista.
 en    any  Correction. I got that wrong.
 pt-BR any  Correção. Eu errei essa.
 pt-PT any  Correção. Enganei-me nessa.
-es-ES any  Corrección. Me he equivocado en eso.
-es-419 any  Corrección. Me equivoqué en eso.
+es    any  Corrección. Me equivoqué en eso.
 
 [radio.old-data] 2
 en    any  The game stopped sending. My numbers are old.
 pt-BR any  O jogo parou de enviar dados. Meus números estão velhos.
 pt-PT any  O jogo deixou de enviar dados. Os meus números são antigos.
-es-ES any  El juego ha dejado de enviar datos. Mis números son viejos.
-es-419 any  El juego dejó de enviar datos. Mis números son viejos.
+es    any  El juego dejó de enviar datos. Mis números son viejos.
 
 [radio.offline] 2
 en    any  The AI isn't answering. I keep going with the basics.
@@ -306,8 +304,7 @@ es    any  Anotado.
 en    any  {pit.add_l}, no tyres. Press confirm. | For the stop: {pit.add_l}, no tyres. Press confirm and I'll set it.
 pt-BR any  {pit.add_l}, sem trocar pneus. Aperta confirmar. | Para a parada: {pit.add_l}, sem trocar pneus. Aperta confirmar que eu ajusto.
 pt-PT any  {pit.add_l}, sem trocar pneus. Carrega em confirmar. | Para a paragem: {pit.add_l}, sem trocar pneus. Carrega em confirmar e eu trato disso.
-es-ES any  {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar. | Para la parada: {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar y lo preparo.
-es-419 any  {pit.add_l}, sin cambiar llantas. Pulsa confirmar. | Para la parada: {pit.add_l}, sin cambiar llantas. Pulsa confirmar y lo preparo.
+es    any  {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar. | Para la parada: {pit.add_l}, sin cambiar neumáticos. Pulsa confirmar y lo preparo.
 ? pit.add_l pit.tyres
 en    any  {pit.add_l} and {pit.tyres}. Press confirm. | For the stop: {pit.add_l} and {pit.tyres}. Press confirm and I'll set it.
 pt-BR any  {pit.add_l} e {pit.tyres}. Aperta confirmar. | Para a parada: {pit.add_l} e {pit.tyres}. Aperta confirmar que eu ajusto.
@@ -325,8 +322,7 @@ es    any  {pit.add_l}. Pulsa confirmar. | Para la parada: {pit.add_l}. Pulsa co
 en    any  {pit.add_pct} energy, no tyres. | For the stop: {pit.add_pct} energy, no tyres.
 pt-BR any  {pit.add_pct} de energia, sem trocar pneus. | Para a parada: {pit.add_pct} de energia, sem trocar pneus.
 pt-PT any  {pit.add_pct} de energia, sem trocar pneus. | Para a paragem: {pit.add_pct} de energia, sem trocar pneus.
-es-ES any  {pit.add_pct} de energía, sin cambiar neumáticos. | Para la parada: {pit.add_pct} de energía, sin cambiar neumáticos.
-es-419 any  {pit.add_pct} de energía, sin cambiar llantas. | Para la parada: {pit.add_pct} de energía, sin cambiar llantas.
+es    any  {pit.add_pct} de energía, sin cambiar neumáticos. | Para la parada: {pit.add_pct} de energía, sin cambiar neumáticos.
 ? pit.add_pct pit.tyres
 en    any  {pit.add_pct} energy and {pit.tyres}. | For the stop: {pit.add_pct} energy and {pit.tyres}.
 pt-BR any  {pit.add_pct} de energia e {pit.tyres}. | Para a parada: {pit.add_pct} de energia e {pit.tyres}.
@@ -336,8 +332,7 @@ es    any  {pit.add_pct} de energía y {pit.tyres}. | Para la parada: {pit.add_p
 en    any  {pit.add_l}, no tyres. | For the stop: {pit.add_l}, no tyres.
 pt-BR any  {pit.add_l}, sem trocar pneus. | Para a parada: {pit.add_l}, sem trocar pneus.
 pt-PT any  {pit.add_l}, sem trocar pneus. | Para a paragem: {pit.add_l}, sem trocar pneus.
-es-ES any  {pit.add_l}, sin cambiar neumáticos. | Para la parada: {pit.add_l}, sin cambiar neumáticos.
-es-419 any  {pit.add_l}, sin cambiar llantas. | Para la parada: {pit.add_l}, sin cambiar llantas.
+es    any  {pit.add_l}, sin cambiar neumáticos. | Para la parada: {pit.add_l}, sin cambiar neumáticos.
 ? pit.add_l pit.tyres
 en    any  {pit.add_l} and {pit.tyres}. | For the stop: {pit.add_l} and {pit.tyres}.
 pt-BR any  {pit.add_l} e {pit.tyres}. | Para a parada: {pit.add_l} e {pit.tyres}.
@@ -360,8 +355,7 @@ es    any  Parada preparada.
 en    any  The game didn't take it. Set it yourself, please.
 pt-BR any  O jogo não aceitou. Ajusta você, por favor.
 pt-PT any  O jogo não aceitou. Ajusta tu, por favor.
-es-ES any  El juego no lo ha aceptado. Ajústalo tú, por favor.
-es-419 any  El juego no lo aceptó. Ajústalo tú, por favor.
+es    any  El juego no lo aceptó. Ajústalo tú, por favor.
 
 [plan.letter] 1
 ? plan.letter=a

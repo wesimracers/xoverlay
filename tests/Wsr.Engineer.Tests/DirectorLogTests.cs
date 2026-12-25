@@ -1,3 +1,7 @@
+using System.IO.Compression;
+using System.Reflection;
+using System.Text.Json;
+using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -53,6 +57,26 @@ public sealed class DirectorLogTests
         second.Goal = Hold;
         second.Run(200);
         Assert.Empty(second.Said);
+    }
+
+    /// <summary>A later version shall be able to say who was right on an evening of today, the engineer or the driver.</summary>
+    [Fact]
+    public void An_advice_of_the_strategist_is_kept_with_what_it_was_made_from()
+    {
+        var race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Race.Strategy.GetType().GetField("_input", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(race.Race.Strategy, new StrategyInput { Lap = 5 });
+        race.Goal = Push;
+        race.Race.Orders.Add(new Order(OrderWhen.InMinutes, 1, "fuel"));
+        Assert.True(race.Until(() => race.Times("goal.push") == 1 && race.Times("answer.fuel") == 1), race.Story());
+        // Only what is said is worth it, and only what comes from him.
+        var kept = Assert.Single(race.Director.Calls.ForReview(), call => call.Reasons is not null);
+        Assert.Contains("ehind", kept.Words, StringComparison.Ordinal);
+        using var gzip = new GZipStream(new MemoryStream(kept.Reasons!), CompressionMode.Decompress);
+        Assert.Equal(5, JsonSerializer.Deserialize(gzip, StrategyJson.Default.StrategyInput)!.Lap);
+        // And it comes back out of the file of the evening.
+        var record = new SessionRecord { Id = "261225-203015", Calls = race.Director.Calls.ForReview() };
+        Assert.Equal(kept.Reasons, JsonSerializer.Deserialize(JsonSerializer.Serialize(record, HistoryJson.Default.SessionRecord), HistoryJson.Default.SessionRecord)!.Calls.Single(call => call.Reasons is not null).Reasons);
     }
 
     [Fact]

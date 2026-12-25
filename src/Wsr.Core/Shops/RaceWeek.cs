@@ -25,5 +25,8 @@ public static class RaceWeek
         return tuesday.DayNumber - downloaded.DayNumber is > -longBefore and <= soonAfter ? tuesday : null;
     }
 
+    /// <summary>Every season begins with a new version of the game: the first one in December of the year before, then in March, June and September.</summary>
+    public static string VersionOf(int year, int season) => season == 1 ? $"{year - 1}.12" : $"{year}.{(season - 1) * 3:00}";
+
     private static DateOnly Tuesday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 5) % 7));
 }
