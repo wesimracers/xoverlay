@@ -221,7 +221,7 @@ public sealed class GarageBrainTests
         stage.IsOwn();
         var (_, said, brain) = await Ask(stage, "Why would you take off wing?", """tool:get_setup {"about":"what_to_change","complaint":"understeer","where":"exit"}""", "It goes from {change_1.from} to {change_1.to}. Less wing moves the balance forward.");
         Assert.Equal("It goes from seven to six. Less wing moves the balance forward.", said);
-        Assert.Contains("\"does\":\"", brain.LastRequest, StringComparison.Ordinal);
+        Assert.Contains("\"does\"", brain.LastRequest, StringComparison.Ordinal);
     }
 
     /// <summary>Counted from his own comparisons on other tracks. With two against two nobody knows it.</summary>

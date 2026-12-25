@@ -454,7 +454,7 @@ public sealed class FactsPictureTests
         // The best quarter: other tests run beside this one.
         times.Sort();
         Assert.True(times[25] < 1, $"{times[25]:0.00} ms with 128 cars");
-        Assert.InRange(play.Whole().ToJson().Length, 1000, 4000);
+        Assert.InRange(play.Whole().ForTalk().Length, 2000, 6500);
     }
 
     [Fact]

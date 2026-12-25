@@ -70,7 +70,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     {
         if (!CanThink || (_used != 0 && clock.GetElapsedTime(_used).TotalSeconds < ColdAfter)) return;
         _used = clock.GetTimestamp();
-        var (driving, background) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules)?.ToJson() ?? ""), stop);
+        var (driving, background) = await race.AskAsync(race => (IsDriving(race), setup.Knows.Background(race, setup.Rules)?.ForTalk() ?? ""), stop);
         var brain = Brains(driving).First();
         await brain.Part!.WarmUpAsync(Request(brain, story.Items, story.Items.Count, background, OneSentence, story.Key, mayLookUp: true), stop);
     }
@@ -90,7 +90,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         var earlier = inquiry.Story.Items;
         var question = new DriverSaid(inquiry.AsHeard.Length > 0 ? inquiry.AsHeard : inquiry.Question);
         inquiry.Story.Asked(question.Text);
-        BrainItem[] history = [.. earlier, new RaceFacts(picture.ToJson()), question];
+        BrainItem[] history = [.. earlier, new RaceFacts(picture.ForTalk()), question];
         if (background is not null) known.Join(background);
 
         var said = false;
@@ -107,7 +107,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         {
             try
             {
-                return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ToJson() ?? "", known, driving);
+                return await RunAsync(brains[turn], watched, history, earlier.Count, background?.ForTalk() ?? "", known, driving);
             }
             // Another company may still work. The same one has the same trouble.
             catch (AiException) when (!said && turn + 1 < brains.Count && brains[turn + 1].Part!.Provider != brains[turn].Part!.Provider)
@@ -195,7 +195,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             }
             var sheet = await looking;
             if (AppTools.Told(call, sheet) is { Length: > 0 } changed) inquiry.Changes(changed);
-            answers.Add(new ToolAnswered(call.Id, call.Name, sheet.ToJson(), IsError: false));
+            answers.Add(new ToolAnswered(call.Id, call.Name, sheet.ForTalk(), IsError: false));
             known.Join(sheet);
         }
         return (answers, begun.TrueForAll(one => one.Sheet is null && one.Complaint.Length == 0));
