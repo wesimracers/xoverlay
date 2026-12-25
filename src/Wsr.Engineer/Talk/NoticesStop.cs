@@ -351,8 +351,9 @@ internal sealed class BoxNotice() : Notice("talk-in-the-box")
 internal sealed class AfterStopNotice() : Notice("after-the-stop")
 {
     private const float WorthTelling = 3;
-    /// <summary>Seconds after the stop is in the book: until he is as fast as the others his place is not the one he comes out in. In a recorded race somebody flew by while he was told that he was sixth.</summary>
-    private const double Settled = 2;
+    /// <summary>Seconds to somebody of his class who flies by while he is still slow, and until then: his place is not the one he comes out in. In a recorded race he heard that he was sixth, and was seventh.</summary>
+    private const float Comes = 3;
+    private const double Passes = 3;
     private bool _review;
 
     public override bool Counts => false;
@@ -366,7 +367,8 @@ internal sealed class AfterStopNotice() : Notice("after-the-stop")
         if (happened.Kind != RaceEventKind.PitExited || !(happened.Before >= 2)) return;
         _review = race.Pits.Lost.Total > WorthTelling;
         Want(race, "stop.out", 90, new(-1, Event: happened));
-        if (Waits is { } remark) remark.NotBefore = race.Now + Settled;
+        foreach (ref readonly var row in race.Relative.Behind)
+            if (Waits is { } remark && row is { Role: RelativeRole.Rival, Interval: > -Comes } && !race.Pits[row.Car].InLane) remark.NotBefore = race.Now + Passes;
     }
 
     protected override void Over(RaceState race, Remark remark)

@@ -304,17 +304,31 @@ public sealed class DirectorStopTests
         Assert.Matches(words, race.Line.Heard.Last(heard => heard.Call.Name == "stop.out").Text);
     }
 
-    /// <summary>In a recorded race somebody flew by in the second in which he heard that he was sixth.</summary>
-    [Fact]
-    public void His_place_after_a_stop_is_told_when_he_is_as_fast_as_the_others()
+    /// <summary>In a recorded race somebody flew by in the second in which he heard that he was sixth. When nobody comes he hears it at once: on a long lap the next quiet place is half a minute away.</summary>
+    [Theory]
+    [InlineData(0.015f, 4, 6)]
+    [InlineData(0.4f, 1, 2.5)]
+    public void His_place_after_a_stop_waits_for_whoever_flies_by(float behind, double least, double most)
     {
         var race = new DirectorRace(Short, settings => settings.Engineer.SpeakPlace = SpeakPlace.Anywhere).Stops(5);
         race.Until(() => InLane(race), 900);
+        race.Game = frame =>
+        {
+            ref var me = ref frame.PlayerCar;
+            for (var car = 0; car < frame.CarCount; car++)
+            {
+                if (car == frame.PlayerIndex) continue;
+                // Those of his class come first, one after the other.
+                var place = me.LapFraction + 1 - behind - (0.01f * ((car + frame.CarCount - 5) % frame.CarCount));
+                (frame.Cars[car].LapFraction, frame.Cars[car].LapsCompleted, frame.Cars[car].Lap) = (place - MathF.Floor(place), me.LapsCompleted - 1 + (int)MathF.Floor(place), me.Lap - 1 + (int)MathF.Floor(place));
+                (frame.Cars[car].Spot, frame.Cars[car].OnPitRoad) = (TrackSpot.OnTrack, false);
+            }
+        };
         race.Plan = new StopOption();
         Assert.True(race.Until(() => !InLane(race), 200));
         var left = race.Race.Now;
         Assert.True(race.Until(() => race.Times("stop.out") == 1, 60), race.Story());
-        Assert.InRange(race.Line.Heard[^1].From - left, 3, 6);
+        Assert.InRange(race.Line.Heard[^1].From - left, least, most);
     }
 
     /// <summary>"Save" was the word for the stint before. After the stop it is another one.</summary>
