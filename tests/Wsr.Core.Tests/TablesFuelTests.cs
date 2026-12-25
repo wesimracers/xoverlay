@@ -284,7 +284,7 @@ public sealed class TablesFuelTests
         var said = new Dictionary<int, string>();
         TablePicture? picture = null;
         var stoppedOn = 0;
-        var context = TablesStage.Play(script, 1200, each: frame => stoppedOn = stoppedOn == 0 && frame.Cars[1].OnPitRoad ? frame.Cars[1].Lap : stoppedOn, after: now =>
+        TablesStage.Play(script, 1200, each: frame => stoppedOn = stoppedOn == 0 && frame.Cars[1].OnPitRoad ? frame.Cars[1].Lap : stoppedOn, after: now =>
         {
             if (stoppedOn > 0 || now.Race.Frame.Cars[1].LapsCompleted < 3) return;
             picture ??= Draw(now);

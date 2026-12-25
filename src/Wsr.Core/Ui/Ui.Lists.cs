@@ -7,7 +7,7 @@ public readonly record struct ListColumn(string Title, float Share, TextAlign Al
 
 public sealed partial class Ui
 {
-    private (int List, int From, int To, bool Dropped) _drag;
+    private (int List, int From, int To) _drag;
 
     /// <summary>
     /// Rows that the user can drag into another order, for example columns of an overlay. <paramref name="draw"/> draws
@@ -27,7 +27,7 @@ public sealed partial class Ui
             var touch = Interact(HashCode.Combine(id, i), handle);
             if (Nodes is not null) Describe(new UiNode(HashCode.Combine(id, i), 0, UiRole.Entry, $"{name}, place {i + 1}", handle) { Help = "Alt and arrow up or down moves it.", Focusable = true });
             if (touch.Hover) Cursor = UiCursor.Move;
-            if (touch.Started) _drag = (id, i, i, false);
+            if (touch.Started) _drag = (id, i, i);
             var moving = _drag.List == id && _drag.From == i && touch.Held;
             if (moving)
             {
@@ -37,7 +37,7 @@ public sealed partial class Ui
             if (touch.Focused)
             {
                 FocusRing(handle, Px(4));
-                if (_event.Kind == UiEventKind.Key && _event.Alt && _event.Key is UiKey.Up or UiKey.Down && touch.Focused && _event.Alt)
+                if (_event is { Kind: UiEventKind.Key, Alt: true, Key: UiKey.Up or UiKey.Down })
                 {
                     var to = Math.Clamp(i + (_event.Key == UiKey.Down ? 1 : -1), 0, items.Count - 1);
                     if (to != i) return Relocate(items, i, to, id);
@@ -49,7 +49,7 @@ public sealed partial class Ui
         if (_drag.List != id) return false;
         if (_event.Kind == UiEventKind.Up)
         {
-            var (_, from, to, _) = _drag;
+            var (_, from, to) = _drag;
             _drag = default;
             return from != to && Relocate(items, from, to, id);
         }
