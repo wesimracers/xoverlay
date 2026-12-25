@@ -13,11 +13,7 @@ public readonly record struct OverlayCost(string Id, double Microseconds, int Pi
 /// <param name="Background">All work in the background since the app was started.</param>
 /// <param name="CleanUp">All breaks for cleaning up memory since then.</param>
 /// <param name="Slower">Above 1 the overlays are painted less often, because the limit of the driver is reached.</param>
-public readonly record struct AppCost(float CpuPercent, float MemoryMb, double Frames, double StepMs, TimeSpan Background, TimeSpan CleanUp, int Slower, IReadOnlyList<OverlayCost> Overlays)
-{
-    /// <summary>The part of the memory that the free ears of the engineer have.</summary>
-    public float EarsMb { get; init; }
-}
+public readonly record struct AppCost(float CpuPercent, float MemoryMb, double Frames, double StepMs, TimeSpan Background, TimeSpan CleanUp, int Slower, IReadOnlyList<OverlayCost> Overlays);
 
 /// <summary>For whoever looks for the reason of a stutter: one line for every ten seconds, the dearest overlay first. Ids and numbers, nothing else.</summary>
 public sealed class CostDiary
@@ -47,7 +43,7 @@ public sealed class CostDiary
             _overlays[overlay.Id] = (sum.Microseconds + overlay.Microseconds, sum.Pictures + overlay.Pictures, sum.Pixels + overlay.Pixels);
         }
         if (++_seconds < Seconds) return false;
-        var text = new StringBuilder($"costs per second: {cost.CpuPercent:F2} % processor, {cost.MemoryMb:F0} MB{(cost.EarsMb > 0 ? $" with {cost.EarsMb:F0} for the free ears" : "")}, {_frames / Seconds:F0} frames, longest step {_longest:F1} ms, ");
+        var text = new StringBuilder($"costs per second: {cost.CpuPercent:F2} % processor, {cost.MemoryMb:F0} MB, {_frames / Seconds:F0} frames, longest step {_longest:F1} ms, ");
         text.Append($"background {(cost.Background - before.Background).TotalMilliseconds / Seconds:F1} ms, clean-ups {(cost.CleanUp - before.CleanUp).TotalMilliseconds / Seconds:F1} ms{(cost.Slower > 1 ? $", overlays {cost.Slower} times slower" : "")}");
         foreach (var (id, (time, pictures, pixels)) in _overlays.OrderByDescending(overlay => overlay.Value.Microseconds))
             text.Append($" | {id} {time / Seconds / 1000:F2} ms, {(double)pictures / Seconds:0.#} pictures, {pixels / Seconds} pixels");
