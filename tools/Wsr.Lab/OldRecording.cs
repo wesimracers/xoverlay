@@ -184,16 +184,7 @@ internal sealed partial class OldRecording(string path)
                 player.TyreWear[(wheel * 3) + zone] = Single(s, wheels[wheel] + wears[zone]);
             }
         }
-        frame.Weather = WeatherSample.Unknown with { AirTemp = Single(s, "AirTemp"), TrackTemp = Single(s, "TrackTempCrew"), Wetness = (byte)Math.Clamp(Int(s, "TrackWetness"), 0, 7) };
-        if (s.TryGetProperty("_widgets", out var shown) && shown.ValueKind == JsonValueKind.Object) ReadOverlays(frame, shown);
-    }
-
-    /// <summary>Rain, wind, direction and the time of day were not written down, but the old overlays showed them.</summary>
-    private static void ReadOverlays(Frame frame, JsonElement shown)
-    {
-        if (shown.TryGetProperty("weather", out var weather) && weather.ValueKind == JsonValueKind.Object && float.TryParse(Text(weather, "Prec"), out var rain)) frame.Weather.Rain = rain;
-        if (shown.TryGetProperty("wind", out var wind) && wind.ValueKind == JsonValueKind.Object) (frame.Weather.WindSpeed, frame.Weather.WindFrom, frame.Player.Heading) = (Single(wind, "wind_vel_ms"), Single(wind, "wind_dir_rad"), Single(wind, "yaw_north_rad"));
-        if (shown.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object && Text(info, "sim_str").Split(':') is [var hours, var minutes] && int.TryParse(hours, out var hour) && int.TryParse(minutes, out var minute)) frame.TimeOfDay = (hour * 3600) + (minute * 60);
+        frame.Weather = WeatherSample.Unknown with { AirTemp = Single(s, "AirTemp"), TrackTemp = Single(s, "TrackTempCrew"), Wetness = (byte)Math.Clamp(Int(s, "TrackWetness"), 0, 7), WindSpeed = Single(s, "WindVel"), WindFrom = Single(s, "WindDir"), Rain = Single(s, "Precipitation") };
     }
 
     /// <summary>Some recordings hold numbers as text.</summary>
