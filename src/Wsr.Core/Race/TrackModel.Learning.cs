@@ -75,7 +75,7 @@ public sealed partial class TrackModel
         var before = Trace.Count > 0 ? Trace.Last.Place : 0;
         var driving = Race.Driving;
         var marks = (me.OnPitRoad ? TraceMarks.Pits : 0) | (me.Spot == TrackSpot.OffTrack ? TraceMarks.OffTrack : 0) | (driving.OnKerb ? TraceMarks.Kerb : 0)
-            | (driving.InTraffic ? TraceMarks.Traffic : 0) | (driving.InTow ? TraceMarks.Tow : 0) | (driving.IsHeldUp ? TraceMarks.HeldUp : 0);
+            | (driving.InTraffic ? TraceMarks.Traffic : 0) | (driving.InTow ? TraceMarks.Tow : 0);
         var isNew = Trace.Add(new TraceSample
         {
             Time = Frame.SessionTime, Place = Here, Speed = player.Speed, Forward = player.ForwardSpeed, Side = player.SideSpeed, Yaw = player.YawRate, Heading = player.Heading,

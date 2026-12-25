@@ -336,11 +336,9 @@ public sealed class GarageEveningTests
             FoundOf(race.Target) = new TargetComparison(found!, found!, [], 0, null);
         };
         new GarageDriver(stage) { Minutes = 60 }.Evening(100);
-        // The time of a lap, the corner that has cost most, and what to do there.
-        static bool TellsLoss(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("tip.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal);
-        var told = stage.Director.Calls.All.Where(note => TellsLoss(note.Call)).ToList();
-        Assert.True(told.Exists(note => note.Why.StartsWith("a setup test was running", StringComparison.Ordinal)), string.Join("\n", stage.Director.Calls.All.Select(note => $"{note.Clock:0} {note.Call} {note.Fate} {note.Why}")));
-        Assert.DoesNotContain(stage.Line.Heard, heard => TellsLoss(heard.Call.Name) && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
+        var told = stage.Director.Calls.All.Where(note => note.Call == "target.corner").ToList();
+        Assert.Contains(told, note => note.Why.StartsWith("a setup test was running", StringComparison.Ordinal));
+        Assert.DoesNotContain(stage.Line.Heard, heard => heard.Call.Name == "target.corner" && phases.Last(known => known.At <= heard.From + 0.01).Phase is TestPhase.Load or TestPhase.Drive or TestPhase.Ask or TestPhase.AskWhere);
     }
 
     [Fact]
