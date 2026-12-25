@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-bash trial/run.sh pt-BR
+bash trial/run.sh es
