@@ -45,6 +45,31 @@ public sealed class TalkFormsTests
         Assert.Equal([new Heard(HeardKind.StopOrder, "fuel"), new Heard(HeardKind.Quiet), new Heard(HeardKind.Talk)], forms[false].Select(form => Forms.EndingFrom(form)!));
     }
 
+    [Theory]
+    [InlineData("""{"fuel":"litres","number":20,"how":"exactly","tyres":"none","kind":"not_said","windscreen":"not_said","fast_repair":"not_said"}""", "Twenty litres, no tyres")]
+    [InlineData("""{"fuel":"gallons","number":5.5,"how":"exactly","tyres":"all_four","kind":"wet","windscreen":"yes","fast_repair":"no"}""", "5.5 gallons, wet tyres, clean the windscreen, no repair")]
+    [InlineData("""{"fuel":"litres","number":5,"how":"more_than_before","tyres":"not_said","kind":"not_said","windscreen":"not_said","fast_repair":"not_said"}""", "Five more litres")]
+    [InlineData("""{"fuel":"to_the_end","number":0,"how":"exactly","tyres":"left_side","kind":"not_said","windscreen":"not_said","fast_repair":"not_said"}""", "Fuel to the end, left side tyres")]
+    [InlineData("""{"fuel":"full_tank","number":0,"how":"exactly","tyres":"front_left","kind":"not_said","windscreen":"not_said","fast_repair":"yes"}""", "Full tank, front left tyre, fast repair")]
+    [InlineData("""{"fuel":"for_laps","number":10,"how":"exactly","tyres":"not_said","kind":"not_said","windscreen":"not_said","fast_repair":"not_said"}""", "Fuel for ten laps")]
+    [InlineData("""{"fuel":"none","number":0,"how":"exactly","tyres":"none","kind":"not_said","windscreen":"no","fast_repair":"no"}""", "Cancel the stop")]
+    // Some brains change capitals and leave things out.
+    [InlineData("""{"fuel":"Number without unit","number":"30"}""", "Put in thirty")]
+    public void An_order_for_the_stop_means_the_same_as_when_he_says_it_in_our_words(string form, string said) =>
+        Assert.Equal(Hearing.Understand(said, Language.English).Wish, Forms.StopFrom(form, out _));
+
+    [Theory]
+    [InlineData("{}", "empty")]
+    [InlineData("""{"fuel":"litres","number":0,"tyres":"none"}""", "number")]
+    [InlineData("""{"fuel":"litres","number":"some"}""", "number")]
+    [InlineData("""{"fuel":"not_said","number":0,"how":"exactly","tyres":"not_said","kind":"not_said","windscreen":"not_said","fast_repair":"not_said"}""", "empty")]
+    [InlineData("not json", "empty")]
+    public void An_order_for_the_stop_without_an_order_in_it_is_not_taken(string form, string why)
+    {
+        Assert.Null(Forms.StopFrom(form, out var told));
+        Assert.Contains(why, told, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void His_own_words_are_short_and_can_be_spoken()
     {
@@ -94,9 +119,9 @@ public sealed class TalkFormsTests
 
     /// <summary>One service refuses a form with limits in it, another one a form in which a field may be left out.</summary>
     [Fact]
-    public void Both_forms_use_only_what_every_service_understands()
+    public void All_forms_use_only_what_every_service_understands()
     {
-        foreach (var form in new[] { Forms.Remind, Forms.Forecast }) Look(form.Schema);
+        foreach (var form in new[] { Forms.Remind, Forms.Forecast, Forms.Setup, Forms.Stop }) Look(form.Schema);
 
         static void Look(JsonElement schema)
         {
