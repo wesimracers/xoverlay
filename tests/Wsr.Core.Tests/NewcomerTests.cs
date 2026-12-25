@@ -151,6 +151,17 @@ public sealed partial class NewcomerTests : IDisposable
     }
 
     [Fact]
+    public void Whoever_has_given_the_first_job_is_not_asked_for_it_again()
+    {
+        var stage = Open("Buttons", app => (app.Settings.Buttons.Profiles[0].Mappings, app.Settings.Buttons.Always) = ([], []));
+        Assert.True(stage.Shows("Nothing here yet. Choose what you want first, then press the button for it."));
+        stage.App.Settings.Buttons.Always.Add(new Mapping { Input = "Key:F13", Action = new ButtonAction { Kind = ActionKind.App, Command = "talk" } });
+        stage.Send(default);
+        Assert.True(stage.Shows("Choose what you want next, then press the button for it.") && stage.Shows("Press a key in the game"));
+        Assert.False(stage.Shows("Nothing here yet. Choose what you want first, then press the button for it."));
+    }
+
+    [Fact]
     public void A_job_counts_as_soon_as_a_button_does_it()
     {
         var settings = new ButtonSettings();
@@ -172,7 +183,7 @@ public sealed partial class NewcomerTests : IDisposable
     // ---- README and guide ----
 
     /// <summary>Names of Windows, of a game or of a web page, what stands on the phone at the door, and a tab that has its name from an enum.</summary>
-    private static readonly string[] NotOurs = ["Shops", "Windows protected your PC", "More info", "Run anyway", "Settings, Gameplay, Enable Plugins", "Enable Plugins", "Downloads", "Properties", "Unblock", "Racing, free at about 21:48", "Short break in 9 min"];
+    private static readonly string[] NotOurs = ["Shops", "Windows protected your PC", "More info", "Run anyway", "Smart App Control", "Settings, Gameplay, Enable Plugins", "Enable Plugins", "Downloads", "Properties", "Unblock", "Racing, free at about 21:48", "Short break in 9 min"];
 
     [GeneratedRegex(@"```.*?```|\*\*", RegexOptions.Singleline)]
     private static partial Regex NoName();
