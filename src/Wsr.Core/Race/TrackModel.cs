@@ -169,9 +169,8 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     /// <summary>The corner with this official number, null when there is none. One long turn can be two corners of ours: then the first of them.</summary>
     public Corner? CornerWith(int turn)
     {
-        // Asked on every frame: "foreach" over a list that is only known as one would cost memory.
-        for (var i = 0; i < Corners.Count; i++)
-            if (Corners[i].Official == turn) return Corners[i];
+        foreach (var corner in Corners)
+            if (corner.Official == turn) return corner;
         return null;
     }
 

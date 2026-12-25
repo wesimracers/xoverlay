@@ -117,6 +117,11 @@ internal sealed class FactIndex
     /// <summary>A forecast for the place after a stop is given.</summary>
     public bool HasRejoin { get; }
 
+    public bool Is(string path, string text) => Entries.Exists(entry => entry.Fact.Path == path && entry.Fact.Text == text);
+
+    /// <summary>NaN when it is not given.</summary>
+    public float ValueOf(string path) => Entries.Find(entry => entry.Fact.Path == path)?.Fact.Value ?? float.NaN;
+
     /// <summary>A word that stands in one of the texts of the sheet.</summary>
     public bool IsGiven(string word) => _given.Contains(word);
 
