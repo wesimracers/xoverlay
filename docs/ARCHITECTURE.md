@@ -7,7 +7,7 @@ This page is the contract between all parts. Read it before writing code.
 
 1. **Never disturb the race.** No frozen frame, no stolen focus, no crash. If something fails, that one thing goes quiet and says so in the settings screen.
 2. **Never show a wrong number.** Unknown is shown as unknown, an estimate as an estimate, an old value as old.
-3. **Light.** Goal with everything on: half a percent of the processor, 40 MB, no step of the race thread above 2 ms. A part that is switched off costs nothing: no thread, no timer, no window. `tools/beside-a-game.ps1` fails above 1% or 200 MB. The free ears of the engineer come on top, for drivers who want them: about 800 MB in a program of their own, and no processor time while nobody asks.
+3. **Light.** Goal with everything on: half a percent of the processor, 40 MB, no step of the race thread above 2 ms. A part that is switched off costs nothing: no thread, no timer, no window. `tools/beside-a-game.ps1` fails above 1% or 200 MB.
 4. **Simple to use, pretty to look at.**
 
 ## Hard rules
@@ -98,7 +98,7 @@ Tyre and wheel order: left front, right front, left rear, right rear; zones left
 
 ## Folders of the user
 
-`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `ears/` (the free ears, when he has fetched them), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
+`%LocalAppData%\wesimracers` (or a shared folder chosen at first start): `settings.json`, `secrets.dat` (encrypted for this Windows user), `drivers.json` (marked drivers), `my-cars.json` (the user's own facts about cars), `knowledge/`, `history/`, `summaries/`, `recordings/`, `reports/`, `setups/`, `manuals/`, `costs/` (what the engineer has spent), `logs/`; for this Windows user alone `notes/` (what the driver has said to himself for next time), `voice/` (the engineer's sentences that cannot wait, in the chosen voice), `shops/` (add-ons), `shops.json` and `shops-files/` (which setups the app has put in place, and what it needs to take them back). Recordings and history hold names of people and stay on this PC; `reports/` hold none and may be sent to others. Files are written to a temporary name and then swapped in; the last good version is kept.
 
 ## The program file
 
@@ -177,13 +177,10 @@ A question about a race of another day is answered from its recording: `Garage/P
 - The path of a fact says what it is about, "behind.gap_s", and the check reads it (`Words/Meaning.cs`). A new word in a path gets its meaning there; without one the fact can only be said by its {path}.
 - The places and gaps he speaks of are those of the road (`Facts/RaceOrder.cs`): iRacing counts both only at the line, so after a stop its own are wrong for up to a lap.
 - Two brains: a quick one while driving, a deep one for strategy, setup and debrief. Any voice works with any brain.
-- Without a key or internet it still speaks: fixed sentences, local voice. And with the free ears it hears.
+- Without a key or internet it still speaks: fixed sentences, local voice.
 - It speaks after corners, never over braking, short sentences, and prefers silence.
 - Because the radio (`Talk/Radio*.cs`) does one thing after the other, there is never more than one voice, a press of the talk button is always the last word, and it is known which words the driver has really heard. Others post something there and go on. Code in there waits only on its `TimeProvider` and never leaves the loop (no `ConfigureAwait(false)`, no `Task.Run`): so the tests can play thousands of evenings in a time of their own.
 - What goes wrong with a service ends in one short honest sentence, the reason on the card, and the answer that this PC knows itself.
 - One evening, one voice: what cannot wait ("go", "box this lap") is made once and kept, what can be foreseen becomes a clip, the rest streams over the line. Only what would come too late is said by Windows.
 - Switched off, nothing of it exists. Everything that lives is in `Host/EngineerShift.cs`, which comes and goes with the switch.
-- Free ears (`Ears/`) are one more `ISpeechToText`, on this PC and with files that the driver fetches: `EarsParts` says which, to the last byte, `EarsStore` brings and removes them, `Host/EarsService` decides when they are awake. A step that costs too much for this process goes into another one: the recogniser runs only in a helper, the same exe started with `--ears` (`Tools/EarsHelper`, `Native/Sherpa`), because its library ends its whole program when it does not like a file. Both talk through the helper's input and output (`EarsLine`). When it falls over or hangs, the question goes to a new one, once; after that one sentence says so.
-  - Before anybody sees the text, `Noise` takes out what was no sentence, and `NearSounds` puts words right that only sound like ours (`Words/Data/sounds.txt`). A new word there must not be one that drivers say themselves: `Words/for-a-brain.txt` in the tests is full of those.
-  - `tools/free-ears.ps1` does with the finished program on real Windows what a driver does: fetch, cut, try, ask beside a race, and then it kills and damages things.
-- To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took. With `--spoken (folder)` the pretended microphone says the sound files in there, one each time it is opened.
+- To hear without hearing: `wesimracers.exe --demo --no-sound` plays an invented race and speaks into nothing. The log says how long each first word took.

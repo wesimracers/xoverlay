@@ -408,8 +408,7 @@ hear.leader = lider | primeiro | primeiro colocado | ponteiro
 hear.fuel = combustivel | gasolina | gasosa | tanque | no tanque | deposito | combustivel no tanque
 hear.energy = energia | energia virtual | bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
-  | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima | faltarem | faltar | faltando | resta | restarem | restar | restando | antes do fim | antes do final | para o final
-hear.to-go = falta | faltam | faltarem | faltar | faltando | resta | restam | restarem | restar | restando | fim | final
+  | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima
 hear.tyres = pneus | desgaste | borracha | desgaste dos pneus | jogo de pneus
 hear.position = posicao | lugar | onde estou | onde eu estou | que lugar | qual posicao | em que posicao | em que lugar | onde estamos | que posicao | colocacao
 hear.last = ultima volta | boa volta | bela volta | volta boa | otima volta | grande volta | tempo da volta | ultima | volta anterior | tempo da ultima volta | tempo de volta | meu ultimo tempo | meu tempo | quanto fiz | quanto eu fiz

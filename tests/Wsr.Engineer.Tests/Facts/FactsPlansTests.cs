@@ -397,7 +397,7 @@ public sealed class FactsPlansTests : IDisposable
         Plant(Race.Strategy, "Saving", new SavingBill(20 / toGo, 90, 35, 8, 6, 52, [], Trust.Estimated));
         Assert.Null(Say("saving.too-dear"));
         Assert.Null(Say("saving.where"));
-        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Estimated));
+        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Unknown));
         Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
     }
 
@@ -415,7 +415,6 @@ public sealed class FactsPlansTests : IDisposable
             (new Order(OrderWhen.EveryLaps, 1, "gap-behind", Side.Behind, 5), "Copy. Every lap, for five laps."), (new Order(OrderWhen.EveryLaps, 3, "fuel"), "Copy. Every three laps."),
             (new Order(OrderWhen.OnLap, 20), "Copy. I'll remind you on lap twenty."), (new Order(OrderWhen.InLaps, 3), "Copy. I'll remind you in three laps."), (new Order(OrderWhen.InMinutes, 10), "Copy. I'll remind you in ten minutes."),
             (new Order(OrderWhen.FuelUnder, 2, "fuel"), "Copy. I'll tell you when there's fuel for two laps."), (new Order(OrderWhen.AtTurn, 5), "Copy. I'll remind you in turn five."), (new Order(OrderWhen.RainStarts), "Copy. I'll tell you."),
-            (new Order(OrderWhen.LapsLeft, 10, "laps"), "Copy. I'll tell you with ten laps to go."), (new Order(OrderWhen.MinutesLeft, 30, "laps"), "Copy. I'll tell you with thirty minutes to go."),
         ];
         foreach (var (order, spoken) in orders) Assert.Equal(spoken, Say("order.set", new CallSubject(-1, Order: order)));
         Assert.Equal("Lap twenty. You asked me to remind you.", Say("order.due", new CallSubject(-1, Order: new Order(OrderWhen.OnLap, 20))));

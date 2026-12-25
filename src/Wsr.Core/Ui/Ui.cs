@@ -205,9 +205,6 @@ public sealed partial class Ui
         return new Touch(hover, _active == id, clicked, focused, started);
     }
 
-    /// <summary>The mouse holds this button down.</summary>
-    public bool IsHeld(string name) => _active == Id(name) && _event.Kind != UiEventKind.Up;
-
     public void Focus(int id)
     {
         _focus = id;
