@@ -195,9 +195,16 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var theirs = ref Frame.Cars[other];
         var (a, b) = (PlaceOf(mine), PlaceOf(theirs));
         if (a != b) return a < b;
+        if (Race.Session.IsRace && Waits(mine) != Waits(theirs)) return Waits(theirs);
         if (Race.Session.IsRace) return _cars[car].Distance > _cars[other].Distance || double.IsNaN(_cars[other].Distance);
         return BestOf(car) < BestOf(other) || float.IsNaN(BestOf(other));
     }
+
+    /// <summary>
+    /// He starts from the pits and has not set off yet. Where the boxes lie behind the line he is farther on than the whole grid: at four of five
+    /// real starts such a car led for the first seconds, with twenty places won.
+    /// </summary>
+    private bool Waits(in CarSample sample) => sample is { LapsCompleted: < 0, OnPitRoad: true } && Race.Session.Phase >= SessionPhase.Racing;
 
     /// <summary>
     /// The cars that are still racing change places among themselves, the others keep the place that the game gives them. The order of the
@@ -208,7 +215,7 @@ public sealed class StandingsBoard : RaceModule
         Span<int> slots = stackalloc int[rows.Length], cars = stackalloc int[rows.Length];
         var racing = 0;
         for (var i = 0; i < rows.Length; i++)
-            if (Frame.Cars[rows[i].Car].InWorld && !Race.Laps[rows[i].Car].Finished && !double.IsNaN(_cars[rows[i].Car].Distance)) (slots[racing], cars[racing++]) = (i, rows[i].Car);
+            if (Frame.Cars[rows[i].Car].InWorld && !Waits(Frame.Cars[rows[i].Car]) && !Race.Laps[rows[i].Car].Finished && !double.IsNaN(_cars[rows[i].Car].Distance)) (slots[racing], cars[racing++]) = (i, rows[i].Car);
         var ahead = Passed / (Info.Track.LengthMetres > 0 ? Info.Track.LengthMetres : 4000);
         for (var i = 1; i < racing; i++)
             for (var at = i; at > 0; at--)

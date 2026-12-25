@@ -209,16 +209,18 @@ public sealed class TimingStandingsTests
     }
 
     /// <summary>The green flag falls when the first rows are over the line, and iRacing counts their lap a second later. Who starts from the pits behind the line has none until he drives.</summary>
-    [Fact]
-    public void Who_is_over_the_line_before_his_lap_is_counted_is_not_a_lap_behind()
+    [Theory]
+    [InlineData(0.004)]
+    [InlineData(0.04)]      // his box is farther on than the whole grid: that does not make him the leader
+    public void Who_is_over_the_line_before_his_lap_is_counted_is_not_a_lap_behind(double box)
     {
         var stage = WithReferenceLaps(LapsStage.Started(4));
         stage.RunTo(0.015);
         (stage.Cars[0].Laps, stage.Cars[1].Laps) = (-1, -1);
-        (stage.Cars[3].Distance, stage.Cars[3].Laps, stage.Cars[3].Stands, stage.Cars[3].OnPitRoad, stage.Cars[3].Spot) = (0.004, -1, true, true, TrackSpot.PitStall);
+        (stage.Cars[3].Distance, stage.Cars[3].Laps, stage.Cars[3].Stands, stage.Cars[3].OnPitRoad, stage.Cars[3].Spot) = (box, -1, true, true, TrackSpot.PitStall);
         stage.Run(1);
         Assert.Equal([0, 1, 2, 3], Order(stage.Race.Standings.Mine!));
-        Assert.All(stage.Race.Standings.Mine!.Rows.ToArray()[1..], row => Assert.True(row.GapToLeader < 3, $"{row.GapToLeader:F1} s"));
+        Assert.All(stage.Race.Standings.Mine!.Rows.ToArray()[1..], row => Assert.True(row.GapToLeader < 3 || (row.Car == 3 && box > 0.02 && float.IsNaN(row.GapToLeader)), $"{row.GapToLeader:F1} s"));
     }
 
     [Fact]
