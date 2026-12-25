@@ -173,7 +173,8 @@ public sealed class AfterRacePage : Page
         BillChart.Draw(ui.List, chart, bill, new BillFonts(ui.BodyBold, ui.Small, ui.BodyBold, ui.Heading), ui.Scale);
         foreach (var line in BillChart.Exact(bill)) ui.Describe(ui.Id(BillWords.Title(line.Part)), UiRole.Text, $"{BillWords.Title(line.Part)}, {BillChart.Signed(line.Seconds)}. {BillWords.Detail(line)}", chart, focusable: false);
         ui.Describe(ui.Id("sum"), UiRole.Text, $"Together {BillChart.Signed(bill.Gap)}", chart, focusable: false);
-        foreach (var line in bill.Lines.Where(line => line.IsEstimate)) ui.Paragraph($"~ {BillWords.Estimate(race, bill, line)}");
+        foreach (var line in bill.Lines.Where(line => line.IsEstimate))
+            if (BillWords.Estimate(race, bill, line) is { Length: > 0 } words) ui.Paragraph($"~ {words}");
         if (BillWords.Reach(bill, race.Laps) is { Length: > 0 } reach)
         {
             ui.Space(4);
@@ -306,9 +307,9 @@ public sealed class AfterRacePage : Page
         using var card = ui.Card("Did the game run smoothly?");
         ui.Paragraph(smooth.Line);
         ui.Space(4);
-        ui.Paragraph($"Watched for {smooth.Minutes:F0} minutes on the track. What went on at the same time is not always the reason, and very short hitches stay unseen.", UiTheme.Soft, ui.Small);
+        ui.Paragraph($"Watched for {Format.Count((int)MathF.Round(smooth.Minutes), "minute")} on the track. What went on at the same time is not always the reason, and very short hitches stay unseen.", UiTheme.Soft, ui.Small);
         if (smooth.Hitches.Count == 0 || !ui.More("Every one of them")) return;
-        foreach (var hitch in smooth.Hitches) OnLap(ui, hitch.Lap, $"{char.ToUpperInvariant(hitch.Detail[0])}{hitch.Detail[1..]}.", UiTheme.Text);
+        foreach (var hitch in smooth.Hitches) OnLap(ui, hitch.Lap, $"{Format.Capital(hitch.Detail)}.", UiTheme.Text);
     }
 
     // ---- words ----

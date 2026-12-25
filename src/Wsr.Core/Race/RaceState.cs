@@ -162,12 +162,7 @@ public sealed class RaceState
             Each(static module => module.Begin());
         }
         while (_finished.TryDequeue(out var done))
-            if (done.Epoch == Epoch)
-            {
-                var probe = Util.Probe.Begin();
-                Guard("result", done.Take);
-                Util.Probe.End(Util.Probe.Id("result " + (done.Take.Method.DeclaringType?.Name ?? "")), probe);
-            }
+            if (done.Epoch == Epoch) Guard("result", done.Take);
         for (var i = 1; i < _modules.Length; i++) UpdateOne(i);
     }
 
@@ -193,7 +188,6 @@ public sealed class RaceState
     private void UpdateOne(int i)
     {
         if (_failures[i] >= MostFailures) return;
-        var probe = Util.Probe.Begin();
         try
         {
             _modules[i].Update();
@@ -204,10 +198,7 @@ public sealed class RaceState
             Log.Error(_modules[i].GetType().Name, error);
             if (++_failures[i] == MostFailures) Guard("reset", _modules[i].Reset);
         }
-        Util.Probe.End(_probes[i] < 0 ? _probes[i] = Util.Probe.Id("module " + _modules[i].GetType().Name + (_modules[i] is ResourcePlan plan && ReferenceEquals(plan, Energy) ? " energy" : "")) : _probes[i], probe);
     }
-
-    private readonly int[] _probes = [.. Enumerable.Repeat(-1, 40)];
 
     /// <summary>What was learned goes to the knowledge store. The loop calls it when the game closes: nobody knows whether another session follows.</summary>
     public void Keep()
@@ -321,6 +312,9 @@ public sealed class RaceState
     }
 
     /// <summary>Same car class, both known.</summary>
+    /// <summary>In a race before the green flag, and after his own flag or when it is over: the player only rolls.</summary>
+    internal bool OnlyRolls => Session.IsRace && (Session.Phase is < SessionPhase.Racing or SessionPhase.CoolDown || Laps[Me].Finished);
+
     public bool SameClass(int a, int b) => Info.Driver(a) is { } one && Info.Driver(b) is { } two && one.ClassId == two.ClassId;
 
     /// <summary>
