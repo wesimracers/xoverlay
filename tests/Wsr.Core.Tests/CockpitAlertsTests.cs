@@ -245,7 +245,7 @@ public sealed class CockpitAlertsTests
     {
         Assert.Equal(0, _stage.Draw(_alerts).Count);
         _stage.Context.Example = true;
-        Assert.Equal("CLOSING FAST | 0.9 s", CockpitStage.TextsOf(_stage.Draw(_alerts)));
+        Assert.Equal("CLOSING FAST | 0.9 s | BLUE FLAG", CockpitStage.TextsOf(_stage.Draw(_alerts)));
         _flags = TrackFlags.Red;
         Assert.Equal("RED FLAG", After(1));
     }

@@ -119,7 +119,9 @@ public sealed class StrategyOverlay : Overlay
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {
         var (race, now) = (context.Race, Outlook.Of(context.Race));
-        Draw(context.Example && now.Plan is null ? Outlook.Example(race) : now, race, style, list);
+        // Whoever moves it must see what its lower rows are for.
+        var isEmpty = now.Plan is null || now is { Doors.Count: 0, Orders.Count: 0, Letters.Count: < 2 };
+        Draw(context.Example && isEmpty ? Outlook.Example(race) : now, race, style, list);
     }
 
     public static void Draw(in Outlook now, RaceState race, OverlayStyle style, DisplayList list)

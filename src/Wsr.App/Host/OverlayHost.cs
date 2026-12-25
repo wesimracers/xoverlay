@@ -30,6 +30,7 @@ internal sealed class OverlayHost : IDisposable
     private readonly GdiFontSource _systemFonts = new();
     private readonly DirtyRegion _dirty = new();
     private readonly Dictionary<string, bool> _byButton = [];
+    private readonly List<Box> _taken = [];
     private AppSettings _settings = new();
     private List<Screen> _screens = [];
     private long _lastStep;
@@ -139,7 +140,11 @@ internal sealed class OverlayHost : IDisposable
             var game = _sampleOf = Arranged;
             Task.Run(() => _newSample = SampleRace.Make(DemoScript.Busy with { Sim = game }));
         }
-        foreach (var item in _items) item.Window?.SetMovable(on);
+        foreach (var item in _items)
+        {
+            item.Window?.SetMovable(on);
+            if (!on) item.CloseSign();
+        }
     }
 
     /// <summary>The texts that are on the screen now, for a problem report. Overlays that are only for the driver (chat, engineer) stay out of it, and so do those that may speak of a lap which he has bought.</summary>
@@ -263,6 +268,7 @@ internal sealed class OverlayHost : IDisposable
             Paint(item, context, step);
             isFirst = false;
         }
+        if (_editing) ShowSigns();
         if (clock >= _nextCost) CountCosts(clock);
     }
 
@@ -292,7 +298,6 @@ internal sealed class OverlayHost : IDisposable
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
             item.Overlay.Compose(Drawn(item.Overlay), item.Style, now);
-            if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
             else _dirty.Compare(before, now);
@@ -320,16 +325,23 @@ internal sealed class OverlayHost : IDisposable
         item.Ticks += item.Took;
     }
 
-    private static void DrawEditFrame(DisplayList list, Item item)
+    /// <summary>Frames and names while he moves them. One of them may be in his hand, so they follow with every step.</summary>
+    private void ShowSigns()
     {
-        var theme = item.Style.Theme;
-        list.Stroke(new Box(0, 0, list.Width, list.Height), theme.Caution, 2);
-        // Lower than its own name, as the RPM bar: half a name says less than none.
-        if (list.Height < item.Style.HeaderHeight) return;
-        var width = (int)item.Style.Label.Measure(item.Overlay.Spec.Title) + (2 * item.Style.Unit);
-        var tag = new Box(0, 0, Math.Min(width, list.Width), item.Style.HeaderHeight);
-        list.Fill(tag, theme.Caution);
-        list.Text(tag, item.Overlay.Spec.Title, item.Style.Label, theme.Panel, TextAlign.Center);
+        _taken.Clear();
+        foreach (var item in _items)
+            if (item.Window is { Visible: true } window) _taken.Add(window.Place);
+        foreach (var item in _items)
+        {
+            if (item.Window is not { Visible: true, Place: var place })
+            {
+                item.CloseSign();
+                continue;
+            }
+            var sign = MoveSign.Around(place, item.Overlay.Spec.Title, [item.Style.ValueBold, item.Style.Label], ScreenUnder(place).Area, _taken);
+            if (!sign.Name.IsEmpty) _taken.Add(sign.Name);
+            item.ShowSign(sign, _fonts);
+        }
     }
 
     private void CountCosts(double clock)
@@ -363,8 +375,12 @@ internal sealed class OverlayHost : IDisposable
 
     private sealed class Item(Overlay overlay) : IDisposable
     {
+        /// <summary>Windows 11 can take the transparency from the picture itself since 24H2.</summary>
+        private static readonly Glass SeeThrough = Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered;
         private DisplayList _now = new(), _before = new();
         private (Glass Glass, bool ClickThrough, bool Passive) _kind;
+        private OverlayWindow? _signWindow;
+        private MoveSign _sign;
 
         public Overlay Overlay { get; } = overlay;
         public OverlaySettings Settings = new();
@@ -400,13 +416,14 @@ internal sealed class OverlayHost : IDisposable
         public void Rebuild(LookSettings look)
         {
             LastPaint = 0;
+            CloseSign();
             if (Window is null) return;
             if (KindFor(look) != _kind) Dispose();
             else if (Window.Move(Place)) Fresh = true;
         }
 
         private (Glass, bool, bool) KindFor(LookSettings look) =>
-            (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
+            (Style.SeeThrough ? SeeThrough : Glass.Solid, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
         public void OpenWindow(OverlayHost host, LookSettings look)
         {
@@ -425,8 +442,30 @@ internal sealed class OverlayHost : IDisposable
             Fresh = true;
         }
 
+        public void ShowSign(in MoveSign sign, FontSet fonts)
+        {
+            var isNew = _signWindow is null;
+            _signWindow ??= new OverlayWindow($"wesimracers {Overlay.Spec.Title} (name)", sign.Window, SeeThrough, clickThrough: true, passive: false);
+            if (_signWindow.Move(sign.Window) || isNew || !sign.LooksLike(_sign))
+            {
+                var list = new DisplayList();
+                sign.Compose(list, Overlay.Spec.Title, Style.Theme);
+                Painter.Paint(_signWindow.Surface, list, fonts, [_signWindow.Surface.Bounds]);
+                _signWindow.Present([_signWindow.Surface.Bounds]);
+            }
+            _sign = sign;
+            _signWindow.Show(true);
+        }
+
+        public void CloseSign()
+        {
+            _signWindow?.Dispose();
+            _signWindow = null;
+        }
+
         public void Dispose()
         {
+            CloseSign();
             Window?.Dispose();
             Window = null;
         }
