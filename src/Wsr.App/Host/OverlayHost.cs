@@ -143,6 +143,13 @@ internal sealed class OverlayHost : IDisposable
 
     private void LayOut()
     {
+        var probe = Probe.Begin();
+        LayOutNow();
+        Probe.End(Probe.Id("lay out"), probe);
+    }
+
+    private void LayOutNow()
+    {
         var settings = _settings;
         Context.Race.Settings = settings.Race;
         var race = _shown.Race;
@@ -255,6 +262,7 @@ internal sealed class OverlayHost : IDisposable
     private void Paint(Item item, OverlayContext context, long step)
     {
         var started = Stopwatch.GetTimestamp();
+        var probe = Probe.Begin();
         item.LastPaint = step;
         try
         {
@@ -265,15 +273,23 @@ internal sealed class OverlayHost : IDisposable
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
             var shown = _editing && context.Race.Me < 0 && _sample is { } sample ? sample : context;
             shown.Garage = context.Garage;
+            var composing = Probe.Begin();
             item.Overlay.Compose(shown, item.Style, now);
+            Probe.End(Probe.Id("compose", item.Overlay.Spec.Id), composing);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
+                var painting = Probe.Begin();
                 Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                Probe.End(Probe.Id("paint", item.Overlay.Spec.Id), painting);
+                painting = Probe.Begin();
                 window.Present(_dirty.Boxes);
+                Probe.End(Probe.Id("present", item.Overlay.Spec.Id), painting);
+                Probe.Sum("pixels", item.Overlay.Spec.Id, _dirty.Area);
+                Probe.Sum("boxes", item.Overlay.Spec.Id, _dirty.Count);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
@@ -292,6 +308,7 @@ internal sealed class OverlayHost : IDisposable
         }
         item.Took = Stopwatch.GetTimestamp() - started;
         item.Ticks += item.Took;
+        Probe.End(Probe.Id("overlay", item.Overlay.Spec.Id), probe);
     }
 
     private static void DrawEditFrame(DisplayList list, Item item)

@@ -49,7 +49,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
-    private double _nextSearch, _nextStatus;
+    private double _nextSearch, _nextStatus, _nextReport;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
@@ -128,6 +128,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Wait();
             var (began, started) = (Stopwatch.GetTimestamp(), Clock);
+            Probe.StepBegins();
             Try("messages", _pumpStep);
             while (_posts.TryDequeue(out var action)) Try("post", action);
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
@@ -135,6 +136,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
+            Probe.StepEnds();
+            if (started >= _nextReport)
+            {
+                if (_nextReport > 0) Probe.Report(clear: true);
+                _nextReport = started + 60;
+            }
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             if (started >= _nextStatus) Publish(started);
         }
@@ -143,6 +150,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _comeback?.End(_race);
             _race.End();
         });
+        Probe.Report();
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -192,7 +200,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Step()
     {
         var frame = _frame;
-        switch (_reader!.Read(frame))
+        var probe = Probe.Begin();
+        var read = _reader!.Read(frame);
+        Probe.End(Probe.Id("read"), probe);
+        switch (read)
         {
             case ReadResult.Nothing:
                 if (Clock - _race.Frame.Clock < 2) return;
@@ -215,8 +226,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         if (_comeback?.Holds(_race, _reader, frame) == true) return;
         frame.Clock = Clock;
         var info = _reader.Info;
+        probe = Probe.Begin();
         _first?.Invoke(_race, frame, info);
+        Probe.End(Probe.Id("recorder first"), probe);
+        probe = Probe.Begin();
         _race.Update(frame, info);
+        Probe.End(Probe.Id("race state"), probe);
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);
     }
@@ -232,6 +247,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     private void Show(Action<RaceState> watcher)
     {
+        var probe = Probe.Begin();
         try
         {
             watcher(_race);
@@ -240,7 +256,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Log.Error("watcher", error);
         }
+        if (!_names.TryGetValue(watcher, out var id)) _names[watcher] = id = Probe.Id("watcher " + (watcher.Target?.GetType().Name ?? "?"));
+        Probe.End(id, probe);
     }
+
+    private readonly Dictionary<Action<RaceState>, int> _names = [];
 
     private void Publish(double now)
     {
@@ -259,6 +279,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>One broken part must never take the others down.</summary>
     private static void Try(string what, Action action)
     {
+        var probe = Probe.Begin();
         try
         {
             action();
@@ -267,6 +288,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Log.Error(what, error);
         }
+        Probe.End(Probe.Id("part", what), probe);
     }
 
     public void Dispose()

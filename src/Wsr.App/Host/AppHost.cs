@@ -209,6 +209,13 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void UpdateStatus()
     {
+        var probe = Probe.Begin();
+        UpdateStatusNow();
+        Probe.Other("window status, all of it", probe);
+    }
+
+    private void UpdateStatusNow()
+    {
         _store.Flush();
         // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
         if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
@@ -232,9 +239,13 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var (trouble, isWatched) = ("", _demo || isOpen);
         foreach (var service in _parts.Services)
         {
+            var probe = Probe.Begin();
             service.Check();
+            Probe.Other("window check " + service.Name, probe);
+            probe = Probe.Begin();
             isWatched |= service.NeedsEveryFrame;
             var state = service.State;
+            Probe.Other("window state " + service.Name, probe);
             if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, (Health)state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == ServiceHealth.Broken) trouble = state.Text;
@@ -301,7 +312,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         switch (message)
         {
             case PostMessageId:
+                var probe = Probe.Begin();
                 while (_posts.TryDequeue(out var action)) action();
+                Probe.Other("window posts", probe);
                 return true;
             case OpenMessage:
                 OpenSettings();
