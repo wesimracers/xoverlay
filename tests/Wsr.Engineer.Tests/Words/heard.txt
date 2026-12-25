@@ -64,7 +64,7 @@ en | cancel the reminder | StopOrder
 en | Can I still catch the car ahead? | Unsure
 en | Is the car right behind me for position? | Unsure
 en | Do I make it on fuel? | Unsure
-en | How much do I add? | Unsure
+en | How much do I add? | refill
 en | Can I push? | Unsure
 en | What if I stop three laps later? | Unsure
 en | It's yellow, what now? | Unsure
@@ -1141,6 +1141,29 @@ es-ES | ¿quién va líder? | who-leads
 es-ES | ¿cuántas vueltas llevan los neumáticos? | tyres
 es-419 | ¿en qué vuelta vamos? | lap-now
 es-419 | ¿tengo fast repair? | fast-repair
+en | How much fuel do I put in? | refill
+en | what do I set for the stop | refill
+en | what fuel ratio do I need? | refill
+en | how much energy do I set? | refill
+en | how much do we refuel? | refill
+en | how much fuel do I have? | fuel
+en | how much energy do I have? | energy
+pt-BR | quanto eu coloco? | refill
+pt-BR | quanto de combustível eu boto? | refill
+pt-PT | quanto combustível metemos? | refill
+pt-PT | o que ajusto na paragem? | refill
+pt-BR | quanto combustível eu tenho? | fuel
+es-ES | ¿cuánta gasolina echo? | refill
+es-ES | ¿cuánta energía pongo? | refill
+es-419 | ¿cuánto cargo? | refill
+es-419 | ¿qué pongo en la parada? | refill
+es-ES | ¿cuánta gasolina tengo? | fuel
+en | how much battery do I have? | battery
+en | how's the battery | battery
+pt-BR | como está a bateria? | battery
+pt-PT | quanta bateria tenho? | battery
+es-ES | ¿cómo va la batería? | battery
+es-419 | ¿cuánta batería tengo? | battery
 
 # The tyres of the others are another question than his own.
 en | Who is on slicks? | their-tyres

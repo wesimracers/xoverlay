@@ -19,6 +19,27 @@ public sealed class StrategyBrainTests
 
     private static StrategyCar Rival(int car, float net, float pace) => new(car, 3, 40, 0.5f, 0.03f, pace, 0, float.NaN, 2, float.NaN, 50, net);
 
+    /// <summary>The pit menu of LMU asks for the level after the stop, those of iRacing and rFactor 2 for what to add.</summary>
+    [Fact]
+    public void A_stop_knows_what_goes_in_and_what_is_in_the_car_afterwards()
+    {
+        // Ten more laps in the tank and 24 to go; energy goes down a little faster than the fuel.
+        var car = At(15, 38, 10) with { HasEnergy = true, Energy = new Supply(33, 3.2f, 100, 1, 0.05f, (24 * 3.2f) + 1 - 33) };
+        var stop = Assert.Single(_brain.Solve(car).Plan!.Stops);
+        var left = 33 - (3.2f * (stop.Lap - 14));
+        Assert.Equal(MathF.Ceiling(((38 - stop.Lap) * 3.2f) + 1), stop.EnergyAfter);
+        Assert.InRange(stop.Energy - (stop.EnergyAfter - left), 0, 1);
+        Assert.Equal(((stop.Fuel, stop.Energy), (stop.Fuel, stop.Energy)), (stop.InMenuOf(Sim.IRacing), stop.InMenuOf(Sim.RFactor2)));
+        Assert.Equal((float.NaN, stop.EnergyAfter), stop.InMenuOf(Sim.LeMansUltimate));
+        Assert.Equal((stop.FuelAfter, float.NaN), (stop with { Energy = float.NaN }).InMenuOf(Sim.LeMansUltimate));
+        // For tyres alone the crew shall leave the hose where it is.
+        Assert.Equal((float.NaN, 0), (stop with { Fuel = 0, Energy = 0 }).InMenuOf(Sim.LeMansUltimate));
+
+        // "What if I stop now with 60 percent?": more than he has, not 60 percent on top.
+        PlannedStop Asked(bool fillsUpTo) => _brain.Try(car with { FillsUpTo = fillsUpTo }, new PlanQuestion(0, null, 60, null))!.Stops[0];
+        Assert.Equal((60, 90), (Asked(true).EnergyAfter, Asked(false).EnergyAfter));
+    }
+
     [Fact]
     public void Without_a_need_to_stop_there_is_no_stop()
     {

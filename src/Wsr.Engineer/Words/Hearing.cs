@@ -72,8 +72,12 @@ public static class Hearing
         Home = 0x4000_0000_0000,
         /// <summary>"Where did I start?", "what lap are we on?", "who's leading?"</summary>
         Start = 0x8000_0000_0000, LapNow = 0x1_0000_0000_0000, WhoLeads = 0x2_0000_0000_0000, FastRepair = 0x4_0000_0000_0000,
+        /// <summary>"How much do I add?", "what do I set for the stop?"</summary>
+        Refill = 0x8_0000_0000_0000,
+        /// <summary>Of a hybrid car. The virtual energy of LMU is something else.</summary>
+        Battery = 0x10_0000_0000_0000,
         /// <summary>"Who is on slicks?"</summary>
-        TheirTyres = 0x10_0000_0000_0000,
+        TheirTyres = 0x20_0000_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
@@ -84,8 +88,8 @@ public static class Hearing
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"), (Word.Home, "to-the-end"), (Word.Home | Word.Laps, "to-the-end"), (Word.Home | Word.Fuel, "fuel"), (Word.Home | Word.Energy, "energy"),
         (Word.Tyres, "tyres"), (Word.Tyres | Word.Laps, "tyres"), (Word.TheirTyres, "their-tyres"), (Word.TheirTyres | Word.Tyres, "their-tyres"), (Word.Position, "position"), (Word.Start, "start"), (Word.Start | Word.Position, "start"), (Word.LapNow, "lap-now"), (Word.WhoLeads, "who-leads"), (Word.FastRepair, "fast-repair"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
-        (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"),
-        (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
+        (Word.Rain, "forecast"), (Word.Rain | Word.Weather, "forecast"), (Word.Damage, "damage"), (Word.Battery, "battery"),
+        (Word.Pit, "pit"), (Word.Refill, "refill"), (Word.Refill | Word.Pit, "refill"), (Word.Refill | Word.Fuel, "refill"), (Word.Refill | Word.Energy, "refill"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
         (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),
     ];
 
@@ -133,7 +137,7 @@ public static class Hearing
         var isGap = (words & (Word.Gap | Word.Both)) != 0 || items.Exists(item => lexicon["hear.catch"].Contains(item.Word));
         // "Are the others still on wet tyres?" His own would be the answer to another question.
         if (topic == "tyres" && items.Exists(item => lexicon["hear.others"].Contains(item.Word))) topic = "their-tyres";
-        return topic is "fuel" or "energy" or "to-the-end" or "tyres" or "their-tyres" or "forecast" or "damage" or "incidents" or "pit" or "losing-time" or "target" || (isGap && topic?.StartsWith("gap", StringComparison.Ordinal) == true) ? topic : null;
+        return topic is "fuel" or "energy" or "to-the-end" or "tyres" or "their-tyres" or "forecast" or "damage" or "incidents" or "pit" or "refill" or "losing-time" or "target" || (isGap && topic?.StartsWith("gap", StringComparison.Ordinal) == true) ? topic : null;
     }
 
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>

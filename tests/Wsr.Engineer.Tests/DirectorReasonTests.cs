@@ -3,6 +3,8 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
 
@@ -86,6 +88,48 @@ public sealed class DirectorReasonTests
         }
 
         void Cross(int cars, Trust trust, bool active = true) => Planted.Set(weather, nameof(WeatherTrend.Crossover), new Crossover { Active = active, Better = TyreKind.Wet, Gain = 1.2f, Cars = cars, Trust = trust });
+    }
+
+    /// <summary>
+    /// LMU and rFactor 2 tell that the air is out of a tyre. He heard nothing, and when he asked for damage: "No damage that the game reports."
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void A_flat_tyre_is_told_at_once_and_is_the_answer_to_a_question_about_damage(Sim sim)
+    {
+        var race = new DirectorRace(Lonely with { Sim = sim });
+        race.Game = frame =>
+        {
+            frame.Known |= KnownFacts.Punctures | KnownFacts.BodyDamage;
+            frame.Player.Trouble = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? CarTrouble.FlatLeftFront : CarTrouble.None;
+        };
+        race.To(Lap + 2, 0.5f);
+        Assert.Equal(["Your front left is flat. Box this lap."], race.Line.Heard.Where(heard => heard.Call.Name == "tyre.flat").Select(heard => heard.Text));
+        var asked = race.Director.Facts("answer.damage", race.Race, new PictureRules(new Units(true, true), false, true), new CallSubject(-1));
+        Assert.Equal("Your front left is flat. Come in.", new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.damage", asked)!.Text);
+    }
+
+    /// <summary>
+    /// LMU punishes cuts and no incident points: its limit is the incident limit of that game. The numbers were there, on the screen too, and nobody ever said a word about them.
+    /// </summary>
+    [Theory]
+    [InlineData(4.25f, 0.3f, "Track limits, zero point seven five points left.")]
+    [InlineData(2.5f, 0.7f, "Track limits, gone by lap twenty at this rate, I think.")]
+    [InlineData(2.5f, 0.3f, "")]
+    public void In_LMU_the_limit_he_hears_of_is_that_for_cuts(float points, float chance, string words)
+    {
+        var race = new DirectorRace(Lonely with { Sim = Sim.LeMansUltimate });
+        race.Info = race.Info with { Rules = race.Info.Rules with { TrackLimitAt = 5 } };
+        race.Game = frame => frame.PlayerCar.TrackLimitPoints = race.Race.Me >= 0 && race.Race.Frame.PlayerCar.Lap >= Lap ? points : 0;
+        race.Modules = state =>
+        {
+            if (state.Me < 0 || state.Frame.PlayerCar.Lap < Lap) return;
+            Planted.Set(state.Incidents, nameof(IncidentBook.PenaltyChance), chance);
+            Planted.Set(state.Incidents, nameof(IncidentBook.GoneAtLap), Reading.Estimated(20));
+        };
+        race.To(Lap + 3, 0.5f);
+        Assert.Equal(words, string.Join(' ', race.Line.Heard.Where(heard => heard.Call.Name is "limits.count" or "points.budget").Select(heard => heard.Text)));
     }
 
     [Theory]

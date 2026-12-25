@@ -151,7 +151,7 @@ internal sealed partial class Blocks
             if (Sheet.Facts.Count == 0) Problem("not_in_a_race", "There is no plan now. One for the next race is made as soon as he has driven some clean laps here.");
             return;
         }
-        var (lap, rest) = (Mine.Lap, 1 - Mine.LapFraction);
+        var (sim, lap, rest) = (race.Info.Sim, Mine.Lap, 1 - Mine.LapFraction);
         // A stop at the end of the last lap is none.
         if (stopIn >= 0 && MathF.Round(race.Finish.LapsToGo - rest) is var after && stopIn >= after)
         {
@@ -159,7 +159,7 @@ internal sealed partial class Blocks
             return;
         }
         stopIn = Math.Max(-1, stopIn);
-        var isEnergy = race.Energy.Limiting;
+        var isEnergy = race.Energy.Available;
         var amount = fuel < 0 ? (float?)null : fuel;
         var question = new PlanQuestion(stopIn, isEnergy ? null : amount, isEnergy ? amount : null, Token.Fold(tyres) switch { "dry" => TyreKind.Dry, "wet" => TyreKind.Wet, "keep" => TyreKind.Unknown, _ => null });
         Sheet.Block("plan");
@@ -171,7 +171,7 @@ internal sealed partial class Blocks
         // The strategist's best plan stands in the picture as "stop".
         try
         {
-            if (await race.Strategy.TryAsync(question, stop).WaitAsync(Patience, stop).ConfigureAwait(false) is { } option) Result(option, lap);
+            if (await race.Strategy.TryAsync(question, stop).WaitAsync(Patience, stop).ConfigureAwait(false) is { } option) Result(option, sim, lap);
             else Sheet.Block("plan_result").Word("not_known", "the strategist has too few laps to compare plans");
         }
         catch (Exception error) when (error is TimeoutException or OperationCanceledException)
@@ -186,7 +186,7 @@ internal sealed partial class Blocks
     }
 
     /// <summary>Only what the strategist gave us: the race has moved on.</summary>
-    private void Result(StopOption option, int lap)
+    private void Result(StopOption option, Sim sim, int lap)
     {
         Sheet.Block("plan_result").Add("stops", option.Stops.Count, FactKind.Count, 0, Trust.Estimated);
         for (var i = 0; i < option.Stops.Count; i++)
@@ -194,8 +194,9 @@ internal sealed partial class Blocks
             var stop = option.Stops[i];
             Sheet.Add($"stop_{i + 1}_on_lap", Math.Max(stop.Lap, lap), FactKind.LapNumber, 0, Trust.Estimated);
             Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
-            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", stop.Fuel, FactKind.Litres, 0, Trust.Estimated);
-            if (stop.Energy > 0) Put($"stop_{i + 1}_add", stop.Energy, FactKind.Percent, 0, Trust.Estimated);
+            var (litres, percent) = stop.InMenuOf(sim);
+            if (litres > 0) Put($"stop_{i + 1}_{Refill(sim)}", litres, FactKind.Litres, 0, Trust.Estimated);
+            if (percent > 0) Put($"stop_{i + 1}_{Refill(sim)}", percent, FactKind.Percent, 0, Trust.Estimated);
         }
         Sheet.Word("compared_with", "the best plan");
         if (option.Cost > 0.5f) Put("costs", option.Cost, FactKind.Seconds, 0, Trust.Estimated);
@@ -224,6 +225,9 @@ internal sealed partial class Blocks
 
     // ---- weather, settings, events ----
 
+    /// <summary>LMU has a forecast, and the driver has not allowed us to read it.</summary>
+    private bool HasSwitchForForecast => Frame.Sim == Sim.LeMansUltimate && !race.Settings.LmuLocalPage;
+
     public void WeatherAhead(int minutes)
     {
         Weather();
@@ -241,7 +245,8 @@ internal sealed partial class Blocks
             Yes("read_by_the_driver", point.FromDriver);
         }
         if (minutes > 0 && number == 0)
-            Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen." : "There is no forecast.");
+            Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen."
+                : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Le Mans Ultimate." : "There is no forecast.");
         Grip();
         Traps();
     }

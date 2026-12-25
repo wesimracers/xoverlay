@@ -422,6 +422,7 @@ hear.behind = behind | you have # on @ | you have got # on @ | behind me | car b
 hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
+hear.battery = battery | battery level | battery charge | charge of the battery | state of charge
 hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining
 hear.tyres = tyres | how old are my tyres | how old are the tyres | how old are these tyres | tyre wear | tyre | rubber | tread | wear
 hear.position = position | place | where am i | where are we | what p | which place | what place | our position | standing
@@ -474,6 +475,9 @@ hear.theirtyres = who is on slicks | who is on wets | who is on rain tyres | who
   | what tyres are the others on | which tyres are the others on | what tyres have the others | what are the others on | what tyres is everyone on | what tyres is everybody on | what is everyone on | what is everybody on
 hear.others = others | other | everyone | everybody | anyone | anybody | rivals
 hear.fastrepair = fast repair | fast repairs | quick repair
+hear.refill = how much do i add | how much do we add | how much do i need to add | how much am i adding | how much are we adding | how much do i put in | how much do we put in | how much do i take | how much do we take | how much do i refuel | how much do we refuel | how much do i fill | how much do i fill in | how much do i fill up
+  | how much fuel do i add | how much fuel do we add | how much fuel do i need to add | how much fuel do i put in | how much fuel do we put in | how much fuel do i take | how much fuel do we take | how much fuel at the stop | how much energy do i add | how much energy do i put in | how much energy do i take | how much energy do i set
+  | how much energy do i need to set | how much energy at the stop | what do i put in | what do we put in | what do i set | what do i need to set | what do i set for the stop | what do i set in the pit menu | what do i take at the stop | what do we take at the stop | what do we do at the stop | fuel ratio | refuel | refill
 hear.tell = tell me | let me know | warn me | remind me | alert me | give me | inform me | call me | say | telling me | reminding me | shout | tell | giving me | warning me
 hear.when = when | if | once | as soon as | when it | when we
 hear.every = every | each | every single

@@ -519,6 +519,36 @@ public sealed class DirectorStopTests
         Assert.True(race.Line.Heard.Any(heard => heard.Text.Contains("Box this lap", StringComparison.Ordinal)), race.Story());
     }
 
+    /// <summary>
+    /// In LMU and rFactor 2 the crew does nothing but watch the clock as long as a penalty is open. He heard "drive-through, box this lap" and "box this lap, box" on the same
+    /// lap, and would have waited in his box for energy that does not come.
+    /// </summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate, "Drive-through. Box this lap.")]
+    [InlineData(Sim.RFactor2, "Penalty to serve. Box this lap.")]
+    public void While_a_penalty_is_open_he_serves_it_first_and_stops_a_lap_later(Sim sim, string words)
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = sim }).Stops(6);
+        race.To(6, 0.05f);
+        var (given, open) = (false, true);
+        race.Game = frame =>
+        {
+            frame.PlayerCar.PenaltyCount = open ? 1 : 0;
+            if (open) frame.PlayerCar.Flags |= CarFlags.Black;
+            if (given || sim != Sim.LeMansUltimate) return;
+            given = true;
+            frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.TrackLimits));
+        };
+        // On the lap on which it is given the game says it, and on the next one he does.
+        race.To(8, 0.05f);
+        Assert.Equal([words], Calls());
+        open = false;
+        race.To(9, 0.05f);
+        Assert.Contains("Box this lap. Box.", Calls());
+
+        IEnumerable<string> Calls() => race.Line.Heard.Where(heard => heard.Call.Name is "flag.black" or "box.now" or "box.clean-air" or "box.sooner" or "box.changed").Select(heard => heard.Text);
+    }
+
     [Fact]
     public void After_a_drive_through_the_window_is_not_told_again()
     {
@@ -903,6 +933,27 @@ public sealed class DirectorStopTests
         race.Modules = Fuel(0.7f, 20, 20);
         race.Run(200);
         Assert.Equal([call, "fuel.good"], race.Said);
+    }
+
+    /// <summary>
+    /// "Save 0.2 litres" is no word for the radio as long as they are in the reserve. In an invented race of two hours they were not: 0.4 litres were missing for the last twenty
+    /// laps, the overlay showed it, he said nothing, and the car stopped with the flag in sight.
+    /// </summary>
+    [Theory]
+    [InlineData(0.2f, "")]
+    [InlineData(-0.2f, "goal.save")]
+    public void Less_than_half_a_litre_is_worth_a_word_when_the_tank_does_not_last_without_it(float left, string call)
+    {
+        var race = new DirectorRace { Plan = new StopOption() };
+        race.To(5, 0.05f);
+        race.Modules = state =>
+        {
+            var toGo = state.Finish.LapsToGo;
+            Planted.Set(state.Fuel, nameof(ResourcePlan.Level), (state.Fuel.PerLap * toGo) + left);
+            Planted.Set(state.Strategy, nameof(StrategyDesk.Goal), new PaceGoal(GoalKind.Save, GoalReason.SavingReachesTheFlag, -1, 9, 9, 0.4f / toGo, 5));
+        };
+        race.Run(200);
+        Assert.Equal(call.Length > 0 ? [call] : [], race.Said);
     }
 
     [Fact]
