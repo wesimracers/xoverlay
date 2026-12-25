@@ -26,7 +26,7 @@ public sealed class DayOneLearningTests : WithFolder
         return new LearningService(new Learning(_folder, knowledge, files, NoCars.Instance, worker), worker, games, () => [("iRacing", _folder, "*.ibt"), ("Le Mans Ultimate", Path.Combine(_folder, "none"), "*.duckdb")]);
     }
 
-    /// <summary>What the window thread does once a second, a little faster. The thread that reads lets everybody else go first: beside a virus scanner it stands still for a while.</summary>
+    /// <summary>What the window thread does once a second, a little faster. When some window fills the screen at the beginning, the service waits for twenty calm seconds first.</summary>
     private static void Wait(LearningService service, Func<bool> done, string what)
     {
         var started = Stopwatch.StartNew();

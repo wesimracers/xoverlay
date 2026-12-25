@@ -170,7 +170,7 @@ public sealed partial class Ui
         List.Shape(new Box(box.Right - arrow - Px(8), box.Y + ((box.Height - arrow) / 2), arrow, arrow), Shapes.ChevronDown, UiTheme.Soft);
         var picked = _picked.Id == id ? _picked.Index : -1;
         if (picked >= 0) _picked = default;
-        if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
+        if (touch.Focused && _event.Kind == UiEventKind.Key && _popup == 0 && _event.Key is UiKey.Down or UiKey.Up && _event.Kind == UiEventKind.Key && touch.Focused)
             picked = Math.Clamp(current + (_event.Key == UiKey.Down ? 1 : -1), 0, choices.Count - 1);
         else if (touch.Clicked)
         {

@@ -75,12 +75,6 @@ internal sealed partial class Blocks
             Put("best_brake_point", best.BrakePoint, FactKind.Metres);
             Put("usual_slowest", usual.ApexSpeed, FactKind.Speed);
             Put("best_slowest", best.ApexSpeed, FactKind.Speed);
-            Put("usual_trail_braking", usual.TrailBraking, FactKind.Share);
-            Put("best_trail_braking", best.TrailBraking, FactKind.Share);
-            Put("usual_coasting", usual.CoastSeconds, FactKind.Seconds, 1);
-            Put("best_coasting", best.CoastSeconds, FactKind.Seconds, 1);
-            Put("usual_throttle_behind_slowest_point", usual.ThrottlePoint, FactKind.Metres);
-            Put("best_throttle_behind_slowest_point", best.ThrottlePoint, FactKind.Metres);
         }
         if (race.Driving.LastPasses.FirstOrDefault(pass => pass.Corner == corner) is not { } last) return;
         Put("last_lap_lost", last.Lost > 0 ? last.Lost : 0, FactKind.Seconds, 1);

@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Settings;
 
 namespace Wsr.Core.Race;
 
@@ -28,27 +27,17 @@ public enum Side : byte { Unsaid, Ahead, Behind, Leader }
 /// <param name="Words">The reminder in the driver's own words. Empty = the normal sentence for its kind.</param>
 public sealed record Order(OrderWhen When, float Value = 0, string Topic = "", Side Side = Side.Unsaid, int ForLaps = 0, string Words = "");
 
-/// <summary>
-/// The driver's open orders, and what he does not want to hear any more in this session. An order ends after it has fired,
-/// after its laps, or at the flag. Those out of the settings hold in every race. It works without AI and without internet.
-/// </summary>
+/// <summary>The driver's open orders, and what he does not want to hear any more in this session. An order ends after it has fired, after its laps, or at the flag. It works without AI and without internet.</summary>
 public sealed class OrderBook(RaceState race) : RaceModule(race)
 {
-    /// <summary>That he can give while he drives.</summary>
     public const int Most = 6;
-    /// <summary><see cref="Order.ForLaps"/> of an order that holds until the flag.</summary>
-    public const int WholeRace = 10_000;
     /// <summary>Whoever asks for a gap on every lap and forgets it shall not hear it for the rest of the race.</summary>
     private const int MostReports = 10;
     /// <summary>Seconds: how long a gap or a tank must be past its limit, how long a lap time may take, and how early a corner is announced.</summary>
     private const double Certain = 2, LapTimeBy = 6, BeforeTurn = 5;
     private const float LongStraight = 6, FreeRoad = 1.5f, Play = 0.5f;
-    private static readonly int Room = Most + Enum.GetValues<TellMeKind>().Length;
-    private readonly List<Order> _open = new(Room), _due = new(Room);
-    private readonly Watch[] _watches = new Watch[Room];
-    /// <summary>Those out of the settings. One that he has stopped stays here: it comes back in the next race.</summary>
-    private List<Order> _standing = [];
-    private RaceSettings? _settings;
+    private readonly List<Order> _open = new(Most), _due = new(Most);
+    private readonly Watch[] _watches = new Watch[Most];
     private readonly HashSet<string> _muted = [];
     private long _seen;
     private int _lap = -1, _ahead = -1, _behind = -1, _leader = -1;
@@ -69,21 +58,10 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
 
     public void Mute(string kind) => _muted.Add(kind);
 
-    /// <summary>The one he has given last. Null when only those out of the settings are open.</summary>
-    public Order? Newest => _open.FindLast(order => !_standing.Contains(order));
-
-    /// <summary>He has as many as he can give.</summary>
-    public bool IsFull => _open.Count - _standing.Count(_open.Contains) >= Most;
-
-    /// <summary>False when it is full or the order makes no sense now.</summary>
-    public bool Add(Order order) => !IsFull && Put(order);
-
-    /// <summary>One that was open before the app was started again. Those out of the settings are among them, and nobody knows here yet which these are.</summary>
-    internal void GiveBack(Order order) => Put(order);
-
-    private bool Put(Order order)
+    /// <summary>False when six are open already or the order makes no sense now.</summary>
+    public bool Add(Order order)
     {
-        if (_open.Count == Room || Race.Me < 0 || !MakesSense(order)) return false;
+        if (_open.Count >= Most || Race.Me < 0 || !MakesSense(order)) return false;
         _watches[_open.Count] = new Watch { FromLap = Math.Max(1, Frame.PlayerCar.Lap), At = Race.Now, Since = double.NaN, Car = -1, Braking = BrakingFor(order) };
         _open.Add(order);
         return true;
@@ -111,7 +89,6 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         _open.Clear();
         _due.Clear();
         _muted.Clear();
-        (_standing, _settings) = ([], null);
         (_seen, _lap, _ahead, _behind, _leader) = (Race.Events.LastNumber, -1, -1, -1, -1);
     }
 
@@ -134,7 +111,6 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         _due.Clear();
         var me = Race.Me;
         Listen(me);
-        if (me >= 0 && Race.Session.IsRace && !ReferenceEquals(_settings, Race.Settings)) TakeStanding();
         if (_open.Count == 0) (_ahead, _behind, _leader) = (-1, -1, -1);
         if (me < 0 || _open.Count == 0) return;
         if (Race.Laps[me].Finished || Race.Session.Phase >= SessionPhase.CoolDown)
@@ -163,32 +139,10 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
         }
     }
 
-    /// <summary>At the beginning of a race, and when he has changed them meanwhile.</summary>
-    private void TakeStanding()
-    {
-        _settings = Race.Settings;
-        var wanted = _settings.TellMe.Select(OrderOf).Distinct().ToList();
-        foreach (var gone in _standing.Except(wanted)) Remove(gone);
-        // After a restart of the app they may be there already.
-        foreach (var added in wanted.Except(_standing).Except(_open).ToList())
-            // In the crowd of the start everybody is close: that is no news. It counts when he comes back.
-            if (Put(added) && added.When == OrderWhen.GapUnder) _watches[_open.Count - 1].Told = 1;
-        _standing = wanted;
-    }
-
-    private static Order OrderOf(TellMe wish) => wish.Kind switch
-    {
-        TellMeKind.AheadWithin => new(OrderWhen.GapUnder, wish.Value, "gap-ahead", Side.Ahead, WholeRace),
-        TellMeKind.BehindWithin => new(OrderWhen.GapUnder, wish.Value, "gap-behind", Side.Behind, WholeRace),
-        TellMeKind.AheadEvery => new(OrderWhen.EveryLaps, wish.Value, "gap-ahead", Side.Ahead, WholeRace),
-        TellMeKind.BehindEvery => new(OrderWhen.EveryLaps, wish.Value, "gap-behind", Side.Behind, WholeRace),
-        _ => new(OrderWhen.FuelUnder, wish.Value, "fuel", ForLaps: WholeRace),
-    };
-
     private void End(int place)
     {
         _open.RemoveAt(place);
-        Array.Copy(_watches, place + 1, _watches, place, Room - 1 - place);
+        Array.Copy(_watches, place + 1, _watches, place, Most - 1 - place);
     }
 
     /// <summary>What happened since the last look: rain, the last lap, somebody in the pits.</summary>

@@ -120,6 +120,7 @@ public sealed class CockpitNowTests
         var stage = Running((Mine, 0.012));         // 0.7 seconds in front, at the same pace
         (stage.Cars[1].ClassPlace, stage.Cars[0].ClassPlace) = (3, 4);
         var seen = new List<(double At, NowTopic Topic)>();
+        var began = stage.Time;
         stage.Run(600, () =>
         {
             if (Now(stage).Kind == NowKind.Fight && (seen.Count == 0 || stage.Time - seen[^1].At > 1)) seen.Add((stage.Time, Now(stage)));
@@ -184,6 +185,21 @@ public sealed class CockpitNowTests
         Assert.InRange(calls[0].Lap % 1, 0.3, 0.36);
         Assert.True(last > -0.1 && last < 1.2, $"{last} laps left at the end");
         Assert.True(calls.Select(call => Math.Floor(call.Lap)).Distinct().Count() <= 2);
+    }
+
+    /// <summary>In a recorded race the panel wanted him in the pits on the last lap, for one litre. He lifted a little and came home.</summary>
+    [Fact]
+    public void On_the_last_lap_nobody_is_called_in()
+    {
+        const int laps = 8;
+        var stage = Running();
+        stage.LapLimit = laps;
+        // On every lap he uses three litres, and at the flag four tenths are missing.
+        stage.Cockpit = player => (player.Speed, player.FuelLitres) = (SpeedOf(stage), (float)(3 * (laps - stage.Cars[0].Distance)) - 0.4f);
+        stage.RunTo(laps - 0.97);
+        Assert.InRange(stage.Race.Finish.LapsToGo, 0.9f, 1);
+        Assert.True(stage.Race.Fuel.LapsLeft < 0.9f);
+        stage.Run(56, () => Assert.Equal(NowKind.None, Now(stage).Kind));
     }
 
     /// <summary>
