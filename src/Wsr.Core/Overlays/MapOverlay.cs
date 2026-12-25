@@ -46,7 +46,8 @@ public sealed class MapOverlay : Overlay
     private const int MostLanes = 8;
     private static readonly (int Width, int Height) Usual = (384, 272), UsualStrip = (700, 100);
     internal static readonly int
-        Disc = Shapes.Add("M12 0 C18.63 0 24 5.37 24 12 C24 18.63 18.63 24 12 24 C5.37 24 0 18.63 0 12 C0 5.37 5.37 0 12 0 Z"),
+        // The dot of a round pen as wide as the field: short, because the phone page gets it with every car.
+        Disc = Shapes.Add("M12 12 H12.01", 24),
         Ring = Shapes.Add("M12 0 C18.63 0 24 5.37 24 12 C24 18.63 18.63 24 12 24 C5.37 24 0 18.63 0 12 C0 5.37 5.37 0 12 0 Z M12 2.4 C6.7 2.4 2.4 6.7 2.4 12 C2.4 17.3 6.7 21.6 12 21.6 C17.3 21.6 21.6 17.3 21.6 12 C21.6 6.7 17.3 2.4 12 2.4 Z"),
         Diamond = Shapes.Add("M12 1 L23 12 L12 23 L1 12 Z");
 
