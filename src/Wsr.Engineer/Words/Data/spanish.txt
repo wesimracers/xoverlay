@@ -713,3 +713,16 @@ racing-words = box | boxes | stint | undercut | overcut | splash and dash | lift
   | ABS | barra estabilizadora | caída | convergencia | amortiguador | altura | carga aerodinámica | piano | chicane | vértice | horquilla | frenada | salida/largada | parrilla/grilla | relanzamiento | aire sucio | rebufo/succión | coche de seguridad/auto de seguridad | safety car
   | full course yellow | bandera azul | bandera amarilla | doblado | líder de la clase | LMP2 | LMP3 | LMDh | GTP | GTD | GT3 | GT4 | Hypercar | drive through | stop and go | puntos de incidentes | límites de pista | energía virtual | repostar/recargar | litros | ventana de parada
   | reglaje/puesta a punto | alerón trasero | tercer muelle/tercer resorte | diferencial | precarga | topes
+
+# ---- He talks (see the end of calls.txt): what the driver does in a corner, in three ways each, and what he shall do there. Spain / Latin America.
+say = brakes a touch early 1=frenas un pelín pronto / frenas un poquito temprano | brakes a touch early 2=un pelín pronto en el freno / un poquito temprano en el freno | brakes a touch early 3=estás frenando un pelín pronto / estás frenando un poquito temprano
+  | brakes early 1=frenas pronto / frenas temprano | brakes early 2=demasiado pronto en el freno / demasiado temprano en el freno | brakes early 3=estás frenando pronto / estás frenando temprano
+  | slow inside 1=lento en el centro | slow inside 2=vas lento en el centro | slow inside 3=falta velocidad en el centro
+  | late throttle 1=tarde al gas / tarde al acelerador | late throttle 2=aceleras tarde | late throttle 3=tardas en dar gas / tardas en acelerar
+  | rolls 1=demasiado tiempo sin pedales | rolls 2=lo dejas rodar demasiado | rolls 3=mucho rato sin gas / mucho rato sin acelerar
+  | lifts 1=levantas antes de frenar | lifts 2=levantas pronto / levantas temprano | lifts 3=sueltas el gas antes de tiempo / sueltas el acelerador antes de tiempo
+  | slow exit 1=lento a la salida | slow exit 2=lo pierdes a la salida | slow exit 3=sales lento a la recta
+  | brake later 1=frena más tarde | brake later 2=más tarde al freno | brake later 3=aguanta la frenada
+  | more speed 1=más velocidad en el centro | more speed 2=déjalo rodar | more speed 3=lleva más velocidad
+  | throttle earlier 1=gas antes / acelera antes | throttle earlier 2=antes al gas / antes al acelerador | throttle earlier 3=vuelve antes al gas / vuelve antes al acelerador
+  | keep down 1=a fondo hasta el freno | keep down 2=no levantes antes | keep down 3=aguanta a fondo hasta frenar

@@ -227,7 +227,7 @@ public sealed class EngineerPage : Page
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
         changed |= ui.Segments("How much", ref engineer.TalkLevel, [(TalkLevel.Quiet, "Quiet"), (TalkLevel.Normal, "Normal"), (TalkLevel.Talkative, "Talkative")],
-            engineer.TalkLevel switch { TalkLevel.Quiet => "Speaks first about once in five laps, and when something cannot wait.", TalkLevel.Talkative => "Speaks first up to once per lap.", _ => "Speaks first about once in two laps." });
+            engineer.TalkLevel switch { TalkLevel.Quiet => "Only what is important, and a word after your best laps.", TalkLevel.Talkative => "All he has: every lap in practice, about twice a lap in a race.", _ => "Practice: every lap one place to find time. Race: about two calls a lap, less when nothing happens." });
         changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
             engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
         if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0, 3, 0.1f, "s", WaitInWords(engineer.SpeakDelay));
