@@ -126,7 +126,7 @@ internal sealed partial class Blocks
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
         }
-        if (plan?.Stops.Count > 0 && desk.FreeTyres > 0) Sheet.Word("new_tyres_cost_no_time", "yes");
+        if (plan?.Stops.Count > 0 && desk.FreeTyres == 4) Sheet.Word("new_tyres_cost_no_time", "yes");
         Put("loss", desk.PitLoss, FactKind.Seconds);
         Rejoin("now", desk.IfStopNow);
         Doubt(plan);
