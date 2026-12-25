@@ -78,7 +78,7 @@ internal static unsafe class ScreenReader
         var set = (delegate* unmanaged<nint, nint, uint, uint, Guid*, char*, int>)Com.Method(labels, 7);
         foreach (var (kind, text) in new[] { (NameLabel, box.Name), (HelpLabel, box.Help) })
             fixed (char* words = text) set(labels, field, WholeField, 0, &kind, words);
-        Com.Release(labels);
+        Com.Release(ref labels);
     }
 
     /// <summary>Before the field is destroyed.</summary>
@@ -87,7 +87,7 @@ internal static unsafe class ScreenReader
         var labels = Com.Create(Labels, LabelsFace);
         var kinds = stackalloc Guid[] { NameLabel, HelpLabel };
         ((delegate* unmanaged<nint, nint, uint, uint, Guid*, int, int>)Com.Method(labels, 9))(labels, field, WholeField, 0, kinds, 2);
-        Com.Release(labels);
+        Com.Release(ref labels);
     }
 
     public static void Close(nint window)

@@ -34,11 +34,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly Parts _parts;
     private readonly Shell _shell;
     private readonly bool _demo;
-    private int _savedMark;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay = null, bool noSound = false)
+    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
         _instance = this;
         _demo = demo;
@@ -72,11 +71,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     /// <summary>For a report: what the app has cost lately, as long as the driver wants it written down.</summary>
     public string Costs => _store.Current.Limits.Debug ? _costs.Last : "";
 
-    public void Save(bool sameStep = false)
-    {
-        _savedMark++;
-        _store.Commit(sameStep);
-    }
+    public void Save(bool sameStep = false) => _store.Commit(sameStep);
 
     public void Undo() => _store.Undo();
 
@@ -286,11 +281,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private static nint CreateWindow()
     {
-        fixed (char* name = WindowClass)
-        {
-            var type = new WindowClass { Size = (uint)sizeof(WindowClass), Procedure = &Handler, Instance = Kernel32.GetModuleHandle(0), ClassName = name };
-            User32.RegisterClassEx(type);
-        }
+        User32.RegisterWindow(WindowClass, &Handler);
         return User32.CreateWindowEx(0, WindowClass, "wesimracers host", User32.WS_POPUP, 0, 0, 0, 0, 0, 0, Kernel32.GetModuleHandle(0), 0);
     }
 

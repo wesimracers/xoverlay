@@ -38,10 +38,6 @@ public abstract partial class EngineReader : IGameReader
     // Where the player's car is, moved on between two timing tables.
     private double _place = double.NaN, _placeAt;
 
-    private protected EngineReader()
-    {
-    }
-
     public abstract Sim Sim { get; }
 
     public abstract IReadOnlyList<string> ProcessNames { get; }

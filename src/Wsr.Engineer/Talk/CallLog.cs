@@ -26,10 +26,9 @@ public sealed class Remark
     public required string Kind { get; init; }
     /// <summary>The fixed call, as in Words/Data.</summary>
     public required string Call { get; init; }
-    /// <summary>Our steady clock when the reason arose, and where the car was then.</summary>
+    /// <summary>Our steady clock when the reason arose, and the lap of the car then.</summary>
     public required double Clock { get; init; }
     public int Lap { get; init; }
-    public Place Place { get; init; }
     /// <summary>What the driver heard. For what was held back what he would have heard, empty when it never came to a sentence.</summary>
     public string Text { get; internal set; } = "";
     public Fate Fate { get; internal set; }

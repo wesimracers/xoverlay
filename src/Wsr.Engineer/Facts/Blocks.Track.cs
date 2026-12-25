@@ -178,10 +178,10 @@ internal sealed partial class Blocks
 
     /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
     /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
-    public void Corner(int corner = 0, string block = "corner")
+    public void Corner(int corner = 0)
     {
         const float worthIt = 0.1f;
-        Sheet.Block(block);
+        Sheet.Block("corner");
         CornerSummary? found = null;
         foreach (var known in race.Driving.Corners)
             if (corner > 0 ? known.Corner == corner : known.TypicalLoss >= worthIt && !(known.TypicalLoss <= found?.TypicalLoss)) found = known;

@@ -49,7 +49,7 @@ public sealed class LapPanel
         }
         var line = ui.Take(ui.Px(40)) with { Height = ui.Px(34) };
         if (ui.ChoiceAt(line with { Width = line.Width - line.Height - ui.Px(4) }, "Drive", ref _wanted, [.. found.Drives.Select(one => (one.Files[0], NameOf(app, one)))])
-            | ui.IconAt(new Box(line.Right - line.Height, line.Y, line.Height, line.Height), "Look again", AgainIcon, enabled: _reading is null)) (_isOld, _) = (true, ui.Changed());
+            | (ui.IconAt(new Box(line.Right - line.Height, line.Y, line.Height, line.Height), "Look again", AgainIcon) && _reading is null)) (_isOld, _) = (true, ui.Changed());
         ui.Space(8);
         if (found.Laps.Count == 0 || _wanted != drive.Files[0])
         {

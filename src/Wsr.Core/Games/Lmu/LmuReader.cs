@@ -38,7 +38,7 @@ public sealed class LmuReader : EngineReader
     /// <param name="names">Remembers which entry drives which car.</param>
     /// <param name="library">Knows the wheelbase of the cars.</param>
     /// <param name="now">Our own steady clock in seconds.</param>
-    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page = null, CarNames? names = null, ICarLibrary? library = null)
+    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page, CarNames? names, ICarLibrary? library = null)
     {
         (_memory, _gate, _page, _names, _library, _now) = (memory, gate, page, names, library, now);
         _results = new ResultsText(Grid, Report);

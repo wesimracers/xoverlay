@@ -117,8 +117,8 @@ public static class Checks
     /// <param name="now">iRacing's tag for the rules of the series.</param>
     /// <param name="before">The same of the last race in this car, null when there was none.</param>
     /// <param name="stops">This race cannot be finished without a stop.</param>
-    public static Finding? PitRules(string now, string? before, bool stops) => before is null || BothAtOnce(now) == BothAtOnce(before) ? null
-        : new(stops, "Other pit rules than last time", BothAtOnce(now)
+    public static Finding? PitRules(string now, string? before, bool stops) => before is null || EventRules.BothAtOnce(now) == EventRules.BothAtOnce(before) ? null
+        : new(stops, "Other pit rules than last time", EventRules.BothAtOnce(now)
             ? "Here the tyres are changed while the tank fills. In your last race with this car they came after the fuel."
             : "Here the tank is filled first, then come the tyres. In your last race with this car both happened at once.");
 
@@ -150,8 +150,6 @@ public static class Checks
             : setup is { Wet: false, Dry: true } && weather.Wetness >= lightlyWet ? "dry"
             : setup.Version.Length > 0 && string.CompareOrdinal(setup.Version, rebuilt) < 0 ? "older" : "";
     }
-
-    private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";
 
     private static string Amount(float litres, bool metric) => metric ? $"{litres:F0} litres" : $"{litres / 3.785412f:F1} gallons";
 
