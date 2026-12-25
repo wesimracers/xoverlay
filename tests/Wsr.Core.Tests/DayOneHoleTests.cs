@@ -108,6 +108,39 @@ public sealed class DayOneHoleTests
         Assert.True(stage.Laps(Rival).All.ToArray().Count(lap => (lap.Marks & LapMarks.Incomplete) != 0) is 1 or 2);
     }
 
+    /// <summary>For some seconds the game counts nonsense. Whoever fills a list up to such a lap takes all the memory of the PC.</summary>
+    [Fact]
+    public void A_number_of_laps_that_makes_no_sense_fills_no_memory()
+    {
+        var stage = Race(Sim.IRacing);
+        stage.Cars[0].Laps = 20_000_000;
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        stage.Run(12);
+        stage.Cars[0].Laps = null;
+        stage.RunTo(5.2);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 20_000_000);
+    }
+
+    /// <summary>
+    /// LMU holds a car in its place at the line for a moment. Seen again just there it looks as if the lap before had ended only now, and
+    /// the time of that one still stands there when the next line comes.
+    /// </summary>
+    [Fact]
+    public void A_lap_whose_start_nobody_saw_does_not_get_the_time_of_the_one_before()
+    {
+        var stage = Race(Sim.LeMansUltimate);
+        var rival = stage.Cars[Rival];
+        rival.LapTime = 59;
+        Miss(stage, 31);
+        rival.LapTime = 57;                 // of his fifth lap, which has just begun
+        Miss(stage, 54.5);
+        var back = stage.Time;
+        rival.Twist = seen => stage.Time < back + 0.15 ? seen with { LapFraction = 0.999995f } : seen;
+        stage.Run(8);
+        var lap = stage.Laps(Rival).All.ToArray().Single(lap => lap.Number == 5);
+        Assert.True((lap.Marks & LapMarks.Incomplete) != 0 && !(lap.Time > 58), $"{lap.Time} s, {lap.Marks}");
+    }
+
     /// <summary>All that was seen of them is the slow lap after the start. Faster laps while nobody looked, with a stop between them, take just as long as laps like that one.</summary>
     [Fact]
     public void A_slow_first_lap_does_not_hide_a_stop()
