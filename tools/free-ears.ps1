@@ -140,7 +140,10 @@ foreach ($language in (Get-ChildItem $Spoken -Directory | Sort-Object { $_.Name 
     if (-not (Helper)) { Problem "${language}: nobody woke the ears beside the race" }
     Say ('{0}: the helper was started {1:F0} s after the app' -f $language, ((Get-Date) - $script:running.StartTime).TotalSeconds)
     Start-Sleep 20
-    if ($language -eq 'en') { Costs 30 'beside a race, silent' }
+    if ($language -eq 'en') {
+        Costs 30 'beside a race, silent'
+        if ((Get-Process -Id (Helper).ProcessId).PriorityClass -ne 'Idle') { Problem 'the helper does not stand behind everybody else' }
+    }
     $number = 0
     foreach ($file in Get-ChildItem "$Spoken/$language" -Filter *.wav | Sort-Object Name) {
         $number++
