@@ -502,6 +502,15 @@ public sealed class PagesTests
         Assert.Equal(new AppCommand(CommandKind.EditLayout), Assert.Single(app.Commands));
     }
 
+    /// <summary>The link stands at the end of the list, and the choice between the layouts above it.</summary>
+    [Fact]
+    public void A_new_layout_is_in_sight_at_once()
+    {
+        var stage = new Stage(App(), Pages(), 860, 560).Open("Overlays").ScrollTo("Own layout for a game or car", 300, 400).Click("Own layout for a game or car");
+        Assert.NotNull(stage.Find("Layout 1"));
+        Assert.NotNull(stage.Find("Relative"));
+    }
+
     [Fact]
     public void The_button_moves_the_layout_that_is_shown()
     {

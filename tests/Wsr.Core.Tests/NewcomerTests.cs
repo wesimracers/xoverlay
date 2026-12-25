@@ -103,6 +103,22 @@ public sealed partial class NewcomerTests : IDisposable
     [InlineData("hotkeys")]
     [InlineData("bug report")]
     [InlineData("do not disturb")]
+    [InlineData("miles")]
+    [InlineData("metric")]
+    [InlineData("kilometers")]
+    [InlineData("background")]
+    [InlineData("theme")]
+    [InlineData("radar")]
+    [InlineData("tire wear")]
+    [InlineData("safety rating")]
+    [InlineData("tray")]
+    [InlineData("quit")]
+    [InlineData("login")]
+    [InlineData("mute")]
+    [InlineData("qr")]
+    [InlineData("reminder")]
+    [InlineData("rotary encoder")]
+    [InlineData("export")]
     public void The_search_knows_the_words_people_use(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
 
     /// <summary>What is no setting has no switch among the results: they lead to where it is.</summary>
