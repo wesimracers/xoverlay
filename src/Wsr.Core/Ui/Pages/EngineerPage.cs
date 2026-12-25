@@ -67,14 +67,12 @@ public sealed class EngineerPage : Page
     private static readonly (float, string)[] MonthLimits = [(0, "No limit"), (5, "$5"), (10, "$10"), (20, "$20"), (50, "$50"), (100, "$100")];
 
     private readonly KeyBox _keyBox = new();
-    private readonly EarsCard _ears = new();
     /// <summary>The service whose key goes with one more click.</summary>
     private string _removing = "";
 
     public override string Title => "Engineer";
     public override int Icon => Shapes.Microphone;
     public override double RefreshEvery => 1;
-    public override IReadOnlyList<(string What, string Words)> Topics => [(EarsCard.Title, "free ears speech recognition listen hear understand offline without internet key")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -86,11 +84,7 @@ public sealed class EngineerPage : Page
         if (engineer.On)
         {
             changed |= DrawWarning(ui, engineer);
-            // Whoever has a key that also listens needs them less. For all others they are the first thing to know.
-            var isHeard = AiService.All.Any(service => service.Listens && app.Service<ISecretStore>().Has(service.Id));
-            if (!isHeard) changed |= _ears.Draw(ui, app);
             changed |= DrawKeys(ui, app, engineer);
-            if (isHeard) changed |= _ears.Draw(ui, app);
             changed |= DrawManner(ui, app, engineer);
             changed |= DrawCost(ui, app, engineer);
             using (ui.Card())
@@ -114,8 +108,7 @@ public sealed class EngineerPage : Page
         + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using him in official races is your own decision.";
 
     internal const string FirstKey = "Give him a brain",
-        WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs his free ears, a download on the page Engineer, or a key for ChatGPT, Gemini or Grok.";
-    private const string WithKey = "Without a key he tells you what matters, and with his free ears he answers the usual questions. With a key you can ask him anything.";
+        WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs a key for ChatGPT, Gemini or Grok.";
 
     /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
     internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell him the names of drivers", ref engineer.SendNames,
@@ -129,7 +122,7 @@ public sealed class EngineerPage : Page
         var plan = app.Service<IPlanSignIn>();
         var known = AiService.All.Where(service => secrets.Has(service.Id)).ToArray();
         var first = known.Length == 0 && !plan.SignedIn;
-        using var card = ui.Card(first ? FirstKey : "His brain", first ? WithKey : "");
+        using var card = ui.Card(first ? FirstKey : "His brain", first ? WithoutKey : "");
         if (!first && app.Service<IEngineerDesk>().Crew.Missing is { Length: > 0 } missing) ui.Notice(missing, UiTheme.Warn, Shapes.Info);
         foreach (var service in known)
         {
@@ -147,7 +140,7 @@ public sealed class EngineerPage : Page
             }
             else if (ui.Happened.Kind == UiEventKind.Down && !place.Contains(ui.Pointer.X, ui.Pointer.Y)) _removing = "";
         }
-        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking only. He hears you with his free ears or a key, and speaks with Windows or a key.", 220, out var end))
+        if (plan.SignedIn && ui.Row("Using ChatGPT plan", plan.Note.Length > 0 ? plan.Note : "For thinking. Listening and its voice need a key.", 220, out var end))
         {
             var manage = ui.LinkAt(end.X, end.Y, end.Height, "Manage usage", out var open);
             if (open) ui.Host.OpenLink("https://chatgpt.com/settings/usage");
@@ -172,12 +165,21 @@ public sealed class EngineerPage : Page
 
     // ---- how he talks ----
 
+    /// <summary>Who speaks, and what that costs. It starts with the voice of Windows, so whoever has a better one hears of it right here.</summary>
+    internal static bool DrawVoice(Ui ui, IAppModel app, EngineerSettings engineer)
+    {
+        var secrets = app.Service<ISecretStore>();
+        var better = engineer.Voice.Provider == "windows" ? AiService.All.FirstOrDefault(service => service.Id != "anthropic" && secrets.Has(service.Id)) : null;
+        if (!ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], better is null ? VoiceCost(engineer) : $"Free and without internet. With your key you can also choose {better.Name}. {VoiceOf(better.Id)}")) return false;
+        // Another company does not know them.
+        (engineer.Voice.Model, engineer.VoiceName) = ("", "");
+        return true;
+    }
+
     private static bool DrawManner(Ui ui, IAppModel app, EngineerSettings engineer)
     {
         using var card = ui.Card("How he talks");
-        var changed = ui.Choice("Voice", ref engineer.Voice.Provider, [.. Offers(app, talks: true, automatic: false), ("none", "None, only text")], VoiceCost(engineer));
-        // Another company does not know them.
-        if (changed) (engineer.Voice.Model, engineer.VoiceName) = ("", "");
+        var changed = DrawVoice(ui, app, engineer);
         changed |= ui.Choice("Language", ref engineer.Language, Languages);
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
@@ -211,18 +213,20 @@ public sealed class EngineerPage : Page
 
     private static string VoiceCost(EngineerSettings engineer) => engineer.Voice.Provider switch
     {
-        "openai" => engineer.StayConnected ? "The most natural one. About $2.25 for a 45-minute race." : "The most natural one. About 30 cents for a 45-minute race with 15 talks.",
-        "google" or "xai" => "Says every number exactly. About 5 cents for a 45-minute race with 15 talks.",
+        "openai" when engineer.StayConnected => "The most natural voice. About $2.25 for a 45-minute race.",
+        "openai" or "google" or "xai" => VoiceOf(engineer.Voice.Provider),
         "none" => "Only text on the screen.",
         _ => "Free and without internet.",
     };
+
+    private static string VoiceOf(string service) => service == "openai" ? "The most natural voice. About 30 cents for a 45-minute race with 15 talks." : "Says every number exactly. About 5 cents for a 45-minute race with 15 talks.";
 
     private static List<(string, string)> Offers(IAppModel app, bool talks, bool automatic, string now = "")
     {
         var secrets = app.Service<ISecretStore>();
         List<(string, string)> offers = automatic ? [("", now.Length > 0 ? $"Automatic: {now}" : "Automatic")] : [("windows", "Windows voice")];
         foreach (var service in AiService.All)
-            if (service.Listens || !talks) offers.Add((service.Id, secrets.Has(service.Id) ? service.Name : $"{service.Name} (needs a key)"));
+            if (service.Id != "anthropic" || !talks) offers.Add((service.Id, secrets.Has(service.Id) ? service.Name : $"{service.Name} (needs a key)"));
         return offers;
     }
 
@@ -248,9 +252,7 @@ public sealed class EngineerPage : Page
         var crew = desk.Crew;
         var changed = Role(ui, "Thinks while you drive", "Must be quick.", engineer.QuickBrain, Brains(app, crew.Quick));
         changed |= Role(ui, "Thinks about strategy and setup", "May take its time.", engineer.DeepBrain, Brains(app, crew.Deep));
-        var ears = Offers(app, talks: true, automatic: true, crew.Ears);
-        ears.Insert(1, ("pc", app.Service<IEarsDesk>().State.Step == EarsStep.Ready ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
-        changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
+        changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, Offers(app, talks: true, automatic: true, crew.Ears));
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
         changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones], desk.MicrophoneNote);
@@ -273,7 +275,7 @@ public sealed class EngineerPage : Page
     {
         var changed = ui.Choice(title, ref choice.Provider, offers, help);
         if (changed) choice.Model = "";
-        if (choice.Provider is "" or "none" or "pc") return changed;
+        if (choice.Provider is "" or "none") return changed;
         using (ui.Scope(title)) return changed | ui.TextBox("Model", ref choice.Model, "Recommended");
     }
 }
@@ -284,9 +286,6 @@ public sealed class EngineerPage : Page
 /// <param name="Note">What the driver must know when he uses its key.</param>
 internal sealed record AiService(string Id, string Name, string Does, string KeyPage, string[] KeyStarts, string Note = "")
 {
-    /// <summary>Whoever can hear can also speak.</summary>
-    public bool Listens => Id != "anthropic";
-
     public static readonly AiService[] All =
     [
         new("openai", "ChatGPT", "Thinks, talks and listens", "https://platform.openai.com/settings/organization/api-keys", ["sk-"]),

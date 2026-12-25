@@ -50,6 +50,9 @@ public interface IBrain
     /// <summary>As in the settings: "openai", "openai-plan", "anthropic", "google", "xai".</summary>
     string Provider { get; }
 
+    /// <summary>The driver pays nothing more for it: his spending limit does not matter.</summary>
+    bool CostsNothing => false;
+
     IReadOnlyList<string> Recommended(bool quick);
 
     Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken stop);

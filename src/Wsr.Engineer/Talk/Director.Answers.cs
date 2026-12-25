@@ -151,8 +151,6 @@ public sealed partial class Director
             case HeardKind.RadioCheck: Answer(race, "radio.check"); return true;
             // Right after our call it is his answer to it.
             case HeardKind.Coming when !_stops.Waiting: Answer(race, "radio.copy"); return true;
-            // Nobody has called him in: "vale en esta vuelta" was "¿paro en esta vuelta?", and only its first word was misheard.
-            case HeardKind.Noted when heard.Topic == "pit" && !_stops.Waiting: return Ask(race, heard.Topic);
             case HeardKind.Noted or HeardKind.Coming: _stops.Answer(); return true;
             case HeardKind.Order: return heard.Order is { } order && Take(race, order);
             case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;

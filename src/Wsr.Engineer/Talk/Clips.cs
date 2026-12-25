@@ -74,7 +74,7 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
     public async Task<Clip?> MakeAsync(string text, CancellationToken stop, bool isForGood = false)
     {
         if (Find(text) is { } kept) return kept;
-        if (setup.Parts.Mouth is not { Part: { } mouth, Model: var model } || (!mouth.Exact && setup.Parts.Checker is null)) return null;
+        if (setup.Parts.Mouth is not { Part: { } mouth, Model: var model } || (!mouth.Exact && setup.Parts.Ears.Part is null)) return null;
         for (var again = false; ; again = true)
         {
             try
@@ -82,7 +82,7 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
                 using var limit = new Patience(mouth.Exact ? Slow : SlowWhenChecked, clock, stop);
                 var clip = new Clip(text, await ReadAsync(mouth, text, model, setup.Parts.VoiceName, limit.Token), mouth.SampleRate, Spare: false);
                 Fault = null;
-                if (await IsRightAsync(clip, mouth.Exact && !(isForGood && setup.Parts.Checker is not null), limit.Token)) return isForGood ? clip : Keep(clip);
+                if (await IsRightAsync(clip, mouth.Exact && !(isForGood && setup.Parts.Ears.Part is not null), limit.Token)) return isForGood ? clip : Keep(clip);
                 Log.Info($"engineer: the voice of {mouth.Provider} did not say a sentence as it is written");
                 if (again) return null;
             }
@@ -147,8 +147,8 @@ internal sealed class Clips(RadioSetup setup, SpeakingTime time, TimeProvider cl
         var fits = _measured < KnowsThePace || time.IsPlausible(clip.Text, clip.Seconds);
         if (fits && !exact)
         {
-            var ears = setup.Parts.Checker!;
-            await using var hearing = await ears.OpenAsync("", setup.Settings.Language, [], stop);
+            var (ears, model) = (setup.Parts.Ears.Part!, setup.Parts.Ears.Model);
+            await using var hearing = await ears.OpenAsync(model, setup.Settings.Language, [], stop);
             hearing.Send(MemoryMarshal.AsBytes(Resampler.Whole(MemoryMarshal.Cast<byte, short>(clip.Sound), clip.Rate, ears.SampleRate).AsSpan()));
             fits = ClipCheck.Compare(clip.Text, await hearing.FinishAsync(stop), _language) is null;
         }

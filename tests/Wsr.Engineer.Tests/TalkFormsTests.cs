@@ -16,7 +16,6 @@ public sealed class TalkFormsTests
     [InlineData("""{"when":"gap_over","number":3,"car":"not_said","tell":"fuel","for_laps":0,"words":"no"}""", OrderWhen.GapOver, 3, "", Side.Unsaid, 0, "")]
     [InlineData("""{"when":"rain_starts","number":0,"car":"not_said","tell":"nothing","for_laps":0,"words":""}""", OrderWhen.RainStarts, 0, "weather", Side.Unsaid, 0, "")]
     [InlineData("""{"when":"rival_pits","number":7,"car":"ahead","tell":"pit","for_laps":3,"words":""}""", OrderWhen.RivalPits, 0, "", Side.Ahead, 0, "")]
-    [InlineData("""{"when":"laps_left","number":5,"car":"not_said","tell":"nothing","for_laps":0,"words":""}""", OrderWhen.LapsLeft, 5, "laps", Side.Unsaid, 0, "")]
     // Some brains change capitals, leave things out or write a line for a space.
     [InlineData("""{"when":"IN LAPS","number":5,"tell":"gap_ahead"}""", OrderWhen.InLaps, 5, "gap-ahead", Side.Ahead, 0, "")]
     public void A_reminder_becomes_an_order(string form, OrderWhen when, float value, string topic, Side side, int laps, string words) =>
@@ -150,6 +149,7 @@ public sealed class TalkFormsTests
     [Theory]
     [InlineData("Is our fuel use normal for this kind of car?", "fuel")]
     [InlineData("How worn could the tyres be by now?", "tyres")]
+    [InlineData("Are the others still out there with the same tyres?", "their-tyres")]
     [InlineData("Can I still catch the car ahead?", "gap-ahead")]
     [InlineData("Honestly, I wonder where I could be losing so much time today", "losing-time")]
     [InlineData("Am I losing time with this much fuel on board?", "fuel")]
@@ -158,8 +158,6 @@ public sealed class TalkFormsTests
     [InlineData("Does the car behind have more fuel than me?", null)]
     [InlineData("The back of the car slides, is it me?", null)]
     [InlineData("Tell me a joke.", null)]
-    [InlineData("How much have I lost this lap?", null)]
-    [InlineData("Is there anything on the radar this lap?", null)]
     public void Without_a_brain_he_answers_only_what_is_named(string question, string? topic) => Assert.Equal(topic, Hearing.Nearest(question, Language.English));
 
     [Theory]

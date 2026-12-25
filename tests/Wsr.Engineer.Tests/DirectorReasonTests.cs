@@ -333,6 +333,22 @@ public sealed class DirectorReasonTests
         onSlicks.AddRange([race.Race.Me, 5]);
         race.Run(400);
         Assert.Equal(2, race.Times("rival.tyres"));
+
+        // Whoever asks gets an answer, whatever he was told before.
+        var (text, about) = Ask();
+        Assert.EndsWith(" is on wets now.", text, StringComparison.Ordinal);
+        Assert.Equal(race.Info.Drivers[8]!.CarNumber, about.Facts.Facts.First(fact => fact.Path == "switched_1.car").Text);
+        onSlicks.Add(8);
+        race.Run(5);
+        Assert.Equal("Nobody. They all have the same kind as you.", Ask().Text);
+
+        (string Text, Call Call) Ask()
+        {
+            Assert.True(race.Director.Handle(Hearing.Understand("Who is on wets?", Language.English), race.Race));
+            race.Run(10);
+            var (_, _, answer, call) = race.Line.Heard.Last(heard => heard.Call.Name == "answer.their-tyres");
+            return (answer, call);
+        }
     }
 
     [Fact]
@@ -498,7 +514,6 @@ public sealed class DirectorReasonTests
         Assert.InRange(finish.From - line, 0, 1.5);
         Assert.Matches(@"^That's the flag\. .*P [a-z]+\.$", finish.Text);
     }
-
 
     [Theory]
     [InlineData(5, 6)]

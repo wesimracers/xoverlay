@@ -9,7 +9,6 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
-using Wsr.Engineer.Ears;
 using Wsr.Engineer.Talk;
 
 namespace Wsr.App.Host;
@@ -127,16 +126,11 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         }
     }
 
-    /// <summary>The last one for the language, because the engineer takes the first, or the one the driver has chosen for him.</summary>
     private async Task<string> VoiceForAsync(EngineerSettings engineer, CancellationToken stop)
     {
         // The first look only starts the search: Windows takes a moment to list its voices.
         for (var look = 0; look < 20 && sound.Voice.Voices.Count == 0; look++) await Task.Delay(LookEvery, stop).ConfigureAwait(false);
-        var fitting = Speaking(engineer.Language);
-        if (fitting.Count == 0) fitting = Speaking(engineer.Language.Split('-')[0]);
-        return (fitting.LastOrDefault(voice => voice.Name != engineer.VoiceName) ?? fitting.LastOrDefault())?.Name ?? "";
-
-        List<VoiceInfo> Speaking(string language) => [.. sound.Voice.Voices.Where(voice => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase)))];
+        return AiServices.OtherVoiceFor(sound.Voice.Voices, engineer);
     }
 }
 
@@ -146,7 +140,7 @@ internal sealed class ChatEars(ChatSound sound, Func<EngineerSettings> settings)
     public Task<IChatRecording> ListenAsync(CancellationToken stop)
     {
         var engineer = settings();
-        if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. The page Engineer shows how, also for free.");
+        if (sound.Ears(engineer) is not var (ears, model)) throw new ChatException("Nobody can write down what you say yet. Choose who listens on the engineer page.");
         try
         {
             sound.Prepare(engineer);
@@ -168,13 +162,12 @@ internal sealed class ChatRecording : IChatRecording
     private readonly ISpeaker _speaker;
     private readonly IMicrophone _source;
     private readonly IDisposable _microphone;
-    private readonly ISpeechToText _ears;
     private readonly Task<ISpeechToTextSession> _heard;
 
     /// <summary>The click tells a driver who cannot look that the microphone is open.</summary>
     public ChatRecording(ChatSound sound, ISpeechToText ears, string model, EngineerSettings engineer)
     {
-        (_speaker, _source, _ears) = (sound.Speaker, sound.Microphone, ears);
+        (_speaker, _source) = (sound.Speaker, sound.Microphone);
         _microphone = _source.Record(engineer.Microphone, ears.SampleRate, pcm => _sound.Writer.TryWrite(pcm.ToArray()));
         _speaker.Click(down: true);
         _heard = HearAsync(ears, model, engineer.Language);
@@ -202,8 +195,6 @@ internal sealed class ChatRecording : IChatRecording
         {
             trouble = error.Error.Kind switch
             {
-                // It is no service, and it knows itself what keeps it from listening.
-                _ when _ears.Provider == LocalEars.Id => error.Error.Message,
                 AiErrorKind.BadKey or AiErrorKind.SignInNeeded => "The service that listens does not accept your key. Look at the engineer page.",
                 AiErrorKind.NoCredit or AiErrorKind.LimitReached => "The service that listens has no credit left, or your own limit is reached.",
                 _ => "The service that listens did not answer. Please try again.",

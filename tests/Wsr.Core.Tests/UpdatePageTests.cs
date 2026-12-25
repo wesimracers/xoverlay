@@ -156,9 +156,9 @@ public sealed class UpdatePageTests
         app.Settings.General.FirstRunDone = true;
         app.Change(new Sharing(["1"], false));
         var stage = new Stage(app, [new GeneralPage()], height: 1400);
-        Assert.False(stage.Shows("Share your AI keys too"));
-        stage.Click("Code for the shared AI keys").Key(UiKey.Tab);
-        var box = stage.Find("Code for the shared AI keys")!.Value;
+        Assert.False(stage.Shows("Share your keys too"));
+        stage.Click("Code for the shared keys").Key(UiKey.Tab);
+        var box = stage.Find("Code for the shared keys")!.Value;
         stage.Click(stage.Width - 200, box.Y + 14).Type("wrong").Key(UiKey.Enter);
         Assert.True(stage.Shows("This code does not fit."));
         stage.Click(stage.Width - 200, box.Y + 14).Type("ABCDE-FGHJK").Key(UiKey.Enter);

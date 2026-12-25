@@ -24,8 +24,8 @@ internal sealed class DataHome : IDataHome
     private readonly AppHost _app;
     private readonly SharedLogins _logins;
 
-    /// <summary>The keys of the AI services never change by themselves, so several can use the same ones.</summary>
-    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai"]);
+    /// <summary>These never change by themselves, so several can use the same ones. The password of OBS does not either, but every Windows user has an OBS of his own.</summary>
+    public static SharedLogins Logins(ISecretStore own) => new(own, Shared, ["openai", "anthropic", "google", "xai", "youtube-key", "discord"]);
 
     /// <param name="logins">Keys that may go along.</param>
     public DataHome(AppHost app, SharedLogins logins)

@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Wsr.Core.Util;
-using Wsr.Engineer.Ears;
+using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Ai;
 
@@ -17,13 +17,12 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
     /// <summary>In seconds. A button that sticks must not fill the memory or cost money all evening.</summary>
     private const int LongestQuestion = 60;
 
-    /// <summary>From the moment the button is up. An answer to something from two corners ago helps nobody. Only the free ears may just be waking up.</summary>
-    internal TimeSpan LongestWait { get; init; } = TimeSpan.FromSeconds(ears?.Provider == LocalEars.Id ? LocalEars.Patience : 10);
+    /// <summary>From the moment the button is up. An answer to something from two corners ago helps nobody.</summary>
+    internal TimeSpan LongestWait { get; init; } = TimeSpan.FromSeconds(10);
 
     public string Provider => mouth.Provider;
 
     public LiveVoiceTraits Traits { get; } = new(ears?.SampleRate ?? 16_000, mouth.SampleRate, mouth.Exact, BillsWhileOpen: false);
-
 
     /// <summary>Opens nothing yet. The lines are opened when somebody talks.</summary>
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop) => Task.FromResult<ILiveVoiceSession>(new Session(ears, earsModel, mouth, atOnce, LongestWait, request));
@@ -182,7 +181,7 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
         {
             try
             {
-                if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. The page Engineer shows what to do.", null, Retryable: false));
+                if (ears is null) throw new AiException(new AiError(AiErrorKind.BadKey, "no_ears", "Nobody can hear you yet. Choose who listens on the engineer page.", null, Retryable: false));
                 var all = new List<byte[]>();
                 for (var tries = 0; ; tries++)
                 {
@@ -201,7 +200,7 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
             catch (OperationCanceledException)
             {
                 // It took too long. When the driver has thrown it away himself, nobody gets to see this.
-                Post(hearing, new LiveFailed(AiFaults.New(AiErrorKind.Timeout, ears!.Provider, ears.Provider == LocalEars.Id ? LocalEars.Lost : "too_late").Error));
+                Post(hearing, new LiveFailed(AiFaults.New(AiErrorKind.Timeout, ears!.Provider, "too_late").Error));
             }
             catch (Exception error)
             {
@@ -342,15 +341,8 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
         /// <summary>The first sentence can be heard while the others are being made. A short one stays with the next, alone it sounds chopped off.</summary>
         private static IEnumerable<string> SentencesOf(string text)
         {
-            var from = 0;
-            for (var i = 0; i < text.Length - 1; i++)
-            {
-                // "1.5" has no space behind the point, and "J. Smith" is one name.
-                if (text[i] is not ('.' or '!' or '?' or '…') || !char.IsWhiteSpace(text[i + 1]) || i - from < 25 || (char.IsUpper(text[i - 1]) && !char.IsLetter(text[i - 2]))) continue;
-                yield return text[from..(i + 1)].Trim();
-                from = i + 1;
-            }
-            if (text[from..].Trim() is { Length: > 0 } rest) yield return rest;
+            var stream = new SentenceStream();
+            return [.. stream.Add(text), stream.End()];
         }
     }
 }

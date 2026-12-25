@@ -8,7 +8,6 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
-using Wsr.Engineer.Ears;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 using Wsr.Engineer.Talk;
@@ -43,14 +42,13 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private string _choices = "";
     private bool _knowsWindowsVoices;
 
-    /// <param name="ears">The free ones of this PC.</param>
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
-    public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, LocalEars ears, IWeb web, EngineerLogins logins, string folder)
+    public EngineerService(EngineerSurroundings with, ISoundSystem sound, ILocalVoice windows, IWeb web, EngineerLogins logins, string folder)
     {
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
         _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows, ears);
+        _services = new AiServices(web, logins, _costs, windows);
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -65,7 +63,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             var engineer = _settings.Engineer;
             if (!shift.MayTalk) return Attention("He stays silent until you have read the note on his page.");
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
-            if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
+            if (!_costs.MaySpend) return Attention($"Your spending limit is reached. {(MayThink(parts.Quick.Part ?? parts.Deep.Part) ? "Your ChatGPT plan, fixed" : "Fixed")} sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
             // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
             (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing)];
@@ -75,19 +73,22 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             {
                 null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}",
             };
-            var hears = parts.Listener is not null;
+            var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
             var spent = _costs.Session.Usd;
             return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
-                _ when parts.Ears.Missing.Length > 0 => $"{speaks}. {parts.Ears.Missing}",
-                _ when hears => $"{speaks} and hears you{(parts.Listener == LocalEars.Id ? " on this PC" : "")}, without an AI",
+                { } => $"{speaks}. {parts.Ears.Missing}",
+                _ when parts.Quick.Missing.Length > 0 => $"{speaks}. To hear you he needs a key.",
                 _ => $"{speaks}, only fixed sentences",
             });
 
             static ServiceState Attention(string text) => new(Health.Attention, text);
         }
     }
+
+    /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>
+    private bool MayThink(IBrain? brain) => brain is { CostsNothing: true } || (brain is not null && _costs.MaySpend);
 
     // ---- for the chat, any thread ----
 
@@ -104,12 +105,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>On the race thread.</summary>
     public bool SaysUrgent => _shift?.SaysUrgent ?? false;
 
-    /// <summary>He may talk, and it is this PC that hears the driver.</summary>
-    public bool ListensHere => _shift is { MayTalk: true } && _parts?.Listener == LocalEars.Id;
-
-    /// <summary>Who writes down what the driver says to others. Null when nobody can.</summary>
-    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) =>
-        _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears is LocalEars here ? here.Dictation : ears, chosen.Model) : null;
+    /// <summary>Who writes down what the driver says. Null when nobody can.</summary>
+    public (ISpeechToText Ears, string Model)? EarsFor(EngineerSettings engineer) => _services.Make(engineer).Ears is { Part: { } ears } chosen ? (ears, chosen.Model) : null;
 
     // ---- the page after the race, on the race thread ----
 
@@ -133,7 +130,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         var drives = _with.Drives();
         _past.Tidy(drives);
         // Without the engineer too: then in fixed sentences.
-        _writer.Look(_settings, _shift is { MayTalk: true } && _costs.MaySpend && _parts is { } parts ? parts.Deep : Nobody, drives);
+        _writer.Look(_settings, _shift is { MayTalk: true } && _parts is { } parts && MayThink(parts.Deep.Part) ? parts.Deep : Nobody, drives);
         if (_shift is not { } shift) return;
         Arrange(_settings);
         shift.Tick();
@@ -182,7 +179,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     // ---- the settings page ----
 
     public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
-        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Listener),
+        : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Voice.Part is not (null or CascadeVoice) ? parts.Voice.Part.Provider : parts.Ears.Part?.Provider),
             NameOf(parts.Quick.Part?.Provider), NameOf(parts.Deep.Part?.Provider), parts.Missing);
 
     public IReadOnlyList<(string Id, string Title)> Voices
@@ -215,7 +212,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public string Missing => _shift is not { MayTalk: true } || _parts is not { } parts ? "Switch your engineer on, and you can ask him about any lap, stop or rival."
         : parts.Quick.Part is null && parts.Deep.Part is null ? "With a key for an AI you can ask him about any lap, stop or rival."
-        : !_costs.MaySpend ? "Your spending limit is reached, so he cannot answer questions now."
+        : !MayThink(parts.Quick.Part) && !MayThink(parts.Deep.Part) ? "Your spending limit is reached, so he cannot answer questions now."
         : _with.Drives() ? "He answers when you are out of the car." : "";
 
     public IReadOnlyList<RaceAnswer> About(string session) => _answers.GetValueOrDefault(session) ?? [];
@@ -251,6 +248,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>As the settings page calls them.</summary>
     private static string NameOf(string? provider) => provider switch
     {
-        "openai" => "ChatGPT", "openai-plan" => "ChatGPT plan", "anthropic" => "Claude", "google" => "Gemini", "xai" => "Grok", "windows" => "Windows voice", LocalEars.Id => "This PC", _ => "",
+        "openai" => "ChatGPT", "openai-plan" => "ChatGPT plan", "anthropic" => "Claude", "google" => "Gemini", "xai" => "Grok", "windows" => "Windows voice", _ => "",
     };
 }

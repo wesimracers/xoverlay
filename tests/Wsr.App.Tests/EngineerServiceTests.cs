@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
 using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
@@ -9,7 +8,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
-using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -20,7 +18,6 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
-using Wsr.Engineer.Ears;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
 
@@ -73,8 +70,8 @@ public sealed class EngineerServiceTests
         room.Apply();
         Assert.True(room.Press(held: 400));
         room.Until(() => room.Voice.Spoken.Count == 1 && !room.Service.IsBusy, "one sentence");
-        Assert.Contains("can't hear you", room.Voice.Spoken.Single(), StringComparison.Ordinal);
-        room.Until(() => room.Screen.Card.Text.Contains("needs his free ears (page Engineer) or a key", StringComparison.Ordinal), "the reason on the card");
+        Assert.Contains("listen", room.Voice.Spoken.Single(), StringComparison.Ordinal);
+        room.Until(() => room.Screen.Card.Text.Contains("needs a key", StringComparison.Ordinal), "the reason on the card");
         Assert.Equal((0, 0), (room.Sound.Microphones, room.Web.Calls.Count));
     }
 
@@ -195,30 +192,6 @@ public sealed class EngineerServiceTests
     }
 
     [Fact]
-    public void The_free_ears_count_from_the_second_on_in_which_they_are_there()
-    {
-        using var room = new EngineerRoom();
-        byte[] file = [1, 2, 3];
-        room.Web.On("https://ears.example/model", _ => new WebAnswer(200, [], new MemoryStream(file)));
-        using var store = new EarsStore(room.Web, Path.Combine(room.Folder, "ears"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(file))))], TimeProvider.System);
-        room.Ears = new LocalEars(store, _ => throw new NotSupportedException(), () => "", TimeProvider.System);
-        room.Apply();
-        Assert.Equal(("", false), (room.Service.Crew.Ears, room.Service.ListensHere));
-
-        store.Get();
-        room.Until(() => store.IsReady, "the download");
-        room.Service.Check();
-        Assert.Equal(("This PC", true), (room.Service.Crew.Ears, room.Service.ListensHere));
-        Assert.Equal("Speaks with a Windows voice and hears you on this PC, without an AI", room.Service.State.Text);
-        // What he dictates for the chat is written down here too, and nothing is put right in it.
-        Assert.Equal((LocalEars.Id, false), (room.Service.EarsFor(room.Settings.Engineer)!.Value.Ears.Provider, room.Service.EarsFor(room.Settings.Engineer)!.Value.Ears is LocalEars));
-
-        store.Remove();
-        room.Service.Check();
-        Assert.Equal(("", false), (room.Service.Crew.Ears, room.Service.ListensHere));
-    }
-
-    [Fact]
     public void A_key_counts_from_the_next_second_on_and_is_never_written_down()
     {
         var log = new ConcurrentQueue<string>();
@@ -229,7 +202,7 @@ public sealed class EngineerServiceTests
             using var room = new EngineerRoom();
             room.Apply();
             Assert.Equal(("Windows voice", "", ""), (room.Service.Crew.Voice, room.Service.Crew.Ears, room.Service.Crew.Quick));
-            Assert.Contains("To hear you he needs his free ears", room.Service.State.Text, StringComparison.Ordinal);
+            Assert.Contains("To hear you he needs a key", room.Service.State.Text, StringComparison.Ordinal);
 
             room.Secrets.Write("openai", Key);
             room.Service.Check();
@@ -380,6 +353,20 @@ public sealed class EngineerServiceTests
         Assert.StartsWith("He answers when", desk.Missing, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "", "Your spending limit is reached. Your ChatGPT plan, fixed sentences and the Windows voice go on.")]
+    [InlineData(false, "Your spending limit is reached, so he cannot answer questions now.", "Your spending limit is reached. Fixed sentences and the Windows voice go on.")]
+    public void At_his_spending_limit_the_plan_he_pays_anyway_goes_on(bool hasPlan, string missing, string state)
+    {
+        using var room = new EngineerRoom();
+        if (hasPlan) room.SignIn();
+        else room.Secrets.Write("anthropic", Key);
+        Directory.CreateDirectory(Path.Combine(room.Folder, "costs"));
+        File.WriteAllText(Path.Combine(room.Folder, "costs", $"{DateTime.Now:yyyy-MM}.txt"), $"time;session;service;model;US dollars;exact or about\n{DateTime.Now:yyyy-MM-dd} 00:00:01;0011AABB;openai;gpt-live;6;exact");
+        room.Apply(settings => settings.Engineer.MonthlyLimit = 5);
+        Assert.Equal((missing, state), (((IRaceQuestions)room.Service).Missing, room.Service.State.Text));
+    }
+
     [Fact]
     public void A_touch_of_the_talk_button_that_means_nothing_else_marks_the_moment()
     {
@@ -414,9 +401,7 @@ internal sealed class EngineerRoom : IDisposable
     public OverlayContext Screen { get; }
     public QuickVoice Voice { get; init; } = new();
     public CountedSound Sound { get; } = new();
-    public EngineerLogins Logins { get; }
-    /// <summary>The free ones, which are not on this PC unless a test puts them there.</summary>
-    public LocalEars? Ears { get; set; }
+    public EngineerLogins Logins { get; private set; }
     public ConcurrentQueue<string> Opened { get; } = new();
     public ConcurrentQueue<AppCommand> Sent { get; } = new();
     public bool Drives { get; set; }
@@ -427,12 +412,19 @@ internal sealed class EngineerRoom : IDisposable
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
         Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives,
-    }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
+    }, Sound, Voice, Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
     {
         change?.Invoke(Settings);
         Service.Apply(Settings.Copy());
+    }
+
+    /// <summary>With his ChatGPT plan, before anybody has asked for the service.</summary>
+    public void SignIn()
+    {
+        Secrets.Write("openai-plan", """{"Client":"app","Plan":true,"Access":"a","Refresh":"r","Identity":"i","Expires":4000000000,"Earliest":0}""");
+        Logins = new EngineerLogins(Secrets, new ChatGptSignIn(Web, Secrets, Opened.Enqueue));
     }
 
     public bool Press(int held = 0)
