@@ -65,6 +65,12 @@ internal sealed class PortugueseSpeaker : Speaker
         return (value < 2000 ? "mil" : Number(value / 1000, form) + " mil") + (rest == 0 ? "" : (rest < 100 || rest % 100 == 0 ? " e " : " ") + Number(rest, form));
     }
 
+    private protected override string Fraction(string digits)
+    {
+        var rest = digits.TrimStart('0');
+        return string.Concat(Enumerable.Repeat("zero ", digits.Length - rest.Length)) + Number(long.Parse(rest));
+    }
+
     public override string Gear(int gear) => gear switch
     {
         < 0 => _brazil ? "ré" : "marcha-atrás",

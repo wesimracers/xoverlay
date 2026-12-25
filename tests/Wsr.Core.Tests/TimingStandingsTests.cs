@@ -241,6 +241,28 @@ public sealed class TimingStandingsTests
         Assert.Equal(before, Row(stage, 1).GapToLeader);
     }
 
+    /// <summary>As in all recorded races: some seconds after he has left his car behind the line iRacing has neither cars nor places any more. "Where did we finish?" "I don't have your position yet."</summary>
+    [Fact]
+    public void The_last_table_of_a_race_is_the_result_when_the_game_shows_nobody_any_more()
+    {
+        var stage = LapsStage.Started(3);
+        var scoring = new Scoring(stage);
+        stage.Run(400, scoring.Step);
+        stage.Phase = SessionPhase.Checkered;
+        stage.Run(140, scoring.Step);
+        Assert.True(stage.Race.Laps[2].Finished);
+        var before = Enumerable.Range(0, 3).Select(car => (Row(stage, car).ClassPosition, Row(stage, car).GapToLeader)).ToList();
+        // One of them still drives home.
+        foreach (var car in stage.Cars) (car.Away, car.Reported, car.Place, car.ClassPlace) = (car != stage.Cars[1], false, 0, 0);
+        stage.Run(30);
+        Assert.Equal(before, Enumerable.Range(0, 3).Select(car => (Row(stage, car).ClassPosition, Row(stage, car).GapToLeader)));
+        Assert.Equal([1, 2, 3], Enumerable.Range(0, 3).Select(stage.Race.Standings.PlaceOf));
+        // The next session begins with nobody.
+        stage.NextSession(SessionKind.Race, SessionPhase.Garage);
+        stage.Run(2);
+        Assert.False(stage.Race.Standings.TryRow(1, out _));
+    }
+
     /// <summary>What was remembered eight laps ago for another lap must not come back for one that nobody saw.</summary>
     [Fact]
     public void Laps_out_of_sight_leave_no_wrong_gap()
@@ -464,7 +486,8 @@ public sealed class TimingStandingsTests
     public void Gaps_in_LMU_follow_the_road_without_jitter()
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Sim = Sim.LeMansUltimate, RaceSeconds = 900, Player = 5, Formation = 10 });
+        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Sim = Sim.LeMansUltimate, RaceSeconds = 900, Player = 5, Formation = 10 });
         var frame = new Frame();
         simulator.RunUntil(220, 0.1, frame, now => race.Update(now, simulator.Info));
         var (errors, steps, before, checkedAt) = (new List<float>(), new List<float>(), new float[8], 0.0);

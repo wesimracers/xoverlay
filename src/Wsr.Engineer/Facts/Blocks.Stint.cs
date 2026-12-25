@@ -114,14 +114,15 @@ internal sealed partial class Blocks
     {
         var (desk, plan, dry) = (race.Strategy, race.Strategy.Plan, RunsDry());
         Sheet.Block("stop");
-        if (!HasRace || (IsOn && race.Pits[race.Me].InLane)) return;
+        if (!HasRace || (IsOn && IsInPits)) return;
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
         if (IsOn && (plan is not null || dry is not null)) Sheet.Word("call", (dry is not null || NextStop?.Lap <= Mine.Lap) && Frame.PitsOpen ? "box" : "stay_out");
         Word("why", dry);
         if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
-        if (dry is null && desk.Window is (> 0, > 0) window)
+        // "Between lap seven and lap seven" is no window.
+        if (dry is null && desk.Window is (> 0, > 0) window && window.Last > window.First)
         {
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);
@@ -139,7 +140,7 @@ internal sealed partial class Blocks
     /// </summary>
     private string? RunsDry()
     {
-        if (!IsOn || race.Pits[race.Me].InLane) return null;
+        if (!IsOn || IsInPits) return null;
         // The laps to go may be up to a second old.
         const float littleLater = 0.05f;
         var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);
