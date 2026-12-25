@@ -307,7 +307,7 @@ public sealed class StandingsOverlay : Overlay
                     break;
                 case "stop" when !race.Session.IsRace || race.Laps[row.Car].Finished: break;
                 case "stop" when mine:
-                    var tank = race.Energy.Limiting ? race.Energy : race.Fuel;
+                    var tank = race.Scarcer;
                     // Whoever saves to the flag has no stop to come either: the strategist knows.
                     LapsLeft(list, style, cell, tank.Margin >= 0 || race.Strategy.Plan is { Stops.Count: 0 } ? NoStop : tank.LapsLeft, tank.LapsKnown == 0 ? Trust.Estimated : Trust.Measured, theme.Key);
                     break;

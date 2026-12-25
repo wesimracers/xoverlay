@@ -81,6 +81,17 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// <summary>Of fuel and energy, this one runs out first.</summary>
     public bool Limiting => Available && (!Other.Available || LapsLeft <= Other.LapsLeft);
 
+    /// <summary>
+    /// It lasts to the pits at the end of this lap, but not once more round, and the flag is further away than that. False when the pit entry is behind him:
+    /// on this lap he cannot come in any more.
+    /// </summary>
+    /// <param name="toTheLastDrop">Not even for a driver who saves all he can, the reserve included: then there is really nothing left. The strategist may count with both.</param>
+    public bool RunsDry(bool toTheLastDrop)
+    {
+        var (laps, way) = (toTheLastDrop ? LapsAtMost : LapsLeft, Race.Track.WayToPits);
+        return Available && way > 0 && laps < way + 1 && !(Race.Finish.LapsToGo <= laps) && !Race.Finish.EndsWithThisLap;
+    }
+
     private ResourcePlan Other => Kind == ResourceKind.Fuel ? Race.Energy : Race.Fuel;
 
     /// <summary>-1 in the pits, and when nobody knows.</summary>

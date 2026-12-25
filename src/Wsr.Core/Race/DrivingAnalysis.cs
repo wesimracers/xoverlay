@@ -155,14 +155,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// </summary>
     public IReadOnlyList<float> LossBySection(int againstCar = -1)
     {
-        const int sections = 20, cells = PaceCurves.Cells / sections;
         if (Info.Driver(Race.Me) is not { } me) return [];
-        var mine = Race.Curves.CellTimes(Race.Me);
-        var other = againstCar >= 0 ? Race.Curves.CellTimes(againstCar) : Race.Curves.ClassCellTimes(me.ClassId);
-        if (mine.IsEmpty || other.IsEmpty) return [];
-        var lost = new float[sections];
-        for (var i = 0; i < sections * cells; i++) lost[i / cells] += mine[i] - other[i];
-        return lost;
+        return PaceCurves.LostBySection(Race.Curves.CellTimes(Race.Me), againstCar >= 0 ? Race.Curves.CellTimes(againstCar) : Race.Curves.ClassCellTimes(me.ClassId));
     }
 
     // ---- a session begins and ends ----
@@ -326,8 +320,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         {
             ref readonly var other = ref Frame.Cars[car];
             if (car == Race.Me || !other.InWorld || other.OnPitRoad || Frame.SessionTime - other.SeenAt > 1) continue;
-            var ahead = other.LapFraction - Race.Track.Here;
-            ahead = (ahead - MathF.Round(ahead)) * Race.Track.Length;
+            var ahead = LapPlace.Way(Race.Track.Here, other.LapFraction) * Race.Track.Length;
             InTraffic |= ahead > -beside && ahead < Math.Max(beside, Frame.Player.Speed * close);
             InTow |= ahead > -beside && ahead < Frame.Player.Speed * tow;
         }
@@ -362,7 +355,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         for (var i = 0; i < _slides.Count; i++) _slides[i] = _slides[i] with { Corner = CornerOf(_slides[i].Fraction) };
         // A little before the usual braking point, where he still has his foot down on every lap.
         const float metres = 40;
-        _watched = [.. pace.LongestStraights(corners, DrivingHealth.Places, 4).Select(brakes => brakes - (metres / Race.Track.Length)).Select(place => place - MathF.Floor(place))];
+        _watched = [.. pace.LongestStraights(corners, DrivingHealth.Places, 4).Select(brakes => LapPlace.Within(brakes - (metres / Race.Track.Length)))];
         _health.Move();
     }
 
