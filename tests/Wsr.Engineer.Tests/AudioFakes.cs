@@ -72,16 +72,16 @@ internal sealed class FakeSound : ISoundSystem
         Works.Wait();
         lock (_gate)
         {
-            if (id.Length == 0) id = Plugged.FirstOrDefault() ?? throw new SoundException(SoundException.NotFound);
-            if (!Plugged.Contains(id)) throw new SoundException(SoundException.NotFound);
-            return Faults.TryGetValue(id, out var code) ? throw new SoundException(code) : id;
+            if (id.Length == 0) id = Plugged.FirstOrDefault() ?? throw new ExternalException("", SoundFault.NotFound);
+            if (!Plugged.Contains(id)) throw new ExternalException("", SoundFault.NotFound);
+            return Faults.TryGetValue(id, out var code) ? throw new ExternalException("", code) : id;
         }
     }
 
     private void MustBeThere(string id)
     {
         Works.Wait();
-        lock (_gate) if (!Plugged.Contains(id)) throw new SoundException(SoundException.PulledOut);
+        lock (_gate) if (!Plugged.Contains(id)) throw new ExternalException("", SoundFault.PulledOut);
     }
 
     private sealed class Out : IOpenSpeaker

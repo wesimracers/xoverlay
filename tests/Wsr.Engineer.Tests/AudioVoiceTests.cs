@@ -6,7 +6,7 @@ namespace Wsr.Engineer.Tests;
 
 public sealed class AudioVoiceTests
 {
-    private static VoiceInfo Voice(string name, string language, bool feminine = false) => new(name, name, [language], feminine);
+    private static VoiceInfo Voice(string name, string language) => new(name, name, [language]);
 
     private static async Task<short[]> Say(LocalVoice voice, string text, string language, string name = "", CancellationToken stop = default)
     {
@@ -42,11 +42,11 @@ public sealed class AudioVoiceTests
         VoiceInfo[] voices = [Voice("Hortense", "fr-FR"), Voice("Helena", "es-AR"), Voice("Sabina", "es-MX"), Voice("Helia", "pt-PT"), Voice("Catherine", "en-AU")];
         Assert.Equal(expected, voices[VoiceChoice.Rank(voices, "", language)[0]].Name);
         Assert.Empty(VoiceChoice.Rank(voices, "Hortense", "it-IT"));
-        Assert.Empty(VoiceChoice.Rank([new VoiceInfo("Nobody", "Nobody", [], false)], "Nobody", "en"));
+        Assert.Empty(VoiceChoice.Rank([new VoiceInfo("Nobody", "Nobody", [])], "Nobody", "en"));
         // No wish is not the wish for a voice without a name.
         Assert.Equal([1, 0], VoiceChoice.Rank([Voice("", "en-GB"), Voice("Mark", "en-US")], "", "en"));
         // Old voices name the language twice, with and without the country. That makes them no better.
-        Assert.Equal([0, 1], VoiceChoice.Rank([Voice("Mark", "en-US"), new VoiceInfo("Sam", "Sam", ["en-US", "en"], false)], "", "en"));
+        Assert.Equal([0, 1], VoiceChoice.Rank([Voice("Mark", "en-US"), new VoiceInfo("Sam", "Sam", ["en-US", "en"])], "", "en"));
     }
 
     [Theory]

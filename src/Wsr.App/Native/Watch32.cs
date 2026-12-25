@@ -33,9 +33,6 @@ internal static unsafe partial class User32
     [LibraryImport("user32", EntryPoint = "GetClassNameW")]
     public static partial int GetClassName(nint window, char* text, int length);
 
-    [LibraryImport("user32", EntryPoint = "GetWindowTextW")]
-    public static partial int GetWindowText(nint window, char* text, int length);
-
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ShowWindowAsync(nint window, int command);

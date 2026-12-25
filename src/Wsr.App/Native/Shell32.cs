@@ -46,7 +46,7 @@ internal static unsafe partial class User32
 {
     public const uint WS_OVERLAPPEDWINDOW = 0x00CF0000, WS_CLIPCHILDREN = 0x02000000, WS_CLIPSIBLINGS = 0x04000000, WS_CHILD = 0x40000000;
     public const uint WM_DESTROY = 2, WM_SIZE = 5, WM_SETFOCUS = 7, WM_GETMINMAXINFO = 0x24, WM_KEYDOWN = 0x100, WM_CHAR = 0x102, WM_SYSKEYDOWN = 0x104, WM_COMMAND = 0x111, WM_TIMER = 0x113,
-        WM_LBUTTONDBLCLK = 0x203, WM_RBUTTONUP = 0x205, WM_MOUSEWHEEL = 0x20A, WM_MOUSELEAVE = 0x2A3, WM_DPICHANGED = 0x2E0, WM_POWERBROADCAST = 0x218, WM_ENDSESSION = 0x16, WM_QUERYENDSESSION = 0x11, WM_APP = 0x8000, WM_KILLFOCUS = 8, WM_NULL = 0, WM_GETOBJECT = 0x3D, WM_SETFONT = 0x30, WM_CTLCOLOREDIT = 0x133, WM_CUT = 0x300, WM_COPY = 0x301, WM_PASTE = 0x302;
+        WM_LBUTTONDBLCLK = 0x203, WM_RBUTTONUP = 0x205, WM_MOUSEWHEEL = 0x20A, WM_MOUSELEAVE = 0x2A3, WM_DPICHANGED = 0x2E0, WM_ENDSESSION = 0x16, WM_QUERYENDSESSION = 0x11, WM_APP = 0x8000, WM_NULL = 0, WM_GETOBJECT = 0x3D, WM_SETFONT = 0x30, WM_CTLCOLOREDIT = 0x133, WM_CUT = 0x300, WM_COPY = 0x301, WM_PASTE = 0x302;
 
     [LibraryImport("user32", EntryPoint = "GetMessageW")]
     public static partial int GetMessage(out Message message, nint window, uint first, uint last);
@@ -82,10 +82,6 @@ internal static unsafe partial class User32
     [LibraryImport("user32")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool ScreenToClient(nint window, ref Point32 at);
-
-    [LibraryImport("user32")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool AdjustWindowRectExForDpi(ref Rect32 area, uint style, int menu, uint exStyle, uint dpi);
 
     [LibraryImport("user32")]
     public static partial int TrackMouseEvent(ref TrackMouse track);

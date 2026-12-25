@@ -226,7 +226,7 @@ public sealed partial class SetupPage
             {
                 ui.Space(6);
                 ui.List.Text(ui.Take(ui.Px(28)), $"{Sentence(WayOf(plan, second: true))}: {WordsOf(result.Verdict).ToLowerInvariant()}", ui.Heading, UiTheme.Strong);
-                DrawFinding(ui, Evidence.Nothing(Measure.LapTime) with { Verdict = result.Verdict, Gain = result.Gain, Low = result.Low, High = result.High, LapsMissing = result.LapsMissing, Doubt = isClear ? Doubt.None : Doubt.TooFewLaps }, isCorner: true);
+                DrawFinding(ui, Evidence.Nothing with { Verdict = result.Verdict, Gain = result.Gain, Low = result.Low, High = result.High, LapsMissing = result.LapsMissing, Doubt = isClear ? Doubt.None : Doubt.TooFewLaps }, isCorner: true);
                 if (result.FirstMistakes + result.SecondMistakes > 0) ui.Paragraph($"Mistakes, not in these times: {result.FirstMistakes} the old way, {result.SecondMistakes} the new way.", UiTheme.Soft);
             }
         }

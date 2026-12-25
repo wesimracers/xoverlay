@@ -74,7 +74,7 @@ public sealed class DirectorNoteTests : IDisposable
         for (byte day = 1; day <= 4; day++) notes.Keep(info, Voice(30, day), 16000, new DateTime(2026, 12, day, 21, 0, 0));
         Assert.Equal(3, Directory.EnumerateFiles(_folder, "*.wav", SearchOption.AllDirectories).Count());
         var newest = notes.Newest(info)!;
-        Assert.Equal((new DateTime(2026, 12, 4, 21, 0, 0), 20 * 16000 * 2, (byte)4), (newest.At, newest.Pcm.Length, newest.Pcm.Span[1000]));
+        Assert.Equal((20 * 16000 * 2, (byte)4), (newest.Pcm.Length, newest.Pcm.Span[1000]));
         Assert.Null(notes.Newest(info with { Track = info.Track with { Key = "elsewhere" } }));
         Assert.Null(notes.Newest(info with { PlayerCar = info.PlayerCar with { Path = "another car" } }));
     }

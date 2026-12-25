@@ -567,9 +567,8 @@ public sealed class OtherAiCascadeTests
 
         public string Provider => "xai";
         public int SampleRate => 24_000;
-        public IReadOnlyList<VoiceInfo> Voices { get; } = [new("Kore", "Kore", [], true)];
+        public IReadOnlyList<VoiceInfo> Voices { get; } = [new("Kore", "Kore", [])];
         public bool Exact => true;
-        public TimeSpan LeadTime => default;
 
         public ConcurrentQueue<string> Begun { get; } = new();
         public int Running => Volatile.Read(ref _running);

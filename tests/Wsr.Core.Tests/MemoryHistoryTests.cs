@@ -737,7 +737,7 @@ public sealed class MemoryHistoryTests : IDisposable
     {
         using var evening = new Evening(_folder, Small);
         evening.Run(100);
-        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None, 1), 0.3f, null)] };
+        var numbers = SessionNumbers.Of(evening.Race, 4, new SessionRecord { Id = "one" }) with { HotSpots = [new(new HotSpot(0.3f, times, 4, evenings, 0.01f, Condition.None), 0.3f, null)] };
         Assert.Contains($"\"chanceThatItIsLuck\":0.01,\"proven\":{(proven ? "true" : "false")}", Encoding.UTF8.GetString(numbers.ToJson([])), StringComparison.Ordinal);
     }
 

@@ -66,9 +66,9 @@ public static class Log
     }
 
     /// <summary>Waits until everything is in the file. For a crash and for the end of the app.</summary>
-    public static void Flush(int milliseconds = 1000)
+    public static void Flush()
     {
-        var until = Environment.TickCount64 + milliseconds;
+        var until = Environment.TickCount64 + 1000;
         // Now somebody waits for it.
         if (_writer is { } writer) writer.Priority = ThreadPriority.Normal;
         while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
