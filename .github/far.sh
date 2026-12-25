@@ -1,9 +1,3 @@
 set -o pipefail
 mkdir -p out
-
-dotnet build tests/Wsr.Core.Tests -c Release -v q -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false 2>&1 | grep -E "error|rror\(s\)" | sort -u | head
-export PROBE_OUT="$(cygpath -w $PWD/out)"
-dotnet test tests/Wsr.Core.Tests -c Release --nologo --no-build --filter "FullyQualifiedName~ZzSvmProbe" 2>&1 | grep -E "Passed!|Failed|Error Message|\[FAIL" | head -40
-cat out/probe-svm.txt
-true
-
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sed "s/ \[.*//" | sort -u; for p in App Core Engineer; do dotnet test tests/Wsr.$p.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" > t.txt 2>&1; echo "== $p"; grep -E "^Total tests|^     (Passed|Failed):" t.txt; grep -E -A8 "^  Failed Wsr" t.txt | grep -v "^ *at " | head -60; done; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u; stat -c "%s bytes %n" out/app/wesimracers.exe; out/app/wesimracers.exe --check out/check; cat out/check/check.txt; rm -rf out/app
