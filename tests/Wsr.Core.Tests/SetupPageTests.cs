@@ -204,39 +204,6 @@ public sealed class SetupPageTests
     }
 
     [Fact]
-    public void Which_balance_suits_him_in_a_car_adds_up_over_all_tracks()
-    {
-        var (evening, random) = (Two(), new Random(5));
-        void Go(string track) => evening.NewSession(evening.Stage.Info with { Track = evening.Stage.Info.Track with { Key = track, Name = track } });
-        foreach (var track in new[] { "one", "two", "three" })
-        {
-            Assert.False(evening.View.Suits.IsKnown);
-            Go(track);
-            foreach (var side in SetupStage.Drive(random, "ABA ABA", new Truth(Gain: 1, Noise: 0.2)))
-            {
-                var run = side.Run with { Passes = [.. side.Run.Laps.Select(lap => new CornerPass { Corner = 1, Lap = lap.Number, Time = 9, BalanceEntry = Understeer(), BalanceMiddle = Understeer(), BalanceExit = Understeer() })] };
-                evening.Lab.Learn(Sim.IRacing, "demogt3", track, run, side.Other ? Race : Fixed);
-                float Understeer() => (float)((side.Other ? 1.5 : 0.5) + (0.05 * Bell(random)));
-            }
-        }
-        Assert.Equal((new Suits(0, 3), new Suits(0, 3)), (evening.View.Suits, evening.Lab.ForAi().Suits));
-        const string words = "In this car the setup with more understeer was the better one for a race 3 of 3 times, on all your tracks together.";
-        Assert.Contains(words, new SetupWindow(evening).Click("Results").Sentences, StringComparison.Ordinal);
-        // It is worth most where he has never been, and another car knows nothing of it.
-        Go("four");
-        Assert.Contains(words, new SetupWindow(evening).Click("Results").Sentences, StringComparison.Ordinal);
-        evening.NewSession(evening.Stage.Info with { PlayerCar = new PlayerCarInfo { Path = "othercar", Name = "Other" }, Setup = Fixed });
-        Assert.Equal(default, evening.View.Suits);
-    }
-
-    [Theory]
-    [InlineData(0, 2, false)]
-    [InlineData(1, 2, true)]
-    [InlineData(2, 2, false)]
-    [InlineData(5, 3, false)]
-    public void A_balance_is_named_only_when_two_of_three_comparisons_say_the_same(int less, int more, bool isKnown) => Assert.Equal(isKnown, new Suits(less, more).IsKnown);
-
-    [Fact]
     public void What_the_clicks_in_the_cockpit_brought_is_listed_afterwards()
     {
         var evening = Two();

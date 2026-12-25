@@ -18,6 +18,7 @@ internal sealed class Smoothness
     private readonly RaceLoop _loop;
     private readonly OverlayHost _overlays;
     private readonly Worker _worker;
+    private readonly Func<TimeSpan> _helper;
     private readonly string[] _games;
     private HitchWatch? _watch;
     private LoopStatus? _status;
@@ -28,10 +29,11 @@ internal sealed class Smoothness
     /// <summary>The first look at the other programs, only for the background thread.</summary>
     private (Dictionary<string, TimeSpan> Programs, long At, int Memory) _first = ([], 0, 0);
 
+    /// <param name="helper">Processor time of a helper program of ours. What it does counts as done by us.</param>
     /// <param name="games">Their programs, without ".exe".</param>
-    public Smoothness(RaceMemory memory, RaceLoop loop, OverlayHost overlays, Worker worker, IEnumerable<string> games)
+    public Smoothness(RaceMemory memory, RaceLoop loop, OverlayHost overlays, Worker worker, Func<TimeSpan> helper, IEnumerable<string> games)
     {
-        (_memory, _loop, _overlays, _worker, _games) = (memory, loop, overlays, worker, [.. games]);
+        (_memory, _loop, _overlays, _worker, _helper, _games) = (memory, loop, overlays, worker, helper, [.. games]);
         memory.Smoothness = () => _watch?.Report;
         loop.Watch(Follow);
     }
@@ -63,12 +65,13 @@ internal sealed class Smoothness
 
     private void TakeSecond(double now)
     {
-        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Usage.Worked);
+        var (background, cleanUp, processor) = (_worker.Busy, GC.GetTotalPauseDuration(), Environment.CpuUsage.TotalTime + _helper());
         // After a break without a game the difference would be more than a second's work.
         if (now - _second < 2) _watch!.Note(new OwnSecond(_before, (float)_status!.WorstStepMs, (float)(_overlays.Costs.Sum(cost => cost.Microseconds) / 1000), Since(background, _background), Since(cleanUp, _cleanUp), Since(processor, _processor)));
         (_background, _cleanUp, _processor, _second) = (background, cleanUp, processor, now);
 
-        static float Since(TimeSpan now, TimeSpan before) => (float)(now - before).TotalMilliseconds;
+        // A helper that has ended takes its time with it.
+        static float Since(TimeSpan now, TimeSpan before) => (float)Math.Max(0, (now - before).TotalMilliseconds);
     }
 
     /// <summary>How full the memory is now, and the first of two looks at what the other programs use.</summary>
