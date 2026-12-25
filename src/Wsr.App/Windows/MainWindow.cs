@@ -31,9 +31,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>The offer to take a pasted key out of the clipboard, as long as it is on the screen.</summary>
     private (string Text, uint Copied)? _offer;
     private bool _tracking, _drawing, _hiddenFromRecordings;
-    /// <summary>A move of the mouse that the page has not heard of yet, and when it has heard of one last.</summary>
-    private UiEvent _move;
-    private double _moved;
     private string _said = "";
 
     private MainWindow(Shell shell, IAppModel app)
@@ -44,7 +41,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         User32.RegisterWindow(ClassName, &Handler, doubleClicks);
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
-        var x = screen.Work.X + Math.Max(0, (screen.Work.Width - width) / 2);
+        // In the middle, but not where the standings are at first: they lie above it and would hide the button that closes it.
+        var x = screen.Work.X + Math.Max(0, Math.Min((screen.Work.Width - width) / 2, (screen.Work.Width * 3 / 4) - width));
         var y = screen.Work.Y + Math.Max(0, (screen.Work.Height - height) / 2);
         _open = this;
         Handle = User32.CreateWindowEx(0, ClassName, "wesimracers", User32.WS_OVERLAPPEDWINDOW | User32.WS_CLIPCHILDREN, x, y, Math.Min(width, screen.Work.Width), Math.Min(height, screen.Work.Height), 0, 0, Kernel32.GetModuleHandle(0), 0);
@@ -135,7 +133,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         if (_picture is null || _drawing) return;
         _drawing = true;
-        if (happened.Kind != UiEventKind.None) _move = default;
         var clicked = happened.Kind == UiEventKind.Down;
         try
         {
@@ -296,14 +293,9 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
             case User32.WM_MOUSEMOVE:
                 const uint leftButton = 1;
-                const double soon = 0.01;
-                var holds = (w & leftButton) != 0;
-                if (!holds) _ui.LetGo();
+                if ((w & leftButton) == 0) _ui.LetGo();
                 TrackLeaving();
-                _move = new UiEvent(UiEventKind.Move, x, y);
-                // A quick mouse moves up to eight thousand times a second. Only what it holds has to follow every time.
-                if (holds || Clock - _moved > soon) FollowMouse();
-                else User32.SetTimer(Handle, WakeTimer, (uint)(soon * 1000), 0);
+                Draw(new UiEvent(UiEventKind.Move, x, y));
                 return 0;
             case User32.WM_MOUSELEAVE:
                 _tracking = false;
@@ -347,7 +339,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
                 return 0;
             case User32.WM_TIMER:
-                FollowMouse();
+                Draw(default);
                 return 0;
             case User32.WM_GETOBJECT when ScreenReader.IsQuestion(l):
                 if (_ui.Nodes is null)
@@ -376,13 +368,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
                 return 0;
         }
         return null;
-    }
-
-    /// <summary>Draws again, and if the mouse has moved, the page hears where it is.</summary>
-    private void FollowMouse()
-    {
-        _moved = Clock;
-        Draw(_move);
     }
 
     private void TrackLeaving()
