@@ -171,18 +171,18 @@ public sealed class TargetTalkTests
 
     /// <summary>He does not have to know its number. Right after the corner "this one" is clear, and standing it is the one that was spoken of last.</summary>
     [Fact]
-    public void Without_a_number_this_corner_is_the_last_one()
+    public void This_corner_is_the_last_one()
     {
         var evening = new Evening(Coach).Drive(TargetStage.SlowerInside(Limit, 6), 8);
         evening.Director.BeginsToSpeak(evening.Race);
         var here = evening.Race.Track.CornerBefore(evening.Race.Frame.PlayerCar.LapFraction)!;
         Assert.Equal("Copy. Turn nine is Hairpin now.", evening.Tell("Call this corner the Hairpin, please."));
         Assert.Equal("Hairpin", evening.Race.Track.PlaceAt(here.Apex).Name);
-        // He gets out and asks for the worst corner. It has no name yet, only its number.
+        // He gets out and asks for the worst corner.
         evening.Game = frame => frame.Player.Driving = false;
         evening.Drive(Limit, 1);
         evening.Director.BeginsToSpeak(evening.Race);
-        Assert.Contains("turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
+        Assert.Contains("in turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
         Assert.Equal("Copy. Turn seven is Karussell now.", evening.Tell("Call this corner Karussell."));
         Assert.Equal("Karussell", Asked("How does he take Karussell?"));
         // And a number of his own is one.
@@ -209,7 +209,7 @@ public sealed class TargetTalkTests
     {
         // He speaks of no other corner on his own.
         var evening = new Evening(Coach, settings => settings.Engineer.TalkLevel = TalkLevel.Quiet) { Game = frame => frame.Player.InPitStall = true }.Drive(TargetStage.SlowerInside(Limit, 6), 8);
-        Assert.Contains("turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
+        Assert.Contains("in turn seven", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
         evening.Tell("Radio check.");
         evening.Director.BeginsToSpeak(evening.Race);
         Assert.Equal("Copy. Turn seven is Karussell now.", evening.Tell("Call that corner Karussell."));

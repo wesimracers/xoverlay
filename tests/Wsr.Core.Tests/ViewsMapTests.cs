@@ -27,7 +27,8 @@ public sealed class ViewsMapTests
 
     private OverlayStyle Style(params (string Option, string Value)[] options)
     {
-        var settings = new OverlaySettings();
+        // The size it starts with.
+        var settings = new OverlaySettings { TextSize = _overlay.Spec.HundredPercent };
         foreach (var (option, value) in options) settings.Options[option] = value;
         return _stage.Style(_overlay, settings: settings);
     }
@@ -151,7 +152,7 @@ public sealed class ViewsMapTests
 
     /// <summary>The start size, or any other.</summary>
     private DisplayList Sized(TrackView track, int width, int height, string off = "", string turned = "fit") => _stage.Draw(_overlay = new MapOverlay(),
-        _stage.Style(_overlay, settings: new OverlaySettings { Width = width, Height = height, Options = { ["turned"] = turned, [off] = "off" } }), new Drawing(track).Draw(_overlay, _stage.Context));
+        _stage.Style(_overlay, settings: new OverlaySettings { TextSize = _overlay.Spec.HundredPercent, Width = width, Height = height, Options = { ["turned"] = turned, [off] = "off" } }), new Drawing(track).Draw(_overlay, _stage.Context));
 
     /// <summary>A lambda cannot hold a view.</summary>
     private sealed class Drawing(TrackView track)
@@ -490,7 +491,7 @@ public sealed class ViewsMapTests
         {
             stage.Frame.PlayerCar.LapFraction = place;
             var overlay = new MapOverlay();
-            var list = stage.Draw(overlay, stage.Style(overlay, settings: new OverlaySettings { Options = { ["shape"] = "strip" } }), (style, into) => overlay.Draw(new TrackView { Outline = [], Corners = [], StopLoss = loss }, stage.Context, style, into));
+            var list = stage.Draw(overlay, stage.Style(overlay, settings: new OverlaySettings { TextSize = overlay.Spec.HundredPercent, Options = { ["shape"] = "strip" } }), (style, into) => overlay.Draw(new TrackView { Outline = [], Corners = [], StopLoss = loss }, stage.Context, style, into));
             var ring = list.Commands.ToArray().Last(command => command.Kind == DrawKind.Shape && command.Resource == MapOverlay.Ring && command.Color == Theme.Standard.Key);
             var lap = race.Curves.Seconds(race.Me, place, place - 0.0001f < 0 ? 0.9999f : place - 0.0001f).Value;
             var back = (Middle(ring).X - OnStrip(0)) / (OnStrip(1) - OnStrip(0));
@@ -584,7 +585,7 @@ public sealed class ViewsMapTests
         DemoClass Class(int id) => DemoScript.Gt3 with { Name = $"Class {id}", Id = id, TopSpeed = 90 - id };
         var stage = new ViewsStage(60, DemoScript.Dry with { Field = [.. Enumerable.Range(1, classes).Select(id => (Class(id), 2))], Player = (classes * 2) - 1, Formation = 10 });
         Assert.Equal(classes, stage.Race.Standings.Classes.Length);
-        var settings = new OverlaySettings { Options = { ["shape"] = "strip" }, Height = 48 };
+        var settings = new OverlaySettings { TextSize = _overlay.Spec.HundredPercent, Options = { ["shape"] = "strip" }, Height = 48 };
         var list = stage.Draw(_overlay, stage.Style(_overlay, settings: settings));
         Assert.Equal(48, list.Height);
         Assert.Empty(stage.Faults(list));

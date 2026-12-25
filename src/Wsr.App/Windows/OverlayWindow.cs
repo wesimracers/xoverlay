@@ -1,5 +1,6 @@
 using Wsr.App.Native;
 using Wsr.Core.Drawing;
+using Wsr.Core.Overlays;
 
 namespace Wsr.App.Windows;
 
@@ -27,11 +28,16 @@ internal sealed unsafe class OverlayWindow : IDisposable
     private static readonly Dictionary<nint, OverlayWindow> Open = [];
     private readonly bool _clickThrough;
     private Dib _picture;
-    private (int X, int Y)? _grip;
+    /// <summary>In another size it changes together with its picture: until then this one is on the screen, and then it goes to that place.</summary>
+    private Dib? _shown;
+    private Box _next;
+    /// <summary>What he holds: a point of the window, or some of its edges and where the mouse was then.</summary>
+    private (int X, int Y, Edges Edges)? _grip;
+    private bool _hasMoved;
 
     public OverlayWindow(string title, Box place, Glass glass, bool clickThrough, bool passive)
     {
-        User32.RegisterWindow(ClassName, &Handler);
+        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
         _clickThrough = clickThrough;
         Glass = glass;
         Place = place;
@@ -55,13 +61,19 @@ internal sealed unsafe class OverlayWindow : IDisposable
     public Box Place { get; private set; }
     public Surface Surface => _picture.Surface;
     public bool Visible { get; private set; }
-    /// <summary>The driver arranges overlays: the window can be dragged.</summary>
+    /// <summary>The driver arranges overlays: the window can be dragged, and pulled at its edges.</summary>
     public bool Movable { get; private set; }
     /// <summary>He has it in his hand right now.</summary>
     public bool Held => _grip is not null;
+    /// <summary>So many pixels inside of its edges he holds the edge.</summary>
+    public int Reach { get; init; } = 8;
     /// <summary>While dragging: a proposed place goes in, the place to use comes out (snapping).</summary>
     public Func<OverlayWindow, Box, Box>? Dragging { get; set; }
+    /// <summary>He pulls these edges, and has moved the mouse so far since he took them. It must be quick: with every message of a mouse it comes again.</summary>
+    public Action<Edges, int, int>? Pulling { get; set; }
+    /// <summary>He has let go of what he has moved or pulled.</summary>
     public Action<OverlayWindow>? Dropped { get; set; }
+    public Action? DoubleClicked { get; set; }
     public Action<OverlayWindow, int, int>? Clicked { get; set; }
     /// <summary>Another program wants this app to end, and asks it through this window.</summary>
     public Action? AskedToEnd { get; set; }
@@ -75,19 +87,28 @@ internal sealed unsafe class OverlayWindow : IDisposable
         User32.ShowWindow(Handle, visible ? User32.SW_SHOWNOACTIVATE : User32.SW_HIDE);
     }
 
-    /// <summary>Moves or resizes. A new size starts with an empty picture: true then, and all of it has to be painted.</summary>
+    /// <summary>
+    /// Moves it. In another size it gets an empty picture: true then, and all of that has to be painted. The window itself stays as it is until <see cref="Present"/>, or he would see an empty one: black, with
+    /// the old picture in its corner.
+    /// </summary>
     public bool Move(Box place)
     {
-        if (place == Place) return false;
-        var isEmpty = place.Width != Place.Width || place.Height != Place.Height;
-        if (isEmpty)
+        _next = place;
+        if ((place.Width, place.Height) == (Surface.Width, Surface.Height))
         {
-            _picture.Dispose();
-            _picture = new Dib(place.Width, place.Height);
+            if (_shown is null && place != Place) SetPlace(place);
+            return false;
         }
+        if (_shown is null) _shown = _picture;
+        else _picture.Dispose();
+        _picture = new Dib(place.Width, place.Height);
+        return true;
+    }
+
+    private void SetPlace(Box place)
+    {
         Place = place;
         User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOSENDCHANGING);
-        return isEmpty;
     }
 
     /// <summary>Switches between "clicks go to the game" and "can be dragged".</summary>
@@ -102,21 +123,31 @@ internal sealed unsafe class OverlayWindow : IDisposable
         User32.SetWindowLongPtr(Handle, exStyle, movable ? style & ~(nint)User32.WS_EX_TRANSPARENT : style | (nint)User32.WS_EX_TRANSPARENT);
     }
 
-    private void MouseDown(nint l)
+    private void MouseDown(nint l, bool isSecond)
     {
-        if (!Movable)
+        int x = (short)l, y = (short)(l >> 16);
+        if (!Movable) Clicked?.Invoke(this, x, y);
+        else if (isSecond) DoubleClicked?.Invoke();
+        else
         {
-            Clicked?.Invoke(this, (short)l, (short)(l >> 16));
-            return;
+            var edges = Placement.EdgesAt(Place with { X = 0, Y = 0 }, x, y, Reach);
+            _grip = edges == Edges.None ? (x, y, edges) : (Place.X + x, Place.Y + y, edges);
+            _hasMoved = false;
+            User32.SetCapture(Handle);
         }
-        _grip = ((short)l, (short)(l >> 16));
-        User32.SetCapture(Handle);
     }
 
     private void MouseMove()
     {
         if (_grip is not { } grip || !User32.GetCursorPos(out var at)) return;
+        if (grip.Edges != Edges.None)
+        {
+            _hasMoved |= (at.X, at.Y) != (grip.X, grip.Y);
+            if (_hasMoved) Pulling?.Invoke(grip.Edges, at.X - grip.X, at.Y - grip.Y);
+            return;
+        }
         var place = Place with { X = at.X - grip.X, Y = at.Y - grip.Y };
+        _hasMoved |= place != Place;
         Move(Dragging?.Invoke(this, place) ?? place);
     }
 
@@ -125,13 +156,34 @@ internal sealed unsafe class OverlayWindow : IDisposable
         if (_grip is null) return;
         _grip = null;
         User32.ReleaseCapture();
-        Dropped?.Invoke(this);
+        // A click alone changes nothing.
+        if (_hasMoved) Dropped?.Invoke(this);
     }
 
-    /// <summary>Copies the changed rectangles of the picture to the screen.</summary>
+    /// <summary>What the mouse would do here: pull an edge or a corner, or move all of it.</summary>
+    private bool ShowCursor()
+    {
+        if (!Movable || !User32.GetCursorPos(out var at)) return false;
+        const int all = 32646, across = 32644, down = 32645, fallingCorner = 32642, risingCorner = 32643;
+        User32.SetCursor(User32.LoadCursor(0, Placement.EdgesAt(Place, at.X, at.Y, Reach) switch
+        {
+            Edges.Left or Edges.Right => across, Edges.Top or Edges.Bottom => down, Edges.Left | Edges.Top or Edges.Right | Edges.Bottom => fallingCorner, Edges.None => all, _ => risingCorner,
+        }));
+        return true;
+    }
+
+    /// <summary>Copies the changed rectangles of the picture to the screen. One of another size takes the window along, at the same moment.</summary>
     public void Present(ReadOnlySpan<Box> changed)
     {
         if (changed.IsEmpty) return;
+        if (_shown is not null)
+        {
+            _shown.Dispose();
+            _shown = null;
+            // This kind of window gets its place and its picture in one go.
+            if (Glass == Glass.Layered) Place = _next;
+            else SetPlace(_next);
+        }
         if (Glass == Glass.Layered)
         {
             PresentLayered(changed);
@@ -163,17 +215,18 @@ internal sealed unsafe class OverlayWindow : IDisposable
         const int noActivate = 3;
         try
         {
-            if (message is User32.WM_LBUTTONDOWN or User32.WM_LBUTTONUP or User32.WM_MOUSEMOVE && Open.TryGetValue(handle, out var touched))
+            if (message is User32.WM_LBUTTONDOWN or User32.WM_LBUTTONDBLCLK or User32.WM_LBUTTONUP or User32.WM_MOUSEMOVE && Open.TryGetValue(handle, out var touched))
             {
-                if (message == User32.WM_LBUTTONDOWN) touched.MouseDown(l);
-                else if (message == User32.WM_LBUTTONUP) touched.MouseUp();
-                else touched.MouseMove();
+                if (message == User32.WM_LBUTTONUP) touched.MouseUp();
+                else if (message == User32.WM_MOUSEMOVE) touched.MouseMove();
+                else touched.MouseDown(l, isSecond: message == User32.WM_LBUTTONDBLCLK);
                 return 0;
             }
             switch (message)
             {
                 case User32.WM_MOUSEACTIVATE: return noActivate;
                 case User32.WM_ERASEBKGND: return 1;
+                case User32.WM_SETCURSOR when Open.TryGetValue(handle, out var pointed) && pointed.ShowCursor(): return 1;
                 case User32.WM_CLOSE when Open.TryGetValue(handle, out var asked):
                     // Windows would take away this window alone, and the app would go on with a hole in its picture.
                     asked.AskedToEnd?.Invoke();
@@ -181,7 +234,7 @@ internal sealed unsafe class OverlayWindow : IDisposable
                 case User32.WM_PAINT when Open.TryGetValue(handle, out var window):
                     var dc = User32.BeginPaint(handle, out var paint);
                     if (window.Glass != Glass.Layered)
-                        Gdi32.BitBlt(dc, paint.Area.Left, paint.Area.Top, paint.Area.Width, paint.Area.Height, window._picture.Dc, paint.Area.Left, paint.Area.Top, Gdi32.SRCCOPY);
+                        Gdi32.BitBlt(dc, paint.Area.Left, paint.Area.Top, paint.Area.Width, paint.Area.Height, (window._shown ?? window._picture).Dc, paint.Area.Left, paint.Area.Top, Gdi32.SRCCOPY);
                     User32.EndPaint(handle, paint);
                     return 0;
             }
@@ -200,5 +253,6 @@ internal sealed unsafe class OverlayWindow : IDisposable
         User32.DestroyWindow(Handle);
         Handle = 0;
         _picture.Dispose();
+        _shown?.Dispose();
     }
 }

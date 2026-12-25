@@ -85,7 +85,8 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
     private Task<FactSheet> PastRaceAsync(ToolCall call, RaceState race, PictureRules rules)
     {
         var found = new TaskCompletionSource<FactSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
-        race.InBackground(() => PastRaceTalk.Find(archive, call, rules), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
+        var here = race.Info;
+        race.InBackground(() => PastRaceTalk.Find(archive, call, rules, here), found.SetResult, () => found.TrySetResult(DidNotWork(rules)));
         return found.Task;
     }
 

@@ -65,7 +65,7 @@ public sealed record HeartRate(int Beats, double Clock)
 /// <param name="Target">The one who gets the answer.</param>
 public sealed record ChatLine(string Platform, string Channel, string Author, string Text, bool Mine, bool Highlight, bool Target = false);
 
-/// <summary>The last few messages of the race chat.</summary>
+/// <summary>The last few messages of the race chat. <see cref="Empty"/> itself means that there is no chat.</summary>
 /// <param name="ReplyTo">Who gets the draft, in words: "Mark on Twitch". Empty = nobody chosen, so nothing can be sent.</param>
 /// <param name="Note">The last reply or the connection: "sent", "not sent: slow mode", "maybe sent, check the chat".</param>
 public sealed record ChatPanel(IReadOnlyList<ChatLine> Lines, string Draft, bool Recording, string ReplyTo, string Note)

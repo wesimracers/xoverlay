@@ -40,6 +40,8 @@ public sealed partial class Radio
         public int Rate { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
+        /// <summary>So many seconds the microphone has needed to wake up. What he has said until then is lost.</summary>
+        public double Deaf { get; set; }
         /// <summary>Why nobody can understand him. Known already while he talks, and told when he is done.</summary>
         public AiError? Fault { get; set; }
         public bool IsUp { get; set; }
@@ -138,7 +140,11 @@ public sealed partial class Radio
     {
         if (_press != press) return;
         // The knock says: now I hear you. Some microphones take half a second to wake up.
-        if (!press.IsHeard) _speaker.Click(down: true);
+        if (!press.IsHeard)
+        {
+            _speaker.Click(down: true);
+            press.Deaf = Math.Max(0, Now - press.Since - (sound.Length / 2.0 / press.Rate));
+        }
         press.IsHeard = true;
         press.Kept?.Add(sound);
         if (press.Line is { } line) Send(line, sound);
@@ -198,7 +204,7 @@ public sealed partial class Radio
     {
         if (_question is not { } question) return;
         _question = null;
-        if (question.Id.Length == 0) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
+        if (question.Id.Length == 0 && Book.IsOn) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
         question.Stop.CancelSoon();
         if (question.Speech is not { Begun: false } waiting) return;
         waiting.Line?.Hush(waiting, _speaker.Heard);
@@ -303,7 +309,7 @@ public sealed partial class Radio
         _question = null;
         // A dead microphone explains all the rest.
         var isSilent = why.Code == "nothing_heard";
-        Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
+        if (Book.IsOn) Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
         else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));

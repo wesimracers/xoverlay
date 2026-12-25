@@ -278,24 +278,30 @@ public sealed partial class TrackModel
             var here = Enumerable.Range(0, corners.Length).Where(i => name.Holds(corners[i].Apex)).OrderBy(i => LapPlace.Apart(corners[i].Apex, name.At)).FirstOrDefault(-1);
             if (here < 0) continue;
             var turn = OwnText.TurnIn(name.Name);
-            if (turn == 0 || !agreed) corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
+            if (turn > 0 && agreed) continue;
+            // No number stands twice.
+            for (var i = 0; i < corners.Length && turn > 0 && corners[here].Official != turn; i++)
+                if (corners[i].Official == turn) corners[i] = corners[i] with { Official = 0 };
+            corners[here] = corners[here] with { Own = name.Name, Official = turn > 0 ? turn : corners[here].Official };
         }
-        MakeRoom(corners, goesOn: known.Length == 0);
+        if (known.Length == 0) CountOn(corners);
         return corners;
     }
 
-    /// <summary>He knows better which number a corner has: no other one has it as well.</summary>
-    /// <param name="goesOn">The others were only counted by us: from his number on we count from there, and what finds no number before it has none.</param>
-    private static void MakeRoom(Corner[] corners, bool goesOn)
+    /// <summary>
+    /// On a track that is on no list the driver has said which number a corner has, and the counted ones follow him: no number stands twice, and none out of its order. Where there are more
+    /// bends than numbers the mildest ones get none.
+    /// </summary>
+    private static void CountOn(Corner[] corners)
     {
-        var his = Array.ConvertAll(corners, corner => OwnText.TurnIn(corner.Own));
-        if (Array.TrueForAll(his, turn => turn == 0)) return;
-        var next = 1;
-        for (var i = 0; i < corners.Length; i++)
+        if (!corners.Any(corner => OwnText.TurnIn(corner.Own) > 0)) return;
+        for (int from = 0, last = 0, to = 0; to <= corners.Length; to++)
         {
-            if (his[i] > 0) next = his[i] + 1;
-            else if (corners[i].Official > 0 && goesOn) corners[i] = corners[i] with { Official = Array.Find(his[i..], turn => turn > 0) is var until && (until == 0 || next < until) ? next++ : 0 };
-            else if (his.Contains(corners[i].Official)) corners[i] = corners[i] with { Official = 0 };
+            var his = to < corners.Length ? OwnText.TurnIn(corners[to].Own) : int.MaxValue;
+            if (his == 0) continue;
+            var counted = Enumerable.Range(from, to - from).Where(i => corners[i].Official > 0).OrderByDescending(i => corners[i].Turn).Take(his - last - 1).Order().ToList();
+            for (var i = from; i < to; i++) corners[i] = corners[i] with { Official = counted.IndexOf(i) is >= 0 and var place ? last + 1 + place : 0 };
+            (from, last) = (to + 1, his);
         }
     }
 

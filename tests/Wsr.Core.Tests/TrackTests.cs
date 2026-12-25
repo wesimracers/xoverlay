@@ -288,14 +288,13 @@ public sealed class TrackTests
 
     /// <summary>He sees the numbers on the map, and the engineer means the same corners: that helps even where the drivers of a mod count otherwise.</summary>
     [Fact]
-    public void On_a_track_that_is_on_no_list_the_corners_are_counted_from_the_line()
+    public void A_track_on_no_list_has_its_corners_counted()
     {
         var evening = new TrackEvening(TrackEvening.Alone(DemoScript.Gtp) with { Track = Small });
         evening.RunLaps(4.1);
         var track = evening.Race.Track;
         Assert.Equal((true, 3, 3), (track.Ready, track.Corners.Count, evening.Info.Track.TurnCount));
-        Assert.Equal([1, 2, 3], track.Corners.Select(corner => corner.Official));
-        Assert.All(track.Corners, corner => Assert.Equal((PlaceKind.Turn, corner.Official, ""), (track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Turn, track.PlaceAt(corner.Apex).Name)));
+        Assert.All(track.Corners, corner => Assert.Equal((corner.Number, PlaceKind.Turn, corner.Number), (corner.Official, track.PlaceAt(corner.Apex).Kind, track.PlaceAt(corner.Apex).Turn)));
     }
 
     /// <summary>The game counts fewer turns than we have found bends: then it means the largest ones.</summary>

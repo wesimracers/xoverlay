@@ -40,6 +40,7 @@ public sealed class CornerNameTests : IDisposable
     public void A_corner_is_called_by_his_name_until_he_takes_it_back()
     {
         var stage = Evening(_store);
+        // On a track that is on no list the corners are counted.
         Assert.Equal(("turn 7", "after turn 7"), Seventh(stage));
         Assert.Equal((PlaceKind.Turn, 7, "Karussell"), Call(stage, 3560, " Karussell ") is var place ? (place.Kind, place.Turn, place.Name) : default);
         Assert.Equal(("Karussell", "after Karussell"), Seventh(stage));
@@ -109,13 +110,25 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal(("turn 5", "after turn 5"), Seventh(stage));
         Assert.Equal((5, PlaceKind.Turn), stage.Race.Track.PlaceOf(5) is var place ? (place.Turn, place.Kind) : default);
         Assert.InRange(stage.Race.Track.PlaceOf(5).Fraction * TargetStage.Length, 3500, 3600);
-        // He knows better, so our count goes on from there. We had found two corners too many before it, and nobody knows which: the last two have no number.
-        Assert.Equal([1, 2, 3, 4, 0, 0, 5, 6], stage.Race.Track.Corners.Take(8).Select(corner => corner.Official));
-        Call(stage, 1060, "4");
-        Assert.Equal([1, 4, 0, 0, 0, 0, 5, 6], stage.Race.Track.Corners.Take(8).Select(corner => corner.Official));
-        Call(stage, 1060, "");
+        // The others follow him: no number twice, and none out of its order. Before turn five there are four, and the two mildest bends have none.
+        var numbers = stage.Race.Track.Corners.Select(corner => corner.Official).ToList();
+        Assert.Equal(2, numbers.Count(turn => turn == 0));
+        Assert.Equal(Enumerable.Range(1, numbers.Count - 2), numbers.Where(turn => turn > 0));
+        // Taken back, all of them are counted again.
         Call(stage, 3560, "");
-        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8], stage.Race.Track.Corners.Take(8).Select(corner => corner.Official));
+        Assert.Equal(Enumerable.Range(1, numbers.Count), stage.Race.Track.Corners.Select(corner => corner.Official));
+    }
+
+    /// <summary>He has said two of them, and the second time he was wrong. Nothing falls over, and no number stands twice.</summary>
+    [Fact]
+    public void Numbers_of_his_that_do_not_fit_together_leave_the_others_without_one()
+    {
+        var stage = Evening(_store);
+        Call(stage, 1400, "9");
+        Call(stage, 3560, "4");
+        var numbers = stage.Race.Track.Corners.Select(corner => corner.Official).Where(turn => turn > 0).ToList();
+        Assert.Equal(numbers.Count, numbers.Distinct().Count());
+        Assert.Equal(("turn 9", "turn 4"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
     }
 
     [Fact]
@@ -191,8 +204,9 @@ public sealed class CornerNameTests : IDisposable
 
     // ---- on the pages ----
 
+    /// <summary>He wants numbers, like T1 and T2, also on a track that is on no list.</summary>
     [Fact]
-    public void As_soon_as_the_corners_are_known_the_page_has_the_numbers_of_the_map()
+    public void A_corner_has_its_number_as_soon_as_it_is_known()
     {
         Assert.Equal(["At 620 m", "At 1060 m"], TargetPages.Watch(laps: 0).Now.Rows.Take(2).Select(row => row.Name));
         var rows = TargetPages.Watch(laps: 2).Now.Rows;
