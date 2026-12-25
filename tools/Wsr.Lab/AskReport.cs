@@ -61,7 +61,7 @@ internal static class AskReport
             {
                 if (!thinker.CanThink) throw new AiException(new AiError(AiErrorKind.BadKey, "no_brain", "There is no brain here.", null, Retryable: false));
                 using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts), () => Print("passed on to the deep one"),
+                var outcome = await thinker.AnswerAsync(new Inquiry(story, question, sentence => Say(sentence.Text, sentence.Facts),
                     (_, _) => Print("noted the forecast"), patience.Token));
                 Print($"{outcome}, {purse.Usd * 100:0.000} cents until now");
             }
@@ -104,8 +104,10 @@ internal static class AskReport
 
         public async IAsyncEnumerable<BrainEvent> RunAsync(BrainRequest request, [EnumeratorCancellation] CancellationToken stop)
         {
-            if (request.History is [.., RaceFacts why, OperatorNote]) print($"refused: {why.Json}");
-            print($"{name} ({brain.Provider}, {request.Model}) is asked with {request.History.Count} parts of the story");
+            if (request.History is [.., RaceFacts why] && why.Json.StartsWith("{\"not_spoken\"", StringComparison.Ordinal)) print($"wrong: {why.Json}");
+            var data = request.History.OfType<RaceFacts>().Sum(facts => facts.Json.Length);
+            print($"{name} ({brain.Provider}, {request.Model}) is asked. Letters that come again: rules {request.Rules.Length}, look-ups {request.Tools.Sum(tool => tool.Name.Length + tool.Description.Length + tool.Schema.GetRawText().Length)}, "
+                + $"background {request.Background.Length}. New: data {data}, and {request.History.Count} parts of the talk");
             await foreach (var news in brain.RunAsync(request, stop))
             {
                 if (news is BrainDone done) foreach (var call in done.Turn.Calls) print($"looks up {call.Name} {call.ArgumentsJson}");

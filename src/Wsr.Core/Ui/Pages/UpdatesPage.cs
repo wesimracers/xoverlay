@@ -81,7 +81,7 @@ public sealed class UpdatesPage : Page
         DrawCheckUp(ui, desk.CheckUp);
         DrawVersion(ui, app, desk);
         DrawPlace(ui, desk);
-        DrawReport(ui, desk);
+        DrawReport(ui, app, desk);
     }
 
     private static void DrawCheckUp(Ui ui, CheckUp? checkUp)
@@ -158,11 +158,17 @@ public sealed class UpdatesPage : Page
         else if (pressed == 1) desk.Install();
     }
 
-    private void DrawReport(Ui ui, IHelpDesk desk)
+    private void DrawReport(Ui ui, IAppModel app, IHelpDesk desk)
     {
         using var card = ui.Card("Something went wrong?");
         ui.Paragraph(desk.Crashed ? "wesimracers closed by itself the last time. This report says where, and it helps to find the fault." : "This report helps to find a fault.");
         ui.Paragraph("Read it first. It holds no names, no folders, no keys and no chat, and it goes nowhere by itself.", UiTheme.Soft);
+        DrawText(ui, desk);
+        if (!app.Settings.Limits.Debug && ui.RowButton("It happens only while you drive?", "Switch on Debug before you go out. It keeps the game's data, your voice, every word of your engineer and what the overlays showed.", "Show")) ui.GoTo = "General";
+    }
+
+    private void DrawText(Ui ui, IHelpDesk desk)
+    {
         if (!ui.More("Read the report") || ui.Filter.Length > 0)
         {
             _report = "";

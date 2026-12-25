@@ -120,6 +120,38 @@ public sealed class ChatSoundTests
         Assert.Equal("heard 7 in pt-BR", await recording.FinishAsync(default));
     }
 
+    /// <summary>"Why did he wait so long?": because a message was read to the driver. What others have written stays out of the files.</summary>
+    [Fact]
+    public async Task Debug_keeps_that_something_was_heard_and_said_and_not_a_word_of_it()
+    {
+        var folder = Directory.CreateTempSubdirectory("wsr-").FullName;
+        var book = new Core.Doctor.DebugBook(folder, Core.Util.RunAtOnce.Instance);
+        book.Set(true, 5000);
+        var sound = Sound with { Book = book };
+        Assert.True(await new ChatVoice(sound, () => _settings).SayAsync("gossip", _begins, default));
+        _engineerTalks = true;
+        Assert.False(await new ChatVoice(sound, () => _settings).SayAsync("gossip", _begins, default));
+        foreach (var trouble in (AiException?[])[null, new AiException(new AiError(AiErrorKind.NoCredit, "", "", null, false))])
+        {
+            var service = new Service { Trouble = trouble };
+            _ears = service;
+            await using var recording = await new ChatEars(sound, () => _settings).ListenAsync(default);
+            service.Opens.SetResult();
+            _mixer.Speak(7);
+            if (trouble is null) Assert.StartsWith("heard 7", await recording.FinishAsync(default), StringComparison.Ordinal);
+            else await Assert.ThrowsAsync<ChatException>(() => recording.FinishAsync(default));
+        }
+        book.Set(false, 5000);
+        var lines = File.ReadAllLines(Path.Combine(Assert.Single(Directory.GetDirectories(folder)), "talk.txt")).Select(line => line[19..]);
+        Assert.Equal(
+        [
+            "CHAT       (a message was read to him)",
+            "CHAT       (he has spoken an answer for his chat)",
+            "CHAT       (he has spoken an answer for his chat, and nothing was understood)  [The service that listens has no credit left, or your own limit is reached.]",
+        ], lines);
+        Directory.Delete(folder, recursive: true);
+    }
+
     /// <summary>Microphone, speaker and Windows voice in one.</summary>
     private sealed class Mixer : IMicrophone, ISpeaker, ILocalVoice
     {

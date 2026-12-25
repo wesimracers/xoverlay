@@ -14,6 +14,8 @@ internal abstract class Notice(string kind)
 {
     /// <summary>Its word in <see cref="EngineerSettings.SilentKinds"/> and in the log: "last-chances".</summary>
     public string Kind { get; } = kind;
+    /// <summary>What the driver switches off with "not this again" after this one: the whole kind, or a part of it that has a word of its own.</summary>
+    public virtual string KindOf(Remark remark) => Kind;
     /// <summary>False for what the driver must hear: box, penalties, the end of the fuel, his own orders.</summary>
     public virtual bool MayBeSilenced(Remark remark) => true;
     /// <summary>The lowest talk level at which something so urgent of this kind is said.</summary>
@@ -26,6 +28,8 @@ internal abstract class Notice(string kind)
     public virtual bool GameSaysIt(Remark remark) => false;
     /// <summary>It is about the car beside or behind him: that car is no reason to wait.</summary>
     public virtual bool IsAboutTraffic => false;
+    /// <summary>He has just said or pressed something, and this is the answer to it: he does not wait for it until the next straight.</summary>
+    public virtual bool IsAnswer(Remark remark) => false;
     /// <summary>The AI may find its own words for it.</summary>
     public virtual bool AnyWords => true;
     /// <summary>A new kind of forecast that must earn its first word.</summary>

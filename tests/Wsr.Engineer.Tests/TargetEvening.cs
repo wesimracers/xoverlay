@@ -26,12 +26,9 @@ internal sealed class Evening
 {
     private readonly TargetStage _stage;
     private readonly Random _luck = new(1);
-    private readonly bool _hasNumbers;
 
-    /// <param name="hasNumbers">False = nobody knows a number, as in a mod.</param>
-    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice, bool hasNumbers = true)
+    public Evening(TargetLap? target = null, Action<AppSettings>? set = null, SessionKind kind = SessionKind.Practice)
     {
-        _hasNumbers = hasNumbers;
         _stage = new TargetStage(perSecond: 20, change: info => info with { Sessions = [new SessionItem(0, kind, "Session", double.NaN, -1)] });
         Settings.Engineer.TalkLevel = TalkLevel.Talkative;
         set?.Invoke(Settings);
@@ -62,9 +59,6 @@ internal sealed class Evening
 
     private void Look()
     {
-        // An invented circuit has no official numbers.
-        var corners = Race.Track.Corners;
-        if (_hasNumbers && corners.Count > 0 && corners[0].Official == 0) Planted.Set<IReadOnlyList<Corner>>(Race.Track, nameof(TrackModel.Corners), [.. corners.Select(corner => corner with { Official = corner.Number })]);
         Line.Step(Race.Now);
         Director.Watch(Race);
         Then?.Invoke();

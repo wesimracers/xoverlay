@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Wsr.Core.Net;
+using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.Google;
@@ -11,6 +12,7 @@ namespace Wsr.Engineer.Tests;
 /// <summary>One question to each service, with its own messages, and everything that can go wrong on the way.</summary>
 public sealed class OtherAiBrainTests
 {
+    private static readonly Manner Quiet = new(Effort.Low, Still: true);
     private static readonly List<BrainItem> Question = [new RaceFacts($$$"""{"ahead":{"name":"{{{OtherAi.Trap}}}"}}"""), new OperatorNote("From now on: quiet."), new DriverSaid("Can I catch him?")];
     private static readonly JsonElement Schema = JsonElement.Parse("""{"type":"object","properties":{"say":{"type":"string"}},"required":["say"],"additionalProperties":false}""");
     private readonly FakeWeb _web = new();
@@ -95,7 +97,7 @@ public sealed class OtherAiBrainTests
             """{"interaction":{"id":"v1_a","status":"requires_action","usage":{"total_tokens":346,"total_input_tokens":300,"total_cached_tokens":100,"total_output_tokens":12,"total_tool_use_tokens":5,"total_thought_tokens":29}},"event_type":"interaction.completed"}""",
             "[DONE]"));
 
-        var (_, first) = await gemini.RunAsync(OtherAi.Ask(helium, Question, ThinkDepth.Off));
+        var (_, first) = await gemini.RunAsync(OtherAi.Ask(helium, Question, Quiet));
 
         Assert.Equal(StopReason.NeedsTools, first.Reason);
         Assert.Equal([new ToolCall("un6k8t18", "get_car", """{"car":"ahead"}""")], first.Turn.Calls);
@@ -219,6 +221,7 @@ public sealed class OtherAiBrainTests
         Log.Written += log.Enqueue;
         var (address, model) = OtherAi.Of("anthropic");
         _web.On(address, 400, """{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0.text: 'Lena Fast (lena_fast)' is too long, see organization org_12ab."}}""");
+        _web.On(address, 400, """{"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0.text: 'Lena Fast (lena_fast)' is too long, see organization org_12ab."}}""");
         _web.Live("wss://generativelanguage.").Close(1007, "Invalid value \"Lena Fast\" at 'setup.custom_vocabulary[0]'.");
 
         await OtherAi.Brain("anthropic", _web, _till).FailAsync(OtherAi.Ask(model, Question));
@@ -339,7 +342,7 @@ public sealed class OtherAiBrainTests
     public async Task A_look_up_that_another_service_has_named_in_its_own_way_reaches_Claude()
     {
         var (address, model) = OtherAi.Of("anthropic");
-        _web.On(address, 400, "{}");
+        _web.On(address, 400, "{}").On(address, 400, "{}");
         BrainTurn foreign = new("race-1", "gemini-helium", "", [new ToolCall("call:1.a", "default_api:get_car", "{}")], default);
 
         await OtherAi.Brain("anthropic", _web, _till).FailAsync(OtherAi.Ask(model, [.. Question, foreign, new ToolAnswered("call:1.a", "get_car", "{}", false)]));
@@ -432,9 +435,9 @@ public sealed class OtherAiBrainTests
         _web.On(address, 200, """{"content":[],"stop_reason":"max_tokens","usage":{"input_tokens":12,"cache_creation_input_tokens":3000,"cache_read_input_tokens":0,"output_tokens":0}}""");
         _web.On(address, _ => OtherAi.Stream(Begin("anthropic")));
 
-        await claude.WarmUpAsync(OtherAi.Ask(Haiku, [], ThinkDepth.Off), default);
+        await claude.WarmUpAsync(OtherAi.Ask(Haiku, [], Quiet), default);
         var warm = LastBody();
-        await claude.FailAsync(OtherAi.Ask(Haiku, Question, ThinkDepth.Off));
+        await claude.FailAsync(OtherAi.Ask(Haiku, Question, Quiet));
         var real = LastBody();
 
         Assert.Equal(0, warm.GetProperty("max_tokens").GetInt32());
@@ -464,10 +467,10 @@ public sealed class OtherAiBrainTests
 
     [Theory]
     [InlineData("anthropic", """{"data":[{"id":"claude-sonnet-4-6"},{"id":"claude-opus-4-8"},{"id":"claude-sonnet-5-6"},{"id":"claude-haiku-5-5"},{"id":"claude-sonnet-5"},{"id":"claude-opus-5-6"}],"has_more":false}""",
-        "claude-haiku-5-5 claude-opus-5-6 claude-sonnet-5-6 claude-opus-4-8")]
+        "claude-sonnet-5-6 claude-opus-5-6 claude-haiku-5-5 claude-opus-4-8")]
     [InlineData("google", """{"models":[{"name":"models/gemini-3.8-flash-lite-tts"},{"name":"models/gemini-3.8-flash"},{"name":"models/gemini-4-neon"},{"name":"models/gemini-2.5-flash"},{"name":"models/gemini-live-1"},{"name":"models/veo-4"},{"name":"models/gemini-omni-1.2-flash"},{"name":"models/gemini-helium"}]}""",
-        "gemini-helium gemini-4-neon gemini-3.8-flash")]
-    [InlineData("xai", """{"data":[{"id":"grok-imagine-image"},{"id":"grok-4.7"},{"id":"grok-4.20-0309-reasoning"},{"id":"grok-4.3"},{"id":"grok-voice-3.0"},{"id":"grok-4.6"}]}""", "grok-4.3 grok-4.7 grok-4.6")]
+        "gemini-4-neon gemini-helium gemini-3.8-flash")]
+    [InlineData("xai", """{"data":[{"id":"grok-imagine-image"},{"id":"grok-4.7"},{"id":"grok-4.20-0309-reasoning"},{"id":"grok-4.3"},{"id":"grok-voice-3.0"},{"id":"grok-4.6"}]}""", "grok-4.7 grok-4.3 grok-4.6")]
     [InlineData("xai", """{"nothing":true}""", "")]
     public async Task Only_models_that_can_be_an_engineer_are_offered_the_usual_ones_first(string provider, string answer, string expected)
     {

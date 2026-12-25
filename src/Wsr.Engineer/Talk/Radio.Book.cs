@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Wsr.Core.Doctor;
+using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Ears;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -21,15 +23,25 @@ public sealed partial class Radio
         _kept = "";
         if (press.Kept is not { Count: > 0 } pieces) return;
         var sound = pieces.SelectMany(piece => piece).ToArray();
-        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s";
+        _kept = $"; {Book.Hear(Wav.Write(MemoryMarshal.Cast<byte, short>(sound), press.Rate))}, {sound.Length / 2.0 / press.Rate:0.0} s{(press.Deaf > 0.05 ? $", without the first {press.Deaf:0.00} s, because the microphone had to wake up" : "")}";
         if (press.IsNote) Book.Say(You, "(a note for himself)", _kept[2..]);
     }
 
     private void KeepQuestion(string text, Heard heard)
     {
         if (!Book.IsOn) return;
-        var meaning = heard.Kind != HeardKind.Unsure ? $"{heard.Kind} {heard.Topic}".TrimEnd().ToLowerInvariant() : _thinker.CanThink ? "not one of the sentences he knows, so the AI is asked" : "not one of the sentences he knows";
-        Book.Say(You, text, meaning + _kept);
+        var meaning = heard.Kind != HeardKind.Unsure ? $"{heard.Kind} {heard.Topic}".TrimEnd().ToLowerInvariant() : heard.Car is { HasComplaint: true } ? "how his car feels" : _thinker.CanThink ? "not one of the sentences he knows, so the AI is asked" : "not one of the sentences he knows";
+        // The free ears have a line of their own.
+        var ears = _setup.Parts.Listener is { } who and not LocalEars.Id ? $"; heard by {AiFaults.NameOf(who)}" : "";
+        Book.Say(You, text, meaning + ears + _kept);
+    }
+
+    /// <summary>The AI wanted to say it, and our facts show that it is wrong. A wrong number is put right; everything else it gets one chance to say better.</summary>
+    private void KeepRefused(string sentence, Checked result)
+    {
+        if (!Book.IsOn) return;
+        if (result.Text.Length > 0) Book.Say("PUT RIGHT", sentence, $"answer of the AI, spoken as \"{result.Text}\": {result.Complaint}");
+        else Book.Say("HELD BACK", sentence, $"answer of the AI, not let through: {result.Complaint}");
     }
 
     /// <summary>He wanted to say it, and it never came to that.</summary>
@@ -45,7 +57,8 @@ public sealed partial class Radio
         if (!Book.IsOn) return;
         var what = speech.Call?.Name ?? "answer of the AI";
         var delay = double.IsNaN(speech.Began) ? "" : $", began after {speech.Began - speech.Since:0.0} s";
-        if (isWhole) Book.Say(He, speech.Text, what + delay);
+        var own = speech.OwnWords is { Length: > 0 } words ? $", in the words of the voice: \"{words}\"" : "";
+        if (isWhole) Book.Say(He, speech.Text, what + delay + own);
         else if (heard.Length > 0) Book.Say(He, $"{heard} ...", $"{what}{delay}, cut off: \"{speech.Text}\"");
         else Book.Say(He, "(not a word was heard)", $"{what}: \"{speech.Text}\"");
     }

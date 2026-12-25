@@ -113,7 +113,14 @@ internal sealed class WebPicture(Overlay overlay)
         json.WriteStartArray();
         json.WriteNumberValue(place);
         json.WriteNumberValue((int)command.Kind);
-        Write(json, command.Box);
+        if (command.IsShifted)
+        {
+            Write(json, command.Box.X + command.X0);
+            Write(json, command.Box.Y + command.Y0);
+            json.WriteNumberValue(command.Box.Width);
+            json.WriteNumberValue(command.Box.Height);
+        }
+        else Write(json, command.Box);
         Write(json, command.Color);
         if (command.Clip == new Box(0, 0, _now.Width, _now.Height)) json.WriteNumberValue(0);
         else
@@ -154,6 +161,13 @@ internal sealed class WebPicture(Overlay overlay)
             case DrawKind.Trace:
                 Write(json, command.Size);
                 json.WriteBase64StringValue(_now.ValuesOf(command));
+                break;
+            case DrawKind.Path:
+                Write(json, command.Size);
+                json.WriteStartArray();
+                var points = _now.PointsOf(command);
+                for (var i = 0; i < points.Length; i++) Write(json, MathF.Round(points[i] + (i % 2 == 0 ? command.X0 : command.Y0), 2));
+                json.WriteEndArray();
                 break;
         }
         json.WriteEndArray();
