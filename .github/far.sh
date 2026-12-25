@@ -1,6 +1,6 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/t3 tools/tmp
+mkdir -p out/t4 tools/tmp
 cat > tools/tmp/lib.ps1 <<'EOF_LIB'
 # Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
@@ -106,7 +106,7 @@ $names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFact
 function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
 function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
 EOF_LIB
-cat > tools/tmp/t3.ps1 <<'EOF_FIRST'
+cat > tools/tmp/t4.ps1 <<'EOF_FIRST'
 # What the first two journeys could not show, then all tests.
 param([string]$App, [string]$Game, [string]$Stranger, [string]$Out, [string]$Setups)
 $ErrorActionPreference = 'Continue'
@@ -152,51 +152,52 @@ Copy-Item $App $exe
 $own = "$env:LOCALAPPDATA\wesimracers"; $documents = [Environment]::GetFolderPath('MyDocuments')
 New-Item -ItemType Directory -Force $own | Out-Null
 @{ general = @{ firstRunDone = $true }; overlays = @{ relative = @{ on = $true }; standings = @{ on = $true; showInGarage = $false }; fuel = @{ on = $true }; info = @{ on = $true }; weather = @{ on = $true }; inputs = @{ on = $true }; rpm = @{ on = $true }; tyres = @{ on = $true }; map = @{ on = $true } } } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$own\settings.json"
-# Click on something that has to be on the screen as a whole.
+
+# Click on something that is on the screen as a whole and stands still.
 function Reach($name, $kind = '') {
     for ($i = 0; $i -lt 40; $i++) {
-        $e = @(Nodes | Where-Object { $_.Current.Name -eq $name -and ($kind -eq '' -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$kind") -and ($kind -ne '' -or $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') }) | Select-Object -First 1
-        if (-not $e) { Write-Host "PROBLEM not found: $name"; return $false }
-        $r = $e.Current.BoundingRectangle; $w = New-Object W+R; [W]::GetWindowRect((Window), [ref]$w) | Out-Null
+        $places = 1..2 | ForEach-Object {
+            $e = @(Nodes | Where-Object { $_.Current.Name -eq $name -and ($kind -eq '' -or $_.Current.ControlType.ProgrammaticName -eq "ControlType.$kind") -and ($kind -ne '' -or $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text') }) | Select-Object -First 1
+            if ($e) { $e.Current.BoundingRectangle }; Start-Sleep -Milliseconds 400 }
+        if (@($places).Count -lt 2) { Write-Host "PROBLEM not found: $name"; return $false }
+        $r = $places[1]; if ($r.Y -ne $places[0].Y) { continue }
+        $w = New-Object W+R; [W]::GetWindowRect((Window), [ref]$w) | Out-Null
         if ($r.Y -gt $w.T + 40 -and $r.Y + $r.Height -lt $w.B - 10) { ClickAt ([int]($r.X + [Math]::Min(80, $r.Width / 2))) ([int]($r.Y + $r.Height / 2)); return $true }
         Wheel 2 1000 600
     }
     Write-Host "PROBLEM never on the screen: $name"; return $false
 }
-function Folder-Windows($seconds) { for ($i = 0; $i -lt $seconds * 2; $i++) { $open = @([W]::Of('CabinetWClass')); if ($open.Count) { return "after $($i / 2) s: $($open -join ' ; ')" }; Start-Sleep -Milliseconds 500 }; "nothing in $seconds s" }
-function Close-Folders { foreach ($line in @([W]::Of('CabinetWClass'))) { $h = [W]::FindWindowW('CabinetWClass', [NullString]::Value); if ($h -ne [IntPtr]::Zero) { [W]::PostMessageW($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null } }; Start-Sleep 1 }
+function Folder-Windows($seconds) { for ($i = 0; $i -lt $seconds * 2; $i++) { $open = @([W]::Of('CabinetWClass') -match '\|seen\|'); if ($open.Count) { return "after $($i / 2) s: $($open -join ' ; ')" }; Start-Sleep -Milliseconds 500 }; "PROBLEM nothing in $seconds s" }
 
 Say 'the data folder'
-Start-Process $exe; Wait-Window | Out-Null; ToFront; Click 'Help and updates'; Start-Sleep 1; [void](Reach 'Open the data folder'); "the app, $own`: $(Folder-Windows 15)"; Shot 'folder-app'
-Close-Folders; Invoke-Item $own; "PowerShell, the same folder: $(Folder-Windows 15)"; Shot 'folder-powershell'
-Close-Folders; ToFront; Click 'Help and updates'; Start-Sleep 1; [void](Reach 'Open the data folder'); "the app once more: $(Folder-Windows 15)"; Shot 'folder-app-again'; Close-Folders
+Start-Process $exe; Wait-Window | Out-Null; ToFront; [void](Reach 'Only run it'); [void](Reach 'Next'); Start-Sleep 2; Texts 'after the question' 6
+[void](Reach 'Help and updates'); Start-Sleep 3; [void](Reach 'Open the data folder'); "the app, $own`: $(Folder-Windows 15)"; Shot 'folder'
 Say 'the report'
-ToFront; Click 'Help and updates'; Start-Sleep 1; [void](Reach 'Read the report'); Start-Sleep 1; [System.Windows.Forms.Clipboard]::Clear(); [void](Reach 'Copy it'); Start-Sleep 1; Shot 'report'; $t = [System.Windows.Forms.Clipboard]::GetText(); "report: $($t.Length) letters, user name in it: $($t -match [regex]::Escape($env:USERNAME))"; $t
+ToFront; [void](Reach 'Help and updates'); Start-Sleep 1; [void](Reach 'Read the report'); Start-Sleep 1; [System.Windows.Forms.Clipboard]::Clear(); [void](Reach 'Copy it'); Start-Sleep 1; Shot 'report'; $t = [System.Windows.Forms.Clipboard]::GetText(); "report: $($t.Length) letters, user name in it: $($t -match [regex]::Escape($env:USERNAME))"; $t; if ($t.Length -lt 100) { 'PROBLEM the report was not copied' }
 
-Say 'B a saved replay, all its sessions'
+Say 'B6 arranging beside a replay, hiding, showing'
 Game-On 'iracing' 'replay' @('replay=yes', 'cars=42', 'race=1500', 'event=71234999', 'at=900', 'minutes=6')
-for ($i = 0; $i -lt 200 -and (Seen).Count -eq 0; $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 5; Shot 'b1-replay'
-Order 'jump 0 170'; Start-Sleep 4; Shot 'b3-practice'; Order 'next'; Start-Sleep 3; Shot 'b3-qualifying'; Order 'next'; Start-Sleep 3; Shot 'b3-race-begins'; Order 'jump 2 56'; Start-Sleep 7; Shot 'b3-green'
-Order 'jump 1 200'; Start-Sleep 4; Shot 'b3-qualifying-again'; Order 'jump 2 1000'; Start-Sleep 4; Shot 'b3-race-again'; Order 'speed 0'; Order 'jump 0 100'; Start-Sleep 4; Shot 'b3-paused-in-practice'; Order 'jump 2 700'; Start-Sleep 4; Shot 'b3-paused-in-the-race'; Order 'speed 1'
-Order 'close'; Start-Sleep 3; "after closing: $(Places)"; Order 'open 5'; Start-Sleep 6; Order 'jump 2 400'; Start-Sleep 4; Shot 'b-another'
-Say 'B6 arranging, hiding, showing'
-ToFront; Click 'Home'; Start-Sleep 1; Click 'Move overlays on screen'; Start-Sleep 3; Move-Overlay 'Relative' 420 420; Move-Overlay 'Fuel' 900 300; Shot 'b6-moved'; Click 'Done moving'; Start-Sleep 1; $after = Corners; "done: $after"; Shot 'b6-done'
+for ($i = 0; $i -lt 200 -and (Seen).Count -eq 0; $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 5; Shot 'b1-replay'; "beside the file: $(Places)"
+ToFront; [void](Reach 'Home'); Start-Sleep 1; [void](Reach 'Move overlays on screen'); Start-Sleep 3; Move-Overlay 'Relative' 420 420; Move-Overlay 'Fuel' 900 300; Shot 'b6-moved'; [void](Reach 'Done moving'); Start-Sleep 1; $after = Corners; "done: $after"; Shot 'b6-done'
+if ($after -notmatch 'Relative 244,') { 'PROBLEM Relative was not moved' }
 [W]::PostMessageW((Window), 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; Start-Sleep 2; ToFront; if ((Corners) -ne $after) { "PROBLEM the overlays do not stay where they were put: $(Corners)" }
-Click 'Hide all overlays'; Start-Sleep 2; "hidden: $((Seen).Count) seen"; Click 'Show all overlays'; Start-Sleep 2; "shown: $((Seen).Count) seen"; Shot 'b7-shown'; $running.Kill(); Start-Sleep 6
+[void](Reach 'Hide all overlays'); Start-Sleep 2; $n = (Seen).Count; "hidden: $n seen"; if ($n) { 'PROBLEM not hidden' }; [void](Reach 'Show all overlays'); Start-Sleep 2; $n = (Seen).Count; "shown: $n seen"; if (-not $n) { 'PROBLEM not shown' }; Shot 'b7-shown'; $running.Kill(); Start-Sleep 6
 
 Say 'C his own name for a corner'
 Game-On 'iracing' 'drive' @("coach=$documents", 'leaves=400', 'at=0', 'minutes=4')
-Start-Sleep 60; ToFront; Click 'Target lap'; Start-Sleep 1
-if (Reach 'Your own name for it' 'Edit') { SendText 'Hairpin of Demo'; Start-Sleep 1; SendText '{ENTER}'; Start-Sleep 2; Shot 'c2-own-name'; Texts 'corners' 80 | Select-String 'Demo|hander|name' }
-Click 'Home'; Click 'Target lap'; Start-Sleep 1; Wheel 6 1000 600; Shot 'c2-own-name-later'; $running.Kill(); Start-Sleep 4
+Start-Sleep 60; ToFront; [void](Reach 'Target lap'); Start-Sleep 1
+if (Reach 'Your own name for it' 'Edit') { SendText 'Hairpin of Demo'; Start-Sleep 1; SendText '{ENTER}'; Start-Sleep 2; Shot 'c2-own-name'; $names = Texts 'corners' 80 | Select-String 'Demo|hander|name'; $names; if (-not ("$names" -match 'Hairpin of Demo')) { 'PROBLEM his own name is not there' } }
+$running.Kill(); Start-Sleep 4
+Say 'D the garage of Le Mans Ultimate'
+Game-On 'lmu' 'lmu' @('cars=42', 'race=2400', 'at=1500', 'minutes=4'); Start-Sleep 12; Order 'garage'; Start-Sleep 7; ToFront; [void](Reach 'Home'); [void](Reach 'Move overlays on screen'); Start-Sleep 2; Shot 'd1-garage'; [void](Reach 'Done moving'); Order 'drive'; Start-Sleep 4; Shot 'd1-driving'; $running.Kill(); Start-Sleep 4
 $p = Get-Process wesimracers; [W]::PostMessageW([W]::FindWindowW('wesimracers.host', [NullString]::Value), 0x8004, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; "ended by itself: $($p.WaitForExit(15000))"
-'the log'; Get-Content "$own\logs\*.log"; Select-String 'Hairpin of Demo' -Path "$own\*.json", "$own\knowledge\*" -ErrorAction SilentlyContinue | ForEach-Object { "kept in $(Split-Path $_.Path -Leaf)" }
+'the log'; Get-Content "$own\logs\*.log"; Get-ChildItem "$own" -Recurse -File | Where-Object { $_.Length -lt 3MB } | Select-String 'Hairpin of Demo' -List -ErrorAction SilentlyContinue | ForEach-Object { "kept in $(Split-Path $_.Path -Leaf)" }
 Say 'done'
 EOF_FIRST
 (dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u; echo program size $(stat -c %s out/app/wesimracers.exe))
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
 mkdir -p out/user
-powershell -ExecutionPolicy Bypass -File tools/tmp/t3.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Stranger out/user -Out out/t3 -Setups out/user 2>&1
+powershell -ExecutionPolicy Bypass -File tools/tmp/t4.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Stranger out/user -Out out/t4 -Setups out/user 2>&1
 rm -rf out/user tools/tmp
 for part in App Core Engineer; do echo "== $part $(date +%H:%M:%S)"; dotnet build tests/Wsr.$part.Tests -c Release -v q --nologo 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u | head; dotnet test tests/Wsr.$part.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=minimal' 2>&1 | grep -v 'VSTEST' | tail -30; done
 out/app/wesimracers.exe --check out/check; echo check ended with $?; grep -v '^OK' out/check/check.txt

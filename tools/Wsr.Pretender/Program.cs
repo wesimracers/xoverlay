@@ -113,7 +113,9 @@ internal static partial class Program
             coach?.Follow(race, frame, rows / Rate);
             if (isInGarage)
             {
-                frame.Cars[frame.PlayerIndex] = CarSample.Unknown;
+                // The road does not know him any more, the table of the game does.
+                ref var me = ref frame.Cars[frame.PlayerIndex];
+                me = CarSample.Unknown with { Position = me.Position, ClassPosition = me.ClassPosition, LastLap = me.LastLap, BestLap = me.BestLap, PitStops = me.PitStops };
                 frame.Player.Clear();
                 frame.Player.InGarage = frame.Player.GarageScreenVisible = true;
             }
