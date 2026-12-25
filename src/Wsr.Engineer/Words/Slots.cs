@@ -1,5 +1,6 @@
 using System.Text;
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Words;
@@ -50,7 +51,7 @@ internal static class Slots
             at += Repeated(sentence[at..(sentence.IndexOf('{', at) is >= 0 and var next ? next : sentence.Length)], words, lexicon);
             if (EndsWith(text, "a") && speaker.Language == Language.English && words.StartsWith("eight", StringComparison.Ordinal) | words.StartsWith("eleven", StringComparison.Ordinal)) text.Append('n');
             if (text.Length > 0 && char.IsLetterOrDigit(text[^1])) text.Append(' ');
-            if (IsStart(text)) words = char.ToUpperInvariant(words[0]) + words[1..];
+            if (IsStart(text)) words = Format.Capital(words);
             filled.Add(new Filled(text.Length, text.Length + words.Length, entry));
             text.Append(words);
             if (filled.Count > 1) JoinRange(text, filled, lexicon);
@@ -88,7 +89,7 @@ internal static class Slots
             {
                 if (!Token.Fold(text.ToString(0, first.Start).TrimEnd()).EndsWith(word[0], StringComparison.Ordinal)) continue;
                 var start = text.ToString(0, first.Start).TrimEnd().Length - word[0].Length;
-                text.Remove(start, word[0].Length).Insert(start, start == 0 ? char.ToUpperInvariant(word[1][0]) + word[1][1..] : word[1]);
+                text.Remove(start, word[0].Length).Insert(start, start == 0 ? Format.Capital(word[1]) : word[1]);
                 Move(filled.Count - 1, word[1].Length - word[0].Length);
             }
             return;

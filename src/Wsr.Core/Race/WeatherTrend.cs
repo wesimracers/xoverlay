@@ -112,7 +112,8 @@ public sealed partial class WeatherTrend : RaceModule
         FeelWind(weather);
         NameRubber(weather.Rubber);
         var rain = weather.Rain > (Raining ? 0.001f : 0.01f);
-        _rain.Take(rain, Race.Now, rain ? AMoment : OneMinute, out _);
+        // A shower comes and goes: it has stopped only after a minute without a drop.
+        if (!float.IsNaN(weather.Rain) && _rain.Take(rain, Race.Now, rain ? AMoment : OneMinute, out _)) Race.Events.Add(rain ? RaceEventKind.RainStarted : RaceEventKind.RainStopped);
         if (weather.Wetness > 0 && _wetness.Take(weather.Wetness, Race.Now, AMoment, out var before))
             (_wetterAt, _drierAt) = weather.Wetness > before ? (Race.Now, double.NaN) : (double.NaN, Race.Now);
         // After the flag everybody rolls home: that says nothing about the track.

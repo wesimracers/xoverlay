@@ -135,7 +135,7 @@ internal sealed partial class Blocks
         Sheet.Block("plan");
         if (stopIn < 0) Sheet.Word("asked", "no more stop");
         else Sheet.Add("asked_stop_on_lap", lap + stopIn, FactKind.LapNumber);
-        var reach = isEnergy ? race.Energy.LapsLeft : race.Fuel.LapsLeft;
+        var reach = race.Scarcer.LapsLeft;
         if (stopIn + rest > reach) Sheet.Word("possible", "no, the tank is empty before that").Add("tank_lasts", reach, FactKind.Laps, 1);
         else if (stopIn >= 0 && stopIn < race.Strategy.Rejoin.Count) Rejoin("then", race.Strategy.Rejoin[stopIn]);
         // The strategist's best plan stands in the picture as "stop".
@@ -164,8 +164,8 @@ internal sealed partial class Blocks
             var stop = option.Stops[i];
             Sheet.Add($"stop_{i + 1}_on_lap", Math.Max(stop.Lap, lap), FactKind.LapNumber, 0, Trust.Estimated);
             Sheet.Word($"stop_{i + 1}_tyres", TyreWord(stop.Tyres) ?? "keep");
-            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Fuel), FactKind.Litres, 0, Trust.Estimated);
-            if (stop.Energy > 0) Put($"stop_{i + 1}_add", MathF.Ceiling(stop.Energy), FactKind.Percent, 0, Trust.Estimated);
+            if (stop.Fuel > 0) Put($"stop_{i + 1}_add", stop.Fuel, FactKind.Litres, 0, Trust.Estimated);
+            if (stop.Energy > 0) Put($"stop_{i + 1}_add", stop.Energy, FactKind.Percent, 0, Trust.Estimated);
         }
         Sheet.Word("compared_with", "the best plan");
         if (option.Cost > 0.5f) Put("costs", option.Cost, FactKind.Seconds, 0, Trust.Estimated);

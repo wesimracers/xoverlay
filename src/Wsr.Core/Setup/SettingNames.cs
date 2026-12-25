@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Setup;
 
@@ -147,7 +148,7 @@ internal static class SettingNames
     }
 
     /// <summary>The name in the middle of a sentence: "rear wing", but "ABS".</summary>
-    public static string InSentence(string name) => name.Length > 1 && char.IsUpper(name[1]) ? name : char.ToLowerInvariant(name[0]) + name[1..];
+    public static string InSentence(string name) => name.Length > 1 && char.IsUpper(name[1]) ? name : Format.Small(name);
 
     /// <param name="isThere">Whether the setup has this path too. GT3 cars show a bump rubber gap where the ride height can be set, all others only show the height.</param>
     public static LineMeaning Of(string path, Func<string, bool> isThere)

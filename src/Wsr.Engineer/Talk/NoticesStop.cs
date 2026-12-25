@@ -253,7 +253,7 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     /// <summary>What the plan wants, and beside it only what the driver has ticked himself: the windscreen and a fast repair.</summary>
     private static (float Fuel, PitService Services, int Tyre) OrderFor(RaceState race, in PlannedStop stop)
     {
-        var fuel = stop.Fuel > 0 ? MathF.Ceiling(stop.Fuel) : 0;
+        var fuel = float.MaxNumber(stop.Fuel, 0);
         var tyres = race.Strategy.TakesTyres(stop);
         var services = (race.Frame.Player.PitRequest & (PitService.Windscreen | PitService.FastRepair)) | (fuel > 0 ? PitService.Fuel : 0) | (tyres ? PitService.AllTyres : 0);
         var marks = race.Info.PlayerCar.TyreMarks;
