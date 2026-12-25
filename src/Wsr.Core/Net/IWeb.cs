@@ -70,9 +70,23 @@ public sealed class WebFault(WebFaultKind kind, string message, int status = 0, 
     public string Answer { get; init; } = "";
 }
 
-/// <summary>What every <see cref="IWeb"/> checks before anything leaves this PC.</summary>
+/// <summary>What every <see cref="IWeb"/> checks before anything leaves this PC, and how all of them follow a file that has moved.</summary>
 public static class WebRules
 {
+    /// <summary>Downloads are often sent on to another address, once or twice. Never followed to one without encryption: then the answer is the one that wanted it.</summary>
+    public static async Task<WebAnswer> FollowAsync(this IWeb web, WebCall call, CancellationToken stop)
+    {
+        const int most = 5;
+        for (var steps = 0; ; steps++)
+        {
+            var answer = await web.SendAsync(call, stop).ConfigureAwait(false);
+            var hasMoved = steps < most && answer.Status is 301 or 302 or 303 or 307 or 308;
+            if (!hasMoved || !Uri.TryCreate(new Uri(call.Address), answer.Header("Location"), out var next) || next.Scheme != Uri.UriSchemeHttps) return answer;
+            answer.Dispose();
+            call = call with { Address = next.AbsoluteUri };
+        }
+    }
+
     public static Uri Address(string address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var target) && target.Scheme is "https" or "http" or "wss" or "ws" ? target : throw new WebFault(WebFaultKind.Other, "This is not a web address.");
 

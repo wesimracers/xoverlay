@@ -53,8 +53,8 @@ internal sealed class Sentence
                 clause.Add(new Item(known.Cars == Subject.None ? "my-class" : token.Text, token.Start, Tokens[at + known.Length - 1].End, Cars: known.Cars));
                 at += known.Length - 1;
             }
-            // Costa costs nothing: a name is no word.
-            else if (token.Kind == TokenKind.Word && char.IsUpper(text[token.Start]) && facts?.CarsNamed(token.Text) is { } named && named != Subject.None)
+            // Costa costs nothing: a name is no word. And of "pro" at the end the second word begins behind the text.
+            else if (token.Kind == TokenKind.Word && token.Start < text.Length && char.IsUpper(text[token.Start]) && facts?.CarsNamed(token.Text) is { } named && named != Subject.None)
                 clause.Add(new Item("", token.Start, token.End, Cars: named));
             else if (token.Kind == TokenKind.Word && (whole || !lexicon["split"].Contains(token.Text) || IsBetween()))
                 clause.Add(new Item(token.Text, token.Start, token.End, Hangs: token.Hangs));
