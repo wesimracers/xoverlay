@@ -41,7 +41,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
 
     public override void Reset()
     {
-        (_settledAt, _seenAt) = (Race.Now + RaceState.SettleSeconds, double.NaN);
+        (_settledAt, _seenAt) = (Race.Now + Race.Settles, double.NaN);
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader, Away, WonLaps) = (default, -1, 0, -1);
