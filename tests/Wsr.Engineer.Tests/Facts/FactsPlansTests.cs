@@ -47,14 +47,24 @@ public sealed class FactsPlansTests : IDisposable
     public void When_slicks_are_faster_he_names_the_corner_that_is_still_damp()
     {
         Plant(Race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Say("tyres.switch"));
-        var (corner, damp) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!);
-        _undo.Add(() => damp.SetValue(Race.Weather, 0UL));
-        damp.SetValue(Race.Weather, 1UL << (int)(corner.Apex * FieldScout.Parts));
-        Assert.Matches("^Slicks are faster now, by one point two seconds a lap. Still damp (in|after) turn .+\\.$", Say("tyres.switch"));
+        var (corner, damp, wetness) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!, Race.Frame.Weather.Wetness);
+        _undo.Add(() => (Race.Frame.Weather.Wetness, _) = (wetness, Damp(0)));
+        Race.Frame.Weather.Wetness = 2;
+        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
+        Damp(1UL << (int)(corner.Apex * FieldScout.Parts));
+        Assert.Matches("^Slicks are faster now, by one point two seconds a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
         // When half of the lap is wet, no corner is worth naming.
-        damp.SetValue(Race.Weather, 0xFFFFFUL);
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Say("tyres.switch"));
+        Damp(0xFFFFF);
+        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
+
+        int Damp(ulong parts)
+        {
+            damp.SetValue(Race.Weather, parts);
+            return 0;
+        }
+
+        // He is on slicks himself in this race, so for him the advice would be none: the facts are those of the question about the weather.
+        static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
     [Fact]

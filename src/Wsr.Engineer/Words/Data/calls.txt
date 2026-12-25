@@ -909,7 +909,7 @@ es    warm  {tyres.used_laps} con estos neumáticos. Buen trabajo. | {tyres.used
 es    tough {tyres.used_laps} con estos neumáticos. Cuídalos.
 
 [tyres.switch] 2
-? weather.faster_tyre=dry weather.damp_where
+? weather.faster_tyre=dry weather.damp_where weather.track
 en    any  Slicks are faster now. Still damp {weather.damp_where}. | Slicks are faster now, by {weather.faster_by_s_per_lap}. Still damp {weather.damp_where}.
 pt-BR any  Slicks já são mais rápidos. Ainda úmido {weather.damp_where}. | Slicks já são mais rápidos, {weather.faster_by_s_per_lap}. Ainda úmido {weather.damp_where}.
 pt-PT any  Os slicks já são mais rápidos. Ainda húmido {weather.damp_where}. | Os slicks já são mais rápidos, {weather.faster_by_s_per_lap}. Ainda húmido {weather.damp_where}.

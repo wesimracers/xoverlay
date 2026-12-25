@@ -40,7 +40,7 @@ internal sealed partial class Blocks
         }
         Word("faster_tyre", TyreWord(crossover.Better));
         Put("faster_by", MathF.Abs(crossover.Gain), FactKind.SecondsPerLap, 1, Trust.Estimated);
-        if (crossover.Better == TyreKind.Dry) StillDamp();
+        if (crossover.Better == TyreKind.Dry && Frame.Weather.Wetness > 1) StillDamp();
     }
 
     /// <summary>The longest stretch where slicks still lose, as long as it is only a small part of the lap.</summary>
