@@ -276,7 +276,8 @@ internal sealed class OverlayHost : IDisposable
         var player = race.Frame.Player;
         if (!race.Live || race.Me < 0 || !item.Overlay.HasData(context)) return false;
         if (_settings.Look.HideInPitBox && player.InPitStall) return false;
-        return (player.Driving && !player.InReplay) || item.Settings.ShowInGarage;
+        // Whoever opens a replay from a file wants to see something: there nobody drives, and all that is switched on is shown.
+        return (player.Driving && !player.InReplay) || (race.IsPast && player.InReplay) || item.Settings.ShowInGarage;
     }
 
     private void Paint(Item item, OverlayContext context, long step)

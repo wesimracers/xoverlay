@@ -364,7 +364,8 @@ internal sealed class SessionText(ICarLibrary cars)
                 case "CarClassShortName": className = Text(lines); break;
                 case "CarClassRelSpeed": speed = Math.Max(0, lines.Whole()); break;
                 case "CarClassColor": classColor = lines.Color(); break;
-                case "CarClassEstLapTime": lap = LapTime(lines); break;
+                // In a replay from a file it is one second for every class.
+                case "CarClassEstLapTime": lap = LapTime(lines) is > 5 and var usual ? usual : float.NaN; break;
                 case "IRating": rating = lines.Whole() is > 0 and var known ? known : -1; break;
                 case "LicString": licence = Text(lines); break;
                 case "LicColor": licenceColor = lines.Color(); break;
