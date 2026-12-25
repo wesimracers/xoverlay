@@ -188,9 +188,6 @@ public sealed class ButtonPlan
     /// <summary>At least one line presses keys, so it matters whether they arrive.</summary>
     public bool Sends => Everything.Any(entry => entry.Value is { Press.Sends: true } or { Long.Sends: true } or { Double.Sends: true } or { Release.Sends: true });
 
-    /// <summary>Every key and mouse button that these lines press, by key number.</summary>
-    public IEnumerable<int> SentKeys => Everything.SelectMany(entry => new[] { entry.Value.Press, entry.Value.Long, entry.Value.Double, entry.Value.Release }).SelectMany(line => line?.Chord?.Down ?? []).Select(key => (int)key).Distinct();
-
     /// <summary>The controllers these lines need, "*" = all.</summary>
     public IEnumerable<string> Devices => Everything.Select(entry => entry.Key).Where(input => input.Kind == InputKind.Controller).Select(input => input.Device).Distinct();
 
