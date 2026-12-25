@@ -30,8 +30,7 @@ internal sealed class FlagNotice() : Notice("flags")
         {
             case RaceEventKind.CautionStarted: Want(race, "flag.caution", 15); break;
             case RaceEventKind.CautionEnded: Want(race, "flag.green", 5); break;
-            // Beside another car there may be no quiet place for a minute, and later on the lap it is still news.
-            case RaceEventKind.LastLap when happened.Car == race.Me: Want(race, "flag.last-lap", Math.Max(45, LapTime(race) * 0.6)); break;
+            case RaceEventKind.LastLap when happened.Car == race.Me: Want(race, "flag.last-lap", 45); break;
             case RaceEventKind.PlayerFinished: Want(race, "flag.finish", 60); break;
         }
     }
