@@ -119,25 +119,9 @@ public sealed class Shape
             (_x, _y) = (x, y);
         }
 
-        public void QuadTo(float cx, float cy, float x, float y)
-        {
-            float x0 = _x, y0 = _y;
-            for (var i = 1; i <= 10; i++)
-            {
-                float t = i / 10f, u = 1 - t;
-                LineTo((u * u * x0) + (2 * u * t * cx) + (t * t * x), (u * u * y0) + (2 * u * t * cy) + (t * t * y));
-            }
-        }
+        public void QuadTo(float cx, float cy, float x, float y) => Bends.Quad(this, 10, _x, _y, cx, cy, x, y);
 
-        public void CubicTo(float c1x, float c1y, float c2x, float c2y, float x, float y)
-        {
-            float x0 = _x, y0 = _y;
-            for (var i = 1; i <= 14; i++)
-            {
-                float t = i / 14f, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-                LineTo((a * x0) + (b * c1x) + (c * c2x) + (d * x), (a * y0) + (b * c1y) + (c * c2y) + (d * y));
-            }
-        }
+        public void CubicTo(float c1x, float c1y, float c2x, float c2y, float x, float y) => Bends.Cubic(this, 14, _x, _y, c1x, c1y, c2x, c2y, x, y);
 
         public void Close() => LineTo(_startX, _startY);
     }

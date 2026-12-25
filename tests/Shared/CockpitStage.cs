@@ -34,7 +34,7 @@ internal sealed class CockpitStage
         Run(seconds);
     }
 
-    private static FontSet Fonts => s_fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
+    public static FontSet Fonts => s_fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
 
     public RaceState Race { get; }
     public RaceInfo Info { get; }

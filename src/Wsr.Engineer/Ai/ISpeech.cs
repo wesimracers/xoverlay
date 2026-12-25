@@ -1,6 +1,6 @@
 namespace Wsr.Engineer.Ai;
 
-public sealed record VoiceInfo(string Name, string Title, IReadOnlyList<string> Languages, bool Feminine);
+public sealed record VoiceInfo(string Name, string Title, IReadOnlyList<string> Languages);
 
 public interface ISpeechToText
 {
@@ -26,9 +26,6 @@ public interface ITextToSpeech
 
     /// <summary>False = it may change words (OpenAI): make the whole clip first, have it checked by a recogniser, then play it.</summary>
     bool Exact { get; }
-
-    /// <summary>Start this long before the clip is needed.</summary>
-    TimeSpan LeadTime { get; }
 
     /// <summary>The driver has pressed the button, so in a few seconds something will be said: open the line now. Returns at once, costs nothing, never fails.</summary>
     void GetReady(string voice, string language)

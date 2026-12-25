@@ -27,7 +27,7 @@ internal static class RaceWorth
 
         var gain = time.Gain + firstMistakes - secondMistakes;
         var deviation = Math.Sqrt(Math.Pow((time.High - time.Low) / (2 * Estimate.NineInTen), 2) + (spread / (first.Count + Pull)) + (spread / (second.Count + Pull)));
-        return (new RaceLap(firstMean, firstMistakes, first.Count, Verdict.NoRealDifference), new RaceLap(secondMean, secondMistakes, second.Count, VerdictOf(time, gain, deviation, Math.Min(first.Count, second.Count), firstMean * 0.001f)));
+        return (new RaceLap(firstMean, firstMistakes, Verdict.NoRealDifference), new RaceLap(secondMean, secondMistakes, VerdictOf(time, gain, deviation, Math.Min(first.Count, second.Count), firstMean * 0.001f)));
 
         float Mistakes(List<float> costs) => (float)((costs.Sum() + (Pull * usual)) / (costs.Count + Pull));
     }

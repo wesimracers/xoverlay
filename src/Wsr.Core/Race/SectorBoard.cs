@@ -19,8 +19,6 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     public int Count { get; private set; }
     /// <summary>The three longest sectors by mean time, in driving order: the ones worth showing.</summary>
     public ReadOnlySpan<int> Shown => _shown.AsSpan(0, _shownCount);
-    /// <summary>Sector the player is in, -1 when unknown.</summary>
-    public int Current { get; private set; } = -1;
 
     /// <summary>
     /// Time of a sector on the car's latest finished lap, as soon as the game has published its time. NaN for the whole lap when a
@@ -46,7 +44,7 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     {
         foreach (var car in _cars) car?.Clear();
         _classes.Clear();
-        (Count, Current, _shownCount, _lapsChosen) = (0, -1, 0, 0);
+        (Count, _shownCount, _lapsChosen) = (0, 0, 0);
     }
 
     public override void Forget(int car) => _cars[car]?.Clear();
@@ -74,7 +72,6 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
                 Array.Fill(sectors.Last, float.NaN);
             }
         }
-        Current = Race.Me < 0 || !Frame.Cars[Race.Me].InWorld ? -1 : byPlace ? SectorAt(starts, Frame.Cars[Race.Me].LapFraction) : Frame.Cars[Race.Me].Sector;
     }
 
     // ---- following a car ----
@@ -188,13 +185,6 @@ public sealed class SectorBoard(RaceState race) : RaceModule(race)
     }
 
     // ---- small things ----
-
-    private static int SectorAt(IReadOnlyList<float> starts, float place)
-    {
-        var sector = starts.Count - 1;
-        while (sector > 0 && starts[sector] > place) sector--;
-        return sector;
-    }
 
     private float At(float[]? times, int sector) => times is null || (uint)sector >= (uint)Count ? float.NaN : times[sector];
 

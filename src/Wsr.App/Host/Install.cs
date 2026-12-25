@@ -87,14 +87,14 @@ internal sealed unsafe class Installation(string folder, string name)
                 Com.Check(((delegate* unmanaged<nint, char*, int>)Com.Method(link, 20))(link, program));
                 Com.Check(((delegate* unmanaged<nint, char*, int>)Com.Method(link, 9))(link, home));
                 Com.Check(((delegate* unmanaged<nint, char*, int>)Com.Method(link, 7))(link, about));
-                Com.Check(((delegate* unmanaged<nint, Guid*, nint*, int>)Com.Method(link, 0))(link, &fileFace, &file));
+                file = Com.Query(link, fileFace);
                 Com.Check(((delegate* unmanaged<nint, char*, int, int>)Com.Method(file, 6))(file, path, 1));
             }
         }
         finally
         {
-            Com.Release(file);
-            Com.Release(link);
+            Com.Release(ref file);
+            Com.Release(ref link);
         }
     }
 
