@@ -8,9 +8,13 @@ using Wsr.Engineer.Workshop;
 namespace Wsr.App.Workshop;
 
 /// <summary>The workshop as one part of the app. As long as the driver wants nothing changed it does nothing and owns nothing.</summary>
-internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Action<string, string, string> tells) : IAppService
+/// <param name="tells">For a driver who does not look at the page: a title, the words, and the name of the page.</param>
+internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Func<bool> drives, Action<string, string, string> tells) : IAppService
 {
-    private bool _told;
+    /// <summary>Seconds. A program that has just started needs a moment until it has a voice.</summary>
+    private const int Settles = 6;
+    private int _seconds;
+    private string _told = "";
 
     public string Name => WorkshopPage.Name;
 
@@ -32,10 +36,17 @@ internal sealed class WorkshopService(WorkshopDesk desk, BuildTools tools, Actio
     public void Check()
     {
         desk.Check();
-        if (_told) return;
-        _told = true;
-        if (desk.Fresh is { } fresh) tells("Your change is in", fresh.Words, WorkshopPage.Name);
-        else if (desk.Said.Length > 0) tells("Your last change is out again", desk.Said, WorkshopPage.Name);
+        if (_seconds++ < Settles || drives()) return;
+        var (title, words) = desk.State switch
+        {
+            { Step: WorkshopStep.Asks } state => ("Your workshop has a question", state.Text),
+            { Step: WorkshopStep.Rests } state => ("Shall your workshop go on?", state.Text),
+            { Step: WorkshopStep.Ready, Powers.Length: > 0 } state => ("Look at your change before it starts", state.Text),
+            { Step: WorkshopStep.Idle } => desk.Fresh is { } fresh ? ("Your change is in", fresh.Words) : ("Your workshop", desk.Said),
+            _ => ("", ""),
+        };
+        if (words.Length == 0 || words == _told) return;
+        tells(title, _told = words, WorkshopPage.Name);
     }
 
     public bool Handle(AppCommand command) => false;
