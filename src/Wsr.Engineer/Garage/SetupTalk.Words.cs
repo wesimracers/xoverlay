@@ -22,7 +22,8 @@ internal sealed partial class SetupTalk
         OtherWishes = Says.Question | Says.Compare | Says.Stop | Says.Next | Says.Try | Says.Helped | Says.Race | Says.Manual;
 
     /// <summary>The word he was asked about, the sentence it stood in, what he was asked before, and what a brain takes the word for.</summary>
-    private sealed record WordQuestion(string Word, GarageWords? Said, Asks Before, Feeling Guess = Feeling.Good, FeelingPhase Where = FeelingPhase.Everywhere);
+    /// <param name="IsAgain">He was asked for other words already.</param>
+    private sealed record WordQuestion(string Word, GarageWords? Said, Asks Before, Feeling Guess = Feeling.Good, FeelingPhase Where = FeelingPhase.Everywhere, bool IsAgain = false);
 
     private WordQuestion? _word;
     /// <summary>The last word that he has explained or used for the first time, in which sentence and when: right after it he can correct it.</summary>
@@ -35,20 +36,27 @@ internal sealed partial class SetupTalk
 
     /// <summary>Everything about the words themselves.</summary>
     /// <returns>Null = there is nothing of that in it. False = somebody else may understand it.</returns>
-    private bool? TakeWord(GarageWords words, RaceState race)
+    private bool? TakeWord(GarageWords words, RaceState race, bool canThink)
     {
-        if (words.Defines.Length > 0 && !IsName(words.Defines, race)) return Learn(words.Defines, words.Complaint, words.Where, words.IsBare ? null : words, race);
-        if (race.Now - _explained.At < CorrectsWithin && (words.Any(Says.Mean) ? words.Complaint != Feeling.Good || words.Unknown == 0 : words.Any(Says.No) && words.HasComplaint))
-            return words.Complaint != Feeling.Good ? Learn(_explained.Word, words.Complaint, words.Where, _explained.Said, race) : AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
+        if (words.Defines.Length > 0) return !IsName(words.Defines, race) && Learn(words.Defines, words.Complaint, words.Where, words.About == GarageWords.Of.Nobody ? null : words, race);
+        if (race.Now - _explained.At < CorrectsWithin)
+        {
+            // "No, the rear."
+            if (words.Any(Says.No | Says.Mean) && (words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both))) return Learn(_explained.Word, words.Meant, words.Where, _explained.Said, race);
+            if (words.Any(Says.Mean) && words.Unknown == 0) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
+        }
         if (_asks == Asks.Word && _word is { } open) return AnswerWord(open, words, race);
-        // A brain takes a word that nobody knows for something: only the driver can say whether that is so.
-        if (words is { FromBrain: true, Puzzle.Length: > 0, HasComplaint: true } && !WasAsked(words.Puzzle)) return !race.Frame.Player.Driving && AskWord(race, new WordQuestion(words.Puzzle, words, _asks, words.Complaint, words.Where));
-        return IsPuzzling(words, race) ? AskWord(race, new WordQuestion(words.Puzzle, words, _asks)) : null;
+        // A brain takes a word that nobody knows for something: only the driver can say whether that is so. When he cannot be asked, it counts for nothing.
+        if (words is { FromBrain: true, Puzzle.Length: > 0, HasComplaint: true }) return MayAsk(words.Puzzle, race) && AskWord(race, new WordQuestion(words.Puzzle, words, _asks, words.Complaint, words.Where));
+        return IsPuzzling(words, canThink) && MayAsk(words.Puzzle, race) ? AskWord(race, new WordQuestion(words.Puzzle, words, _asks)) : null;
     }
 
-    private bool IsPuzzling(GarageWords words, RaceState race) =>
-        words is { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } && !words.Any(OtherWishes) && (Expects ? (words.Has & ~Beside) == 0 : !words.IsBare)
-        && Hears && !race.Frame.Player.Driving && _ignored < MostIgnored && !WasAsked(words.Puzzle) && !IsName(words.Puzzle, race);
+    /// <summary>He has said something about his car, and the deciding word means nothing to us. "It was brutal" is a question for a brain, when there is one.</summary>
+    private bool IsPuzzling(GarageWords words, bool canThink) =>
+        words is { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } && !words.Any(OtherWishes)
+        && (Expects ? (words.Has & ~Beside) == 0 : words.About == GarageWords.Of.Car || (words.About == GarageWords.Of.It && !canThink));
+
+    private bool MayAsk(string word, RaceState race) => Hears && !race.Frame.Player.Driving && _ignored < MostIgnored && !WasAsked(word) && !IsName(word, race);
 
     private bool WasAsked(string word) => _askedAbout.Exists(known => GarageWords.IsSame(known, word));
 
@@ -62,10 +70,11 @@ internal sealed partial class SetupTalk
         return true;
     }
 
-    /// <summary>It is none of the two that he has named, or not what he has understood.</summary>
+    /// <summary>It is none of the two that he has named, or not what he has understood. Whoever cannot say it in other words either is left alone.</summary>
     private bool AskInOtherWords(RaceState race, WordQuestion question)
     {
-        (_word, _explained.At, _shownFor.Minutes) = (question with { Guess = Feeling.Good }, double.NegativeInfinity, -1);
+        if (question.IsAgain) return LeaveWord(race);
+        (_word, _explained.At, _shownFor.Minutes) = (question with { Guess = Feeling.Good, IsAgain = true }, double.NegativeInfinity, -1);
         Ask(race, Asks.Word, "word.other", Sheet());
         return true;
     }
@@ -74,16 +83,27 @@ internal sealed partial class SetupTalk
     private bool? AnswerWord(WordQuestion open, GarageWords words, RaceState race)
     {
         // "Are the rear tyres worn?"
-        if (words.Any(Says.Question) && !words.HasComplaint) return false;
+        if (words.Any(Says.Question) && !words.HasComplaint && words.Unknown > 0) return false;
         if (words.Meant is not Feeling.Good and var means) return words.FromBrain ? AskWord(race, open with { Guess = means, Where = words.Where }) : Learn(open.Word, means, words.Where, open.Said, race);
         if (open.Guess != Feeling.Good && words.Any(Says.Yes) && !words.Any(Says.No)) return Learn(open.Word, open.Guess, open.Where, open.Said, race);
         if (words.Any(Says.Wait)) return null;
-        if (words.Any(Says.Unsure) || (open.Guess != Feeling.Good && words.Any(Says.No))) return AskInOtherWords(race, open);
-        if (words.Any(Says.No | Says.Nothing | Says.Skip)) return LeaveWord(race);
+        if (words.Any(Says.Unsure) || words.DeniesSide || (open.Guess != Feeling.Good && words.Any(Says.No))) return AskInOtherWords(race, open);
+        // A "no" among words that nobody knows belongs to an explanation.
+        if (words.Any(Says.No | Says.Nothing | Says.Skip)) return words.Unknown == 0 && LeaveWord(race);
         // He has something else in mind, or nobody here understands what he has said.
         if (!words.Any(OtherWishes | Says.Test) && float.IsNaN(words.Minutes)) return false;
         CloseWord();
         return null;
+    }
+
+    /// <summary>He was asked what a word means, and nothing in his answer means anything to us. The second time he is left alone, and hears that nobody here knows it.</summary>
+    public bool TakeAnything(RaceState race)
+    {
+        if (_asks != Asks.Word || _word is not { } open) return false;
+        if (!open.IsAgain) return AskInOtherWords(race, open);
+        _ignored++;
+        CloseWord();
+        return false;
     }
 
     /// <summary>With the buttons: the front, the rear or something else, and to what a brain has understood yes or no.</summary>
@@ -113,8 +133,12 @@ internal sealed partial class SetupTalk
     /// <param name="said">Null: he has only explained the word.</param>
     private bool Learn(string word, Feeling means, FeelingPhase where, GarageWords? said, RaceState race)
     {
-        var isCorrected = GarageWords.IsSame(_explained.Word, word) && race.Now - _explained.At < CorrectsWithin;
+        // As long as a question of the plan is open, the plan rests on what the word meant so far.
+        var isCorrected = GarageWords.IsSame(_explained.Word, word) && (race.Now - _explained.At < CorrectsWithin || _asks != Asks.Nothing);
+        var isOnlyWord = said is null;
+        if (isOnlyWord && isCorrected) said = _explained.Said;
         if (_asks == Asks.Word) CloseWord();
+        _ignored = 0;
         word = lab.Words.LastOrDefault(own => GarageWords.IsSame(own.Word, word))?.Word ?? word;
         lab.LearnWord(word, means, where);
         _next.Clear();
@@ -128,6 +152,7 @@ internal sealed partial class SetupTalk
                 lab.Feel(NoteOf(means, clear, race));
                 GoOn(race);
             }
+            else if (isOnlyWord) lab.Feel(NoteOf(means, clear, race));
             else TakeClear(clear, race, canThink: false);
         }
         _explained = (word, said, race.Now);
@@ -139,8 +164,8 @@ internal sealed partial class SetupTalk
     private void Use(OwnWord own, GarageWords words, RaceState race)
     {
         lab.UseWord(own.Word);
+        _explained = (own.Word, words, own.Uses > 0 ? double.NegativeInfinity : race.Now);
         if (own.Uses > 0) return;
-        _explained = (own.Word, words, race.Now);
         SayFirst("word.used", Meaning(own.Word, own.Means, words.Where));
     }
 

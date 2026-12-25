@@ -128,9 +128,14 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
         LookAtLab(race);
         if (_asks != Asks.Nothing && race.Now - _askedAt > StaysOpen)
         {
-            // What a word means he is not asked again. The question before it may still get its answer.
-            if (_asks == Asks.Word) _ignored++;
-            var open = _asks == Asks.Word ? _word!.Before : _asks;
+            // The question before the one about a word may still get its answer. And when he says the word again, he may be asked again.
+            var open = _asks;
+            if (_word is { } word)
+            {
+                _ignored++;
+                _askedAbout.Remove(word.Word);
+                open = word.Before;
+            }
             Close();
             _unanswered = open;
         }

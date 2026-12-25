@@ -87,7 +87,7 @@ internal sealed partial class SetupTalk
     /// <param name="canThink">There is a brain that can answer what he wants to know.</param>
     public bool Take(GarageWords words, RaceState race, bool canThink)
     {
-        var isTaken = TakeWord(words, race) ?? TakeClear(words, race, canThink);
+        var isTaken = TakeWord(words, race, canThink) ?? TakeClear(words, race, canThink);
         if (isTaken && words is { Own: { } own, HasComplaint: true }) Use(own, words, race);
         return isTaken;
     }
@@ -120,7 +120,7 @@ internal sealed partial class SetupTalk
             GoOn(race, isNew: true);
             return true;
         }
-        return words.HasComplaint && Hear(words, race);
+        return words.HasComplaint && Hear(words, race, canThink);
     }
 
     /// <summary>The question was taken back some minutes ago, but he still means it.</summary>
@@ -344,12 +344,16 @@ internal sealed partial class SetupTalk
     // ---- what he feels ----
 
     /// <summary>A complaint outside of a test: noted with its corner. In a race he hears what can be turned from the seat, in the garage the engineer wants to do something about it.</summary>
-    private bool Hear(GarageWords words, RaceState race)
+    /// <returns>False: a brain can say more about it.</returns>
+    private bool Hear(GarageWords words, RaceState race, bool canThink)
     {
         var note = NoteOf(words.Complaint, words, race);
-        lab.Feel(note);
-        var facts = Where(Sheet().Feel(words.Complaint, words.Where), words, race);
         var isRacing = race.Session.IsRace && !RaceTalk.IsOver(race);
+        // In a race it is not the setup when nothing grips any more, but the tyres or the road. Who sees the race knows which.
+        var isForBrain = isRacing && canThink && words.Complaint == Feeling.NoGrip;
+        if (!isForBrain || !words.FromBrain) lab.Feel(note);
+        if (isForBrain) return false;
+        var facts = Where(Sheet().Feel(words.Complaint, words.Where), words, race);
         if (isRacing || _lab.IsFixed)
         {
             var turns = lab.InTheCar(words.Complaint, words.Where, race.Frame.Player.Controls);

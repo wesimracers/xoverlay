@@ -254,13 +254,51 @@ public sealed class TargetTalkTests
         string Asked(string question) => evening.Answer(question).Call.Facts.Facts.Single(fact => fact.Path == "target_corner.where").Text;
     }
 
+    /// <summary>One long turn of the circuit is two corners for us. He says "turn four" and means all of it.</summary>
+    [Fact]
+    public void Both_halves_of_a_turn_get_the_name()
+    {
+        var evening = new Evening(Coach).Drive(Limit, 8);
+        var track = evening.Race.Track;
+        Planted.Set<IReadOnlyList<Corner>>(track, nameof(TrackModel.Corners), [.. track.Corners.Select(corner => corner with { Official = corner.Number > 4 ? corner.Number - 1 : corner.Number })]);
+        Assert.Equal("Copy. Turn four is Esses now.", evening.Tell("Turn four is Esses."));
+        Assert.Equal([4, 5], track.Corners.Where(corner => corner.Own == "Esses").Select(corner => corner.Number));
+    }
+
+    /// <summary>He asks for the worst corner, hears something else, and then gives it its name. And in the box nobody has just driven a corner.</summary>
+    [Fact]
+    public void Standing_it_is_the_corner_that_was_spoken_of_last()
+    {
+        var evening = new Evening(Coach, hasNumbers: false) { Game = frame => frame.Player.InPitStall = true }.Drive(TargetStage.SlowerInside(Limit, 6), 8);
+        Assert.Contains("percent of the lap", evening.Ask("Where am I losing time?"), StringComparison.Ordinal);
+        evening.Tell("Radio check.");
+        evening.Director.BeginsToSpeak(evening.Race);
+        Assert.Equal("Copy. That corner is Karussell now.", evening.Tell("Call that corner Karussell."));
+        Assert.Equal("Karussell", evening.Race.Track.PlaceAt(3560 / TargetStage.Length).Name);
+        // He has said it wrong, and puts it right.
+        evening.Director.BeginsToSpeak(evening.Race);
+        Assert.Equal("Copy. That corner is Hairpin now.", evening.Tell("No, call that corner Hairpin."));
+        Assert.Equal("Hairpin", evening.Race.Track.PlaceAt(3560 / TargetStage.Length).Name);
+    }
+
+    /// <summary>In a mod the corner has no number, only his name.</summary>
+    [Fact]
+    public void He_can_be_reminded_at_a_corner_that_has_only_his_name()
+    {
+        var evening = new Evening(Coach, hasNumbers: false).Drive(Limit, 4);
+        evening.Race.Track.Call(3560 / TargetStage.Length, "Karussell");
+        Assert.Equal("Copy. I'll remind you at Karussell.", evening.Tell("Remind me at Karussell."));
+        evening.Drive(Limit, 1);
+        Assert.Contains(evening.Line.Heard, heard => heard.Call.Name == "order.due");
+    }
+
     [Fact]
     public void A_corner_that_nobody_knows_gets_no_name()
     {
         const string which = "Which corner? Say it right after that corner, or with its number.";
-        // On the first lap none is known yet, and later there is still no turn thirty.
+        // On the first lap none is known yet, and he has just said it right after that corner. Later there is still no turn thirty.
         var evening = new Evening(Coach).Drive(Limit, 1);
-        Assert.Equal(which, evening.Tell("Call this corner Karussell."));
+        Assert.Equal("I don't know this track yet. Tell me again after a few laps.", evening.Tell("Call this corner Karussell."));
         Assert.Equal(which, evening.Drive(Limit, 3).Tell("Turn thirty is Karussell."));
     }
 

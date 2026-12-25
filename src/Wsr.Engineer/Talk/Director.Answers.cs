@@ -17,7 +17,7 @@ public sealed partial class Director
     private const int ProofLines = 3;
     /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
     private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
-    private const double NoteWithin = 60, HalfAnOrder = 15;
+    private const double NoteWithin = 60, HalfAnOrder = 15, SpokenOf = 600;
     /// <summary>So few laps before the flag, "last lap?" asks whether this is it.</summary>
     private const float NearlyOver = 3.5f;
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
@@ -31,8 +31,9 @@ public sealed partial class Director
 
     private int _point = -1;
     private double _pointBy, _proofUntil, _noteAsked = double.NegativeInfinity;
-    /// <summary>Where on the lap he was when he pressed the talk button, NaN when he stood.</summary>
+    /// <summary>Where on the lap he was when he pressed the talk button, NaN when he stood; and the place that the engineer has spoken of last, and when.</summary>
     private float _spokeAt = float.NaN;
+    private (float Fraction, double At) _spokenPlace = (float.NaN, double.NegativeInfinity);
     private (string Track, string Car) _notesFor;
 
     /// <summary>His sentence that the driver has cut off with the button, and how many seconds of it he had heard; and the last one he has heard to its end.</summary>
@@ -120,7 +121,7 @@ public sealed partial class Director
             return true;
         }
         // "How was it?" "Good." There is nothing in it to understand, but it is an answer. A longer one is better off with a brain.
-        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(race, CanThink && heard.Kind == HeardKind.Unsure) == true)
+        if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(heard, race, CanThink) == true)
         {
             Reply(race);
             return true;
@@ -159,7 +160,7 @@ public sealed partial class Director
     /// <summary>The driver presses the talk button: what he says about the car or a corner now belongs to the place where he is. On the race thread.</summary>
     public void BeginsToSpeak(RaceState race)
     {
-        _spokeAt = race.Frame.Player.Driving ? race.Frame.PlayerCar.LapFraction : float.NaN;
+        _spokeAt = race.Frame.Player is { Driving: true, InPitStall: false } ? race.Frame.PlayerCar.LapFraction : float.NaN;
         _desk?.BeginsToSpeak(race);
     }
 
@@ -169,15 +170,19 @@ public sealed partial class Director
     /// </summary>
     private void NameCorner(RaceState race, int turn, string name)
     {
-        var at = turn > 0 ? race.Track.PlaceOf(turn).Fraction : !float.IsNaN(_spokeAt) ? _spokeAt : (_again?.Line?.Facts ?? []).LastOrDefault(fact => fact.Kind == FactKind.Where).Where.Fraction;
-        // A place without a fact is 0, and so is the line. Nobody names that.
-        var place = at > 0 ? race.Track.Call(at, name, moves: true) : default;
+        var facts = new FactSheet(default, sendNames: false);
+        // One long turn can be two corners of ours: both are called so.
+        var places = turn > 0 ? [.. race.Track.Corners.Where(corner => corner.Official == turn).Select(corner => corner.Apex)]
+            : !float.IsNaN(_spokeAt) ? [_spokeAt] : _now - _spokenPlace.At < SpokenOf ? (float[])[_spokenPlace.Fraction] : [];
+        var place = default(Place);
+        for (var i = 0; i < places.Length; i++) place = race.Track.Call(places[i], name, moves: i == 0);
+        _spokenPlace = (place.Fraction, _now);
         if (place.Kind == PlaceKind.Unknown)
         {
-            Answer(race, "corner.which");
+            if (race.Track.Corners.Count == 0) facts.Block("corner").Word("known", "no");
+            Answer(race, "corner.which", new CallSubject(-1) { Facts = facts });
             return;
         }
-        var facts = new FactSheet(default, sendNames: false);
         // The number tells him when it was another corner than he thought.
         if ((place.Name.Length > 0 && turn > 0 ? turn : place.Turn) is > 0 and var number) facts.Block("corner").Add("turn", number, FactKind.Corner);
         if (place.Name.Length > 0) facts.Block("word").Outside("said", place.Name, OwnText.Longest);

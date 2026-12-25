@@ -13,6 +13,12 @@ public sealed class CornerWordsTests
     [InlineData("en", "call turn 5 slippery when wet", 5, "slippery when wet")]
     [InlineData("en", "This corner is called St. Dévote.", 0, "St. Dévote")]
     [InlineData("en", "Call this corner turn five.", 0, "5")]
+    [InlineData("en", "Call this corner five.", 0, "5")]
+    [InlineData("en", "Call this corner number five.", 0, "5")]
+    [InlineData("en", "Call this corner Esses one.", 0, "Esses one")]
+    [InlineData("pt-BR", "Vamos chamar essa curva de Karussell.", 0, "Karussell")]
+    [InlineData("pt-PT", "Podes chamar a esta curva Karussell?", 0, "Karussell")]
+    [InlineData("es-ES", "Vamos a llamar a la curva cinco Karussell.", 5, "Karussell")]
     [InlineData("pt-BR", "Chama essa curva de Karussell.", 0, "Karussell")]
     [InlineData("pt-BR", "a curva cinco se chama S do Senna", 5, "S do Senna")]
     [InlineData("pt-BR", "Essa curva é a Tamburello.", 0, "Tamburello")]
@@ -36,6 +42,8 @@ public sealed class CornerWordsTests
     [InlineData("en", "Call this corner whatever you like but please do it before the race begins", 0, null)]
     [InlineData("en", "Call this corner.", 0, null)]
     [InlineData("pt-BR", "A curva cinco é difícil.", 0, null)]
+    [InlineData("pt-BR", "Como se chama essa curva?", 0, null)]
+    [InlineData("es-ES", "¿Cómo se llama esta curva?", 0, null)]
     [InlineData("es-ES", "La curva cinco es muy lenta.", 0, null)]
     public void A_name_is_taken_only_from_a_sentence_that_gives_one(string language, string said, int turn, string? name)
     {

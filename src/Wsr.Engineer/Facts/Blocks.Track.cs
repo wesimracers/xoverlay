@@ -176,7 +176,6 @@ internal sealed partial class Blocks
 
     // ---- driving ----
 
-    /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
     /// <summary>What he calls corners himself, so that a brain knows what "Karussell" is when he says it.</summary>
     public void CornerNames()
     {
@@ -185,6 +184,7 @@ internal sealed partial class Blocks
         if (names.Length > 0) Sheet.Block("corners").Read("his_names_for_them", names, most);
     }
 
+    /// <summary>A corner in which the driver loses against his own best pass, the worst one first.</summary>
     /// <param name="corner">Our own number of the corner, 0 = the worst.</param>
     public void Corner(int corner = 0)
     {

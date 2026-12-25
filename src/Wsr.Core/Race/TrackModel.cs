@@ -148,6 +148,9 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
     }
 
+    /// <summary>Where an order counts, see <see cref="OrderWhen.AtTurn"/>.</summary>
+    public Place PlaceOf(Order order) => order.Value < 1 ? PlaceAt(order.Value) : PlaceOf((int)order.Value);
+
     /// <summary>The place of the corner with this official number. Without such a corner it is the number alone.</summary>
     public Place PlaceOf(int turn)
     {

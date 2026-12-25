@@ -105,12 +105,26 @@ public sealed class GarageRaceTests : WithFolder
     {
         Race();
         Run(40);
-        Assert.True(Tell("Sleepy all race."));
+        Assert.True(Tell("The car was sleepy all race."));
         Run(60);
         Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next", "word.ask"], Calls);
         Assert.True(Tell("No grip at all, front and rear."));
         Run(20);
         Assert.Equal("Got it. Sleepy means no grip, front and rear.", _line.Heard[^1].Text);
+    }
+
+    /// <summary>He was asked how the race was, and not how the car is.</summary>
+    [Theory]
+    [InlineData("Brutal.")]
+    [InlineData("It was gruesome.")]
+    [InlineData("It was a slugfest.")]
+    public void What_the_race_was_like_is_no_word_for_the_car(string said)
+    {
+        Race();
+        Run(40);
+        Assert.True(Tell(said));
+        Run(60);
+        Assert.Equal(["debrief.ask", "debrief.result", "race.bill", "debrief.next"], Calls);
     }
 
     [Theory]

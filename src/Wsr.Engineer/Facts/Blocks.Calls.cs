@@ -419,7 +419,7 @@ internal sealed partial class Blocks
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf((int)order.Value)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }

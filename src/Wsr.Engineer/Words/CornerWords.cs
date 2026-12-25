@@ -44,9 +44,9 @@ internal static class CornerWords
         if (heard.Kind != HeardKind.Unsure || Find(heard.Said, track) is not var (corner, start, end)) return heard;
         var number = corner.Official > 0 ? corner.Official : WithoutNumber;
         var again = Hearing.Understand($"{heard.Said[..start]}{Lexicon.For(language)["label.corner"][0]} {number}{heard.Said[end..]}", language);
-        // An order waits for a number, and there is none.
-        if (again.Kind == HeardKind.Unsure || (corner.Official == 0 && again.Corner == 0)) return heard;
-        return again with { Corner = corner.Official, At = corner.Apex, Said = heard.Said, Car = heard.Car };
+        if (again.Kind == HeardKind.Unsure) return heard;
+        var order = again.Order is { When: OrderWhen.AtTurn } at && corner.Official == 0 ? at with { Value = corner.Apex } : again.Order;
+        return again with { Corner = corner.Official, At = corner.Apex, Order = order, Said = heard.Said, Car = heard.Car };
     }
 
     private static List<(string Text, int Start, int End)> Parts(string text)
@@ -81,7 +81,7 @@ internal static class CornerWords
                     if (at > 0 && lexicon["garage.denies"].Contains(items[at - 1].Word)) return null;
                     var turn = items[at..end].Find(item => item.Number is not null).Number?.Meanings.FirstOrDefault(meaning => meaning.Kind == FactKind.Corner).Value ?? 0;
                     // "Call this corner turn five."
-                    var number = items[end..^1].TrueForAll(item => lexicon["label.corner"].Contains(item.Word)) && items[^1].Number is { } last && last.Can(FactKind.Corner) ? last.Digits : "";
+                    var number = items[end..^1].TrueForAll(item => lexicon["label.corner"].Contains(item.Word)) && items[^1].Number is { } last ? last.Digits : "";
                     var name = number.Length > 0 ? number : NameIn(said[items[end].Start..], lexicon);
                     // "Turn five is tricky" gives no name. A name begins with a capital, and there is a word in it that we do not know, or only from the names of corners.
                     var isName = isPlain || (number.Length == 0 && name.Length > 0 && !char.IsLower(name[0]) && !said.Contains('?', StringComparison.Ordinal) && Parts(name).Exists(part => IsOfNames(part.Text, lexicon)));

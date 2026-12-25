@@ -122,6 +122,53 @@ public sealed class GarageBrainTests
         Assert.Equal(kept, stage.Lab.Words.SingleOrDefault()?.Means);
     }
 
+    /// <summary>He did not want to explain it, or he has gone to the kitchen. The brain still takes it for something, and that counts for nothing.</summary>
+    [Fact]
+    public async Task Whoever_did_not_explain_his_word_gets_no_guess_noted()
+    {
+        var stage = Garage(SessionKind.Practice);
+        stage.Tell("It feels sleepy.");
+        stage.Live(12);
+        stage.Tell("Forget it.");
+        stage.Live(12);
+        var before = stage.Line.Heard.Count;
+        var (outcome, said, _) = await Ask(stage, "It feels sleepy again", TakesItForSlow, "All right.");
+        stage.Live(12);
+        Assert.Equal((Outcome.Answered, "All right.", before), (outcome, said, stage.Line.Heard.Count));
+        Assert.Empty(stage.Lab.ForAi().Said);
+    }
+
+    /// <summary>Our own ears cannot tell that the Porsche is his. The brain can, and then he is asked.</summary>
+    [Theory]
+    [InlineData("The Porsche is sleepy", "sleepy")]
+    [InlineData("My car sort of sleeps", "sleeps")]
+    public async Task A_word_that_only_the_brain_ties_to_his_car_is_a_guess_too(string said, string word)
+    {
+        var stage = Garage(SessionKind.Practice);
+        var (outcome, _, _) = await Ask(stage, said, TakesItForSlow);
+        stage.Live(12);
+        Assert.Equal((Outcome.Noted, $"By {word}, do you mean slow reactions, on the exit?"), (outcome, stage.Line.Heard[^1].Text));
+        Assert.Empty(stage.Lab.Words);
+    }
+
+    /// <summary>Worn wet tyres on a drying track: in a race "no grip" is a matter of tyres and road, and who sees the race knows which. "We look at that after the race" would help nobody.</summary>
+    [Fact]
+    public async Task No_grip_in_a_race_is_answered_by_whoever_sees_the_race()
+    {
+        const string noGrip = """tool:setup_work {"says":"nothing_of_these","minutes":0,"complaint":"no_grip","where":"everywhere","turn":0,"gear":0,"brake_later_m":0}""";
+        var stage = Garage(SessionKind.Race);
+        stage.Director.CanThink = true;
+        stage.Lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere);
+        stage.GoOut();
+        stage.Live(60);
+        var before = stage.Line.Heard.Count;
+        var (outcome, said, brain) = await Ask(stage, "The car is sleepy", noGrip, "That is the road, not the setup.");
+        stage.Live(12);
+        Assert.Equal((Outcome.Answered, "That is the road, not the setup."), (outcome, said));
+        Assert.Contains("sleepy = no_grip", brain.LastRequest, StringComparison.Ordinal);
+        Assert.DoesNotContain(stage.Said.Skip(before), call => call.StartsWith("feel.", StringComparison.Ordinal));
+    }
+
     /// <summary>He was asked, and explains it as no list of words could hold it.</summary>
     [Fact]
     public async Task His_explanation_goes_through_the_brain_and_back_to_him()

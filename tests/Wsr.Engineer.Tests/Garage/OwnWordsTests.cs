@@ -21,7 +21,7 @@ public sealed class OwnWordsTests
         foreach (var line in Picture.Lines("puzzles.txt"))
         {
             var words = GarageWords.Read(line[1], Languages.Parse(line[0]));
-            var found = words is not { Puzzle.Length: > 0, HasComplaint: false } ? "-" : words.IsBare ? $"alone {words.Puzzle}" : words.Puzzle;
+            var found = words is not { Puzzle.Length: > 0, HasComplaint: false } ? "-" : words.About switch { GarageWords.Of.Nobody => $"alone {words.Puzzle}", GarageWords.Of.It => $"it {words.Puzzle}", _ => words.Puzzle };
             if (found != line[2]) wrong.Add($"{line[0]} \"{line[1]}\" is {line[2]}, not {found}");
         }
         Assert.True(wrong.Count == 0, string.Join('\n', wrong));
@@ -66,7 +66,97 @@ public sealed class OwnWordsTests
     [InlineData("pt-BR", "O cara da frente é bobo.")]
     [InlineData("es-ES", "Estoy nerviosa.")]
     [InlineData("es-ES", "El de delante va nervioso.")]
+    [InlineData("en", "The driver in front was sleepy at the start.")]
+    [InlineData("en", "The Porsche in front is sleepy.")]
+    [InlineData("en", "The safety car is sleepy.")]
+    [InlineData("en", "My brother's car feels sleepy.")]
+    [InlineData("pt-BR", "O piloto da frente tá bobo.")]
+    [InlineData("pt-BR", "O Porsche da frente tá bobo.")]
+    [InlineData("pt-BR", "Fiz uma coisa boba.")]
+    [InlineData("es-ES", "Su coche está nervioso.")]
     public void Said_of_somebody_else_it_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language), His) is { HasComplaint: true });
+
+    /// <summary>"Hard" and "heavy" are words for his car now, and still for everything else.</summary>
+    [Theory]
+    [InlineData("en", "It was a hard race.")]
+    [InlineData("en", "It was a hard fight.")]
+    [InlineData("en", "It's hard to say.")]
+    [InlineData("en", "The hard tyres are faster.")]
+    [InlineData("en", "It's heavy rain.")]
+    [InlineData("en", "Heavy rain is coming.")]
+    [InlineData("pt-BR", "Coloca pneu macio.")]
+    [InlineData("pt-BR", "Os pneus macios são melhores?")]
+    [InlineData("es-ES", "El neumático blando es mejor.")]
+    public void An_ordinary_word_of_his_keeps_its_meaning_elsewhere(string language, string said)
+    {
+        OwnWord[] ordinary = [.. new[] { "hard", "heavy", "macio", "blando" }.Select(word => new OwnWord(word, Feeling.NoGrip, FeelingPhase.Everywhere, 1))];
+        Assert.False(GarageWords.Read(said, Languages.Parse(language), ordinary) is { HasComplaint: true });
+        Assert.True(GarageWords.Read("It feels hard and heavy.", Language.English, ordinary) is { HasComplaint: true });
+    }
+
+    /// <summary>What he says to "what do you mean by sleepy: the front slides, the rear slides, or something else?"</summary>
+    [Theory]
+    [InlineData("en", "It has no grip any more.", Feeling.NoGrip)]
+    [InlineData("en", "The tyres don't grip any more.", Feeling.NoGrip)]
+    [InlineData("en", "It lost all its grip.", Feeling.NoGrip)]
+    [InlineData("en", "It's like it's on ice.", Feeling.NoGrip)]
+    [InlineData("en", "Everywhere.", Feeling.NoGrip)]
+    [InlineData("en", "It slides everywhere.", Feeling.NoGrip)]
+    [InlineData("en", "All four wheels slide.", Feeling.NoGrip)]
+    [InlineData("en", "It doesn't turn any more.", Feeling.Understeer)]
+    [InlineData("en", "The rear doesn't hold.", Feeling.Oversteer)]
+    [InlineData("en", "The second one.", Feeling.Oversteer)]
+    [InlineData("en", "Not the front, the rear.", Feeling.Oversteer)]
+    [InlineData("en", "The front, not the rear.", Feeling.Understeer)]
+    [InlineData("en", "It's not the front.", Feeling.Good)]
+    [InlineData("pt-BR", "Não tem mais aderência.", Feeling.NoGrip)]
+    [InlineData("pt-BR", "Não tinha mais grip nenhum.", Feeling.NoGrip)]
+    [InlineData("pt-BR", "Não segura mais.", Feeling.NoGrip)]
+    [InlineData("pt-BR", "Escorrega as quatro.", Feeling.NoGrip)]
+    [InlineData("pt-BR", "Não é a frente, é a traseira.", Feeling.Oversteer)]
+    [InlineData("pt-BR", "Não é a frente.", Feeling.Good)]
+    [InlineData("pt-PT", "Já não agarra.", Feeling.NoGrip)]
+    [InlineData("pt-PT", "Demora a reagir.", Feeling.SlowToReact)]
+    [InlineData("es-ES", "Ya no tiene agarre.", Feeling.NoGrip)]
+    [InlineData("es-ES", "No tenía nada de agarre.", Feeling.NoGrip)]
+    [InlineData("es-ES", "Ni el morro ni la trasera.", Feeling.Good)]
+    [InlineData("es-419", "No tiene más grip.", Feeling.NoGrip)]
+    [InlineData("es-419", "Se va de las dos puntas.", Feeling.NoGrip)]
+    public void What_he_explains_it_with_is_understood_as_people_say_it(string language, string said, Feeling means) => Assert.Equal(means, GarageWords.Read(said, Languages.Parse(language))?.Meant);
+
+    /// <summary>"The understeer is gone" is good news, "the grip is gone" is not.</summary>
+    [Theory]
+    [InlineData("en", "It doesn't understeer any more.")]
+    [InlineData("pt-BR", "Não sai mais de frente.")]
+    [InlineData("es-ES", "Ya no subvira.")]
+    public void What_is_over_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language))!.HasComplaint);
+
+    /// <summary>Whatever he calls it himself, the driver can say it back to him.</summary>
+    [Fact]
+    public void The_engineers_own_words_for_the_car_are_understood()
+    {
+        var wrong = new List<string>();
+        foreach (var language in Enum.GetValues<Language>())
+            foreach (var means in Enum.GetValues<Feeling>().Where(OwnWord.CanMean))
+            {
+                var name = Speaker.For(language).Say(new Wsr.Engineer.Facts.FactSheet(default, sendNames: false).Block("feel").Feel(means, FeelingPhase.Everywhere).Facts.Single());
+                if (GarageWords.Read(name!, language) is var heard && (heard?.Meant, heard?.Where) != (means, FeelingPhase.Everywhere)) wrong.Add($"{language} \"{name}\" is {means}, not {heard?.Meant} {heard?.Where}");
+            }
+        Assert.True(wrong.Count == 0, string.Join('\n', wrong));
+    }
+
+    /// <summary>A slippery road is no setup work, and neither is a tidy one.</summary>
+    [Theory]
+    [InlineData("en", "The track is slippery.")]
+    [InlineData("en", "Is it slippery out there?")]
+    [InlineData("en", "The car is predictable.")]
+    [InlineData("pt-BR", "A pista tá escorregadia.")]
+    [InlineData("pt-BR", "A pista não tem grip.")]
+    [InlineData("pt-BR", "Tô salvando combustível.")]
+    [InlineData("pt-BR", "A corrida é na Espanha.")]
+    [InlineData("es-ES", "La pista está resbaladiza.")]
+    [InlineData("es-ES", "Estoy salvando gasolina.")]
+    public void What_is_not_about_the_car_is_no_complaint(string language, string said) => Assert.False(GarageWords.Read(said, Languages.Parse(language)) is { HasComplaint: true });
 
     /// <summary>He has written nonsense on the page: "the car" is still the car.</summary>
     [Fact]
@@ -112,7 +202,7 @@ public sealed class OwnWordsTests
     public void He_can_explain_a_word_himself(string language, string said, string word, Feeling means, FeelingPhase where, bool isOnlyThat)
     {
         var words = GarageWords.Read(said, Languages.Parse(language));
-        Assert.Equal((word, means, where, isOnlyThat), (words?.Defines, words?.Complaint, words?.Where, words?.IsBare == true));
+        Assert.Equal((word, means, where, isOnlyThat), (words?.Defines, words?.Complaint, words?.Where, words?.About == GarageWords.Of.Nobody));
     }
 
     [Theory]

@@ -205,7 +205,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
                 inquiry.Forecast(race, before);
                 return "";
             case Forms.SetupName:
-                if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, GarageWords.Read(inquiry.Question, _language, setup.Knows.Words()), out why) is not { } words) return why;
+                var heard = GarageWords.Read(inquiry.Question, _language, setup.Knows.Words());
+                if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, heard, GarageWords.StrangeIn(inquiry.Question, _language), out why) is not { } words) return why;
                 return direct(new Heard(HeardKind.Unsure) { Car = words }, race) ? "" : "The app cannot do anything with that now. Answer him yourself, with get_setup.";
             // A lap that this brain may not see: he hears it from the app itself, in the voice of Windows.
             case Lookups.CompareTarget:

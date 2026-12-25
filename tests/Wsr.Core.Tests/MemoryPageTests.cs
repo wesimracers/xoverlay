@@ -155,8 +155,11 @@ public sealed class MemoryPageTests : WithFolder
         foreach (var track in (string[])["iracing-1", "iracing-2"]) memory.Knowledge.Save(new KnowledgeKey("pace", Sim.IRacing, track, "gt3car"), new Learned([1], []), LearnedJson.Default.Learned);
         var window = Open(memory);
         Assert.True(window.Shows("From your sessions the app has learned 2 things about 2 tracks and 1 car: pace, fuel use, tyre wear, corners, your habits."));
+        // His words belong to no track, and his names for corners to this one.
+        Assert.Contains("Your own words for the car and your names for corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("All tracks");
         window.Click("Sebring", window.FindAll("Sebring").Count - 1);
+        Assert.Contains("Your names for its corners go with it", window.Read().Replace('\n', ' '), StringComparison.Ordinal);
         window.Click("Erase", 1);                   // the first one is for all sessions
         window.Click("Erase for good");
         Assert.Equal("iracing-1", Assert.Single(memory.Knowledge.Places).Track);

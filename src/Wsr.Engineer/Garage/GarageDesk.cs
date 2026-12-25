@@ -6,6 +6,7 @@ using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Talk;
+using Wsr.Engineer.Words;
 using Notice = Wsr.Engineer.Talk.Notice;
 
 namespace Wsr.Engineer.Garage;
@@ -98,13 +99,19 @@ public sealed class GarageDesk
         }
         // "How was it?" "The rear was loose all race." That is noted, and then he hears the numbers.
         var isAsked = _race.IsAsking(race);
-        if (!_setup.Take(isAsked ? words with { IsBare = false } : words, race, canThink)) return _race.Take(words, race, canThink);
+        // "Brutal." That was the race, and no word for the car.
+        if (isAsked && words.About != GarageWords.Of.Car) words = words with { Puzzle = "" };
+        if (!_setup.Take(words, race, canThink)) return _race.Take(words, race, canThink);
         if (isAsked && (words.HasComplaint || _setup.AsksForWord)) _race.TellNow(race);
         return true;
     }
 
     /// <summary>What nobody has understood, but he was asked something: "how was it?" gets no answer that a list of words could hold.</summary>
-    internal bool TakeAnything(RaceState race, bool isForBrain) => _race.TakeAnything(race, isForBrain);
+    internal bool TakeAnything(Heard heard, RaceState race, bool canThink)
+    {
+        var isUnsure = heard.Kind == HeardKind.Unsure;
+        return _race.TakeAnything(race, isUnsure && canThink) || (isUnsure && !canThink && heard.Said.AsSpan().TrimEnd() is not [.., '?'] && _setup.TakeAnything(race));
+    }
 
     /// <summary>The text about a session is ready.</summary>
     public void HasWritten() => _race.HasWritten = true;

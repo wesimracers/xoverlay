@@ -63,6 +63,21 @@ public sealed class OwnWordsTalkTests
         Assert.DoesNotContain(used.Split(',')[0] + ",", Tell(stage, later), StringComparison.Ordinal);
     }
 
+    /// <summary>What "sleepy" really meant: worn wet tyres on a drying track. He says it as one says it, with a "no" in the middle.</summary>
+    [Theory]
+    [InlineData("en", "The car felt sleepy.", "It had no grip any more.", "Got it. Sleepy means no grip, front and rear.")]
+    [InlineData("pt-BR", "O carro tá com sono.", "Não tem mais aderência.", "Entendi. Sono quer dizer falta de aderência na frente e atrás.")]
+    [InlineData("pt-BR", "The car felt sleepy.", "Não tinha mais grip nenhum.", "Entendi. Sleepy quer dizer falta de aderência na frente e atrás.")]
+    [InlineData("pt-PT", "O carro estava a dormir.", "Já não agarrava nada.", "Percebido. A dormir quer dizer falta de aderência na frente e atrás.")]
+    [InlineData("es-ES", "He notado el coche dormido.", "Ya no tenía agarre.", "Entendido. Dormido quiere decir falta de agarre en las cuatro.")]
+    [InlineData("es-419", "El auto anda dormido.", "No agarra más.", "Entendido. Dormido quiere decir falta de agarre en las cuatro.")]
+    public void No_grip_any_more_is_a_meaning_and_not_a_no(string language, string said, string answer, string learned)
+    {
+        var stage = Garage(language);
+        Tell(stage, said);
+        Assert.StartsWith(learned, Tell(stage, answer), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_buttons_give_the_same_three_answers()
     {
@@ -97,6 +112,40 @@ public sealed class OwnWordsTalkTests
         Assert.Equal((Feeling.Understeer, FeelingPhase.Entry), stage.Lab.Propose(setups: false, 45, thorough: false, Feeling.Understeer, FeelingPhase.Entry) is { } plan ? (plan.Complaint, plan.Where) : default);
     }
 
+    /// <summary>Only two words, but he was asked: the front, the rear or something else.</summary>
+    [Fact]
+    public void No_the_rear_is_enough_to_put_him_right()
+    {
+        var stage = Garage();
+        Tell(stage, "It feels sleepy.");
+        Tell(stage, "The front slides.");
+        Assert.StartsWith("Got it. Sleepy means oversteer.", Tell(stage, "No, I mean the rear."), StringComparison.Ordinal);
+        Assert.StartsWith("Got it. Sleepy means no grip, front and rear.", Tell(stage, "No, both."), StringComparison.Ordinal);
+        Assert.StartsWith("Then tell me in other words", Tell(stage, "That's wrong."), StringComparison.Ordinal);
+        Assert.StartsWith("Got it. Sleepy means understeer.", Tell(stage, "Not the rear, the front."), StringComparison.Ordinal);
+    }
+
+    /// <summary>The changes that he proposes rest on what the word meant. Also a long time later, and for a word that he has known for weeks.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_new_meaning_changes_the_plan_that_is_on_the_table(bool isOld)
+    {
+        var stage = Garage();
+        if (isOld)
+        {
+            stage.Lab.LearnWord("sleepy", Feeling.NoGrip, FeelingPhase.Everywhere);
+            stage.Lab.UseWord("sleepy");
+        }
+        Tell(stage, "It feels sleepy.");
+        if (!isOld) Tell(stage, "It has no grip.");
+        Tell(stage, "45 minutes.");
+        stage.Live(90);
+        Assert.Contains("springs", string.Join(' ', stage.Line.Heard.Select(heard => heard.Text)), StringComparison.Ordinal);
+        Assert.StartsWith("Got it. Sleepy means slow reactions. I'd start with this", Tell(stage, "Sleepy means it reacts slowly."), StringComparison.Ordinal);
+        Assert.DoesNotContain("springs", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
+    }
+
     /// <summary>A long time later "no" is about something else.</summary>
     [Fact]
     public void A_no_to_another_question_changes_no_word()
@@ -122,6 +171,43 @@ public sealed class OwnWordsTalkTests
         // Two questions without an answer, and then none any more.
         Assert.False(stage.Tell("It feels moody."));
         Assert.Empty(stage.Lab.Words);
+    }
+
+    [Fact]
+    public void Whoever_cannot_say_it_is_not_asked_a_third_time()
+    {
+        var stage = Garage();
+        Tell(stage, "It feels sleepy.");
+        Assert.Equal("Then tell me in other words what the car does.", Tell(stage, "I don't know."));
+        Assert.Equal("Understood.", Tell(stage, "I don't know."));
+        Tell(stage, "It feels floaty.");
+        Assert.Equal("Then tell me in other words what the car does.", Tell(stage, "You know, like my grandmother on a Sunday."));
+        Assert.False(stage.Tell("Like she had too much cake."));
+        Assert.Empty(stage.Lab.Words);
+    }
+
+    /// <summary>The question came while he was in the kitchen. When he says the word again he wants to talk about it.</summary>
+    [Fact]
+    public void A_question_that_he_has_not_heard_comes_again_when_he_says_the_word_again()
+    {
+        var stage = Garage();
+        Tell(stage, "It feels sleepy.");
+        stage.Live(160);
+        Assert.StartsWith("What do you mean by sleepy", Tell(stage, "It feels sleepy."), StringComparison.Ordinal);
+        Assert.StartsWith("Got it.", Tell(stage, "No grip."), StringComparison.Ordinal);
+    }
+
+    /// <summary>"It was brutal" can be the car or the race. A brain knows, and without one he asks at worst once.</summary>
+    [Theory]
+    [InlineData("It's sleepy.")]
+    [InlineData("It was gruesome.")]
+    public void What_can_be_the_race_too_is_left_to_a_brain(string said)
+    {
+        var stage = Garage();
+        stage.Director.CanThink = true;
+        Assert.False(stage.Tell(said));
+        Assert.StartsWith("What do you mean by sleepy", Tell(stage, "The car is sleepy."), StringComparison.Ordinal);
+        Assert.StartsWith("What do you mean by", Tell(Garage(), said), StringComparison.Ordinal);
     }
 
     [Fact]

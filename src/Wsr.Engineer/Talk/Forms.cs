@@ -86,9 +86,10 @@ internal static class Forms
 
     /// <summary>What he has said about the car, in the words of our own hearing.</summary>
     /// <param name="said">His words as they were understood.</param>
-    /// <param name="heard">The same as we read it ourselves. A word that he has explained counts more than what a brain takes it for, and one that nobody knows makes its complaint a guess.</param>
+    /// <param name="heard">The same as we read it ourselves. A word that he has explained counts more than what a brain takes it for.</param>
+    /// <param name="strange">The one word in it that nobody knows, which makes the complaint of the brain a guess.</param>
     /// <returns>Null when there is nothing in it.</returns>
-    public static GarageWords? SetupFrom(string form, string said, GarageWords? heard, out string why)
+    public static GarageWords? SetupFrom(string form, string said, GarageWords? heard, string strange, out string why)
     {
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(form), out var root);
         why = "";
@@ -97,7 +98,7 @@ internal static class Forms
         var words = new GarageWords
         {
             Text = said, Has = metres < 0 ? says | Says.Earlier : metres > 0 ? says | Says.Later : says, Minutes = minutes is > 0 and <= OneDay ? (float)minutes : float.NaN, Complaint = GarageLookups.FeelingOf(root.Text("complaint")), Where = GarageLookups.PhaseOf(root.Text("where")),
-            Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN, FromBrain = true, Puzzle = heard is { HasComplaint: false } ? heard.Puzzle : "",
+            Turn = Whole("turn", 99), Gear = Whole("gear", 9), Metres = metres is > 0 or < 0 ? Math.Abs((float)metres) : float.NaN, FromBrain = true, Puzzle = heard is { HasComplaint: true } ? "" : heard is { Puzzle.Length: > 0 } ? heard.Puzzle : strange,
         };
         if (heard is { Own: { } own, HasComplaint: true }) words = words with { Complaint = heard.Complaint, Where = heard.Where, Own = own };
         if (words.Has != Says.None || !float.IsNaN(words.Minutes) || words.HasComplaint) return words;

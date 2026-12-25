@@ -82,6 +82,8 @@ public static class Hearing
     {
         if (CornerWords.Naming(said, language) is var (turn, name)) return new Heard(HeardKind.NameCorner, name) { Corner = turn, Said = said };
         var (heard, words) = (Understand(said, language), GarageWords.Read(said, language, own));
+        // "It's slow to turn in" is no question about lap times.
+        if (heard.Kind == HeardKind.Question && words is { HasComplaint: true } && !words.Any(Says.Question)) heard = Heard.Unsure;
         // "Copy" and "quiet" stand alone too, but nobody has to ask what they mean.
         if (heard.Kind != HeardKind.Unsure && words is { Puzzle.Length: > 0 }) words = words.Has is Says.None or Says.Question ? null : words with { Puzzle = "" };
         return heard with { Said = said, Car = words };
