@@ -43,6 +43,50 @@ public sealed class QuietRaceTests : IDisposable
         Console.WriteLine($"focus timeout before {before}, during {during}, after {after}; {string.Join("; ", guard.Interruptions.Select(item => $"{item.Program} {item.Result} {item.Times}x"))}");
     });
 
+    /// <summary>He has left the game for the window of this app. Then nobody disturbs a race, and above all nobody sends him back into it.</summary>
+    [Fact]
+    public void Whoever_works_in_our_own_window_is_not_sent_back_to_the_game() => OnWindowThread(() =>
+    {
+        // Without a menu: the Alt key that brings it to the front would open it and wait in it for ever.
+        const uint popup = 0x80000000, visible = 0x10000000;
+        var game = Copy("WsrFakeGame");
+        using var guard = new QuietRace(action => action(), _folder);
+        guard.Apply(new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } });
+        var running = Start(game, "game 14");
+        Pump(() => Foreground() == running.Id, 4);
+        Assert.Equal(running.Id, Foreground());
+        var ours = User32.CreateWindowEx(0, "STATIC", "wesimracers test", popup | visible, 100, 100, 400, 300, 0, 0, Kernel32.GetModuleHandle(0), 0);
+        ToFront(ours);
+        Pump(() => Foreground() == Environment.ProcessId, 3);
+        Assert.Equal(Environment.ProcessId, Foreground());
+        Start(Copy("WsrFakePopup"), "popup 30");
+        Pump(() => Shows("WsrFakePopup"), 6);
+        Pump(() => false, 1.5);
+        Assert.NotEqual(running.Id, Foreground());
+        Assert.True(Shows("WsrFakePopup"));
+        Assert.DoesNotContain(guard.Interruptions, item => item.Program == "WsrFakePopup");
+        // Back in the game everything is as before.
+        running.Refresh();
+        ToFront(running.MainWindowHandle);
+        Pump(() => Foreground() == running.Id, 3);
+        Start(Copy("WsrFakePopup2"), "popup 30");
+        Pump(() => guard.Interruptions.Any(item => item.Program == "WsrFakePopup2"), 6);
+        Assert.Contains(guard.Interruptions, item => item.Program == "WsrFakePopup2");
+        User32.DestroyWindow(ours);
+    });
+
+    /// <summary>Whoever has just used the keyboard may come to the front.</summary>
+    private static unsafe void ToFront(nint window)
+    {
+        const uint up = 2;
+        const ushort alt = 0x12;
+        var input = new SentInput { Type = 1, Key = alt };
+        InputApi.SendInput(1, &input, sizeof(SentInput));
+        User32.SetForegroundWindow(window);
+        input.KeyFlags = up;
+        InputApi.SendInput(1, &input, sizeof(SentInput));
+    }
+
     [Fact]
     public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
     {
@@ -135,7 +179,7 @@ public sealed class QuietRaceTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
+        foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakePopup2", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);
