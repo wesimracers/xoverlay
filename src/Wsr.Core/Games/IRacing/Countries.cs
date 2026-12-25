@@ -10,5 +10,5 @@ internal static class Countries
         + "VUVAVEVNVIWFEHYEZMZWGBGBGBGBBQCWSXSY";
 
     /// <summary>Empty when there is no country of this number.</summary>
-    public static string Code(int number) => number > 0 && number * 2 <= Codes.Length ? Codes.Substring((number - 1) * 2, 2).Trim() : "";
+    public static string Code(int number) => number > 0 && number <= Codes.Length / 2 ? Codes.Substring((number - 1) * 2, 2).Trim() : "";
 }
