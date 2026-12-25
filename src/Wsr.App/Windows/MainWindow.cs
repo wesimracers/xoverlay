@@ -80,7 +80,7 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
         if (_open is { } window)
         {
             // Of a window that is there already "restore" would make a maximised one small.
-            User32.ShowWindow(window.Handle, User32.IsIconic(window.Handle) ? User32.SW_RESTORE : User32.SW_SHOW);
+            User32.ShowWindow(window.Handle, User32.SW_RESTORE);
             User32.SetForegroundWindow(window.Handle);
             return;
         }
@@ -428,7 +428,6 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>He has moved it, or Windows has. A minimised one stays what it was before.</summary>
     private void NotePlace()
     {
-        if (User32.IsIconic(Handle)) return;
         User32.GetWindowRect(Handle, out var now);
         var covers = Box.FromEdges(now.Left, now.Top, now.Right, now.Bottom);
         _stands = User32.IsZoomed(Handle) ? _stands with { Covers = covers, Maximised = true } : (covers, covers, false);
