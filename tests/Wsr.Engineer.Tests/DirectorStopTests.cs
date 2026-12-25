@@ -197,19 +197,21 @@ public sealed class DirectorStopTests
     [InlineData("Confirm", 0, true, "pit.set")]
     [InlineData("Yes", 0, true, "pit.set")]
     [InlineData("Yes", 12, false, "pit.ask")]
+    [InlineData("Yes", 25, false, "pit.ask")]
+    [InlineData("Confirm", 25, false, "pit.ask")]
     [InlineData("No", 0, false, "radio.copy")]
     public void A_yes_to_his_proposal_for_the_stop_sets_it_and_a_late_one_brings_the_question_back(string said, double seconds, bool isSent, string answer)
     {
         var race = new DirectorRace();
-        race.Desk.Supported = true;
         race.To(5, 0.05f);
-        race.Stops(5);
+        race.Stops(6);
         Assert.True(race.Until(() => race.Said.LastOrDefault() == "pit.ask"), race.Story());
         race.Run(seconds + 0.1);
+        var heard = race.Line.Heard.Count;
         Assert.True(race.Director.Handle(Hearing.Understand(said, Language.English), race.Race));
         Assert.Equal(isSent, race.Desk.State == PitDeskState.Set);
-        Assert.True(race.Until(() => race.Line.Heard[^1].Call.Name == answer && race.Line.State == LineState.Silent, 25), race.Story());
-        Assert.Equal(answer == "pit.ask", race.Desk.State == PitDeskState.Waiting);
+        Assert.True(race.Until(() => race.Line.Heard.Count > heard && race.Line.State == LineState.Silent, 25), race.Story());
+        Assert.Equal((answer, answer == "pit.ask"), (race.Line.Heard[heard].Call.Name, race.Desk.State == PitDeskState.Waiting));
     }
 
     [Fact]

@@ -105,6 +105,22 @@ public sealed class TalkRadioTests
         Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
     }
 
+    /// <summary>A touch can be a yes to what he has asked. The contact of a worn button that breaks at the beginning is none, and nothing of the words is lost.</summary>
+    [Fact]
+    public void A_press_that_breaks_off_at_its_beginning_is_no_touch()
+    {
+        var stage = new TalkStage();
+        stage.Down(Hard);
+        stage.Run(0.1).Up();
+        stage.Run(0.15).Down(Hard);
+        stage.Run(1).Up();
+        stage.UntilSilent();
+
+        Assert.Equal(0, stage.Taps);
+        Assert.Equal([Fuel], stage.Speaker.Said);
+        Assert.Equal((1, 1), (stage.Quick.Started, stage.Microphone.Opened));
+    }
+
     [Fact]
     public void A_button_that_sticks_counts_as_let_go_after_a_minute()
     {
