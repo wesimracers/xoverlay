@@ -57,9 +57,9 @@ internal sealed partial class SetupTalk
     {
         if (words is not { Puzzle.Length: > 0, HasComplaint: false, FromBrain: false } || words.Any(OtherWishes) || (canThink && words.Unknown > GarageWords.TooManyUnknown)) return false;
         if (!Expects) return words.About == GarageWords.Of.Car || (words.About == GarageWords.Of.It && !canThink);
-        // "What bothers you most?" "Sleepy." But a strange word that says how long he has or whose setup it is has nothing to do with the car.
-        var isAboutCar = words.About == GarageWords.Of.Car || _asks == Asks.Complaint || (_asks == Asks.Nothing && _test is { Phase: TestPhase.Ask });
-        return isAboutCar && (words.Has & ~(Beside | Says.Unsure)) == 0;
+        // "What bothers you most?" "Sleepy." But a strange word that says how long he has, whose setup it is or how much better it was ("marginally") has nothing to do with the car.
+        var isAboutCar = words.About == GarageWords.Of.Car || _asks == Asks.Complaint || (words.About == GarageWords.Of.It && _asks == Asks.Nothing && _test is { Phase: TestPhase.Ask });
+        return isAboutCar && (words.Has & ~(Beside | Says.Unsure | Says.Before | Says.After)) == 0;
     }
 
     private bool MayAsk(string word, RaceState race) => Hears && !race.Frame.Player.Driving && _ignored < MostIgnored && !WasAsked(word) && !IsName(word, race);

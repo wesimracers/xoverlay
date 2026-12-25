@@ -260,8 +260,8 @@ internal sealed partial class SetupTalk(SetupLab lab, Func<AppSettings> settings
 
     private void FollowTest(RaceState race, TestForAi test)
     {
-        // The next thing comes when he has said the last one.
-        if (Waits is not null || _next.Count > 0) return;
+        // The next thing comes when he has said the last one, and no second question while he waits to hear what a word means: the same buttons answer both.
+        if (Waits is not null || _next.Count > 0 || AsksForWord) return;
         var drives = race.Frame.Player.Driving;
         switch (test.Phase)
         {

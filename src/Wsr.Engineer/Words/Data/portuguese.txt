@@ -481,7 +481,7 @@ garage.yes = sim | claro | pode ser | vamos | bora | vamos nessa | vamos la | ok
 garage.no = nao | agora nao | hoje nao | esquece | esquece isso | ^ mais tarde $ | ^ depois $ | deixa | deixa para la | nao quero | nem pensar | fica para depois | outra hora | nao obrigado | melhor nao | agora nao quero
 garage.long = a noite toda | a noite inteira | toda a noite | o dia todo | o dia inteiro | todo o tempo do mundo | tempo de sobra | quanto precisar | quanto voce precisar | o tempo que for preciso | sem limite | sem pressa
 garage.wait = espera | espera ai | calma | um momento | um segundo | um minutinho | so um segundo | so um minuto | ainda nao | deixa eu pensar | deixa-me pensar | me da
-garage.better = melhor | melhorou | melhorando | melhores | mais facil | gostei | bem melhor | muito melhor | ficou bom | ficou boa | mais facil de guiar | prefiro
+garage.better = melhor | melhorzinho | melhorzinha | melhorou | melhorando | melhores | mais facil | gostei | bem melhor | muito melhor | ficou bom | ficou boa | mais facil de guiar | prefiro
   | melhor que * antes | melhor do que * antes | melhor que * primeir~ | melhor do que * primeir~ | melhor que * anterior | melhor do que * anterior
 garage.same = igual | a mesma coisa | mesma coisa | o mesmo | sem diferenca | nao mudou nada | nao mudou | nenhuma diferenca | nao senti diferenca | nao senti * diferenca | nao sinto * diferenca | tudo igual | na mesma | iguais | igual a antes | como antes | do mesmo jeito | igual ao * anterior | igual a * anterior | igual ao * primeiro | igual a * primeira
 garage.worse = pior | piorou | nao gostei | horrivel | pessimo | mais dificil | ruim | piorando | mais dificil de guiar | pior que * antes | pior do que * antes | pior que * primeir~ | pior do que * primeir~ | pior que * anterior | pior do que * anterior
@@ -602,7 +602,7 @@ car.plain = otimo | otima | excelente | perfeito | perfeita | maravilhoso | mara
   | estranho | estranha | esquisito | esquisita | engracado | especial | interessante | ruim | mau | pessimo | pessima | merda | bosta | lixo | porcaria | droga | fodido | fodida | cagado | cagada | zoado | zoada | ferrado | ferrada | desastre | horrivel | impossivel | inguiavel | dificil | facil | complicado | complicada | diferente | normal | louco | louca
   | doido | doida | tarde | cedo | frio | fria | quente | calor | escuro | noite | dia | divertido | divertida | chato | chata | cansativo | caro | cara | barato | novo | nova | velho | velha | usado | usada | gasto | gasta | gastos | gastas | careca | carecas | pronto | pronta | hora
   | corrida | volta | voltas | sessao | treino | jogo | pista | curva | verdade | certo | errado | importante | vazio | cheio | aberto | fechado | parado | quebrado | quebrada | partido | partida | destruido | destruida | danificado | batido | batida | redondo | redondinho | voando | ligado | desligado | conectado | desconectado | legalizado | tremendo | vibrando | puxando | puxa | segunda | sexta | sabado | domingo
-  | maravilha | melhorzinho | melhorzinha | esquentando | esfriando | ventando | valendo | osso | alugado | emprestado | avariado | avariada
+  | maravilha | esquentando | esfriando | ventando | valendo | osso | alugado | emprestado | avariado | avariada
   | espanha | hum
   | foguete | sonho | piada | monstro | funcionando | carregando | acabando | chovendo
   | amanha | possivel | combinado | melhorando | piorando | nenhum | nenhuma | alguma | algum | outro | outra | jantar | mulher | casa | cerveja | cafe | trabalho | esperado

@@ -405,6 +405,23 @@ public sealed class OwnWordsTalkTests
         Assert.NotEqual(TestPhase.Ask, stage.Lab.ForAi().Test!.Phase);
     }
 
+    /// <summary>He thinks about it, and nobody asks him something else meanwhile: "better" on the wheel means "the front slides" now.</summary>
+    [Fact]
+    public void In_a_test_there_is_never_more_than_one_question()
+    {
+        var stage = GarageTalkTests.AtFirstChangeDriven();
+        Tell(stage, "It's more sleepy than before.");
+        Assert.Equal("word.ask", stage.Said.Last());
+        stage.Live(60);
+        Assert.Equal("word.ask", stage.Said.Last());
+        Press(stage, CommandKind.WorseThanBefore);
+        Assert.Equal((Feeling.Oversteer, "test.feeling"), (stage.Lab.Words.Single().Means, stage.Said.Last()));
+    }
+
+    /// <summary>"Better, the same or worse?" A strange word alone says how much, and not what the car does.</summary>
+    [Fact]
+    public void How_much_better_it_was_is_no_word_for_the_car() => Assert.False(GarageTalkTests.AtFirstChangeDriven().Tell("Marginally."));
+
     [Fact]
     public void A_word_that_we_know_means_something_else_only_when_he_says_so()
     {

@@ -470,7 +470,7 @@ garage.yes = sí | si | claro | vale | dale | venga | vamos | de acuerdo | perfe
 garage.no = no | ahora no | hoy no | ^ mas tarde $ | ^ luego $ | ^ despues $ | no gracias | olvidalo | otro dia | no quiero | mejor no | dejemoslo | dejalo estar
 garage.long = toda la noche | todo el dia | la noche entera | todo el tiempo del mundo | tiempo de sobra | el tiempo que haga falta | lo que haga falta | sin limite | sin prisa
 garage.wait = espera | un momento | un segundo | un minutito | todavia no | aun no | dejame pensar | dame
-garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores | prefiero
+garage.better = mejor | mejorcito | mejorcita | mejoro | mejorado | mejora | me gusta | me gusto | mas facil | mucho mejor | bastante mejor | mejores | prefiero
   | mejor que * antes | mejor que * primer~ | mejor que * anterior
 garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales | como antes | igual que * antes | igual que * anterior | igual que * primer~
 garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado | peor que * antes | peor que * primer~ | peor que * anterior
