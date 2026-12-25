@@ -69,7 +69,7 @@ internal static class AskReport
             {
                 failed = parts.Quick.Part is not null;
                 Print(error.Message);
-                if (Hearing.Nearest(question, spoken) is not { } topic || !Direct(new Heard(HeardKind.Question, topic))) Print(phrases.Say("radio.not-understood", new FactSheet(rules.Units, rules.Names))!.Text);
+                if (Hearing.Nearest(question, spoken) is not { } topic || !Direct(new Heard(HeardKind.Question, topic))) Print(phrases.Say("radio.unknown", new FactSheet(rules.Units, rules.Names))!.Text);
             }
         }
         return failed ? 1 : 0;

@@ -62,13 +62,13 @@ internal sealed partial class Blocks
     {
         var (front, back) = _order.PlaceOf(car) < _order.PlaceOf(race.Me) ? (car, race.Me) : (race.Me, car);
         var isClosing = InRace && Gap(front, back, withTrend);
-        // Outside of races it is how much quicker the best lap is. For a moment the order can be older than the times.
-        if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second) && second.GapToLeader - OrZero(first.GapToLeader) is >= 0 and var quicker) Put("gap", quicker, FactKind.Seconds, 1);
+        // Outside of races it is how much quicker the best lap is.
+        if (!race.Session.IsRace && race.Standings.TryRow(front, out var first) && race.Standings.TryRow(back, out var second)) Put("gap", second.GapToLeader - OrZero(first.GapToLeader), FactKind.Seconds, 1);
         if (!withTrend) return;
-        if (Quicker(race.Me, car) is var pace && !float.IsNaN(pace))
+        if (Quicker(race.Me, car) is var quicker && !float.IsNaN(quicker))
         {
-            Sheet.Word("faster", pace == 0 ? "equal" : pace > 0 ? "me" : "him");
-            if (pace != 0) Sheet.Add("faster_by", MathF.Abs(pace), FactKind.SecondsPerLap, 1);
+            Sheet.Word("faster", quicker == 0 ? "equal" : quicker > 0 ? "me" : "him");
+            if (quicker != 0) Sheet.Add("faster_by", MathF.Abs(quicker), FactKind.SecondsPerLap, 1);
         }
         if (IsOn && isClosing) Catch(front, back);
     }

@@ -1,6 +1,5 @@
 using Wsr.Core.Race;
 using Wsr.Engineer.Ai;
-using Wsr.Engineer.Ears;
 using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Talk;
@@ -161,7 +160,7 @@ public sealed partial class Radio
             Settle();
             Go(() => CalmAsync(question.Since));
             // The line may have broken for good while he was talking.
-            if (press.Fault is null && !press.Line.IsClosed) await Wait(_setup.Parts.Listener == LocalEars.Id ? LocalEars.Patience + 5 : LongestWaitForWords);
+            if (press.Fault is null && !press.Line.IsClosed) await Wait(LongestWaitForWords);
             if (_question == question) NotHeard(question, press.Fault ?? (press.Line.IsClosed ? await press.Line.Ended : null) ?? AiFaults.New(AiErrorKind.Timeout, press.Line.Voice.Provider, "no_words").Error);
         });
     }
@@ -190,7 +189,7 @@ public sealed partial class Radio
     private Link OpenLine(ILiveVoice voice, IReadOnlyList<string> names)
     {
         var (settings, parts) = (_setup.Settings, _setup.Parts);
-        IReadOnlyList<string> words = [.. names, .. _setup.Knows.Words().Select(own => own.Word), .. Hearing.RacingWords(_language)];
+        IReadOnlyList<string> words = [.. names, .. Hearing.RacingWords(_language)];
         var line = _link = new Link(voice, new LiveVoiceRequest(parts.Voice.Model, parts.VoiceName, settings.Language, Rules.OfTheVoice(settings.Character), _story.ForVoice(), words));
         Go(async () =>
         {
@@ -282,7 +281,7 @@ public sealed partial class Radio
         var isSilent = why.Code == "nothing_heard";
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
-        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));
+        else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" => "radio.no-hearing", _ => "radio.offline" }, why.Message));
         Settle();
     }
 }

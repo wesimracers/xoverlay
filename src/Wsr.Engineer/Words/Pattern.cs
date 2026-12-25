@@ -13,8 +13,8 @@ internal readonly record struct Item(string Word, int Start, int End, FoundNumbe
 
 /// <summary>
 /// A few words to look for: "word~" any ending, "=tirar" any form of a regular Portuguese or Spanish verb, "*" up to three and "**" up to eight
-/// other words, "#" a number, "#laps" a number of laps, "#more" one of more laps, "#turn" that of a corner, "#sec" seconds or no unit, "#rate" seconds
-/// and "#use" litres per lap, "@" another car, "^" and "$" the start and the end of the clause.
+/// other words, "#" a number, "#laps" a number of laps, "#turn" that of a corner, "#sec" seconds or no unit, "#rate" seconds and "#use" litres per lap, "@" another car,
+/// "^" and "$" the start and the end of the clause.
 /// </summary>
 internal sealed class Pattern
 {
@@ -77,7 +77,6 @@ internal sealed class Pattern
     private static bool Fits(string wanted, in Item item)
     {
         if (wanted == "#") return IsNumber(item);
-        if (wanted == "#more") return item.Number is { More: true } laps && laps.Can(FactKind.Laps);
         if (wanted[0] == '#')
             return KindOf(wanted) is var kind && ((item.Fact is { } entry && entry.Fact.Kind == kind && !float.IsNaN(entry.Fact.Value))
                 || (item.Number is { } number && (number.Can(kind) || (kind == FactKind.Seconds && (number.Bare || number.Can(FactKind.Minutes))))));
