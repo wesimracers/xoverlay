@@ -114,22 +114,15 @@ internal static unsafe partial class Programs
     private static partial int CloseHandle(nint handle);
 
     /// <param name="names">Names without ".exe".</param>
-    public static bool Runs(IReadOnlyList<string> names) => FirstOf(names, null);
+    public static bool Runs(IReadOnlyList<string> names) => Running(names).Count > 0;
 
     /// <summary>Those of the names that run now, from one look.</summary>
     public static IReadOnlyCollection<string> Running(IReadOnlyList<string> names)
     {
-        var found = new HashSet<string>();
-        FirstOf(names, found);
-        return found;
-    }
-
-    /// <summary>Stops at the first one, unless all are to be collected.</summary>
-    private static bool FirstOf(IReadOnlyList<string> names, HashSet<string>? all)
-    {
         const uint processes = 2;
+        var found = new HashSet<string>();
         var list = CreateToolhelp32Snapshot(processes, 0);
-        if (list is 0 or -1) return false;
+        if (list is 0 or -1) return found;
         try
         {
             var entry = new ProcessEntry { Size = (uint)sizeof(ProcessEntry) };
@@ -137,14 +130,10 @@ internal static unsafe partial class Programs
             {
                 var file = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.File);
                 if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) file = file[..^4];
-                for (var i = 0; i < names.Count; i++)
-                {
-                    if (!file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) continue;
-                    if (all is null) return true;
-                    all.Add(names[i]);
-                }
+                foreach (var name in names)
+                    if (file.Equals(name, StringComparison.OrdinalIgnoreCase)) found.Add(name);
             }
-            return all is { Count: > 0 };
+            return found;
         }
         finally
         {
