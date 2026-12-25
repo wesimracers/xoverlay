@@ -80,7 +80,7 @@ public sealed class TipTalkTests
         evening.Drive(With("slow inside", 6), 13, Spread);
         int[] laps = [.. evening.Coached.Where(tip => tip.Call.Name == "lap.tip" && !tip.IsSlip).Select(tip => (int)((tip.From - began) / LapTime)).Distinct()];
         // Three laps in a row, six of silence about this corner, and once more.
-        Assert.True(laps.Length >= 4 && laps[..3].SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
+        Assert.True(laps.Length >= 4 && laps.AsSpan(0, 3).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
         // The time of the lap he hears all the same.
         Assert.True(evening.Said("lap.time").Count() >= 6, Story(evening));
     }
