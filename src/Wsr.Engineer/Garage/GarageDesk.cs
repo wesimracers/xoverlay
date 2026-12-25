@@ -27,7 +27,9 @@ public sealed class GarageDesk
     public GarageDesk(SetupLab lab, Func<AppSettings> settings, ICarLibrary? cars = null, Func<CarOfManual, string>? manual = null, IRaceArchive? archive = null)
     {
         var textOf = manual ?? (static _ => "");
-        (_setup, _race) = (new SetupTalk(lab, settings), new RaceTalk(archive, settings));
+        _setup = new SetupTalk(lab, settings);
+        // One question at a time.
+        _race = new RaceTalk(archive, settings, () => _setup.AsksForWord);
         _manual = new ManualTalk(textOf, settings, () => _setup.Card);
         // One thing at a time: while they test a setup he does not teach how to drive.
         Notices = [_race, _setup, _manual, new WheelNotice(() => _setup.IsAtWork), new ClickNotice(() => _setup.ClicksDoNotHelp && !_setup.IsAtWork)];

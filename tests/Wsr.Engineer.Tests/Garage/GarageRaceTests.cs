@@ -113,6 +113,20 @@ public sealed class GarageRaceTests : WithFolder
         Assert.Equal("Got it. Sleepy means no grip, front and rear.", _line.Heard[^1].Text);
     }
 
+    /// <summary>He has got out and tells of his car before anybody has asked. "How was it?" on top of the question about his word would be two at once.</summary>
+    [Fact]
+    public void How_it_was_he_asks_when_the_question_about_a_word_is_answered()
+    {
+        Race();
+        Run(5);
+        Assert.True(Tell("The car was sleepy."));
+        Run(40);
+        Assert.Equal(["word.ask"], Calls);
+        Assert.True(Tell("The rear."));
+        Run(40);
+        Assert.Contains("debrief.ask", Calls);
+    }
+
     /// <summary>He was asked how the race was, and not how the car is.</summary>
     [Theory]
     [InlineData("Brutal.")]

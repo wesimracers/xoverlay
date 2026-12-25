@@ -231,6 +231,17 @@ public sealed class TargetTalkTests
         Assert.Contains(evening.Coached, heard => heard.Text.Contains(name, StringComparison.Ordinal));
     }
 
+    /// <summary>Our ears take "gasolinera" for "gasolina". His name comes first. A name that is a word of ours keeps the meaning of that word.</summary>
+    [Fact]
+    public void A_name_that_is_nearly_another_word_is_still_his()
+    {
+        var evening = new Evening(Coach, settings => settings.Engineer.Language = "es-ES").Drive(TargetStage.SlowerInside(Limit, 6), 8);
+        evening.Tell("La curva siete se llama Gasolinera.", Language.Spain);
+        Assert.Equal("Gasolinera", evening.Answer("¿Qué tal en Gasolinera?", Language.Spain).Call.Facts.Facts.Single(fact => fact.Path == "target_corner.where").Text);
+        evening.Tell("La curva seis se llama Gasolina.", Language.Spain);
+        Assert.Equal("answer.fuel", evening.Answer("¿Cuánta gasolina?", Language.Spain).Call.Name);
+    }
+
     /// <summary>In a mod nobody knows a number. Right after the corner "this one" is clear, and standing it is the one that was spoken of last.</summary>
     [Fact]
     public void Without_a_number_this_corner_is_the_last_one()

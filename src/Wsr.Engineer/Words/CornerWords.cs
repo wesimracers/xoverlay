@@ -38,12 +38,17 @@ internal static class CornerWords
         return turn > 0 ? track.Corners.FirstOrDefault(corner => corner.Official == turn) : Find(asked, track)?.Corner;
     }
 
-    /// <summary>"What about Karussell?" is understood like "what about turn five?". What makes sense without that stays as it is.</summary>
+    /// <summary>
+    /// "What about Karussell?" is understood like "what about turn five?". What makes sense without that stays as it is, but only when it was
+    /// said so: a corner called "Gasolinera" is no question about the fuel.
+    /// </summary>
     public static Heard WithNumber(Heard heard, TrackModel track, Language language)
     {
-        if (heard.Kind != HeardKind.Unsure || Find(heard.Said, track) is not var (corner, start, end)) return heard;
+        var lexicon = Lexicon.For(language);
+        if (heard.Kind == HeardKind.NameCorner || Find(heard.Said, track) is not var (corner, start, end)) return heard;
+        if (heard.Kind != HeardKind.Unsure && Parts(heard.Said[start..end]).TrueForAll(part => lexicon.Knows(part.Text))) return heard;
         var number = corner.Official > 0 ? corner.Official : WithoutNumber;
-        var again = Hearing.Understand($"{heard.Said[..start]}{Lexicon.For(language)["label.corner"][0]} {number}{heard.Said[end..]}", language);
+        var again = Hearing.Understand($"{heard.Said[..start]}{lexicon["label.corner"][0]} {number}{heard.Said[end..]}", language);
         if (again.Kind == HeardKind.Unsure) return heard;
         var order = again.Order is { When: OrderWhen.AtTurn } at && corner.Official == 0 ? at with { Value = corner.Apex } : again.Order;
         return again with { Corner = corner.Official, At = corner.Apex, Order = order, Said = heard.Said, Car = heard.Car };
