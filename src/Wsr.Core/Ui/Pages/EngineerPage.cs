@@ -128,17 +128,15 @@ public sealed class EngineerPage : Page
         return true;
     }
 
-    public const string WarningText = "With a key the engineer is an AI, and his voice may be one too. He reads, calculates and talks. He never drives and never touches the controls of your car. iRacing's pit menu and the settings of this program he changes only on your word. iRacing's terms of 22 October 2026 name AI "
+    public const string WarningText = "With a key the engineer is an AI, and his voice may be one too. He reads, calculates and talks. He never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI "
         + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using him in official races is your own decision.";
 
     internal const string FirstKey = "Give him a brain",
         WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs his free ears, a download on the page Engineer, or a key for ChatGPT, Gemini or Grok.";
     private const string WithKey = "Without a key he tells you what matters, and with his free ears he answers the usual questions. With a key you can ask him anything.";
 
-    internal const string Names = "Tell him the names of drivers";
-
     /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
-    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle(Names, ref engineer.SendNames,
+    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell him the names of drivers", ref engineer.SendNames,
         "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
 
     // ---- keys ----
@@ -222,12 +220,10 @@ public sealed class EngineerPage : Page
         using var card = ui.Card("How he talks");
         var changed = DrawVoice(ui, app, engineer);
         changed |= ui.Choice("Language", ref engineer.Language, Languages);
-        changed |= ui.Toggle("Answer in the language I speak", ref engineer.FollowsLanguage, "Speak English, Portuguese or Spanish to him, and he goes on in it.");
-        if (engineer.Voice.Provider == "windows") VoicesCard.Draw(ui, app);
         changed |= ui.Segments("Character", ref engineer.Character, [(Character.CalmPro, "Calm pro"), (Character.Motivator, "Motivator"), (Character.ToughCoach, "Tough coach")],
             engineer.Character switch { Character.Motivator => "Friendly, sees the good side first.", Character.ToughCoach => "Direct: what you lost, and where.", _ => "Short, quiet and exact." });
         changed |= ui.Segments("How much", ref engineer.TalkLevel, [(TalkLevel.Quiet, "Quiet"), (TalkLevel.Normal, "Normal"), (TalkLevel.Talkative, "Talkative")],
-            engineer.TalkLevel switch { TalkLevel.Quiet => "Only what is important, and a word after your best laps.", TalkLevel.Talkative => "All he has: every lap in practice, about twice a lap in a race.", _ => "Practice: every lap one place to find time. Race: about two calls a lap, less when nothing happens." });
+            engineer.TalkLevel switch { TalkLevel.Quiet => "Speaks first about once in five laps, and when something cannot wait.", TalkLevel.Talkative => "Speaks first up to once per lap.", _ => "Speaks first about once in two laps." });
         changed |= ui.Segments("When", ref engineer.SpeakPlace, [(SpeakPlace.AfterCorner, "After corners"), (SpeakPlace.Straights, "On straights"), (SpeakPlace.Anywhere, "Any time")],
             engineer.SpeakPlace switch { SpeakPlace.Straights => "Only where the whole sentence fits.", SpeakPlace.Anywhere => "Also while you brake and turn.", _ => "Never over braking." });
         if (engineer.SpeakPlace == SpeakPlace.AfterCorner) changed |= ui.Slider("Wait after the corner", ref engineer.SpeakDelay, 0, 3, 0.1f, "s", WaitInWords(engineer.SpeakDelay));

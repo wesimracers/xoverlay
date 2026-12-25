@@ -173,20 +173,15 @@ internal sealed class TalkCard
             if (talk.Answer.Length > 0) ui.Paragraph($"He: \"{talk.Answer}\"", UiTheme.Strong);
             if (talk.Heard.Length + talk.Answer.Length > 0) ui.Space(6);
             DrawHold(ui, app);
-            DrawWayOut(ui, app, desk.Microphone?.Length == 0 ? "No microphone" : talk.Trouble.Length > 0 ? talk.Trouble : isAnswered ? desk.Mute : "");
+            DrawWayOut(ui, desk.Microphone?.Length == 0 ? "No microphone" : talk.Trouble.Length > 0 ? talk.Trouble : isAnswered ? desk.Mute : "");
         });
     }
 
     /// <summary>The place in Windows where it is put right. Whoever has closed the microphone to all programs would not look there.</summary>
-    private static void DrawWayOut(Ui ui, IAppModel app, string trouble)
+    private static void DrawWayOut(Ui ui, string trouble)
     {
-        if (Speaks(VoicesState.NoVoice))
-        {
-            VoicesCard.Draw(ui, app);
-            return;
-        }
         // His ears or a service that have stopped: there Windows cannot help, and he would look for the fault in the wrong place.
-        var (name, place) = Speaks("Privacy") ? ("microphone", "privacy-microphone") : Speaks("volume mixer") ? ("volume", "apps-volume")
+        var (name, place) = Speaks("Privacy") ? ("microphone", "privacy-microphone") : Speaks("> Speech") ? ("speech", "speech") : Speaks("volume mixer") ? ("volume", "apps-volume")
             : Speaks("microphone") || Speaks("speaker") || Speaks("sound") ? ("sound", "sound") : ("", "");
         if (name.Length > 0 && ui.Link($"Open the {name} settings of Windows")) ui.Host.OpenLink($"ms-settings:{place}");
 

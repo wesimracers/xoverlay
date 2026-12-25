@@ -58,7 +58,7 @@ public sealed class IRacingReader : IGameReader
     /// <param name="settingsFile">iRacing's app.ini. Only read, and only to explain why there is no data.</param>
     public IRacingReader(IGameMemory memory, ICarLibrary cars, IWorker worker, string settingsFile = "")
     {
-        (_memory, _worker, _settingsFile, Blocks) = (memory, worker, settingsFile, [(MemoryName, memory)]);
+        (_memory, _worker, _settingsFile) = (memory, worker, settingsFile);
         _parser = new SessionText(cars);
         (_readText, _readSettings) = (ReadText, () => _switchedOff = AppIni.WhyNoData(_settingsFile));
     }
@@ -68,7 +68,6 @@ public sealed class IRacingReader : IGameReader
     public Sim Sim => Sim.IRacing;
     public IReadOnlyList<string> ProcessNames { get; } = ["iRacingSim64DX11"];
     public nint NewsEvent => _memory.NewsEvent;
-    public IReadOnlyList<(string Name, IGameMemory Memory)> Blocks { get; }
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     public ReplayMoment Replay { get; private set; } = ReplayMoment.None;
     public ReplayPicture? Picture { get; private set; }
@@ -207,8 +206,7 @@ public sealed class IRacingReader : IGameReader
         return false;
     }
 
-    /// <summary>Where the newest row stands in the list of rows, and its number.</summary>
-    internal static (int Entry, int Tick) Newest(ReadOnlySpan<byte> memory)
+    private static (int Entry, int Tick) Newest(ReadOnlySpan<byte> memory)
     {
         var newest = (Entry: Header.Rows, Tick: int.MinValue);
         for (var i = 0; i < Math.Clamp(Header.Int(memory, Header.RowCount), 1, Header.MostRows); i++)

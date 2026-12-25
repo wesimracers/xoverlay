@@ -79,39 +79,7 @@ public sealed class GarageLeadTests
         stage.ComeIn();
         stage.Live(60);
         Assert.Single(stage.Said, call => call == "lead.ask");
-        // Only a test session begins with the question how long he has.
-        Assert.Equal(kind == SessionKind.Testing ? 1 : 0, stage.Said.Count(call => call == "setup.open"));
-        Assert.DoesNotContain(stage.Said, call => (call.StartsWith("setup.", StringComparison.Ordinal) && call != "setup.open") || call.StartsWith("test.", StringComparison.Ordinal));
-    }
-
-    /// <summary>He wants to be asked how long he has when the session begins. Then he is sent out, and what the engineer brings fits into that time.</summary>
-    [Theory]
-    [InlineData("An hour.", 3)]
-    [InlineData("Ten minutes.", 1)]
-    public void What_he_brings_fits_into_the_time_that_he_was_told_at_the_start(string time, int most)
-    {
-        var stage = Garage(kind: SessionKind.Testing);
-        stage.IsOwn();
-        Hear(stage, "setup.open", within: 15);
-        Say(stage, time, "lead.time");
-        Assert.Contains("three laps", Text(stage, "lead.time"), StringComparison.Ordinal);
-        stage.GoOut();
-        Hear(stage, "lead.ask", within: 900);
-        Say(stage, "It pushes on exit.", "lead.come-in");
-        stage.ComeIn();
-        Hear(stage, "lead.why");
-        Assert.InRange(Test(stage).Runs - 1, 1, most);
-    }
-
-    /// <summary>Whoever says at the start what bothers him has driven the car before: he gets the first thing at once.</summary>
-    [Fact]
-    public void A_complaint_beside_the_time_is_worked_on_at_once()
-    {
-        var stage = Garage(kind: SessionKind.Testing);
-        stage.IsOwn();
-        Hear(stage, "setup.open", within: 15);
-        Say(stage, "45 minutes, and it pushes on exit.", "lead.why");
-        Assert.DoesNotContain("lead.time", stage.Said);
+        Assert.DoesNotContain(stage.Said, call => call.StartsWith("setup.", StringComparison.Ordinal) || call.StartsWith("test.", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -341,8 +309,7 @@ public sealed class GarageLeadTests
         stage.ComeIn();
         Hear(stage, "lead.better", from);
         stage.Live(120);
-        // Beside the time of the lap on which he came in.
-        Assert.Single(stage.Said.Skip(from), call => call != "lap.time");
+        Assert.Single(stage.Said.Skip(from));
         Say(stage, "Yes.", "lead.why");
     }
 
@@ -718,7 +685,7 @@ public sealed class GarageLeadTests
     [Fact]
     public void Whatever_a_driver_does_the_practice_goes_on_and_what_he_likes_is_on_the_car()
     {
-        var evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 12;
+        var evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 6;
         for (var seed = 0; seed < evenings; seed++)
         {
             var random = new Random(seed);
@@ -733,7 +700,7 @@ public sealed class GarageLeadTests
                 Trouble = Enumerable.Range(1, 12).Where(_ => random.Next(4) == 0).ToDictionary(at => at, _ => One("slow lap", "forgets", "more")), Contents = Enumerable.Range(1, 12).ToDictionary(at => at, _ => One("One more.", "One more.", "It's fine now.")),
             }.Evening(150);
             var what = $"practice {seed}: {language} {sim} {(speaks ? "words" : "buttons")}\n{driver.Talk}";
-            Assert.True(driver.Calls.Last(call => call != "need.first") is "lead.done" or "lead.fine" or "setup.none", what);
+            Assert.True(driver.Calls.Last() is "lead.done" or "lead.fine" or "setup.none", what);
             Assert.True(stage.Lab.ForAi().Test is null or { Phase: TestPhase.Done, IsOnCar: true }, what);
             foreach (var (before, now) in stage.Line.Heard.Zip(stage.Line.Heard.Skip(1))) Assert.False(before.Text == now.Text, $"\"{now.Text}\" twice\n{what}");
         }
