@@ -133,6 +133,11 @@ internal static class StrategyGap
     /// <summary>Percent of a lap: how far a gap is off its forecast after so many laps, as a standard deviation.</summary>
     public static float Spread(StrategyClass usual, float laps) => usual.Wide * MathF.Pow(laps, usual.Power);
 
+    /// <summary>
+    /// The same up to the flag, with everybody's stops: seconds that the gap of two cars may be off, and for how many of the laps to go their difference in pace counts.
+    /// </summary>
+    public static (float Spread, float Laps) ToTheFlag(StrategyClass usual, float laps, float lap) => (Spread(usual, laps) * 1.2f * lap / 100, laps * 0.9f / (1 + (laps / 60)));
+
     /// <summary>Chance that something with this spread around 0 is below a value.</summary>
     public static float Below(float value, float spread) => 1 / (1 + MathF.Exp(-1.7f * value / spread));
 }

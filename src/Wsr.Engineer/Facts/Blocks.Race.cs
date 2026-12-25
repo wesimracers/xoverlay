@@ -15,7 +15,7 @@ internal sealed partial class Blocks
     {
         var (session, finish) = (race.Session, race.Finish);
         Sheet.Block("session");
-        Word("game", Frame.Sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => null });
+        Word("game", Frame.Sim.Name());
         Word("kind", session.Kind switch
         {
             SessionKind.Testing => "testing", SessionKind.Practice => "practice", SessionKind.Qualifying => "qualifying", SessionKind.WarmUp => "warmup", SessionKind.Race => "race", _ => null,
@@ -149,7 +149,7 @@ internal sealed partial class Blocks
         // The corner that has cost him most of them today. One accident is no habit.
         var today = incidents.Session.Where(one => one.Points > 0).Select(one => (one.Points, Place: race.Track.PlaceAt(one.Fraction))).ToList();
         foreach (var same in today.GroupBy(one => (one.Place.Kind, one.Place.Turn, one.Place.Name)))
-            if (same.Key.Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
+            if (same.First().Place.HasName() && same.Count() > 1 && same.Sum(one => one.Points) * 2 > today.Sum(one => one.Points)) Sheet.Where("where", same.First().Place);
     }
 
     public void Penalty()
