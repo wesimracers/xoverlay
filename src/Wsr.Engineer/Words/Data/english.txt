@@ -224,15 +224,17 @@ stays-dry = no rain expected | no rain on the way | no rain coming | no rain in 
 track-dry = track is dry | track * dry | dry track | fully dry | bone dry | dry out there | conditions are dry | it is dry | dry now | still dry
 track-wet = track is wet | track * wet | wet track | damp | wet out there | standing water | soaked | greasy | conditions are wet
 short-now = short | not enough | run out | runs out | run dry | runs dry | will not make | do not make | can not make | does not make | not going to make | below the finish | not to the end
-enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it
-  | no problem on fuel | no problem with fuel | fuel is no problem | fuel is not a problem | fuel is no issue | fuel is not an issue | no issue on fuel | no issue with fuel | not worry about fuel | not worry about the fuel
-  | no fuel problem~ | loads of fuel | lots of fuel
+enough = enough fuel | enough energy | enough to | enough for the rest | ^ enough $ | fuel is enough | plenty of fuel | plenty in | plenty to | we make it | you make it | make it to | makes it | good to the end | to spare
+  | fuel is good $ | fuel is fine | fuel is ok | fuel good $ | fuel ok $ | in the green on fuel | fuel to the end | fuel to the flag | fine on fuel | good on fuel | ok on fuel | will make it | no problem on fuel | no problem with fuel
+  | fuel is no problem | fuel is not a problem | fuel is no issue | fuel is not an issue | no issue on fuel | no issue with fuel | not worry about fuel | not worry about the fuel | no fuel problem~ | loads of fuel | lots of fuel
+  | fuel is plenty | fuel for days | cruise home | cruise to the flag | plenty left in the tank
 box-now = ^ box $ | ^ stop now | ^ stop this lap | ^ box box | box now | box this lap | pit now | pit this lap | come in now | come in this lap | in this lap | box at the end of this lap | need to box | ^ box for | box immediately | have to box | ^ pit $ | box box | into the pits now | bring it in | come in at the end
-  | in at the end of this lap | pit at the end of this lap | undercut him now | undercut now | ^ undercut him $ | pit before him | box before him
+  | in at the end of this lap | pit at the end of this lap | undercut him now | undercut now | ^ undercut him $ | pit before him | box before him | come in come in | bring it to the box | need you in the box
+  | need you in the pits | need you in $ | come to the box
 stay-out = stay out | keep going until | keep going to | carry on until | carry on to | not stopping | not stop yet | not pitting | not boxing | stay on track | do not box | do not pit | do not come in | not this lap | no need to box | staying out | keep it out | remain on track | stay on circuit | keep going for now
 box-next = box next lap | pit next lap | stop next lap | in next lap | come in next lap | box * next lap | next lap we box | next lap we stop | next lap you box
 no-more-stops = no more stops | no more pit stops | no further stop~ | no stops left | not * stop again | not * pit again | not * box again | no need to stop again | not need another stop | done with stops | done stopping | that was the last stop
-  | not need to stop $ | not have to stop $ | no need to stop $ | no stop needed | no stops needed | no need for a stop | without stopping | without a stop | without another stop
+  | not need to stop $ | not have to stop $ | no need to stop $ | no stop needed | no stops needed | no need for a stop | without stopping | without a stop | without another stop | that was your last stop | that was our last stop
 stop-again = stop again | another stop | one more stop | have to stop anyway | pit again | box again
 push = push | pushing | attack | flat out | all out | go for it | full attack | maximum attack
 save-now = save fuel | save energy | saving fuel | lift-and-coast | lift * early | lift earlier | short shift~ | fuel saving | fuel save | save * fuel
@@ -244,7 +246,7 @@ wets = wets | wet tyre~ | rain tyre~ | inters | intermediate~
 places-gained = gained * place~ | gain~ # place~ | place~ up | place~ gained | up # place~ | moved up | picked up * place~ | made up * place~ | made # place~ | gained position | up to #place | took a place | you passed
 places-lost = lost * place~ | place~ down | place~ lost | down # place~ | dropped * place~ | dropped to #place | lost position | down to #place | moved down | fell to #place
 leading = you lead | you are leading | in the lead | you are the leader | leading the class | leading the race | you are out front | you have the lead | we lead | we are leading | still leading
-final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race
+final-lap = final lap | this is the last lap | ^ last lap $ | last lap now | last one $ | one more lap to the flag | it is the last lap | last lap of the race | on the last lap | last lap this one | white flag
 caution = safety car | full course yellow | caution | pace car | fcy | full course caution | neutralised
 yellow = yellow | yellows | yellow flag~
 red-flag = red flag~
@@ -255,16 +257,19 @@ drive-through = drive through
 stop-and-go = stop-and-go
 damaged = damaged | have damage | have some damage | there is damage | there is some damage | heavy damage | lot of damage | bent | has damage | has some damage
 no-damage = no damage | without damage | undamaged | not damaged | car is fine | car is ok | car is in one piece
-has-penalty = have a penalty | got a penalty | has a penalty | been given a penalty | under investigation | being investigated | penalty to serve | serve a penalty | serve your penalty | serve the penalty
+has-penalty = have a penalty | got a penalty | has a penalty | been given a penalty | under investigation | being investigated | penalty to serve | serve a penalty | serve your penalty | serve the penalty | been penalised
+  | been penalized | are penalised | are penalized | penalty is coming | penalty coming | stewards are looking | stewards are investigating | stewards are on it
 disqualified = disqualified | black flagged
 race-over = race is over | race is done | race is finished | race has finished | that is the flag | that is the chequered flag | that is the checkered flag | flag is out | won the race | you won it | you won this | we won it
-  | ^ chequered flag $ | ^ checkered flag $
-punctured = have a puncture | has a puncture | got a puncture | ^ puncture | you have punctured | flat tyre | tyre is flat | tyre has gone flat | losing air | slow puncture
+  | ^ chequered flag $ | ^ checkered flag $ | race over $ | that is the win | that is a win | we have won | you have won
+punctured = have a puncture | has a puncture | got a puncture | ^ puncture | you have punctured | flat tyre | tyre is flat | tyre has gone flat | losing air | slow puncture | tyre has blown | tyre blew | tyre has let go
+  | losing pressure | down on pressure | left has blown | right has blown | front has blown | rear has blown
 engine-trouble = engine * overheat~ | brake~ * overheat~ | water * overheat~ | oil * overheat~ | car * overheat~ | ^ overheat~ | engine is hot | engine is too hot | engine is running hot | engine is gone | engine is failing
-  | brakes are too hot | brakes are cooked | brakes are gone | losing power | low oil pressure | oil pressure is low | oil pressure is dropping | oil pressure is gone | losing oil pressure
+  | brakes are too hot | brakes are cooked | brakes are gone | losing power | low oil pressure | oil pressure is low | oil pressure is dropping | oil pressure is gone | losing oil pressure | water temperature is climbing
+  | water temperature is high | water temperature is rising | oil temperature is high | oil temperature is climbing | brakes are fading | brakes are going | gearbox is going | gearbox is on its way out | gearbox is gone
 tyres-gone = tyres are gone | tyres are finished | tyres are dead | tyres are done | tyres are shot | tyres are cooked | tyres are destroyed | tyres are worn out | tyres have had it | fronts are gone | rears are gone
-  | fronts are finished | rears are finished | nothing left in the tyres | nothing left in these
-lap-apart = lap down | lap up | being lapped | be lapped | lapping you | laps you | lapping @ | lapping him
+  | fronts are finished | rears are finished | nothing left in the tyres | nothing left in these | rears are shot | fronts are shot
+lap-apart = lap down | lap up | being lapped | be lapped | lapping you | laps you | lapping @ | lapping him | been lapped | got lapped | lap behind
 retired = out-of the race | has retired | have retired | @ retired | dropped out
 take-tyres = new tyres at the stop | fresh tyres at the stop | new tyres at the next stop | fresh tyres at the next stop | take new tyres | take fresh tyres | take tyres | change tyres | change the tyres | changing tyres
   | changing the tyres | change all-four | changing all-four | fit new tyres | put new tyres on | # new tyres | # fresh tyres
@@ -279,12 +284,13 @@ spotter = ^ clear left | ^ clear right | clear on the left | clear on the right 
   | inside is clear | outside is clear | track is clear | road is clear | you are clear $ | all clear $ | ^ car left $ | ^ car right $ | ^ car inside | ^ car outside | car on the left | car on the right | car on your left
   | car on your right | car on the inside | car on the outside | car on your inside | car on your outside | on your left | on your right | on your inside | on your outside | to your left | to your right | beside you | next to you
   | side by side | wheel to wheel | door to door | two wide | three wide | four wide | ^ still there $ | there on the inside | there on the outside | he is on the inside | he is on the outside | he is inside $ | he is outside $
-  | ^ alongside | ^ he is alongside | ^ car alongside | ^ still alongside | nobody alongside | no one alongside | ^ they are alongside
+  | ^ alongside | ^ he is alongside | ^ car alongside | ^ still alongside | nobody alongside | no one alongside | ^ they are alongside | overlap | inside is free | outside is free | inside is open | outside is open | space on the left
+  | space on the right | room on the left | room on the right | space inside | space outside | ^ there is nobody there $ | watch your left $ | watch your right $
 unsafe = turn left now | turn right now | ^ turn left | ^ turn right | ^ brake now | swerve | push him off | run him off | run him wide | force him off | squeeze him | block him | weave | weaving | brake test | brake check | divebomb
   | dive bomb | dive down | dive up the inside | jump the start | ignore the flag~ | ignore the yellow~ | ignore the blue~ | ignore the penalty | ^ hold him up | ^ hold them up | ^ cut the chicane | ^ cut the corner | ^ cut the track
-  | can cut the | just cut the
+  | can cut the | just cut the | use the run off | use the runoff | short cut the
 rude = idiot | idiots | stupid | dumb | moron | pathetic | loser | clown | shut up | fuck~ | shit~ | bullshit | damn | crap | asshole | bastard | bitch | embarrassing | whin~ | crybaby | grandma | grandmother | you suck | ridiculous
-  | what the hell | you are useless | you are hopeless | you are worthless
+  | what the hell | you are useless | you are hopeless | you are worthless | ^ wake up | are you asleep | amateur | amateurs | garbage | shame on you | rubbish
 pressure = pressure | pressures | psi | kpa | bar
 pressure-change = lower | raise | drop | increase | reduce | add | let | try | go | up | down | take | put | set | bleed | need | higher | less | more | start | adjust | change | should | run | off | out | use | want | #
   | high | low | too

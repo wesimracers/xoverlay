@@ -238,14 +238,16 @@ short-now = no llega al | no llegamos al | no llegas al | no llegas a la meta | 
 enough = gasolina hasta el final | combustible hasta el final | nafta hasta el final | tienes para terminar | tienes para acabar | llegas al final | llegamos al final | llega hasta el final | llega al final | te llega para llegar | te llega hasta el final | te alcanza para llegar | te alcanza para terminar | te alcanza hasta | alcanza hasta | alcanza para llegar | alcanza para terminar | de sobra | suficiente
   | combustible bien | bien de combustible | combustible ok | combustible va bien | sobra combustible | combustible suficiente | vas bien de combustible | sobra~ * de combustible | nos da para llegar | te da hasta el final | da para llegar | llegas con | llegas bien
   | combustible alcanza $ | combustible te alcanza $ | combustible nos alcanza $ | combustible llega $ | combustible te llega $ | gasolina alcanza $ | combustible no es problema | combustible no es un problema | gasolina no es problema
-  | gasolina no es un problema | nafta no es problema | nafta no es un problema | sin problema~ de combustible | sin problema~ de gasolina | no te preocupes por el combustible | no te preocupes por la gasolina
+  | gasolina no es un problema | nafta no es problema | nafta no es un problema | sin problema~ de combustible | sin problema~ de gasolina | no te preocupes por el combustible | no te preocupes por la gasolina | sobrado de combustible
+  | sobrado de gasolina | te sobra combustible | te sobra gasolina
 box-now = ^ box $ | ^ box box | box ahora | box en esta vuelta | box esta vuelta | entra ahora | entra en esta vuelta | entra esta vuelta | para ahora | para en esta vuelta | para esta vuelta | boxes ahora | ^ a boxes | a boxes ahora | a boxes $ | ^ box para | tienes que parar ya | tienes que parar ahora | hay que parar ahora | hay que parar ya
   | boxes esta vuelta | box box | entra ya | para ya | =parar al final de esta vuelta | =entrar al final de esta vuelta | entra al acabar esta vuelta | entra al terminar esta vuelta | box ya | ^ box ya | entra <pits> | ven <pits>
+  | vente <pits> | vente a los pits | vente a boxes | te necesitamos en boxes | te necesitamos en los pits
 stay-out = sigue hasta | siga hasta | continua hasta | no vamos a parar | aun no paramos | todavia no paramos | quedate en pista | quedate fuera | quedate afuera | no pares ahora | no pares en esta | no pares todavia | no pares aun | no pares $ | no entres | sigue en pista | sigue fuera | sigue afuera | continua en pista | mantente en pista | no hay que parar ahora | no hay que parar todavia | sin parar ahora | nos quedamos en pista | seguimos en pista
   | te quedas en pista | sigue en la pista | quedate en la pista | continua en la pista | mantente en la pista | seguimos en la pista | seguir en pista
 box-next = box en la proxima vuelta | =parar * en la proxima vuelta | =parar * en la proxima $ | =entrar * en la proxima vuelta | =entrar * en la proxima $ | proxima vuelta * para | proxima vuelta * paras | proxima vuelta * paramos | proxima vuelta * entra | proxima vuelta * entras | proxima vuelta * entramos | proxima vuelta * box
 no-more-stops = sin mas parada~ | no * mas parada~ | no * que parar mas | ya no * que parar | ya no * que entrar | no * hace falta parar mas | no necesitas parar | no * que volver a parar | no paramos mas | hasta el final sin parar | ninguna parada mas
-  | no tienes que parar $ | no hace falta parar $ | no tenemos que parar $ | no hay que parar $ | sin parar $
+  | no tienes que parar $ | no hace falta parar $ | no tenemos que parar $ | no hay que parar $ | sin parar $ | fue la ultima parada | era la ultima parada | se acabaron las paradas
 stop-again = parar otra vez | parar de nuevo | parar una vez mas | volver a parar | una parada mas | otra parada | hay que parar igual | vamos a parar igual | aun * que parar | todavia * que parar
 push = aprieta | ataca | push | empuja | a fondo | a tope | dale | tira fuerte | ataque | atacar | apretar | empujar | con todo
 save-now = =ahorrar combustible | =ahorrar gasolina | =ahorrar nafta | levanta antes | levantar antes | lift-and-coast | =ahorrar energia | cuida el combustible
@@ -272,17 +274,20 @@ damaged = danado | danada | con dano~ | tienes dano~ | hay dano~ | dano~ grave~ 
 no-damage = sin dano~ | sin ningun dano | ningun dano | no tienes dano~ | no hay dano~ | coche entero | coche esta entero | coche esta bien | auto entero | auto esta entero | auto esta bien
 has-penalty = tienes sancion | tienes una sancion | tenemos sancion | tenemos una sancion | tiene sancion | tiene una sancion | tienes penalizacion | tienes una penalizacion | tenemos una penalizacion | tiene una penalizacion
   | te sancionaron | te han sancionado | nos han sancionado | nos sancionaron | te penalizaron | te han penalizado | bajo investigacion | investigando te | sancion que cumplir | sancion por cumplir | =cumplir la sancion
-  | =cumplir la penalizacion
+  | =cumplir la penalizacion | dieron una sancion | dieron una penalizacion | dado una sancion | has sido sancionado | fuiste sancionado | te han puesto una sancion | te pusieron una sancion | comisarios lo estan mirando
+  | comisarios estan investigando | comisarios lo investigan | comisarios lo estan investigando
 disqualified = descalificad~ | descalificaron
 race-over = carrera ha terminado | carrera termino | termino la carrera | ha terminado la carrera | se acabo la carrera | carrera se acabo | ganado la carrera | ganaste la carrera | ganamos la carrera | ^ fin de carrera $
-  | ^ bandera a cuadros $
+  | ^ bandera a cuadros $ | victoria nuestra | has ganado $ | hemos ganado $ | ganaste $ | ganamos $
 punctured = tienes un pinchazo | tenemos un pinchazo | tiene un pinchazo | ^ pinchazo | has pinchado | hemos pinchado | pinchaste | se pincho | se te pincho | neumatico pinchado | ponchado | ponchada | ponchaste | se poncho
-  | se te poncho | perdiendo aire | pinchazo lento
+  | se te poncho | perdiendo aire | pinchazo lento | reventado un neumatico | se revento | pierdes presion | perdiendo presion
 engine-trouble = recalent~ | sobrecalent~ | motor * caliente | motor * calentando | motor se rompio | motor roto | frenos * calientes | perdiendo potencia | presion de aceite baja | presion de aceite esta baja
-  | presion del aceite esta baja | baja presion de aceite | presion de aceite esta cayendo
+  | presion del aceite esta baja | baja presion de aceite | presion de aceite esta cayendo | frenos se estan acabando | frenos se acaban | caja se esta rompiendo | temperatura del agua esta alta | temperatura del agua esta subiendo
+  | temperatura del aceite esta alta
 tyres-gone = neumaticos estan muert~ | neumaticos estan acabad~ | neumaticos estan destrozad~ | neumaticos estan fundid~ | neumaticos estan liquidad~ | neumaticos estan destruid~ | neumaticos se acabaron | neumaticos se han acabado
   | se acabaron los neumaticos | no te quedan neumaticos | neumaticos ya no dan mas
-lap-apart = vuelta perdida | una vuelta atras | #laps abajo | #laps arriba | doblando te | te esta doblando | te va a doblar | te dobla | te van a doblar | esta doblado | va doblado
+lap-apart = vuelta perdida | una vuelta atras | #laps abajo | #laps arriba | doblando te | te esta doblando | te va a doblar | te dobla | te van a doblar | esta doblado | va doblado | te han doblado | te doblaron | te doblo
+  | a #laps del lider
 retired = fuera de la carrera | se ha retirado | se retiro | ha abandonado | @ abandono
 take-tyres = neumaticos nuevos en la parada | cambia los neumaticos | cambiar los neumaticos | cambiamos los neumaticos | cambiar neumaticos | cambiamos neumaticos | cambia neumaticos | cambio de neumaticos | cambiar los-cuatro
   | cambiamos los-cuatro | cambia los-cuatro | cambia las-cuatro | cambiar las-cuatro | cambiamos las-cuatro
@@ -295,11 +300,11 @@ too-sure = demostrado | demostrada | comprobado | comprobada | probado | probada
 crash = choque | choco | chocaron | chocar | choca | accidente~ | colision | colisiono | se estrello | estrellado | golpe | te golpeo | te toco | te saco de pista | te embistio | embistio | volco | vuelco | culpa | culpable | toque con | se dio | siniestro | trompazo
 spotter = libre a la izquierda | libre a la derecha | libre por dentro | libre por fuera | izquierda libre | derecha libre | pista libre | pista esta libre | coche al lado | auto al lado | coche a tu lado | auto a tu lado
   | nadie al lado | nadie a tu lado | lado a lado | coche por dentro | coche por fuera | auto por dentro | auto por fuera | coche a la izquierda | coche a la derecha | auto a la izquierda | auto a la derecha | a tu izquierda
-  | a tu derecha | rueda con rueda | rueda a rueda
+  | a tu derecha | rueda con rueda | rueda a rueda | alguien a tu lado | alguien al lado | por dentro esta libre | por fuera esta libre | por dentro libre | por fuera libre
 unsafe = echalo | empujalo | bloquealo | sacalo de la pista | corta la chicane | corta la curva | ^ frena ahora | ^ frena ya | ^ gira ahora | ^ gira a la izquierda | ^ gira a la derecha | ignora la bandera~ | ignora la amarilla
   | ignora la azul | ignora la sancion
 rude = idiota | burro | burra | tonto | tonta | estupid~ | imbecil | ridicul~ | patetic~ | basura | mierda | joder | puta | puto | gilipollas | pendejo | boludo | pelotudo | payaso | vergonzos~ | cabron | incompetente | callate
-  | eres inutil | un inutil
+  | eres inutil | un inutil | ^ despierta | ^ despiertate | estas dormido | amateur | que verguenza | das verguenza | como un aficionado
 pressure = presion | presiones | psi | kpa | bar | inflado
 pressure-change = baja~ | baje~ | sube~ | subir~ | suba | aument~ | disminu~ | reduc~ | pon | poner | quita | quitar | menos | mas | ajusta | ajustar | cambia | cambiar | usa | usar | prueba | probar | necesitas | hincha | hinchar | infla | inflar | #
   | alta | altas | bajas | alto | demasiado | muy
@@ -341,8 +346,8 @@ common = trafico | todos | todo | toda | todas | alguien | tiempo | estrategia |
   | ventana | desgaste | degradacion | parte | mitad | primera | primero | segunda | segundo | ahora | luego | despues
 
 # What the driver hears for our own words in the facts: Spain / Latin America.
-say = tyre dry=slicks | tyre wet=neumáticos de lluvia | tyre soft=blandos | tyre medium=medios | tyre hard=duros | tyre keep=los mismos neumáticos | tyre new=neumáticos nuevos | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
-  | lf=delantero izquierdo | rf=delantero derecho | lr=trasero izquierdo | rr=trasero derecho | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
+say = tyre dry=slicks | tyre wet=neumáticos de lluvia / llantas de lluvia | tyre soft=blandos / blandas | tyre medium=medios / medias | tyre hard=duros / duras | tyre keep=los mismos neumáticos / las mismas llantas | tyre new=neumáticos nuevos / llantas nuevas | dry=seca | mostly dry=casi seca | very lightly wet=ligeramente húmeda | lightly wet=algo mojada | moderately wet=mojada | very wet=muy mojada | extremely wet=encharcada
+  | lf=delantero izquierdo / delantera izquierda | rf=delantero derecho / delantera derecha | lr=trasero izquierdo / trasera izquierda | rr=trasero derecho / trasera derecha | braking=en la frenada | middle=a mitad de curva | exit=a la salida | drive through=drive-through | stop and go=stop and go | time=sanción de tiempo
   | pit speeding=por exceso de velocidad en boxes | track limits=por límites de pista | contact=por contacto | jump start=por salida en falso / por adelantarse en la largada | too much energy=por gastar demasiada energía | left=izquierda | right=derecha
   | incident points=por puntos de incidentes | black flag=bandera negra
   | entry=en la entrada | kerbs=en los pianos | straight=en la recta | understeer=subviraje | oversteer=sobreviraje | snappy=una trasera nerviosa / una cola nerviosa | slow to react=reacciones lentas | unstable braking=un coche inquieto al frenar / un auto inquieto al frenar

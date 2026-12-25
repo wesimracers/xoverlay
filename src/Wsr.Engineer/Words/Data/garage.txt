@@ -432,7 +432,8 @@ es    any  No se pueden comparar. La pista había cambiado.
 en    any  I can't compare these runs. The tyres were too different.
 pt-BR any  Não dá pra comparar. Os pneus estavam diferentes demais.
 pt-PT any  Não dá para comparar. Os pneus estavam demasiado diferentes.
-es    any  No se pueden comparar. Los neumáticos eran demasiado distintos.
+es-ES any  No se pueden comparar. Los neumáticos eran demasiado distintos.
+es-419 any  No se pueden comparar. Las llantas eran demasiado distintas.
 ? test.verdict=not_comparable
 en    any  I can't compare these runs. Too much was different.
 pt-BR any  Não dá pra comparar. Tinha coisa demais diferente.
@@ -688,14 +689,14 @@ es-419 any  Me hablaste de {feel.what}. ¿Probamos algo contra eso?
 [feel.cockpit] 1
 ? feel.change feel.second
 en    any  From the seat you can {feel.change}. | From the seat you can {feel.change}, or {feel.second}. Take it click by click.
-pt-BR any  De dentro do carro dá pra {feel.change}. | De dentro do carro dá pra {feel.change}, ou {feel.second}. Vai de clique em clique.
-pt-PT any  De dentro do carro podes {feel.change}. | De dentro do carro podes {feel.change}, ou {feel.second}. Vai clique a clique.
+pt-BR any  No carro dá pra {feel.change}. | No carro dá pra {feel.change}, ou {feel.second}. Vai de clique em clique.
+pt-PT any  No carro podes {feel.change}. | No carro podes {feel.change}, ou {feel.second}. Vai clique a clique.
 es-ES any  Desde el coche puedes {feel.change}. | Desde el coche puedes {feel.change}, o {feel.second}. Ve clic a clic.
 es-419 any  Desde el auto puedes {feel.change}. | Desde el auto puedes {feel.change}, o {feel.second}. Ve clic a clic.
 ? feel.change
 en    any  From the seat you can {feel.change}. | From the seat you can {feel.change}. Take it click by click.
-pt-BR any  De dentro do carro dá pra {feel.change}. | De dentro do carro dá pra {feel.change}. Vai de clique em clique.
-pt-PT any  De dentro do carro podes {feel.change}. | De dentro do carro podes {feel.change}. Vai clique a clique.
+pt-BR any  No carro dá pra {feel.change}. | No carro dá pra {feel.change}. Vai de clique em clique.
+pt-PT any  No carro podes {feel.change}. | No carro podes {feel.change}. Vai clique a clique.
 es-ES any  Desde el coche puedes {feel.change}. | Desde el coche puedes {feel.change}. Ve clic a clic.
 es-419 any  Desde el auto puedes {feel.change}. | Desde el auto puedes {feel.change}. Ve clic a clic.
 ? feel.racing=yes

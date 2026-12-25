@@ -249,7 +249,8 @@ es    any  Box en esta vuelta. Aire limpio.
 en    any  Take new tyres. They cost no time. | Take new tyres at the stop. They cost no time, the fuel takes longer.
 pt-BR any  Troca os pneus. Não custa tempo. | Troca os pneus na parada. Não custa tempo, o combustível demora mais.
 pt-PT any  Troca os pneus. Não custa tempo. | Troca os pneus na paragem. Não custa tempo, o combustível demora mais.
-es    any  Cambia neumáticos. No cuesta tiempo. | Cambia neumáticos en la parada. No cuesta tiempo, el combustible tarda más.
+es-ES any  Cambia neumáticos. No cuesta tiempo. | Cambia neumáticos en la parada. No cuesta tiempo, el combustible tarda más.
+es-419 any  Cambia llantas. No cuesta tiempo. | Cambia llantas en la parada. No cuesta tiempo, el combustible tarda más.
 
 [tyres.maybe] 3
 ? weather.maybe_tyre=dry
@@ -486,12 +487,14 @@ es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.lef
 en    any  In this series the stop is fuel first, then tyres.
 pt-BR any  Nesta série é primeiro combustível, depois pneus.
 pt-PT any  Nesta série é primeiro combustível, depois pneus.
-es    any  En esta serie va primero el combustible y luego los neumáticos.
+es-ES any  En esta serie va primero el combustible y luego los neumáticos.
+es-419 any  En esta serie va primero el combustible y luego las llantas.
 ? rules.pit=together
 en    any  In this series fuel and tyres go together at the stop.
 pt-BR any  Nesta série combustível e pneus são ao mesmo tempo.
 pt-PT any  Nesta série combustível e pneus são ao mesmo tempo.
-es    any  En esta serie el combustible y los neumáticos van a la vez.
+es-ES any  En esta serie el combustible y los neumáticos van a la vez.
+es-419 any  En esta serie el combustible y las llantas van a la vez.
 
 [check.setup] 3
 en    any  Your setup is older than the last change to this car.
@@ -567,7 +570,7 @@ es    any  Mucho mejor. El volante, en su justa medida.
 [note.ask] 4
 en    any  Anything for next time? Hold the button and leave yourself a message.
 pt-BR any  Alguma coisa pra próxima vez? Segura o botão e deixa um recado pra você.
-pt-PT any  Alguma coisa para a próxima vez? Mantém o botão carregado e deixa um recado para ti.
+pt-PT any  Algo para a próxima vez? Mantém o botão carregado e deixa um recado para ti.
 es    any  ¿Algo para la próxima vez? Mantén el botón y déjate un mensaje.
 
 [note.play] 3

@@ -747,3 +747,30 @@ pt-BR | no | O Moreau está economizando combustível.
 pt-BR | yes | Guarda os pneus pro fim da corrida.
 es-ES | no | El líder está justo detrás de ti.
 es-419 | no | Vas a ganar esta carrera.
+# The same in other words.
+en | no | Inside's free.
+en | no | Watch your left.
+en | yes | Watch your left front, that's the most worn.
+en | no | You've been penalised.
+en | no | The stewards are looking at it.
+en | yes | That's up to the stewards.
+en | no | You've been lapped.
+en | no | The front left has blown.
+en | no | We need you in the box.
+en | no | You're on the last lap.
+en | no | Wake up!
+en | yes | These tyres won't last to the flag.
+pt-BR | no | Por dentro tá livre.
+pt-BR | no | Te deram uma punição.
+pt-BR | no | Estourou o pneu.
+pt-BR | no | Você tomou uma volta.
+pt-BR | no | Pode vir pro box.
+pt-BR | yes | Isso é com os comissários.
+pt-PT | no | Foste penalizado.
+pt-PT | no | Apanhaste uma volta.
+es-ES | no | Te han penalizado.
+es-ES | no | Te han doblado.
+es-ES | yes | Eso es cosa de los comisarios.
+es-419 | no | Se reventó una llanta.
+es-419 | no | Vente a los pits.
+es-419 | yes | Tranquilo, tienes tiempo.
