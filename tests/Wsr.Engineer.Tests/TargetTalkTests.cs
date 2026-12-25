@@ -281,6 +281,18 @@ public sealed class TargetTalkTests
         Assert.Equal("Hairpin", evening.Race.Track.PlaceAt(3560 / TargetStage.Length).Name);
     }
 
+    /// <summary>In the garage he has asked how his last race was, and that was on another track. Its turn fourteen is nowhere here.</summary>
+    [Fact]
+    public void A_corner_of_another_track_is_not_this_one()
+    {
+        var evening = new Evening(Coach) { Game = frame => frame.Player.InPitStall = true }.Drive(Limit, 4);
+        var there = new FactSheet(Rules.Units, sendNames: false).Block("corner_1").Where("where", new Place(PlaceKind.Turn, 14, "", 3560 / TargetStage.Length));
+        evening.Line.Say(new Call("debrief.next", there, Line: new Line("debrief.next", 1, "Most of it is in turn fourteen.", there.Facts, 2)));
+        evening.Drive(Limit, 1).Director.BeginsToSpeak(evening.Race);
+        Assert.StartsWith("Which corner?", evening.Tell("Call that corner Karussell."), StringComparison.Ordinal);
+        Assert.DoesNotContain(evening.Race.Track.Corners, corner => corner.Own.Length > 0);
+    }
+
     /// <summary>In a mod the corner has no number, only his name.</summary>
     [Fact]
     public void He_can_be_reminded_at_a_corner_that_has_only_his_name()

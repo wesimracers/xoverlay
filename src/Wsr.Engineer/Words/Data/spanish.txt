@@ -554,7 +554,7 @@ garage.filler = el | la | los | las | un | una | uno | de | del | al | en | y | 
 # ---- His own words for the car: "está nerviosa". Which word is said of it, and which one is worth a question.
 
 # "Con nerviosa quiero decir ...", and "no, quiero decir ...".
-garage.mean = quiero decir | yo quiero decir | ^ digo $ | mejor dicho | perdon | quise decir | queria decir | quiere decir | significa | o sea | me refiero a | me referia a | ^ esta mal $ | eso esta mal | ^ equivocado $ | no es eso | no era eso | entendiste mal | has entendido mal
+garage.mean = quiero decir | yo quiero decir | quise decir | queria decir | quiere decir | significa | o sea | me refiero a | me referia a | ^ esta mal $ | eso esta mal | ^ equivocado $ | no es eso | no era eso | entendiste mal | has entendido mal
 car.define = con | digo | decir | la palabra
 car.part = coche | auto | carro | él | morro | trompa | cola | trasera | trasero | delantera | delantero | culo | eje | direccion | volante | freno | frenos | suspension | equilibrio | reglaje | setup | todo | parte | bicho | maquina | cacharro
 # With "es" and "fue" these can be the race or a person too.
@@ -573,6 +573,8 @@ car.a = un | una | el | la
 car.like = como | tipo
 car.that = que
 car.or = o
+# He takes back what he has just said.
+car.slip = digo | mejor dicho | perdon
 car.we = yo
 # It is the rear, unless he names the front.
 car.loose = suelto | suelta

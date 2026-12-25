@@ -43,8 +43,8 @@ internal sealed partial class SetupTalk
         {
             // "No, the rear."
             if ((words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both)) && words.Meant is not Feeling.Good and var means) return Learn(_explained.Word, means, words.Where, _explained.Said, race);
-            // "That's wrong", or "the front is fine".
-            if (words.Unknown == 0 && !words.Any(Says.Question) && (words.DeniesSide || words.Any(Says.Mean))) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
+            // "That's wrong", or "the front is fine". Not "I mean, I have ten minutes".
+            if (words.Unknown == 0 && !words.HasNumber && (words.Has & ~(Beside | Says.No | Says.Mean)) == 0 && (words.DeniesSide || words.Any(Says.Mean))) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
         }
         if (_asks == Asks.Word && _word is { } open) return AnswerWord(open, words, race);
         // A brain takes a word that nobody knows for something: only the driver can say whether that is so. When he cannot be asked, it counts for nothing.

@@ -36,6 +36,7 @@ public sealed class CornerWordsTests
     // They say how a corner is, or ask for it.
     [InlineData("en", "Turn five is tricky.", 0, null)]
     [InlineData("en", "Turn five is Slow.", 0, null)]
+    [InlineData("en", "Turn five is Brutal.", 0, null)]
     [InlineData("en", "Turn five is Karussell?", 0, null)]
     [InlineData("en", "Is turn five Karussell?", 0, null)]
     [InlineData("en", "Don't call this corner Karussell.", 0, null)]

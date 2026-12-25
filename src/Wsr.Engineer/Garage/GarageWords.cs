@@ -92,6 +92,9 @@ public sealed partial record GarageWords
 
     internal bool Any(Says says) => (Has & says) != 0;
 
+    /// <summary>"Thirty laps" alone answers how long he has, and "turn five" where. With words around it that mean nothing to us it is about something else.</summary>
+    internal bool HasNumber => !float.IsNaN(Minutes) || !float.IsNaN(Bare) || !float.IsNaN(Metres) || Gear > 0 || ((Laps > 0 || Turn > 0) && Unknown == 0);
+
     /// <summary>He has said something about the car itself.</summary>
     internal bool HasComplaint => Complaint != Feeling.Good && !Denies;
 
@@ -178,10 +181,10 @@ public sealed partial record GarageWords
                 continue;
             }
             // "The rear, no, the front", "it slides, I mean the front": the last word counts. "El morro, ¿no?" takes nothing back.
-            var isNew = found != Feeling.Good || (here & ofTheCar) != 0;
-            if (isNew && (isTakenBack || (here & Says.Mean) != 0))
+            var (isNew, isSlip) = (found != Feeling.Good || (here & ofTheCar) != 0, (here & Says.Mean) != 0 || AnyOf("car.slip", clause.Items, lexicon));
+            if (isNew && (isTakenBack || isSlip))
                 (has, complaint, denies, isOpen, ends) = (has & ~ofTheCar, found == Feeling.Good && complaint is Feeling.Understeer or Feeling.Oversteer or Feeling.NoGrip ? At(complaint, here) : Feeling.Good, false, false, Says.None);
-            isTakenBack = !isNew && (here & (Says.No | Says.Mean)) != 0 && (here & ~(Says.No | Says.Not | Says.Mean | Says.Wait)) == 0 && unknown == before;
+            isTakenBack = !isNew && (isSlip || ((here & Says.No) != 0 && (here & ~(Says.No | Says.Not | Says.Wait)) == 0 && unknown == before));
             has |= here;
             var phase = Array.Find(Phases, pair => (here & pair.Said) != 0) is { Said: not Says.None } named ? named.Phase : FeelingPhase.Everywhere;
             var isFirst = complaint == Feeling.Good && found != Feeling.Good;
@@ -210,9 +213,7 @@ public sealed partial record GarageWords
         words = words with { Has = has, Unknown = unknown, Complaint = complaint, Where = where, Denies = denies, Strength = (has & Says.Much) != 0 ? 3 : (has & Says.Little) != 0 ? 1 : 2 };
         // "Let me try third in turn five."
         if (words is { Gear: 0, OtherGear: > 0, Turn: > 0 } && (has & (Says.Try | Says.Test)) != 0) words = words with { Gear = words.OtherGear };
-        // "Thirty laps" alone answers how long he has, and "turn five" where. With words around it that mean nothing to us it is about something else.
-        var hasNumber = !float.IsNaN(words.Minutes) || !float.IsNaN(words.Bare) || !float.IsNaN(words.Metres) || words.Gear > 0 || ((words.Laps > 0 || words.Turn > 0) && unknown == 0);
-        return words with { IsEmpty = !hasNumber && !words.DeniesSide && words.Puzzle.Length == 0 && (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) == 0 };
+        return words with { IsEmpty = !words.HasNumber && !words.DeniesSide && words.Puzzle.Length == 0 && (has & ~(Says.Question | Says.Not | Says.Little | Says.Much | Says.Others)) == 0 };
     }
 
     /// <summary>What it means behind a "not": "it does not feel better", "I do not want to keep it", "it is not mine".</summary>

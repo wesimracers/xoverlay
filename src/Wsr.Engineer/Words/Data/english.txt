@@ -544,7 +544,7 @@ garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my
 # ---- His own words for the car: "it feels sleepy". Which word is said of it, and which one is worth a question.
 
 # "With sleepy I mean ...", and "no, I mean ...".
-garage.mean = i mean | i meant | i mean that | sorry | scratch that | it means | this means | that means | means | i wanted to say | that is wrong | ^ wrong $ | ^ no wrong $ | not what i | you got that wrong | misunderstood
+garage.mean = i mean | i meant | i mean that | it means | this means | that means | means | i wanted to say | that is wrong | ^ wrong $ | ^ no wrong $ | not what i | you got that wrong | misunderstood
 car.define = with | by | i say | saying | the word
 car.part = car | it | front | rear | back | nose | tail | end | ends | axle | steering | wheel | wheels | brakes | brake | pedal | suspension | balance | chassis | everything | setup | thing | part
 # With "is" alone these can be the race too: "it was brutal".
@@ -563,6 +563,8 @@ car.a = a | an
 car.like = like
 car.that = that
 car.or = or
+# He takes back what he has just said.
+car.slip = sorry | scratch that
 car.we = i | we
 # It is the rear, unless he names the front.
 car.loose = slide | slides | sliding | loose

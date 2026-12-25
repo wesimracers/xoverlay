@@ -213,6 +213,19 @@ public sealed class OwnWordsTalkTests
         Assert.DoesNotContain("springs", stage.Line.Heard[^1].Text, StringComparison.Ordinal);
     }
 
+    /// <summary>He has explained the word, and answers the next question.</summary>
+    [Theory]
+    [InlineData("I mean, I have ten minutes.", "Before or after you touch the throttle?")]
+    [InlineData("No time, sorry.", "Copy. Tell me when you want to test.")]
+    public void An_answer_to_the_next_question_is_no_correction(string answer, string back)
+    {
+        var stage = Garage();
+        Tell(stage, "It feels sleepy.");
+        Tell(stage, "The front slides.");
+        Assert.StartsWith(back, Tell(stage, answer), StringComparison.Ordinal);
+        Assert.Equal(Feeling.Understeer, stage.Lab.Words.Single().Means);
+    }
+
     /// <summary>A long time later "no" is about something else.</summary>
     [Fact]
     public void A_no_to_another_question_changes_no_word()

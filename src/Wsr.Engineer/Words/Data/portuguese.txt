@@ -565,7 +565,7 @@ garage.filler = o | a | os | as | um | uma | de | do | da | dos | das | no | na 
 # ---- His own words for the car: "ficou boba". Which word is said of it, and which one is worth a question.
 
 # "Com boba quero dizer ...", and "não, quero dizer ...".
-garage.mean = quero dizer | eu quero dizer | ^ digo $ | ou melhor | alias | desculpa | quis dizer | eu quis dizer | queria dizer | eu queria dizer | quer dizer | significa | ou seja | ^ esta errado $ | ^ errado $ | isso esta errado | nao foi isso | nao é isso | nao era isso | entendeu mal | percebeste mal
+garage.mean = quero dizer | eu quero dizer | quis dizer | eu quis dizer | queria dizer | eu queria dizer | quer dizer | significa | ou seja | ^ esta errado $ | ^ errado $ | isso esta errado | nao foi isso | nao é isso | nao era isso | entendeu mal | percebeste mal
 car.define = com | digo | falo | dizer | a palavra
 car.part = carro | ele | ela | frente | traseira | dianteira | traseiro | dianteiro | bico | rabo | eixo | direcao | volante | freio | freios | travao | travoes | suspensao | equilibrio | acerto | afinacao | setup | tudo | parte | bicho | maquina | carrinho
 # With "é" and "foi" these can be the race or a person too.
@@ -584,6 +584,8 @@ car.a = um | uma | o | a
 car.like = como | tipo | feito
 car.that = que
 car.or = ou
+# He takes back what he has just said.
+car.slip = digo | ou melhor | alias | desculpa
 car.we = eu
 # It is the rear, unless he names the front.
 car.loose = solto | solta
