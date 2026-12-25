@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -55,7 +54,7 @@ public sealed partial class SetupPage
             if (!ui.Row(name, "Nobody has said yet where they are from. One answer counts for all.", 250, out var place)) continue;
             if (!ui.ChoiceAt(place with { Y = place.Y + ((place.Height - ui.Px(32)) / 2), Height = ui.Px(32) }, $"Where {name.ToLowerInvariant()} are from", ref origin, Origins)) continue;
             Ask(ui, () => lab.Tell(prints, origin));
-            ui.Toast($"{Format.Count(prints.Count, "setup")}: {Array.Find(Origins, known => known.Item1 == origin).Item2.ToLowerInvariant()}", "Undo", () => lab.Tell(prints, SetupOrigin.Unknown));
+            ui.Toast($"{Count(prints.Count, "setup")}: {Array.Find(Origins, known => known.Item1 == origin).Item2.ToLowerInvariant()}", "Undo", () => lab.Tell(prints, SetupOrigin.Unknown));
         }
     }
 
@@ -80,7 +79,7 @@ public sealed partial class SetupPage
     {
         var parts = new List<string>();
         if (entry.Setup.Print == view.OnCar) parts.Add("on the car now");
-        parts.Add(entry.LapsHere > 0 ? $"{Format.Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Format.Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
+        parts.Add(entry.LapsHere > 0 ? $"{Count(entry.LapsHere, "lap")} on this track" : entry.Setup.Laps > 0 ? $"{Count(entry.Setup.Laps, "lap")} elsewhere" : "not driven yet");
         if (entry.Shop.Length > 0) parts.Add($"from {entry.Shop}");
         if (entry.Restricted) parts.Add("the engineer does not see it");
         return Sentence(string.Join(", ", parts));
@@ -126,7 +125,7 @@ public sealed partial class SetupPage
         var settings = app.Settings.SetupLab;
         using var card = ui.Card("Kept after a drive");
         var changed = ui.Choice("iRacing's telemetry files", ref settings.Telemetry, [(RecordWhen.TestingAndPractice, "In testing and practice"), (RecordWhen.Always, "Always"), (RecordWhen.Ask, "When I press \"Start recording\""), (RecordWhen.Never, "Never")],
-            $"They hold every lap with its ride heights, which iRacing shows nowhere else: see Laps.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Format.Count(settings.KeepTelemetryDays, "day")}." : "")}");
+            $"They hold every lap with its ride heights, which iRacing shows nowhere else: see Laps.{(settings.KeepTelemetryDays > 0 ? $" Files that this app has started go after {Count(settings.KeepTelemetryDays, "day")}." : "")}");
         changed |= ui.Toggle("A summary of every session", ref settings.Summaries, "After more than ten laps: a page of text beside its numbers, by track and car in a folder of their own. When your engineer has an AI, it writes the text.");
         if (changed) app.Save();
     }
@@ -177,7 +176,7 @@ public sealed partial class SetupPage
         using (ui.Card("What your laps say"))
         {
             var chosen = view.Reference;
-            if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, entry.Title))], $"{Format.Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
+            if (ui.Choice("Compared with", ref chosen, [.. view.Setups.Where(entry => entry.LapsHere > 0).Select(entry => (entry.Setup.Print, entry.Title))], $"{Count(reference.LapsHere, "lap")} on this track.")) Ask(ui, () => lab.CompareWith(chosen));
             DrawSaid(ui, view, reference);
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
@@ -241,7 +240,7 @@ public sealed partial class SetupPage
         if (corners.Count > 0) ui.Paragraph($"Mostly here: {string.Join(", ", corners.Select(corner => $"{view.Corners[corner.Corner]} ({Seconds(corner.Gain)} {(corner.Gain > 0 ? "faster" : "slower")})"))}.");
         if (Math.Max(result.Race.Mistakes, result.Other.Mistakes) >= 0.01f) ui.Paragraph($"Mistakes cost {result.Race.Mistakes:0.00} s a lap with it, and {result.Other.Mistakes:0.00} s with the other one.");
         DrawSaid(ui, view, view.Entry(result.Setup.Print));
-        ui.Paragraph($"From {Format.Count(time.Laps, "lap")} on {Format.Count(time.Sessions, "evening")}, changed over {Format.Count(time.Switches, "time")}.", UiTheme.Soft);
+        ui.Paragraph($"From {Count(time.Laps, "lap")} on {Count(time.Sessions, "evening")}, changed over {Count(time.Switches, "time")}.", UiTheme.Soft);
         ui.Space(12);
     }
 

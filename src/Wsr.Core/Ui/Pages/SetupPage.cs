@@ -2,7 +2,6 @@ using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Shops;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -35,7 +34,7 @@ public sealed partial class SetupPage : Page
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
             if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Shops]);
-            if (!isSearch && _tab == Tab.Laps) DrawLaps(ui, app);
+            if (!isSearch && _tab == Tab.Laps) _laps.Draw(ui, app);
             if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
             if (!isSearch && _tab is Tab.Laps or Tab.Shops) return;
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
@@ -54,7 +53,7 @@ public sealed partial class SetupPage : Page
             case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, lab, view); break;
-            case Tab.Laps: DrawLaps(ui, app); break;
+            case Tab.Laps: _laps.Draw(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
                 if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
@@ -62,11 +61,6 @@ public sealed partial class SetupPage : Page
                 else DrawPlan(ui, app, lab, view);
                 break;
         }
-    }
-
-    private void DrawLaps(Ui ui, IAppModel app)
-    {
-        if (_laps.Draw(ui, app)) DrawKept(ui, app);
     }
 
     private static void DrawPlace(Ui ui, SetupLab lab, LabView view, LabPlace place)
@@ -177,9 +171,11 @@ public sealed partial class SetupPage : Page
         _ => "",
     };
 
-    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Format.Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
+    private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+
+    private static string Count(int number, string what) => $"{number} {what}{(number == 1 ? "" : "s")}";
 
     // ---- pictures ----
 

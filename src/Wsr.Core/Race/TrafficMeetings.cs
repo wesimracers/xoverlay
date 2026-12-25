@@ -43,7 +43,7 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
         var lead = race.Curves.Seconds(behind, trail.PlaceAt(behind, at), place).Value;
         for (var step = 0; lead > 0; step++)
         {
-            var his = slower == 1 ? race.Curves.Seconds(ahead, place, place + Step).Value : Usual(ahead, LapPlace.Within(place), Step) * slower;
+            var his = slower == 1 ? race.Curves.Seconds(ahead, place, place + Step).Value : Usual(ahead, place - MathF.Floor(place), Step) * slower;
             var mine = race.Curves.Seconds(behind, place, place + Step).Value;
             // Without a time for a piece of road, and that can also be 0, nobody comes to an end here.
             if (!(his > 0 && mine > 0) || seconds > horizon || step == MostSteps) return false;
@@ -51,7 +51,7 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
             var share = left > 0 ? 1 : lead / (lead - left);
             (seconds, place, lead) = (seconds + (his * share), place + (Step * share), left);
         }
-        place = LapPlace.Within(place);
+        place -= MathF.Floor(place);
         seconds = Math.Max(0, seconds);
         return lead <= 0 && seconds <= horizon;
     }
@@ -86,7 +86,7 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
             if (race.Info.Driver(fast) is not { } driver || !trail.OnTrack(frame, fast)) continue;
             for (var slow = 0; slow < frame.CarCount; slow++)
             {
-                var road = LapPlace.Way(frame.Cars[fast].LapFraction, frame.Cars[slow].LapFraction);
+                var road = TrafficTrail.Way(frame.Cars[fast].LapFraction, frame.Cars[slow].LapFraction);
                 if (!(road > 0 && road < Farthest) || race.Info.Driver(slow) is not { } other || RelativeBoard.RoleOf(other, driver, 0) != RelativeRole.FasterClass || IsOpen(fast, slow) || !trail.OnTrack(frame, slow)) continue;
                 if (_openCount == _open.Length || !Meet(fast, slow, NameFrom + 0.25f, out var seconds, out var place) || seconds < NameFrom - 2) continue;
                 _open[_openCount++] = new Forecast(fast, slow, frame.SessionTime + seconds, place, road, frame.Cars[slow].LapFraction);
@@ -106,7 +106,7 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
     {
         if (!trail.OnTrack(race.Frame, open.Fast) || !trail.OnTrack(race.Frame, open.Slow)) return true;
         var (now, here) = (race.Frame.SessionTime, race.Frame.Cars[open.Slow].LapFraction);
-        var road = LapPlace.Way(race.Frame.Cars[open.Fast].LapFraction, here);
+        var road = TrafficTrail.Way(race.Frame.Cars[open.Fast].LapFraction, here);
         if (road > 0)
         {
             open = open with { Road = road, Place = here };
@@ -115,8 +115,8 @@ internal sealed class TrafficMeetings(RaceState race, TrafficTrail trail)
             return true;
         }
         // Between two looks: where the distance between them became nothing.
-        var place = open.Place + (LapPlace.Way(open.Place, here) * open.Road / (open.Road - road));
-        Note(open, LapPlace.Apart(open.Expected, place) <= RightWithin);
+        var place = open.Place + (TrafficTrail.Way(open.Place, here) * open.Road / (open.Road - road));
+        Note(open, MathF.Abs(TrafficTrail.Way(open.Expected, place)) <= RightWithin);
         return true;
     }
 

@@ -115,7 +115,7 @@ public sealed partial class PitBook
             ToBox = step == StopStep.In && !(player.InPitStall && player.Speed < Stands) ? Math.Max(0, _toBox) : float.NaN,
             ToBrake = step == StopStep.In && player.Speed > 3 ? (_toBox / player.Speed) - (player.Speed / (2 * _braking)) : float.NaN,
             WorkLeft = step switch { StopStep.Work => WorkLeft(player), StopStep.Optional => player.OptionalRepairSeconds, _ => float.NaN },
-            ToExit = step == StopStep.Out ? LapPlace.Ahead(sample.LapFraction, Race.Track.PitExit) * Race.Track.Length : float.NaN,
+            ToExit = step == StopStep.Out && Race.Track.PitExit - sample.LapFraction is var share ? (share - MathF.Floor(share)) * Race.Track.Length : float.NaN,
         };
     }
 
@@ -137,7 +137,7 @@ public sealed partial class PitBook
         if (sample.HeldAtLine) return;
         (_box, _wayPoints) = (sample.LapFraction, 0);
         foreach (var (place, metres) in _drive.AsSpan(0, _drivePoints))
-            if (LapPlace.Way(place, _box) is > 0 and var share) _way[_wayPoints++] = (share, _metres - metres);
+            if (ToGo(place, _box) is > 0 and var share) _way[_wayPoints++] = (share, _metres - metres);
     }
 
     /// <summary>
@@ -152,7 +152,7 @@ public sealed partial class PitBook
             return;
         }
         if (!_worked && _drivePoints < _drive.Length && _metres >= _drivePoints * PointEvery) _drive[_drivePoints++] = (sample.LapFraction, _metres);
-        var share = LapPlace.Way(sample.LapFraction, float.IsNaN(_box) ? Info.Track.PitStallFraction : _box);
+        var share = ToGo(sample.LapFraction, float.IsNaN(_box) ? Info.Track.PitStallFraction : _box);
         _toBox = share * Race.Track.Length;
         // Between two points of the last stop, or on from the first one in the same proportion.
         for (var i = 0; i < _wayPoints; i++)
@@ -163,6 +163,9 @@ public sealed partial class PitBook
             return;
         }
     }
+
+    /// <summary>The share of the lap from one place to another, below 0 when it lies behind.</summary>
+    private static float ToGo(float from, float to) => to - from - MathF.Round(to - from);
 
     private void WatchWork(int me, PlayerSample player, in CarSample sample)
     {

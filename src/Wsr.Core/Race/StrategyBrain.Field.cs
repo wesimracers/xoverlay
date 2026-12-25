@@ -15,36 +15,41 @@ internal sealed partial class StrategyBrain
     /// <summary>Chance from which on the stop of a rival counts as certain.</summary>
     private const float Expected = 0.7f;
     private const int Races = 256;
-    /// <summary>Seconds that a repair takes on average, seen in recorded races.</summary>
-    private const float Repair = 240;
+    /// <summary>Chance per lap of damage that takes minutes to repair, and how many seconds it takes on average, seen in recorded races.</summary>
+    private const float Trouble = 0.006f, Repair = 240;
 
     // ---- where a stop leads to ----
 
     /// <summary>
     /// Plays a stop on each of the next laps: my way through the lane, everybody else going on at his own pace and making his own stop.
     /// </summary>
+    /// <param name="world">The likeliest one of the plan: whoever saves gets along with a stop less, and fills more at this one.</param>
     /// <param name="count">Stops still to make, that one included: who comes in once more later fills less now and is out sooner.</param>
-    private RejoinForecast[] ExitsWith(int count)
+    /// <param name="tyres">What is done with them in the plan, null = what is best on that lap.</param>
+    private RejoinForecast[] ExitsWith(in World world, int count, int? tyres)
     {
-        if (_exits.TryGetValue(count, out var known)) return known;
-        var (_, problem, laps, _) = _worlds[0];
-        if (_in.Cars.Length == 0 || laps < 1) return _exits[count] = [];
+        var (planner, problem, laps, _) = world;
+        if (_exits.TryGetValue((planner, count, tyres), out var known)) return known;
+        if (_in.Cars.Length == 0 || laps < 1) return _exits[(planner, count, tyres)] = [];
         var exits = new RejoinForecast[Math.Min(LapsAhead, Math.Min(problem.Range + 1, laps))];
         for (var first = 0; first < exits.Length; first++)
         {
-            var found = _worlds[0].Planner.Best(count, first, laps, _buffer);
-            if (found < 0) found = _worlds[0].Planner.Best(count + 1, first, laps, _buffer);
-            // Nothing to fill any more: whoever comes in all the same gets a drop.
-            var stop = found > 0 ? _buffer[0] : new Stop(first, Math.Min(problem.Full, laps - first), -1);
-            // The same work as in the plan.
-            if (_in.Standing is [var planned, ..] && found > 0) stop = stop with { Tyres = TyresOf(TyreMark.KindOf(planned.Tyres)) };
+            var found = planner.Best(count, first, laps, _buffer);
+            if (found < 0) found = planner.Best(count + 1, first, laps, _buffer);
+            // Nothing to fill any more: whoever comes in all the same gets a drop, and new tyres only where they are worth their time.
+            var drop = new Stop(first, Math.Min(problem.Full, laps - first), -1);
+            var stop = found > 0 && (tyres is not null || problem.Range < laps || problem.CostOf(_buffer.AsSpan(0, found), laps) < problem.CostOf([drop], laps)) ? _buffer[0] : drop;
+            if (found > 0 && tyres is { } same) stop = stop with { Tyres = same };
             exits[first] = ExitAfter(first, problem.StopCost(Math.Max(0, stop.Range - (problem.Range - first)), stop.Tyres >= 0));
         }
-        return _exits[count] = exits;
+        return _exits[(planner, count, tyres)] = exits;
     }
 
+    /// <summary>What the plan we stand by does with the tyres at its first stop, null when it has none.</summary>
+    private int? TyresPlanned => _in.Standing is [var planned, ..] ? TyresOf(TyreMark.KindOf(planned.Tyres)) : null;
+
     /// <summary>Seconds lost to traffic after the first of so many stops. What is said for later laps is less and less true.</summary>
-    private float TrafficAfter(int count, int first) => first >= 0 && ExitsWith(count) is var exits && first < exits.Length && exits[first].TrafficCost is > 0 and var cost ? cost * MathF.Pow(TrafficHolds, first) : 0;
+    private float TrafficAfter(in World world, int count, int first) => first >= 0 && ExitsWith(world, count, TyresPlanned) is var exits && first < exits.Length && exits[first].TrafficCost is > 0 and var cost ? cost * MathF.Pow(TrafficHolds, first) : 0;
 
     private RejoinForecast ExitAfter(int laps, float loss)
     {
@@ -61,7 +66,8 @@ internal sealed partial class StrategyBrain
             var his = car.Laps + car.Share + (stops ? Math.Max(car.NextStop, driven - (car.StopLoss / car.Pace)) : driven) - car.Exit + _in.Exit;
             if (car.Class == _in.Class && his > mine) place++;
             if (inLane) continue;
-            road.Add((LapPlace.Way(mine, his), car));
+            var ahead = his - mine;
+            road.Add((ahead - MathF.Round(ahead), car));
         }
         road.Sort(static (a, b) => a.Laps.CompareTo(b.Laps));
         var next = road.FindIndex(static other => other.Laps >= 0);
@@ -103,7 +109,7 @@ internal sealed partial class StrategyBrain
     {
         var usual = passing ? Passing : BeingPassed;
         if (Array.Find(_in.Prices, price => price.Class == other) is not { Seconds.Length: > 0 } known) return usual;
-        var price = known.Seconds[(int)(LapPlace.Within(place) * known.Seconds.Length) % known.Seconds.Length];
+        var price = known.Seconds[(int)((place - MathF.Floor(place)) * known.Seconds.Length) % known.Seconds.Length];
         return float.IsNaN(price) ? usual : price;
     }
 
@@ -118,19 +124,19 @@ internal sealed partial class StrategyBrain
         var rivals = _in.Cars.Where(car => !float.IsNaN(car.NetGap)).ToArray();
         var places = new float[ideas.Count];
         var laps = Math.Max(1, _worlds[0].Laps + 1 - _in.Share);
-        var ((gap, counted), accident) = (StrategyGap.ToTheFlag(StrategyClass.Of(_in.ClassName), laps, _in.Pace), 1 - MathF.Exp(-RaceFinish.Repairs * laps));
         // Two cars together spread like their gap does.
-        var spread = gap / MathF.Sqrt(2);
+        var spread = StrategyGap.Spread(StrategyClass.Of(_in.ClassName), laps) * 1.2f * _in.Pace / 100 / MathF.Sqrt(2);
+        var (holds, accident) = (laps * 0.9f / (1 + (laps / 60)), 1 - MathF.Exp(-Trouble * laps));
         var dice = new Random(8);
         var ahead = new float[rivals.Length];
         for (var race = 0; race < Races; race++)
         {
             var mine = Luck();
-            for (var i = 0; i < rivals.Length; i++) ahead[i] = rivals[i].NetGap - ((rivals[i].Pace - _in.Pace) * counted) - Luck() + mine;
+            for (var i = 0; i < rivals.Length; i++) ahead[i] = rivals[i].NetGap - ((rivals[i].Pace - _in.Pace) * holds) - Luck() + mine;
             for (var idea = 0; idea < ideas.Count; idea++)
             {
                 var (more, place) = (costs[idea][race % Draws] - costs[0][race % Draws], 1);
-                foreach (var lead in ahead) place += lead + more > 0 ? 1 : 0;
+                foreach (var gap in ahead) place += gap + more > 0 ? 1 : 0;
                 places[idea] += place / (float)Races;
             }
         }

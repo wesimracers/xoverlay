@@ -79,7 +79,7 @@ public sealed partial class TrackModel
         }, Length);
         if (!isNew) return;
         var (place, now) = (Trace.Last.Place, Trace.Count - 1);
-        var way = LapPlace.Way(before, place);
+        var way = place - before - MathF.Round(place - before);
         _stretch = Trace.Last.Is(TraceMarks.Gap | TraceMarks.Pits) ? (0, now) : (_stretch.Laps + way, _stretch.From);
         _raced = _stretch.From == now || rolls ? (0, now) : (_raced.Laps + way, _raced.From);
         if (!Trace.Last.Is(TraceMarks.Gap) && before > 0.9f && place < 0.1f) _lines[_lineCount++ % _lines.Length] = (now, Frame.SessionTime);
@@ -283,7 +283,7 @@ public sealed partial class TrackModel
         _bends = [.. known.Corners.Select(corner => new RoadBend(StepAt(corner.Start), StepAt(corner.Tightest), StepAt(corner.End), corner.Degrees))];
         _fromLastTime = [.. known.Corners.Select((corner, i) => new Corner
         {
-            Number = i + 1, BrakingStart = corner.Braking, Entry = LapPlace.Within(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
+            Number = i + 1, BrakingStart = corner.Braking, Entry = corner.Start - MathF.Floor(corner.Start), Apex = corner.Apex, Exit = corner.Exit,
             Left = corner.Degrees > 0, Turn = MathF.Abs(corner.Degrees), ApexSpeed = corner.ApexSpeed, Slows = corner.Slows,
         })];
         _restsOn = known.Laps;

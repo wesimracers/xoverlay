@@ -139,8 +139,19 @@ internal sealed partial class Blocks
         Doubt(plan);
     }
 
-    /// <summary>What is used up before he comes round to the pits once more: then he comes in, whatever the plan says. The strategist may count with a driver who saves; without him the reserve stays in the tank.</summary>
-    private string? RunsDry() => IsOn && !IsInPits && race.Scarcer.RunsDry(toTheLastDrop: race.Strategy.Plan is not null) ? race.Energy.Limiting ? "energy" : "fuel" : null;
+    /// <summary>
+    /// What is used up before he could do another lap after this one: then he comes in, whatever the plan says. The strategist may count with a driver
+    /// who saves; without him the reserve stays in the tank. On the last lap he only has to get home.
+    /// </summary>
+    private string? RunsDry()
+    {
+        if (!IsOn || IsInPits) return null;
+        // The laps to go may be up to a second old.
+        const float littleLater = 0.05f;
+        var (rest, isEnergy) = (1 - Mine.LapFraction, race.Energy.Limiting && race.Energy.Available);
+        var plan = isEnergy ? race.Energy : race.Fuel;
+        return race.Finish.LapsToGo > rest + littleLater && (race.Strategy.Plan is null ? plan.LapsLeft : plan.LapsAtMost) < rest + 1 ? isEnergy ? "energy" : "fuel" : null;
+    }
 
     private void Planned(in PlannedStop stop)
     {
@@ -174,7 +185,9 @@ internal sealed partial class Blocks
     private void Doubt(StopOption? plan)
     {
         if (plan is null || race.Strategy.Options.FirstOrDefault(option => !ReferenceEquals(option, plan)) is not { } other) return;
-        Put("next_best_costs", other.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        // Against this plan: one that he stands by because the other is not surely better may be the dearer one.
+        if (other.Cost - plan.Cost >= 0.5f) Put("next_best_costs", other.Cost - plan.Cost, FactKind.Seconds, 0, Trust.Estimated);
+        else Sheet.Word("next_best_costs", "no more than this plan");
         Put("sure", 1 - other.Chance, FactKind.Share, 0, Trust.Estimated);
         Hinge(other.Hinge, "changes_if");
     }
@@ -230,8 +243,15 @@ internal sealed partial class Blocks
         Put("one_more_stop_costs", bill.ExtraStop, FactKind.Seconds, 0, Trust.Estimated);
         if (!(bill.LiftMetres > 0) || bill.LiftAt.Count == 0) return;
         Put("lift", MathF.Round(bill.LiftMetres / 5) * 5, FactKind.Metres);
-        At("first_where", race.Track.PlaceOfCorner(bill.LiftAt[0]));
-        if (bill.LiftAt.Count > 1) At("second_where", race.Track.PlaceOfCorner(bill.LiftAt[1]));
+        At("first_where", PlaceOf(bill.LiftAt[0]));
+        if (bill.LiftAt.Count > 1) At("second_where", PlaceOf(bill.LiftAt[1]));
+    }
+
+    private Place PlaceOf(int corner)
+    {
+        foreach (var known in race.Track.Corners)
+            if (known.Number == corner) return race.Track.PlaceAt(known.Apex);
+        return default;
     }
 
     /// <summary>Choices that will soon be gone. The most urgent one is called "door".</summary>
