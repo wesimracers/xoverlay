@@ -304,19 +304,12 @@ public sealed class SetupLab : ITestBench
     /// <param name="shown">What the game shows of the dials now, by <see cref="InCarControl"/>. Our list may be wrong about a car, the game is not.</param>
     public IReadOnlyList<SettingChange> InTheCar(Feeling complaint, FeelingPhase where, IReadOnlyList<float> shown)
     {
-        // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
-        var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
-        return WithoutValues(complaint, where, (car, setting) => car.InCockpit.Contains(setting) && !(isShown && car.DialOf(setting) is { } dial && float.IsNaN(shown[(int)dial])));
-    }
-
-    /// <summary>The same for what his crew can change at the next stop: iRacing allows it for some cars. Any thread.</summary>
-    public IReadOnlyList<SettingChange> AtTheStop(Feeling complaint, FeelingPhase where) => WithoutValues(complaint, where, static (car, setting) => car.InPits.Contains(setting));
-
-    private IReadOnlyList<SettingChange> WithoutValues(Feeling complaint, FeelingPhase where, Func<CarFacts, string, bool> isAllowed)
-    {
         var view = _view;
         if (view.Entry(view.OnCar) is not { } onCar || view.Facts is not { } car) return [];
-        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => isAllowed(car, idea.SettingId)).Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
+        // rFactor 2 shows the brake bias and nothing else, and some games nothing before the first metre.
+        var isShown = shown.Where((value, dial) => dial != (int)InCarControl.BrakeBias && !float.IsNaN(value)).Any();
+        return [.. Proposals.Changes(view, onCar, complaint, where).Where(idea => car.InCockpit.Contains(idea.SettingId) && !(isShown && car.DialOf(idea.SettingId) is { } dial && float.IsNaN(shown[(int)dial])))
+            .Select(idea => idea.Changes[0] with { Path = "", From = "", To = "", Steps = float.NaN, Until = ("", float.NaN) })];
     }
 
     /// <summary>The driver has agreed to it.</summary>

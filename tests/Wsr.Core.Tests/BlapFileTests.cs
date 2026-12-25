@@ -46,26 +46,6 @@ public sealed class BlapFileTests
             if (MathF.Abs(place - 0.46f) > 0.015f && MathF.Abs(place - 0.54f) > 0.015f) Assert.Equal(speed, lap.SpeedAt(place), 0.5f);
     }
 
-    /// <summary>No steering wheel is in these files, but the heading of the car: from it comes where and how quickly the target turns. In three real files it adds up to one round, positive on circuits that go to the left.</summary>
-    [Fact]
-    public void The_heading_says_where_and_how_quickly_the_target_turns()
-    {
-        var driven = BlapMaker.Lap((1000, 1100, 20, 1300));
-        // A bend to the left of 40 m radius that he drives with 20 to 45 m/s, and one to the right that is wider.
-        var lap = BlapFile.Read(BlapMaker.Write(driven, bend: metres => metres is > 1080 and < 1180 ? 1 / 40f : metres is > 2000 and < 2200 ? -1 / 200f : 0))!.Value.Lap;
-        Assert.Equal(lap.Steps + 1, lap.Turns.Length);
-        Assert.Equal((0, 0), (lap.TurnAt(500f / 3000), lap.TurnAt(1600f / 3000)));
-        Assert.Equal(TargetLap.TurnOf(lap.SpeedAt(1130f / 3000) / 40), lap.TurnAt(1130f / 3000), 6.0);
-        Assert.Equal(TargetLap.TurnOf(-lap.SpeedAt(2100f / 3000) / 200), lap.TurnAt(2100f / 3000), 3.0);
-        Assert.Equal((127, -127, 0), (TargetLap.TurnOf(3), TargetLap.TurnOf(-3), TargetLap.TurnOf(float.NaN)));
-
-        // It stays with the lap: on another ruler, and packed away until the next evening.
-        Assert.Equal(lap.TurnAt(1130f / 3000), lap.InSteps(lap.Steps + 40).TurnAt(1130f / 3000), 3.0);
-        var packed = OwnLapDocument.Pack(lap);
-        Assert.Equal(lap.Turns, packed.Unpack()!.Turns);
-        Assert.Empty((packed with { Turns = [] }).Unpack()!.Turns);
-    }
-
     [Fact]
     public void The_file_says_whose_lap_it_is()
     {

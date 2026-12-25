@@ -747,17 +747,6 @@ es-419 any  Me hablaste de {feel.what}. ¿Probamos algo contra eso?
 
 # In a race only what can be turned from the seat.
 [feel.cockpit] 1
-? feel.change feel.at_stop
-en    any  Now {feel.change}, at the stop {feel.at_stop}. | From the seat you can {feel.change}. At the next stop you can {feel.at_stop}.
-pt-BR any  Agora {feel.change}, na parada {feel.at_stop}. | No carro dá pra {feel.change}. Na próxima parada dá pra {feel.at_stop}.
-pt-PT any  Agora {feel.change}, na paragem {feel.at_stop}. | No carro podes {feel.change}. Na próxima paragem, {feel.at_stop}.
-es-ES any  Ahora {feel.change}, en la parada {feel.at_stop}. | Desde el coche puedes {feel.change}. En la próxima parada, {feel.at_stop}.
-es-419 any  Ahora {feel.change}, en la parada {feel.at_stop}. | Desde el auto puedes {feel.change}. En la próxima parada, {feel.at_stop}.
-? feel.at_stop
-en    any  At the next stop you can {feel.at_stop}. | Nothing in the cockpit helps against that, but at the next stop you can {feel.at_stop}.
-pt-BR any  Na próxima parada dá pra {feel.at_stop}. | No cockpit não tem nada contra isso, mas na próxima parada dá pra {feel.at_stop}.
-pt-PT any  Na próxima paragem podes {feel.at_stop}. | No cockpit não há nada contra isso, mas na próxima paragem podes {feel.at_stop}.
-es    any  En la próxima parada puedes {feel.at_stop}. | En el cockpit no hay nada contra eso, pero en la próxima parada puedes {feel.at_stop}.
 ? feel.change feel.second
 en    any  From the seat you can {feel.change}. | From the seat you can {feel.change}, or {feel.second}. Take it click by click.
 pt-BR any  No carro dá pra {feel.change}. | No carro dá pra {feel.change}, ou {feel.second}. Vai de clique em clique.

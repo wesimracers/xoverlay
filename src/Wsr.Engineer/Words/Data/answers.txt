@@ -293,18 +293,6 @@ en    any  I can't see the lap yet.
 pt    any  Ainda não sei a volta.
 es    any  Aún no sé la vuelta.
 
-[answer.their-tyres] 1
-= rival.tyres
-? switched.nobody=yes
-en    any  Nobody. They all have the same kind as you.
-pt-BR any  Ninguém. Todos estão com o mesmo tipo que você.
-pt-PT any  Ninguém. Todos estão com o mesmo tipo que tu.
-es    any  Nadie. Todos van con el mismo tipo que tú.
-?
-en    any  The game doesn't show me what they have on.
-pt    any  O jogo não mostra o que eles estão usando.
-es    any  El juego no muestra lo que llevan puesto.
-
 [answer.who-leads] 1
 ? leader.is_me=yes
 en    any  You do.

@@ -83,21 +83,6 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
         }
     }
 
-    public string Chat
-    {
-        get
-        {
-            try
-            {
-                return File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OverlayRaceChat", "settings.json"));
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                return "";
-            }
-        }
-    }
-
     /// <summary>Whoever starts Overlay Manager with a button of InputForge need not have it running now.</summary>
     private static IEnumerable<string> StartedFrom(string inputForge)
     {

@@ -11,17 +11,18 @@ internal sealed class TwitchAccount
     public const string ReadRight = "user:read:chat", WriteRight = "user:write:chat", MarkRight = "channel:manage:broadcast";
     private const string Api = "https://api.twitch.tv/helix/";
     private readonly Login _login;
+    private readonly string _client;
     private readonly TimeProvider _time;
     private long _checkedAt;
 
-    private TwitchAccount(Login login, TimeProvider time) => (_login, _time) = (login, time);
+    private TwitchAccount(Login login, string client, TimeProvider time) => (_login, _client, _time) = (login, client, time);
 
     public string UserId { get; private set; } = "";
     public string Name { get; private set; } = "";
 
     /// <returns>Null when nobody is signed in.</returns>
-    public static TwitchAccount? Load(IWeb web, ISecretStore secrets, TimeProvider time) =>
-        Login.Load(web, secrets, "Twitch", Secret, CodeSignIn.Twitch.TokenAt) is { } login ? new TwitchAccount(login, time) : null;
+    public static TwitchAccount? Load(IWeb web, ISecretStore secrets, string client, TimeProvider time) =>
+        Login.Load(web, secrets, "Twitch", Secret, CodeSignIn.Twitch.TokenAt) is { } login ? new TwitchAccount(login, client, time) : null;
 
     public void Retire() => _login.Retire();
 
@@ -58,7 +59,7 @@ internal sealed class TwitchAccount
 
     private async Task<(int, JsonElement)> CallAsync(WebCall call, CancellationToken stop)
     {
-        using var answer = await _login.SendAsync(call with { Headers = [new WebHeader("Client-Id", _login.Client)] }, stop).ConfigureAwait(false);
+        using var answer = await _login.SendAsync(call with { Headers = [new WebHeader("Client-Id", _client)] }, stop).ConfigureAwait(false);
         return (answer.Status, await answer.JsonAsync(stop).ConfigureAwait(false));
     }
 }

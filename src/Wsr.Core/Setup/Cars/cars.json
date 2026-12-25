@@ -138,7 +138,6 @@
       "manualOrder": ["front-torsion-turns", "rear-perch", "rear-wing", "front-heave-spring", "rear-heave-spring", "front-bar", "rear-bar", "diff-plates", "diff-ramps",
         "diff-preload"],
       "cockpit": ["brake-bias", "traction-control-gain", "traction-control-slip", "throttle-shape", "power-steering"],
-      "pits": ["rear-wing", "dive-planes"],
       "dials": { "TractionControl": "traction-control-gain", "TractionControl2": "traction-control-slip" }
     },
     "lmp3": {
@@ -151,7 +150,6 @@
         "traction-control": { "step": 1, "off": 0, "checked": true }, "throttle-shape": { "step": 1 }
       },
       "cockpit": ["brake-bias", "traction-control", "throttle-shape"],
-      "pits": ["rear-flap", "dive-planes"],
       "notes": [
         "Set the balance of fast corners first, with wing and ride heights. Then the slow corners with bars and preload. Camber and toe can be tried at any time."
       ]

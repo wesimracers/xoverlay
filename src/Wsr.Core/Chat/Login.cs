@@ -43,9 +43,6 @@ internal sealed class Login
     /// <summary>The key for the calls out of a stored login, to end it at the service.</summary>
     public static string KeyIn(string stored) => Json.Parse(Encoding.UTF8.GetBytes(stored)).Text("access");
 
-    /// <summary>The id of the app with which it was made.</summary>
-    public static string ClientIn(string stored) => Json.Parse(Encoding.UTF8.GetBytes(stored)).Text("client");
-
     /// <summary>Somebody has signed in anew: from now on this login must not write its keys over the new ones.</summary>
     public void Retire() => _retired = true;
 

@@ -69,10 +69,6 @@ public sealed partial class ChatDesk
 
     private string TwitchRights => TwitchAccount.RightsFor(_settings.Chat.Replies, _settings.Chat.TwitchMarks);
 
-    /// <summary>For a new sign-in: the id of this app, or one of the driver's own. Empty: nobody can sign in. A login that is there keeps the one it was made with.</summary>
-    private string TwitchClient => _world.TwitchClient.Length > 0 ? _world.TwitchClient : _settings.Chat.TwitchClient;
-    private string PulsoidClient => _world.PulsoidClient.Length > 0 ? _world.PulsoidClient : _settings.Chat.PulsoidClient;
-
     /// <summary>
     /// Takes over what is stored under one name. Never more than that: a second object for a login that is in use would renew
     /// it a second time, and Twitch ends a login whose key is used twice.
@@ -85,7 +81,7 @@ public sealed partial class ChatDesk
         {
             case TwitchAccount.Secret:
                 _twitch?.Retire();
-                _twitch = TwitchAccount.Load(_world.Web, _world.Secrets, _world.Time);
+                _twitch = TwitchAccount.Load(_world.Web, _world.Secrets, _world.TwitchClient, _world.Time);
                 break;
             case YouTubeChat.Secret:
                 _google?.Retire();
@@ -98,9 +94,10 @@ public sealed partial class ChatDesk
     private void FollowSettings()
     {
         var chat = _settings.Chat;
-        Follow(ChatPlatform.Twitch, chat.Twitch, $"{chat.TwitchChannel}/{TwitchClient}/{Changes(TwitchAccount.Secret)}", link =>
+        Follow(ChatPlatform.Twitch, chat.Twitch, $"{chat.TwitchChannel}/{Changes(TwitchAccount.Secret)}", link =>
         {
-            if (_twitch is null) link.Tell(Health.Attention, TwitchClient.Length == 0 ? "This version is not registered at Twitch. An id of your own makes it work: two steps, once and free." : "Sign in to Twitch first.");
+            if (_world.TwitchClient.Length == 0) link.Tell(Health.Off, "This version is not registered at Twitch yet, so its chat cannot be opened.");
+            else if (_twitch is null) link.Tell(Health.Attention, "Sign in to Twitch first.");
             else link.Run(new TwitchChat(_world.Web, _twitch, chat.TwitchChannel, link, _world.Time));
         });
         Follow(ChatPlatform.YouTube, chat.YouTube, $"{chat.YouTubeChannel}/{Changes(YouTubeChat.Secret)}/{Changes(YouTubeChat.KeySecret)}", link =>
@@ -122,10 +119,10 @@ public sealed partial class ChatDesk
             else link.Tell(Health.Attention, "Discord needs the token of your own bot first.");
         });
         (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Choose(chat.DiscordChannels);
-        Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{PulsoidClient}/{Changes(Pulsoid.Secret)}", link =>
+        Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{Changes(Pulsoid.Secret)}", link =>
         {
             if (_world.Secrets.Read(Pulsoid.Secret) is { Length: > 0 } stored) Start(() => Pulsoid.RunAsync(_world.Web, Pulsoid.KeyIn(stored), _world.ShowHeart, link.Tell, _world.Time, link.Stop.Token));
-            else link.Tell(Health.Attention, PulsoidClient.Length == 0 ? "This version is not registered at Pulsoid. An id or a token of your own makes it work." : "Sign in to Pulsoid first.");
+            else link.Tell(Health.Attention, _world.PulsoidClient.Length == 0 ? "This version is not registered at Pulsoid yet, so nobody can sign in. It needs a token." : "Sign in to Pulsoid first.");
         });
         _marksByItself = _settings.Recording.MarkObsReplay && _settings.Stream.ObsAddress.Length > 0;
         _active = _links.Count > 0 || _settings.Stream.ObsAddress.Length > 0 || chat.TwitchMarks;
@@ -194,7 +191,7 @@ public sealed partial class ChatDesk
     {
         var call = secret switch
         {
-            TwitchAccount.Secret => Json.Form("https://id.twitch.tv/oauth2/revoke", "client_id", Login.ClientIn(old), "token", Login.KeyIn(old)),
+            TwitchAccount.Secret => Json.Form("https://id.twitch.tv/oauth2/revoke", "client_id", _world.TwitchClient, "token", Login.KeyIn(old)),
             YouTubeChat.Secret => Json.Form("https://oauth2.googleapis.com/revoke", "token", Login.KeyIn(old)),
             // A token the user has made himself may be in use elsewhere.
             Pulsoid.Secret when Pulsoid.KeyIn(old) != old => Json.Form("https://dev.pulsoid.net/oauth2/revoke", "token", Pulsoid.KeyIn(old)),
@@ -208,7 +205,7 @@ public sealed partial class ChatDesk
         _signingIn?.Cancel();
         var stop = _signingIn = new CancellationTokenSource();
         (_signIn, _hurry) = (new SignInStep(platform, "", ""), true);
-        var (rights, twitch, pulsoid) = (TwitchRights, TwitchClient, PulsoidClient);
+        var rights = TwitchRights;
         Start(async () =>
         {
             var trouble = "";
@@ -216,8 +213,8 @@ public sealed partial class ChatDesk
             {
                 await (platform switch
                 {
-                    ChatPlatform.Twitch => WithCodeAsync(CodeSignIn.Twitch, twitch, rights, TwitchAccount.Secret),
-                    ChatPlatform.Pulsoid => WithCodeAsync(CodeSignIn.Pulsoid, pulsoid, Pulsoid.Right, Pulsoid.Secret),
+                    ChatPlatform.Twitch => WithCodeAsync(CodeSignIn.Twitch, _world.TwitchClient, rights, TwitchAccount.Secret),
+                    ChatPlatform.Pulsoid => WithCodeAsync(CodeSignIn.Pulsoid, _world.PulsoidClient, Pulsoid.Right, Pulsoid.Secret),
                     _ => AtGoogleAsync(),
                 }).ConfigureAwait(false);
             }

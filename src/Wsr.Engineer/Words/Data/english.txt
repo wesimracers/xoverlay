@@ -423,7 +423,8 @@ hear.leader = leader | the lead | first place | class leader | p one
 hear.fuel = will * fuel last | fuel | gas | petrol | tank | fuel level | fuel left | in the tank | fuel state | fuel situation
 hear.energy = energy | virtual energy | energy left
 hear.battery = battery | battery level | battery charge | charge of the battery | state of charge
-hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining
+hear.laps = is this the last lap | is it the last lap | laps | lap | how many laps | laps left | laps to go | laps remaining | time left | how much time | how much longer | how long | minutes left | to go | remaining | remain | before the end | from the end
+hear.to-go = left | go | remaining | remain | end
 hear.tyres = tyres | how old are my tyres | how old are the tyres | how old are these tyres | tyre wear | tyre | rubber | tread | wear
 hear.position = position | place | where am i | where are we | what p | which place | what place | our position | standing
 hear.last = what was my lap | last lap | my last lap | lap time | last one | previous lap | last time | my last | last lap time | was that lap | what was that lap | lap times
@@ -436,9 +437,10 @@ hear.pit = pit | pits | box | pit stop | pit window | window | strategy | plan |
   | boxing | laps to the stop | laps to the next stop | laps to my stop | laps until the stop | laps until the next stop | laps until my stop | laps till the stop | laps till i stop | laps until i stop | how long to the stop
   | how long to the next stop | how long until the stop | how long until the next stop | how long till the stop | how long till i stop | how long until i stop | is it this lap | how many laps to the stop | how many laps until the stop
   | how many laps till the stop | how many laps to the next stop | how many laps until the next stop
-  | ^ this lap $ | is this the lap | is it this one | this lap or next | this lap or next lap | this lap or the next | this lap or the next one | this one or the next | this one or the next one | now or next lap
+  | is this the lap | is it this one | this lap or next | this lap or next lap | this lap or the next | this lap or the next one | this one or the next | this one or the next one | now or next lap
 hear.now = box this lap | pit this lap | stop this lap | box on this lap | come in this lap | box now | pit now | stop now | come in now | boxing this lap or not | in this lap | box this one | pit this one
-hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap
+hear.thislap = this lap | on this lap | at the end of this lap | end of this lap
+hear.coming = i am boxing | i am pitting | i am stopping | i am coming in | we are boxing | we are pitting | we are coming in | ^ coming in | ^ boxing now | ^ pitting now | ^ stopping now | boxing this lap | pitting this lap | stopping this lap | i am stopping this lap | we are stopping this lap
   | coming in this lap | coming in now | i will box | i will pit | i will come in | i will box this lap | i will pit this lap | i will come in this lap | i am boxing this lap | i am pitting this lap | i am coming in this lap
   | i am boxing now | i am pitting now | i am coming in now | we are stopping
 hear.rejoin = come out | rejoin | if i stop now | if i box now | if i pit now | if we stop now | if we box now | if we pit now | come back out
@@ -471,9 +473,6 @@ hear.start = where did i start | where i started | where did we start | where i 
   | how many positions have i gained | how many positions have i made up | how many positions have i lost | places gained | positions gained | places lost | positions lost
 hear.lapnow = what lap are we on | what lap am i on | which lap are we on | which lap am i on | what lap is it | which lap is it | what lap is this | which lap is this | current lap | how many laps have i done | how many laps have we done
 hear.wholeads = who is leading | who leads | who is the leader | who is in the lead | who is first | who is p one | who is in p one
-hear.theirtyres = who is on slicks | who is on wets | who is on rain tyres | who is on wet tyres | who is on dry tyres | who has slicks | who has wets | who changed to slicks | who has changed to slicks | who changed to wets | who has changed to wets | anyone on slicks | anybody on slicks | anyone on wets | anybody on wets
-  | what tyres are the others on | which tyres are the others on | what tyres have the others | what are the others on | what tyres is everyone on | what tyres is everybody on | what is everyone on | what is everybody on
-hear.others = others | other | everyone | everybody | anyone | anybody | rivals
 hear.fastrepair = fast repair | fast repairs | quick repair
 hear.refill = how much do i add | how much do we add | how much do i need to add | how much am i adding | how much are we adding | how much do i put in | how much do we put in | how much do i take | how much do we take | how much do i refuel | how much do we refuel | how much do i fill | how much do i fill in | how much do i fill up
   | how much fuel do i add | how much fuel do we add | how much fuel do i need to add | how much fuel do i put in | how much fuel do we put in | how much fuel do i take | how much fuel do we take | how much fuel at the stop | how much energy do i add | how much energy do i put in | how much energy do i take | how much energy do i set

@@ -46,30 +46,6 @@ public sealed class PagesImportTests
         Assert.Equal(["1 overlay: whether it is on"], report.Taken);
     }
 
-    /// <summary>The old chat had an id of the driver's own at Twitch. Without it he would have to register one once more, just to read his own chat.</summary>
-    [Fact]
-    public void The_channels_of_the_old_chat_come_along_and_the_sign_in_does_not()
-    {
-        const string on = """{"windows":{"racechat":{"enabled":true}}}""", chat = """{"discord_channels":"123, 456","discord_guild":"9","twitch_client_id":"abc123","twitch_channel":"driver","youtube_video":"","model":"x"}""";
-        var (settings, report) = Read(on, chat);
-        Assert.Equal((true, "abc123", "driver", true), (settings.Chat.Twitch, settings.Chat.TwitchClient, settings.Chat.TwitchChannel, settings.Chat.Discord));
-        Assert.Equal(["123", "456"], settings.Chat.DiscordChannels);
-        Assert.Contains("Race chat: your channels at Twitch and Discord", report.Taken);
-        Assert.Contains("Race chat: sign in once more, on the page Chat. The old sign-ins work only in the old app.", report.Left);
-        // Whoever had not used it, or whose file is broken, gets nothing of it.
-        foreach (var (overlay, broken) in new[] { ("{}", chat), (on, "{"), (on, """{"twitch_client_id":7,"discord_channels":"#general"}"""), (on, "") })
-        {
-            var other = Read(overlay, broken).Settings.Chat;
-            Assert.Equal((false, "", false, 0), (other.Twitch, other.TwitchClient, other.Discord, other.DiscordChannels.Count));
-        }
-
-        static (AppSettings Settings, ImportReport Report) Read(string overlay, string chat)
-        {
-            var settings = new AppSettings();
-            return (settings, OldImport.Apply(new OldFiles(overlay) { Chat = chat }, settings, Specs, [Monitor()], Now));
-        }
-    }
-
     /// <summary>What the old app itself wrote at its first start on 1920x1080 at 150%: Relative had grown to the left, and everything was pushed into the screen.</summary>
     [Fact]
     public void What_the_old_app_has_moved_by_itself_was_no_choice_of_the_driver()

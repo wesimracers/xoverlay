@@ -13,7 +13,7 @@ internal sealed class CarReader
 {
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
         CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "rideHeight", "wing", "settings",
-            "order", "manualOrder", "cockpit", "pits", "controls", "dials", "notes", "manual", "rebuilt"],
+            "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual", "rebuilt"],
         SettingWords = ["name", "unit", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
     private readonly JsonElement _ours;
     private readonly List<Lazy<CarFacts>> _cars = [];
@@ -124,7 +124,6 @@ internal sealed class CarReader
             TestOrder = [.. List(key, [new Layer(_ours, false), .. layers], "order").Where(id => Has(key, settings, id))],
             ManualOrder = [.. List(key, layers, "manualOrder").Where(id => Has(key, settings, id))],
             InCockpit = [.. List(key, layers, "cockpit").Where(id => Has(key, settings, id))],
-            InPits = [.. List(key, layers, "pits").Where(id => Has(key, settings, id))],
             ControlNames = Map(key, layers, "controls").Where(pair => IsControl(key, pair.Value)).ToDictionary(pair => pair.Key, pair => Enum.Parse<InCarControl>(pair.Value)),
             Dials = Map(key, layers, "dials").Where(pair => IsControl(key, pair.Key) && Has(key, settings, pair.Value)).ToDictionary(pair => Enum.Parse<InCarControl>(pair.Key), pair => pair.Value),
             Notes = [.. layers.SelectMany(layer => List(key, [layer], "notes"))],

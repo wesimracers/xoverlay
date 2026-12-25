@@ -12,9 +12,6 @@ public interface IOldApps
     /// <summary>Folders in which Overlay Manager and InputForge may keep their files, the likeliest first.</summary>
     IReadOnlyList<string> Folders { get; }
 
-    /// <summary>What Overlay Manager kept about its race chat, without any sign-in. Empty = nothing.</summary>
-    string Chat { get; }
-
     /// <summary>InputForge's config.json as our button settings, with plain sentences about what is different from now on. Null = it could not be read.</summary>
     (ButtonSettings? Settings, IReadOnlyList<string> Notes) ReadInputForge(byte[] file);
 
@@ -56,9 +53,7 @@ public sealed class FirstRunPage : Page
     private int _at;
     /// <summary>Those who share already and let him in, or else everybody on this PC.</summary>
     private IReadOnlyList<WindowsUser> _others = [];
-    /// <summary>Ids of those among them with whom he shares when he does.</summary>
-    private HashSet<string> _with = [];
-    private bool _joins, _share, _keys, _talks, _reads;
+    private bool _joins, _share, _talks, _reads;
     private string _pointed = "";
 
     public override string Title => "First start";
@@ -102,8 +97,7 @@ public sealed class FirstRunPage : Page
         _joins = home.SharedBy.Count > 0;
         _others = _joins ? home.SharedBy : home.OtherUsers;
         // Asked for again, the answers start with what is true now. Settings of somebody else are never the answer of whoever only goes on: a button in them can start a program.
-        (_share, _keys, _talks, _reads) = (home.Now.With.Count > 0, home.Now.Logins, app.Settings.Engineer.On, app.Settings.Recording.OldTelemetry != false);
-        _with = [.. _share ? home.Now.With : _others.Select(user => user.Id)];
+        (_share, _talks, _reads) = (home.Now.With.Count > 0, app.Settings.Engineer.On, app.Settings.Recording.OldTelemetry != false);
         foreach (var folder in app.Service<IOldApps>().Folders) Look(folder);
         if (_others.Count > 0) _steps.Add(Step.People);
         if (_overlayManager is not null || _inputForge is not null) _steps.Add(Step.Import);
@@ -217,17 +211,8 @@ public sealed class FirstRunPage : Page
             app.Settings.Recording.OldTelemetry = _reads;
             app.Save();
         }
-        if (_steps[_at] == Step.People) Share(ui, app.Service<IDataHome>());
-    }
-
-    private void Share(Ui ui, IDataHome home)
-    {
-        var with = _share ? _with : [];
-        var note = with.SetEquals(home.Now.With) ? "" : home.Change(with.Count > 0 ? new Sharing([.. with], home.Now.Logins) : Sharing.Nobody);
-        // Whoever shares gets a code for the others. A line that goes away again is no place for it.
-        if (home.Now.With.Count > 0 && _keys != home.Now.Logins && home.Change(home.Now with { Logins = _keys }).Length > 0 && home.Code.Length > 0) note = $"{note} The code for your keys stands on the page General.".TrimStart();
-        else if (home.WantsCode) note = $"{note} They share their keys too: type in the code for them on the page General.".TrimStart();
-        if (note.Length > 0) ui.Toast(note);
+        var home = app.Service<IDataHome>();
+        if (_steps[_at] == Step.People && _share != home.Now.With.Count > 0 && home.Change(_share ? new Sharing([.. _others.Select(user => user.Id)], false) : Sharing.Nobody) is { Length: > 0 } note) ui.Toast(note);
     }
 
     private void Finish(IAppModel app)
@@ -253,19 +238,6 @@ public sealed class FirstRunPage : Page
         var names = Format.List([.. _others.Select(user => user.Name)]);
         ui.PageTitle("Do you share your settings?", _joins ? $"You can use those of {names}, with everything the app has learned. A button can start a program, so only with somebody you trust." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         _share = !TakesFirst(ui, !_share, ("Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car), ("Shared", "The same overlays, buttons and laps for all of you. Sign-ins stay your own.", Shapes.Trophy));
-        // Whoever joins does not decide about the others.
-        if (!_share || _joins) return;
-        ui.Space();
-        using var card = ui.Card();
-        // A single one is named above already.
-        foreach (var user in _others.Count > 1 ? _others : [])
-        {
-            var on = _with.Contains(user.Id);
-            if (!ui.Toggle($"Share with {user.Name}", ref on)) continue;
-            if (on) _with.Add(user.Id);
-            else _with.Remove(user.Id);
-        }
-        ui.Toggle(GeneralPage.ShareKeys, ref _keys, GeneralPage.WhichKeys);
     }
 
     /// <summary>Two answers side by side. True = the first one is chosen.</summary>
@@ -325,7 +297,7 @@ public sealed class FirstRunPage : Page
 
     private void Import(Ui ui, IAppModel app)
     {
-        var report = _overlayManager is null ? new ImportReport([], [], []) : OldImport.Apply(_overlayManager with { Chat = app.Service<IOldApps>().Chat }, app.Settings, [.. app.Overlays.Select(overlay => overlay.Spec)], app.Service<IDesktop>().Screens, DateTimeOffset.Now);
+        var report = _overlayManager is null ? new ImportReport([], [], []) : OldImport.Apply(_overlayManager, app.Settings, [.. app.Overlays.Select(overlay => overlay.Spec)], app.Service<IDesktop>().Screens, DateTimeOffset.Now);
         List<string> taken = [.. report.Taken], left = [.. report.Left];
         if (_inputForge is not null)
         {
@@ -466,6 +438,6 @@ public sealed class FirstRunPage : Page
         }
         var note = app.Service<IEngineerDesk>().KeyNote(brain.Id);
         using (ui.Card($"Key of {brain.Name}", note.Length > 0 ? note : "Saved. You can change it on the page Engineer."))
-            if (EngineerPage.DrawVoice(ui, app, app.Settings.Engineer) | EngineerPage.DrawNames(ui, app.Settings.Engineer)) app.Save();
+            if (EngineerPage.DrawNames(ui, app.Settings.Engineer)) app.Save();
     }
 }

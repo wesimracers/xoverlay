@@ -343,22 +343,11 @@ internal sealed partial class Blocks
         return cars;
     }
 
-    /// <summary>One or two of them by name, more as a number. Nobody is an answer too, when the game shows at least one other car's.</summary>
+    /// <summary>One or two of them by name, more as a number.</summary>
     private void Switched()
     {
-        if (!HasMe) return;
-        var cars = OnOtherTyres(race);
-        if (cars.Count == 0)
-        {
-            foreach (ref readonly var row in race.Standings.Mine is { } table ? table.Rows : [])
-                if (row.Car != race.Me && race.Tyres.Kind(row.Car) != TyreKind.Unknown && race.Tyres.Kind(row.Car) == race.Tyres.Kind(race.Me))
-                {
-                    Sheet.Block("switched").Word("nobody", "yes");
-                    return;
-                }
-            return;
-        }
-        var tyre = TyreWord(race.Tyres.Kind(cars[0]));
+        if (!IsOn || OnOtherTyres(race) is not [var first, ..] cars) return;
+        var tyre = TyreWord(race.Tyres.Kind(first));
         if (cars.Count > 2)
         {
             Sheet.Block("switched").Add("cars", cars.Count, FactKind.Count);
@@ -460,6 +449,8 @@ internal sealed partial class Blocks
             case OrderWhen.OnLap: Sheet.Add("on_lap", order.Value, FactKind.LapNumber); break;
             case OrderWhen.InLaps: Sheet.Add("in", order.Value, FactKind.Laps); break;
             case OrderWhen.InMinutes: Sheet.Add("in", order.Value * 60, FactKind.Minutes); break;
+            case OrderWhen.LapsLeft: Sheet.Add("left", order.Value, FactKind.Laps); break;
+            case OrderWhen.MinutesLeft: Sheet.Add("left", order.Value * 60, FactKind.Minutes); break;
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;

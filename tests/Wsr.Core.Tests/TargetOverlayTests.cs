@@ -159,26 +159,6 @@ public sealed class TargetOverlayTests
         Assert.All(steps, step => Assert.InRange(step, 0, 9));
     }
 
-    /// <summary>"Brake, throttle, steer": the third line of the graph, for both.</summary>
-    [Fact]
-    public void Where_the_target_turns_is_a_line_beside_his_own()
-    {
-        Assert.Empty(Turning(Style()));
-        var turning = new TargetLap(Coach.Length, Coach.Seconds.ToArray(), Coach.Throttle.ToArray(), Coach.Brake.ToArray(), Coach.Gear.ToArray()) { Speed = Coach.Speed, Turns = [.. Enumerable.Repeat((sbyte)64, Coach.Steps + 1)] };
-        _stage.Race.Target.Choose(turning);
-        // Behind him the target's and his own, ahead only the target's.
-        Assert.Equal(3, Turning(Style()).Length);
-        var off = CockpitStage.Dress(_overlay, _stage.Info, 15, new OverlaySettings { Width = Width, Height = Height, Options = new() { ["turns"] = "off" } });
-        Assert.Empty(Turning(off));
-
-        DrawCommand[] Turning(OverlayStyle style)
-        {
-            DrawCommand[] found = [];
-            At(480, () => found = [.. Draw(style).Where(command => command.Kind == DrawKind.Trace && (command.Color == Colors.Standard.Key || command.Color == Colors.Standard.Label || command.Color == Colors.Standard.Panel.Mix(Colors.Standard.Label, 0.6f)))]);
-            return found;
-        }
-    }
-
     [Fact]
     public void In_the_pits_and_out_of_the_car_nothing_stays_red()
     {

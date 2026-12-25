@@ -23,15 +23,22 @@ internal struct JobLimits
 /// </summary>
 internal sealed partial class Job : IDisposable
 {
+    /// <summary>Behind whoever is at the ordinary place, and behind everybody.</summary>
+    public const uint BelowNormal = 0x4000, Idle = 0x40;
     private nint _job;
 
-    public unsafe Job()
+    public Job(uint priority = BelowNormal)
+    {
+        _job = CreateJobObject(0, null);
+        if (_job == 0 || !Rank(priority)) throw new Win32Exception();
+    }
+
+    /// <summary>The place of everything in it when others want the processor too.</summary>
+    public unsafe bool Rank(uint priority)
     {
         const int extendedLimits = 9;
-        const uint endWithJob = 0x2000, priority = 0x20, belowNormal = 0x4000;
-        _job = CreateJobObject(0, null);
-        var limits = new JobLimits { Flags = endWithJob | priority, Priority = belowNormal };
-        if (_job == 0 || SetInformationJobObject(_job, extendedLimits, limits, (uint)sizeof(JobLimits)) == 0) throw new Win32Exception();
+        const uint endWithJob = 0x2000, withPriority = 0x20;
+        return SetInformationJobObject(_job, extendedLimits, new JobLimits { Flags = endWithJob | withPriority, Priority = priority }, (uint)sizeof(JobLimits)) != 0;
     }
 
     public void Add(nint process)

@@ -72,8 +72,6 @@ public sealed record CarFacts
     public IReadOnlyDictionary<Model.InCarControl, string> Dials { get; init; } = new Dictionary<Model.InCarControl, string>();
     /// <summary>Setting ids the driver can change while driving, as the manuals have it. What the game shows counts more, see <see cref="DialOf"/>.</summary>
     public IReadOnlyList<string> InCockpit { get; init; } = [];
-    /// <summary>Setting ids that can be changed at a pit stop.</summary>
-    public IReadOnlyList<string> InPits { get; init; } = [];
     /// <summary>Short facts that fit nowhere else, for example how the hybrid modes behave.</summary>
     public IReadOnlyList<string> Notes { get; init; } = [];
     /// <summary>Year and month of the game's update that last gave the car other tyres or another suspension, "2026.12": what laps from before it tell about the car is out of date. Empty = none is known.</summary>

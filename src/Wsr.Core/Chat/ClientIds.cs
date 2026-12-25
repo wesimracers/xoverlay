@@ -2,7 +2,7 @@ namespace Wsr.Core.Chat;
 
 /// <summary>
 /// The names under which chat services know this app. They are public, not secrets; a fork must register its own. Empty =
-/// not registered yet: then the page Chat asks the driver for an id of his own.
+/// not registered yet: the chat page then says so and offers no sign-in there.
 /// </summary>
 public static class ClientIds
 {

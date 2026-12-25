@@ -776,30 +776,6 @@ public sealed class ChatDeskTests : WithFolder
     }
 
     [Fact]
-    public async Task A_version_without_a_registration_signs_in_with_the_drivers_own_id()
-    {
-        await using var desk = new ChatDesk(new ChatSurroundings { Web = _web, Secrets = _secrets, Folder = _folder, OpenLink = _links.Add, Time = _time, TwitchClient = "", PulsoidClient = "" });
-        desk.Keep("twitch", "");
-        desk.Apply(_settings);
-        await _time.Until(() => desk.View is { TwitchWantsId: true, TwitchClosed: true } && desk.View.Services.GetValueOrDefault(ChatPlatform.Twitch) is { Health: Health.Attention, Text: "This version is not registered at Twitch. An id of your own makes it work: two steps, once and free." });
-        _settings.Chat.TwitchClient = "mine";
-        desk.Apply(_settings);
-        await _time.Until(() => desk.View is { TwitchWantsId: true, TwitchClosed: false } && desk.View.Services[ChatPlatform.Twitch].Text == "Sign in to Twitch first.");
-        _web.On("https://id.twitch.tv/oauth2/device", 200, """{"device_code":"dev","expires_in":1800,"interval":5,"user_code":"ABCDEFGH","verification_uri":"https://www.twitch.tv/activate"}""");
-        _web.On("https://id.twitch.tv/oauth2/token", 200, """{"access_token":"a5","refresh_token":"r5","scope":["user:read:chat","user:write:chat"]}""");
-        Prepare();
-        desk.SignIn(ChatPlatform.Twitch);
-        await _time.Until(() => desk.View.Services[ChatPlatform.Twitch].Health == Health.Good, step: 1);
-        Assert.Contains("client_id=mine", FakeWeb.BodyOf(_web.Calls.First(call => call.Address.EndsWith("/device", StringComparison.Ordinal))));
-        Assert.Contains(_web.Calls.First(call => call.Address == Subscribe).Headers, header => header is { Name: "Client-Id", Value: "mine" });
-        // Another id later does not end this login: it goes on with the one it was made with.
-        _settings.Chat.TwitchClient = "";
-        desk.Apply(_settings);
-        await desk.DoneAsync();
-        Assert.False(desk.View.TwitchClosed);
-    }
-
-    [Fact]
     public async Task A_replay_never_fills_the_last_of_the_disk()
     {
         _settings.Chat.Twitch = false;

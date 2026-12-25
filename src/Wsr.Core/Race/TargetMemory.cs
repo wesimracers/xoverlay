@@ -7,16 +7,13 @@ namespace Wsr.Core.Race;
 
 /// <summary>
 /// The driver's own best lap on a track in a car, everything of it. Packed, because the knowledge of all cars and tracks stays in
-/// memory: for every step eight bytes.
+/// memory: for every step seven bytes.
 /// </summary>
 /// <param name="Steps">Time to the next step in twentieths of a millisecond (two bytes), speed in cm/s (two), throttle, brake, gear.</param>
 internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDocument
 {
     private const int Bytes = 7;
     private const double Tick = 0.00005;
-
-    /// <summary>See <see cref="TargetLap.Turns"/>.</summary>
-    public byte[] Turns { get; init; } = [];
 
     public static KnowledgeKey KeyOf(Sim sim, string track, string car) => new("own-lap", sim, track, car);
 
@@ -57,7 +54,7 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
             BinaryPrimitives.WriteUInt16LittleEndian(step[2..], (ushort)Math.Clamp(lap.Speed[i] * 100, 0, ushort.MaxValue));
             (step[4], step[5], step[6], before) = (lap.Throttle[i], lap.Brake[i], (byte)Math.Max((sbyte)0, lap.Gear[i]), next);
         }
-        return new OwnLapDocument(lap.Length, packed) { Turns = [.. lap.Turns.Select(turn => (byte)turn)] };
+        return new OwnLapDocument(lap.Length, packed);
     }
 
     /// <summary>Null when somebody has cut the file.</summary>
@@ -74,7 +71,7 @@ internal sealed record OwnLapDocument(float Length, byte[] Steps) : KnowledgeDoc
             since += BinaryPrimitives.ReadUInt16LittleEndian(step);
             (speed[i], throttle[i], brake[i], gear[i]) = (BinaryPrimitives.ReadUInt16LittleEndian(step[2..]) / 100f, step[4], step[5], (sbyte)step[6]);
         }
-        return seconds[^1] > 5 ? new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speed, Turns = Turns.Length == steps + 1 ? [.. Turns.Select(turn => (sbyte)turn)] : [], Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought } : null;
+        return seconds[^1] > 5 ? new TargetLap(Length, seconds, throttle, brake, gear) { Speed = speed, Build = GameUpdate.DayOf(GameBuild), Source = source, Bought = bought } : null;
     }
 }
 

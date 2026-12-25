@@ -42,8 +42,6 @@ public sealed class ChatSettings
     public string YouTubeChannel = "";
     /// <summary>Channel ids. Empty = every channel the bot can read.</summary>
     public List<string> DiscordChannels = [];
-    /// <summary>Ids of apps that the driver has registered there himself. They are public, and count only where this version has none of its own, see <see cref="Chat.ClientIds"/>.</summary>
-    public string TwitchClient = "", PulsoidClient = "";
     /// <summary>Answer from the app. Off = it only reads, and asks Twitch only for the right to read.</summary>
     public bool Replies = true;
     /// <summary>The mark button also sets a marker in the Twitch recording. Needs a right of its own.</summary>

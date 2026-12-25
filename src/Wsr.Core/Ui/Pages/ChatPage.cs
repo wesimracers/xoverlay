@@ -63,12 +63,9 @@ public sealed record ChatView
     public string DiscordInvitation { get; init; } = "";
     /// <summary>There is no login, it has ended, or it lacks a right that something switched on needs.</summary>
     public bool TwitchNeedsLogin { get; init; }
-    /// <summary>This version has no id of its own there: the driver's counts. Closed = he has none either, so nobody can sign in.</summary>
-    public bool TwitchWantsId { get; init; }
     public bool TwitchClosed { get; init; }
     /// <summary>The login has ended.</summary>
     public bool YouTubeNeedsLogin { get; init; }
-    public bool PulsoidWantsId { get; init; }
     public bool PulsoidClosed { get; init; }
     public int YouTubeUsed { get; init; }
     public string Obs { get; init; } = "";
@@ -196,14 +193,7 @@ public sealed class ChatPage : Page
         using var card = ui.Card();
         var chat = app.Settings.Chat;
         if (Switch(ui, view, ChatPlatform.Twitch, "Twitch", "Your chat, or that of another channel.", ref chat.Twitch)) app.Save();
-        if (!chat.Twitch) return;
-        if (view.TwitchWantsId)
-        {
-            if (view.TwitchClosed)
-                Open(ui, "1. Register an app of your own at Twitch", "Any name, redirect address http://localhost, category Application Integration, client type Public. It costs nothing; Twitch wants two-factor sign-in for it.", "https://dev.twitch.tv/console/apps/create");
-            if (OwnId(ui, view.TwitchClosed ? "2. Paste its client ID here" : "Client ID of your own app", ref chat.TwitchClient)) app.Save();
-        }
-        if (view.TwitchClosed) return;
+        if (!chat.Twitch || view.TwitchClosed) return;
         var signedIn = view.Kept.Contains(TwitchAccount.Secret);
         if (signedIn && ui.TextBox("Channel", ref chat.TwitchChannel, "Your own", "Empty: your own.", most: 60)) app.Save();
         // When the login has ended, the first line says so.
@@ -330,12 +320,7 @@ public sealed class ChatPage : Page
         }
         if (!on) return;
         var signedIn = view.Kept.Contains(Pulsoid.Secret);
-        if (view.PulsoidWantsId)
-        {
-            if (view.PulsoidClosed) Open(ui, "1. Register an app of your own at Pulsoid", "Any name, redirect address http://localhost. The secret beside the client ID is not needed.", "https://pulsoid.net/ui/api-clients");
-            if (OwnId(ui, view.PulsoidClosed ? "2. Paste its client ID here" : "Client ID of your own app", ref app.Settings.Chat.PulsoidClient)) app.Save();
-        }
-        if (view.PulsoidClosed) Secret(ui, desk, view, Pulsoid.Secret, "Or a token from Pulsoid", "With their paid plan you can make one yourself: pulsoid.net/ui/keys.");
+        if (view.PulsoidClosed) Secret(ui, desk, view, Pulsoid.Secret, "Token from Pulsoid", "With their paid plan you can make one yourself: pulsoid.net/ui/keys.");
         else SignIn(ui, desk, view, ChatPlatform.Pulsoid, !signedIn || NeedsYou(view, ChatPlatform.Pulsoid), signedIn ? Pulsoid.Secret : "");
     }
 
@@ -367,14 +352,6 @@ public sealed class ChatPage : Page
     private static void Open(Ui ui, string title, string help, string link, string button = "Open")
     {
         if (ui.RowButton(title, help, button)) ui.Host.OpenLink(link);
-    }
-
-    /// <summary>The id of an app is public, so it stays readable.</summary>
-    private static bool OwnId(Ui ui, string title, ref string id)
-    {
-        if (!ui.TextBox(title, ref id, "Paste it here", most: 100)) return false;
-        id = string.Concat(id.Where(letter => char.IsAsciiLetterOrDigit(letter) || letter == '-'));
-        return true;
     }
 
     /// <summary>A key, a token or a password. What is stored is never shown again.</summary>
