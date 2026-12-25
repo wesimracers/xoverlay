@@ -129,7 +129,7 @@ internal sealed class StrategyReport
         var desk = race.Strategy;
         var others = desk.Options.Where(option => option != desk.Plan).Select(option => $"{Words(option)} +{option.Cost:F1} s ({option.Chance:P0})");
         var doors = desk.Doors.Select(door => $"{door.Kind} until L{door.LastLap} {door.Worth:F0} s");
-        return $"plan {Words(desk.Plan)} window {desk.Window.First}-{desk.Window.Last} net P{desk.NetPosition} {desk.Goal.Kind} {desk.Goal.Ahead:F0}/{desk.Goal.Behind:F0}, others {string.Join(" ", others)}, "
+        return $"plan {Words(desk.Plan)} +{desk.Plan?.Cost:F1} s window {desk.Window.First}-{desk.Window.Last} net P{desk.NetPosition} {desk.Goal.Kind} {desk.Goal.Ahead:F0}/{desk.Goal.Behind:F0}, others {string.Join(" ", others)}, "
             + $"litre {desk.LitreWorth:F2}, doors {string.Join(", ", doors)}, laps {race.Finish.LapsTotal}/{race.Finish.LapsTotalSafe}, loss {desk.PitLoss.Value:F0}, use {race.Fuel.PerLap:F2}";
     }
 

@@ -74,7 +74,7 @@ internal sealed class StrategyPits(RaceState race)
     private float Late(in StopWork work) => _rule?.Late ?? (race.Frame.Sim == Sim.IRacing ? StartAndLeave : 1 + (work.Litres > 0 ? Crew.FuelDelay / 2 : 0) + (work.Tyres > 0 ? Crew.TyreDelay / 2 : 0));
 
     /// <summary>Seconds a car takes for the road beside the pit lane.</summary>
-    private float Road(int car) => car >= 0 && race.Curves.Seconds(car, race.Track.PitEntry, race.Track.PitExit).Value is > 0 and < 40 and var seconds ? seconds : UsualRoad;
+    public float Road(int car) => car >= 0 && race.Curves.Seconds(car, race.Track.PitEntry, race.Track.PitExit).Value is > 0 and < 40 and var seconds ? seconds : UsualRoad;
 
     public float Stand(in StopWork work) => Crew.Stand(work) + Late(work);
 

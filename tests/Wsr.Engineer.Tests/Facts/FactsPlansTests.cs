@@ -247,7 +247,7 @@ public sealed class FactsPlansTests : IDisposable
     [InlineData(GoalKind.Push, GoalReason.CarAheadIsInReach, "goal.push", "Push now. The place ahead is in reach.")]
     [InlineData(GoalKind.Hold, GoalReason.NobodyNear, "goal.hold", "Hold this pace. With all stops counted it's about thirty-five seconds ahead and about fifty-three seconds behind.")]
     [InlineData(GoalKind.Hold, GoalReason.PointsNearlyGone, "goal.hold", "Hold this pace and leave room. Any contact is a penalty now.")]
-    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now. Nobody threatens you, and it spares us a stop.")]
+    [InlineData(GoalKind.Save, GoalReason.SavingSkipsAStop, "goal.save", "Save fuel now, on every lap. It spares us a stop.")]
     public void The_word_for_the_pace_comes_with_its_reason(GoalKind kind, GoalReason reason, string call, string spoken)
     {
         Plant(Race.Strategy, "Goal", new PaceGoal(kind, reason, 1, 35.2f, 52.8f, 0.1f, Lap));
@@ -267,6 +267,21 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
+    }
+
+    /// <summary>In a recorded race he heard "he still has to stop, just follow" about a car that was right behind him.</summary>
+    [Fact]
+    public void Whom_he_shall_follow_is_in_front_of_him()
+    {
+        foreach (var row in Race.Standings.Mine!.Rows)
+            if (row.Car != Race.Me)
+                Assert.Equal(Race.Frame.Cars[row.Car].RaceDistance > Race.Frame.PlayerCar.RaceDistance ? "ahead" : "behind", Assert.Single(Play.For("race.he-stops", new CallSubject(row.Car)).Facts, fact => fact.Path == "fight.he_is").Text);
+        foreach (var language in Enum.GetValues<Language>())
+        {
+            string Words(string where) => new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say("race.he-stops", new FactSheet(default, sendNames: false).Block("fight").Word("he_stops", "yes").Word("he_is", where), 2)!.Text;
+            Assert.NotEqual(Words("ahead"), Words("behind"));
+            if (language == Language.English) Assert.Equal(("He still has to stop. Just follow.", "He still has to stop. Let him go."), (Words("ahead"), Words("behind")));
+        }
     }
 
     [Fact]

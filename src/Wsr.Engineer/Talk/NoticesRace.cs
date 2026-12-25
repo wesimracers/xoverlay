@@ -9,8 +9,8 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 {
     private const int LapsBetween = 3, LapsAhead = 10;
     private const double Between = 540;
-    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough.</summary>
-    private const float MuchMore = 1.5f;
+    /// <summary>Who has to save so many times as much per lap as he was told has not saved enough. And litres (or percent of energy) to the flag that are not worth a word: they are in the reserve.</summary>
+    private const float MuchMore = 1.5f, Hardly = 0.5f;
     private GoalKind _told;
     private int _toldOn;
     private double _toldAt;
@@ -18,16 +18,30 @@ internal sealed class GoalNotice() : Notice("how-hard-to-drive")
 
     public override void Reset() => (_told, _toldOn, _toldAt, _toSave) = (GoalKind.None, -LapsBetween, double.NegativeInfinity, 0);
 
+    /// <summary>With another tank "save" is another matter than in the stint before.</summary>
+    public override void Hear(RaceState race, in RaceEvent happened)
+    {
+        if (_told == GoalKind.Save && happened.Kind == RaceEventKind.PitExited && happened.Car == race.Me && !(happened.Before < 2)) (_told, _toSave) = (GoalKind.None, 0);
+    }
+
     public override void Look(RaceState race)
     {
         var goal = race.Strategy.Goal;
+        var isHair = goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount * race.Finish.LapsToGo < Hardly;
         var isSoon = LapOf(race) - _toldOn < LapsBetween || (goal.Reason is not (GoalReason.CarBehindIsAThreat or GoalReason.SavingReachesTheFlag) && race.Now - _toldAt < Between);
         var isNews = goal.Kind != _told || (goal.Reason == GoalReason.SavingReachesTheFlag && goal.Amount > MuchMore * _toSave);
-        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon) Drop();
+        if (!IsRacing(race) || IsBetweenStints(race) || goal.Kind == GoalKind.None || !isNews || isSoon || isHair || !IsWhereHeSays(race, goal)) Drop();
         else if (goal.Kind == GoalKind.Hold) Want(race, "goal.hold", AsLongAsTrue, new(goal.Car), forecast: new(LapsAhead * LapTime(race), Low: race.Strategy.NetPosition));
         // Every lap that he drives as before makes it harder.
         else Want(race, goal.Kind == GoalKind.Push ? "goal.push" : "goal.save", AsLongAsTrue, new(goal.Car), urgency: goal.Reason == GoalReason.SavingReachesTheFlag ? 2 : -1);
     }
+
+    /// <summary>
+    /// The strategist counts everybody's stops: his "car behind" can be one that is ten seconds in front and has to stop once more, or one
+    /// with two others between. The driver takes it for the one in his mirror.
+    /// </summary>
+    private static bool IsWhereHeSays(RaceState race, in PaceGoal goal) =>
+        goal.Car < 0 || (goal.Car == Neighbour(race, goal.Reason == GoalReason.CarBehindIsAThreat ? 1 : -1) && !race.Pits[goal.Car].InLane);
 
     protected override void Over(RaceState race, Remark remark) =>
         (_told, _toldOn, _toldAt, _toSave) = (remark.Call switch { "goal.push" => GoalKind.Push, "goal.hold" => GoalKind.Hold, _ => GoalKind.Save }, LapOf(race), race.Now, race.Strategy.Goal.Amount);
@@ -105,7 +119,7 @@ internal sealed class FightNotice() : Notice("fights")
 internal sealed class RivalNotice() : Notice("rivals")
 {
     private const int PerStint = 2;
-    /// <summary>Seconds to a car whose stop matters, that comes back close, that he follows or that follows him, and that he sees right in front of him.</summary>
+    /// <summary>Seconds to a car whose stop or damage matters, that comes back close, that he follows or that follows him, and that he sees right in front of him.</summary>
     private const float Matters = 25, Beside = 6, InTouch = 8, InSight = 1;
     private const float SoonOut = 5, LaterBy = 2;
 
@@ -192,7 +206,7 @@ internal sealed class RivalNotice() : Notice("rivals")
 
     /// <summary>What there is to say about him at this moment and has not been said yet.</summary>
     private string NewsOf(RaceState race, int car, in RivalPlan plan) =>
-        plan.Damaged && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
+        plan.Damaged && GapTo(race, car) < Matters && (_known[car] & Known.Damaged) == 0 ? "rival.damaged"
         : plan.MustStopIn <= SoonOut && float.MinNumber(race.Fuel.LapsLeft, race.Energy.LapsLeft) - plan.MustStopIn > LaterBy && GapTo(race, car) < InTouch && (_known[car] & Known.MustStop) == 0 ? "rival.must-stop"
         : plan.SavingFuel && (_known[car] & Known.Saves) == 0 && race.Pits[car].Stops.Length > 0 ? "rival.saving" : "";
 
