@@ -245,6 +245,24 @@ public sealed class PagesTests
 
     private static Stage DoubleClick(Stage stage, int x, int y) => stage.Click(x, y).Send(new UiEvent(UiEventKind.DoubleClick, x, y)).Release();
 
+    /// <summary>How Americans spell it, and what other programs call it.</summary>
+    [Theory]
+    [InlineData("color")]
+    [InlineData("tire")]
+    [InlineData("colorblind")]
+    [InlineData("trans")]
+    [InlineData("transparency")]
+    [InlineData("bigger")]
+    [InlineData("fps")]
+    [InlineData("mph")]
+    [InlineData("redline")]
+    [InlineData("autostart")]
+    [InlineData("api key")]
+    [InlineData("layout")]
+    [InlineData("import")]
+    [InlineData("version")]
+    public void The_search_knows_the_words_people_use(string word) => Assert.False(Open("Home").Click("Find a setting").Type(word).Shows("Nothing found."));
+
     [Fact]
     public void The_search_finds_a_setting_and_its_control_works_there()
     {

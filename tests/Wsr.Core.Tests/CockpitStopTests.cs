@@ -16,7 +16,8 @@ public sealed class CockpitStopTests
     /// <summary>Short laps and little fuel: everybody stops after about three minutes. Only what the driver sees on his way through the lane is kept.</summary>
     private static (List<(double At, OwnStop Stop)> Seen, RaceState Race, RaceSimulator Truth) Drive(params Plant[] plants)
     {
-        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.LittlePark(), Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 4)], Player = 2, FuelAtStart = 0.22f, Formation = 10, Plants = plants });
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 4)], Player = 2, FuelAtStart = 0.22f, Formation = 10, Plants = plants });
         var (race, frame, seen) = (new RaceState(NoKnowledge.Instance), new Frame(), new List<(double, OwnStop)>());
         simulator.RunUntil(600, 0.05, frame, _ =>
         {

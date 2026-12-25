@@ -464,7 +464,8 @@ public sealed class TimingStandingsTests
     public void Gaps_in_LMU_follow_the_road_without_jitter()
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Sim = Sim.LeMansUltimate, RaceSeconds = 900, Player = 5, Formation = 10 });
+        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
+        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Sim = Sim.LeMansUltimate, RaceSeconds = 900, Player = 5, Formation = 10 });
         var frame = new Frame();
         simulator.RunUntil(220, 0.1, frame, now => race.Update(now, simulator.Info));
         var (errors, steps, before, checkedAt) = (new List<float>(), new List<float>(), new float[8], 0.0);
