@@ -526,6 +526,18 @@ public sealed class MemoryHistoryTests : IDisposable
         Assert.Equal([(3, ""), (2, "brakes late"), (1, "")], marks.All.Select(mark => (mark.DriverId, mark.Note)));
     }
 
+    /// <summary>Both are signed in for days, each with his own copy of the app on the shared folder.</summary>
+    [Fact]
+    public void Two_users_of_one_folder_keep_the_marks_of_both()
+    {
+        var (anna, ben) = (new DriverMarks(_folder, RunAtOnce.Instance), new DriverMarks(_folder, RunAtOnce.Instance));
+        anna.Set(new DriverMark(Sim.IRacing, 1, "", "brakes late", DateTimeOffset.Now));
+        ben.Set(new DriverMark(Sim.IRacing, 2, "", "", DateTimeOffset.Now));
+        anna.Remove(new DriverMark(Sim.IRacing, 2, "", "", default));
+        ben.Add([new(Sim.IRacing, 3, "", "", default)]);
+        Assert.Equal([(1, "brakes late"), (3, "")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Note)));
+    }
+
     [Fact]
     public void Marks_that_cannot_be_saved_are_not_passed_over_in_silence()
     {
