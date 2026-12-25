@@ -35,7 +35,7 @@ public sealed class HomePage : Page
         }
         if (status.Debug.Length > 0)
             using (ui.Card())
-                if (ui.RowButton(status.Debug, "Everything is kept on this PC for finding a fault.", "Show")) ui.GoTo = "General";
+                if (ui.RowButton(status.Debug, app.Service<IDebugDesk>().State.Problem is { Length: > 0 } why ? why : "Everything is kept on this PC for finding a fault.", "Show")) ui.GoTo = "General";
         var shops = app.Service<ShopDesk>();
         DrawSetups(ui, app, shops);
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
