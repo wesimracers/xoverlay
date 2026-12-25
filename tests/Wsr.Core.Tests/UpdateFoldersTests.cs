@@ -31,6 +31,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Put(own, "old-telemetry.txt", $"which old drives of {name} were read");
         Put(own, "notes/some-track/20261201-200000.wav", $"the voice of {name}");
         Put(own, "debug/261201-200000_race/talk.txt", $"every word of {name}");
+        Put(own, "workshop/changes.json", $"what was changed for {name}, beside a gigabyte of tools");
         return own;
     }
 
@@ -89,7 +90,7 @@ public sealed class UpdateFoldersTests : IDisposable
         Assert.Equal(new Folders(anna, anna), Start(anna));
         Assert.Equal(("changed together", "a race of both", "laps of anna", "keys of anna"), (Get(anna, "settings.json"), Get(anna, "recordings/race.wsr"), Get(anna, "knowledge/iracing/pace.json"), Get(anna, "secrets.dat")));
         Assert.Equal("overlays of anna", Get(Directory.GetDirectories(anna, "before sharing*").Single(), "settings.json"));
-        Assert.Equal(["debug", "knowledge", "logs", "notes", "old-telemetry.txt", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
+        Assert.Equal(["debug", "knowledge", "logs", "notes", "old-telemetry.txt", "place.json", "place.json.bak", "quiet.json", "recordings", "secrets.dat", "settings.json", "telemetry-files.txt", "workshop"], Directory.GetFileSystemEntries(anna).Select(entry => Path.GetFileName(entry)!).Where(name => !name.StartsWith("before", StringComparison.Ordinal)).Order());
         // Ben goes on, and the next start of Anna is an ordinary one.
         Put(Shared, "settings.json", "changed without her");
         Assert.Equal(new Folders(anna, anna), Start(anna));
@@ -201,6 +202,8 @@ public sealed class UpdateFoldersTests : IDisposable
     {
         var (anna, ben) = (Sharing("anna"), Sharing("ben"));
         Assert.Equal(new Version(1, 5, 0), (Start(ben, "1.5.0"), Start(anna)).Item2.Ahead);
+        // His workshop has made a program of his own out of the same version: nobody else can have that one.
+        Assert.Null((Start(ben, "1.4.0.7"), Start(anna)).Item2.Ahead);
         Assert.Null(Start(anna, "1.5.1").Ahead);
         Assert.Equal(new Version(1, 5, 1), Start(ben, "1.5.0").Ahead);
         // Anna goes back, because the new one gave her trouble.

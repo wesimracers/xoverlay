@@ -579,9 +579,12 @@ public sealed class OverlaysPage : Page
                 ui.GoTo = Title;
             }
         }
+        // Here nobody has chosen a layout, so what is on the screen is meant.
+        var onScreen = app.Settings.Layouts.Find(known => known.Name == app.Status.Layout);
         foreach (var overlay in app.Overlays)
         {
-            var it = new Edited(app, null, GameOf(app), overlay.Spec);
+            var layout = onScreen?.Overlays.ContainsKey(overlay.Spec.Id) == true ? onScreen : null;
+            var it = new Edited(app, layout, layout?.When.Game is Sim.None or null ? GameOf(app) : layout.When.Game, overlay.Spec);
             using (ui.Scope(it.Spec.Id))
             using (ui.Card(it.Spec.Title))
             {
