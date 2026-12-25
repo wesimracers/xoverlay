@@ -13,6 +13,9 @@ internal sealed partial class OldRecording(string path)
     private int _driversHash, _points = -1;
     private readonly (int All, int InClass)[] _places = new (int, int)[Frame.MaxCars];
     private long _placesOf;
+    /// <summary>What was on the list for the stop a moment ago, and when a wheel was last taken off it.</summary>
+    private PitService _asked;
+    private double _wheelAt = double.NegativeInfinity;
 
     /// <summary>What the old app showed on the screen at the moment of the frame that was handed out last.</summary>
     public JsonElement Shown { get; private set; }
@@ -127,7 +130,7 @@ internal sealed partial class OldRecording(string path)
 
     private static string Text(JsonElement parent, string name) => parent.TryGetProperty(name, out var value) ? value.ToString() : "";
 
-    private static void Fill(Frame frame, JsonElement s, long tick)
+    private void Fill(Frame frame, JsonElement s, long tick)
     {
         frame.Clear();
         frame.Sim = Sim.IRacing;
@@ -191,8 +194,11 @@ internal sealed partial class OldRecording(string path)
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
         player.PitFuelRequest = Single(s, "PitSvFuel");
-        // The old app kept no repair times. In ten of twelve stops the crew ended with the last order; in the others it went on for 9 and 23 seconds.
-        var repairs = player is { InPitStall: true, PitServiceActive: true } && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
+        // The old app kept no repair times. In ten of thirteen stops the crew ended with the last order and in one with the last two wheels, in the others it went on for 23 seconds and for three minutes.
+        if ((_asked & ~player.PitRequest & PitService.AllTyres) != 0) _wheelAt = frame.SessionTime;
+        _asked = player.PitRequest;
+        var repairs = player is { InPitStall: true, PitServiceActive: true } && frame.SessionTime - _wheelAt > 10
+            && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
         (player.RepairSeconds, player.OptionalRepairSeconds) = (repairs ? 1 : 0, 0);
         frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];
