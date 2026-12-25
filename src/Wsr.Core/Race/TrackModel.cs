@@ -1,4 +1,5 @@
 using Wsr.Core.Model;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Race;
 
@@ -18,6 +19,10 @@ public sealed record Corner
     public int Official { get; init; }
     /// <summary>Empty when no name is known.</summary>
     public string Name { get; init; } = "";
+    /// <summary>What the driver calls it himself, exactly as he has written it. It comes before number and name; empty when he has given none.</summary>
+    public string Own { get; init; } = "";
+    /// <summary>The name to say instead of a number, empty when it has only that or nothing at all.</summary>
+    public string Called => Own.Length > 0 && OwnText.TurnIn(Own) == 0 ? Own : Official > 0 ? "" : Name;
     /// <summary>Where the driver brakes, or lifts when he does not brake; the entry when he does neither.</summary>
     public float BrakingStart { get; init; }
     public float Entry { get; init; }
@@ -42,7 +47,7 @@ public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
 
 /// <summary>A place on the lap without any language: each language makes its own words from it.</summary>
 /// <param name="Turn">Official turn number, 0 when none is certain: then it has a name, or the place is only a share of the lap.</param>
-/// <param name="Name">Without a number the name everybody uses, if there is one. Else empty.</param>
+/// <param name="Name">What the driver calls it himself, or without a number the name everybody uses. Empty when there is neither.</param>
 public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction)
 {
     /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
@@ -150,9 +155,24 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
         var corner = CornerBefore(fraction);
-        var name = corner is null or { Official: > 0 } ? "" : corner.Name;
+        var name = corner?.Called ?? "";
         if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
+    }
+
+    /// <summary>Where an order counts, see <see cref="OrderWhen.AtTurn"/>.</summary>
+    public Place PlaceOf(Order order) => order.Value < 1 ? PlaceAt(order.Value) : PlaceOf((int)order.Value);
+
+    /// <summary>The place of the corner with this official number. Without such a corner it is the number alone.</summary>
+    public Place PlaceOf(int turn) => CornerWith(turn) is { } corner ? PlaceAt(corner.Apex) : new Place(PlaceKind.Turn, turn, "", float.NaN);
+
+    /// <summary>The corner with this official number, null when there is none. One long turn can be two corners of ours: then the first of them.</summary>
+    public Corner? CornerWith(int turn)
+    {
+        // Asked on every frame: "foreach" over a list that is only known as one would cost memory.
+        for (var i = 0; i < Corners.Count; i++)
+            if (Corners[i].Official == turn) return Corners[i];
+        return null;
     }
 
     /// <summary>What to call this corner of our own count.</summary>

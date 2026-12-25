@@ -111,6 +111,19 @@ pt-PT any  Não sei dizer.
 es    any  Eso no lo sé.
 es    any  No te sé decir.
 
+# Without a brain he knows many questions by heart. The others he does not understand, and "I don't know that" would be no answer to "I'm staying out".
+[radio.not-understood] 1
+en    any  I didn't get that.
+en    any  That one I didn't get.
+pt-BR any  Não entendi essa.
+pt-BR any  Essa eu não entendi.
+pt-PT any  Essa não percebi.
+pt-PT any  Não percebi essa.
+es-ES any  Eso no lo he entendido.
+es-ES any  No te he entendido.
+es-419 any  Eso no lo entendí.
+es-419 any  No te entendí.
+
 [radio.no-game] 1
 en    any  There is no game running. Ask me again on the track.
 pt-BR any  Não tem nenhum jogo aberto. Me pergunta de novo na pista.
@@ -275,6 +288,36 @@ en    any  There's nothing I should stop.
 pt-BR any  Não tem nenhum aviso ligado.
 pt-PT any  Não há nenhum aviso ligado.
 es    any  No hay ningún aviso activo.
+
+# ---- He has given a corner a name of his own. A number is one where the circuit has none.
+[corner.named] 1
+? word.said corner.turn
+en    any  Copy. {corner.turn} is {word.said} now.
+pt-BR any  Copiado. A {corner.turn} agora é {word.said}.
+pt-PT any  Entendido. A {corner.turn} agora é {word.said}.
+es    any  Recibido. La {corner.turn} ahora es {word.said}.
+? word.said
+en    any  Copy. That corner is {word.said} now.
+pt-BR any  Copiado. Essa curva agora é {word.said}.
+pt-PT any  Entendido. Essa curva agora é {word.said}.
+es    any  Recibido. Esa curva ahora es {word.said}.
+? corner.turn
+en    any  Copy. That's {corner.turn}.
+pt-BR any  Copiado. É a {corner.turn}.
+pt-PT any  Entendido. É a {corner.turn}.
+es    any  Recibido. Es la {corner.turn}.
+
+[corner.which] 1
+? corner.known=no
+en    any  I don't know this track yet. Tell me again after a few laps.
+pt-BR any  Ainda não conheço essa pista. Me fala de novo depois de algumas voltas.
+pt-PT any  Ainda não conheço esta pista. Diz-me outra vez depois de algumas voltas.
+es    any  Todavía no conozco esta pista. Dímelo otra vez después de unas vueltas.
+?
+en    any  Which corner? Say it right after that corner, or with its number.
+pt-BR any  Qual curva? Fala logo depois dela, ou com o número.
+pt-PT any  Que curva? Diz logo depois dela, ou com o número.
+es    any  ¿Qué curva? Dilo justo después de ella, o con su número.
 
 # ---- The forecast he has read aloud: what was noted, so that he can say no
 

@@ -242,7 +242,7 @@ internal sealed partial class Blocks
             // "P six in class, P six overall" says the same thing twice.
             var place = _order.PlaceOf(race.Me);
             if (race.Strategy.NetPosition == place) Sheet.Drop("me.net_place");
-            if (_order.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
+            if (race.Standings.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
@@ -389,7 +389,7 @@ internal sealed partial class Blocks
         {
             case OwnRuleKind.CalmUntilLap: Sheet.Word("kind", "calm").Add("until_lap", rule.Value, FactKind.LapNumber); break;
             case OwnRuleKind.CarefulFromPoints: Sheet.Word("kind", "careful").Add("from_points", rule.Value, FactKind.Points); break;
-            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", new Place(PlaceKind.Turn, rule.Value, "", float.NaN)); break;
+            case OwnRuleKind.LeaveRoomAtTurn: Sheet.Word("kind", "room").Where("where", race.Track.PlaceOf(rule.Value)); break;
             case OwnRuleKind.StopNoLaterThanLap: Sheet.Word("kind", "stop").Add("until_lap", rule.Value, FactKind.LapNumber); break;
         }
     }
@@ -411,7 +411,7 @@ internal sealed partial class Blocks
             case OrderWhen.GapUnder: Sheet.Add("under", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.GapOver: Sheet.Add("over", order.Value, FactKind.Seconds, 1); break;
             case OrderWhen.FuelUnder: Sheet.Add("fuel", order.Value, FactKind.Laps); break;
-            case OrderWhen.AtTurn: Sheet.Where("where", new Place(PlaceKind.Turn, (int)order.Value, "", float.NaN)); break;
+            case OrderWhen.AtTurn: Sheet.Where("where", race.Track.PlaceOf(order)); break;
             default: Sheet.Word("when", order.When switch { OrderWhen.RainStarts => "rain_starts", OrderWhen.RivalPits => "rival_pits", OrderWhen.LastLap => "last_lap", _ => "can_drink" }); break;
         }
     }

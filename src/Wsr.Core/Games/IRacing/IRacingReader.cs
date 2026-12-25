@@ -52,6 +52,8 @@ public sealed class IRacingReader : IGameReader
     private RaceInfo _told = RaceInfo.Empty;
     private (int Event, int Session) _shown;
     private string _shownKey = "";
+    /// <summary>What the text says about a replay from a file, without its results: those are of the end of the race, whatever the picture shows.</summary>
+    private SessionFacts? _pictured;
 
     /// <param name="settingsFile">iRacing's app.ini. Only read, and only to explain why there is no data.</param>
     public IRacingReader(IGameMemory memory, ICarLibrary cars, IWorker worker, string settingsFile = "")
@@ -68,13 +70,13 @@ public sealed class IRacingReader : IGameReader
     public nint NewsEvent => _memory.NewsEvent;
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     public ReplayMoment Replay { get; private set; } = ReplayMoment.None;
+    public ReplayPicture? Picture { get; private set; }
 
     /// <summary>For the switch of iRacing's telemetry file. Null when no session is running. Any thread may ask.</summary>
     public DriveState? Drive => _drive;
 
     public string? Problem => !_memory.IsOpen ? _switchedOff
         : _unreadable > LongestDoubt ? "This version of iRacing hands out its data in a new way. Please look for an update of wesimracers."
-        : _facts is { IsReplay: true } ? "iRacing is playing a recorded race. Overlays and engineer come back when you join a session."
         : _facts is null && _doubtRows > LongestDoubt ? "iRacing has not told yet which session this is." : null;
 
     public ReadResult Read(Frame frame)
@@ -94,11 +96,15 @@ public sealed class IRacingReader : IGameReader
         if (_facts is not { } facts) return ReadResult.Nothing;
         if (facts.IsReplay)
         {
+            // During a jump everything is empty for up to a second, and the game says that no replay runs. The picture before stays.
+            if (row.Whole("ReplaySessionNum") < 0 && Picture is not null) return ReadResult.Nothing;
             _drive = null;
             _rows.FillReplay(frame, row);
+            FillPicture(row, facts);
         }
         else
         {
+            (Picture, _pictured) = (null, null);
             if (!(_sure ? _backRows == 0 : Settle(facts))) return ReadResult.Nothing;
             _rows.Fill(frame, row, Info, facts);
             _time = frame.SessionTime;
@@ -114,12 +120,42 @@ public sealed class IRacingReader : IGameReader
         return ReadResult.Fresh;
     }
 
+    private void FillPicture(in Row row, SessionFacts facts)
+    {
+        if (!ReferenceEquals(_pictured?.Info, facts.Info))
+        {
+            _pictured = facts with { Results = new ResultLine[facts.Results.Length], Incidents = [] };
+            var id = StableHash.Of(facts.Event, facts.Info.Track.Key, InFile);
+            if (Picture?.Info.SessionId != id) _rows.ForgetPictures();
+            Picture = new ReplayPicture(Picture?.Frame ?? new Frame(), facts.Info with { SessionId = id, Version = (Picture?.Info.Version ?? 0) + 1, Drivers = WithLaps(facts) });
+        }
+        var picture = Picture!;
+        _rows.FillPicture(picture.Frame, row, picture.Info, _pictured!);
+        picture.Frame.Tick = _tick;
+    }
+
+    /// <summary>In a file the usual lap of a class is missing. The best one that somebody of it drove in the end says as well which class is the quicker one.</summary>
+    private static DriverEntry?[] WithLaps(SessionFacts facts)
+    {
+        var drivers = facts.Info.Drivers.ToArray();
+        foreach (var one in drivers.OfType<DriverEntry>().GroupBy(driver => driver.ClassId))
+        {
+            var best = one.Select(driver => facts.Results.ElementAtOrDefault(driver.CarIndex).BestLap).Where(static lap => lap > 0).DefaultIfEmpty(float.NaN).Min();
+            foreach (var driver in one)
+                if (float.IsNaN(driver.ReferenceLap)) drivers[driver.CarIndex] = driver with { ReferenceLap = best };
+        }
+        return drivers;
+    }
+
     private ReplayMoment MomentIn(Frame frame, int race)
     {
         if (!frame.Player.InReplay || race <= 0 || frame.ReplaySession < 0 || double.IsNaN(frame.ReplayTime)) return ReplayMoment.None;
         if (_shown != (race, frame.ReplaySession)) (_shown, _shownKey) = ((race, frame.ReplaySession), KeyFor(race, frame.ReplaySession));
         return new ReplayMoment(_shownKey, frame.ReplayTime, frame.WatchedCar);
     }
+
+    /// <summary>In place of the number of a session: a replay goes through several of them.</summary>
+    private const int InFile = -2;
 
     private static string KeyFor(int race, int session) => race > 0 ? $"iracing-{race}-{session}" : "";
 
@@ -214,7 +250,7 @@ public sealed class IRacingReader : IGameReader
     {
         if (_tick == NotSeen) return;
         (_tick, _copied, _read, _facts, _doubtRows) = (NotSeen, NotSeen, NotSeen, null, 0);
-        (_sure, _list, _row, _drive, Replay) = (false, [], [], null, ReplayMoment.None);
+        (_sure, _list, _row, _drive, Replay, Picture, _pictured) = (false, [], [], null, ReplayMoment.None, null, null);
         _visit++;
     }
 

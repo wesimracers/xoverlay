@@ -26,7 +26,7 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
 
     private static readonly (string Name, Feeling Feeling)[] Complaints = [("none", Feeling.Good), .. new[]
     {
-        Feeling.Understeer, Feeling.Oversteer, Feeling.Snappy, Feeling.SlowToReact, Feeling.UnstableBraking, Feeling.LocksFront, Feeling.LocksRear, Feeling.NoTraction, Feeling.Bottoms, Feeling.Bouncy,
+        Feeling.Understeer, Feeling.Oversteer, Feeling.Snappy, Feeling.SlowToReact, Feeling.UnstableBraking, Feeling.LocksFront, Feeling.LocksRear, Feeling.NoTraction, Feeling.Bottoms, Feeling.Bouncy, Feeling.NoGrip,
     }.Select(feeling => (GarageFacts.NameOf(feeling), feeling))];
 
     private static readonly (string Name, FeelingPhase Phase)[] Phases = [("everywhere", FeelingPhase.Everywhere), .. new[]

@@ -11,7 +11,6 @@ namespace Wsr.Engineer.Facts;
 internal sealed class RaceOrder(RaceState race)
 {
     private static readonly (float, int, Trust) Unknown = (float.NaN, 0, Trust.Unknown);
-    private int[]? _all, _byTheGame;
 
     /// <summary>The first car of the driver's class, -1 when there is none.</summary>
     public int Leader => race.Standings.Mine is { Count: > 0 } mine ? In(mine)[0] : -1;
@@ -21,15 +20,6 @@ internal sealed class RaceOrder(RaceState race)
 
     /// <summary>His place in his class, 0 when nobody knows.</summary>
     public int PlaceOf(int car) => race.Standings.PlaceOf(car);
-
-    /// <summary>His place among all cars, 0 when nobody knows.</summary>
-    public int PlaceInAll(int car)
-    {
-        if (!race.Standings.TryRow(car, out var row) || row.Position <= 0) return 0;
-        _byTheGame ??= [.. race.Standings.Classes.ToArray().SelectMany(table => table.Rows.ToArray()).OrderBy(one => one.Position > 0 ? one.Position : int.MaxValue).Select(one => one.Car)];
-        _all ??= OnTheRoad(_byTheGame);
-        return row.Position + Array.IndexOf(_all, car) - Array.IndexOf(_byTheGame, car);
-    }
 
     /// <summary>The next car of the class that still races, <paramref name="step"/> -1 = in front, +1 = behind. -1 when there is none.</summary>
     public int Next(int car, int step)
@@ -75,16 +65,6 @@ internal sealed class RaceOrder(RaceState race)
             foreach (var table in race.Standings.Classes)
                 if (table.ClassId == driver.ClassId) return table;
         return null;
-    }
-
-    /// <summary>Cars that have finished or are not on the road keep the place the game gives them, the others change places among themselves.</summary>
-    private int[] OnTheRoad(int[] game)
-    {
-        int[] road = [.. game];
-        if (race.Session is not { IsRace: true, Phase: SessionPhase.Racing or SessionPhase.Checkered }) return road;
-        var places = Enumerable.Range(0, game.Length).Where(at => !double.IsNaN(Distance(game[at])) && !race.Laps[game[at]].Finished).ToList();
-        foreach (var (at, car) in places.Zip(places.Select(at => game[at]).OrderByDescending(Distance).ToList())) road[at] = car;
-        return road;
     }
 
     private double Distance(int car) => race.Frame.Cars[car].RaceDistance;

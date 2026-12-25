@@ -34,6 +34,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     public double WonAt { get; private set; } = double.NaN;
     /// <summary>Laps of the winner when he finished while nobody looked: in iRacing whoever has as many has finished too. -1 otherwise, then <see cref="WonAt"/> is exact.</summary>
     internal int WonLaps { get; private set; } = -1;
+    /// <summary>Something of the end has passed while nobody looked: of whoever goes from now on only the game knows whether he had finished.</summary>
+    internal bool MissedTheEnd { get; private set; }
     /// <summary>Full length of the session in seconds, NaN when it is limited by laps only.</summary>
     public double TimeLimit { get; private set; } = double.NaN;
     /// <summary>Seconds right before this frame that nobody has seen: the app was started again, or the game stood still for a while. 0 in all other frames.</summary>
@@ -41,11 +43,11 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
 
     public override void Reset()
     {
-        (_settledAt, _seenAt) = (Race.Now + RaceState.SettleSeconds, double.NaN);
+        (_settledAt, _seenAt) = (Race.Now + Race.Settles, double.NaN);
         (Kind, Phase, Name) = (SessionKind.Unknown, SessionPhase.Unknown, "");
         TimeLeft = TimeGone = GreenAt = WonAt = TimeLimit = double.NaN;
         (_neutral, _leader, Away, WonLaps) = (default, -1, 0, -1);
-        _watching = _late = _greenTold = _lastLapTold = _endTold = false;
+        _watching = _late = _greenTold = _lastLapTold = _endTold = MissedTheEnd = false;
     }
 
     public override void Begin() => Race.Events.Add(RaceEventKind.SessionStarted);
@@ -59,8 +61,9 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         if (!_watching && Phase != SessionPhase.Unknown)
         {
             (_watching, _late, _endTold) = (true, Racing, Phase >= SessionPhase.Checkered);
-            if (_endTold) WonAt = Frame.SessionTime;
+            if (_endTold) (WonAt, MissedTheEnd) = (Frame.SessionTime, true);
         }
+        MissedTheEnd |= Away > 0 && Phase >= SessionPhase.Checkered;
         if (IsRace && Racing && double.IsNaN(GreenAt))
         {
             // While a game loads, a race that is long under way can look like one before the start. The flag may also have fallen while nobody looked.
@@ -137,6 +140,8 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
         if (_leader < 0 && first >= 0 && Frame.Cars[first].LapFraction < (Away > 0 ? 0.9f : 0.3f)) WonAt = LineOf(first);
         // Compared with the leader of the frame before: position and lap count may change a moment apart.
         else if (_leader >= 0 && (Race.Passed(_leader, 0, out _) || Frame.Cars[_leader].LapsCompleted > _leaderLaps)) WonAt = LineOf(_leader);
+        // Under the flag he was on his way to the line, and now he is gone.
+        else if (_leader >= 0 && Away > 0 && !Frame.Cars[_leader].InWorld) (WonAt, most) = (first < 0 ? Frame.SessionTime : LineOf(first), Math.Max(most, _leaderLaps + 1));
         else if (first >= 0) (_leader, _leaderLaps) = (first, Frame.Cars[first].LapsCompleted);
         if (!(Away > 0) || double.IsNaN(WonAt)) return;
         WonLaps = most;

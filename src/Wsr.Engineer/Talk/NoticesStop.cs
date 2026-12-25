@@ -26,6 +26,8 @@ internal sealed class StopNotice() : Notice("stops")
     private int _told = -1, _times, _laps, _changes, _made;
     /// <summary>The laps he was given for the stop, (-1, -1) = none yet.</summary>
     private (int First, int Last) _window = (-1, -1);
+    /// <summary>The first lap on which he expects the stop, as he has heard it. 0 = he has heard nothing.</summary>
+    private int _expects;
     private double _toldAt;
     private string _toldAs = "";
     /// <summary>What he believes about the next stop: the lap, and how many stops are left. -1 = he has heard nothing yet.</summary>
@@ -37,10 +39,16 @@ internal sealed class StopNotice() : Notice("stops")
     /// <summary>He was told to box and has not said that he heard it.</summary>
     public bool Waiting { get; private set; }
 
+    /// <summary>On his way to the pits, and he has not said that he heard it.</summary>
+    public bool IsCalling(RaceState race) => Waiting && _told == LapOf(race);
+
+    /// <summary>He was told that the tank is empty.</summary>
+    public bool IsEmpty => _toldAs == "box.empty";
+
     /// <summary>The driver has said "copy".</summary>
     public void Answer() => Waiting = false;
 
-    public override void Reset() => (_told, _times, _laps, _window, _changes, _plan, _letter, _made, Waiting) = (-1, 0, 0, (-1, -1), 0, (-1, -1), '\0', 0, false);
+    public override void Reset() => (_told, _times, _laps, _window, _expects, _changes, _plan, _letter, _made, Waiting) = (-1, 0, 0, (-1, -1), 0, 0, (-1, -1), '\0', 0, false);
 
     public override void Look(RaceState race)
     {
@@ -52,7 +60,7 @@ internal sealed class StopNotice() : Notice("stops")
             return;
         }
         // After a drive-through all he was told about the stop is still right.
-        if (race.Pits[race.Me].RealStops is var made && made != _made) (_made, _window, _changes, _plan) = (made, (-1, -1), 0, (-1, -1));
+        if (race.Pits[race.Me].RealStops is var made && made != _made) (_made, _window, _expects, _changes, _plan) = (made, (-1, -1), 0, 0, (-1, -1));
         var (lap, seconds) = (LapOf(race), SecondsToPits(race));
         var plan = IsOutLap(race) ? null : race.Strategy.Plan;
         var next = plan is { Stops: [var first, ..] } ? first.Lap : -1;
@@ -90,10 +98,11 @@ internal sealed class StopNotice() : Notice("stops")
         if (_told != lap)
         {
             // Other words for what he is saying just now would be the same thing twice.
-            if (seconds < TooLate || (!empty && Waits is { Fate: Fate.Speaks, Call: "box.now" or "box.clean-air" })) return;
-            Want(race, empty ? "box.empty" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
+            if (seconds < TooLate || (!empty && Waits is { Fate: Fate.Speaks, Call: "box.now" or "box.clean-air" or "box.sooner" })) return;
+            // Who has just heard "next lap" must not think that this is the same news.
+            Want(race, empty ? "box.empty" : _expects > lap ? "box.sooner" : IsClean(race) ? "box.clean-air" : "box.now", seconds, orElse: "box.now");
         }
-        else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.clean-air" ? "box.now" : _toldAs, seconds);
+        else if (Waiting && _times < 2 && seconds is < AgainFrom and > TooLate && race.Now - _toldAt > AgainFrom / 2) Want(race, _toldAs == "box.empty" ? _toldAs : "box.now", seconds);
     }
 
     private static bool IsClean(RaceState race) => race.Strategy.Rejoin is [{ TrafficCost: < 0.5f }, ..];
@@ -126,6 +135,7 @@ internal sealed class StopNotice() : Notice("stops")
     {
         var plan = race.Strategy.Plan;
         if (plan is not null) (_plan, _letter) = ((plan.Stops is [var next, ..] ? next.Lap : -1, plan.Stops.Count), LetterOf(race, plan));
+        if (remark.Fate == Fate.Said) _expects = remark.Call switch { "window.any" => race.Strategy.Window.First, "plan.changed" or "plan.letter" => _plan.Lap, "box.next" or "box.changed" => LapOf(race) + 1, _ => _expects };
         switch (remark.Call)
         {
             case "window.any": _window = race.Strategy.Window; break;
