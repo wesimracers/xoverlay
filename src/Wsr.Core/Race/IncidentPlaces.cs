@@ -11,8 +11,13 @@ namespace Wsr.Core.Race;
 /// <param name="Event">The newest of these sessions, see <see cref="RaceInfo.EventKey"/>.</param>
 internal sealed record IncidentDocument(IncidentRecord[] Records, int Visits, float[] Seconds, int[] Passes, string Event) : KnowledgeDocument;
 
+/// <summary>The driver's last races, on any track: whether something went wrong for him in the first lap, newest last.</summary>
+/// <param name="Event">The newest of them.</param>
+internal sealed record FirstLapsDocument(bool[] Trouble, string Event) : KnowledgeDocument;
+
 [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals, RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true)]
 [JsonSerializable(typeof(IncidentDocument))]
+[JsonSerializable(typeof(FirstLapsDocument))]
 internal sealed partial class IncidentJson : JsonSerializerContext;
 
 /// <summary>
@@ -21,12 +26,11 @@ internal sealed partial class IncidentJson : JsonSerializerContext;
 /// </summary>
 internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 {
-    private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5;
+    private const int Parts = 50, Kinds = (int)Condition.FloorContact + 1, MostRecords = 200, MostSpots = 5, MostRaces = 10;
     /// <summary>Other passes through a place without which nothing can be compared, and incidents that must share a condition.</summary>
     private const int EnoughPasses = 20, EnoughShared = 3;
-    /// <summary>Seconds before the place from which on it is announced, and laps on which that happens.</summary>
-    private const float AheadOfTime = 10;
-    private const int WarnedLaps = 2;
+    /// <summary>Laps on which a place is announced: in the first ones he fights and hears nothing of it, and who has come past it so often without trouble needs no warning.</summary>
+    private const int WarnedLaps = 5;
     /// <summary>Seconds. What the driver did so long before still belongs to a moment: the same for incidents and for ordinary passes, or a kerb that he always uses would look guilty.</summary>
     public const double JustBefore = 2;
     /// <summary>Widths of a place as a share of the lap time.</summary>
@@ -37,6 +41,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     private readonly int[] _passes = new int[Parts * Kinds], _latest = new int[Parts];
     private KnowledgeKey? _key;
     private IncidentRecord[] _learned = [];
+    private bool[] _firstLaps = [];
     private int _visits, _part;
     private bool _whole, _driven, _goesOn;
     private double _at, _since;
@@ -46,10 +51,12 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
     /// <summary>The number of this session, counted for this track and class.</summary>
     public int Visit => _visits + 1;
+    /// <summary>See <see cref="IncidentBook.FirstLaps"/>.</summary>
+    public (int Trouble, int Races) FirstLaps => (_firstLaps.AsSpan().Count(true), _firstLaps.Length);
 
     public void Clear()
     {
-        (_key, _learned, _visits, _part, _whole, _driven, _goesOn, _warnings) = (null, [], 0, -1, false, false, false, []);
+        (_key, _learned, _firstLaps, _visits, _part, _whole, _driven, _goesOn, _warnings) = (null, [], [], 0, -1, false, false, false, []);
         (_filled, _least) = (float.NaN, float.NaN);
         Array.Clear(_seconds);
         Array.Clear(_passes);
@@ -61,6 +68,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     {
         if (_key is not null || race.Info.Track.Key.Length == 0 || race.Info.Driver(me) is not { } driver) return false;
         _key = new KnowledgeKey("incidents", race.Info.Sim, race.Info.Track.Key, driver.ClassName.Length > 0 ? driver.ClassName : driver.CarPath);
+        if (race.Knowledge.Load(FirstLapsKey, IncidentJson.Default.FirstLapsDocument) is { } races) _firstLaps = races.Event == race.Info.EventKey && races.Event.Length > 0 ? races.Trouble[..^1] : races.Trouble;
         if (race.Knowledge.Load(_key.Value, IncidentJson.Default.IncidentDocument) is not { } document) return false;
         // The app may have been started again in the middle of a race. Without a name nobody knows whether it is still the same session.
         _goesOn = document.Event == race.Info.EventKey;
@@ -70,10 +78,21 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         return _learned.Length > 0;
     }
 
+    private KnowledgeKey FirstLapsKey => new("first-laps", race.Info.Sim);
+
     public void Store(IReadOnlyList<IncidentRecord> today)
     {
+        StoreFirstLap(today);
         if (_key is not { } key || (!_driven && today.Count == 0)) return;
         race.Knowledge.Save(key, new IncidentDocument([.. All(today).TakeLast(MostRecords)], Visit, [.. _seconds.Select(static seconds => MathF.Round(seconds, 1))], [.. _passes], race.Info.EventKey) { GameBuild = race.Info.GameBuild }, IncidentJson.Default.IncidentDocument);
+    }
+
+    private void StoreFirstLap(IReadOnlyList<IncidentRecord> today)
+    {
+        if (_key is null || race.Me < 0 || race.Session is not { IsRace: true, SawStart: true }) return;
+        // A trip over the grass is none: what costs places there is a spin or a contact.
+        var trouble = today.Any(static record => record is { Lap: <= 1, CloseCall: false, Points: not (0 or 1), Cause: not IncidentCause.OffTrack });
+        if (trouble || race.Laps[race.Me].All.Length > 0) race.Knowledge.Save(FirstLapsKey, new FirstLapsDocument([.. _firstLaps.TakeLast(MostRaces - 1), trouble], race.Info.EventKey), IncidentJson.Default.FirstLapsDocument);
     }
 
     /// <summary>Everything that is known, oldest first. A race taken up again from its recording has its first part in the store already.</summary>
@@ -151,7 +170,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
             left = [.. left.Where((_, i) => (i - first + left.Length) % left.Length >= count)];
         }
         var found = spots.OrderBy(spot => spot.ByChance).ToArray();
-        _warnings = [.. found.Where(spot => spot.Proven).Select(spot => Array.Find(_warnings, old => LapPlace.Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known ? known with { Spot = spot } : new Warning(spot))];
+        _warnings = [.. found.Where(spot => spot.Proven || spot.Again).Select(spot => Array.Find(_warnings, old => LapPlace.Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known && (known.Spot.Again || !spot.Again) ? known with { Spot = spot } : new Warning(spot))];
         return found;
     }
 
@@ -201,7 +220,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     {
         var start = crowd[0].Fraction;
         var middle = LapPlace.Within(start + crowd.Average(record => LapPlace.Way(start, record.Fraction)));
-        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None);
+        var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None) { Today = crowd.Count(record => record.Visit == Visit && !record.CloseCall) };
         // Drives in which something went wrong were not counted.
         var parts = crowd.Select(record => (int)(record.Fraction * Parts)).Distinct().ToArray();
         var others = parts.Sum(part => _passes[part * Kinds]);
@@ -242,7 +261,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
     // ---- announcing ----
 
-    /// <summary>A proven place comes within ten seconds and it is like the other times there. On two laps, then not again before the conditions have changed.</summary>
+    /// <summary>Such a place comes soon and it is like the other times there. On some laps, then not again before the conditions have changed or it has happened there again and again today.</summary>
     public HotSpot? Approaching(int me)
     {
         HotSpot? next = null;
@@ -250,7 +269,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         foreach (var warning in _warnings)
         {
             var seconds = race.Curves.Seconds(me, race.Frame.Cars[me].LapFraction, warning.Spot.Fraction).Value;
-            var near = seconds <= AheadOfTime;
+            var near = seconds <= IncidentBook.InTime;
             if (warning.Near && !near) warning.Laps++;
             warning.Near = near;
             if (IsLikeThen(me, warning.Spot)) warning.LikeThenAt = race.Now;
@@ -275,7 +294,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
         bool Has(int conditions) => (conditions & Bit(true, spot.Condition)) != 0;
     }
 
-    /// <summary>A proven place and how often it was announced.</summary>
+    /// <summary>A place and how often it was announced.</summary>
     private sealed record Warning(HotSpot Spot)
     {
         public int Laps;

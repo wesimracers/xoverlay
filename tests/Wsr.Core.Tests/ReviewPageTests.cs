@@ -361,7 +361,7 @@ public sealed class ReviewPageTests : WithFolder
     {
         var stage = Before(ReviewStage.Known());
         foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "Right-hander at 2330 m",
-            "The engineer reminds you on the first two laps."]) Assert.True(stage.Shows(text), text);
+            "The engineer reminds you before you get there."]) Assert.True(stage.Shows(text), text);
         Assert.False(Before(ReviewStage.Known(), app => app.Settings.Engineer.On = false).Shows("The engineer reminds you"));
         Assert.False(Before(ReviewStage.Practice()).Shows("Where it keeps going wrong"));
     }
