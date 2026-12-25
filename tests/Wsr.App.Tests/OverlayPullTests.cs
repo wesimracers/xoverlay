@@ -24,17 +24,20 @@ public sealed partial class OverlayPullTests : IDisposable
     private readonly RaceState _race = new(NoKnowledge.Instance);
     private readonly RaceSimulator _simulator = new(DemoScript.Busy with { Player = 30 });
     private readonly Frame _frame = new();
-    private readonly List<(string Id, Box Place, OverlaySettings Size)> _moved = [];
+    private readonly List<(string Id, Box Place, OverlaySettings Size, Screen Screen)> _moved = [];
     private readonly AppSettings _settings = new();
+    /// <summary>Who is there, when it shall not be everybody.</summary>
+    private RaceInfo? _info;
+    private List<Screen> _monitors = Windows.Screens.All();
     private readonly Overlay[] _overlays = [new StandingsOverlay(), new RelativeOverlay(), new InfoOverlay(), new WeatherOverlay(), new HeartOverlay(), new WindOverlay(), new FuelOverlay(), new TyresOverlay()];
     private readonly OverlayHost _host;
     private double _clock = 100;
 
     public OverlayPullTests()
     {
-        _host = new OverlayHost(_overlays);
+        _host = new OverlayHost(_overlays) { Monitors = () => _monitors };
         _host.Attach(_race);
-        _host.Moved += (id, place, _, size) => _moved.Add((id, place, (OverlaySettings)size));
+        _host.Moved += (id, place, screen, size) => _moved.Add((id, place, (OverlaySettings)size, screen));
         _simulator.RunUntil(300, 0.5, _frame, now => _race.Update(now, _simulator.Info));
         for (var i = 0; i < _overlays.Length; i++)
         {
@@ -107,8 +110,8 @@ public sealed partial class OverlayPullTests : IDisposable
         Assert.True(widths.Distinct().Count() > 12, string.Join(", ", widths));
         var (width, height) = Placement.Pull(start, Edges.Right | Edges.Bottom, far, down, new Box(0, 0, 4000, 4000), []);
         Assert.Equal((start.X, start.Y, width), (to.X, to.Y, to.Width));
-        Assert.InRange(height - to.Height, -1, 12);
-        var (id, place, saved) = Assert.Single(_moved);
+        Assert.InRange(height - to.Height, -1, 1);
+        var (id, place, saved, _) = Assert.Single(_moved);
         Assert.Equal((overlay.Spec.Id, to), (id, place));
         Assert.True(saved.TextSize > 1.2f * overlay.Spec.HundredPercent, $"{saved.TextSize}");
         // What is saved looks the same when he starts the app again.
@@ -135,7 +138,7 @@ public sealed partial class OverlayPullTests : IDisposable
         var higher = Place(overlay);
         Assert.Equal((wider.X, wider.Bottom, wider.Width), (higher.X, higher.Bottom, higher.Width));
         var asked = Placement.Pull(wider, Edges.Top, 0, -40, Screen, Others(overlay)).Height;
-        Assert.InRange(higher.Height, asked - 10, asked);
+        Assert.InRange(higher.Height, asked - 1, asked);
         Assert.True(higher.Height > wider.Height + 15);
         Assert.Equal(2, _moved.Count);
         Assert.False(_moved[^1].Size.IsStart(overlay.Spec));
@@ -180,6 +183,228 @@ public sealed partial class OverlayPullTests : IDisposable
         Assert.Equal((overlay.Spec.Id, there), (Assert.Single(_moved).Id, _moved[0].Place));
     }
 
+    /// <summary>
+    /// The frame stands outside of the overlay, and what is yellow there looks like something to take hold of: the strong corners most of all, and the name like the title of a window. The mouse went
+    /// through them, and what lay behind got the click: the game, or a switch on our own page.
+    /// </summary>
+    [Fact]
+    public void He_can_take_the_yellow_frame_and_the_name_too()
+    {
+        _host.Edit(true, "");
+        Steps(3);
+        var overlay = _overlays[1];
+        var start = Place(overlay);
+        Assert.Equal(FallingCorner, CursorAt(start.Right + 2, start.Bottom + 2));
+        Pull(start.Right + 2, start.Bottom + 2, 90, 32);
+        var larger = Place(overlay);
+        Assert.Equal((start.X, start.Y, Placement.Pull(start, Edges.Right | Edges.Bottom, 90, 32, Screen, []).Width), (larger.X, larger.Y, larger.Width));
+        Assert.Equal(Across, CursorAt(larger.X - 1, larger.Y + (larger.Height / 2)));
+
+        var name = Place(SignOf(overlay));
+        Assert.True(name.Y < larger.Y - 8, $"{name} above {larger}");
+        // Beside the name nothing is painted: what lies behind gets the click.
+        Assert.False(IsOurs(WindowAt(larger.Right - 5, name.Y + 6)));
+        Assert.Equal(All, CursorAt(larger.X + 12, name.Y + 6));
+        Pull(larger.X + 12, name.Y + 6, 71, 333);
+        var there = Placement.Snap(larger.Offset(71, 333), Screen, Others(overlay));
+        Assert.Equal(there, Place(overlay));
+        Assert.Equal([(overlay.Spec.Id, larger), (overlay.Spec.Id, there)], _moved.Select(static moved => (moved.Id, moved.Place)));
+    }
+
+    /// <summary>He pulls a little, lets go and takes it again at once, because it was not enough. For Windows that is a double click, and a double click brings the start size back.</summary>
+    [Fact]
+    public void Whoever_takes_it_again_at_once_does_not_lose_what_he_has_pulled()
+    {
+        _host.Edit(true, "");
+        Steps(3);
+        // No other overlay is near its right edge, or it would snap away from the mouse.
+        var overlay = _overlays[0];
+        var start = Place(overlay);
+        var (x, y) = (start.Right - 3, start.Y + (start.Height / 2));
+        CursorAt(x, y);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(x + 1, y));
+        Steps(1);
+        Mouse(Up, 0, 0, 0, 0);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(x + 71, y));
+        Steps(2);
+        Mouse(Up, 0, 0, 0, 0);
+        Steps(2);
+        Assert.Equal((start.Width + 71, start.Height), (Place(overlay).Width, Place(overlay).Height));
+        Assert.Equal(2, _moved.Count);
+    }
+
+    /// <summary>In the middle of it something takes the mouse away from him: Alt and Tab, the message of another program, a question of Windows. Nobody tells us then that he has let go, and the overlay hung on his mouse from then on.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void When_Windows_takes_the_mouse_away_the_overlay_stays_where_it_is(bool pulls)
+    {
+        _host.Edit(true, "");
+        Steps(3);
+        var overlay = _overlays[1];
+        var start = Place(overlay);
+        var (x, y) = pulls ? (start.Right - 3, start.Bottom - 3) : (start.X + 60, start.Y + 40);
+        CursorAt(x, y);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(x + 60, y + 24));
+        Steps(2);
+        var there = Place(overlay);
+        Assert.NotEqual(start, there);
+        User32.ReleaseCapture();
+        // Beside all of them he lets go, and comes back.
+        Assert.NotEqual(0, SetCursorPos(20, Screen.Bottom - 20));
+        Steps(1);
+        Mouse(Up, 0, 0, 0, 0);
+        Steps(1);
+        CursorAt(start.X + 90, start.Y + 60);
+        Steps(3);
+        Assert.Equal(there, Place(overlay));
+        Assert.Equal(there, Assert.Single(_moved).Place);
+    }
+
+    /// <summary>A button at the wheel, or the way to the track, ends the arranging. What he has just pulled went back by itself with the next change of any setting.</summary>
+    [Fact]
+    public void When_the_arranging_ends_while_he_pulls_he_keeps_what_he_sees()
+    {
+        _host.Edit(true, "");
+        Steps(3);
+        var overlay = _overlays[1];
+        var start = Place(overlay);
+        CursorAt(start.Right - 3, start.Bottom - 3);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(start.Right + 57, start.Bottom + 21));
+        Steps(2);
+        var larger = Place(overlay);
+        Assert.True(larger.Width > start.Width + 40);
+        _host.Edit(false, "");
+        Assert.NotEqual(0, SetCursorPos(start.Right + 127, start.Bottom + 71));
+        Steps(3);
+        Mouse(Up, 0, 0, 0, 0);
+        Steps(1);
+        Save(Assert.Single(_moved));
+        Steps(3);
+        Assert.Equal(larger, Place(overlay));
+    }
+
+    /// <summary>More cars come in while he has the table in his hand: it does not run away from under the mouse, all rows stand in the room that he gives them.</summary>
+    [Fact]
+    public void A_class_that_comes_in_while_he_pulls_finds_room_in_what_he_gives_it()
+    {
+        var everybody = _simulator.Info;
+        var mine = everybody.Driver(_race.Me)!.ClassId;
+        _info = everybody with { Version = 1001, Drivers = [.. everybody.Drivers.Select(driver => driver?.ClassId == mine ? driver : null)] };
+        Steps(3);
+        _host.Edit(true, "");
+        Steps(6);
+        var overlay = _overlays[0];
+        var start = Place(overlay);
+        CursorAt(start.Right - 3, start.Bottom - 3);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(start.Right + 27, start.Bottom + 27));
+        Steps(2);
+        Assert.Equal(0, OtherClasses());
+        _info = everybody with { Version = 1002 };
+        for (var further = 27; further < 60; further += 4)
+        {
+            // At first the mouse stands still.
+            Assert.NotEqual(0, SetCursorPos(start.Right + further, start.Bottom + further));
+            Steps(2);
+            Assert.Equal(2, OtherClasses());
+            var place = Place(overlay);
+            var asked = Placement.Pull(start, Edges.Right | Edges.Bottom, further + 3, further + 3, Screen, []);
+            Assert.Equal((start.X, start.Y, asked.Width), (place.X, place.Y, place.Width));
+            Assert.InRange(asked.Height - place.Height, -1, 1);
+            Assert.Equal(0, Shown(overlay).Unpainted);
+        }
+        Mouse(Up, 0, 0, 0, 0);
+        Steps(2);
+        var last = Place(overlay);
+        Save(Assert.Single(_moved));
+        Steps(3);
+        Assert.Equal(last, Place(overlay));
+
+        int OtherClasses() => _host.Shown().Count(text => text.Overlay == overlay.Spec.Id && text.Text.Contains("CARS", StringComparison.Ordinal));
+    }
+
+    /// <summary>He has four monitors, and not all of them are equally dense: an overlay that he takes to another one is as large there for his eyes, and it can be pulled up to the border between them and no farther.</summary>
+    [Fact]
+    public void On_two_monitors_with_different_scales_it_has_the_right_size_on_each_and_an_edge_stops_at_the_border()
+    {
+        var (all, half) = (Screen, Screen.Width / 2);
+        const float inch = 25.4f;
+        _monitors = [new Screen(1, "left", all with { Width = half }, all with { Width = half }, true, 1, inch / 83), new Screen(2, "right", all with { X = half, Width = all.Width - half }, all with { X = half, Width = all.Width - half }, false, 1.25f, inch / 104)];
+        for (var i = 0; i < _overlays.Length; i++) _settings.Overlays[_overlays[i].Spec.Id].On = i == 1;
+        _host.Apply(_settings);
+        _host.Edit(true, "");
+        Steps(3);
+        var overlay = _overlays[1];
+        var start = Place(overlay);
+        Pull(start.X + 60, start.Y + 40, half, 200);
+        var moved = Assert.Single(_moved);
+        Assert.Equal("right", moved.Screen.Id);
+        Assert.Equal((start.Width, start.Height), (moved.Place.Width, moved.Place.Height));
+        Save(moved);
+        Steps(3);
+        var there = Place(overlay);
+        // Letters and rows are whole pixels.
+        Assert.InRange((float)there.Width / start.Width, 1.15f, 1.35f);
+        Assert.InRange((float)there.Height / start.Height, 1.15f, 1.35f);
+        Assert.True(there.X >= half && there.Right <= all.Right, $"{there}");
+
+        // To the left, over the border.
+        Pull(there.X + 3, there.Y + (there.Height / 2), -200, 0);
+        var wide = Place(overlay);
+        Assert.Equal((half, there.Right, there.Height), (wide.X, wide.Right, wide.Height));
+        Save(_moved[^1]);
+        Steps(2);
+        Assert.Equal(wide, Place(overlay));
+        // And back to the first one, where it is smaller again. There its right edge comes as far as the border.
+        Pull(wide.X + 60, wide.Y + 40, -half, 0);
+        Save(_moved[^1]);
+        Steps(3);
+        var back = Place(overlay);
+        Assert.True(back.Right <= half && back.Width < wide.Width, $"{back} after {wide}");
+        Pull(back.Right - 3, back.Y + (back.Height / 2), 400, 0);
+        Assert.Equal((back.X, half), (Place(overlay).X, Place(overlay).Right));
+    }
+
+    /// <summary>The app is closed by its button at the wheel or by another program while he has something in his hand.</summary>
+    [Fact]
+    public void When_the_app_ends_while_he_pulls_nothing_is_left_of_it()
+    {
+        _host.Edit(true, "");
+        Steps(3);
+        var start = Place(_overlays[1]);
+        CursorAt(start.Right - 3, start.Bottom - 3);
+        Mouse(Down, 0, 0, 0, 0);
+        Steps(1);
+        Assert.NotEqual(0, SetCursorPos(start.Right + 57, start.Bottom + 21));
+        Pump();
+        _host.Dispose();
+        Pump();
+        Mouse(Up, 0, 0, 0, 0);
+        Pump();
+        Assert.All(_overlays, overlay => Assert.Equal((0, 0), (WindowOf(overlay), SignOf(overlay))));
+    }
+
+    /// <summary>As the app does it: his settings come back with what he has moved.</summary>
+    private void Save((string Id, Box Place, OverlaySettings Size, Screen Screen) moved)
+    {
+        _settings.Change(_overlays.Single(overlay => overlay.Spec.Id == moved.Id).Spec, Sim.None, one =>
+        {
+            Placement.Store(one, moved.Place, moved.Screen.Area, moved.Screen.Id);
+            one.SetSize(moved.Size);
+        });
+        _host.Apply(_settings.Copy());
+    }
+
     private void Pull(int x, int y, int dx, int dy)
     {
         CursorAt(x, y);
@@ -201,7 +426,7 @@ public sealed partial class OverlayPullTests : IDisposable
             Steps(2);
             Assert.True(++tries < 150, $"Something else lies over the overlay at {x}, {y}");
         }
-        while (WindowFromPoint((uint)x | ((long)y << 32)) is var under && !_overlays.Any(overlay => WindowOf(overlay) == under));
+        while (!IsOurs(WindowAt(x, y)));
         var cursor = GetCursor();
         return ((int[])[All, Across, UpAndDown, FallingCorner, RisingCorner]).FirstOrDefault(id => User32.LoadCursor(0, id) == cursor);
     }
@@ -215,7 +440,7 @@ public sealed partial class OverlayPullTests : IDisposable
             _clock += 1 / 30.0;
             _simulator.Step(1 / 30.0, _frame);
             if (!drives) (_frame.Player.Driving, _frame.Player.Speed) = (false, float.NaN);
-            _race.Update(_frame, _simulator.Info);
+            _race.Update(_frame, _info ?? _simulator.Info);
             do
             {
                 Pump();
@@ -238,9 +463,18 @@ public sealed partial class OverlayPullTests : IDisposable
 
     private static nint WindowOf(Overlay overlay) => User32.FindWindow("wesimracers.overlay", "wesimracers " + overlay.Spec.Title);
 
-    private static Box Place(Overlay overlay)
+    /// <summary>Its frame and its name.</summary>
+    private static nint SignOf(Overlay overlay) => User32.FindWindow("wesimracers.overlay", $"wesimracers {overlay.Spec.Title} (name)");
+
+    private bool IsOurs(nint window) => window != 0 && _overlays.Any(overlay => window == WindowOf(overlay) || window == SignOf(overlay));
+
+    private static nint WindowAt(int x, int y) => WindowFromPoint((uint)x | ((long)y << 32));
+
+    private static Box Place(Overlay overlay) => Place(WindowOf(overlay));
+
+    private static Box Place(nint window)
     {
-        Assert.NotEqual(0, User32.GetWindowRect(WindowOf(overlay), out var place));
+        Assert.NotEqual(0, User32.GetWindowRect(window, out var place));
         return new Box(place.Left, place.Top, place.Width, place.Height);
     }
 

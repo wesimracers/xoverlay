@@ -260,8 +260,7 @@ public sealed class SizesTests : WithFolder
                 if (!sizing.KeepsShape)
                 {
                     Assert.True(Math.Abs(got.Width - Math.Max(width, sizing.Least.Width)) <= 1, where);
-                    // Rows are all equally high.
-                    Assert.InRange(Math.Max(height, sizing.Least.Height) - got.Height, -1, 24);
+                    Assert.True(Math.Abs(got.Height - Math.Max(height, sizing.Least.Height)) <= 1, where);
                 }
                 var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
                 var window = new Box(0, 0, list.Width, list.Height);
@@ -312,6 +311,33 @@ public sealed class SizesTests : WithFolder
         var back = small.To(start.Now.Width, start.Now.Height, Edges.Right, out var got);
         Assert.Equal((start.Now, OverlayStyle.SizeOf(15, overlay.Spec.HundredPercent)), (got, OverlayStyle.SizeOf(15, back.TextSize)));
         Assert.Equal((1f, 1f), (back.Wide, back.High));
+    }
+
+    /// <summary>
+    /// He pulls a little, looks, and pulls again. Rows that are all equally high do not fill a room to its last pixel: the standings lost up to fourteen pixels of their height with every pull at their side,
+    /// and after some of them they were flat. And he could not bring their lower edge in line with the overlay beside them.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Overlays))]
+    public void However_often_he_pulls_he_gets_every_pixel_and_what_he_does_not_hold_stays(string id)
+    {
+        var (overlay, _) = Take(id);
+        foreach (var pixels in (float[])[14.11f, 23.42f])
+        {
+            var settings = Start(overlay);
+            var (first, keepsShape) = (Of(overlay, settings, pixels).Now, Of(overlay, settings, pixels).KeepsShape);
+            if (keepsShape) return;
+            var (width, height) = first;
+            foreach (var (way, side, end) in ((int, Edges, Edges)[])[(1, Edges.Right, Edges.Bottom), (-1, Edges.Left, Edges.Top)])
+                for (var pull = 0; pull < 12; pull++)
+                {
+                    settings = Of(overlay, settings, pixels).To(width += 7 * way, height, side, out var got);
+                    Assert.Equal((width, height), got);
+                    settings = Of(overlay, settings, pixels).To(width, height += 5 * way, end, out got);
+                    Assert.Equal((width, height), got);
+                }
+            Assert.Equal((first, OverlayStyle.SizeOf(pixels, overlay.Spec.HundredPercent)), ((width, height), OverlayStyle.SizeOf(pixels, settings.TextSize)));
+        }
     }
 
     /// <summary>In a table the text grows into the room that is there. A graph gets longer, a chat has more lines, and their text stays until there is really no room for it.</summary>
@@ -396,7 +422,7 @@ public sealed class SizesTests : WithFolder
         Assert.Equal(((500, start.Height), "100 %"), (Now(), Value("Size")));
         hands.Set("Overlays / Weather / Height", $"{start.Height * 2}");
         Assert.Equal(500, Now().Width);
-        Assert.InRange(Now().Height, (start.Height * 2) - 3, start.Height * 2);
+        Assert.Equal(start.Height * 2, Now().Height);
         Assert.InRange(int.Parse(Value("Size").Split(' ')[0], CultureInfo.InvariantCulture), 180, 210);
         // All of it smaller again, in the shape that he has given it.
         var shape = (float)Now().Width / Now().Height;

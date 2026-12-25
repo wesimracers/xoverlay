@@ -44,7 +44,7 @@ public sealed class NowOverlay : Overlay
     private static int SignWidth(OverlayStyle style) => style.Hero.CapHeight + (5 * style.Unit);
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened(style.DigitsToPixels(Digits)), TopHeight(style) + (2 * style.RowHeight));
+        (style.Widened(style.DigitsToPixels(Digits)), style.Raised(SignWidth(style) + (2 * style.ValueHeight)));
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
     {

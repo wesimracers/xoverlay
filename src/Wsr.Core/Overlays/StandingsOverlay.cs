@@ -44,13 +44,12 @@ public sealed class StandingsOverlay : Overlay
 
     // ---- size ----
 
-    /// <summary>What stands above the rows: the name of the class, the headings, the three fastest last laps.</summary>
-    private static int Head(OverlayStyle style) => style.RowHeight + (style.Switch("headers") ? style.HeaderHeight : 0) + (style.Switch("best-laps") ? style.HeaderHeight : 0);
-
     /// <summary>Rows of the player's class.</summary>
     private static int OwnRows(OverlayStyle style) => (int)(style.Number("top") + style.Number("ahead") + style.Number("behind")) + 1;
 
-    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (style.TableWidth, Head(style) + (RowsOf(context.Race, style) * style.RowHeight));
+    /// <summary>Above the rows stand the name of the class, the headings and the three fastest last laps.</summary>
+    public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
+        (style.TableWidth, style.HeightOf(1 + RowsOf(context.Race, style), (style.Switch("headers") ? 1 : 0) + (style.Switch("best-laps") ? 1 : 0)));
 
     /// <summary>Counted from the list of entries: that is complete from the start, the order on track comes later.</summary>
     private static int RowsOf(RaceState race, OverlayStyle style)
