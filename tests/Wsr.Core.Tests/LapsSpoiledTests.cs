@@ -13,7 +13,7 @@ public sealed class LapsSpoiledTests
 {
     private static readonly DemoScript Short = new()
     {
-        Track = SmallTracks.SmallPark(2200),
+        Track = new DemoTrack("Small Park", 2200, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45)),
         Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 5)], Formation = 10, RaceSeconds = 420, FuelAtStart = 0.18f, Player = 1,
     };
 

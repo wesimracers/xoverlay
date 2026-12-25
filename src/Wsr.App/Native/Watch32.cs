@@ -24,6 +24,10 @@ internal static unsafe partial class User32
     public static partial bool IsWindowVisible(nint window);
 
     [LibraryImport("user32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindow(nint window);
+
+    [LibraryImport("user32")]
     public static partial int GetWindowRect(nint window, out Rect32 place);
 
     [LibraryImport("user32", EntryPoint = "GetClassNameW")]
@@ -114,15 +118,22 @@ internal static unsafe partial class Programs
     private static partial int CloseHandle(nint handle);
 
     /// <param name="names">Names without ".exe".</param>
-    public static bool Runs(IReadOnlyList<string> names) => Running(names).Count > 0;
+    public static bool Runs(IReadOnlyList<string> names) => FirstOf(names, null);
 
     /// <summary>Those of the names that run now, from one look.</summary>
     public static IReadOnlyCollection<string> Running(IReadOnlyList<string> names)
     {
-        const uint processes = 2;
         var found = new HashSet<string>();
+        FirstOf(names, found);
+        return found;
+    }
+
+    /// <summary>Stops at the first one, unless all are to be collected.</summary>
+    private static bool FirstOf(IReadOnlyList<string> names, HashSet<string>? all)
+    {
+        const uint processes = 2;
         var list = CreateToolhelp32Snapshot(processes, 0);
-        if (list is 0 or -1) return found;
+        if (list is 0 or -1) return false;
         try
         {
             var entry = new ProcessEntry { Size = (uint)sizeof(ProcessEntry) };
@@ -130,10 +141,14 @@ internal static unsafe partial class Programs
             {
                 var file = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(entry.File);
                 if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) file = file[..^4];
-                foreach (var name in names)
-                    if (file.Equals(name, StringComparison.OrdinalIgnoreCase)) found.Add(name);
+                for (var i = 0; i < names.Count; i++)
+                {
+                    if (!file.Equals(names[i], StringComparison.OrdinalIgnoreCase)) continue;
+                    if (all is null) return true;
+                    all.Add(names[i]);
+                }
             }
-            return found;
+            return all is { Count: > 0 };
         }
         finally
         {

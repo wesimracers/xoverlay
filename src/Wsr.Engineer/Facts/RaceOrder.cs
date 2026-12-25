@@ -54,8 +54,8 @@ internal sealed class RaceOrder(RaceState race)
         if (laps >= 1) return (float.NaN, (int)laps, Trust.Measured);
         if (laps < 0 || race.Pits[front].InLane || race.Pits[back].InLane) return Unknown;
         if ((front == race.Me || back == race.Me) && race.Relative.TryRow(front == race.Me ? back : front, out var road) && road.LapsApart == 0) return (MathF.Abs(road.Interval), 0, road.Trust);
-        // Farther away only the standings have measured it: how long ago he was here.
-        return (race.Standings.LiveGap(back, front), 0, race.Curves.Gap(back, front).Trust);
+        var gap = race.Curves.Gap(back, front);
+        return (gap.Value, 0, gap.Trust);
     }
 
     /// <summary>For cars that have finished, and for those the game does not show: what it has counted.</summary>

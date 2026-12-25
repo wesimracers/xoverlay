@@ -34,7 +34,7 @@ public sealed class DeltaOverlay : Overlay
         if (against == DeltaAgainst.Target && context.ForViewers && race.Target.Lap is { Bought: true }) against = DeltaAgainst.SessionBest;
         var bar = new Box(0, 0, list.Width, style.Size.Height);
         if (style.SeeThrough) list.Fill(new Box(0, 0, list.Width, list.Height), style.Theme.Glass);
-        Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step, race.Delta.IsStandIn(against));
+        Bar(style, list, bar, MathF.Round(race.Delta.Against(against) / Step, MidpointRounding.AwayFromZero) * Step);
         var line = new Box(2 * style.Unit, bar.Bottom, list.Width - (4 * style.Unit), style.RowHeight);
         if (style.Switch("lap"))
         {
@@ -47,12 +47,11 @@ public sealed class DeltaOverlay : Overlay
         if (style.Switch("last-race")) LastRace(race, style, list, line);
     }
 
-    /// <param name="isAbout">The lap he is compared with does not count.</param>
-    private static void Bar(OverlayStyle style, DisplayList list, Box bar, float delta, bool isAbout)
+    private static void Bar(OverlayStyle style, DisplayList list, Box bar, float delta)
     {
         var theme = style.Theme;
         var font = style.Hero.CapHeight + (2 * style.Unit) <= bar.Height ? style.Hero : style.Key.CapHeight + style.Unit <= bar.Height ? style.Key : style.ValueBold;
-        var middle = (int)MathF.Ceiling(font.Measure(isAbout ? "~+00.00" : "+00.00")) + (2 * style.Unit);
+        var middle = (int)MathF.Ceiling(font.Measure("+00.00")) + (2 * style.Unit);
         middle = Math.Min(middle + ((bar.Width - middle) % 2), bar.Width);
         var side = (bar.Width - middle) / 2;
         var room = bar.Inset(0, style.Unit);
@@ -62,9 +61,8 @@ public sealed class DeltaOverlay : Overlay
         var color = theme.ForDelta(delta, Step / 2);
         var length = float.IsNaN(delta) ? 0 : (int)MathF.Round(Math.Min(1, MathF.Abs(delta) / style.Number("range")) * left.Width);
         if (length > 0) list.Fill(delta < 0 ? Box.FromEdges(left.Right - length, left.Y, left.Right, left.Bottom) : right with { Width = length }, color);
-        Span<char> buffer = stackalloc char[14], number = stackalloc char[12];
-        var text = Format.Signed(number, delta, 2);
-        list.Text(new Box(side, bar.Y, middle, bar.Height), isAbout && !float.IsNaN(delta) ? Format.Line(buffer, $"~{text}") : text, font, float.IsNaN(delta) ? theme.Off : color, TextAlign.Center);
+        Span<char> buffer = stackalloc char[12];
+        list.Text(new Box(side, bar.Y, middle, bar.Height), Format.Signed(buffer, delta, 2), font, float.IsNaN(delta) ? theme.Off : color, TextAlign.Center);
     }
 
     /// <summary>"14 s ahead of Tuesday" says more than a date.</summary>

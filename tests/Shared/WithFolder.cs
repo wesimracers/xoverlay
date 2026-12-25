@@ -15,16 +15,7 @@ public abstract class WithFolder : IDisposable
 
     public virtual void Dispose()
     {
-        // The virus scanner of Windows may look into a new file for a moment longer than the test needed it.
-        for (var tries = 1; Directory.Exists(_folder); tries++)
-            try
-            {
-                Directory.Delete(_folder, recursive: true);
-            }
-            catch (Exception fault) when (tries < 20 && fault is IOException or UnauthorizedAccessException)
-            {
-                Thread.Sleep(100);
-            }
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
         GC.SuppressFinalize(this);
     }
 }

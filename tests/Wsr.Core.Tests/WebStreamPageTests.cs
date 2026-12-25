@@ -1,7 +1,9 @@
 using Wsr.Core.Drawing;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;

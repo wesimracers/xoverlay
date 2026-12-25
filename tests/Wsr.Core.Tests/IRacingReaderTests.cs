@@ -82,7 +82,8 @@ public sealed class IRacingReaderTests
     public void Laps_and_stops_are_the_same_as_with_the_simulated_race_itself()
     {
         // Short laps and little fuel: everybody stops within a few minutes.
-        var evening = new IRacingEvening(new DemoScript { Track = SmallTracks.LittlePark(), Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 4)], Player = 2, FuelAtStart = 0.22f, Formation = 10 });
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 5), (DemoScript.Gt3, 4)], Player = 2, FuelAtStart = 0.22f, Formation = 10 });
         var direct = new RaceState(NoKnowledge.Instance);
         evening.Until(330, 0.2, () =>
         {
@@ -103,7 +104,8 @@ public sealed class IRacingReaderTests
     public void A_car_a_hair_before_the_line_is_there_and_its_lap_is_whole()
     {
         // In two recorded races one crossing in twenty had a row like this: the lap counts already, the place is still below 0.
-        var evening = new IRacingEvening(new DemoScript { Track = SmallTracks.LittlePark(), Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5 });
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5 });
         evening.Also = game =>
         {
             for (var car = 0; car < 3; car++)
@@ -144,7 +146,8 @@ public sealed class IRacingReaderTests
     public void A_lap_that_does_not_count_is_nobodys_best()
     {
         // In recorded races one car in ten had a lap that was quicker than what the game calls its best.
-        var evening = new IRacingEvening(new DemoScript { Track = SmallTracks.LittlePark(), Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5, Noise = 0 });
+        var track = new DemoTrack("Little Park", 1500, new Bend(0.15f, 110, -45), new Bend(0.45f, 90, 60), new Bend(0.7f, 130, -55));
+        var evening = new IRacingEvening(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3)], Player = 1, Formation = 5, Noise = 0 });
         var best = new float[3];
         evening.Also = game =>
         {

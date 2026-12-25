@@ -213,7 +213,7 @@ public sealed class EdgesUiTests : IUiHost
     {
         _ui.Begin(_list, 1000, height, happened);
         using (_ui.Column(new Box(0, 0, 200, height)))
-            if (_ui.SideMenu([("Home", 0, false), ("Races", 1, true)], _page) is >= 0 and var chosen) _page = chosen;
+            if (_ui.SideMenu([("Home", 0), ("Races", 1)], _page) is >= 0 and var chosen) _page = chosen;
         using (_ui.Scroll("page", new Box(200, 0, 800, height)))
         {
             _ui.PageTitle("Settings", "Everything in one place.");
