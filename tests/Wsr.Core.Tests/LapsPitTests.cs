@@ -169,9 +169,13 @@ public sealed class LapsPitTests
         stage.RunTo(5.5);
         wishes = PitService.Fuel | PitService.AllTyres;
         works = true;
-        // The list is empty half way through, but iRacing calls the service active until the car leaves.
-        stage.Stop(0, 26, () => wishes = PitService.None);
-        works = false;
+        // The list is empty when the crew begins with the last two wheels. They take nine seconds, and then he sleeps for 13.
+        stage.Stop(0, 26, () =>
+        {
+            wishes = PitService.None;
+            stage.Run(9);
+            works = false;
+        });
         stage.RunTo(7.5);
         Assert.Equal([false, true], stage.Pits(0).Stops.ToArray().Select(stop => stop.NewTyres));
         Assert.Equal([0, 13], stage.Pits(0).Stops.ToArray().Select(stop => (int)Math.Round(stop.WaitSeconds)));
@@ -448,7 +452,7 @@ public sealed class LapsPitTests
         {
             stage.Frame.Known = inside ? KnownFacts.PitRequest : KnownFacts.None;
             player.Driving = inside;
-            if (inside) (player.PitRequest, player.PitServiceActive, player.InPitStall) = (wishes, stage.Cars[0].Stands, stage.Cars[0].Stands);
+            if (inside) (player.PitRequest, player.PitServiceActive, player.InPitStall) = (wishes, stage.Cars[0].Stands && wishes != PitService.None, stage.Cars[0].Stands);
         };
         stage.RunTo(3.5);
         stage.Stop(0, 20, () =>
