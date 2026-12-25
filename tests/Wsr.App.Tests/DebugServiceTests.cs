@@ -93,11 +93,26 @@ public sealed class DebugServiceTests : WithFolder
         recording.Dispose();
         memory.Dispose();
         worker.Dispose();
-        // One file with two names. Without the one the other is still whole.
-        var recorded = Path.Combine(memory.Recordings, name);
-        Assert.Equal(File.ReadAllBytes(recorded), File.ReadAllBytes(Path.Combine(before, name)));
-        Directory.Delete(Root, recursive: true);
-        Assert.True(new FileInfo(recorded).Length > 1000);
+        // Of a session that was so short the app itself keeps nothing.
+        Assert.True(new FileInfo(Path.Combine(before, name)).Length > 1000);
+        Assert.False(service.NeedsEveryFrame);
+    }
+
+    /// <summary>The recordings have a limit of their own, and he may delete what "Debug" has kept while the race goes on.</summary>
+    [Fact]
+    public void A_file_with_two_names_is_whole_under_each_of_them_and_stays_when_the_other_one_goes()
+    {
+        var (one, two) = (Path.Combine(_folder, "one.wsr"), Path.Combine(_folder, "two.wsr"));
+        using (var file = new FileStream(one, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete))
+        {
+            file.Write([1, 2, 3]);
+            file.Flush();
+            Assert.True(DebugService.Link(one, two));
+            file.Write([4, 5]);
+        }
+        File.Delete(one);
+        Assert.Equal([1, 2, 3, 4, 5], File.ReadAllBytes(two));
+        Assert.False(DebugService.Link(one, two));
     }
 
     /// <summary>The app says that nothing comes from the game. What lies in its memory is the only thing that tells why.</summary>
