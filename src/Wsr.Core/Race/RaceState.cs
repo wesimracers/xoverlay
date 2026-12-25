@@ -75,6 +75,8 @@ public sealed class RaceState
     public IKnowledge Knowledge { get; }
     /// <summary>The driver's choices, replaced on the race thread after every change.</summary>
     public RaceSettings Settings { get; set; } = new();
+    /// <summary>Another setup is on trial and he has not said yet how it feels: so long no screen shows him his own lap times. The setup lab says so.</summary>
+    public bool FeelsFirst { get; set; }
     public Frame Frame { get; private set; } = new();
     public RaceInfo Info { get; private set; } = RaceInfo.Empty;
     /// <summary>Goes up with every reset, so others notice that old numbers are gone.</summary>

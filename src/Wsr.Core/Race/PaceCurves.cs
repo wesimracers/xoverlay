@@ -15,7 +15,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
 
     private const int KeepLaps = 3, KeepClassLaps = 5;
     /// <summary>Slower laps (first lap, traffic, accident) are left out as soon as there is a better one.</summary>
-    private const float SlowLap = 1.07f;
+    internal const float SlowLap = 1.07f;
     private readonly Runner?[] _runners = new Runner?[Frame.MaxCars];
     private readonly Dictionary<int, CurveSet> _classes = [];
     private readonly Dictionary<string, Reference> _references = [];
@@ -72,13 +72,36 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     /// <summary>Time per cell of the fastest clean lap of a class in this session (one lap, not a median), empty when unknown.</summary>
     public ReadOnlySpan<float> BestLapCells(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.BestCells : default;
 
-    /// <summary>Seconds per lap that the first one loses to the other in each twentieth of the lap, by the times of their cells. Empty when nobody knows one of them.</summary>
+    /// <summary>
+    /// Seconds per lap that a car loses to the mean of some others in each twentieth of the lap, below 0 where it wins. What may be chance is left
+    /// out (two standard errors): in eleven recorded races nine of ten such places were still there some laps later, and with the amount that was
+    /// told. Empty as long as one of them has driven too few clean laps.
+    /// </summary>
+    internal float[] Lost(int car, ReadOnlySpan<int> others)
+    {
+        Span<float> mine = stackalloc float[LapSections.Count], theirs = stackalloc float[LapSections.Count], error = stackalloc float[LapSections.Count], errors = stackalloc float[LapSections.Count];
+        if (others.IsEmpty || _runners[car]?.Laps.Usual(mine, error) != true) return [];
+        for (var i = 0; i < errors.Length; i++) errors[i] = error[i] * error[i];
+        foreach (var other in others)
+        {
+            if (_runners[other]?.Laps.Usual(theirs, error) != true) return [];
+            for (var i = 0; i < theirs.Length; i++)
+            {
+                mine[i] -= theirs[i] / others.Length;
+                errors[i] += error[i] * error[i] / (others.Length * others.Length);
+            }
+        }
+        var lost = new float[LapSections.Count];
+        for (var i = 0; i < lost.Length; i++) lost[i] = MathF.CopySign(Math.Max(0, MathF.Abs(mine[i]) - (2 * MathF.Sqrt(errors[i]))), mine[i]);
+        return lost;
+    }
+
+    /// <summary>The same from the last three laps of both and with all that is chance in it: for a mean over many looks. Empty when nobody knows one of them.</summary>
     internal static float[] LostBySection(ReadOnlySpan<float> mine, ReadOnlySpan<float> theirs)
     {
-        const int sections = 20;
         if (mine.IsEmpty || theirs.IsEmpty) return [];
-        var lost = new float[sections];
-        for (var cell = 0; cell < Cells; cell++) lost[cell * sections / Cells] += mine[cell] - theirs[cell];
+        var lost = new float[LapSections.Count];
+        for (var cell = 0; cell < Cells; cell++) lost[cell * LapSections.Count / Cells] += mine[cell] - theirs[cell];
         return lost;
     }
 
@@ -108,6 +131,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             if (runner.Follow(sample.LapFraction, sample.SeenAt, learn && !sample.OnPitRoad && sample.Spot is not (TrackSpot.PitLane or TrackSpot.PitStall)))
             {
                 runner.Own.Add(runner.Finished, KeepLaps);
+                runner.Laps.Add(runner.Finished);
                 if (!_classes.TryGetValue(driver.ClassId, out var shared)) _classes[driver.ClassId] = shared = new CurveSet();
                 shared.Add(runner.Finished, KeepClassLaps);
             }
@@ -161,6 +185,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         /// <summary>Times of the finished lap at every border, index 0 = the line, <see cref="Cells"/> = the line again.</summary>
         public double[] Finished { get; private set; } = new double[Cells + 1];
         public CurveSet Own { get; } = new();
+        public LapSections Laps { get; } = new();
         /// <summary>
         /// Present pace against the learned curve over the last quarter lap: above 1 = slower. Only what holds in all four parts of it counts:
         /// rain and a broken car do, long before new laps are done, but not one corner that he lost in traffic or in a spin.
@@ -201,6 +226,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
         {
             Interrupt();
             Own.Clear();
+            Laps.Clear();
             Slower = 1;
         }
 

@@ -150,14 +150,16 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
 
     private DrivingTyreCurve CurveOf(in LapRecord lap) => TrackModel.Wet(lap.Wetness, lap.Tyre) ? _wet : _dry;
 
-    /// <summary>
-    /// Seconds per lap the player loses in each twentieth of the lap against the class (or one car), from the pace curves
-    /// of both. Length 20, empty when unknown.
-    /// </summary>
+    /// <summary>Seconds per lap the player loses in each twentieth of the lap to one car, or to the three best others of his class, see <see cref="PaceCurves.Lost"/>. Empty when unknown.</summary>
     public IReadOnlyList<float> LossBySection(int againstCar = -1)
     {
-        if (Info.Driver(Race.Me) is not { } me) return [];
-        return PaceCurves.LostBySection(Race.Curves.CellTimes(Race.Me), againstCar >= 0 ? Race.Curves.CellTimes(againstCar) : Race.Curves.ClassCellTimes(me.ClassId));
+        if (Race.Me < 0) return [];
+        if (againstCar >= 0) return Race.Curves.Lost(Race.Me, [againstCar]);
+        Span<int> best = stackalloc int[3];
+        var found = 0;
+        foreach (ref readonly var row in Race.Standings.Mine is { } table ? table.Rows : [])
+            if (row.Car != Race.Me && found < best.Length) best[found++] = row.Car;
+        return found == best.Length ? Race.Curves.Lost(Race.Me, best) : [];
     }
 
     // ---- a session begins and ends ----

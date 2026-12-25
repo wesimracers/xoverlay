@@ -354,6 +354,36 @@ es-419 calm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale 
 es-419 warm  El de adelante salió de boxes, {ahead.gap_s}. | El que paró sale {ahead.gap_s} delante de ti. Inténtalo.
 es-419 tough El de adelante salió de boxes, {ahead.gap_s}. Ve por él.
 
+# Who of his class has tried the other tyres.
+[rival.tyres] 2
+? switched.tyre=dry switched.cars
+en    any  {switched.cars} are on slicks now.
+pt    any  {switched.cars} já estão de slicks.
+es    any  {switched.cars} ya van con slicks.
+? switched_1.tyre=dry switched_1.car switched_2.car
+en    any  {switched_1.car} and {switched_2.car} are on slicks now.
+pt    any  O {switched_1.car} e o {switched_2.car} já estão de slicks.
+es    any  El {switched_1.car} y el {switched_2.car} ya van con slicks.
+? switched_1.tyre=dry switched_1.car
+en    any  {switched_1.car} is on slicks now.
+pt    any  O {switched_1.car} já está de slicks.
+es    any  El {switched_1.car} ya va con slicks.
+? switched.tyre=wet switched.cars
+en    any  {switched.cars} are on wets now.
+pt    any  {switched.cars} já estão com pneus de chuva.
+es-ES any  {switched.cars} ya van con neumáticos de lluvia.
+es-419 any  {switched.cars} ya van con llantas de lluvia.
+? switched_1.tyre=wet switched_1.car switched_2.car
+en    any  {switched_1.car} and {switched_2.car} are on wets now.
+pt    any  O {switched_1.car} e o {switched_2.car} já estão com pneus de chuva.
+es-ES any  El {switched_1.car} y el {switched_2.car} ya van con neumáticos de lluvia.
+es-419 any  El {switched_1.car} y el {switched_2.car} ya van con llantas de lluvia.
+? switched_1.tyre=wet switched_1.car
+en    any  {switched_1.car} is on wets now.
+pt    any  O {switched_1.car} já está com pneus de chuva.
+es-ES any  El {switched_1.car} ya va con neumáticos de lluvia.
+es-419 any  El {switched_1.car} ya va con llantas de lluvia.
+
 [rival.retired] 3 event.what=retired event.car
 en    any  {event.car} is out of the race.
 pt    any  O {event.car} está fora da corrida.
@@ -913,6 +943,31 @@ pt-PT tough {corner.where}, {corner.lost_s} de perda. Trabalha nisso.
 es    calm  {corner.where}, {corner.lost_s} de pérdida.
 es    warm  Fíjate {corner.where}, hay {corner.lost_s} ahí.
 es    tough {corner.where}, {corner.lost_s} de pérdida. Trabájalo.
+
+# From the times of all cars, so also where the game tells nothing of pedals and steering.
+[coach.leaders] 3
+? leaders_1.where leaders_2.where leaders.lost_s_per_lap
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    warm  {leaders.lost_s_per_lap} to find {leaders_1.where} and {leaders_2.where}. | You lose {leaders.lost_s_per_lap} to the leaders, {leaders_1.where} and {leaders_2.where}.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where} and {leaders_2.where}. | {leaders.lost_s_per_lap} lost to the leaders, {leaders_1.where} and {leaders_2.where}.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where} e {leaders_2.where}. | Você perde {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdeu {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+pt-PT any   Perdes {leaders.lost_s_per_lap} {leaders_1.where} e {leaders_2.where}. | Perdes {leaders.lost_s_per_lap} para os líderes, {leaders_1.where} e {leaders_2.where}.
+es    any   Pierdes {leaders.lost_s_per_lap} {leaders_1.where} y {leaders_2.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes, {leaders_1.where} y {leaders_2.where}.
+? leaders_1.where leaders.lost_s_per_lap
+en    calm  You lose {leaders.lost_s_per_lap} {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}.
+en    warm  There's {leaders.lost_s_per_lap} to find {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. That's there to find.
+en    tough {leaders.lost_s_per_lap} lost {leaders_1.where}. | You lose {leaders.lost_s_per_lap} to the leaders {leaders_1.where}. Fix it.
+pt-BR calm  Você perde {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-BR warm  Tem {leaders.lost_s_per_lap} pra achar {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá pra achar.
+pt-BR tough Perdeu {leaders.lost_s_per_lap} {leaders_1.where}. | Você perde {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+pt-PT calm  Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}.
+pt-PT warm  Há {leaders.lost_s_per_lap} para encontrar {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Dá para encontrar.
+pt-PT tough Perdes {leaders.lost_s_per_lap} {leaders_1.where}. | Perdes {leaders.lost_s_per_lap} para os líderes {leaders_1.where}. Corrige.
+es    calm  Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}.
+es    warm  Hay {leaders.lost_s_per_lap} por encontrar {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Ahí hay tiempo.
+es    tough Pierdes {leaders.lost_s_per_lap} {leaders_1.where}. | Pierdes {leaders.lost_s_per_lap} con los líderes {leaders_1.where}. Corrígelo.
 
 [target.corner] 4
 ? against_target.is=own_best target_corner.cause=brakes_later target_corner.lost_s target_corner.where target_corner.brake_later_m
