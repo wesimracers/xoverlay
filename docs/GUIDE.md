@@ -54,7 +54,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 
 **Relative** measures every gap with the pace of the car that is behind on the road. So a GTP 3.0 s behind your GT3 really arrives in 3.0 s, and a slow car ahead is as far away as it says.
 
-**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped, spun or changed places since then they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
+**Standings** shows places as they are on the road: whoever is a car length ahead has the place, also in the lap after a stop. iRacing's own list changes only at the line, up to a lap later. Gaps are iRacing's own times at the line; for a car that has stopped or spun they go on live until its next line. *Race*, *Gaps in the standings* makes all of them live.
 
 Green and red look the same to you? *Look* has a five-second check and a second set of colours.
 
@@ -78,7 +78,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 | Alerts | One warning at a time, the most important first |
 | Side bars | Is somebody beside you, or coming up fast behind you? |
 | RPM | When to shift, from the corner of your eye |
-| Delta | Faster or slower than your best lap? With ~ it is compared with another lap than your best: none has counted yet, or you drove it before the app was there |
+| Delta | Faster or slower than your best lap? With ~ it is compared with a lap that did not count, because there is no other yet |
 | Inputs | Throttle and brake of the last seconds, and where your target lap brakes next |
 | Wind | Where does the wind push the car? |
 | Chat, Heart rate | What viewers write, and your pulse |

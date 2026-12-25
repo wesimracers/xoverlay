@@ -18,13 +18,13 @@ pt-BR any  Box nesta volta. Box. | Box, box. Box nesta volta.
 pt-PT any  Box nesta volta. Box. | Box, box. Entra nesta volta.
 es    any  Box en esta vuelta. Box. | Box, box. Entra en esta vuelta.
 
-[box.changed] 0
-? stop.call=box
+[box.sooner] 0 stop.call=box
 en    any  Change of plan. Box this lap.
 pt-BR any  Mudou o plano. Box nesta volta.
 pt-PT any  Mudança de plano. Box nesta volta.
 es    any  Cambio de plan. Box en esta vuelta.
-? stop.call=stay_out
+
+[box.changed] 0 stop.call=stay_out
 en    any  Change of plan. Stay out.
 pt-BR any  Mudou o plano. Fica na pista.
 pt-PT any  Mudança de plano. Fica em pista.

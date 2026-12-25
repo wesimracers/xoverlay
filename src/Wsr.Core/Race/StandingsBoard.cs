@@ -47,14 +47,14 @@ public sealed class ClassTable
 /// car has finished. Gap and interval keep the method of the old app, which is correct: the game's own time behind
 /// the leader where it exists. iRacing measures that time at the line, for a certain lap, and only times of the same lap may be
 /// compared: with a time of the leader's next lap a GT3 car would be off by what a GT3 lap takes longer than a GTP lap.
-/// Whoever has been in the pits, has spun or crawls since then is no longer where that time says, nor is whoever would be closer to the leader
-/// than the car in front of him: until his next time at the line we measure ourselves how long ago the car ahead was where he is now. LMU and
-/// rFactor 2 only guess the time: there we always measure, five times a second, and in iRacing too when the driver wants live gaps.
+/// Whoever has been in the pits, has spun or crawls since then is no longer where that time says: until his next time at the line
+/// we measure ourselves how long ago the car ahead was where he is now. LMU and rFactor 2 only guess the time: there we always measure,
+/// five times a second, and in iRacing too when the driver wants live gaps.
 /// </summary>
 public sealed class StandingsBoard : RaceModule
 {
     /// <summary>Seconds between two looks, between the line and the game's new time, and until a new place or lap difference counts.</summary>
-    private const double Every = 0.14, LatestTime = 5, SteadyPlace = 2, SteadyLaps = 1, UntilPlaced = 10;
+    private const double Every = 0.14, LatestTime = 5, SteadyPlace = 2, SteadyLaps = 1;
     private const float SideBySide = 1;
     /// <summary>Metres, the length of a car. Whose nose is not farther ahead than this has not passed yet: side by side nobody can read who is in front.</summary>
     private const float Passed = 5;
@@ -198,52 +198,31 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var theirs = ref Frame.Cars[other];
         var (a, b) = (PlaceOf(mine), PlaceOf(theirs));
         if (a != b) return a < b;
-        if (Race.Session.IsRace && Waits(mine) != Waits(theirs)) return Waits(theirs);
         if (Race.Session.IsRace) return _cars[car].Distance > _cars[other].Distance || double.IsNaN(_cars[other].Distance);
         return Race.Laps.BestOf(car) < Race.Laps.BestOf(other) || float.IsNaN(Race.Laps.BestOf(other));
     }
 
     /// <summary>
-    /// He starts from the pits and has not set off yet. Where the boxes lie behind the line he is farther on than the whole grid: at four of five
-    /// real starts such a car led for the first seconds, with twenty places won.
-    /// </summary>
-    private bool Waits(in CarSample sample) => sample is { LapsCompleted: < 0, OnPitRoad: true } && Race.Session.Phase >= SessionPhase.Racing;
-
-    /// <summary>
     /// The cars that are still racing change places among themselves, the others keep the place that the game gives them. The order of the
-    /// last look counts until somebody is clearly ahead, so two cars side by side do not change places all the time. Who has just taken the flag is still
-    /// one of them: iRacing needs four seconds for his place, and so long it would be the one from before his last lap.
+    /// last look counts until somebody is clearly ahead, so two cars side by side do not change places all the time.
     /// </summary>
     private void FollowTheRoad(Span<StandingRow> rows)
     {
         Span<int> slots = stackalloc int[rows.Length], cars = stackalloc int[rows.Length];
         var racing = 0;
         for (var i = 0; i < rows.Length; i++)
-            if (IsOnTheRoad(rows[i].Car)) (slots[racing], cars[racing++]) = (i, rows[i].Car);
+            if (Frame.Cars[rows[i].Car].InWorld && !Race.Laps[rows[i].Car].Finished && !double.IsNaN(_cars[rows[i].Car].Distance)) (slots[racing], cars[racing++]) = (i, rows[i].Car);
         var ahead = Passed / (Info.Track.LengthMetres > 0 ? Info.Track.LengthMetres : 4000);
         for (var i = 1; i < racing; i++)
             for (var at = i; at > 0; at--)
             {
                 var (first, second) = (cars[at - 1], cars[at]);
                 var margin = _cars[first].WasPlaced > 0 && _cars[second].WasPlaced > 0 && _cars[second].WasPlaced < _cars[first].WasPlaced ? -ahead : ahead;
-                if (Race.Laps[first].Finished || Race.Laps[second].Finished ? AtTheFlag(second).CompareTo(AtTheFlag(first)) <= 0 : !(_cars[second].Distance > _cars[first].Distance + margin)) break;
+                if (!(_cars[second].Distance > _cars[first].Distance + margin)) break;
                 (cars[at - 1], cars[at]) = (second, first);
             }
         for (var i = 0; i < racing; i++) rows[slots[i]].Car = cars[i];
     }
-
-    /// <summary>Laps he has raced, for whoever has finished the full ones: the last one comes into the book seconds later. The first at the line is ahead.</summary>
-    private (double Laps, double Before) AtTheFlag(int car)
-    {
-        ref readonly var entry = ref _cars[car];
-        if (!Race.Laps[car].Finished) return (entry.Distance, 0);
-        var rest = entry.LapFraction > 0 ? Race.Curves.Seconds(car, entry.LapFraction, 1).Value : 0;
-        return (Math.Ceiling(entry.Distance - 0.1), -entry.SeenAt - (rest > 0 ? rest : 0));
-    }
-
-    /// <summary>Its place is the one on the road. Once somebody has won, a car that has gone home stands as far as it has come, and whoever takes the flag is ahead of it.</summary>
-    private bool IsOnTheRoad(int car) => !double.IsNaN(_cars[car].Distance) && !Waits(Frame.Cars[car])
-        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || !double.IsNaN(Race.Session.WonAt));
 
     private static int PlaceOf(in CarSample sample) => sample.ClassPosition > 0 ? sample.ClassPosition : sample.Position > 0 ? sample.Position : int.MaxValue;
 
@@ -252,7 +231,7 @@ public sealed class StandingsBoard : RaceModule
         var rows = table.Buffer.AsSpan(0, table.Count);
         var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
         // The places the game gives, in their order: some may be missing, for cars that nobody sees.
-        for (var i = 0; i < rows.Length; i++) (rows[i].ClassPosition, _cars[rows[i].Car].Measured) = (Frame.Cars[rows[i].Car].ClassPosition is > 0 and var place ? place : i + 1, false);
+        for (var i = 0; i < rows.Length; i++) rows[i].ClassPosition = Frame.Cars[rows[i].Car].ClassPosition is > 0 and var place ? place : i + 1;
         if (racing && Frame.Sim == Sim.IRacing) FollowTheRoad(rows);
         var leader = table.Leader = rows.Length == 0 ? -1 : racing ? LeaderOf(rows) : rows[0].Car;
         for (var i = 0; i < rows.Length; i++)
@@ -263,36 +242,12 @@ public sealed class StandingsBoard : RaceModule
             _cars[row.Car].ClassPlace = row.ClassPosition;
             (row.GapToLeader, row.Interval) = (float.NaN, float.NaN);
             if (racing) PlacesOf(ref row, sample);
-            if (racing && row.Car != leader)
-            {
-                (row.LapsDown, row.GapToLeader) = (LapsBetween(row.Car, leader), Behind(row.Car, leader));
-                if (Frame.Sim == Sim.IRacing && !Race.Settings.LiveGaps) KeepInOrder(rows[..(i + 1)], leader);
-            }
-            else if (i > 0 && !Race.Session.IsRace) (row.GapToLeader, row.Interval) = (Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(leader), Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(rows[i - 1].Car));
-        }
-        for (var i = 1; racing && i < rows.Length; i++)
-        {
-            rows[i].Interval = Behind(rows[i].Car, rows[i - 1].Car);
-            rows[i].IntervalLaps = (int)(rows[i].Interval / Race.Pace.LapOf(rows[i].Car));
-        }
-    }
-
-    /// <summary>
-    /// The places are those on the road, and the times of two cars can be a lap apart. Where the last one of these would be closer to the leader than the car
-    /// in front of him, both are measured, and so on upwards until it is right. Of a car that is out of sight the time at the line is all there is.
-    /// </summary>
-    private void KeepInOrder(Span<StandingRow> rows, int leader)
-    {
-        for (var i = rows.Length - 1; i > 0 && rows[i].GapToLeader < rows[i - 1].GapToLeader; i--)
-        {
-            foreach (ref var row in rows[(i - 1)..(i + 1)])
-            {
-                ref var car = ref _cars[row.Car];
-                if (car.Measured) continue;
-                car.Measured = true;
-                if (Behind(row.Car, leader) is var gap && !float.IsNaN(gap)) row.GapToLeader = gap;
-                else car.Measured = false;
-            }
+            if (racing && row.Car != leader) (row.LapsDown, row.GapToLeader) = (LapsBetween(row.Car, leader), Behind(row.Car, leader));
+            if (i == 0) continue;
+            var ahead = rows[i - 1].Car;
+            if (racing) row.Interval = Behind(row.Car, ahead);
+            else if (!Race.Session.IsRace) (row.GapToLeader, row.Interval) = (Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(leader), Race.Laps.BestOf(row.Car) - Race.Laps.BestOf(ahead));
+            if (racing) row.IntervalLaps = (int)(row.Interval / Race.Pace.LapOf(row.Car));
         }
     }
 
@@ -388,7 +343,7 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var mine = ref _cars[car];
         ref readonly var theirs = ref _cars[ahead];
         var lap = Math.Min(mine.Newest, theirs.Newest);
-        if (!Race.Settings.LiveGaps && lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !mine.Measured && !theirs.Measured && !HasLost(car, lap) && !HasLost(ahead, lap))
+        if (!Race.Settings.LiveGaps && lap >= 1 && Math.Max(mine.Newest, theirs.Newest) - lap < KeptLaps && !HasLost(car, lap) && !HasLost(ahead, lap))
         {
             var gap = AtLine(car, lap).Behind - AtLine(ahead, lap).Behind;
             if (gap > 0.05f) return gap;
@@ -420,8 +375,6 @@ public sealed class StandingsBoard : RaceModule
     private float Since(int car, int ahead, float way)
     {
         ref readonly var mine = ref _cars[car];
-        // LMU and rFactor 2 do not say how long a lap takes: until somebody has driven one there is only what was measured since the green flag.
-        if (float.IsNaN(way)) return Race.Curves.Since(ahead, mine.LapFraction) + (float)(mine.SeenAt - Frame.SessionTime);
         var was = Race.Curves.WasAt(ahead, mine.LapFraction);
         // At the flag both stand on the line, and the winner may have come past it again since.
         if (!(was <= _cars[ahead].SeenAt) || Race.Laps[car].Finished) return way;
@@ -453,8 +406,6 @@ public sealed class StandingsBoard : RaceModule
         public bool StartKnown;
         /// <summary>His place in his class now, and at the look before.</summary>
         public int ClassPlace, WasPlaced;
-        /// <summary>At this look the game's time does not fit the place of the car: ours counts.</summary>
-        public bool Measured;
         public Steady<int> Place, Down;
         // ---- iRacing: the time behind the leader at the line ----
         /// <summary>The game's lap count, since when (our clock and session time), and the time it showed then.</summary>

@@ -211,16 +211,10 @@ public sealed partial class PitBook
         {
             fuel = Math.Max(0, float.MinNumber(Info.PlayerCar.TankLitres, _tankBefore + player.PitFuelRequest) - player.FuelLitres) / FillRate;
         }
-        var tyres = TyresLeft(player);
-        return repair + (EventRules.BothAtOnce(Info.Rules.SeriesTag) ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
-    }
-
-    /// <summary>Seconds in iRacing until all wheels are on that were ordered or begun with.</summary>
-    private float TyresLeft(PlayerSample player)
-    {
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;
-        return double.IsNaN(_tyresFrom) ? tyres : Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
+        if (!double.IsNaN(_tyresFrom)) tyres = Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
+        return repair + (EventRules.BothAtOnce(Info.Rules.SeriesTag) ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
 
     /// <summary>Litres per second in iRacing: as the driver has seen it, else as usual for a whole tank, however much of it is allowed.</summary>

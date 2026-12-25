@@ -60,7 +60,7 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Raised on the race thread after the driver moved an overlay: id, its new place, and the screen it is on.</summary>
     public event Action<string, Box, Screen>? Moved;
 
-    /// <summary>Raised on the race thread when a click on an overlay means something, or another program asks one to close.</summary>
+    /// <summary>Raised on the race thread when a click on an overlay means something.</summary>
     public event Action<AppCommand>? Clicked;
 
     public OverlayContext Context { get; private set; } = null!;
@@ -418,7 +418,6 @@ internal sealed class OverlayHost : IDisposable
                 {
                     if (Overlay.Click(host.ContextOf(Overlay), Style, x, y) is { Kind: not CommandKind.None } command) host.Clicked?.Invoke(command);
                 },
-                AskedToEnd = () => host.Clicked?.Invoke(new AppCommand(CommandKind.Quit)),
             };
             Window.SetMovable(host.Editing);
             Fresh = true;

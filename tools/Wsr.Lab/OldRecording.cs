@@ -11,11 +11,6 @@ internal sealed partial class OldRecording(string path)
 {
     private RaceInfo _info = RaceInfo.Empty;
     private int _driversHash, _points = -1;
-    private readonly (int All, int InClass)[] _places = new (int, int)[Frame.MaxCars];
-    private long _placesOf;
-    /// <summary>What was on the list for the stop a moment ago, and when a wheel was last taken off it.</summary>
-    private PitService _asked;
-    private double _wheelAt = double.NegativeInfinity;
 
     /// <summary>What the old app showed on the screen at the moment of the frame that was handed out last.</summary>
     public JsonElement Shown { get; private set; }
@@ -36,7 +31,6 @@ internal sealed partial class OldRecording(string path)
             {
                 Fill(frame, sample, ++tick);
                 ReportPoints(frame);
-                KeepPlaces(frame);
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
@@ -68,20 +62,6 @@ internal sealed partial class OldRecording(string path)
         var points = frame.Player.Incidents;
         if (_points >= 0 && points > _points) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, points - _points));
         _points = points;
-    }
-
-    /// <summary>As in the real reader a known place never falls back to 0: some seconds after the driver has left his car iRacing has none for anybody, while others still drive home.</summary>
-    private void KeepPlaces(Frame frame)
-    {
-        if (frame.SessionId != _placesOf) Array.Clear(_places);
-        _placesOf = frame.SessionId;
-        for (var i = 0; i < frame.CarCount; i++)
-        {
-            ref var car = ref frame.Cars[i];
-            if (car.Position > 0) _places[i].All = car.Position;
-            if (car.ClassPosition > 0) _places[i].InClass = car.ClassPosition;
-            (car.Position, car.ClassPosition) = _places[i];
-        }
     }
 
     private static string KeyOf(JsonElement meta) => $"iracing-{(int)Loose(meta.GetProperty("WeekendInfo"), "TrackID")}";
@@ -130,7 +110,7 @@ internal sealed partial class OldRecording(string path)
 
     private static string Text(JsonElement parent, string name) => parent.TryGetProperty(name, out var value) ? value.ToString() : "";
 
-    private void Fill(Frame frame, JsonElement s, long tick)
+    private static void Fill(Frame frame, JsonElement s, long tick)
     {
         frame.Clear();
         frame.Sim = Sim.IRacing;
@@ -194,11 +174,8 @@ internal sealed partial class OldRecording(string path)
         player.PitServiceActive = Bool(s, "PitstopActive");
         player.PitRequest = (PitService)(Int(s, "PitSvFlags") & 0x7F);
         player.PitFuelRequest = Single(s, "PitSvFuel");
-        // The old app kept no repair times. In ten of thirteen stops the crew ended with the last order and in one with the last two wheels, in the others it went on for 23 seconds and for three minutes.
-        if ((_asked & ~player.PitRequest & PitService.AllTyres) != 0) _wheelAt = frame.SessionTime;
-        _asked = player.PitRequest;
-        var repairs = player is { InPitStall: true, PitServiceActive: true } && frame.SessionTime - _wheelAt > 10
-            && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
+        // The old app kept no repair times. In ten of twelve stops the crew ended with the last order; in the others it went on for 9 and 23 seconds.
+        var repairs = player is { InPitStall: true, PitServiceActive: true } && (player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair)) == 0;
         (player.RepairSeconds, player.OptionalRepairSeconds) = (repairs ? 1 : 0, 0);
         frame.Known = KnownFacts.PitRequest;
         string[] wheels = ["LF", "RF", "LR", "RR"], temps = ["tempCL", "tempCM", "tempCR"], wears = ["wearL", "wearM", "wearR"];

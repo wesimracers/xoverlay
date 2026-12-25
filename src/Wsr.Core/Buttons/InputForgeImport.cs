@@ -22,15 +22,11 @@ public static class InputForgeImport
         return new Import(old, Copy(current ?? new ButtonSettings())).Run();
     }
 
-    /// <summary>
-    /// The folders from which buttons start the old overlay program. It keeps its settings beside itself, wherever the driver has put it on this PC.
-    /// To look into one on another computer Windows logs in there with his account, and waits twenty seconds when nobody answers.
-    /// </summary>
+    /// <summary>The folders from which buttons start the old overlay program. It keeps its settings beside itself, wherever the driver has put it.</summary>
     public static IReadOnlyList<string> OverlayFolders(ReadOnlySpan<byte> file) =>
     [
         .. (Parse(file)?.Profiles ?? []).SelectMany(profile => profile?.Mappings ?? []).Select(line => line?.Action?.Path?.Trim().Trim('"') ?? "")
-            .Where(path => path.EndsWith($"\\{OverlayProgram}", StringComparison.OrdinalIgnoreCase) && path[0] is not ('\\' or '/'))
-            .Select(path => path[..^(OverlayProgram.Length + 1)]).Distinct(StringComparer.OrdinalIgnoreCase),
+            .Where(path => path.EndsWith($"\\{OverlayProgram}", StringComparison.OrdinalIgnoreCase)).Select(path => path[..^(OverlayProgram.Length + 1)]).Distinct(StringComparer.OrdinalIgnoreCase),
     ];
 
     private const string OverlayProgram = "OverlayApp.exe";

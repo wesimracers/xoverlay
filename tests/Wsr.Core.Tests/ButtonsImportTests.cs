@@ -134,9 +134,7 @@ public sealed class ButtonsImportTests
             { "Profiles": [ null, { "Mappings": [
               { "Input": "Key:F5", "Action": { "Type": "Launch", "Path": " \"%UserProfile%\\Desktop\\Racing tools\\OverlayApp.exe\" " } },
               { "Input": "Key:F6", "Action": { "Type": "Launch", "Path": "C:\\Windows\\System32\\taskkill.exe", "Arguments": "/IM OverlayApp.exe" } },
-              { "Input": "Key:F7", "Action": { "Type": "Launch", "Path": "OverlayApp.exe" } }, { "Input": "Key:F8" }, null,
-              { "Input": "Key:F9", "Action": { "Type": "Launch", "Path": "\\\\server\\racing\\OverlayApp.exe" } },
-              { "Input": "Key:F10", "Action": { "Type": "Launch", "Path": "//server/racing\\OverlayApp.exe" } }
+              { "Input": "Key:F7", "Action": { "Type": "Launch", "Path": "OverlayApp.exe" } }, { "Input": "Key:F8" }, null
             ] } ] }
             """;
         Assert.Equal([@"%UserProfile%\Desktop\Racing tools"], InputForgeImport.OverlayFolders(Encoding.UTF8.GetBytes(file)));
