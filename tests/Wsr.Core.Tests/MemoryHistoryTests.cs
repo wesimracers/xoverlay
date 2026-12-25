@@ -748,6 +748,24 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal("One. Two.", RaceSummary.Short(" One.\n Two. "));
     }
 
+    [Theory]
+    [InlineData(0.42f, "T1")]
+    [InlineData(0.6f, "after T1")]
+    [InlineData(0.9f, "T2")]
+    public void What_went_wrong_has_the_name_of_a_turn(float place, string name)
+    {
+        TurnZone[] zones = [new(1, 0.4f, 0.5f), new(2, 0.85f, 0.95f)];
+        Assert.Equal(name, RaceSummary.TurnOf(zones, place).Name);
+    }
+
+    /// <summary>On a new track nobody knows the turns before two clean laps.</summary>
+    [Theory]
+    [InlineData(0.152f, "at 15 % of the lap")]
+    [InlineData(0.13f, "at 15 % of the lap")]
+    [InlineData(0.99f, "at 0 % of the lap")]
+    [InlineData(float.NaN, "somewhere")]
+    public void Without_turns_it_is_a_share_of_the_lap(float place, string name) => Assert.Equal(name, RaceSummary.TurnOf([], place).Name);
+
     /// <summary>A file that somebody has changed by hand must not stop anything.</summary>
     [Theory]
     [InlineData("")]

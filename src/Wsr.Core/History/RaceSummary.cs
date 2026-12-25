@@ -142,8 +142,14 @@ internal static class RaceSummary
         json.WriteEndObject();
     }
 
-    private static (int Order, string Name) TurnOf(IReadOnlyList<TurnZone> zones, float place) =>
-        TurnZones.TurnAt(zones, place) is > 0 and var turn ? (turn * 2, $"T{turn}") : TurnZones.TurnBefore(zones, place) is > 0 and var before ? ((before * 2) + 1, $"after T{before}") : (0, "somewhere");
+    /// <summary>On a track whose turns nobody knows yet it is a share of the lap, in steps of a twentieth: what happens again at one place shall stand together.</summary>
+    internal static (int Order, string Name) TurnOf(IReadOnlyList<TurnZone> zones, float place)
+    {
+        if (TurnZones.TurnAt(zones, place) is > 0 and var turn) return (turn * 2, $"T{turn}");
+        if (TurnZones.TurnBefore(zones, place) is > 0 and var before) return ((before * 2) + 1, $"after T{before}");
+        var share = (int)MathF.Round(LapPlace.Within(place) * 20) % 20 * 5;
+        return float.IsNaN(place) ? (1000, "somewhere") : (share, $"at {share} % of the lap");
+    }
 
     private static string InWords(IncidentCause cause) => cause switch
     {
