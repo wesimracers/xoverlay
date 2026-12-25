@@ -167,22 +167,23 @@ public sealed class StrategyBrainTests
 
     /// <summary>
     /// As in a recorded race of three hours: a full tank lasts to the flag if the race is not a lap longer, two halves always do. He stood by the two for an hour, because
-    /// the one was the better bet but not a sure one. The driver filled up, and saved a stop.
+    /// the one was the better bet but not quite a sure one. The driver filled up, and saved a stop.
     /// </summary>
     [Fact]
-    public void A_stop_less_takes_the_place_of_the_plan_as_soon_as_it_is_the_better_bet()
+    public void A_stop_less_takes_the_place_of_the_plan_when_it_is_clearly_the_better_bet()
     {
         var input = At(34, 91, 29) with
         {
-            Lengths = [new(91, 0.66f), new(92, 0.34f)], TyreAge = 3, FadeKnown = false, Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10, TyresBesideFuel = true },
+            Lengths = [new(91, 0.66f), new(92, 0.34f)], TyreAge = 3, Fade = 0.065f, Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10, TyresBesideFuel = true },
             Standing = [new PlannedStop(60, 42, float.NaN, 'D'), new PlannedStop(76, 45, float.NaN, 'D')],
         };
         var answer = _brain.Solve(input);
         var one = Assert.Single(answer.Plan!.Stops);
         var two = Assert.Single(answer.Options, option => option.Stops.Count == 2);
         Assert.InRange(two.Cost, 2, 10);
-        Assert.InRange(two.Chance, 0.3f, 0.5f);
-        // And back again he goes only for a sure thing.
+        Assert.InRange(two.Chance, 0.3f, 0.35f);
+        // For an even chance he does not change it, and back again he goes only for a sure thing.
+        Assert.Equal(2, _brain.Solve(input with { FadeKnown = false, Fade = 0.06f }).Plan!.Stops.Count);
         Assert.Single(_brain.Solve(input with { Standing = [one], Fade = 0.08f }).Plan!.Stops);
     }
 
