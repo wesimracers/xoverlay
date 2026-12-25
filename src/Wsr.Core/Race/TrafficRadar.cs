@@ -81,7 +81,7 @@ public sealed class TrafficRadar : RaceModule
     /// <summary>Seconds the traffic has cost the player so far, an estimate.</summary>
     public float TimeLost { get; private set; }
 
-    private float Length => Race.Track.AboutLength;
+    private float Length => Race.Track.Length > 0 ? Race.Track.Length : 5000;
     private double SinceGreen => Race.Now - _green;
 
     public override void Reset()
@@ -247,7 +247,7 @@ public sealed class TrafficRadar : RaceModule
     {
         ref readonly var his = ref Frame.Cars[car];
         var exit = Race.Track.PitExit;
-        var (way, speed) = (LapPlace.Way(his.LapFraction, exit) * Length, Speed(car));
+        var (way, speed) = (TrafficTrail.Way(his.LapFraction, exit) * Length, Speed(car));
         if (_hazardCount == _hazards.Length || !(way > 0) || !(speed > 5) || Frame.SessionTime - his.SeenAt > 1) return;
         var mine = Race.Curves.Seconds(me, Frame.Cars[me].LapFraction, exit).Value;
         // The lane ends far below racing speed: whoever comes out up to four seconds before the player is caught at once.
@@ -290,7 +290,7 @@ public sealed class TrafficRadar : RaceModule
             var at = Frame.Cars[car].SeenAt - (time * i / 2);
             var (mine, his) = (_trail.PlaceAt(me, at), _trail.PlaceAt(car, at));
             own[i] = Race.Curves.Seconds(me, mine, his).Value;
-            usual[i] = Meetings.Usual(me, mine, LapPlace.Ahead(mine, his));
+            usual[i] = Meetings.Usual(me, mine, his - mine - MathF.Floor(his - mine));
         }
         var least = rate * time;
         return least > 0 && Shrinks(own) && (float.IsNaN(usual[0]) || Shrinks(usual));
@@ -309,9 +309,9 @@ public sealed class TrafficRadar : RaceModule
     {
         ref readonly var sample = ref Frame.Cars[car];
         var from = _trail.PlaceAt(car, sample.SeenAt - seconds);
-        var way = LapPlace.Way(from, sample.LapFraction);
+        var way = TrafficTrail.Way(from, sample.LapFraction);
         return way * Length < 2 * seconds ? float.PositiveInfinity : (float)seconds / Meetings.Usual(car, from, way);
     }
 
-    private float Speed(int car) => LapPlace.Way(_trail.PlaceAt(car, Frame.Cars[car].SeenAt - Window), Frame.Cars[car].LapFraction) * Length / (float)Window;
+    private float Speed(int car) => TrafficTrail.Way(_trail.PlaceAt(car, Frame.Cars[car].SeenAt - Window), Frame.Cars[car].LapFraction) * Length / (float)Window;
 }

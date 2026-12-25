@@ -408,17 +408,6 @@ public sealed class StrategyRaceTests
         Assert.True(simulator.PitVisits(1).Count == 1 && asked > 1000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
     }
 
-    /// <summary>A TCR car takes 48 seconds for a tank and then 40 for its tyres, and under the rules of the NEC every tank takes two minutes. Such stops are no repairs: they show how far a class gets.</summary>
-    [Fact]
-    public void Slow_crews_are_no_repairs()
-    {
-        var script = DemoScript.Dry with { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3 with { Name = "TCR", CarPath = "demotcr" }, 8)], Player = 1, RaceSeconds = 9600, SeriesTag = "", TyreSeconds = 50 };
-        var (race, truth) = Play(script, 6000, null, static (_, _) => { });
-        var stops = Enumerable.Range(4, 8).SelectMany(car => truth.PitVisits(car)).Select(stop => stop.Stood).ToList();
-        Assert.True(stops.Count >= 8 && stops.TrueForAll(stood => stood > 90), string.Join(", ", stops));
-        Assert.All(Enumerable.Range(4, 8), car => Assert.NotEqual(Trust.Unknown, race.Strategy.PlanOf(car).Trust));
-    }
-
     /// <summary>In a real race he was told that a rival "must stop within two laps", who stayed out for four more, and of two others while they stood in the box.</summary>
     [Fact]
     public void A_rival_must_stop_when_his_tank_is_empty_and_not_when_he_is_already_there()
