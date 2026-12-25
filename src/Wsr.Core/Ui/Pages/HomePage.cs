@@ -83,7 +83,9 @@ public sealed class HomePage : Page
         var width = ui.Width - side;
         var height = (ui.CountLines(title, ui.Title, width) * ui.Px(36)) + (ui.CountLines(text, ui.Body, width) * ui.Px(21)) + (past.Length > 0 ? ui.Px(8) + (ui.CountLines(past, ui.Small, width) * ui.Px(18)) : 0);
         var box = ui.Take(Math.Max(ui.Px(60), height));
-        ui.Sign(box, icon, color);
+        var circle = new Box(box.X, box.Y + ui.Px(2), ui.Px(56), ui.Px(56));
+        ui.List.Fill(circle, color.WithAlpha(0.14f), circle.Width / 2f);
+        ui.List.Shape(circle.Inset(ui.Px(14)), icon, color);
         using (ui.Column(new Box(box.X + side, box.Y, width, box.Height)))
         {
             ui.Paragraph(title, UiTheme.Strong, ui.Title);

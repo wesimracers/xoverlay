@@ -12,10 +12,12 @@ internal enum TraceMarks : ushort
     Pits = 1 << 1,
     OffTrack = 1 << 2,
     Kerb = 1 << 3,
+    Abs = 1 << 4,
+    TractionControl = 1 << 5,
     /// <summary>Another car is close enough to change the line.</summary>
-    Traffic = 1 << 4,
+    Traffic = 1 << 6,
     /// <summary>A car ahead takes the wind away: the speed says nothing about the own car.</summary>
-    Tow = 1 << 5,
+    Tow = 1 << 7,
 }
 
 /// <summary>The player's car at one moment. Units and signs as in <see cref="Model.PlayerSample"/>.</summary>

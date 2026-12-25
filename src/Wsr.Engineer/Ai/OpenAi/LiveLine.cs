@@ -93,7 +93,7 @@ internal sealed class LiveLine : IDisposable
                     var type = answer.RootElement.Text("type");
                     if (type == "error") throw OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(answer.RootElement), 400));
                     if (type != "session.started") continue;
-                    var endsAt = answer.RootElement.At("session").Number("expires_at");
+                    var endsAt = answer.RootElement.Inner("session").Number("expires_at");
                     return new LiveLine(socket, model, spending, clock, endsAt is > 0 and < 100_000_000_000 ? DateTimeOffset.FromUnixTimeSeconds(endsAt) : null);
                 }
             }
@@ -157,7 +157,7 @@ internal sealed class LiveLine : IDisposable
     private void Send(Action<Utf8JsonWriter> write)
     {
         var bytes = new ArrayBufferWriter<byte>(256);
-        using (var json = new Utf8JsonWriter(bytes, AiJson.Plain))
+        using (var json = new Utf8JsonWriter(bytes, Json.Plain))
         {
             json.WriteStartObject();
             write(json);
@@ -238,13 +238,13 @@ internal sealed class LiveLine : IDisposable
         {
             case "session.input_transcript.delta": onNews(new LineEvent(LineNews.Heard, message.Text("delta"))); break;
             case "session.output_transcript.delta": onNews(new LineEvent(LineNews.Said, message.Text("delta"))); break;
-            case "session.delegation.created" when message.At("delegation").Text("id").Length > 0: onNews(new LineEvent(LineNews.Delegated, message.At("delegation").Text("id"))); break;
-            case "session.usage.updated": Count(message.At("usage").Number("seconds")); break;
+            case "session.delegation.created" when message.Inner("delegation").Text("id").Length > 0: onNews(new LineEvent(LineNews.Delegated, message.Inner("delegation").Text("id"))); break;
+            case "session.usage.updated": Count(message.Inner("usage").Number("seconds")); break;
             case "error":
-                onNews(new LineEvent(LineNews.Trouble, message.At("error").Text("client_event_id"), Error: OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(message), 0)).Error));
+                onNews(new LineEvent(LineNews.Trouble, message.Inner("error").Text("client_event_id"), Error: OpenAiCalls.Failed(OpenAiErrors.From(OpenAiErrors.Read(message), 0)).Error));
                 break;
             case "session.closed":
-                Count(message.At("usage").Number("seconds") is > 0 and var seconds ? seconds : OpenFor);
+                Count(message.Inner("usage").Number("seconds") is > 0 and var seconds ? seconds : OpenFor);
                 why = message.Text("reason") switch
                 {
                     "close_requested" or "expired" => null,

@@ -8,6 +8,9 @@ public delegate void SoundHandler(ReadOnlySpan<byte> pcm);
 
 public interface IMicrophone
 {
+    /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
+    IReadOnlyList<AudioDevice> Devices { get; }
+
     /// <summary>What is wrong and what to do, for the user. Empty when all is well. Look at it when a recording is over or stays silent.</summary>
     string Problem { get; }
 
@@ -18,6 +21,12 @@ public interface IMicrophone
 /// <summary>Any thread may call it and nobody waits for a driver. <see cref="Heard"/> and <see cref="Stop"/> are fit for the race thread.</summary>
 public interface ISpeaker
 {
+    /// <summary>Never waits: Windows is asked in the background, so the first answer is empty. Ask again a moment later.</summary>
+    IReadOnlyList<AudioDevice> Devices { get; }
+
+    /// <summary>What is wrong and what to do, for the user. Empty when all is well.</summary>
+    string Problem { get; }
+
     void Configure(string deviceId, float volume, bool radio);
 
     /// <summary>

@@ -16,8 +16,10 @@ public sealed record Corner
     /// when it is as high as the game's: on seven of eight circuits the turns had other numbers. The two halves of one turn have the same.
     /// </summary>
     public int Official { get; init; }
-    /// <summary>Empty when no name is known.</summary>
+    /// <summary>Empty when no name is known or the driver has not given one.</summary>
     public string Name { get; init; } = "";
+    /// <summary>The driver has given it.</summary>
+    internal bool HasOwnName { get; init; }
     /// <summary>Where the driver brakes, or lifts when he does not brake; the entry when he does neither.</summary>
     public float BrakingStart { get; init; }
     public float Entry { get; init; }
@@ -42,7 +44,7 @@ public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
 
 /// <summary>A place on the lap without any language: each language makes its own words from it.</summary>
 /// <param name="Turn">Official turn number, 0 when none is certain: then it has a name, or the place is only a share of the lap.</param>
-/// <param name="Name">Without a number the name everybody uses, if there is one. Else empty.</param>
+/// <param name="Name">The driver's own name for it. Without a number also the name everybody uses. Else empty.</param>
 public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction);
 
 /// <summary>A stretch where speech disturbs least: load 0 or 1, after a corner, ending 1.5 s before the driver brakes.</summary>
@@ -138,7 +140,7 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     {
         if (float.IsNaN(fraction)) return new Place(PlaceKind.Unknown, 0, "", fraction);
         var corner = CornerBefore(fraction);
-        var name = corner is null or { Official: > 0 } ? "" : corner.Name;
+        var name = corner is null || (corner.Official > 0 && !corner.HasOwnName) ? "" : corner.Name;
         if (corner is null || (corner.Official == 0 && name.Length == 0)) return new Place(PlaceKind.Share, 0, "", fraction);
         return new Place(ReferenceEquals(corner, CornerAt(fraction)) ? PlaceKind.Turn : PlaceKind.StraightAfterTurn, corner.Official, name, fraction);
     }

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Wsr.App.Native;
 using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Sound;
@@ -81,7 +80,7 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
         const uint active = 1;
         if (result >= 0 && state == active) return device;
         Com.Release(ref device);
-        throw new ExternalException("The device is not there.", SoundFault.NotFound);
+        throw new SoundException(SoundException.NotFound);
     }
 
     private static string DefaultId(nint finder, int direction)
@@ -199,7 +198,7 @@ internal sealed unsafe partial class CoreAudio : ISoundSystem
                     StayLoudInCalls();
                     Muted = IsMuted();
                 }
-                catch (ExternalException)
+                catch (SoundException)
                 {
                     // He can be heard without both.
                 }

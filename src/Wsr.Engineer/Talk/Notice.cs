@@ -96,9 +96,10 @@ internal abstract class Notice(string kind)
         var subject = about ?? new CallSubject(-1);
         if (Waits is { } now && now.Call == call && now.Subject.Car == subject.Car && now.Subject.Event.Number == subject.Event.Number) return;
         Drop("something newer took its place");
+        var (lap, place) = race.Me < 0 ? (-1, float.NaN) : (race.Frame.PlayerCar.Lap, race.Frame.PlayerCar.LapFraction);
         Waits = new Remark
         {
-            Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap, Subject = subject, Urgency = urgency < 0 ? Phrases.Find(call).Urgency : urgency,
+            Kind = Kind, Call = call, OrElse = orElse, Clock = race.Now, Lap = lap, Place = race.Track.PlaceAt(place), Subject = subject, Urgency = urgency < 0 ? Phrases.Find(call).Urgency : urgency,
             Until = race.Now + lasts, Latest = race.Now + latest, Forecast = forecast,
         };
         _isNoted = !tries;
@@ -154,6 +155,9 @@ internal abstract class Notice(string kind)
 
     /// <summary>He is on his way in, in his box, or on the first lap after it: how to drive this stint and what to decide in it is over, and the next one has not begun.</summary>
     protected static bool IsBetweenStints(RaceState race) => race.Pits[race.Me].InLane || IsOutLap(race) || race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= LapOf(race);
+
+    /// <summary>He serves a penalty without standing. Whether iRacing's black flag asks for a stop nobody tells us: most do not.</summary>
+    protected static bool DrivesThrough(RaceState race) => race.Status.OpenPenalties(race.Me) > 0 && race.Status.LastPenalty(race.Me).Kind != PenaltyKind.StopAndGo;
 
     /// <summary>It lasts to the pits at the end of this lap, but not once more round, and there is another lap to come.</summary>
     /// <param name="way">Share of the lap to the pit entry.</param>

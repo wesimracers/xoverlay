@@ -95,4 +95,6 @@ public sealed class SetupLabSettings
     public bool Summaries = true;
     /// <summary>Look for new versions of car manuals once a week, only for cars that are driven.</summary>
     public bool CheckManuals = true;
+    /// <summary>Tyre pressure advice is switched off: it makes no difference in today's games.</summary>
+    public bool PressureAdvice;
 }

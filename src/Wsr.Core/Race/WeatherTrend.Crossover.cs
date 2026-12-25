@@ -166,7 +166,7 @@ public sealed partial class WeatherTrend
             }
             if (strangers == 0) known = count;
         }
-        var pace = TrackLap.MiddleOf(paces[..count]);
+        var pace = Middle(paces[..count]);
         return new Group(count == 0 || Race.Session.IsRace ? pace : paces[count / 4], count, known, laps);
     }
 
@@ -177,21 +177,32 @@ public sealed partial class WeatherTrend
         var count = 0;
         foreach (ref readonly var runner in _cars.AsSpan())
             if (runner.Known > 0) own[count++] = runner.Own;
-        return count == 0 ? 0 : TrackLap.MiddleOf(own[..count]);
+        return count == 0 ? 0 : Middle(own[..count]);
     }
 
-    /// <summary>Once per lap of every car: is it quicker or slower than the others on the same tyres? A change of tyres does not change that. Outside of races single laps say too little about it.</summary>
+    private static float Middle(Span<float> values)
+    {
+        if (values.IsEmpty) return float.NaN;
+        values.Sort();
+        return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
+    }
+
+    /// <summary>
+    /// Once per lap of every car: is it quicker or slower than the others on the same tyres? A change of tyres does not change that. Outside of races single
+    /// laps say too little about it, and the first one says where a car stood on the grid. Only the larger group is asked: a few cars that are compared
+    /// with nobody but each other could all be wrong by the same number of seconds, and nothing would ever show it.
+    /// </summary>
     private void LearnWhatIsNormal(in Group dry, in Group wet)
     {
         if (!Race.Session.IsRace) return;
+        var (kind, group) = dry.Cars > wet.Cars ? (TyreKind.Dry, dry) : (TyreKind.Wet, wet);
         for (var car = 0; car < _pace.Length; car++)
         {
             ref var runner = ref _cars[car];
-            var laps = Race.Laps[car].All.Length;
-            if (laps == runner.Laps) continue;
-            runner.Laps = laps;
-            var group = Race.Tyres.Kind(car) switch { TyreKind.Dry => dry, TyreKind.Wet => wet, _ => default };
-            if (float.IsNaN(_pace[car]) || group.Cars < 3) continue;
+            var laps = Race.Laps[car].All;
+            if (laps.Length == runner.Laps) continue;
+            runner.Laps = laps.Length;
+            if (float.IsNaN(_pace[car]) || Race.Tyres.Kind(car) != kind || group.Cars < 3 || laps is [.., { Marks: var marks }] && (marks & LapMarks.First) != 0) continue;
             runner.Known = Math.Min(runner.Known + 1, 8);
             runner.Own += (_pace[car] - group.Pace - runner.Own) / runner.Known;
         }
@@ -209,7 +220,8 @@ public sealed partial class WeatherTrend
 
     private Crossover Compare(TyreKind kind, in WeatherSample weather)
     {
-        const float close = 0.01f, oneCar = 0.01f, unproven = 0.02f;
+        const float close = 0.01f, oneCar = 0.01f, oneStranger = 0.02f, unproven = 0.02f;
+        const int fewStrangers = 3, lapsOfEach = 3;
         var otherKind = kind == TyreKind.Dry ? TyreKind.Wet : TyreKind.Dry;
         var classId = Info.Driver(Race.Me)?.ClassId ?? -1;
         var (own, other) = (Gather(kind, classId), Gather(otherKind, classId));
@@ -224,11 +236,12 @@ public sealed partial class WeatherTrend
         var apart = nobody ? untried : own.Pace - other.Pace;
         var lap = Race.Laps[Race.Me].AverageOf(3);
         if (float.IsNaN(lap)) lap = Race.Laps[Race.Me].Last;
-        var needed = nobody || !Race.Session.IsRace ? unproven : Math.Max(close, oneCar * MathF.Sqrt((1f / own.Cars) + (1f / other.Cars)));
+        // Who has never been on the tyres of the others may simply be the better driver.
+        var needed = nobody || !Race.Session.IsRace ? unproven : Math.Max(close, (other.Known >= 2 ? oneCar : oneStranger) * MathF.Sqrt((1f / own.Cars) + (1f / other.Cars)));
         var better = apart > 0 ? otherKind : kind;
         // What has been said stands until the opposite is true, or it would come and go.
         if (Crossover.Better == better) needed = 0;
-        var enough = nobody || other.Known >= 2 || (other.Known == 1 && other.Laps >= 2) || other.Cars >= 5;
+        var enough = nobody || other.Known >= 2 || (other.Known == 1 && other.Laps >= 2) || other.Cars >= 5 || (other.Cars >= fewStrangers && other.Laps >= lapsOfEach * other.Cars);
         return new Crossover
         {
             Active = changing || !nobody, Better = enough && MathF.Abs(apart) > needed ? better : TyreKind.Unknown, Gain = (1 - MathF.Exp(-apart)) * lap, GainTrend = TrendOfGain(kind, lap), Cars = other.Cars, Laps = nobody ? 0 : other.Laps,
@@ -256,7 +269,7 @@ public sealed partial class WeatherTrend
         var count = 0;
         for (var car = 0; car < _pace.Length; car++)
             if (_cars[car].HasOwn && !float.IsNaN(_pace[car]) && Race.Tyres.Kind(car) == TyreKind.Dry) paces[count++] = _pace[car];
-        return count < 3 ? float.NaN : TrackLap.MiddleOf(paces[..count]);
+        return count < 3 ? float.NaN : Middle(paces[..count]);
     }
 
     /// <summary>Only dry tyres feel it: wets are about as slow on a dry corner as on a wet one.</summary>
@@ -276,7 +289,7 @@ public sealed partial class WeatherTrend
                 var share = Race.Field.Time(car, part) / Race.Field.DryTime(car, part).Value;
                 if (share > 0) cars[count++] = share;
             }
-            slower[part] = count < enough ? float.NaN : TrackLap.MiddleOf(cars[..count]);
+            slower[part] = count < enough ? float.NaN : Middle(cars[..count]);
         }
         slower.CopyTo(sorted);
         sorted.Sort();      // unknown ones first

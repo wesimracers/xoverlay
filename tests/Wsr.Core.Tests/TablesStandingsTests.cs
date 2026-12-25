@@ -231,7 +231,7 @@ public sealed class TablesStandingsTests
     {
         var picture = TablesStage.Draw(new StandingsOverlay(), TablesStage.Shared());
         picture.List.Begin(100, 30, Rgba.Black);
-        StandingsOverlay.Stop(picture.List, picture.Style, new Box(0, 0, 60, 30), RivalPlan.Unknown with { LapsUntilStop = laps, EnergyLaps = energy, SavingFuel = saves, Damaged = damaged, Trust = trust }, isFresh: true);
+        StandingsOverlay.Stop(picture.List, picture.Style, new Box(0, 0, 60, 30), RivalPlan.Unknown(0) with { LapsUntilStop = laps, EnergyLaps = energy, SavingFuel = saves, Damaged = damaged, Trust = trust }, isFresh: true);
         Assert.Equal([expected], picture.Lines);
     }
 

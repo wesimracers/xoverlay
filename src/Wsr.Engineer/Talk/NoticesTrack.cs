@@ -208,8 +208,7 @@ internal sealed class TyreNotice() : Notice("tyres")
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
-        // Only when all four are free, as on the card: "take new tyres" and then an order without them would be two answers.
-        else if (stops is [{ Tyres: TyreMark.Unknown } stop, ..] && race.Strategy.TakesTyres(stop) && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
+        else if (race.Strategy.FreeTyres > 0 && stops is [{ Tyres: TyreMark.Unknown } stop, ..] && stop.Lap - lap <= LapsBefore && _freeFor != race.Pits[race.Me].Stops.Length) Want(race, "tyres.free", AsLongAsTrue);
         else if (Waits is not { Call: "tyres.aging" }) Drop();
     }
 
@@ -235,18 +234,21 @@ internal sealed class WeatherNotice() : Notice("weather")
 {
     /// <summary>One shower is one piece of news: it brings rain, a wet track and wet tyres within minutes.</summary>
     private const double OneStory = 240, AfterTheStart = 300, AskAgain = 600;
+    /// <summary>Seconds. A road needs long to dry, and between two showers it looks for some minutes as if it did; and after so long without a change one is news again.</summary>
+    private const double ReallyDries = 240, LongSteady = 600;
     private const float SoonIs = 900, Play = 300;
     /// <summary>When he has spoken of the weather, and for which session time he has told rain.</summary>
     private double _toldAt, _rainAt;
-    private TrackTrend _trend;
-    private double _nextAsk;
+    /// <summary>Where the track goes and since when, and what he believes about it: what he was told, or has seen himself at the start.</summary>
+    private TrackTrend _trend, _believes;
+    private double _trendSince, _nextAsk;
 
     /// <summary>Somebody can understand a forecast he reads aloud.</summary>
     public bool CanListen { get; set; }
 
     public override TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : TalkLevel.Normal;
 
-    public override void Reset() => (_toldAt, _rainAt, _trend, _nextAsk) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, 0);
+    public override void Reset() => (_toldAt, _rainAt, _trend, _believes, _trendSince, _nextAsk) = (double.NegativeInfinity, double.NaN, TrackTrend.Unknown, TrackTrend.Unknown, 0, 0);
 
     public override void Hear(RaceState race, in RaceEvent happened)
     {
@@ -257,10 +259,12 @@ internal sealed class WeatherNotice() : Notice("weather")
 
     public override void Look(RaceState race)
     {
-        if (race.Me < 0 || Waits is not null) return;
-        var (trend, before) = (race.Weather.Track, _trend);
-        if (trend != TrackTrend.Unknown) _trend = trend;
-        if (trend is TrackTrend.Drying or TrackTrend.GettingWetter && trend != before && before != TrackTrend.Unknown && race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1)
+        if (race.Me < 0) return;
+        var trend = race.Weather.Track;
+        if (trend != TrackTrend.Unknown && trend != _trend) (_trend, _trendSince) = (trend, race.Now);
+        if (_believes == TrackTrend.Unknown || (trend == TrackTrend.Steady && race.Now - _trendSince > LongSteady)) _believes = trend;
+        if (Waits is not null) return;
+        if (trend is TrackTrend.Drying or TrackTrend.GettingWetter && trend != _believes && (trend == TrackTrend.GettingWetter || race.Now - _trendSince > ReallyDries) && race.Now - _toldAt > OneStory && race.Frame.Weather.Wetness > 1)
             Want(race, trend == TrackTrend.Drying ? "track.drying" : "track.wetter", 120);
         // A game may renew its forecast every minute: it is the same rain.
         else if (race.Weather is { ForecastTrust: Trust.Estimated, RainIn: > 0 and < SoonIs and var seconds } && !(Math.Abs(race.Frame.SessionTime + seconds - _rainAt) < Play)) Want(race, "rain.coming", 200, forecast: new(seconds + Play, Low: seconds));
@@ -275,7 +279,11 @@ internal sealed class WeatherNotice() : Notice("weather")
     {
         if (remark.Call == "rain.coming") _rainAt = race.Frame.SessionTime + race.Weather.RainIn;
         else if (remark.Call == "rain.read-forecast") _nextAsk = remark.Fate == Fate.HeldBack ? race.Now + AskAgain : double.PositiveInfinity;
-        else _toldAt = race.Now;
+        else
+        {
+            _toldAt = race.Now;
+            if (remark.Call is "track.drying" or "track.wetter") _believes = remark.Call == "track.drying" ? TrackTrend.Drying : TrackTrend.GettingWetter;
+        }
     }
 
     public override Verdict? Judge(RaceState race, Remark remark) =>

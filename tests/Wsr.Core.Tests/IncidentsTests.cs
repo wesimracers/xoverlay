@@ -655,6 +655,7 @@ public sealed class IncidentsTests
             Assert.True(spot.Proven);
             Assert.Equal((Condition.Damp, 6, 6, true), (spot.Condition, spot.Count, spot.With, spot.Strong));
             Assert.InRange(spot.Usual, 0, 0.2f);
+            Assert.True(spot.Strength > 2);
         });
     }
 

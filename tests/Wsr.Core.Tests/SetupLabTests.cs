@@ -474,6 +474,7 @@ public sealed class SetupLabTests
             var plan = evening.Lab.Propose(setups, 90, thorough: false, Feeling.Understeer)!;
             Assert.All(leaks, leak => Assert.DoesNotContain(leak, JsonSerializer.Serialize(plan, WithNaN).Replace("\"Steps\"", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase));
             Assert.Equal((bought.Setup.Sheet, "bought setup 1"), (plan.Route.First.Sheet, plan.Plan.Steps[0].Setup));
+            Assert.Contains(plan.Plan.Steps, step => step.IsHidden != setups);
         }
 
         var seen = new HashSet<TestPhase>();

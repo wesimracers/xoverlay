@@ -74,7 +74,7 @@ internal sealed class StrategyPits(RaceState race)
     private float Late(in StopWork work) => _rule?.Late ?? (race.Frame.Sim == Sim.IRacing ? StartAndLeave : 1 + (work.Litres > 0 ? Crew.FuelDelay / 2 : 0) + (work.Tyres > 0 ? Crew.TyreDelay / 2 : 0));
 
     /// <summary>Seconds a car takes for the road beside the pit lane.</summary>
-    private float Road(int car) => car >= 0 && race.Curves.Seconds(car, race.Track.PitEntry, race.Track.PitExit).Value is > 0 and < 40 and var seconds ? seconds : UsualRoad;
+    public float Road(int car) => car >= 0 && race.Curves.Seconds(car, race.Track.PitEntry, race.Track.PitExit).Value is > 0 and < 40 and var seconds ? seconds : UsualRoad;
 
     public float Stand(in StopWork work) => Crew.Stand(work) + Late(work);
 
@@ -140,15 +140,6 @@ internal sealed class StrategyPits(RaceState race)
 
     private bool IsNow(CrewRule rule) => rule.Tag == race.Info.Rules.SeriesTag && rule.Official == race.Info.Rules.Official;
 
-    /// <summary>iRacing: seconds for a whole tank and for four tyres, as long as nobody has seen this crew at work.</summary>
-    /// <param name="name">Of the car, with that of its class where it is known.</param>
-    internal static (float Fill, float Four) UsualCrew(string seriesTag, string name)
-    {
-        var kind = 0;
-        while (!StrategyClass.IsOneOf(name, Crews[kind].Names)) kind++;
-        return (seriesTag == "NEC" ? SlowFill : Crews[kind].Fill, seriesTag == "DTM" ? QuickTyres : Crews[kind].Four);
-    }
-
     private PitTimes Usual()
     {
         var name = StrategyClass.NameOf(race.Info.Driver(race.Me));
@@ -157,8 +148,10 @@ internal sealed class StrategyPits(RaceState race)
         var tag = race.Info.Rules.SeriesTag;
         if (race.Info.Sim == Sim.IRacing)
         {
-            var (fill, four) = UsualCrew(tag, name);
-            return new PitTimes { LitresPerSecond = tank / fill, FourTyres = four, TwoTyres = four / 2, DriverChange = 30, TyresBesideFuel = EventRules.BothAtOnce(tag) };
+            var (_, fill, four) = Array.Find(Crews, crew => StrategyClass.IsOneOf(name, crew.Names));
+            if (tag == "NEC") fill = SlowFill;
+            if (tag == "DTM") four = QuickTyres;
+            return new PitTimes { LitresPerSecond = tank / fill, FourTyres = four, TwoTyres = four / 2, DriverChange = 30, TyresBesideFuel = tag is "IMSA" or "NEC" or "DTM" };
         }
         // LMU: the game's own table for LMP3 and GT3, the rules of its balance for GTE, and LMP2 as others have measured it.
         var rate = StrategyClass.IsOneOf(name, "gte") ? tank / 30 : StrategyClass.IsOneOf(name, "lmp3") ? 2.86f : StrategyClass.IsOneOf(name, "lmp2") ? 1.9f : StrategyClass.IsOneOf(name, "gt3") ? 3.4f : 4;
@@ -241,7 +234,8 @@ internal sealed class StrategyPits(RaceState race)
         Span<float> sorted = stackalloc float[Kept];
         sorted = sorted[..values.Count];
         System.Runtime.InteropServices.CollectionsMarshal.AsSpan(values).CopyTo(sorted);
-        return PaceBook.MedianOf(sorted);
+        sorted.Sort();
+        return sorted[values.Count / 2];
     }
 
     /// <summary>In every frame while the driver's car is in the pit lane: how fast does the fuel come in, and when does the crew begin with each pair of tyres?</summary>
