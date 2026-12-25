@@ -137,6 +137,7 @@ public sealed partial class SentenceCheck
             // "Ruiz is 3.7 behind and losing ground": the one the sentence began with still does it.
             if (clause.Starts) actor = Actor.Nobody;
             if (!view.If) CheckClaims(read, at, view, said, actor, _askedWhoIsFaster && _answers && at == 0, used, proofs, problems);
+            CheckNeeded(read, at, view, used, problems);
             if (actor == Actor.Nobody) actor = FirstActor(clause.Items);
             CheckForbidden(text, clause.Items, problems);
         }

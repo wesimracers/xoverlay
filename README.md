@@ -38,7 +38,6 @@ Measured on a Windows PC with four cores, beside pretend games with 60 to 128 ca
 1. Download `wesimracers.exe` from [Releases](https://github.com/wesimracers/xoverlay/releases) and open it.
 2. Windows may say *Windows protected your PC*, because the program is new. Click *More info*, then *Run anyway*. Only a PC with *Smart App Control* switched on gives you no such choice: it runs signed programs only, and this one is not signed yet.
 3. Answer a few short questions, or skip them. Overlay Manager and InputForge are imported if you used them.
-4. No race at hand? Open a saved replay in iRacing: the overlays follow it.
 
 iRacing needs nothing. In Le Mans Ultimate switch on *Settings, Gameplay, Enable Plugins*. rFactor 2 needs its well-known shared memory plugin. Drive in a window without a border.
 

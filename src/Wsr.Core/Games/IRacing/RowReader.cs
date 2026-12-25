@@ -22,10 +22,6 @@ internal sealed class RowReader
     private const float LineAhead = 0.9999999f;
     /// <summary>In place of the number of a session while a replay file is open.</summary>
     private const long ReplayFile = 1;
-    /// <summary>iRacing's replays have so many. Its clock takes uneven steps in them, the pictures do not.</summary>
-    private const double PicturesPerSecond = 60;
-    /// <summary>A share of the lap: from here to the line no car needs longer than from one row to the next, also when the replay runs sixteen times as fast.</summary>
-    private const float NearLine = 0.98f;
     private static readonly string[] Wheels = ["LF", "RF", "LR", "RR"];
     private static readonly string[] Carcass = Each("tempCL", "tempCM", "tempCR"), Tread = Each("wearL", "wearM", "wearR"), Distance = Each("odometer"), BrakePressure = Each("brakeLinePress"),
         Shock = Each("shockDefl"), ShockSpeed = Each("shockVel"), FastShockSpeed = Each("shockVel_ST"), Rumble = [.. Wheels.Select(wheel => $"Tire{wheel}_RumblePitch")];
@@ -58,11 +54,6 @@ internal sealed class RowReader
     private int _ownLaps;
     private uint _pitFlags, _calmPitFlags;
     private bool _inCar, _absSeen;
-    /// <summary>For a replay from a file: laps and place of every car in the picture before, that picture itself, and when the green flag came in each session, where it was seen.</summary>
-    private readonly (int Laps, float Place)[] _pictured = new (int, float)[Frame.MaxCars];
-    private double _picturedAt;
-    private (SessionPhase Phase, double Time, int Session) _before;
-    private readonly Dictionary<int, double> _flagAt = [];
     /// <summary>Whom the game named as the driver of the car when the player last drove it himself.</summary>
     private long _driver;
 
@@ -75,18 +66,8 @@ internal sealed class RowReader
         _incidents.Forget();
         Array.Clear(_places);
         Array.Clear(_entries);
-        ForgetPictures();
         (_greenAt, _lineAt, _hardestBrake, _ownLaps, _inCar, _absSeen, _driver) = (double.NaN, double.NaN, 0, int.MinValue, false, false, -1);
         _info = RaceInfo.Empty;
-    }
-
-    /// <summary>Another replay, or none any more.</summary>
-    public void ForgetPictures()
-    {
-        Array.Clear(_pictured);
-        (_picturedAt, _before, _info) = (double.NaN, default, RaceInfo.Empty);
-        _flagAt.Clear();
-        _speeds.Forget();
     }
 
     public void Fill(Frame frame, in Row row, RaceInfo info, SessionFacts facts)
@@ -193,70 +174,6 @@ internal sealed class RowReader
         frame.Clear();
         (frame.Sim, frame.SessionId, frame.Player.InReplay) = (Sim.IRacing, ReplayFile, true);
         FillMoment(frame, row);
-    }
-
-    /// <summary>
-    /// All cars at the moment in the picture of a replay from a file, as if somebody had come into that session just now. Clock, state of the session
-    /// and the lists with one value per car go with the picture. Pedals, gear and engine do too, for the car of the driver who saved the file. Flags,
-    /// estimated times, tank and tyres are dead: they are 0 or never change.
-    /// </summary>
-    /// <param name="facts">Without the results: those are of the end of the race, whatever the picture shows.</param>
-    public void FillPicture(Frame frame, in Row row, RaceInfo info, SessionFacts facts)
-    {
-        if (!ReferenceEquals(info, _info)) Learn(info, facts.Car);
-        frame.Clear();
-        (frame.Sim, frame.SessionId, frame.SessionTime, frame.SessionIndex) = (Sim.IRacing, info.SessionId, row.Double("SessionTime"), row.Whole("SessionNum"));
-        (frame.TimeOfDay, frame.Player.InReplay) = (row.Single("SessionTimeOfDay"), true);
-        FillMoment(frame, row);
-        var session = info.Session(frame.SessionIndex);
-        var isRace = session?.Kind == SessionKind.Race;
-        FillPhase(frame, row, frame.SessionTime, isRace);
-        frame.Flags = TrackFlags.None;
-        if (isRace) FillTimeLeft(frame, session!.TimeLimit);
-        // Somebody who only watched saves a replay too: then it is about the car in the picture.
-        var his = row.Whole("PlayerCarIdx");
-        var isHis = info.Driver(his) is { IsSpectator: false, IsPaceCar: false };
-        var me = isHis ? his : frame.WatchedCar;
-        if (info.Driver(me) is { IsPaceCar: false }) frame.PlayerIndex = me;
-        // Where a car was a moment ago says nothing when the picture has been wound back since.
-        Array.Clear(_places);
-        FillCars(frame, row, info, facts, isRace, row.Whole("ReplayFrameNum") / PicturesPerSecond);
-        var goesOn = frame.SessionTime - _picturedAt is >= 0 and < 0.5;
-        _picturedAt = frame.SessionTime;
-        for (var i = 0; i < Frame.MaxCars; i++)
-        {
-            ref var car = ref frame.Cars[i];
-            car.SimTimeAtPosition = float.NaN;
-            if (i != his) car.Rpm = float.NaN;
-            // The laps go up one picture before the place on the road goes back to 0: for that moment the car would be a lap ahead.
-            var (laps, place) = (car.LapsCompleted, car.LapFraction);
-            if (goesOn && car.InWorld && place > NearLine && laps == _pictured[i].Laps + 1 && place >= _pictured[i].Place) (car.LapsCompleted, car.Lap) = (laps - 1, car.Lap - 1);
-            else _pictured[i] = (laps, place);
-        }
-        if (isHis && frame.PlayerCar.InWorld) FillPicturedCar(frame.Player, row, frame.PlayerCar.Spot);
-        frame.Player.Incidents = row.Whole("PlayerCarMyIncidentCount");
-        FillSurroundings(frame, row);
-    }
-
-    /// <summary>
-    /// The clock of a file counts from the beginning of the session, that of the race from the green flag: it would be minutes off. Whoever has not seen
-    /// the flag in this replay cannot know how long the race still lasts.
-    /// </summary>
-    private void FillTimeLeft(Frame frame, double limit)
-    {
-        var (state, time) = (frame.Phase, frame.SessionTime);
-        if (state == SessionPhase.Racing && _before.Phase is > SessionPhase.Unknown and < SessionPhase.Racing && _before.Session == frame.SessionIndex && time - _before.Time is >= 0 and < 1) _flagAt[frame.SessionIndex] = time;
-        _before = (state, time, frame.SessionIndex);
-        frame.TimeRemaining = state == SessionPhase.Racing && _flagAt.TryGetValue(frame.SessionIndex, out var flag) && time >= flag ? Math.Max(0, limit - (time - flag)) : double.NaN;
-    }
-
-    private static void FillPicturedCar(PlayerSample player, in Row row, TrackSpot spot)
-    {
-        (player.Driving, player.InPitStall) = (true, spot == TrackSpot.PitStall);
-        (player.Throttle, player.Brake, player.Steering) = (row.Single("Throttle"), row.Single("Brake"), row.Single("SteeringWheelAngle"));
-        if (row.Single("SteeringWheelAngleMax") is > 0 and var wholeWay) player.SteeringLock = wholeWay / 2;
-        (player.Gear, player.Rpm, player.Speed) = ((sbyte)row.Whole("Gear", 0), row.Single("RPM"), row.Single("Speed"));
-        (player.ForwardSpeed, player.SideSpeed, player.Heading) = (row.Single("VelocityX"), row.Single("VelocityY"), Around(row.Single("YawNorth")));
     }
 
     /// <summary>Everything the game only knows while the driver sits in the car.</summary>
@@ -385,8 +302,7 @@ internal sealed class RowReader
     }
 
     /// <summary>All cars. Gives back how many metres of the lap lie between the player and the nearest one.</summary>
-    /// <param name="clock">What the speeds are worked out by, 0 = the clock of the session.</param>
-    private double FillCars(Frame frame, in Row row, RaceInfo info, SessionFacts facts, bool isRace, double clock = 0)
+    private double FillCars(Frame frame, in Row row, RaceInfo info, SessionFacts facts, bool isRace)
     {
         Channel place = row["CarIdxLapDistPct"], surface = row["CarIdxTrackSurface"], pitRoad = row["CarIdxOnPitRoad"], lap = row["CarIdxLap"], done = row["CarIdxLapCompleted"];
         Channel position = row["CarIdxPosition"], classPosition = row["CarIdxClassPosition"], last = row["CarIdxLastLapTime"], best = row["CarIdxBestLapTime"], behind = row["CarIdxF2Time"];
@@ -397,7 +313,7 @@ internal sealed class RowReader
         var nearest = double.PositiveInfinity;
         var length = info.Track.LengthMetres;
         var racing = frame.Phase >= SessionPhase.Racing;
-        _speeds.Next(clock > 0 ? clock : frame.SessionTime);
+        _speeds.Next(frame.SessionTime);
         for (var i = 0; i < Frame.MaxCars; i++)
         {
             ref var car = ref frame.Cars[i];
