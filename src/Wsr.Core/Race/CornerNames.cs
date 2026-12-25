@@ -8,8 +8,8 @@ namespace Wsr.Core.Race;
 /// <param name="From">Where he brakes for it, where the straight behind it begins, and where he brakes for the next one.</param>
 internal sealed record CornerName(string Name, float At, float From, float Exit, float Until)
 {
-    /// <summary>The place lies between the braking for this corner and that for the next one.</summary>
-    public bool Holds(float place) => TrackCorners.Ahead(From, place) < TrackCorners.Ahead(From, Until);
+    /// <summary>The place lies between the braking for this corner and that for the next one. The only corner of a track has all of it.</summary>
+    public bool Holds(float place) => From == Until || TrackCorners.Ahead(From, place) < TrackCorners.Ahead(From, Until);
 }
 
 /// <param name="Length">Metres of a lap when he gave the names.</param>

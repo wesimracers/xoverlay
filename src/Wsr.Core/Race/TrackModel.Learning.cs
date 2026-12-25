@@ -249,18 +249,16 @@ public sealed partial class TrackModel
 
     // ---- what the driver calls them ----
 
-    /// <summary>
-    /// The driver gives the corner at this place, or the one before it, a name of his own; empty = it is called as before. It is kept at once. A name belongs to
-    /// one corner: given to another one, it goes there.
-    /// </summary>
+    /// <summary>The driver gives the corner at this place, or the one before it, a name of his own; empty = it is called as before. It is kept at once.</summary>
+    /// <param name="moves">No other corner is called so any more: "turn five is Karussell, no, turn six". On the page he sees them all, and both halves of a turn may have one name.</param>
     /// <returns>The place as it is called now. Unknown as long as no corners are.</returns>
-    public Place Call(float place, string name)
+    public Place Call(float place, string name, bool moves = false)
     {
         if (CornerBefore(place) is not { } corner) return new Place(PlaceKind.Unknown, 0, "", place);
         LoadNames();
         name = OwnText.Clean(name);
         var (next, turn) = (Corners.MinBy(other => ReferenceEquals(other, corner) ? 1 : TrackCorners.Ahead(corner.Apex, other.Apex))!, OwnText.TurnIn(name));
-        List<CornerName> names = [.. _names.Where(other => !other.Holds(corner.Apex) && !string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase) && (turn == 0 || OwnText.TurnIn(other.Name) != turn))];
+        List<CornerName> names = [.. _names.Where(other => !other.Holds(corner.Apex) && !(moves && (string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase) || (turn > 0 && OwnText.TurnIn(other.Name) == turn))))];
         if (name.Length > 0) names.Add(new CornerName(name, corner.Apex, corner.BrakingStart, corner.Exit, next.BrakingStart));
         _names = names;
         CornerNames.Save(Race.Knowledge, Info.Sim, Info.Track.Key, Length, names);

@@ -84,14 +84,16 @@ public sealed class CornerNameTests : IDisposable
         Assert.Equal("Karussell", Seventh(Evening(_store, laps: 0)).Corner);
     }
 
-    /// <summary>Whoever asks for a corner by its name means one: "turn five is Karussell, no, turn six".</summary>
+    /// <summary>He says "turn five is Karussell, no, turn six". On the page he may call both halves of a turn the same, and every letter counts there: "Senna 2" goes through "Senna".</summary>
     [Fact]
-    public void A_name_that_he_gives_twice_belongs_to_the_last_corner()
+    public void A_name_that_he_says_twice_belongs_to_the_last_corner_and_one_that_he_types_to_both()
     {
         var stage = Evening(_store);
         Call(stage, 1400, "Karussell");
         Call(stage, 3560, "karussell");
-        Assert.Equal((null, "karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
+        Assert.Equal(("Karussell", "karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
+        stage.Race.Track.Call(3560 / TargetStage.Length, "Karussell", moves: true);
+        Assert.Equal((null, "Karussell"), (WordsAt(stage, 1400), WordsAt(stage, 3560)));
     }
 
     /// <summary>In a mod nobody knows the numbers but the driver, who has the map of the circuit beside him.</summary>

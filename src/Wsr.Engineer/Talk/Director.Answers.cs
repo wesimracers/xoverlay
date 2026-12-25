@@ -171,7 +171,7 @@ public sealed partial class Director
     {
         var at = turn > 0 ? race.Track.PlaceOf(turn).Fraction : !float.IsNaN(_spokeAt) ? _spokeAt : (_again?.Line?.Facts ?? []).LastOrDefault(fact => fact.Kind == FactKind.Where).Where.Fraction;
         // A place without a fact is 0, and so is the line. Nobody names that.
-        var place = at > 0 ? race.Track.Call(at, name) : default;
+        var place = at > 0 ? race.Track.Call(at, name, moves: true) : default;
         if (place.Kind == PlaceKind.Unknown)
         {
             Answer(race, "corner.which");

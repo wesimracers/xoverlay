@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -60; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages only=setup-words,setup-results,target-names,target-corners,target-alone,before,after,races-more size=1180x820,860x560 > /dev/null; dotnet run --project tools/Wsr.Lab -c Release --no-build -- pages out/pages15 only=setup-words,target-names size=860x560 scale=1.5 > /dev/null; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -120
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -60; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build 2>&1 | tail -60; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build 2>&1 | tail -150
