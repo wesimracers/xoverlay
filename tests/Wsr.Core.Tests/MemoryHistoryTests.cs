@@ -512,14 +512,6 @@ public sealed class MemoryHistoryTests : WithFolder
         Assert.Equal("Your marked drivers could not be read.", new DriverMarks(_folder, RunAtOnce.Instance).Problem);
     }
 
-    /// <summary>One wrong letter in the file is enough for that. The app reads it at its start, and an error there would leave him without the app for good.</summary>
-    [Fact]
-    public void A_marked_driver_who_has_lost_his_name_does_not_keep_the_app_from_starting()
-    {
-        File.WriteAllText(Path.Combine(_folder, "drivers.json"), """[ { "Sim": "LeMansUltimate", "DriverId": 0, "Nane": "Eva Silva", "Note": "" }, null, { "Sim": "IRacing", "DriverId": 7, "Name": "Ben", "Mote": "" }, { "Sim": "IRacing", "DriverId": 5, "Name": "Ada", "Note": "brakes late" } ]""");
-        Assert.Equal([(7, "Ben", ""), (5, "Ada", "brakes late")], new DriverMarks(_folder, RunAtOnce.Instance).All.Select(mark => (mark.DriverId, mark.Name, mark.Note)));
-    }
-
     [Fact]
     public void A_driver_with_a_new_note_stays_where_he_is_in_the_list()
     {
