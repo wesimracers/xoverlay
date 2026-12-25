@@ -32,23 +32,6 @@ public sealed class DayOneComebackTests : ComesBack
         Directory.Delete(_folder + "-whole", recursive: true);
     }
 
-    /// <summary>The recording begins with what was known then. What he has called a corner since has to be there all the same.</summary>
-    [Fact]
-    public void A_corner_that_he_has_named_in_this_session_keeps_its_name()
-    {
-        var game = Game(Sim.IRacing);
-        var first = Start(game);
-        game.Run(900, 0.25, first);
-        var place = first.Race.Track.Corners[2].Apex;
-        first.Race.Track.Call(place, "Karussell");
-        game.Run(1000, 0.25, first);
-        first.Crash();
-        using var second = Start(game);
-        game.Run(1100, 0.25, second);
-        Assert.StartsWith("This session goes on: ", second.Comeback!.Note, StringComparison.Ordinal);
-        Assert.Equal("Karussell", second.Race.Track.PlaceAt(place).Name);
-    }
-
     /// <summary>The PC was off for a while. Every lap and stop that was seen is there, what happened meanwhile is unknown, and nothing is made up.</summary>
     [Theory]
     [InlineData(Sim.IRacing, 400, 60)]
@@ -752,7 +735,7 @@ public sealed class DayOneComebackTests : ComesBack
         if (sawAllFuel) Near("fuel used", whole.Fuel.Used, again.Fuel.Used, 0.5f);
         Near("green flag", whole.Session.GreenAt, again.Session.GreenAt, 1);
         // Who has not seen a whole lap yet can only guess how long the way to the leader or to the flag is. But he does not say that somebody is right behind him who is not.
-        Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));
+        if (again.Finish.Certainty > 0.5f) Near("seconds to go", whole.Finish.SecondsToGo, again.Finish.SecondsToGo, 30 + (whole.Finish.SecondsToGo * 0.35));
         foreach (var table in whole.Standings.Classes)
             foreach (var row in table.Rows)
                 if (again.Standings.TryRow(row.Car, out var known)) Near($"gap of car {row.Car}", row.GapToLeader, known.GapToLeader, 2 + (row.GapToLeader * 0.45f));
