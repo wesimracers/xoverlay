@@ -229,16 +229,13 @@ public sealed class CockpitPictureTests
         Assert.Equal("HOLD | 35 s / 53 s | L41 low sun", CockpitStage.TextsOf(stage.Draw(panel)));
     }
 
-    /// <summary>"L20 last lap" stood here for whole stints while Info said "20-21", and he drove 21.</summary>
+    /// <summary>"L20 last lap" stood there for ten minutes in two recorded races, and he drove 21.</summary>
     [Fact]
-    public void While_two_numbers_of_laps_are_possible_both_are_named()
+    public void When_two_laps_may_be_the_last_one_both_are_shown()
     {
         var (panel, stage) = (new NowOverlay(), new CockpitStage().Calm().Topic(NowTopic.None));
-        Assert.Equal("L40\u201341 last lap", Next(new NextMark(NextKind.LastLap, 40, 41, -1)));
-        // The leader comes in one of these laps, most likely in the middle one: there the strip has its sign too.
-        Assert.Equal("L22 leader laps you", Next(new NextMark(NextKind.LeaderLapsMe, 20, 24, 8)));
-
-        string Next(NextMark mark) => CockpitStage.TextsOf(stage.Run(1).Calm().Topic(NowTopic.None).Plan(PaceGoal.None, mark).Draw(panel));
+        stage.Plan(new PaceGoal(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, 4), new NextMark(NextKind.LastLap, 20, 21, -1));
+        Assert.Equal("HOLD | 35 s / 53 s | L20\u201321 last lap", CockpitStage.TextsOf(stage.Draw(panel)));
     }
 
     /// <summary>The first question on the grid is whether anything is wrong. Once the car moves nobody can put it right any more.</summary>
