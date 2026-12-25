@@ -12,17 +12,17 @@ public sealed partial class SetupPage
         using (ui.Card())
         {
             var top = ui.Take(ui.Px(24));
-            ui.List.Text(top, test.IsByFeel ? "One thing after the other, by feel" : test.Phase == TestPhase.Done ? $"{Format.Count(test.Runs.Count, "run")} driven" : $"Run {test.At + 1} of {test.Runs.Count}", ui.Body, UiTheme.Soft);
-            if (test is { IsByFeel: false, Phase: not TestPhase.Done }) ui.List.Text(top, test.EndsAt - lab.Clock is >= 60 and var left ? $"{left / 60:0} min left" : "Time is up", ui.Body, UiTheme.Soft, TextAlign.Right);
+            ui.List.Text(top, test.Phase == TestPhase.Done ? $"{Format.Count(test.Runs.Count, "run")} driven" : $"Run {test.At + 1} of {test.Runs.Count}", ui.Body, UiTheme.Soft);
+            if (test.Phase != TestPhase.Done) ui.List.Text(top, test.EndsAt - lab.Clock is >= 60 and var left ? $"{left / 60:0} min left" : "Time is up", ui.Body, UiTheme.Soft, TextAlign.Right);
             switch (test.Phase)
             {
                 case TestPhase.Load: DrawLoad(ui, test); break;
                 case TestPhase.Drive: DrawDrive(ui, test); break;
-                case TestPhase.Choose when !test.IsByFeel: DrawFound(ui, test); break;
+                case TestPhase.Choose: DrawFound(ui, test); break;
                 case TestPhase.Done: DrawEnd(ui, view, test); break;
                 default:
                     Headline(ui, test.Question);
-                    ui.Paragraph(test.IsByFeel ? "What feels better stays, everything else comes off again." : "First how it feels, then the times.", UiTheme.Soft);
+                    ui.Paragraph("First how it feels, then the times.", UiTheme.Soft);
                     break;
             }
             DrawAnswers(ui, lab, test);
@@ -57,11 +57,8 @@ public sealed partial class SetupPage
             ui.Paragraph($"Or change it by hand: {string.Join(", ", other.Select(item => $"{SettingNames.InSentence(item.Change.Name)} {item.Change.To}"))}.", UiTheme.Soft);
         DrawAlso(ui, test);
         if (test.LapNote.Length > 0) ui.Paragraph($"That lap was not for this run: {test.LapNote}.", UiTheme.Warn, ui.Heading);
-        else ui.Paragraph($"Then {LapsOf(test)}.", UiTheme.Text, ui.Heading);
+        else ui.Paragraph($"Then {Format.Count(test.Wanted, "clean lap")}.", UiTheme.Text, ui.Heading);
     }
-
-    /// <summary>For what he feels every lap is good enough.</summary>
-    private static string LapsOf(TestView test) => Format.Count(test.Wanted, test.IsByFeel ? "lap" : "clean lap");
 
     /// <summary>One change, large enough to be read from the seat.</summary>
     private static void DrawToDo(Ui ui, SettingChange change, bool done, string words)
@@ -97,7 +94,7 @@ public sealed partial class SetupPage
 
     private static void DrawDrive(Ui ui, TestView test)
     {
-        Headline(ui, $"Drive {LapsOf(test)}");
+        Headline(ui, $"Drive {Format.Count(test.Wanted, "clean lap")}");
         ui.List.Text(ui.Take(ui.Px(26)), $"with {test.Now.Name}", ui.Heading, UiTheme.Text);
         var line = ui.Take(ui.Px(40));
         for (var i = 0; i < test.Wanted; i++) Circle(ui, line, i, 18, i < test.Laps);
@@ -186,16 +183,13 @@ public sealed partial class SetupPage
 
     private static void DrawEvening(Ui ui, SetupLab lab, TestView test)
     {
-        // By feel the setup that it began with is not driven again.
-        var first = test.IsByFeel ? 1 : 0;
-        using (ui.Card(test.IsByFeel ? "What the engineer brings" : "This evening", $"{LapsOf(test)} in every run.")) DrawRuns(ui, [.. test.Runs.Skip(first)], test.First, (test.Phase == TestPhase.Done ? test.Runs.Count : test.At) - first);
+        using (ui.Card("This evening", $"{Format.Count(test.Wanted, "clean lap")} in every run.")) DrawRuns(ui, test.Runs, test.First, test.Phase == TestPhase.Done ? test.Runs.Count : test.At);
         if (test.Phase != TestPhase.Done && ui.Button("End the test", ButtonLook.Quiet)) Ask(ui, lab.Stop);
     }
 
     private static void DrawSoFar(Ui ui, TestView test)
     {
-        // Two laps by feel are no comparison.
-        if (test.Results.Count == 0 || test.IsByFeel) return;
+        if (test.Results.Count == 0) return;
         using var card = ui.Card("So far");
         var most = MostOf(test.Results.Select(result => result.Found));
         foreach (var (who, found) in test.Results)

@@ -1,136 +1,22 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o app -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
-cat > whole.ps1 <<'PS'
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Runtime.InteropServices;
-public static class W {
-  [StructLayout(LayoutKind.Sequential)] public struct R { public int L, T, Rr, B; }
-  [DllImport("user32")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32")] public static extern bool SetCursorPos(int x, int y);
-  [DllImport("user32")] public static extern void mouse_event(uint what, int x, int y, int d, UIntPtr extra);
-  [DllImport("user32")] public static extern void keybd_event(byte key, byte scan, uint what, UIntPtr extra);
-  [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string kind, string title);
-  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out R place);
-  [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr window);
-  [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("kernel32")] public static extern bool QueryProcessCycleTime(IntPtr process, out ulong beats);
-  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Mode {
-    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device; public short Spec, Driver, Size, Extra; public int Fields, X, Y, Turned, Fixed;
-    public short Color, Duplex, YResolution, Option, Collate; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Form; public short Pixels;
-    public int Bits, Width, Height, Flags, Frequency, A, B, C, D, E, F, G, H; }
-  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsW(ref Mode mode, int flags);
-  public static int Screen(int width, int height) { var mode = new Mode(); mode.Size = (short)Marshal.SizeOf(typeof(Mode)); mode.Fields = 0x180000; mode.Width = width; mode.Height = height; return ChangeDisplaySettingsW(ref mode, 0); }
-}
-'@
-[void][W]::SetProcessDPIAware()
-"screen: $([W]::Screen(1920, 1080)), now $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
-Start-Sleep 2
-(New-Object -ComObject Shell.Application).MinimizeAll()
-$its = [Windows.Automation.AutomationElement]
-function Shot($name) {
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
-    $picture.Save("$PWD/out/$name.png")
-}
-function Place($title) {
-    $r = New-Object W+R
-    if (-not [W]::GetWindowRect([W]::FindWindowW('wesimracers.overlay', "wesimracers $title"), [ref]$r)) { return $null }
-    [pscustomobject]@{ X = $r.L; Y = $r.T; Wide = $r.Rr - $r.L; High = $r.B - $r.T; Right = $r.Rr; Bottom = $r.B }
-}
-function Say($title) { $p = Place $title; if ($p) { "$title $($p.X),$($p.Y) $($p.Wide) x $($p.High)" } else { "$title is not there" } }
-function Down { [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) }
-function Up { [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
-# Takes hold there and pulls. Says how far the edge is behind the mouse 30 ms after every step.
-function Drag([int]$x, [int]$y, [int]$dx, [int]$dy, $watch = '', [switch]$holds, [int]$steps = 24) {
-    [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200; Down; Start-Sleep -Milliseconds 80
-    $late = @(); $from = if ($watch) { Place $watch }
-    for ($i = 1; $i -le $steps; $i++) {
-        [void][W]::SetCursorPos([int]($x + $dx * $i / $steps), [int]($y + $dy * $i / $steps)); Start-Sleep -Milliseconds 30
-        if ($watch) { $now = Place $watch; $late += [Math]::Abs(($now.Right - $from.Right) - [int]($dx * $i / $steps)) }
-    }
-    if ($watch) { Write-Host "  behind the mouse, pixels: $($late -join ' ')" }
-    if (-not $holds) { Start-Sleep -Milliseconds 100; Up; Start-Sleep -Milliseconds 700 }
-}
-function Having($property, $value) { New-Object Windows.Automation.PropertyCondition($property, $value) }
-function Window { $its::RootElement.FindFirst('Children', (Having $its::ClassNameProperty 'wesimracers.window')) }
-function Things($name) { @((Window).FindAll('Descendants', (Having $its::NameProperty $name))) }
-function Press($name) { (Things $name)[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 1 }
-function Choose($name) { foreach ($one in Things $name) { try { $one.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 1; return } catch { } }; Write-Host "PROBLEM cannot choose $name" }
-function Value($name) { foreach ($one in Things $name) { try { return $one.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value } catch { } try { return $one.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch { } }; 'nothing' }
-$data = Join-Path $PWD 'data/whole'; New-Item -ItemType Directory -Force $data | Out-Null
-# His sizes as the version before wrote them.
-$on = @{}
-foreach ($one in @(@('relative', 1.36, 40, 640), @('standings', 1.3, 1250, 60), @('fuel', 1, 700, 960), @('info', 1, 40, 60), @('weather', 1.1, 40, 140), @('tyres', 1, 40, 900), @('map', 2, 760, 420), @('heart', 1.5, 560, 60), @('now', 1, 520, 200))) {
-    $on[$one[0]] = @{ on = $true; placed = $true; showInGarage = $true; textSize = $one[1]; x = $one[2]; y = $one[3] } }
-@{ format = 1; general = @{ firstRunDone = $true }; look = @{ textSize = 0.8 }; overlays = $on } | ConvertTo-Json -Depth 5 | Set-Content -Encoding ascii "$data/settings.json"
-$app = Resolve-Path 'app/wesimracers.exe'
-function Start-It { $script:p = Start-Process $app -ArgumentList '--data', "`"$data`"", '--no-sound' -PassThru; $null = $script:p.Handle; Start-Sleep 6 }
-Start-It
-Choose 'Overlays'; Choose 'Info'
-Press 'Move overlays on screen'; Start-Sleep 3
-Shot '1-arranging'
-"at first: $(Say 'Relative'); $(Say 'Standings'); $(Say 'Info'); $(Say 'Weather'); $(Say 'Map'); $(Say 'Heart rate')"
-"the page says of Info: size $(Value 'Size'), width $(Value 'Width'), height $(Value 'Height')"
-
-"--- the strong corner of the frame, two pixels outside of Info"
-$i = Place 'Info'; Drag ($i.Right + 2) ($i.Bottom + 2) 260 30 'Info' -holds
-Shot '2-in-the-middle-of-pulling'
-Up; Start-Sleep 1
-"$(Say 'Info'); the page says: size $(Value 'Size'), width $(Value 'Width'), height $(Value 'Height')"
-"--- the name of the relative, like the title of a window"
-$r = Place 'Relative'; Drag ($r.X + 20) ($r.Y - 10) 300 -100
-$n = Place 'Relative'; "moved by $($n.X - $r.X), $($n.Y - $r.Y); $(Say 'Relative')"
-"--- standings: over the right edge of the screen, and over the left one with its other side"
-$s = Place 'Standings'; Drag ($s.Right - 3) ($s.Y + 200) 900 0 'Standings'; Say 'Standings'
-$r = Place 'Relative'; Drag ($r.X + 2) ($r.Y + 60) -900 0; Say 'Relative'
-"--- the lower edge of the standings in line with the lower edge of the map, by the mouse alone"
-$s = Place 'Standings'; $m = Place 'Map'; Drag ($s.X + 60) ($s.Bottom - 2) 0 ($m.Bottom - $s.Bottom + 6); $s = Place 'Standings'; "standings end at $($s.Bottom), the map at $((Place 'Map').Bottom)"
-Shot '3-pulled'
-
-"--- all sizes in one go: what the processor and the memory have to give for it"
-$m = Place 'Map'; $beat = (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0').'~MHz' * 1e6
-$p.Refresh(); $before = $p.PrivateMemorySize64; $a = [uint64]0; [void][W]::QueryProcessCycleTime($p.Handle, [ref]$a); $clock = [Diagnostics.Stopwatch]::StartNew()
-$r = Place 'Relative'
-for ($k = 0; $k -lt 3; $k++) { Drag ($r.Right - 3) ($r.Bottom - 3) 700 260 -steps 60; Drag ((Place 'Relative').Right - 3) ((Place 'Relative').Bottom - 3) -900 -330 -steps 60; $r = Place 'Relative' }
-$b = [uint64]0; [void][W]::QueryProcessCycleTime($p.Handle, [ref]$b); $p.Refresh()
-'{0:F1} % of one core while he pulls, private memory {1:F1} MB before and {2:F1} MB after' -f (($b - $a) / $beat / $clock.Elapsed.TotalSeconds * 100), ($before / 1MB), ($p.PrivateMemorySize64 / 1MB)
-
-"--- the app is closed while he pulls"
-$held = Place 'Info'
-Drag ($held.Right - 3) ($held.Bottom - 3) -120 -14 'Info' -holds
-"in his hand: $(Say 'Info')"
-$places = @{}; foreach ($t in 'Relative', 'Standings', 'Map', 'Weather', 'Heart rate') { $places[$t] = Say $t }
-taskkill /PID $p.Id | Out-Host
-$ended = $p.WaitForExit(15000); Up
-"ended: $ended, code $($p.ExitCode); windows left: $(@('Info', 'Info (name)', 'Relative') | Where-Object { [W]::FindWindowW('wesimracers.overlay', "wesimracers $_") -ne [IntPtr]::Zero })"
-$kept = Get-Content -Raw "$data/settings.json" | ConvertFrom-Json
-"the file: format $($kept.format), look $($kept.look.textSize), info $($kept.overlays.info | Select-Object textSize, wide, high, x, y, anchor | ConvertTo-Json -Compress)"
-Start-It
-Choose 'Overlays'; Choose 'Info'; Press 'Move overlays on screen'; Start-Sleep 3
-"started again: $(Say 'Info') (before the last pull $($held.X),$($held.Y) $($held.Wide) x $($held.High))"
-foreach ($t in $places.Keys) { $now = Say $t; if ($now -ne $places[$t]) { "PROBLEM $($places[$t]) and now $now" } }
-"--- killed while he pulls"
-$held = Place 'Weather'; Drag ($held.Right - 3) ($held.Bottom - 3) 90 12 -holds
-Stop-Process $p -Force; $p.WaitForExit(); Up
-Start-It
-Choose 'Overlays'; Choose 'Weather'; Press 'Move overlays on screen'; Start-Sleep 3
-"started again: $(Say 'Weather') (before the last pull $($held.X),$($held.Y) $($held.Wide) x $($held.High))"
-"--- back to the start size by a double click on the name"
-$w = Place 'Weather'; [void][W]::SetCursorPos($w.X + 20, $w.Y - 10); Start-Sleep -Milliseconds 300; Down; Up; Down; Up; Start-Sleep 1
-"$(Say 'Weather'); the page says size $(Value 'Size')"
-"--- arranging ends by the keyboard while he pulls"
-$held = Place 'Weather'; Drag ($held.Right - 3) ($held.Bottom - 3) 200 26 -holds
-$inHand = Say 'Weather'; Press 'Done moving'; Up; Start-Sleep 2
-"in his hand $inHand, afterwards $(Say 'Weather')"
-Press 'Move overlays on screen'; Start-Sleep 2; "and arranging again $(Say 'Weather')"
-Shot '4-at-the-end'
-Press 'Done moving'
-Stop-Process $p; $p.WaitForExit()
-"--- log"; Get-Content "$data/logs/*.log" | Select-String ' error | warn ' | Select-Object -First 20
-PS
-powershell -ExecutionPolicy Bypass -File whole.ps1
-rm -rf app
+mkdir -p lab m work/ears work/better-ears && base64 -d <<'X' | gunzip > lab/says.json
+H4sICLwBL2sCA3NheXMuanNvbgDVnc9v28gVx/+Vgc+p4TjZzW4uQfZHuzkU2y0W6KEoFiNxaI1EclQOKcUq9uRL4OiQLnJJ3B7cBVysgAUCtwWaFnCBCjlQXuR/6H/S9x4pW5YpkkORFg0EsCQbnM+T5v36zhPz2z9sSWvrIbu7s7Nzh2053NuDZ1vC24JnmtPvtr5QQ2Zzn0nNgo5gjuCW8B/hX7S5FvgXoQ65gy8MlGzTK72Hffcb7oin+KojBsLBVeCx7HP8fed8zOGq58+il9EZXtnizDl/Ji0RnT3a+vYOqwbMUaF1hav/0OYt4S9S7d48FQ/E8rtlf2Mpn2/23XJDt+WI5Tesza1wkWvnKtfskMD+eP4iesuiyYhN30SviO78hRW9XsK7m4nnhu0Os0PhMEuxJ8wTwmKBYrb0pO7k7LiUT/Y6qXv+bDYOZgfM7p4/CwH5FSxFjxiPJsyLqVkAFqBREy+azA5qMuHa3iy2C8AEfmEBPEd8xrvEDktxBIfF6sNe3rzXd8juCmaZDj37Ti5yy5rA03Y3hSnNvaCe93x3JfpjF2BtrgPhgzdyj1yyDd7ZEh3pWfnRNXOnREcu4uEWPoIlIGZYsAQEjR4YAs9asgMPurhODbwpQTcjhkxPXPI9gJ2e6CB6jQHkhReHkd5FZGn97x//RmjwyZqoU4Jy9t7Y7LucHqy7wrZXuGJ09O55MV5wyCXkeyuRvxaOw1zBhh0R4/pcekwH3A/0dl7EzggcAVKi540lG0ZHxPn0/JnoepDAAgLGBaqmTAvK2bsgDTR6ewOk1+Pw8oe/s0TpECXkOuIkByNS8CmGpLGr1QG7MvZmlIil3tj7mclCORbjvmDuPgv2faGLFLH52eH8mRoO4cLgQi74F5J1wbv0o8rQUiJqhqMvUmFurRMsNWjm1v31v2Pp0bFAhQhos0O4cpJ2XExNtNcm0evREt8HK/l+01FYZ2ONLb09RGw7XOvcEjbDg4EPy1SssOfF9QQCOgH2HEqeleKlR8LsjzakqyY1HcF1iQ3yTbVs12NfTlt3U2QrAl1eXV8c78PVwTipFfqh7gjNhtAdMojGQehDSIZVve31WvbLQqEP5S/U6bAGOq5FqyBrdAYr4YMB97brwS7S0C8Wl1eLSACfHc4OoJQcEXs0AUefxPR/On8xp49e1YZv2vk34k0vpgvsFqDGdFQA/MFK8E+hYn2CFcY+U1RyaBFHfxZ6gXSoCBG5/VN2uOhhsQEOSEWG6LLzcfQSqg9g15epikFZMDsAjx3SbxgaklY5V2uKsWawhi31GpKvIiy4cW964lGTSFbAz9iM6RtIg6PL9MxmYw+31sTB4nZyE3aUEhWq+1A+ykhWPGBDHmt9e7wPJgnmwE++p9ZUF4ZQKeG1R1iQHyNXn9zbY078hOOralg9awFlYXeJE1WnK6jyCqusEdZYUNjcG1tMTNi5gjobw7Vn41HcRx5jBUq44ITMiZ9FLwh4drhE/PFK4k/UU9ZST++AI3b4QDAOKcprQ14SxmLCAm0rrgB6ml08ukPxpDM9GQAlFQbjd897sF2i19sVw5prCkj5MqF9Saxd1oFEiSvAfohBIUhUTpqvKezmU8q6McuoCeXe0rurj1OekFdB/xn43LZlO9HomCvWVRXwfAfLIxZEZ+j3tuxdanOkhzyqGLKAvrDgTckhzxEU1AEKMtMTO5r0rii0idBUOaep3HDzb2VB4WE3k1Fe0WLTOFcfivxCguO46Ds6dF3uQzFjY68KrWoAxY30gm1TFWJRRIZ4LgcxEi4BkC54TXQGz/Bl8Kq4baXEK3VcwmAlI7drssBYqIhtSDdh0YIF/NrYCwgZO1fJo8lgLuNC4tKYuNzodfRWQvU7iOWgWA0KYk13Uh99GbFj/Td/N7Or9QW0tY5qQ6gnVfoJa/m8J5it/Li9DaoQQjDsSXBZJ8kqw6Sib6ELi26P2XRSf9Hn0gOvXkMMZx3i85QsI+RGrCihkDTx0zCepbg4joFW9i2ZElessTHg1a3krIbMITnrQrZKNehe9rk59/ZRAtKkocf9Lkmb2B9UNGoBTPJSfRvNNXVodhdnRJJm4VE99OWnLOb0HJtx2kAAPh+8STqyuqDLzVhkEmMhkfS8NVGvN2BR4u1efT70mZq3EMJT4V4yIULO2vEF5DjlUyOs15RC5oMg1ElID+jtiyGRJOhgDJJk4MskRB31dc2GmE1gLAxAxf3wxMOqwl4ckpqHnPf/pGALfw4WKXopdt/aTTJWUxr62RjPbSzaIRNDZBlLFk+2+sHPPvn1ojFfhfBWKmZzJ4CO2OeMt3kLch5nbeX70uJlPGVRwh0C04ufDt49D+KJQcgRwfSEloIQ0OOt+MAATw7GCisTa3pSnwGG50hNoy/mDM01wLg6qoL/wxx+h01/gAtY0oY235v+Fe1QzJn+mD/unL97sCSKjvDys++g97EF1aZ4hK/JDPh1PNHr10VdUIZsHrfZUVEjmAsrlFWRP8gi/1q4LPCnf/G0BBf1OHOl1+HMBhuCcmrl4mQZ4cH15w46kuiiuApYEJ0Ct+0nRkBHv18PuFnF0xDmQmpm47CNz4rWxP4oC/uXItQIKZVmQgfT7xVzQ7Tg9yGC509cZewSV8wO9RxtdjjCBc7HaMLs8KcD5oK/yjgf9RbodW34xYTOJhtgNLLaNPrCamflNnycbQMq75oDM/csBeWWKyAzUeXVUQPhl1E7F03A+QQ+ANAROOplHWYR9BhW0/PSa3ag4O9wxbrwzQ6qmoVeSNhsKr35PO3a+Ls7WfifhyyY/p25XGrmT4/70iKvZcIR60zZgr+imqroKz940AmtBIeLI/Q+A0hnKT1VQ1lMpWwAp9l51YYoiwuRa7Heze4WoKCCbkFB1S5dIaFPsOZFFY0Ni3UFlSRhYL8AjH0faimXXovO4Lm1UF3hJDHXdeKbyimNYjcXU5qEby6lrEu/m0X/JZ4VAHIwPWbcl7pNzQRUUz6HK8O/dugPONMiyJ/oytpCccnEn8ZeSyIQaaC6F7cW5+O4nILSi1tgSjySHEZn0asBPKXBY6y1tm/ANnPl5VZZZ6TP3CbLyqg4Ndl3L8u+z8AuFEJtiTP9UMhBm6GFZn0P+xseUDCxpceddcUeC02Kl0IrfdZTEEjAJi1xOYgi2ORw7HEouNh0XLE8/1mLNcZnXo01xFQWarAtxlpRRbbcL3BUIUIc2ugkJWRbecqVI/xOjPLZQDkBX0c7WjivGLK4tATHP02KybHoKQ97IDkiI2lJPLtzguVTixpMMdaRGm2MkabUZEvK6EvV2ZN5uPfz0FchFqTg7XcAPYyTp888hfPaaypMdogZUg2pGo1dHBcBgy4yJawEv0xmt7drIjcTlxpDbaorNQXcXFJakzz/dM9WEuAD4fap55r+ywmkywtmg5ywQzdKUtGExZUhILv9uN2C8s/BAWkX6r9V7lkhu7HW1Cx6MwWqUeyldKn1LXiQm6o41FYcmyEo5SQO3dEYh1vdyM/0BFZIWiFse0bYF9HZB/ZAyTjH/FikFvzyAz8NYF9n3Gfz+OsM+6xDn3n096lyY0EAfFboPbznEt5BDBMXsyRYRsKb0FC6+ZZab/wHS7C5HoBuC4XZCL8HwfErDvvMukxnydxHYnwiyg2p/yHZ7ix6ZV1rduqys8TA0G211GzE6JZaWWooqWZbM48ov/QsOtxBNfzKoc/83CdcV88C6/BE8js8qxTOPkri149/Lo+AasU3E7AaRW6qWDUJ3liiWhP+3pWvmOpF8v/+59NwerwwRguZleFIeQHptv/Q4gNhr/rOGlWRdGX4SdempDq/PL5YA2ZKBhH5M5A3j5kS/h0eWqJRlOnhW+S3bkakdzNIH4P/gFNZUgfca0tOM1PHeK1CQ9J5Hz6dhAi8qwvd3c/TXVoBMw8uAVXf9M21Gx5XB5wWf7N2waZxrwfd7L2wYd4V2zc7P5dj3s3xNge/qcNcedmqh6KQ3p8bFODKQwR2ZdyZ48Xfn+JLdP3KKdMCbH5AuHHKlK1aQPS4acz0SiA/rZpw3svg/CqU0x88NuBQ2QdQtGj4ydzpj/lhNfsj7wKJi5ooB0cS9FUxaNfhIdYtsmrA9Jyf+WHfMOD1bJ/9Gd8s3so4mVU2GSHeX4n4ucPaqo23OaNA7gl/IJWGdtJjzsLABH6r8WJmQurtAmk/c/LOwSiv8P478+DuQVB/fwpWXVmdzJq+IRvxpXhw4v0p3UcC2s0lwb9eQ1PKhcxtdEutTA3dGVvxdpq5QqLMyve1GfpBRgT5Wnh7NKrdCnUgATnuFwK8SWGc0TQElGO9XrNIt5N49zw6VvGkNi4GYeT9Ka6XNBBkFqx6keg0dcFLX12o3hjjlrLRxhg2nk22pUx7WqE9H6605/Fg+qPmrgDfpy86CLcvRRtvcuQ4hb4fk9O1vj/F8T5coIc3cEyWwIyscZHZnxX+xbVby1VFbNy2bprXuG/dMHC5xrUs9IOV0F+AT0iv3eGWukNZjXJMSz0VBf6jjawdgb1LX8Z3m4VEBVenu7GA4yEzVpWqp4WuHNS4ed0YqHH/uinSEi1sOdSPMtLHr0IBu12LvVDiqKiH5ZHSUB2FkDQC2YbHHa6DwtJ23rboY2IAclgy+j6+E1gPVkVXi9edHdJ/4CR78Ax88XLpFP2zPsPMG+PbYphhQ31LzCrTiFdq2scZpn02/Rsec0Ha8sFELMZYIHEC6dGazbgF/k5X7lJ2Qluo3GIBaQy4QMWQpo30BghNm+CbRyzRwBaB/N3/AVsgRqghdAAA
+X
+base64 -d <<'X' | gunzip > lab/speak2.py
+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
+X
+base64 -d <<'X' | gunzip > lab/measure.ps1
+H4sICNkBL2sCA21lYXN1cmUucHMxAG1U227jNhB991cMWAOSUNF1douiULBAnFsTtN4EsYs8OG7BSmOLG4kUSHodV6t/36HkW5LVAyEODzkzZ87MT3CuXQ7PUmUW9AJQGAs5reByBCtKWvTKH64l4bxxIZW0OWZQGb00okxgnQvnjzawNtJhDLleQ6HVEiTZxTPaGITK9jhyUFRoQCFmdtCrBL0SzqwzUi3n/VFVxbDfTVrvR4ZL4cTR9m7lop6/A58gfECri6/I7wXF6o3RwP+eQnvrPcJbd5DPuOa3Dkto1+mmQriUBlOnzQb4tTYpgvcG34BW/nlVFKed4d2zPqad4y7+95jO3sF6C21QpDmE/UKo5UosEaSCs/AsDFAFMfg1iskQVI6fP3hL99MZ0bYYy68mQRRFUPeAvtnt3eBaFjhPkkdfllFRTPHFhaxN+8mic8SgHXyxWjG6X7MlKjSiYEnNFtJY97BSl1ohS5xZYRMzVEtJNTMeQHdac8zWwih6aJSmWDnMWHISs10aLGEB/Az7tGYnc9oGrGmCqA2yv9BFRlL4BGxLyVP/wMJsOI8YkVhq62k+q5vuEikvRetZnThhHL/f7lsd8JFZrkpU7i9JtxjnrZwZ27piDDjPvBxYxwTzlnth7TQ3K3KmqLL08s7J4IakW2DreJ0TnxBypd3xub16IX6zHfH+O1R0q3Wq5x94iHSNVpZGpEjtxq+M0WaUOqkVTMiDcsXmQisqzwpJbo85GuR3/30hMUIN/X8HtxlwhYcQaN9E/sgTNdu6JOvckxbOxqQxUsFYvIT9UC4oqLe4H14m9qEBLCzS6ZA8xLA7vTfyq3A4xpK6YyL/x99+hV/gZHxOmHAPQvH8qA3NluUE3RFiB5hqJ4otI9pMZYmdaYKp9s0BzZ7Prs6TApEKPJZFIW0Hgo/DYYvqsEE9TG5ukrJMrG2gPmkSQJXRsGrHV/2hAbFwVI76Y3I9bMAGwIkPXxmSAvrYjrQXHxj2Fb7QGfr0jm0+aOAHXBunN0avUum91oTMvB5awgd/4sZ6+gMAsR2MCY3Wll8oW4KBkvLRjs9jWHeEArUvpbc3VzsWwfmI6g9H6W0LK0kOzZtAqu2oCXyPZH6KtD+cECWawMd1oatNNxh3HfTUXuvmBhlp2r3tWX6EOCWI3xGZr0EJHXnivdJJ8m+fLzNqyyuV6syn+/f0+vcftQLwUjhKJfiHE4MNJdj0vgPIN5jI1AYAAA==
+X
+get() { curl -sSL --retry 8 --retry-all-errors --retry-delay 15 -o "$2" "https://huggingface.co/$1" || echo "failed $1"; }
+N=istupakov/cohere-transcribe-2.0-nano-onnx/resolve/f9ea5867af8688f80787dc1eac46125de7d4d30b; for f in vocab.txt decoder-model.int8.onnx encoder-model.int8.onnx; do get $N/$f work/better-ears/$f & done
+O=csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/1b9656b62082e659d631466eedad15e7fa75b2e0; for f in tokens.txt joiner.int8.onnx decoder.int8.onnx encoder.int8.onnx; do get $O/$f work/ears/$f & done
+curl -sSL -o e.zip https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/2.0.4/org.k2fsa.sherpa.onnx.runtime.win-x64.2.0.4.nupkg &
+(cd m; for v in kokoro-multi-lang-v1_0 vits-piper-pt_BR-faber-medium vits-piper-pt_BR-cadu-medium vits-piper-pt_BR-jeff-medium vits-piper-es_ES-davefx-medium vits-piper-es_MX-claude-high; do curl -sSL --retry 5 -o $v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/$v.tar.bz2 && tar xjf $v.tar.bz2 && rm $v.tar.bz2; done; ls) &
+python -m pip -q install onnxruntime numpy scipy 2>&1 | tail -1
+dotnet publish src/Wsr.App -c Release -o app -v q 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u; wait
+python -c "import zipfile; z=zipfile.ZipFile('e.zip'); [open('work/ears/'+n.split('/')[-1],'wb').write(z.read(n)) for n in z.namelist() if n.startswith('runtimes/win-x64/native/')]"; cp work/ears/onnxruntime.dll work/better-ears/; ls -la work/ears work/better-ears app/wesimracers.exe
+date +%T; PYTHONIOENCODING=utf8 PYTHONUTF8=1 python lab/speak2.py lab/says.json m sounds; date +%T
+powershell -NoProfile -ExecutionPolicy Bypass -File lab/measure.ps1 -App app/wesimracers.exe -Sounds sounds -Data work -Out out/ears 2>&1; date +%T
+mkdir -p out/some; cp sounds/en/1002-usual.wav sounds/pt-BR/1020-loud.wav out/some/; ls out/ears; rm -rf app
