@@ -3,6 +3,7 @@ using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Setup;
 
@@ -84,7 +85,7 @@ internal sealed class RunBook
         {
             if (corner.Called.Length > 0) return corner.Called;
             var words = corner.Official > 0 ? $"turn {corner.Official}" : SessionNumbers.WordsFor(corner, corner.Apex, length);
-            return char.ToUpperInvariant(words[0]) + words[1..];
+            return Format.Capital(words);
         }
 
         // The two halves of one turn have the same number.
