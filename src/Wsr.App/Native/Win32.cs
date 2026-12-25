@@ -179,6 +179,9 @@ internal static unsafe partial class User32
     [LibraryImport("user32", EntryPoint = "LoadCursorW")]
     public static partial nint LoadCursor(nint instance, nint name);
 
+    [LibraryImport("user32", EntryPoint = "LoadIconW")]
+    public static partial nint LoadIcon(nint instance, nint name);
+
     [LibraryImport("user32")]
     public static partial nint SetCursor(nint cursor);
 
