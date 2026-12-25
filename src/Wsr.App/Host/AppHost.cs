@@ -37,8 +37,6 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
-    /// <summary>The page that the last notification was about.</summary>
-    private string _toldOf = "";
 
     public AppHost(Folders folders, bool demo, string? replay, bool noSound)
     {
@@ -93,12 +91,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     }
 
     /// <summary>For a driver who has no window of ours before him: a notification of Windows, and a click on it opens the settings. Never while a game has a session.</summary>
-    /// <param name="page">What it is about. Empty when the window shall open as he has left it.</param>
-    public void Tell(string title, string text, string page = "")
+    public void Tell(string title, string text)
     {
-        if (_parts.Loop.Status.Connected || MainWindow.IsInFront) return;
-        _toldOf = page;
-        _tray.Notify(title, text);
+        if (!_parts.Loop.Status.Connected && !MainWindow.IsInFront) _tray.Notify(title, text);
     }
 
     public int Run(bool openWindow)
@@ -316,16 +311,18 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case OpenMessage:
                 OpenSettings();
                 return true;
-            case QuitMessage:
+            // Close comes from other programs, for example one that starts and ends others with the game. Left to Windows it would take only this
+            // window away: the app would run on, and nobody could open, end or start it any more.
+            case QuitMessage or User32.WM_CLOSE:
                 User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is Tray.NotificationClicked:
-                if (_toldOf.Length > 0) _shell.Open(_toldOf);
-                // There the downloads have a tab of their own.
-                if (_toldOf == "Setup") Service<ShopDesk>().OpensPage = true;
+                // Notifications tell about setups only.
+                Service<ShopDesk>().OpensPage = true;
+                _shell.Open("Setup");
                 OpenSettings();
                 return true;
             case TrayMessage when (uint)l is User32.WM_RBUTTONUP:
