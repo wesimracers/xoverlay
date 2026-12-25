@@ -1,11 +1,3 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-ls -la out/app
-powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
-powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-long' -Settle 40 -Seconds 60 -Profile ''
-rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
-
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~Timing|FullyQualifiedName~Finish|FullyQualifiedName~Strategy|FullyQualifiedName~Incident|FullyQualifiedName~Door|FullyQualifiedName~DayOne"; for n in 44118 44218 33328 33344 34089 31414 14489; do WSR_NIGHTS=1 WSR_NIGHT=$n dotnet test tests/Wsr.Core.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~RaceNightGameTests" | grep -E "Passed!|Failed!|became"; done; sed -i "s/var stops = LapsToGo > 1 || mine.InLane > 0 ? Lost(mine, driving - (mine.Pace \/ 2), 0, out _) : 0;/var stops = Lost(mine, driving - (mine.Pace \/ 2), 0, out _);/" src/Wsr.Core/Race/RaceFinish.cs; dotnet test tests/Wsr.Core.Tests -c Release --nologo -p:RunAnalyzers=false --filter "FullyQualifiedName~On_the_last_lap_nobody|FullyQualifiedName~A_tank_that_just"
