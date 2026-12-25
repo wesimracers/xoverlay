@@ -153,9 +153,10 @@ public sealed class AppSettings
 
     /// <summary>
     /// The size of all overlays together, as earlier versions had it, goes into that of every single one, and the width that the panel Now had among its options into the one that every overlay has: one
-    /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size.
+    /// number says how large an overlay is, and on the screen, in OBS and on the phone nothing changes. An older version that reads the file afterwards shows the same size, and so does this one when it reads
+    /// what the older one has written: he goes back for a day, or another Windows user of the same folder has not updated yet.
     /// </summary>
-    internal void TakeEarlierSizes()
+    internal void TakeEarlierSizes(bool hasShapes)
     {
         const string now = "now", width = "width";
         // The phone is a screen of his own and has his look, viewers have another one.
@@ -165,7 +166,7 @@ public sealed class AppSettings
             {
                 if (look.TextSize is > 0 and < float.PositiveInfinity) size.TextSize *= look.TextSize;
                 // One that he has pulled with a version in between keeps its width.
-                if (Format < 2 && size.Wide == 1) size.Wide = 0;
+                if ((Format < 2 || !hasShapes) && size.Wide == 1) size.Wide = 0;
             }
             look.TextSize = 1;
         }
