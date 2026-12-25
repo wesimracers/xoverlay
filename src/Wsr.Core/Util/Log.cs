@@ -10,9 +10,12 @@ namespace Wsr.Core.Util;
 public static class Log
 {
     private const int MaxBytes = 1_000_000, Files = 5, RepeatSeconds = 60;
+    /// <summary>Kinds of files that are not ours. The driver or a shop has named them, perhaps after a person.</summary>
+    private static readonly string[] OfOthers = [".pdf", ".sto", ".svm", ".blap", ".olap", ".ibt", ".duckdb", ".zip"];
     private static readonly BlockingCollection<string> Queue = new(1000);
     private static readonly ConcurrentDictionary<string, long> LastTime = new();
     private static string? _folder;
+    private static Thread? _writer;
 
     public static event Action<string>? Written;
 
@@ -23,7 +26,10 @@ public static class Log
     {
         if (_folder is not null) return;
         _folder = folder;
-        new Thread(Write) { IsBackground = true, Name = "log" }.Start();
+        _writer = new Thread(Write) { IsBackground = true, Name = "log" };
+        // Only now: on a busy PC starting a thread of the lowest priority takes seconds.
+        _writer.Start();
+        _writer.Priority = ThreadPriority.Lowest;
     }
 
     public static void Info(string text) => Add("info ", text);
@@ -45,7 +51,7 @@ public static class Log
 
     /// <summary>
     /// Error messages of Windows and .NET like to contain whole paths, and folders are often called like people. Of each only the
-    /// file stays, "~\settings.json".
+    /// file stays, "~\settings.json", and of one that is not ours only its kind, "~\*.pdf".
     /// </summary>
     public static string Clean(string text) => string.Join('\n', text.Split('\n').Select(WithoutFolders));
 
@@ -58,6 +64,7 @@ public static class Log
         var end = from > 0 && line[from - 1] is '\'' or '"' ? line.LastIndexOf(line[from - 1]) : -1;
         var path = end > from ? line[from..end] : "";
         var file = path[(path.LastIndexOf('\\') + 1)..];
+        if (Path.GetExtension(file) is var kind && OfOthers.Contains(kind, StringComparer.OrdinalIgnoreCase)) file = "*" + kind;
         return $"{line[..from]}~{(file.Contains('.') ? $@"\{file}" : "")}{(path.Length > 0 ? line[end..] : "")}";
     }
 
@@ -65,6 +72,8 @@ public static class Log
     public static void Flush()
     {
         var until = Environment.TickCount64 + 1000;
+        // Now somebody waits for it.
+        if (_writer is { } writer) writer.Priority = ThreadPriority.Normal;
         while (_open > 0 && Environment.TickCount64 < until) Thread.Sleep(5);
     }
 

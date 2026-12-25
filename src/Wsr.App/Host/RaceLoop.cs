@@ -47,7 +47,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop, _isWatched = true;
-    private bool _hurries, _isPunctual;
+    private bool _hurries;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
@@ -59,8 +59,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
-    /// <summary>How often .NET had cleaned up, and how many bytes had been used, when that was last different.</summary>
-    private (int CleanUps, long Used) _before;
 
     /// <param name="comeback">Brings a session back after a restart, null = every start is an empty one.</param>
     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
@@ -143,23 +141,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>What was recorded before a restart is being played into the race state, as fast as it goes. Any thread.</summary>
     public bool CatchesUp => _comeback is { IsFeeding: true };
 
-    /// <summary>
-    /// Whoever has slept for a game without a signal gets his turn last: beside one that takes every core up to sixty milliseconds late, and the rev
-    /// lights with him. So the short steps go first. What takes seconds, like catching up, has no hurry beside a game.
-    /// </summary>
-    private void TakeTurn()
-    {
-        var isPunctual = !CatchesUp && _replay is not { HasWork: true };
-        if (isPunctual != _isPunctual) Thread.CurrentThread.Priority = (_isPunctual = isPunctual) ? ThreadPriority.AboveNormal : ThreadPriority.Normal;
-    }
-
     private void Run()
     {
-        // A signal of the game would lift it still higher than the clock does.
-        Kernel32.SetThreadPriorityBoost(Kernel32.GetCurrentThread(), never: 1);
         while (!_stop)
         {
-            TakeTurn();
             Wait();
             var (began, started) = (Stopwatch.GetTimestamp(), Clock);
             Try("messages", _pumpStep);
@@ -172,9 +157,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
-            if (started < _nextStatus) continue;
-            Publish(started);
-            CleanUpInTime();
+            if (started >= _nextStatus) Publish(started);
         }
         Try("keeping what was learned", () =>
         {
@@ -293,18 +276,6 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
         _framesSeen = 0;
         _worstStep = 0;
-    }
-
-    /// <summary>
-    /// While .NET cleans up, everything of ours stands still. By itself it does that in the middle of any work, and after four megabytes it takes up to five
-    /// milliseconds. Here, after a step and four times as often, it takes half a millisecond, and nobody waits.
-    /// </summary>
-    private void CleanUpInTime()
-    {
-        const long enough = 1 << 20;
-        var (cleanUps, used) = (GC.CollectionCount(0), GC.GetTotalAllocatedBytes());
-        if (cleanUps != _before.CleanUps) _before = (cleanUps, used);
-        else if (used - _before.Used > enough) GC.Collect(0, GCCollectionMode.Forced, blocking: true);
     }
 
     /// <summary>One broken part must never take the others down.</summary>
