@@ -12,7 +12,13 @@ namespace Wsr.Core.Overlays;
 /// <param name="Not">The one game that does not have it.</param>
 public sealed record ColumnSpec(string Id, string Header, string Title, float Digits, bool OnByDefault = true, TextAlign Align = TextAlign.Right, Sim Only = Sim.None, Audience Audience = Audience.Everybody, Sim Not = Sim.None)
 {
+    /// <summary>It is about this sector. Many ovals have only two, and an empty column looks like a fault.</summary>
+    public int Sector { get; init; }
+
     public bool IsIn(Sim game) => game == Sim.None || (Not != game && (Only == Sim.None || Only == game));
+
+    /// <summary>Where the game does not say how many there are, all columns stay.</summary>
+    public bool IsOn(TrackInfo track) => track.SectorStarts.Count < 2 || Sector <= track.SectorStarts.Count;
 }
 
 /// <summary>Who may see it. The stream page leaves the rest out by itself, so no overlay has to remember it.</summary>

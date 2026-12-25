@@ -6,6 +6,7 @@ using Wsr.App.Host;
 using Wsr.App.Sound;
 using Wsr.Core.Buttons;
 using Wsr.Core.Demo;
+using Wsr.Core.Doctor;
 using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
@@ -395,13 +396,13 @@ public sealed class EngineerServiceTests
         // Before he asks something they are for the setup lab.
         room.Apply();
         Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
-        // "How does the car feel?" He has driven some laps.
-        room.Until(() => room.Screen.Card is { Keys: [("Feels better", "The front"), ("Feels worse", "The rear"), ("Feels the same", "It is fine")] }, "what the buttons mean", most: 25);
-        room.Until(() => room.Voice.Spoken.Any(text => text.EndsWith('?')), "his question");
-        room.Until(() => !room.Service.IsBusy, "silence");
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("Testing today?", StringComparison.Ordinal)), "his question", most: 25);
+        room.Until(() => room.Screen.Card is { Proposal: "45 minutes", Keys: [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, "what the buttons mean");
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
-        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("Before or after", StringComparison.Ordinal)), "the next question");
-        room.Until(() => room.Screen.Card is { Keys: [("Feels better", "Before"), ("Feels worse", "After"), ("Next test step", "I cannot tell")] }, "what the buttons mean now");
+        room.Until(() => room.Screen.Card.Proposal == "60 minutes", "a quarter of an hour more");
+        room.Until(() => !room.Service.IsBusy, "silence");
+        Assert.True(room.Service.Handle(new AppCommand(CommandKind.Confirm)));
+        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("What bothers you most", StringComparison.Ordinal)), "the next question");
         room.Until(() => !room.Service.IsBusy, "silence again");
         room.Service.Handle(new AppCommand(CommandKind.Dismiss));
         room.Until(() => room.Screen.Card.Keys.Count == 0, "no question any more");
@@ -523,13 +524,15 @@ internal sealed class EngineerRoom : IDisposable
     public ConcurrentQueue<string> Told { get; } = new();
     public int Shown;
     public bool Drives { get; set; }
+    /// <summary>What the switch "Debug" keeps.</summary>
+    public DebugBook Book { get; init; } = DebugBook.None;
     public string Folder => _folder;
     public RaceMemory Memory => _memory ??= new RaceMemory(_folder, RunAtOnce.Instance);
 
     public EngineerService Service => _service ??= new EngineerService(new EngineerSurroundings
     {
         Race = Race, Screen = Screen, Pits = new NoPits(), Worker = RunAtOnce.Instance, Folder = _folder, Change = change => change(Settings), Send = Sent.Enqueue,
-        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown),
+        Lab = _lab, Cars = NoCars.Instance, Manual = _ => "", Races = Memory, Drives = () => Drives, Tell = Told.Enqueue, Shown = () => Interlocked.Increment(ref Shown), Book = Book,
     }, Sound, Voice, Ears ?? new LocalEars(new EarsStore(Web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), Web, Logins, _folder);
 
     public void Apply(Action<AppSettings>? change = null)
@@ -594,7 +597,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private RaceInfo? _testing;
     private int _asked, _follows;
 
-    /// <param name="garage">He stands in the garage of a test session after some laps, and this watches too.</param>
+    /// <param name="garage">He stands in the garage of a test session, and this watches too.</param>
     public RaceThread(bool isLive, Action<RaceState>? garage = null)
     {
         _garage = garage;
@@ -630,11 +633,7 @@ internal sealed class RaceThread : IRaceAccess, IDisposable
     private void Run()
     {
         const double frame = 1 / 60.0;
-        _race?.RunUntil(_garage is null ? 200 : 600, 0.5, _frame, _ =>
-        {
-            State.Update(_frame, _garage is null ? _race.Info : _testing ??= InGarage(_race.Info));
-            _garage?.Invoke(State);
-        });
+        if (_garage is null) _race?.RunUntil(200, 0.5, _frame, _ => State.Update(_frame, _race.Info));
         while (!_stop)
         {
             _wake.WaitOne(_race is null ? 1000 : (int)(frame * 1000));

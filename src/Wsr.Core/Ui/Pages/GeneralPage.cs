@@ -40,7 +40,7 @@ public interface IDataHome
     bool Enter(string code);
 }
 
-/// <summary>Start, sharing with other Windows users, limits, recording, about.</summary>
+/// <summary>Start, debug, sharing with other Windows users, limits, recording, about.</summary>
 public sealed class GeneralPage : Page
 {
     private static readonly (float, string)[] Processor = [(1, "1 %"), (2, "2 %"), (5, "5 %"), (10, "10 %"), (20, "20 %")];
@@ -48,6 +48,7 @@ public sealed class GeneralPage : Page
     private static readonly (int, string)[] Disk = [(500, "500 MB"), (1000, "1 GB"), (2000, "2 GB"), (5000, "5 GB"), (10000, "10 GB"), (50000, "50 GB")];
     internal const string ShareKeys = "Share your keys too",
         WhichKeys = "Of the AI services, YouTube and Discord. They then use your AI credit too. Sign-ins, as at Twitch, renew themselves and stay your own.";
+    private readonly DebugCard _debug = new();
     private string _sharingNote = "";
     private string? _licences;
 
@@ -65,6 +66,7 @@ public sealed class GeneralPage : Page
         if (desk.StartsWithWindows is { } starts)
             using (ui.Card())
                 if (ui.Toggle("Start with Windows", ref starts, "It sleeps beside the Windows clock until a game runs.")) desk.StartWithWindows(starts);
+        changed |= _debug.Draw(ui, app);
         DrawSharing(ui, app);
         using (ui.Card("Limits", "The game always comes first."))
         {
@@ -91,7 +93,6 @@ public sealed class GeneralPage : Page
                     settings.General.FirstRunDone = false;
                     changed = true;
                 }
-                changed |= ui.Toggle("Write down what the app costs", ref settings.Limits.Debug, "While a game runs, every ten seconds: processor, memory and every overlay, in the log and in the report under Help and updates. For finding out why something stutters. Never names, keys or chat.");
                 if (ui.More("Licences of others") && ui.Filter.Length == 0) ui.Paragraph(_licences ??= Licences(), UiTheme.Soft, ui.Small);
             }
         }
