@@ -126,19 +126,7 @@ THE FREE EARS OF THE ENGINEER
 
 They are no part of this program. Only when you ask for them they are fetched from their own places.
 
-Cohere Transcribe 2.0 Nano, the model that turns speech into text
-By Cohere, https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
-Changed: converted to ONNX with 8 bit numbers by istupakov,
-https://huggingface.co/istupakov/cohere-transcribe-2.0-nano-onnx
-
-ONNX Runtime, which does the arithmetic
-Copyright (c) Microsoft Corporation, https://github.com/microsoft/onnxruntime
-The MIT License, the same text as above
-
-Whoever got his ears with an earlier version has these instead:
-
-Parakeet TDT 0.6B v3
+Parakeet TDT 0.6B v3, the model that turns speech into text
 By NVIDIA, https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
 Changed: converted to ONNX with 8 bit numbers by the sherpa-onnx project,
@@ -147,3 +135,7 @@ https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8
 sherpa-onnx, the recogniser
 Copyright (c) Xiaomi Corporation and the authors of sherpa-onnx, https://github.com/k2-fsa/sherpa-onnx
 Apache License, Version 2.0, https://www.apache.org/licenses/LICENSE-2.0
+
+ONNX Runtime, which does the arithmetic
+Copyright (c) Microsoft Corporation, https://github.com/microsoft/onnxruntime
+The MIT License, the same text as above

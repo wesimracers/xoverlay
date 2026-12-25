@@ -18,18 +18,37 @@ internal sealed class DebugService : IAppService
     {
         _book = book;
         Func<IReadOnlyList<ShownText>> screen = () => overlays.Shown(everything: true);
-        loop.WatchGame(book.Look);
-        loop.Watch(race => book.Follow(race, screen));
+        loop.WatchGame((game, news) =>
+        {
+            var began = System.Diagnostics.Stopwatch.GetTimestamp();
+            book.Look(game, news);
+            Note(began);
+        });
+        loop.Watch(race =>
+        {
+            var began = System.Diagnostics.Stopwatch.GetTimestamp();
+            book.Follow(race, screen);
+            Note(began);
+        });
     }
 
     /// <summary>For <see cref="DebugBook.Link"/>.</summary>
     public static bool Link(string from, string to) => Kernel32.CreateHardLink(to, from, 0) != 0;
 
+    private static double _worst;
+    private static void Note(long began) => _worst = Math.Max(_worst, System.Diagnostics.Stopwatch.GetElapsedTime(began).TotalMilliseconds);
+    public static double Worst()
+    {
+        var worst = _worst;
+        _worst = 0;
+        return worst;
+    }
+
     public string Name => "Debug";
     public string Page => "General";
 
     /// <summary>In the menu and on Home it has a line of its own.</summary>
-    public ServiceState State => ServiceState.Off with { Text = "" };
+    public ServiceState State { get; } = ServiceState.Off with { Text = "" };
 
     public bool NeedsEveryFrame => _book.IsOn;
 
@@ -42,7 +61,7 @@ internal sealed class DebugService : IAppService
     /// <summary>What he asks with a button belongs to the talk like what he says.</summary>
     public bool Handle(AppCommand command)
     {
-        if (command is { Kind: not CommandKind.Talk, Released: false }) _book.Say("YOU", $"(button: {command})");
+        if (_book.IsOn && command is { Kind: not CommandKind.Talk, Released: false }) _book.Say("YOU", $"(button: {command})");
         return false;
     }
 

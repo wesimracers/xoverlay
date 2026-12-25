@@ -231,7 +231,7 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
                 }
                 _question = $"q{++_questions}";
                 Post(hearing, new LiveHeard(text));
-                Post(hearing, new LiveQuestion(_question, text) { Certainty = session.Certainty, Raw = session.Raw, Other = session.Other });
+                Post(hearing, new LiveQuestion(_question, text) { Certainty = session.Certainty, Raw = session.Raw });
             }
         }
 

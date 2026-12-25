@@ -94,7 +94,7 @@ public sealed class MovingTests
     [InlineData(1.5f, 1.4f, 1)]
     public void No_text_touches_the_edge_of_its_overlay(float text, float rows, float padding)
     {
-        var look = new LookSettings { TextSize = text, RowSpacing = rows, Padding = padding };
+        var (look, settings) = (new LookSettings { RowSpacing = rows, Padding = padding }, new OverlaySettings { TextSize = text });
         foreach (var moving in (bool[])[false, true])
         {
             Race.Value.Example = moving;
@@ -102,7 +102,7 @@ public sealed class MovingTests
             {
                 // The chat shows as many lines as fit, and the upper one may be cut.
                 if (overlay is ChatOverlay) continue;
-                var list = CockpitStage.Draw(Race.Value, overlay, CockpitStage.Dress(overlay, Race.Value.Race.Info, 15, null, look), new DisplayList());
+                var list = CockpitStage.Draw(Race.Value, overlay, CockpitStage.Dress(overlay, Race.Value.Race.Info, 15, settings, look), new DisplayList());
                 var inner = new Box(0, 0, list.Width, list.Height).Inset(2);
                 foreach (ref readonly var command in list.Commands)
                     if (command.Kind == DrawKind.Text && CockpitStage.InkOf(list, command) is { IsEmpty: false } ink && ink.Intersect(inner) != ink) Assert.Fail($"{overlay.Spec.Title}, moving {moving}: \"{list.TextOf(command)}\" at {ink} in {list.Width} x {list.Height}");
@@ -131,8 +131,7 @@ public sealed class MovingTests
         foreach (var size in (float[])[0.6f, 0.8f, 1, 1.5f])
         {
             Race.Value.Example = true;
-            var look = new LookSettings { TextSize = size, Padding = 0.5f };
-            var list = CockpitStage.Draw(Race.Value, new RadarOverlay(), CockpitStage.Dress(new RadarOverlay(), Race.Value.Race.Info, 15, null, look), new DisplayList());
+            var list = CockpitStage.Draw(Race.Value, new RadarOverlay(), CockpitStage.Dress(new RadarOverlay(), Race.Value.Race.Info, 15, new OverlaySettings { TextSize = size }, new LookSettings { Padding = 0.5f }), new DisplayList());
             Assert.Contains(list.Commands.ToArray(), command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution && command.Box.Width >= 3);
         }
     }

@@ -59,10 +59,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.Changed += Apply;
         Bus.Add(HandleOwn);
         foreach (var service in _parts.Services) Bus.Add(service.Handle);
-        _parts.Overlays.Moved += (id, place, screen) =>
+        _parts.Overlays.Moved += (id, place, screen, size) =>
         {
             var (layout, game) = (_parts.Overlays.Layout?.Name ?? "", _parts.Overlays.Game);
-            Post(() => SavePlace(id, place, screen, layout, game));
+            Post(() => SavePlace(id, place, screen, size, layout, game));
         };
         _parts.Overlays.Clicked += Bus.Send;
     }
@@ -149,11 +149,15 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _store.ForgetSteps();
     }
 
-    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layout, Sim game)
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, OverlaySize size, string layout, Sim game)
     {
         _store.ReloadIfNewer();
         if (Overlays.FirstOrDefault(overlay => overlay.Spec.Id == id)?.Spec is not { } spec) return;
-        Settings.Change(spec, game, settings => Placement.Store(settings, place, screen.Area, screen.Id), Settings.Layouts.Find(known => known.Name == layout));
+        Settings.Change(spec, game, settings =>
+        {
+            Placement.Store(settings, place, screen.Area, screen.Id);
+            settings.SetSize(size);
+        }, Settings.Layouts.Find(known => known.Name == layout));
         Save();
     }
 
@@ -209,7 +213,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void OpenSettings()
     {
         _store.ReloadIfNewer();
-        MainWindow.Open(_shell, this, _tray.AppIcon);
+        MainWindow.Open(_shell, this, _tray.AppIcon, Folders.Own);
     }
 
     private void SwitchLayout(string name)
@@ -230,6 +234,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         // Another Windows user may be signed in too, with his own copy of the app on the same file: neither may write over the other.
         if (Folders.Data != Folders.Own) _store.ReloadIfNewer();
         var loop = _parts.Loop.Status;
+        if (loop.Connected) Log.Info($"trial {loop.WorstStepMs:F3} {DebugService.Worst():F3} {GC.CollectionCount(0)} {GC.CollectionCount(1)} {GC.CollectionCount(2)} {GC.GetTotalPauseDuration().TotalMilliseconds:F2} {_parts.Worker.Busy.TotalMilliseconds:F1}");
         // Forgotten on the way to the track, it would let overlays catch clicks and show examples in a race. A game that has closed leaves its last moment behind.
         if (_arranging && loop is { Connected: true, Moving: true } && !_demo) Arrange(false, "");
         _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);

@@ -23,11 +23,10 @@ internal sealed record HeardFile(string Name, double Sound, string Raw, string R
 /// <summary>Lets the ears that are set up on this PC listen to sound files, those that the switch "Debug" has kept, for example, and writes down what they hear and how sure they are.</summary>
 public static class HearTrial
 {
-    /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. </param>
+    /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. Gets heard.md and heard.json.</param>
     /// <param name="settings">Those of the driver. Only read.</param>
-    /// <param name="page">What it is written into, as *.md and as *.json.</param>
     /// <returns>False when nobody can listen, or there is nothing to listen to.</returns>
-    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop, string page = "heard")
+    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop)
     {
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.wav").Order(StringComparer.Ordinal).ToList() : [];
         if (ears.Part is not { } listener || files.Count == 0)
@@ -42,7 +41,7 @@ public static class HearTrial
         foreach (var file in files)
         {
             all.Add(await HearAsync(file).ConfigureAwait(false));
-            Write(Path.Combine(folder, page), listener.Provider, all);
+            Write(folder, listener.Provider, all);
             tell($"{all.Count} of {files.Count}: {all[^1].Name} -> {(all[^1].Fault.Length > 0 ? all[^1].Fault : all[^1].Raw)}");
         }
         return true;
@@ -81,10 +80,10 @@ public static class HearTrial
         }
     }
 
-    private static void Write(string place, string who, IReadOnlyList<HeardFile> all)
+    private static void Write(string folder, string who, IReadOnlyList<HeardFile> all)
     {
-        SafeFile.Write(place + ".md", Encoding.UTF8.GetBytes(Page(who, all)), keepOld: false);
-        SafeFile.Write(place + ".json", AiJson.Write(json =>
+        SafeFile.Write(Path.Combine(folder, "heard.md"), Encoding.UTF8.GetBytes(Page(who, all)), keepOld: false);
+        SafeFile.Write(Path.Combine(folder, "heard.json"), AiJson.Write(json =>
         {
             json.WriteStartArray();
             foreach (var one in all)

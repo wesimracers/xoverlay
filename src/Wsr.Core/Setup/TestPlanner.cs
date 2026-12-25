@@ -11,8 +11,14 @@ namespace Wsr.Core.Setup;
 /// <param name="Minutes">What it takes, garage included.</param>
 internal sealed record Route(Contender First, IReadOnlyList<Contender> Turns, int Laps, float SmallestGain, float SmallestHint, int Minutes)
 {
+    /// <summary>
+    /// One thing after the other, and what he feels decides at once whether it stays: what he has driven just now is the run before, and nothing is driven
+    /// twice. It proves nothing, and he does not have to give an evening for it.
+    /// </summary>
+    public bool ByFeel { get; init; }
+
     /// <summary>Who is driven when.</summary>
-    public IReadOnlyList<Contender> Runs => [First, .. ThereAndBack(Turns, First)];
+    public IReadOnlyList<Contender> Runs => ByFeel ? [First, .. Turns] : [First, .. ThereAndBack(Turns, First)];
 
     public TestPlan Plan
     {
