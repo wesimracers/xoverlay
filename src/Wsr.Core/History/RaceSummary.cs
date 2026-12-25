@@ -24,15 +24,16 @@ public sealed record RaceText(string Summary, IReadOnlyList<string> NextTime, st
 /// program can read it and the engineer knows it before the next race here. The numbers come from us, the words from whoever writes them. It holds no names of people, and of a setup only
 /// what the driver calls it.
 /// </summary>
-internal static class RaceSummary
+public static class RaceSummary
 {
     public const string Folder = "races_summary";
     /// <summary>Laps from which on a race is worth a file.</summary>
     public const int LeastLaps = 3;
-    private const string Summary = "summary", NextTime = "next_time", Setup = "setup", Weather = "weather", Notes = "notes";
+    /// <summary>Keys of the file. Under the two of setup and weather the words lie as <see cref="Notes"/>.</summary>
+    public const string Summary = "summary", NextTime = "next_time", Setup = "setup", Weather = "weather", Notes = "notes", Incidents = "incidents_by_turn";
 
     /// <summary>iRacing gives every race a number. Without one (races against the computer, Le Mans Ultimate) it is our own, the time at which it began.</summary>
-    public static string FileOf(SessionRecord record, RaceInfo info)
+    internal static string FileOf(SessionRecord record, RaceInfo info)
     {
         var parts = record.EventKey.Split('-');
         var id = parts.Length > 1 && parts[1].Length > 0 && parts[1].All(char.IsAsciiDigit) ? parts[1] : record.Id;
@@ -41,7 +42,7 @@ internal static class RaceSummary
     }
 
     /// <param name="before">The file as it is, with the words that somebody has written. Null = there is none yet.</param>
-    public static byte[] ToJson(SessionNumbers numbers, IReadOnlyList<RaceBill> bills, byte[]? before)
+    internal static byte[] ToJson(SessionNumbers numbers, IReadOnlyList<RaceBill> bills, byte[]? before)
     {
         var (session, info) = (numbers.Session, numbers.Info);
         var words = TextIn(before);
@@ -122,7 +123,7 @@ internal static class RaceSummary
     private static void WriteTurns(Utf8JsonWriter json, SessionNumbers numbers)
     {
         var trouble = numbers.Incidents.Select(placed => placed.What).Where(incident => !incident.CloseCall).GroupBy(incident => TurnOf(numbers.Zones, incident.Fraction)).OrderBy(group => group.Key.Order).ToList();
-        json.WriteStartObject("incidents_by_turn");
+        json.WriteStartObject(Incidents);
         foreach (var group in trouble)
         {
             json.WriteStartObject(group.Key.Name);
@@ -157,7 +158,7 @@ internal static class RaceSummary
     };
 
     /// <summary>The words in a file, null when nobody has written any or nobody can read it.</summary>
-    public static RaceText? TextIn(byte[]? file)
+    internal static RaceText? TextIn(byte[]? file)
     {
         try
         {
@@ -171,7 +172,7 @@ internal static class RaceSummary
     }
 
     /// <summary>The same file with these words in it. Null when nobody can read it.</summary>
-    public static byte[]? With(byte[] file, RaceText text)
+    internal static byte[]? With(byte[] file, RaceText text)
     {
         try
         {
@@ -189,7 +190,7 @@ internal static class RaceSummary
     }
 
     /// <summary>For the page about the race: what it was, an empty line, and then a heading and its words in turn.</summary>
-    public static string Page(SessionRecord session, RaceText text)
+    internal static string Page(SessionRecord session, RaceText text)
     {
         var page = new System.Text.StringBuilder($"{session.Track}, {session.Car}\n\nWhat it came down to\n{text.Summary}\n");
         if (text.NextTime.Count > 0) page.Append("For next time\n").AppendJoin(' ', text.NextTime.Select(line => line[^1] is '.' or '!' or '?' ? line : line + ".")).Append('\n');

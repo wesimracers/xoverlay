@@ -417,6 +417,26 @@ public sealed class GarageRaceTests : WithFolder
         Assert.InRange(words.Summary.Split(' ').Length, 10, RaceText.MostWords);
     }
 
+    /// <summary>Before the next race on the track he can look up what he has written after the earlier ones.</summary>
+    [Fact]
+    public void What_was_written_about_earlier_races_here_he_can_look_up()
+    {
+        Race();
+        Run(200);
+        WordsOf(new Chosen<IBrain>(new Pen(Form), "deep", ""));
+        var file = _memory.RaceOf(_memory.Newest(1)[0])!;
+        var notes = PastRaceTalk.NotesFrom([file, "{ half a file"], new PictureRules(new Units(true, true), Names: true, BoughtSetups: false)).ToJson();
+        Assert.Contains("Turn 11 cost two tenths a lap.", notes, StringComparison.Ordinal);
+        Assert.Contains("\"for_next_time\":\"Brake later into turn 11 Save nothing.\"", notes, StringComparison.Ordinal);
+        Assert.Contains("Calm, a little slow on exit.", notes, StringComparison.Ordinal);
+        Assert.Contains(" points\"", notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("weather", notes, StringComparison.Ordinal);
+        Assert.Contains("no race here so far", PastRaceTalk.NotesFrom([], new PictureRules(new Units(true, true), Names: true, BoughtSetups: false)).ToJson(), StringComparison.Ordinal);
+        // The race that is on is no earlier one.
+        var call = new ToolCall("1", "get_past_race", """{"race":"","about":"notes_from_here"}""");
+        Assert.Contains("no race here so far", PastRaceTalk.Find(_memory, call, new PictureRules(new Units(true, true), Names: true, BoughtSetups: false), _truth.Info).ToJson(), StringComparison.Ordinal);
+    }
+
     /// <summary>The app runs all day beside the clock.</summary>
     [Fact]
     public void Where_there_is_nothing_to_write_no_file_is_read_until_something_is_new()

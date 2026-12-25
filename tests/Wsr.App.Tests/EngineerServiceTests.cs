@@ -402,9 +402,9 @@ public sealed class EngineerServiceTests
         room.Until(() => room.Screen.Card.Proposal == "60 minutes", "a quarter of an hour more");
         room.Until(() => !room.Service.IsBusy, "silence");
         Assert.True(room.Service.Handle(new AppCommand(CommandKind.Confirm)));
-        room.Until(() => room.Voice.Spoken.Any(text => text.StartsWith("What bothers you most", StringComparison.Ordinal)), "the next question");
+        // He sends him out first: how the car feels nobody knows before the first laps.
+        room.Until(() => room.Voice.Spoken.Any(text => text.Contains("three laps without a mistake", StringComparison.Ordinal)), "what he wants first");
         room.Until(() => !room.Service.IsBusy, "silence again");
-        room.Service.Handle(new AppCommand(CommandKind.Dismiss));
         room.Until(() => room.Screen.Card.Keys.Count == 0, "no question any more");
         Assert.False(room.Service.Handle(new AppCommand(CommandKind.BetterThanBefore)));
         Assert.Empty(room.Race.Faults);
