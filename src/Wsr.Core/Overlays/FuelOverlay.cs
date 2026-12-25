@@ -154,11 +154,10 @@ public sealed class FuelOverlay : Overlay
         TableParts.Value(list, style, cell, Format.Number(buffer, laps, 1), float.IsNaN(laps) ? Trust.Unknown : trust, color, font);
     }
 
-    /// <summary>Rounded up.</summary>
     private static void Add(OverlayStyle style, DisplayList list, Box cell, ResourcePlan plan, float amount, Trust trust, Rgba color)
     {
         var isFuel = plan.Kind == ResourceKind.Fuel;
-        WithUnit(style, list, cell, isFuel ? style.Units.Refill(amount) : MathF.Ceiling(amount - 0.01f), isFuel ? style.Units.RefillDecimals : 0, Unit(style, plan), trust, amount > 0 ? color : style.Theme.Label, style.Key);
+        WithUnit(style, list, cell, isFuel ? style.Units.Refill(amount) : amount, isFuel ? style.Units.RefillDecimals : 0, Unit(style, plan), trust, amount > 0 ? color : style.Theme.Label, style.Key);
     }
 
     /// <summary>The unit is small and quiet, at the right edge, so that numbers stand below each other.</summary>

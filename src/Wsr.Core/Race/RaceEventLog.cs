@@ -87,15 +87,15 @@ public readonly record struct RaceEvent(long Number, RaceEventKind Kind, double 
 
 /// <summary>
 /// The story of the session as a list of events. The newest 1024 stay in memory. Readers keep the last number they saw
-/// and ask for everything after it, so nobody needs to subscribe. It watches the player's cockpit and the weather itself;
-/// everything else is told by the module that knows it.
+/// and ask for everything after it, so nobody needs to subscribe. It watches the player's cockpit and the state of the track
+/// itself; everything else is told by the module that knows it.
 /// </summary>
 public sealed class RaceEventLog(RaceState race) : RaceModule(race)
 {
     private const int Size = 1024;
     private readonly RaceEvent[] _ring = new RaceEvent[Size];
     private readonly Steady<float>[] _controls = new Steady<float>[(int)InCarControl.Count];
-    private Steady<bool> _blue, _rain, _wet;
+    private Steady<bool> _blue, _wet;
     private Steady<byte> _wetness;
     private RaceInfo? _info;
     private double _drivingSince = double.NaN;
@@ -134,7 +134,7 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
     public override void Reset()
     {
         Array.Clear(_controls);
-        (_blue, _rain, _wet, _wetness) = (default, default, default, default);
+        (_blue, _wet, _wetness) = (default, default, default);
         _info = null;
         (_drivingSince, _mark, _started) = (double.NaN, false, false);
     }
@@ -152,10 +152,6 @@ public sealed class RaceEventLog(RaceState race) : RaceModule(race)
         var weather = Frame.Weather;
         if (weather.Wetness > 0 && _wetness.Take(weather.Wetness, Race.Now, 10, out var before)) Add(RaceEventKind.WetnessChanged, value: weather.Wetness, before: before);
         if (_wet.Take(weather.DeclaredWet, Race.Now, 2, out _)) Add(weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry);
-        if (float.IsNaN(weather.Rain)) return;
-        // A shower comes and goes: it has stopped only after a minute without a drop.
-        var rain = weather.Rain > (_rain.Value ? 0.001f : 0.01f);
-        if (_rain.Take(rain, Race.Now, rain ? 5 : 60, out _)) Add(rain ? RaceEventKind.RainStarted : RaceEventKind.RainStopped);
     }
 
     private void WatchCockpit(int me, PlayerSample player)

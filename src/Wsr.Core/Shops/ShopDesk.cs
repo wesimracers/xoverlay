@@ -365,7 +365,7 @@ public sealed partial class ShopDesk : IDisposable
         var laps = batch.Files.Count(file => Path.GetExtension(file.Name) is ".blap" or ".olap");
         var setups = batch.Files.Count - laps;
         var what = string.Join(" and ", new[] { Some(setups, "setup"), Some(laps, "lap file") }.Where(part => part.Length > 0));
-        return new PlacedView(batch.Id, batch.At, $"{char.ToUpperInvariant(what[0])}{what[1..]} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch), NeedsGarage: !batch.Lmu && setups > 0);
+        return new PlacedView(batch.Id, batch.At, $"{Format.Capital(what)} for the {NameOf(batch.Lmu, batch.Car)} at {batch.Track}", Path.GetFileName(batch.Folder), FromOf(batch), NeedsGarage: !batch.Lmu && setups > 0);
 
         static string Some(int number, string thing) => number switch { 0 => "", 1 => $"a {thing}", _ => $"{number} {thing}s" };
     }
