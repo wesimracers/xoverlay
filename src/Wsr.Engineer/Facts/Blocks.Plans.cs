@@ -195,6 +195,9 @@ internal sealed partial class Blocks
 
     // ---- weather, settings, events ----
 
+    /// <summary>LMU has a forecast, and the driver has not allowed us to read it.</summary>
+    private bool HasSwitchForForecast => Frame.Sim == Sim.LeMansUltimate && !race.Settings.LmuLocalPage;
+
     public void WeatherAhead(int minutes)
     {
         Weather();
@@ -212,7 +215,8 @@ internal sealed partial class Blocks
             Yes("read_by_the_driver", point.FromDriver);
         }
         if (minutes > 0 && number == 0)
-            Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen." : "There is no forecast.");
+            Problem("no_forecast", Frame.Sim == Sim.IRacing ? "iRacing gives no forecast to programs. The driver can read it aloud from the box on his screen."
+                : HasSwitchForForecast ? "There is no forecast. The driver can switch it on for the next session: in this app, page Race, Le Mans Ultimate." : "There is no forecast.");
         Grip();
         Traps();
     }

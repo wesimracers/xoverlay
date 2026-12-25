@@ -393,6 +393,18 @@ public sealed class FactsPlansTests : IDisposable
         }
     }
 
+    /// <summary>LMU has a forecast, but it is read only when he has switched that on. Nobody had told him.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate, false, "I have no forecast. You can switch it on in the app.")]
+    [InlineData(Sim.LeMansUltimate, true, "I don't have a forecast.")]
+    [InlineData(Sim.RFactor2, false, "I don't have a forecast.")]
+    public void Who_asks_for_the_forecast_hears_where_he_can_switch_it_on(Sim sim, bool isOn, string answer)
+    {
+        var play = new FactsRace(DemoScript.Dry with { Sim = sim, Field = [(DemoScript.Gt3, 2)], Player = 1 }).WithoutStrategist().To(100);
+        play.Race.Settings = new RaceSettings { LmuLocalPage = isOn };
+        Assert.Equal(answer, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.forecast", play.For("answer.forecast"))?.Text);
+    }
+
     /// <summary>"Half a litre to the flag" he can drive. When it is next to nothing the word alone has to do.</summary>
     [Fact]
     public void Who_has_to_save_to_the_flag_hears_how_much_in_all()

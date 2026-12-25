@@ -287,6 +287,7 @@ internal sealed partial class Blocks
         // "Slicks are faster now" is no news to whoever is on slicks.
         if (call == "tyres.switch" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.faster_tyre");
         if (call == "tyres.maybe" && HasMe && race.Weather.Crossover.Better == race.Tyres.Kind(race.Me)) Sheet.Drop("weather.maybe_tyre");
+        if (call == "answer.forecast" && HasSwitchForForecast && race.Weather.Forecast.Count == 0) Sheet.Word("forecast", "off");
         // Dry weather is not the end of a shower.
         if (call == "rain.stop" && !IsNews(RaceEventKind.RainStopped, subject)) Sheet.Drop("weather.rain");
         if (call == "weather.declared" && !IsNews(Frame.Weather.DeclaredWet ? RaceEventKind.DeclaredWet : RaceEventKind.DeclaredDry, subject)) Sheet.Drop("weather.declared");

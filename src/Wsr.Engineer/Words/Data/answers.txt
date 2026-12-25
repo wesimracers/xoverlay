@@ -688,6 +688,11 @@ en    any  The chance of rain is {weather.rain_chance_pct} at most.
 pt-BR any  A chance de chuva é de {weather.rain_chance_pct} no máximo.
 pt-PT any  A probabilidade de chuva é de {weather.rain_chance_pct} no máximo.
 es    any  La probabilidad de lluvia es del {weather.rain_chance_pct} como máximo.
+? weather.forecast=off
+en    any  I have no forecast. You can switch it on in the app.
+pt-BR any  Não tenho previsão. Você pode ligar no aplicativo.
+pt-PT any  Não tenho previsão. Podes ligá-la na aplicação.
+es    any  No tengo previsión. Puedes activarla en la aplicación.
 ?
 en    any  I don't have a forecast.
 pt    any  Não tenho previsão do tempo.
