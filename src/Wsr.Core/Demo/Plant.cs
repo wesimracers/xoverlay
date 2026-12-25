@@ -42,7 +42,7 @@ public readonly record struct Plant(PlantKind Kind, float From, float Until, int
 
 /// <summary>A plant came true.</summary>
 /// <param name="At">Session time at which the car left the track, reached its box (SlowApproach), had its work or repair done (LateLaunch, RepairFlag), got the tyres, or had served.</param>
-public readonly record struct Happening(PlantKind Kind, int Car, double At);
+public readonly record struct Happening(PlantKind Kind, int Car, double At, float Place);
 
 /// <summary>A car of a faster class went by a slower one, and the seconds it cost each of them.</summary>
 public readonly record struct DemoPass(int Faster, int Slower, double At, float Place, float CostFaster, float CostSlower);

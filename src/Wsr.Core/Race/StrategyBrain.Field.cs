@@ -112,13 +112,14 @@ internal sealed partial class StrategyBrain
 
     /// <summary>
     /// The place at the flag for every plan: the same races for all of them. In each one everybody has his own luck, and some have an
-    /// accident.
+    /// accident. Chances = those of the first plan, for each place of the class.
     /// </summary>
-    private float[] Places(List<Idea> ideas, List<float[]> costs)
+    private float[] Places(List<Idea> ideas, List<float[]> costs, out float[] chances)
     {
         var rivals = _in.Cars.Where(car => !float.IsNaN(car.NetGap)).ToArray();
         var places = new float[ideas.Count];
         var laps = Math.Max(1, _worlds[0].Laps + 1 - _in.Share);
+        chances = _in.Gone >= 0.25f && !_in.IsChanging ? new float[rivals.Length + 1] : [];
         // Two cars together spread like their gap does.
         var spread = StrategyGap.Spread(StrategyClass.Of(_in.ClassName), laps) * 1.2f * _in.Pace / 100 / MathF.Sqrt(2);
         var (holds, accident) = (laps * 0.9f / (1 + (laps / 60)), 1 - MathF.Exp(-Trouble * laps));
@@ -133,6 +134,7 @@ internal sealed partial class StrategyBrain
                 var (more, place) = (costs[idea][race % Draws] - costs[0][race % Draws], 1);
                 foreach (var gap in ahead) place += gap + more > 0 ? 1 : 0;
                 places[idea] += place / (float)Races;
+                if (idea == 0 && chances.Length > 0) chances[place - 1] += 1f / Races;
             }
         }
         return places;

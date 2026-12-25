@@ -316,7 +316,7 @@ public sealed class SetupPageTests
         Corner[] corners =
         [
             new() { Official = 1, BrakingStart = 0.17f, Entry = 0.18f, Apex = 0.2f, Exit = 0.23f }, .. isNew ? new[] { new Corner { BrakingStart = 0.37f, Entry = 0.38f, Apex = 0.4f, Exit = 0.42f } } : [],
-            new() { Name = "The Loop", BrakingStart = 0.57f, Entry = 0.58f, Apex = 0.6f, Exit = 0.64f }, new() { BrakingStart = 0.84f, Entry = 0.85f, Apex = 0.87f, Exit = 0.9f },
+            new() { Official = 2, Name = "The Loop", HasOwnName = true, BrakingStart = 0.57f, Entry = 0.58f, Apex = 0.6f, Exit = 0.64f }, new() { BrakingStart = 0.84f, Entry = 0.85f, Apex = 0.87f, Exit = 0.9f },
         ];
         typeof(TrackModel).GetProperty(nameof(TrackModel.Corners))!.SetValue(evening.Stage.Race.Track, corners.Select((corner, i) => corner with { Number = i + 1 }).ToArray());
         Analysed(evening, new CornerPass { Corner = 1, Time = 5 });

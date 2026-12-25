@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Wsr.App.Sound;
 using Wsr.Engineer.Audio;
 using Xunit.Abstractions;
@@ -39,8 +38,8 @@ public sealed class SoundTests(ITestOutputHelper output)
     [Fact]
     public void A_device_that_does_not_exist_is_an_error_and_not_a_crash()
     {
-        Assert.Throws<ExternalException>(() => new CoreAudio().OpenSpeaker("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}"));
-        Assert.Throws<ExternalException>(() => new CoreAudio().OpenMicrophone("nonsense", 16000));
+        Assert.Throws<SoundException>(() => new CoreAudio().OpenSpeaker("{0.0.0.00000000}.{00000000-0000-0000-0000-000000000000}"));
+        Assert.Throws<SoundException>(() => new CoreAudio().OpenMicrophone("nonsense", 16000));
     }
 
     [Fact]
@@ -53,7 +52,7 @@ public sealed class SoundTests(ITestOutputHelper output)
             {
                 var voice = engine.Voices[i];
                 var (sound, rate) = engine.Speak(i, "Box this lap. <break/> Box & refuel.");
-                output.WriteLine($"{engine.GetType().Name}: {voice.Name}, {string.Join(' ', voice.Languages)}, {sound.Length / (double)rate:F2} s, {rate} Hz, {Level.Speech(sound, rate):F0} dB");
+                output.WriteLine($"{engine.GetType().Name}: {voice.Name}, {string.Join(' ', voice.Languages)}, feminine {voice.Feminine}, {sound.Length / (double)rate:F2} s, {rate} Hz, {Level.Speech(sound, rate):F0} dB");
                 Assert.InRange(Level.Trim(sound, rate).Length / (double)rate, 1, 8);
                 Assert.InRange(Level.Speech(sound, rate), -40, -3);
                 Assert.Matches("^[a-z]{2,3}(-[A-Za-z0-9]+)*$", voice.Languages[0]);

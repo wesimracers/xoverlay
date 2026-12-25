@@ -266,7 +266,7 @@ public sealed class NowOverlay : Overlay
         list.Shape(SignPlace(style, line), sign, tint ?? ink);
         var right = line.Right - (2 * style.Unit);
         var width = number.IsEmpty ? 0 : Wide(style.Hero, number) + (3 * style.Unit);
-        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink);
+        Shrinking(style, list, Box.FromEdges(TextLeft(style, line), line.Y, right - width, line.Bottom), text, ink, TextAlign.Left);
         list.Text(Box.FromEdges(right - width, line.Y, right, line.Bottom), number, style.Hero, ink, TextAlign.Right);
     }
 
@@ -302,17 +302,17 @@ public sealed class NowOverlay : Overlay
         list.Text(Lowered(style, Box.FromEdges(right - width, line.Y, right, line.Bottom), style.Key), place, style.Key, theme.Text, TextAlign.Right);
         right -= width + (2 * style.Unit);
         var left = TextLeft(style, line);
-        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink) + (2 * style.Unit);
+        left += Shrinking(style, list, Box.FromEdges(left, line.Y, right, line.Bottom), word, ink, TextAlign.Left) + (2 * style.Unit);
         list.Text(Lowered(style, Box.FromEdges(left, line.Y, right, line.Bottom), style.Value), small, style.Value, tint ?? theme.Label);
     }
 
     private static Box Lowered(OverlayStyle style, Box box, SizedFont font) => box.Offset(0, (style.Hero.CapHeight - font.CapHeight) / 2);
 
     /// <summary>In the largest size that fits: without its end a word could be taken for another one.</summary>
-    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color)
+    private static int Shrinking(OverlayStyle style, DisplayList list, Box box, scoped ReadOnlySpan<char> text, Rgba color, TextAlign align)
     {
         var font = style.Hero.Measure(text) <= box.Width ? style.Hero : style.Key.Measure(text) <= box.Width ? style.Key : style.ValueBold;
-        list.Text(box, text, font, color);
+        list.Text(box, text, font, color, align);
         return Wide(font, text);
     }
 

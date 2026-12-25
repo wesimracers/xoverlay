@@ -40,7 +40,7 @@ internal sealed class AiAccount(string provider, IWeb web, ICredentials credenti
     {
         await using var entries = EventStream.ReadAsync(answer.Body, stop).GetAsyncEnumerator(stop);
         while (await TryAsync(_ => entries.MoveNextAsync().AsTask(), stop))
-            if (AiJson.TryParse(Encoding.UTF8.GetBytes(entries.Current), out var entry)) yield return entry;
+            if (AiJson.TryParse(Encoding.UTF8.GetBytes(entries.Current.Data), out var entry)) yield return entry;
     }
 
     /// <summary>A live connection. The driver is talking or waiting meanwhile, so it opens quickly or not at all.</summary>

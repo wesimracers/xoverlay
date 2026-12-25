@@ -30,6 +30,8 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
 {
     /// <summary>Equal pieces of the lap, about 13 metres: in between it is a straight line.</summary>
     private const int Cells = 400;
+    /// <summary>The trend looks at the last fiftieth of the lap, about two seconds.</summary>
+    private const int TrendCells = 8;
     private const int KeptRaces = 5;
     /// <summary>Length and share of wet laps may differ by this much between two races that are compared.</summary>
     private const float SameKind = 0.1f;
@@ -55,12 +57,24 @@ public sealed class DeltaBoard(RaceState race) : RaceModule(race)
     /// <summary>Seconds, negative = faster than the reference. NaN until a clean reference lap exists.</summary>
     public float Against(DeltaAgainst reference) => IsRunning ? (float)(_seenAt - _began) - SecondsAt(reference, _place) : float.NaN;
 
+    /// <summary>How that delta moves now, seconds per second.</summary>
+    public float Trend(DeltaAgainst reference)
+    {
+        if (!IsRunning || _next < 2) return float.NaN;
+        var (to, from) = (_next - 1, Math.Max(0, _next - 1 - TrendCells));
+        var mine = _running[to] - _running[from];
+        return (mine - SecondsAt(reference, to / (float)Cells) + SecondsAt(reference, from / (float)Cells)) / mine;
+    }
+
     /// <summary>Seconds ahead (+) of or behind (-) the driver's last race of the same length on this track in this car, at the same lap.</summary>
     public Reading AgainstLastRace { get; private set; } = Reading.Unknown;
     /// <summary>When that race was, null when there is none to compare with.</summary>
     public DateTimeOffset? LastRaceAt { get; private set; }
 
-    /// <summary>Lap time this lap will become if the rest is driven like that one.</summary>
+    /// <summary>Lap time this lap will become if the rest is driven like the session best.</summary>
+    public float PredictedLap => _best.LapTime + Against(DeltaAgainst.SessionBest);
+
+    /// <summary>The same with the rest driven like another lap.</summary>
     public float Predicted(DeltaAgainst reference) => SecondsAt(reference, 1) + Against(reference);
 
     /// <summary>The lap began at the line, nothing of it is missing, it is no lap out of or into the pits, and the race is not over.</summary>

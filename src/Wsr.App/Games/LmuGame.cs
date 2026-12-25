@@ -23,7 +23,7 @@ internal sealed class LmuGame : IAppService
     private readonly CarNames _names;
     private readonly Lazy<string> _installed = new(FindUserData);
 
-    public LmuGame(IKnowledge knowledge, IWorker worker, IWeb web, ICarLibrary cars)
+    public LmuGame(IKnowledge knowledge, IWorker worker, IWeb web, ICarLibrary? cars = null)
     {
         _names = new CarNames(knowledge);
         _page = new LmuPage(web, Now);

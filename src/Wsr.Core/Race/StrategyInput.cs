@@ -120,6 +120,7 @@ internal sealed record StrategyAnswer
     public (int First, int Last) Window { get; init; } = (-1, -1);
     public IReadOnlyList<RejoinForecast> Rejoin { get; init; } = [];
     public int FreeTyres { get; init; }
+    public float LitreWorth { get; init; } = float.NaN;
     /// <summary>Seconds one more stop costs.</summary>
     public float ExtraStop { get; init; } = float.NaN;
     /// <summary>Seconds that every stop of the plan costs.</summary>
@@ -127,5 +128,6 @@ internal sealed record StrategyAnswer
     public IReadOnlyList<Door> Doors { get; init; } = [];
     public PaceGoal Goal { get; init; } = PaceGoal.None;
     public GoalWish Wish { get; init; }
+    public IReadOnlyList<float> PlaceChances { get; init; } = [];
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; init; } = [];
 }

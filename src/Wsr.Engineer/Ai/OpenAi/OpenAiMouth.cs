@@ -14,8 +14,10 @@ public sealed class OpenAiMouth(IWeb web, ICredentials keys, ISpending spending,
 
     public string Provider => _voice.Provider;
     public int SampleRate => _voice.Traits.SampleRateOut;
-    public IReadOnlyList<VoiceInfo> Voices => OpenAiModels.Voices;
+    public IReadOnlyList<VoiceInfo> Voices => _voice.Voices;
     public bool Exact => false;
+    /// <summary>For connecting, making, checking and one more try.</summary>
+    public TimeSpan LeadTime { get; } = TimeSpan.FromSeconds(12);
 
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
