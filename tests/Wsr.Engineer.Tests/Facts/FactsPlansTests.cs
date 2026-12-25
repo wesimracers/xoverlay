@@ -391,13 +391,13 @@ public sealed class FactsPlansTests : IDisposable
     public void Saving_is_called_too_dear_only_when_the_laps_to_come_cost_more_than_a_stop()
     {
         var toGo = Race.Finish.LapsToGo;
-        Plant(Race.Strategy, "Saving", new SavingBill(50 / toGo, 10, 35, 8, 6, 52, [2, 5], Trust.Estimated));
+        Plant(Race.Strategy, "Saving", new SavingBill(50 / toGo, 10, 35, 8, 52, [2, 5], Trust.Estimated));
         Assert.Equal("While you save we lose more than a stop costs. Drive normally.", Say("saving.too-dear"));
         Assert.StartsWith("Lift fifty metres earlier", Say("saving.where"), StringComparison.Ordinal);
-        Plant(Race.Strategy, "Saving", new SavingBill(20 / toGo, 90, 35, 8, 6, 52, [], Trust.Estimated));
+        Plant(Race.Strategy, "Saving", new SavingBill(20 / toGo, 90, 35, 8, 52, [], Trust.Estimated));
         Assert.Null(Say("saving.too-dear"));
         Assert.Null(Say("saving.where"));
-        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, 0, float.NaN, [], Trust.Unknown));
+        Plant(Race.Strategy, "Saving", new SavingBill(float.NaN, float.NaN, 35, 6, float.NaN, [], Trust.Unknown));
         Assert.Equal("You are saving. Give me a few normal laps, so I can see what it costs.", Say("saving.unknown"));
     }
 

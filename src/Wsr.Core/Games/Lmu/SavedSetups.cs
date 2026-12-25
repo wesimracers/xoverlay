@@ -1,4 +1,3 @@
-using System.Text;
 using Wsr.Core.Model;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;
@@ -47,7 +46,7 @@ internal sealed class SavedSetups
         if (_read.TryGetValue(file.FullName, out var known) && known.Written == file.LastWriteTimeUtc) return known.Sheet;
         try
         {
-            var sheet = SheetIn(file, _car);
+            var sheet = SheetIn(file);
             if (sheet?.CarPath != _car) sheet = null;
             _read[file.FullName] = (file.LastWriteTimeUtc, sheet);
             return sheet;
@@ -60,13 +59,12 @@ internal sealed class SavedSetups
     }
 
     /// <summary>Null when it is no setup. The game may write or replace the file meanwhile.</summary>
-    /// <param name="car">Only one for this car: a driver can have a thousand for others, and looking for its name is much quicker than taking them all apart.</param>
-    public static SetupSheet? SheetIn(FileInfo file, string car = "")
+    public static SetupSheet? SheetIn(FileInfo file)
     {
         if (file.Length > LargestFile) return null;
         using var open = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var content = new byte[open.Length];
         open.ReadExactly(content);
-        return content.AsSpan().IndexOf(Encoding.UTF8.GetBytes(car)) < 0 ? null : SvmFile.Read(content, "");
+        return SvmFile.Read(content, "");
     }
 }
