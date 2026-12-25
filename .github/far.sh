@@ -1,8 +1,9 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish tools/Perf -c Release -r linux-x64 -p:RunAnalyzers=false -p:TreatWarningsAsErrors=false -o perf-aot -v q --nologo 2>&1 | grep -E "error|rror\(s\)" | sort -u | head
-export PROBE_CPU=1
-nproc; grep -m1 "model name" /proc/cpuinfo
-for one in "ir64 cars=64 sim=IRacing" "ir128 cars=128 sim=IRacing" "lmu64 cars=64 sim=LeMansUltimate" "rf128 cars=128 sim=RFactor2"; do set -- $one; perf-aot/Wsr.Lab perf cars=${2#cars=} sim=${3#sim=} minutes=6 folder=$PWD/tmp-$1 > out/$1.txt 2>&1; grep "^====" out/$1.txt; done
-true
+dotnet build tools/Wsr.Pretender -c Release -v q 2>&1 | grep -E "error|rror\(s\)" | sort -u
+P=tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64/Wsr.Pretender.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 5 -Name nothing
+$P iracing at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 35 -Name live; wait
+$P iracing replay=yes at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game iracing -Seconds 35 -Name replay; wait
+$P lmu at=600 minutes=1 window=no & sleep 4; powershell -NoProfile -ExecutionPolicy Bypass -File tools/look-at-game.ps1 -Game lmu -Seconds 35 -Name practice; wait
+ls -la tools/result; cp -r tools/result out/look
