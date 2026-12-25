@@ -304,7 +304,12 @@ public sealed class OverlaysPage : Page
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
         if (touch.Focused) ui.FocusRing(place, ui.Px(3));
         if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
-        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key) Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
+        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key)
+        {
+            Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
+            // The picture above shows them as they were.
+            ui.Changed();
+        }
         for (var i = 0; i < columns.Length; i++)
         {
             var chosen = columns[i].Spec.Id == _column;
@@ -330,7 +335,9 @@ public sealed class OverlaysPage : Page
         while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
         var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
         ui.List.Fill(new Box(place.X + line - ui.Px(1), place.Y - ui.Px(4), ui.Px(3), place.Height + ui.Px(8)), UiTheme.Accent, ui.Px(1));
-        if (ui.Happened.Kind == UiEventKind.Up) it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
+        if (ui.Happened.Kind != UiEventKind.Up) return;
+        it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
+        ui.Changed();
     }
 
     /// <summary>Arrow keys choose the column beside the present one, with Alt they move it.</summary>
