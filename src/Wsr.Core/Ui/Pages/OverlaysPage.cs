@@ -48,13 +48,10 @@ public sealed class OverlaysPage : Page
         public bool Own => layout?.Overlays.ContainsKey(spec.Id) == true;
 
         /// <summary>Changes and saves it. In a layout an overlay gets its own copy with the first change.</summary>
-        /// <param name="isShape">Another shape: it begins with its own size, wherever it is seen.</param>
-        public void Change(Action<OverlaySettings> change, bool sameStep = false, bool isShape = false)
+        public void Change(Action<OverlaySettings> change, bool sameStep = false)
         {
             if (layout is null) app.Settings.Change(spec, game, change);
             else change(Own ? layout.Overlays[spec.Id] : layout.Overlays[spec.Id] = Now.Copy());
-            if (isShape && layout is null) app.Settings.ForgetSize(spec);
-            else if (isShape) (layout!.Overlays[spec.Id].Width, layout.Overlays[spec.Id].Height) = (0, 0);
             app.Save(sameStep);
         }
 
@@ -82,9 +79,12 @@ public sealed class OverlaysPage : Page
             if (Own) layout!.Overlays.Remove(spec.Id);
             else
             {
-                app.Settings.Change(spec, game, now => (now.Width, now.Height, now.TextSize) = (0, 0, 1));
-                var first = OverlayPlace.Of(app.Settings.EditOverlay(spec));
-                first.PutInto(app.Settings.Overlays[spec.Id] = new() { ShowInGarage = spec.InGarageByDefault });
+                app.Settings.Change(spec, game, now => (now.Width, now.Height) = (0, 0));
+                var first = app.Settings.EditOverlay(spec);
+                app.Settings.Overlays[spec.Id] = new()
+                {
+                    On = first.On, Placed = first.Placed, Monitor = first.Monitor, Anchor = first.Anchor, X = first.X, Y = first.Y, Width = first.Width, Height = first.Height, ShowInGarage = spec.InGarageByDefault,
+                };
             }
             app.Save();
         }
@@ -304,12 +304,7 @@ public sealed class OverlaysPage : Page
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
         if (touch.Focused) ui.FocusRing(place, ui.Px(3));
         if (_drag is not null) DragColumn(ui, it, style, place, x, _drag);
-        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key)
-        {
-            Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
-            // The picture above shows them as they were.
-            ui.Changed();
-        }
+        if (touch.Focused && ui.Happened is { Kind: UiEventKind.Key, Key: UiKey.Left or UiKey.Right } key) Walk(it, columns, key.Key == UiKey.Left ? -1 : 1, key.Alt);
         for (var i = 0; i < columns.Length; i++)
         {
             var chosen = columns[i].Spec.Id == _column;
@@ -335,9 +330,7 @@ public sealed class OverlaysPage : Page
         while (to < columns.Length && x > columns[to].X + (columns[to].Width / 2)) to++;
         var line = to < columns.Length ? columns[to].X - ui.Px(3) : columns[^1].X + columns[^1].Width + ui.Px(3);
         ui.List.Fill(new Box(place.X + line - ui.Px(1), place.Y - ui.Px(4), ui.Px(3), place.Height + ui.Px(8)), UiTheme.Accent, ui.Px(1));
-        if (ui.Happened.Kind != UiEventKind.Up) return;
-        it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
-        ui.Changed();
+        if (ui.Happened.Kind == UiEventKind.Up) it.MoveColumn(drag.Column, to < columns.Length ? columns[to].Spec.Id : "");
     }
 
     /// <summary>Arrow keys choose the column beside the present one, with Alt they move it.</summary>
@@ -424,7 +417,8 @@ public sealed class OverlaysPage : Page
             {
                 if (text == start) changed.Options.Remove(option.Id);
                 else changed.Options[option.Id] = text;
-            }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
+                if (option.Id == spec.OtherSize.Option) (changed.Width, changed.Height) = (0, 0);
+            }, ui.SameStep);
         }
         var percent = (int)MathF.Round(now.TextSize * 100);
         if (ui.Slider("Size", ref percent, 60, 200, "%", "Compared with the other overlays.")) it.Change(changed => changed.TextSize = percent / 100f, ui.SameStep);
