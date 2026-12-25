@@ -81,7 +81,5 @@ internal sealed class SetupWindow
         return found;
     }
 
-    public void SaveAs(string file) => _stage.Save(file);
-
     private SetupWindow With(Stage _) => this;
 }

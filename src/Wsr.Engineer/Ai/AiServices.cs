@@ -80,9 +80,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         // OpenAI's live voice hears the driver itself. It also makes the clips: another model could be another person.
         if (mouth.Provider == "openai")
         {
-            var live = new GptLiveVoice(web, credentials, spending);
-            if (model.Length == 0 && live.Models is [var usual, ..]) model = usual;
-            return new(quick, deep, new(live, model, silent), new(mouth, model, silent), ears with { Missing = "" }, name);
+            if (model.Length == 0) model = OpenAiModels.Live[0];
+            return new(quick, deep, new(new GptLiveVoice(web, credentials, spending), model, silent), new(mouth, model, silent), ears with { Missing = "" }, name);
         }
         // Two sentences at once only where the mouth is ours: whether others can do it is not known.
         var voice = new CascadeVoice(ears.Part, ears.Model, mouth, mouth.Provider == "windows" ? 1 : 2);

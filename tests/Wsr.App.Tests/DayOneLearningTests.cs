@@ -14,7 +14,7 @@ using Wsr.Tests;
 namespace Wsr.App.Tests;
 
 /// <summary>Old telemetry is read on real Windows: beside games, and not out of a cloud.</summary>
-[Collection(WholeRaces.Name)]
+[Collection(Alone.Name)]
 public sealed class DayOneLearningTests : WithFolder
 {
     private static AppSettings Settings(bool? reads) => new() { Recording = { OldTelemetry = reads } };
