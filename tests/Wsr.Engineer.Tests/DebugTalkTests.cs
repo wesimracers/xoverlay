@@ -60,6 +60,16 @@ public sealed class DebugTalkTests : WithFolder
         Assert.InRange(sound.Length / 2.0 / rate, 0.9, 1.0);
     }
 
+    /// <summary>Whoever speaks as soon as he presses loses his first word when the microphone needs a moment, and then he looks for the fault in the ears.</summary>
+    [Fact]
+    public void How_much_was_lost_while_the_microphone_woke_up_is_there()
+    {
+        var stage = Stage();
+        stage.Microphone.WakesUpAfter = 0.4;
+        stage.Ask(Hard, held: 1.2).UntilSilent();
+        Assert.EndsWith(", 0.7 s, without the first 0.40 s, because the microphone had to wake up]", Talk[0], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void What_nobody_understood_is_there_too_with_the_reason()
     {
