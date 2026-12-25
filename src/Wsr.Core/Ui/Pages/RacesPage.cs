@@ -98,6 +98,8 @@ public sealed class RacesPage : Page
         ui.Segments("Your sessions", ref _races, [(true, "Races"), (false, "All")]);
         List<SessionRecord> shown = [.. memory.Sessions.Where(session => !_races || session.Kind == SessionKind.Race)];
         if (memory.Running is { } running) shown.Insert(0, running);
+        // What was erased is still in the list for a moment, until the disk has done it.
+        if (_chosen != Now && !memory.Sessions.Any(session => session.Id == _chosen)) _chosen = "";
         if (_chosen.Length == 0 && shown.Count > 0) _chosen = IdOf(shown[0]);
         _waiting = !memory.IsComplete;
         // In the smallest window there is just enough room for "Circuit de Spa-Francorchamps" and "out on lap 112". Only a long car ends with dots there.
@@ -165,8 +167,14 @@ public sealed class RacesPage : Page
         }
         if (!AskFirst(ui, below, erase, erase, "Its recording goes too. Marked drivers stay marked.")) return;
         memory.Erase(session);
+        TellErased(ui);
+    }
+
+    private void TellErased(Ui ui)
+    {
         _chosen = "";
         ui.Toast("Erased");
+        ui.WakeIn(0.2);
     }
 
     private void TellAboutCopy(Ui ui, IPastRaces memory)
@@ -293,8 +301,7 @@ public sealed class RacesPage : Page
         if (memory.Sessions.Count > 0 && AskRow(ui, "Erase all sessions", "Every entry above with its recording and its numbers. Marked drivers stay marked."))
         {
             memory.EraseAll();
-            _chosen = "";
-            ui.Toast("Erased");
+            TellErased(ui);
         }
         if (ui.Filter.Length == 0 && memory.Sessions.Count > 0)
         {
