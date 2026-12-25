@@ -76,14 +76,29 @@ internal unsafe struct LayeredUpdate
 internal static unsafe partial class User32
 {
     public const uint WS_POPUP = 0x80000000, WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x08000000;
-    public const uint WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_CAPTURECHANGED = 0x215, WM_SETCURSOR = 0x20, WM_DISPLAYCHANGE = 0x7E;
-    public const uint WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_PAINT = 0xF, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12, WM_USER = 0x400;
+    public const uint WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_MOUSEMOVE = 0x200, WM_SETCURSOR = 0x20, WM_DISPLAYCHANGE = 0x7E;
+    public const uint WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14, WM_PAINT = 0xF, WM_MOUSEACTIVATE = 0x21, WM_QUIT = 0x12;
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
-    public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;
+    public const uint SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOCOPYBITS = 0x100, SWP_NOSENDCHANGING = 0x400;
     public const uint QS_ALLINPUT = 0x04FF, MWMO_INPUTAVAILABLE = 4, PM_REMOVE = 1;
 
-    [LibraryImport("user32", EntryPoint = "RegisterClassExW", SetLastError = true)]
-    public static partial ushort RegisterClassEx(in WindowClass windowClass);
+    /// <summary>Tells Windows which function gets the messages of this kind of window. More than once does no harm; when it is refused no such window can be made.</summary>
+    public static void RegisterWindow(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure, uint style = 0)
+    {
+        fixed (char* name = kind)
+            RegisterClassEx(new WindowClass { Size = (uint)sizeof(WindowClass), Style = style, Procedure = procedure, Instance = Kernel32.GetModuleHandle(0), ClassName = name });
+    }
+
+    /// <summary>A window that only gets messages. Nobody ever sees it.</summary>
+    public static nint CreateUnseen(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure)
+    {
+        const int onlyMessages = -3;
+        RegisterWindow(kind, procedure);
+        return CreateWindowEx(0, kind, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
+    }
+
+    [LibraryImport("user32", EntryPoint = "RegisterClassExW")]
+    private static partial ushort RegisterClassEx(in WindowClass windowClass);
 
     [LibraryImport("user32", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     public static partial nint CreateWindowEx(uint exStyle, string className, string title, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
@@ -182,9 +197,6 @@ internal static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumDisplayDevices(char* device, uint index, DisplayDevice* result, uint flags);
 
-    [LibraryImport("user32")]
-    public static partial nint MonitorFromPoint(Point32 point, uint flags);
-
     [LibraryImport("shcore")]
     public static partial int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
 
@@ -257,13 +269,10 @@ internal static unsafe partial class Gdi32
 
 internal static partial class Dwm
 {
-    public const int TransitionsForceDisabled = 3, ExcludedFromPeek = 12, PassiveUpdateMode = 16, CornerPreference = 33, BorderColor = 34, RedirectionBitmapAlpha = 39;
+    public const int TransitionsForceDisabled = 3, ExcludedFromPeek = 12, PassiveUpdateMode = 16, CornerPreference = 33, RedirectionBitmapAlpha = 39;
 
     [LibraryImport("dwmapi")]
     public static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
-
-    [LibraryImport("dwmapi")]
-    public static partial int DwmFlush();
 }
 
 [StructLayout(LayoutKind.Sequential)]

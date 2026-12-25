@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Wsr.App.Native;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Audio;
 
@@ -79,9 +80,9 @@ internal sealed unsafe partial class SapiVoices : IVoiceEngine
     {
         nint details = 0;
         fixed (char* key = "Attributes") _ = ((delegate* unmanaged<nint, char*, nint*, int>)Com.Method(voice, 9))(voice, key, &details);
-        var (name, languages, gender) = (VoiceChoice.ShortName(Value(voice, null)), Value(details, "Language"), Value(details, "Gender"));
+        var (name, languages) = (VoiceChoice.ShortName(Value(voice, null)), Value(details, "Language"));
         Com.Release(ref details);
-        return new VoiceInfo(name, name, [.. languages.Split(';').Select(Tag).Where(tag => tag.Length > 0)], Feminine: gender == "Female");
+        return new VoiceInfo(name, name, [.. languages.Split(';').Select(Tag).Where(tag => tag.Length > 0)]);
     }
 
     private static string Value(nint key, string? name)

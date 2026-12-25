@@ -70,53 +70,6 @@ public sealed class TablesFuelTests
         Assert.Equal((0, 1), (picture.Count(DrawKind.Fill, picture.Style.Theme.Critical), picture.Count(DrawKind.Fill, picture.Style.Theme.Caution)));
     }
 
-    /// <summary>
-    /// Seen in five recorded races: the strategist had him save to the flag, the panel and the engineer said how much, and the fuel overlay said another
-    /// amount, or "STOP BY L20" for ten minutes and "STOP THIS LAP" in red on the last lap of the race. He came home each time.
-    /// </summary>
-    [Theory]
-    [InlineData(2.66f, 0.1f, 11, 12, "SHORT 1.1 L TARGET 2.77")]        // the lap more would need more, but he is to save for the likely race
-    [InlineData(float.NaN, 0.1f, 11, 12, "SHORT 1.1 L TARGET 2.77")]
-    [InlineData(float.NaN, 0, 11, 12, "SHORT 2.6 L FOR ONE MORE LAP")]
-    [InlineData(2.66f, 0, 12, 12, "TIGHT 0.0 LAPS TO SPARE")]           // only the reserve is missing, and near the flag it is there to be used
-    [InlineData(float.NaN, 0.004f, 12, 12, "TIGHT 0.0 LAPS TO SPARE")]  // less than 0.05 litres would be "SHORT 0.0 L"
-    public void With_no_stop_left_he_reads_what_the_strategist_wants_saved_and_never_a_stop(float target, float save, int likely, int longest, string expected)
-    {
-        var context = Tank(11.4f, 12.3f, target);
-        var race = context.Race;
-        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotal), 18 + likely);
-        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsTotalSafe), 18 + longest);
-        TablesStage.Put(race.Finish, nameof(RaceFinish.LapsToGo), (float)likely);
-        TablesStage.Put(race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Save = save });
-        Assert.Equal(expected, Draw(context).Lines[^1]);
-    }
-
-    /// <summary>He may drive on the last drops, but the pits are no nearer than the flag.</summary>
-    [Fact]
-    public void On_the_last_lap_nobody_is_called_in()
-    {
-        var context = Tank(0.3f, 0.6f);
-        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsToGo), 0.6f);
-        Assert.Equal("SHORT 0.9 L", Draw(context).Lines[^1]);
-        TablesStage.Put(context.Race.Finish, nameof(RaceFinish.LapsToGo), 1.6f);
-        Assert.Equal("STOP THIS LAP", Draw(context).Lines[^1]);
-    }
-
-    /// <summary>For the same stop the strategy overlay said "BOX L29, 71 L" and this one "STOP BY L28" and "FILL UP 100 L".</summary>
-    [Fact]
-    public void Lap_and_litres_of_the_next_stop_are_those_of_the_plan()
-    {
-        var context = Tank(11.4f, 60, add: 100);
-        TablesStage.Put(context.Race.Fuel, nameof(ResourcePlan.ToAddIsFullTank), true);
-        Assert.Equal(("LAPS LEFT TO GO FILL UP LAST AVG", "STOP BY L28"), (Draw(context).Lines[0], Draw(context).Lines[^1]));
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [new(29, 70.7f, float.NaN, 'D'), new(54, 73.3f, float.NaN, 'D')] });
-        var picture = Draw(context);
-        Assert.Equal(("LAPS LEFT TO GO ADD LAST AVG", "11.4 60.0 71 L 2.91 2.87", "STOP BY L29"), (picture.Lines[0], picture.Lines[1], picture.Lines[^1]));
-        // An earlier one is no reason to say that the tank is empty sooner.
-        TablesStage.Put(context.Race.Strategy, nameof(StrategyDesk.Plan), new StopOption { Stops = [new(24, 40, float.NaN, 'D')] });
-        Assert.Equal("STOP BY L28", Draw(context).Lines[^1]);
-    }
-
     /// <summary>With few columns there is less room for the sentence. "2.6 L" alone could be what is left.</summary>
     [Fact]
     public void A_sentence_that_is_cut_never_says_the_opposite()

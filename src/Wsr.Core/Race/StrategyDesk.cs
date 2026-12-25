@@ -81,13 +81,13 @@ public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car
 /// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
 public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust);
 
-public enum DoorKind : byte { SkipAStop, OtherTyres, Undercut, CoverRival, LongerStint }
+public enum DoorKind : byte { SkipAStop, OtherTyres, LongerStint }
 
 /// <summary>A choice that will soon be gone.</summary>
 /// <param name="LastLap">The last lap on which it can still be taken.</param>
 /// <param name="Worth">Seconds.</param>
 /// <param name="Need">What it asks for: saving per lap as a share (0.03 = 3%), else NaN.</param>
-public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, float Need, int Car);
+public readonly record struct Door(DoorKind Kind, int LastLap, float Worth, float Need);
 
 public enum NextKind : byte { StopWindow, PlannedStop, RivalStop, LeaderLapsMe, LastLap, LowSun }
 
@@ -102,12 +102,12 @@ public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap,
 /// <param name="Threat">Chance that the order between the two still changes before the flag, 0..1. Below 0.05 he is not the player's race.</param>
 /// <param name="EnergyLaps">Laps his virtual energy lasts (LMU), NaN elsewhere.</param>
 /// <param name="Damaged">Repair flag, a fast repair used, or a confirmed loss of pace.</param>
-public readonly record struct RivalPlan(int Car, float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
+public readonly record struct RivalPlan(float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
 {
     /// <summary>Laps after which he has come in for sure: then his tank is empty, whatever he has in mind. NaN when nobody knows his tank, or when he may get home without another stop.</summary>
     public float MustStopIn { get; init; } = float.NaN;
 
-    public static RivalPlan Unknown(int car) => new(car, float.NaN, float.NaN, float.NaN, false, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
+    public static RivalPlan Unknown { get; } = new(float.NaN, float.NaN, float.NaN, false, float.NaN, float.NaN, float.NaN, false, Trust.Unknown);
 }
 
 /// <summary>
@@ -163,12 +163,6 @@ public sealed partial class StrategyDesk : RaceModule
     public bool TakesTyres(in PlannedStop stop) => stop.Tyres != Model.TyreMark.Unknown || FreeTyres == 4;
     /// <summary>Push, hold or save.</summary>
     public PaceGoal Goal { get; private set; } = PaceGoal.None;
-    /// <summary>
-    /// How much less a lap has to use, in litres or percent of energy: one answer for the fuel overlay, the panel and the engineer. It is that of
-    /// the plan, which weighs how likely a lap more is and what the reserve is there for; 0 = nothing. Without a plan, and when he stops anyway, it
-    /// is what the tank alone would need to reach the flag, NaN when saving is not enough for that.
-    /// </summary>
-    public float SavePerLap(ResourcePlan tank) => Plan is null || (Plan.Stops.Count > 0 && !(Plan.Save > 0 && tank.Limiting)) ? tank.PerLap - tank.SaveTarget : tank.Limiting ? Plan.Save : 0;
     /// <summary>Null while the driver does not save, or when nothing can be said.</summary>
     public SavingBill? Saving { get; private set; }
     /// <summary>Choices about to disappear, the most urgent first, at most three.</summary>
@@ -181,10 +175,6 @@ public sealed partial class StrategyDesk : RaceModule
     public IReadOnlyList<(char Letter, StopOption Plan)> Letters { get; private set; } = [];
     /// <summary>Class position with everybody's remaining stops counted, 0 when unknown.</summary>
     public int NetPosition { get; private set; }
-    /// <summary>Chance of finishing on each class place, index 0 = first. Empty in the first quarter of the race and while the track changes: nobody can know then.</summary>
-    public IReadOnlyList<float> PlaceChances { get; private set; } = [];
-    /// <summary>Seconds the player gains per litre saved: small when a stop is due anyway, large when it removes a stop. NaN when unknown.</summary>
-    public float LitreWorth { get; private set; } = float.NaN;
     /// <summary>What the newest plan was made from, as JSON of a few kilobytes: enough to work it out again after the race. Empty before the first one.</summary>
     public byte[] Reasons => _input is null ? [] : System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput);
 
@@ -234,6 +224,17 @@ public sealed partial class StrategyDesk : RaceModule
     }
 
     public RivalPlan PlanOf(int car) => _field.PlanOf(car);
+
+    /// <summary>
+    /// The goal counts everybody's stops, so on the road its car may be on the other side of the player: far behind him it "is in reach", ahead of
+    /// him it "is coming". Only the stops bring the two together, and whoever tells the goal has to say so.
+    /// </summary>
+    public bool MeetsAfterStops(in PaceGoal goal)
+    {
+        if (goal is not { Kind: GoalKind.Push, Car: >= 0 } || Race.Me < 0) return false;
+        var (his, mine) = (Race.Standings.PlaceOf(goal.Car), Race.Standings.PlaceOf(Race.Me));
+        return his > 0 && mine > 0 && his < mine != (goal.Reason == GoalReason.CarAheadIsInReach) && (Plan is { Stops.Count: > 0 } || PlanOf(goal.Car).StopsOwed > 0);
+    }
 
     public override void Reset()
     {
@@ -383,8 +384,7 @@ public sealed partial class StrategyDesk : RaceModule
         var isRace = Race.Session is { IsRace: true };
         (Options, Plan, Window) = isRace ? (answer.Options, answer.Plan, answer.Window) : ([], null, (-1, -1));
         _wish = answer.Wish;
-        (Rejoin, FreeTyres, Goal, LitreWorth, PlaceChances) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.LitreWorth, answer.PlaceChances) : ([], 0, PaceGoal.None, float.NaN, []);
-        Doors = isRace ? answer.Doors : [];
+        (Rejoin, FreeTyres, Goal, Doors) = isRace ? (answer.Rejoin, answer.FreeTyres, answer.Goal, answer.Doors) : ([], 0, PaceGoal.None, []);
         if (answer.Letters.Count > 0 || !_begun) Letters = answer.Letters;
         if (!_begun) _agreed = [.. answer.Letters.Select(letter => new AgreedPlan(letter.Letter, StrategyBrain.KindsOf(letter.Plan)))];
         _field.OwnStops = isRace && answer.Plan is not null ? answer.StopSeconds : null;

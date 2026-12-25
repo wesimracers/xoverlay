@@ -249,7 +249,7 @@ public sealed partial class PitBook : RaceModule
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Guess)) < LeastLost;
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;
@@ -369,7 +369,7 @@ public sealed partial class PitBook : RaceModule
             return false;
         }
         if (sample.PenaltyCount < watch.Penalties) return false;
-        var filling = car == Race.Me && fuel > 0 && !TyresBesideFuel && float.IsFinite(FillRate) ? fuel / FillRate : 0;
+        var filling = car == Race.Me && fuel > 0 && !EventRules.BothAtOnce(Info.Rules.SeriesTag) && float.IsFinite(FillRate) ? fuel / FillRate : 0;
         var changed = Frame.Sim == Sim.IRacing ? stood - filling >= (filling > 0 ? 9 : 18) : float.IsNaN(energy) ? stood >= 12 : stood - (energy / 2.5f) >= 5;
         return changed || !unsure ? changed : null;
     }

@@ -191,7 +191,8 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         if (state == LineState.Silent && _state != LineState.Silent) _quietSince = Now;
         _state = state;
         VoiceFault = _clips.Fault;
-        Renew(_card with { Listening = state == LineState.Listening, Thinking = state == LineState.Thinking });
+        // Without a key for ears nobody listens, and the panel must not say so.
+        Renew(_card with { Listening = state == LineState.Listening && (_press!.IsNote || _setup.Line is not null), Thinking = state == LineState.Thinking });
     }
 
     /// <param name="who">Empty = a note of the app.</param>
