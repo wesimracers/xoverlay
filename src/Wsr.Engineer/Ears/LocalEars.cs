@@ -151,7 +151,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             }
             var (certainty, text, other) = await talk.AskAsync(spoken, sound, stop).WaitAsync(stop).ConfigureAwait(false);
             var said = Noise.IsInvented(text, certainty, isFormer) ? "" : repair(text);
-            book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}{(other.Length > 0 ? $". Or it was \"{other}\"" : "")}");
+            if (book.IsOn) book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}{(other.Length > 0 ? $". Or it was \"{other}\"" : "")}");
             (AsHeard, Other) = (said != text ? text : "", other);
             if (said.Length > 0) Certainty = certainty;
             return said;
