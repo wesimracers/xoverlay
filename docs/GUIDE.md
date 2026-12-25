@@ -62,9 +62,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. Pull a corner to make one larger or smaller, pull an edge to give it more or less room: everything in it is drawn for that size. A double click brings the start size back.
-
-On the page *Overlays* a click on a name shows what else can be changed, with the same sizes as numbers. 100 % is the size it starts with. Tables have columns you can switch on, move and rename. *Look* makes all overlays larger or smaller at once.
+*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
 
 | Overlay | It answers |
 |---|---|

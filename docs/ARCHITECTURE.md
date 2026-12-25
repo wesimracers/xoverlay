@@ -168,11 +168,7 @@ The driver says what is wrong or what he would like, an AI changes the source of
 
 ## Overlays
 
-- Four text sizes: label, value, key number, hero. One key number per overlay. The size follows from the monitor and how far the driver sits: 16 arc minutes for an ordinary value at size 1.
-- One number says how large an overlay is (`OverlaySize.TextSize`), and 100 % on the pages is the size it starts with (`OverlaySpec.HundredPercent`). There is no second factor: *Size of all overlays* on the page Look changes the size of every single one. `AppSettings.TakeEarlierSizes` translates the files of earlier versions once, and every overlay keeps its box to the pixel.
-- The driver can give every overlay another room, by pulling its edges and corners on the screen or with numbers on its page. Both go through `Sizing`: it finds the largest text that fits, and what is left becomes air between columns and rows (`OverlaySize.Wide`, `High`), for names first. Everything is drawn anew for that room, no picture is ever stretched: so an overlay measures by `list.Width` and by `style`, never in fixed pixels, and its thinnest line is `style.Hair`.
-- A column is as wide as what can really stand in it (`ColumnSpec.Digits`, `More` for long events), so that a table has the same edge at both sides. It never changes its width while numbers change.
-- A window changes its size together with its picture (`OverlayWindow.Present`). Before that, a larger one stood there black until its next picture came.
+- Four text sizes: label, value, key number, hero. One key number per overlay. The size follows from the monitor and how far the driver sits: 16 arc minutes for an ordinary value.
 - An overlay belongs to a monitor and hangs on one of six points of it. A layout may differ by game, session or car.
 - It says who may see it: everybody, nobody who races against the driver, or only the driver.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
