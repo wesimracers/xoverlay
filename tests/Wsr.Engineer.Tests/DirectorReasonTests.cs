@@ -455,6 +455,20 @@ public sealed class DirectorReasonTests
         Assert.Equal(call.Length > 0 ? [call] : [], race.Said);
     }
 
+    /// <summary>One long turn can be two corners of ours. Between the two of them his rule comes too late.</summary>
+    [Fact]
+    public void His_rule_for_a_turn_comes_before_the_whole_of_it()
+    {
+        var race = new DirectorRace();
+        race.To(Lap, 0.02f);
+        var (rival, corners) = (race.Race.Relative.Ahead[0].Car, race.Race.Track.Corners.Select(corner => corner with { Official = corner.Number > 3 ? corner.Number - 1 : corner.Number }).ToArray());
+        race.Race.Settings = new RaceSettings { OwnRules = [new OwnRule { Kind = OwnRuleKind.LeaveRoomAtTurn, Value = 3 }] };
+        race.Game = frame => Follow(frame, rival);
+        race.Modules = state => Planted.Set<IReadOnlyList<Corner>>(state.Track, nameof(TrackModel.Corners), corners);
+        Assert.True(race.Until(() => race.Times("rule.due") == 1, 600), race.Story());
+        Assert.InRange(race.Race.Frame.PlayerCar.LapFraction, 0, corners[2].BrakingStart);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
