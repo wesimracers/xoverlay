@@ -233,8 +233,8 @@ internal sealed class TipNotice() : Notice("coaching")
     private void Follow(RaceState race, Open tip)
     {
         const TrackFlags danger = TrackFlags.Yellow | TrackFlags.Caution | TrackFlags.Red;
-        // On cold tyres and under a yellow flag nobody is told to brake later.
-        var isCalm = (race.Frame.Flags & danger) == 0 && !IsBetweenStints(race);
+        // On cold tyres, under a yellow flag and beside another car nobody is told to brake later.
+        var isCalm = (race.Frame.Flags & danger) == 0 && race.Frame.Player.Beside is SideBySide.Clear or SideBySide.Unknown && !IsBetweenStints(race);
         if (!tip.IsReminded && isCalm && CanBeDone(tip.Loss) && race.Now - tip.SaidAt > JustSaid && double.IsNaN(tip.Began) && Waits is not { Fate: Fate.Speaks }
             && SecondsTo(race, tip.Brakes) is > 2 and var seconds && seconds < (Waits is null ? RemindFrom : SayItThere))
         {
@@ -247,7 +247,7 @@ internal sealed class TipNotice() : Notice("coaching")
         if (double.IsNaN(tip.Began)) return;
         ref readonly var car = ref race.Frame.PlayerCar;
         if (float.IsNaN(tip.Braked) && race.Frame.Player.Brake > 0.05f) tip.Braked = car.LapFraction;
-        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack || race.Frame.Player.Beside is not (SideBySide.Clear or SideBySide.Unknown);
+        tip.Spoiled |= !isCalm || car.Spot == TrackSpot.OffTrack;
         if (!race.Passed(race.Me, tip.End, out var ended)) return;
         var took = (float)(ended - tip.Began);
         (tip.Began, tip.IsReminded) = (double.NaN, false);
