@@ -24,7 +24,7 @@ internal sealed class DriveFile : IDisposable
         var (names, units) = (_file.Texts("channelsList", "channelName"), _file.Texts("channelsList", "unit"));
         if (_file.Column("channelsList", "frequency") is { } rates && rates.Rows == names.Count && units.Count == names.Count)
             for (var i = 0; i < names.Count; i++) _signals[names[i]] = (rates[i], units[i]);
-        _clock = _file.Column(Clock) is { Rows: > 0 } clock && RateOf(Clock) > 0 ? clock : throw new InvalidDataException("The recording has no clock.");
+        _clock = _file.Column(Clock) is { Rows: > 0 } clock && RateOf(Clock) > 0 ? clock : throw new InvalidDataException("Nothing was recorded in it.");
         At = DateTimeOffset.TryParseExact(About("RecordingTime"), "yyyy-MM-ddTHH_mm_ssZ", null, DateTimeStyles.AssumeUniversal, out var at) ? at : File.GetLastWriteTimeUtc(stream.Name);
     }
 

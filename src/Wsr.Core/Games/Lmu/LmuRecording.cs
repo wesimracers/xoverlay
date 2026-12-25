@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Wsr.Core.Games.RFactor2;
 using Wsr.Core.Model;
@@ -76,6 +77,9 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
     }
 
+    /// <summary>Files that the diary has named, and when they were written.</summary>
+    private static readonly ConcurrentDictionary<string, DateTime> _leftOut = new();
+
     /// <summary>Whatever is wrong with a file harms nothing but the file: it is left out.</summary>
     private static T? Read<T>(string path, Func<DriveFile, T> read) where T : class
     {
@@ -86,7 +90,10 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
         catch (Exception error) when (error is InvalidDataException or IOException or JsonException)
         {
-            Log.Error("an LMU recording cannot be read", error);
+            // The files are looked through again and again, and each of them is worth one line. One that has changed since may have another one.
+            var written = SafeFile.WrittenAt(path) ?? default;
+            if (!_leftOut.TryGetValue(path, out var told) || told != written) Log.Warn($"an LMU recording of {written.ToLocalTime():d MMM HH:mm} is left out. {(error is InvalidDataException ? error.Message : $"It cannot be read ({error.GetType().Name}).")}");
+            _leftOut[path] = written;
             return null;
         }
     }

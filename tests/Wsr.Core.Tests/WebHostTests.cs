@@ -5,6 +5,7 @@ using System.Text;
 using Wsr.Core.Net;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
+using Wsr.Core.Util;
 using Wsr.Core.Web;
 using Wsr.Tests;
 
@@ -50,6 +51,44 @@ public sealed class WebHostTests : IDisposable
         other.Stop();
         // It answers a moment before it says that all is well.
         await Until(async () => await Ask(Cover) == 200 && _host.Problem.Length == 0);
+    }
+
+    /// <summary>His old overlay program had the port all evening, and the diary said so every minute, with a riddle of Windows for a reason.</summary>
+    [Fact]
+    public async Task Who_has_the_port_stands_on_the_page_and_once_in_the_diary()
+    {
+        var diary = new ConcurrentQueue<string>();
+        void Read(string line)
+        {
+            if (line.Contains($"port {_port} ", StringComparison.Ordinal)) diary.Enqueue(line);
+        }
+
+        Log.Written += Read;
+        try
+        {
+            var (holder, asked) = ("The old Overlay Manager", 0);
+            using var host = NewHost(port =>
+            {
+                Interlocked.Increment(ref asked);
+                return port == _port ? holder : "";
+            });
+            using var other = new TcpListener(IPAddress.Loopback, _port);
+            other.Start();
+            host.Apply(Settings(cover: true));
+            await Until(() => Volatile.Read(ref asked) > 4);
+            Assert.Equal($"The old Overlay Manager already uses port {_port}. Close it and this starts by itself.", host.Problem);
+            Assert.EndsWith($"warn  port {_port} is taken by The old Overlay Manager: the pages for OBS and phones wait until it is free", Assert.Single(diary), StringComparison.Ordinal);
+            // Another one is news again, and so is that it is over.
+            holder = "SimHub";
+            await Until(() => diary.Count == 2);
+            other.Stop();
+            await Until(() => diary.Count == 3);
+            Assert.Equal((true, true, ""), (diary.ElementAt(1).Contains("taken by SimHub", StringComparison.Ordinal), diary.ElementAt(2).EndsWith($"port {_port} is open now", StringComparison.Ordinal), host.Problem));
+        }
+        finally
+        {
+            Log.Written -= Read;
+        }
     }
 
     [Fact]
@@ -133,11 +172,11 @@ public sealed class WebHostTests : IDisposable
     private const int Nobody = -1;
 
     /// <summary>With a race thread that nobody needs here: what it is asked to do waits for ever.</summary>
-    private WebHost NewHost()
+    private WebHost NewHost(Func<int, string>? holderOf = null)
     {
         var driver = new OverlayContext(new(Knowledge.NoKnowledge.Instance));
         var waiting = new ConcurrentQueue<Action>();
-        return new(() => new WebPages(AllOverlays.Create, driver, waiting.Enqueue, () => 0, () => false), () => _home.Length == 0 ? null : IPAddress.Parse(_home), _secrets) { TryAgainMs = 50 };
+        return new(() => new WebPages(AllOverlays.Create, driver, waiting.Enqueue, () => 0, () => false), () => _home.Length == 0 ? null : IPAddress.Parse(_home), _secrets, holderOf) { TryAgainMs = 50 };
     }
 
     private void Switch(bool cover = false, bool page = false, bool phone = false, bool door = false) => _host.Apply(Settings(cover, page, phone, door));

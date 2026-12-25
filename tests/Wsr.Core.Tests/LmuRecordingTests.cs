@@ -265,6 +265,33 @@ public sealed class LmuRecordingTests : IDisposable
         Assert.Contains(laps, lap => lap is { Number: 9, Time: > 40.5f and < 40.53f });
     }
 
+    /// <summary>The folder is looked through at every start, on every page and after every drive. A file without a drive in it is worth one line, and that must be readable.</summary>
+    [Fact]
+    public async Task A_file_that_is_left_out_stands_in_the_diary_once()
+    {
+        var diary = new List<string>();
+        var path = Put("text.duckdb", "This is a text."u8.ToArray());
+        File.SetLastWriteTimeUtc(path, new DateTime(2019, 3, 4, 5, 6, 7, DateTimeKind.Utc));
+        var said = $"an LMU recording of {File.GetLastWriteTime(path):d MMM HH:mm} is left out. ";
+        void Read(string line)
+        {
+            if (line.Contains(said, StringComparison.Ordinal))
+                lock (diary) diary.Add(line);
+        }
+
+        Log.Written += Read;
+        try
+        {
+            for (var i = 0; i < 3; i++) Assert.Empty(await Recordings().NewestAsync(5, default));
+            Assert.DoesNotContain("Exception", Assert.Single(diary), StringComparison.Ordinal);
+            Assert.EndsWith(".", diary[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            Log.Written -= Read;
+        }
+    }
+
     [Fact]
     public async Task Without_a_folder_or_after_a_stop_nothing_is_read()
     {
