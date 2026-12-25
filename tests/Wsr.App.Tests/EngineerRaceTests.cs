@@ -15,6 +15,7 @@ using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
+using Wsr.Engineer.Ears;
 using Wsr.Engineer.Talk;
 using Wsr.Tests;
 using Xunit.Abstractions;
@@ -52,7 +53,7 @@ public sealed class EngineerRaceTests(ITestOutputHelper output)
         {
             Race = race, Screen = overlays.Context, Pits = new IRacingPitCommands(loop), Worker = worker, Folder = folder, Change = _ => { }, Send = _ => { },
             Lab = new SetupLab(NoKnowledge.Instance, NoCars.Instance, worker), Cars = NoCars.Instance, Manual = _ => "", Races = new RaceMemory(folder, worker), Drives = () => loop.Status.Driving,
-        }, new NoSound(), new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()), new FakeWeb(), logins, folder);
+        }, new NoSound(), new LocalVoice(() => new WinRtVoices(), () => new SapiVoices()), new LocalEars(new EarsStore(new FakeWeb(), folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), new FakeWeb(), logins, folder);
         Log.Written += Read;
         try
         {
