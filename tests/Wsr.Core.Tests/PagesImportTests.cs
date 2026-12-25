@@ -70,6 +70,21 @@ public sealed class PagesImportTests
         }
     }
 
+    /// <summary>The address shows his pulse to anybody who has it, so it goes to the secret store and not into the settings, which can be shared.</summary>
+    [Theory]
+    [InlineData("https://pulsoid.net/widget/view/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", 1, 0)]
+    [InlineData("https://pulsoid.net/", "", 0, 1)]
+    [InlineData("", "", 0, 0)]
+    public void The_widget_with_his_pulse_comes_along_and_never_stands_in_the_settings(string address, string id, int taken, int left)
+    {
+        var file = $$$"""{"heart_settings":{"enabled":true,"widget_url":"{{{address}}}"}}""";
+        var (settings, report) = Import(file);
+        Assert.Equal((id, id), (report.Widget, OldImport.WidgetIn(new OldFiles(file))));
+        Assert.Equal((taken, left), (report.Taken.Count(line => line == "Your heart rate from Pulsoid"), report.Left.Count(line => line.StartsWith("Heart rate: ", StringComparison.Ordinal))));
+        Assert.DoesNotContain("0a1b2c3d", System.Text.Json.JsonSerializer.Serialize(settings, SettingsJson.Default.AppSettings), StringComparison.Ordinal);
+        Assert.Equal("", OldImport.WidgetIn(new OldFiles("not even JSON")));
+    }
+
     /// <summary>What the old app itself wrote at its first start on 1920x1080 at 150%: Relative had grown to the left, and everything was pushed into the screen.</summary>
     [Fact]
     public void What_the_old_app_has_moved_by_itself_was_no_choice_of_the_driver()

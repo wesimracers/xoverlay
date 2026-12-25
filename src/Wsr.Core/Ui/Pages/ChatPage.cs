@@ -84,7 +84,7 @@ public sealed class ChatPage : Page
     private double _shownSince;
     private string _draft = "";
     private int _draftNumber = -1;
-    private bool _wasOpen, _setsUpAnswers;
+    private bool _wasOpen, _setsUpAnswers, _otherPulse, _noWidget;
 
     public override string Title => "Chat";
     public override int Icon => Shapes.Chat;
@@ -318,7 +318,7 @@ public sealed class ChatPage : Page
         app.Save();
     }
 
-    private static void Heart(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
+    private void Heart(Ui ui, IAppModel app, IChatDesk desk, ChatView view)
     {
         if (app.Overlays.FirstOrDefault(overlay => overlay is HeartOverlay) is not { } overlay) return;
         using var card = ui.Card();
@@ -329,7 +329,20 @@ public sealed class ChatPage : Page
             app.Save();
         }
         if (!on) return;
-        var signedIn = view.Kept.Contains(Pulsoid.Secret);
+        bool hasWidget = view.Kept.Contains(Pulsoid.Widget), signedIn = view.Kept.Contains(Pulsoid.Secret);
+        if (!hasWidget) Open(ui, "1. Copy the address of a widget", "Any widget will do, and the free plan is enough. Press Configure there and copy its URL.", "https://pulsoid.net/ui/configuration");
+        Secret(ui, desk, view, Pulsoid.Widget, hasWidget ? "Address of your Pulsoid widget" : "2. Paste it here", hasWidget ? "Kept encrypted on this PC: whoever has it can see your pulse." : "It begins with https://pulsoid.net/widget/view/.", typed =>
+        {
+            _noWidget = Pulsoid.WidgetIn(typed).Length == 0;
+            if (!_noWidget) desk.Keep(Pulsoid.Widget, typed);
+        });
+        if (_noWidget) ui.Notice("That was no address of a Pulsoid widget. Please copy it once more.", UiTheme.Warn, Shapes.Warning);
+        if (hasWidget) return;
+        if (!_otherPulse && !signedIn)
+        {
+            _otherPulse = ui.RowButton("Without a widget", "With a sign-in or a token from Pulsoid.", "Show", also: "login key");
+            return;
+        }
         if (view.PulsoidWantsId)
         {
             if (view.PulsoidClosed) Open(ui, "1. Register an app of your own at Pulsoid", "Any name, redirect address http://localhost. The secret beside the client ID is not needed.", "https://pulsoid.net/ui/api-clients");
@@ -378,13 +391,14 @@ public sealed class ChatPage : Page
     }
 
     /// <summary>A key, a token or a password. What is stored is never shown again.</summary>
-    private static void Secret(Ui ui, IChatDesk desk, ChatView view, string secret, string title, string help)
+    /// <param name="keep">Gets what was typed, when it has to be looked at first.</param>
+    private static void Secret(Ui ui, IChatDesk desk, ChatView view, string secret, string title, string help, Action<string>? keep = null)
     {
         if (!ui.Row(title, help, 260, out var place)) return;
         var kept = view.Kept.Contains(secret);
         var typed = "";
         var box = new Box(place.X, place.Y + ((place.Height - ui.Px(32)) / 2), place.Width - (kept ? ui.Px(40) : 0), ui.Px(32));
-        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) desk.Keep(secret, typed);
+        if (ui.TextBoxAt(box, title, ref typed, kept ? "Saved. Paste a new one here." : "Paste it here", secret: true, most: 400) && typed.Length > 0) (keep ?? (text => desk.Keep(secret, text)))(typed);
         if (kept && ui.IconAt(new Box(place.Right - ui.Px(32), box.Y, ui.Px(32), ui.Px(32)), "Forget: " + title, Shapes.Trash)) desk.Keep(secret, "");
     }
 }

@@ -44,6 +44,8 @@ public sealed class ChatSettings
     public List<string> DiscordChannels = [];
     /// <summary>Ids of apps that the driver has registered there himself. They are public, and count only where this version has none of its own, see <see cref="Chat.ClientIds"/>.</summary>
     public string TwitchClient = "", PulsoidClient = "";
+    /// <summary>The settings of Overlay Manager have been searched for the widget with his pulse. The widget itself is a secret and never stands here.</summary>
+    public bool OldWidgetSeen;
     /// <summary>Answer from the app. Off = it only reads, and asks Twitch only for the right to read.</summary>
     public bool Replies = true;
     /// <summary>The mark button also sets a marker in the Twitch recording. Needs a right of its own.</summary>

@@ -9,7 +9,7 @@ namespace Wsr.Core.Chat;
 
 public sealed partial class ChatDesk
 {
-    private static readonly string[] Secrets = [TwitchAccount.Secret, YouTubeChat.Secret, YouTubeChat.KeySecret, DiscordChat.Secret, Pulsoid.Secret, Obs.Secret];
+    private static readonly string[] Secrets = [TwitchAccount.Secret, YouTubeChat.Secret, YouTubeChat.KeySecret, DiscordChat.Secret, Pulsoid.Secret, Pulsoid.Widget, Obs.Secret];
     private readonly Dictionary<ChatPlatform, Link> _links = [];
     /// <summary>Names of the stored secrets, and how often each has changed since the start: a link with an old one begins anew.</summary>
     private readonly HashSet<string> _kept = [];
@@ -19,6 +19,7 @@ public sealed partial class ChatDesk
     private YouTubeBudget? _budget;
     private SignInStep? _signIn;
     private CancellationTokenSource? _signingIn;
+    private bool _askedOldApp;
 
     /// <summary>One service that is switched on. What a service still reports after it was replaced is not heard any more.</summary>
     private sealed class Link(ChatDesk desk, ChatPlatform platform, string key) : IChatSink
@@ -56,6 +57,12 @@ public sealed partial class ChatDesk
         void IChatSink.Clear() => Order(() => desk.Delete(() => desk._feed.Clear(platform)));
 
         void IChatSink.Rooms(IReadOnlyList<ChatRoom> rooms) => Order(() => Rooms = rooms);
+
+        /// <summary>A pulse. The last word of a link that has just been replaced must not take the number of the new one away.</summary>
+        public void Show(HeartRate rate) => desk.Post(() =>
+        {
+            if (IsInUse || !desk._links.ContainsKey(platform)) desk._world.ShowHeart(rate);
+        });
 
         private bool IsInUse => ReferenceEquals(desk._links.GetValueOrDefault(platform), this);
 
@@ -122,11 +129,13 @@ public sealed partial class ChatDesk
             else link.Tell(Health.Attention, "Discord needs the token of your own bot first.");
         });
         (_links.GetValueOrDefault(ChatPlatform.Discord)?.Source as DiscordChat)?.Choose(chat.DiscordChannels);
-        Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{PulsoidClient}/{Changes(Pulsoid.Secret)}", link =>
+        Follow(ChatPlatform.Pulsoid, ShowsHeart(), $"{Changes(Pulsoid.Widget)}/{Changes(Pulsoid.Secret)}", link =>
         {
-            if (_world.Secrets.Read(Pulsoid.Secret) is { Length: > 0 } stored) Start(() => Pulsoid.RunAsync(_world.Web, Pulsoid.KeyIn(stored), _world.ShowHeart, link.Tell, _world.Time, link.Stop.Token));
-            else link.Tell(Health.Attention, PulsoidClient.Length == 0 ? "This version is not registered at Pulsoid. An id or a token of your own makes it work." : "Sign in to Pulsoid first.");
+            if (_world.Secrets.Read(Pulsoid.Widget) is { Length: > 0 } widget) Start(() => Pulsoid.WatchAsync(_world.Web, widget, link.Show, link.Tell, _world.Time, link.Stop.Token));
+            else if (_world.Secrets.Read(Pulsoid.Secret) is { Length: > 0 } stored) Start(() => Pulsoid.RunAsync(_world.Web, Pulsoid.KeyIn(stored), link.Show, link.Tell, _world.Time, link.Stop.Token));
+            else link.Tell(Health.Attention, "Paste the address of a Pulsoid widget first.");
         });
+        if (ShowsHeart()) TakeOldWidget();
         _marksByItself = _settings.Recording.MarkObsReplay && _settings.Stream.ObsAddress.Length > 0;
         _active = _links.Count > 0 || _settings.Stream.ObsAddress.Length > 0 || chat.TwitchMarks;
     }
@@ -153,6 +162,18 @@ public sealed partial class ChatDesk
         static bool InAGame(Dictionary<Sim, Dictionary<string, OverlayPlace>> places) => places.Values.Any(there => there.GetValueOrDefault(HeartOverlay.Id)?.On == true);
     }
 
+    /// <summary>
+    /// Whoever has brought his old settings along before this app could read a widget gets the address of his now, and so does
+    /// whoever never did. Once: an address that he has thrown away stays away.
+    /// </summary>
+    private void TakeOldWidget()
+    {
+        if (_settings.Chat.OldWidgetSeen || _askedOldApp) return;
+        _askedOldApp = true;
+        if (!_kept.Contains(Pulsoid.Widget) && !_kept.Contains(Pulsoid.Secret) && _world.OldWidget() is { Length: > 0 } widget) Keep(Pulsoid.Widget, widget);
+        _world.SawOldWidget();
+    }
+
     private bool CanWrite(ChatPlatform platform) =>
         _settings.Chat.Replies && _links.GetValueOrDefault(platform) is { Rooms.Count: > 0, Source: not null } && (platform != ChatPlatform.Twitch || _twitch?.Allows(TwitchAccount.WriteRight) == true);
 
@@ -163,9 +184,10 @@ public sealed partial class ChatDesk
         var forget = value.Length == 0;
         // A key copied from a web page may bring spaces, line breaks and letters nobody can see. A password may hold any letter.
         if (secret != Obs.Secret) value = new string([.. value.Where(letter => letter is > ' ' and <= '~')]);
+        if (secret == Pulsoid.Widget) value = Pulsoid.WidgetIn(value);
         if (value.Length == 0 && !forget)
         {
-            Say("That is no key. Please copy it once more.");
+            Say(secret == Pulsoid.Widget ? "That is no address of a Pulsoid widget. Please copy it once more." : "That is no key. Please copy it once more.");
             return;
         }
         var old = _world.Secrets.Read(secret);

@@ -177,6 +177,7 @@ public sealed class PagesTests
         stage.Key(UiKey.Right, alt: true);
         Assert.True(Place("CAR") > Place("iR"), "after a key");
         stage.Key(UiKey.Left, alt: true);
+        // The same keys lead to the page before, but not while they move something here.
         Assert.Equal((car, rating), (Place("CAR"), Place("iR")));
         var header = stage.Find("CAR")!.Value;
         stage.Move(header.X + 5, header.Y + 5).Press().Move(stage.Find("LAST")!.Value.X - 5, header.Y + 5).Release();
@@ -906,9 +907,11 @@ public sealed class PagesTests
         var folder = Directory.CreateTempSubdirectory("wsr-old").FullName;
         try
         {
-            var files = new Dictionary<string, string> { ["overlay.json"] = """{"windows":{"rpm":{"enabled":false}},"fuel_settings":{"reserve_liters":2}}""", ["blacklist.json"] = """{"ids":[7]}""", ["config.json"] = "{}" };
+            var files = new Dictionary<string, string> { ["overlay.json"] = """{"windows":{"rpm":{"enabled":false}},"fuel_settings":{"reserve_liters":2},"heart_settings":{"widget_url":"https://pulsoid.net/widget/view/his-pulse"}}""", ["blacklist.json"] = """{"ids":[7]}""", ["config.json"] = "{}" };
             foreach (var (name, text) in files) File.WriteAllText(Path.Combine(folder, name), text);
+            var chat = new StandInChat(new ChatView());
             var app = New(app => app.Folders = [Path.Combine(folder, "nowhere"), folder]);
+            app.Extras.Add(chat);
             var stage = new Stage(app, Pages()).Click("Bring them along");
             Assert.True(stage.Shows("Your old settings are here") && stage.Shows("1 marked driver") && stage.Shows("2 buttons in 1 profile") && stage.Shows("The mouse wheel needs a new assignment."));
             Assert.Equal((2f, false, "Racing"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
@@ -916,8 +919,10 @@ public sealed class PagesTests
             stage.Click("Undo");
             Assert.Equal((0.5f, true, "Default"), (app.Settings.Race.FuelReserve, app.Settings.Overlays["rpm"].On, app.Settings.Buttons.ActiveProfile));
             Assert.Empty(app.Marks);
+            Assert.Empty(chat.Kept);
             stage.Click("Bring them along").Click("Next");
             Assert.Equal(7, Assert.Single(app.Marks).DriverId);
+            Assert.Equal([("pulsoid-widget", "his-pulse")], chat.Kept);
             Assert.True(stage.Wait().Shows("Pick your overlays"));
         }
         finally

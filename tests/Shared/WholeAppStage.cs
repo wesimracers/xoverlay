@@ -111,7 +111,7 @@ internal static class WholeApp
         Services = new Dictionary<ChatPlatform, PartStatus>
         {
             [ChatPlatform.Twitch] = new("Twitch", Health.Attention, "Sign in to Twitch first."), [ChatPlatform.YouTube] = new("YouTube", Health.Attention, "YouTube needs a key of your own Google project first."),
-            [ChatPlatform.Discord] = new("Discord", Health.Attention, "Discord needs the token of your own bot first."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Attention, "Sign in to Pulsoid first."),
+            [ChatPlatform.Discord] = new("Discord", Health.Attention, "Discord needs the token of your own bot first."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Attention, "Paste the address of a Pulsoid widget first."),
         },
         Note = "This could not be saved. Is the disk full?",
     };
@@ -138,7 +138,7 @@ internal static class WholeApp
                 [ChatPlatform.Twitch] = new("Twitch", Health.Good, "Connected to the chat of driver."), [ChatPlatform.YouTube] = new("YouTube", Health.Good, "Reads the chat of \"Spa 24 hours\" every 32 seconds, so that YouTube's free limit lasts to the end."),
                 [ChatPlatform.Discord] = new("Discord", Health.Waiting, "No connection to Discord. It is tried again by itself."), [ChatPlatform.Pulsoid] = new("Pulsoid", Health.Good, "Your heart rate arrives."),
             },
-            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
+            Kept = new HashSet<string> { "twitch", "youtube-key", "discord", "pulsoid-widget", "obs" }, YouTubeUsed = 3120, TwitchNeedsLogin = true, DiscordInvitation = "https://discord.com/",
             DiscordRooms = [new("d", "#team", "Night Shift Racing"), new("e", "#general", "Night Shift Racing", Read: false), new("f", "#results", "League")], Obs = "Connected to OBS 32.2.0. The replay buffer is running.",
         };
     }

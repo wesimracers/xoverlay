@@ -6,7 +6,10 @@ namespace Wsr.Core.Ui;
 /// <summary>The frame around the pages: side menu, search, messages, undo. Search runs every page with a filter and shows the working controls.</summary>
 public sealed class Shell(IReadOnlyList<Page> pages)
 {
+    private static readonly int Arrow = Shapes.Add("M20 12 L4.5 12 M11 5.5 L4.5 12 L11 18.5", stroked: true);
     private readonly Page[] _menu = [.. pages.Where(page => page.Icon >= 0)];
+    /// <summary>The pages he came from, the last one at the end.</summary>
+    private readonly List<int> _before = [];
     private int _page;
     private string _search = "";
     /// <summary>A covering page with a fault: without it the driver at least gets into the app.</summary>
@@ -21,12 +24,38 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     public void Open(string title)
     {
         for (var i = 0; i < _menu.Length; i++)
-            if (_menu[i].Title == title) (_page, _search) = (i, "");
+            if (_menu[i].Title == title) Turn(i);
+    }
+
+    private void Turn(int page)
+    {
+        const int most = 50;
+        if (page != _page) _before.Add(_page);
+        if (_before.Count > most) _before.RemoveAt(0);
+        (_page, _search) = (page, "");
+    }
+
+    private bool HasWayBack => _search.Length > 0 || _before.Count > 0;
+
+    /// <summary>Out of the search, or to the page he came from.</summary>
+    private void GoBack(Ui ui)
+    {
+        if (!HasWayBack) return;
+        if (_search.Length == 0)
+        {
+            _page = _before[^1];
+            _before.RemoveAt(_before.Count - 1);
+        }
+        _search = "";
+        ui.StartOver();
+        ui.Changed();
     }
 
     public void Draw(Ui ui, IAppModel app, DisplayList list, int width, int height, in UiEvent happened)
     {
         ui.Filter = "";
+        // As in a browser.
+        var goesBack = !ui.Typing && happened is { Kind: UiEventKind.Key, Key: UiKey.Back } or { Kind: UiEventKind.Key, Key: UiKey.Left, Alt: true };
         ui.Begin(list, width, height, happened);
         if (pages.FirstOrDefault(page => page != _skipped && page.Covers(app)) is { } cover)
         {
@@ -55,6 +84,7 @@ public sealed class Shell(IReadOnlyList<Page> pages)
             else DrawPage(ui, app, Current);
         }
         ui.End();
+        if (goesBack && !ui.KeyTaken) GoBack(ui);
         if (ui.GoTo.Length == 0) return;
         Open(ui.GoTo);
         ui.GoTo = "";
@@ -83,14 +113,15 @@ public sealed class Shell(IReadOnlyList<Page> pages)
     {
         var brand = ui.Take(ui.Px(68));
         Logo.Draw(ui.List, new Box(brand.X + ui.Px(18), brand.Y + ui.Px(20), ui.Px(30), ui.Px(30)), UiTheme.Soft, UiTheme.Accent);
-        ui.List.Text(new Box(brand.X + ui.Px(56), brand.Y + ui.Px(2), ui.Px(150), brand.Height), "wesimracers", ui.Heading, UiTheme.Strong);
+        ui.List.Text(new Box(brand.X + ui.Px(56), brand.Y + ui.Px(2), ui.Px(106), brand.Height), "wesimracers", ui.Heading, UiTheme.Strong);
+        if (ui.IconAt(new Box(brand.Right - ui.Px(48), brand.Y + ui.Px(19), ui.Px(32), ui.Px(32)), "To the page before", Arrow, enabled: HasWayBack)) GoBack(ui);
         if (ui.Happened is { Kind: UiEventKind.Key, Ctrl: true, Key: UiKey.F or UiKey.K }) ui.Focus(ui.Id("Find a setting"));
         ui.TextBoxAt(ui.Take(ui.Px(32)).Inset(ui.Px(16), 0), "Find a setting", ref _search, "Find a setting", live: true);
         ui.Space(10);
         var clicked = ui.SideMenu([.. _menu.Select(page => (page.Title, page.Icon, page.StartsGroup))], _search.Length > 0 ? -1 : _page, ui.Rest.Height - ui.Px(44));
         if (clicked >= 0)
         {
-            (_page, _search) = (clicked, "");
+            Turn(clicked);
             ui.Changed();
         }
         var status = app.Status;

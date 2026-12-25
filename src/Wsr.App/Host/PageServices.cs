@@ -83,6 +83,9 @@ internal sealed class OldApps(Func<byte[], (ButtonSettings?, IReadOnlyList<strin
         }
     }
 
+    /// <summary>The widget with which Overlay Manager shows his pulse, empty = none.</summary>
+    public string Widget => Folders.Select(OldFiles.Read).OfType<OldFiles>().Select(OldImport.WidgetIn).FirstOrDefault(widget => widget.Length > 0) ?? "";
+
     public string Chat
     {
         get

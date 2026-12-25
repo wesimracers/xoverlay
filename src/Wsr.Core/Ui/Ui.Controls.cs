@@ -118,7 +118,7 @@ public sealed partial class Ui
         var track = new Box(place.X, place.Y + (place.Height / 2) - Px(2), place.Width - numberWidth - Px(12), Px(4));
         var touch = Interact(id, new Box(track.X - Px(8), place.Y, track.Width + Px(16), place.Height), ownKeys: true);
         var next = value;
-        var keys = !touch.Focused || _event.Kind != UiEventKind.Key ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
+        var keys = !touch.Focused || _event.Kind != UiEventKind.Key || _event.Alt ? 0 : _event.Key switch { UiKey.Right or UiKey.Up => step, UiKey.Left or UiKey.Down => -step, UiKey.PageUp => step * 10, UiKey.PageDown => -step * 10, _ => 0 };
         if (touch.Held && track.Width > 0) next = min + ((_mouseX - track.X) / (float)track.Width * (max - min));
         if (Asked(id, UiActionKind.Set)) next = _asked.Number;
         if (touch.Held || keys != 0 || next != value) next = Math.Clamp(MathF.Round((next + keys) / step) * step, min, max);
@@ -323,17 +323,17 @@ public sealed partial class Ui
     }
 
     /// <summary>A small square button with only a picture. The name is needed for the keyboard and for tests.</summary>
-    public bool IconAt(Box box, string name, int icon, Rgba? color = null)
+    public bool IconAt(Box box, string name, int icon, Rgba? color = null, bool enabled = true)
     {
-        var touch = Interact(Id(name), box);
-        Describe(Id(name), UiRole.Button, name, box);
+        var touch = enabled ? Interact(Id(name), box) : default;
+        Describe(Id(name), UiRole.Button, name, box, enabled: enabled);
         if (touch.Hover)
         {
             Cursor = UiCursor.Hand;
             List.Fill(box, UiTheme.Pressed, Px(4));
         }
         if (touch.Focused) FocusRing(box, Px(4));
-        List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, color ?? UiTheme.Text);
+        List.Shape(box.Inset((box.Width - Px(18)) / 2, (box.Height - Px(18)) / 2), icon, enabled ? color ?? UiTheme.Text : UiTheme.Off);
         Again |= touch.Clicked;
         return touch.Clicked;
     }

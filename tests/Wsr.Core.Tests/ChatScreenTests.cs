@@ -161,6 +161,9 @@ public sealed class ChatScreenTests
         page.App.Settings.Switch(page.App.Overlays.Single(overlay => overlay is HeartOverlay).Spec, true);
         page.Send(default);
         Assert.Contains("1. Register an app of your own at Twitch", page.Texts);
+        // For the pulse a widget is enough. The rest is for whoever has none.
+        Assert.DoesNotContain("1. Register an app of your own at Pulsoid", page.Texts);
+        Click(page, "Show");
         Assert.Contains("1. Register an app of your own at Pulsoid", page.Texts);
         Assert.DoesNotContain(page.Texts, text => text.StartsWith("Sign in with", StringComparison.Ordinal));
         Click(page, "Paste it here").Type(" abc123xyz\u200B ").Key(UiKey.Enter);
@@ -176,6 +179,31 @@ public sealed class ChatScreenTests
         chat.View = chat.View with { TwitchWantsId = false, PulsoidWantsId = false };
         page.Send(default);
         Assert.DoesNotContain("Client ID of your own app", page.Texts);
+    }
+
+    [Fact]
+    public void The_pulse_needs_one_pasted_address()
+    {
+        const string address = "https://pulsoid.net/widget/view/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", wrong = "That was no address of a Pulsoid widget. Please copy it once more.";
+        var chat = new StandInChat(new ChatView());
+        var page = Open(chat);
+        page.App.Settings.Chat.Twitch = false;
+        page.App.Settings.Switch(page.App.Overlays.Single(overlay => overlay is HeartOverlay).Spec, true);
+        page.Send(default);
+        Click(page, "Paste it here").Type("my heart").Key(UiKey.Enter);
+        Assert.Contains(wrong, page.Texts);
+        Assert.Empty(chat.Kept);
+        Click(page, "Paste it here").Type(address);
+        Assert.DoesNotContain(page.Texts, text => text.Contains("0a1b", StringComparison.Ordinal));
+        page.Key(UiKey.Enter);
+        Assert.Equal([("pulsoid-widget", address)], chat.Kept);
+        // With it all other ways are only noise.
+        chat.View = new ChatView { Kept = new HashSet<string> { "pulsoid-widget" } };
+        page.Send(default);
+        Assert.Contains("Address of your Pulsoid widget", page.Texts);
+        Assert.Contains("Saved. Paste a new one here.", page.Texts);
+        Assert.DoesNotContain(page.Texts, text => text == wrong || text.StartsWith("1. ", StringComparison.Ordinal) || text.Contains("Without a widget", StringComparison.Ordinal));
+        Assert.Empty(page.CutOff());
     }
 
     [Fact]

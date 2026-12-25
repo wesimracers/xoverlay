@@ -345,6 +345,11 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
             case User32.WM_KEYDOWN or User32.WM_SYSKEYDOWN when KeyOf((int)w) is { } key and not UiKey.None:
                 Draw(KeyEvent(key) with { Alt = message == User32.WM_SYSKEYDOWN });
                 return message == User32.WM_KEYDOWN ? 0 : null;
+            // The back button of the mouse and of some keyboards, also when it was pressed over the text field.
+            case User32.WM_APPCOMMAND when ((l >> 16) & 0xFFF) == 1:
+                FinishTyping();
+                Draw(KeyEvent(UiKey.Back));
+                return 1;
             case User32.WM_CHAR when w >= 32:
                 Draw(new UiEvent(UiEventKind.Letter, Letter: (char)w));
                 return 0;

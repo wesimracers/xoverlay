@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
+using Wsr.Core.Settings;
 using Wsr.Tests;
 
 namespace Wsr.Lab;
@@ -18,20 +19,50 @@ internal static class OverlaySheet
         "lmu" => DemoScript.Busy with { Sim = Sim.LeMansUltimate }, "rf2" => DemoScript.Busy with { Sim = Sim.RFactor2 }, _ => DemoScript.Busy,
     };
 
-    public static int Run(string output, string scene, double seconds, float scale, string only)
+    /// <param name="look">The driver's choices for all overlays.</param>
+    /// <param name="moving">He arranges them: with examples, frames and names.</param>
+    public static int Run(string output, string scene, double seconds, float scale, string only, LookSettings look, bool moving)
     {
         var context = SampleRace.Make(Script(scene), seconds);
+        context.Example = moving;
         var pictures = new List<(string Title, DisplayList List)>();
         foreach (var overlay in (Overlay[])[.. AllOverlays.Create(), new TestCard()])
         {
             if (only.Length > 0 ? !only.Split(',').Contains(overlay.Spec.Id) : overlay is TestCard) continue;
-            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale);
+            var style = CockpitStage.Dress(overlay, context.Race.Info, 15 * scale, null, look);
             var list = CockpitStage.Draw(context, overlay, style, new DisplayList());
-            pictures.Add(($"{overlay.Spec.Title}  {list.Width} x {list.Height}{(overlay.HasData(context) ? "" : "  (hidden: no data)")}", list));
+            pictures.Add(($"{overlay.Spec.Title}  {list.Width} x {list.Height}{(overlay.HasData(context) ? "" : "  (hidden: no data)")}", moving ? Moved(overlay, style, list) : list));
+            Console.WriteLine($"{overlay.Spec.Title,-14} {list.Width,4} x {list.Height,-4} free at the edges: {Free(list)}");
         }
         var size = Save(output, pictures, 1100, Noon);
         Console.WriteLine($"{pictures.Count} overlays, {size.Width} x {size.Height}, race time {seconds:F0} s");
         return 0;
+    }
+
+    /// <summary>With its frame and its name, somewhere on an empty screen.</summary>
+    private static DisplayList Moved(Overlay overlay, OverlayStyle style, DisplayList list)
+    {
+        var place = new Box(100, 100, list.Width, list.Height);
+        var sign = MoveSign.Around(place, overlay.Spec.Title, [style.ValueBold], new Box(0, 0, 4000, 4000), [place]);
+        var (around, all) = (new DisplayList(), new DisplayList());
+        sign.Compose(around, overlay.Spec.Title, style.Theme);
+        all.Begin(sign.Window.Width, sign.Window.Height, Rgba.Transparent);
+        all.Include(list, place.X - sign.Window.X, place.Y - sign.Window.Y);
+        all.Include(around, 0, 0);
+        return all;
+    }
+
+    /// <summary>Pixels between the edge and the text that comes closest to it.</summary>
+    private static string Free(DisplayList list)
+    {
+        int left = int.MaxValue, top = int.MaxValue, right = int.MaxValue, bottom = int.MaxValue;
+        foreach (ref readonly var command in list.Commands)
+        {
+            if (command.Kind != DrawKind.Text) continue;
+            var ink = CockpitStage.InkOf(list, command);
+            (left, top, right, bottom) = (Math.Min(left, ink.X), Math.Min(top, ink.Y), Math.Min(right, list.Width - ink.Right), Math.Min(bottom, list.Height - ink.Bottom));
+        }
+        return left == int.MaxValue ? "no text" : $"left {left}, top {top}, right {right}, bottom {bottom}";
     }
 
     /// <summary>Pictures with their titles in columns.</summary>
