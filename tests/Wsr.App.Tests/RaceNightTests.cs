@@ -41,7 +41,7 @@ public sealed class RaceNightTests
     [Fact]
     public void A_game_that_hangs_in_the_background_does_not_hide_the_one_he_drives_in()
     {
-        var (first, second) = (new ShakyGame(), new ShakyGame(game: Sim.LeMansUltimate));
+        var (first, second) = (new ShakyGame(), new ShakyGame(game: Sim.LeMansUltimate) { IsShy = true });
         using var loop = new RaceLoop([first, second], NoKnowledge.Instance, RunAtOnce.Instance, new OverlayHost([]));
         loop.Start();
         Wait(() => loop.Status is { Connected: true, Sim: Sim.IRacing }, "the first game is there");
@@ -58,7 +58,7 @@ public sealed class RaceNightTests
         loop.Start();
         Wait(() => loop.Status.Connected, "the game is there");
         mine.StandsStill = true;
-        Wait(() => dead.Looks > 2, "the dead game was looked at three times");
+        Wait(() => dead.Looks > 9, "the dead game was looked at ten times");
         mine.StandsStill = false;
         Wait(() => loop.Status.Connected, "the game goes on");
         Assert.Equal((Sim.IRacing, 1), await loop.AskAsync(race => (race.Info.Sim, race.Epoch), CancellationToken.None));
@@ -240,8 +240,9 @@ public sealed class RaceNightTests
 
         public volatile bool FallsOver, StandsStill;
         public volatile int Looks;
-        /// <summary>Only its last numbers lie in the memory.</summary>
+        /// <summary>Only its last numbers lie in the memory. / Like iRacing it shows nothing to somebody who only comes by now and then.</summary>
         public bool IsDead { get; init; }
+        public bool IsShy { get; init; }
         public Sim Sim => game;
         public IReadOnlyList<string> ProcessNames => [];
         public nint NewsEvent => 0;
@@ -257,6 +258,7 @@ public sealed class RaceNightTests
             var passed = Stopwatch.GetElapsedTime(_last).TotalSeconds;
             if (passed < 1 / 60.0) return ReadResult.Nothing;
             _last = Stopwatch.GetTimestamp();
+            if (IsShy && passed > 0.5) return ReadResult.Nothing;
             _race.Step(Math.Min(passed, 0.25), frame);
             return ReadResult.Fresh;
         }
