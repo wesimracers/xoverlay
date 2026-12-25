@@ -185,7 +185,7 @@ public sealed class DebugServiceTests : WithFolder
     public async Task Of_a_whole_evening_no_key_no_login_and_no_word_of_the_chat_is_in_the_folder()
     {
         const string secret = "Geheimnis", gossip = "Klatsch", first = "Is it worth it to push harder than now?", second = "Shall I save the tyres for the end?";
-        var (web, secrets, screens) = (new FakeWeb(), new MemorySecrets(), new ConcurrentQueue<string>());
+        var (web, secrets) = (new FakeWeb(), new MemorySecrets());
         foreach (var service in (string[])["openai", "anthropic", "google", "xai", "youtube-key", "discord", "obs"]) secrets.Write(service, $"{secret}-{service}");
         secrets.Write("openai-plan", $$"""{"Client":"app","Plan":true,"Access":"{{secret}}-a","Refresh":"{{secret}}-r","Identity":"{{secret}}-i","Expires":4000000000,"Earliest":0}""");
         secrets.Write("twitch", $$"""{"access":"{{secret}}-t","renew":"{{secret}}-n","client":"app","clientSecret":"{{secret}}-c","rights":"user:read:chat user:write:chat"}""");
@@ -202,7 +202,7 @@ public sealed class DebugServiceTests : WithFolder
             Lab = new SetupLab(Core.Knowledge.NoKnowledge.Instance, NoCars.Instance, worker), Cars = NoCars.Instance, Manual = _ => "", Races = memory, Drives = () => loop.Status.Driving,
         }, new CountedSound(), new QuickVoice(), new LocalEars(new EarsStore(web, _folder, EarsParts.All, TimeProvider.System), _ => throw new NotSupportedException(), () => "", TimeProvider.System), web,
             new EngineerLogins(secrets, new ChatGptSignIn(web, secrets, _ => { })), _folder);
-        await using var chat = new ChatDesk(new ChatSurroundings { Web = web, Secrets = secrets, Folder = _folder, OpenLink = _ => { }, TwitchClient = "app", ShowPanel = panel => overlays.Context.Chat = panel, ShowNotice = screens.Enqueue });
+        await using var chat = new ChatDesk(new ChatSurroundings { Web = web, Secrets = secrets, Folder = _folder, OpenLink = _ => { }, TwitchClient = "app", ShowPanel = panel => overlays.Context.Chat = panel });
         var settings = new AppSettings { Engineer = { WarningAccepted = Core.Ui.Pages.EngineerPage.WarningVersion, Voice = { Provider = "windows" }, Ears = { Provider = "xai" }, QuickBrain = { Provider = "xai" }, DeepBrain = { Provider = "xai" } }, Chat = { Twitch = true, Replies = true } };
         settings.Limits.Debug = true;
         foreach (var overlay in AllOverlays.Create()) settings.EditOverlay(overlay.Spec).On = true;
@@ -239,27 +239,26 @@ public sealed class DebugServiceTests : WithFolder
         loop.Post(() => overlays.Apply(settings));
         loop.Start();
         Wait(() => loop.Status.Connected && overlays.Context.Chat.Lines.Count == 2, "the race runs and the chat is on the screen");
+        var looks = Times("overlays.txt", "[relative]");
         engineer.Apply(settings);
         chat.Address(null);
         chat.Write($"{gossip} back to you");
         chat.Do(new AppCommand(CommandKind.SendReply));
         for (var question = 0; question < 3; question++)
         {
-            var before = Read("talk.txt").Split('\n').Count(said => said.Contains("  HE ", StringComparison.Ordinal));
+            var before = Times("talk.txt", "  HE ");
             debug.Handle(new AppCommand(CommandKind.Talk));
             engineer.Handle(new AppCommand(CommandKind.Talk));
             Thread.Sleep(500);
             engineer.Handle(new AppCommand(CommandKind.Talk, Released: true));
-            Wait(() => Read("talk.txt").Split('\n').Count(said => said.Contains("  HE ", StringComparison.Ordinal)) > before, $"an answer to question {question + 1}");
+            Wait(() => Times("talk.txt", "  HE ") > before, $"an answer to question {question + 1}");
         }
         Wait(() => web.Calls.Any(call => call.Address.EndsWith("chat/messages", StringComparison.Ordinal)), "his answer is in the chat");
-        // The texts on the overlays are looked at every five seconds.
-        Thread.Sleep(5500);
+        Wait(() => Times("overlays.txt", "[relative]") > looks + 1, "the overlays were looked at with the chat among them");
         settings.Limits.Debug = false;
         debug.Apply(settings);
-        Wait(() => book.Sign.Length == 0 && book.State.Bytes > 0, "the files are closed");
-        worker.Run(() => { });
-        Thread.Sleep(200);
+        // One job behind the one that closes the files.
+        await worker.RunAsync(() => true, CancellationToken.None);
 
         // Everything that was meant to be there is there, so there was something to be careless with.
         Assert.Contains(first, Read("talk.txt"), StringComparison.Ordinal);
@@ -274,6 +273,8 @@ public sealed class DebugServiceTests : WithFolder
             Assert.False(text.Contains(secret, StringComparison.OrdinalIgnoreCase), $"a key or a login is in {Path.GetFileName(file)}");
             Assert.False(text.Contains(gossip, StringComparison.OrdinalIgnoreCase), $"the chat is in {Path.GetFileName(file)}");
         }
+
+        int Times(string file, string word) => Read(file).Split('\n').Count(line => line.Contains(word, StringComparison.Ordinal));
     }
 
     /// <summary>What stands in a file, unpacked where it is packed. Our own recording is still being written.</summary>
