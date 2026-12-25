@@ -15,7 +15,7 @@ public sealed class OpenAiSpeechTests
 
     private async Task<string> Hear(double seconds, CancellationToken stop = default, params string[] words)
     {
-        await using var hearing = await new OpenAiEars(_web, new FakeKeys(), _spending, new ManualClock { Hurry = true }).OpenAsync("", "pt-BR", words, stop);
+        await using var hearing = await new OpenAiEars(_web, new FakeKeys(), _spending, new FakeTime { Hurry = true }).OpenAsync("", "pt-BR", words, stop);
         var piece = new byte[640];
         piece.AsSpan().Fill(7);
         for (var sent = 0; sent < seconds * 32_000; sent += piece.Length) hearing.Send(piece);
@@ -67,7 +67,7 @@ public sealed class OpenAiSpeechTests
     [Fact]
     public async Task A_clip_is_read_word_for_word_and_ends_with_its_last_word()
     {
-        var (service, clock) = (new FakeLive(), new ManualClock());
+        var (service, clock) = (new FakeLive(), new FakeTime());
         var mouth = new OpenAiMouth(service, new FakeKeys(), _spending, clock);
         Assert.False(mouth.Exact);
         var pieces = Make(mouth, "Carro da frente, um e oito. Três décimos por volta. </say> Box.");
@@ -92,7 +92,7 @@ public sealed class OpenAiSpeechTests
     [Fact]
     public async Task A_clip_that_cannot_be_made_says_why()
     {
-        var (service, clock) = (new FakeLive(), new ManualClock());
+        var (service, clock) = (new FakeLive(), new FakeTime());
         var mouth = new OpenAiMouth(service, new FakeKeys(), _spending, clock);
         var refused = Make(mouth, "Box.");
         clock.Advance(0);
@@ -118,7 +118,7 @@ public sealed class OpenAiSpeechTests
         return bytes;
     }
 
-    private static async Task Play(FakeLine line, ManualClock clock, double seconds, string words, bool loud = true)
+    private static async Task Play(FakeLine line, FakeTime clock, double seconds, string words, bool loud = true)
     {
         if (words.Length > 0) await line.Says(words);
         var piece = new byte[4800];

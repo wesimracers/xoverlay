@@ -24,10 +24,6 @@ internal static unsafe partial class User32
     public static partial bool IsWindowVisible(nint window);
 
     [LibraryImport("user32")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool IsWindow(nint window);
-
-    [LibraryImport("user32")]
     public static partial int GetWindowRect(nint window, out Rect32 place);
 
     [LibraryImport("user32", EntryPoint = "GetClassNameW")]
@@ -62,6 +58,9 @@ internal static unsafe partial class Kernel32
 
     [LibraryImport("kernel32")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
+    [LibraryImport("kernel32")]
+    public static partial int TerminateProcess(nint process, uint exitCode);
 
     /// <summary>Times in units of 100 nanoseconds since 1601.</summary>
     [LibraryImport("kernel32")]

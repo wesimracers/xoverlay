@@ -205,23 +205,6 @@ internal abstract class WebBrain(string provider, string home, IWeb web, ICreden
         WriteBetween(json, between);
     }
 
-    /// <summary>Look-ups in the form that all but Claude want.</summary>
-    protected static void WriteTools(Utf8JsonWriter json, IReadOnlyList<ToolSpec> tools)
-    {
-        json.WriteStartArray("tools");
-        foreach (var tool in tools)
-        {
-            json.WriteStartObject();
-            json.WriteString("type", "function");
-            json.WriteString("name", tool.Name);
-            json.WriteString("description", tool.Description);
-            json.WritePropertyName("parameters");
-            tool.Schema.WriteTo(json);
-            json.WriteEndObject();
-        }
-        json.WriteEndArray();
-    }
-
     protected static bool HasText(string text) => !string.IsNullOrWhiteSpace(text);
 
     /// <summary>Hidden thinking counts as part of the answer. Only what is used is paid.</summary>

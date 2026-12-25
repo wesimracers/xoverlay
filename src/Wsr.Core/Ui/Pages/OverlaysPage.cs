@@ -22,6 +22,7 @@ public sealed class OverlaysPage : Page
 
     public override string Title => "Overlays";
     public override int Icon => Shapes.Eye;
+    public override bool StartsGroup => true;
     public override bool ManyResults => true;
 
     public static string MoveText(AppStatus status) => status.Arranging ? "Done moving" : "Move overlays on screen";

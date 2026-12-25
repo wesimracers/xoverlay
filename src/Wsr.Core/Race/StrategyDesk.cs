@@ -166,6 +166,12 @@ public sealed partial class StrategyDesk : RaceModule
     public bool TakesTyres(in PlannedStop stop) => stop.Tyres != Model.TyreMark.Unknown || FreeTyres == 4;
     /// <summary>Push, hold or save.</summary>
     public PaceGoal Goal { get; private set; } = PaceGoal.None;
+    /// <summary>
+    /// How much less a lap has to use, in litres or percent of energy: one answer for the fuel overlay, the panel and the engineer. It is that of
+    /// the plan, which weighs how likely a lap more is and what the reserve is there for; 0 = nothing. Without a plan, and when he stops anyway, it
+    /// is what the tank alone would need to reach the flag, NaN when saving is not enough for that.
+    /// </summary>
+    public float SavePerLap(ResourcePlan tank) => Plan is null || (Plan.Stops.Count > 0 && !(Plan.Save > 0 && tank.Limiting)) ? tank.PerLap - tank.SaveTarget : tank.Limiting ? Plan.Save : 0;
     /// <summary>Null while the driver does not save, or when nothing can be said.</summary>
     public SavingBill? Saving { get; private set; }
     /// <summary>Choices about to disappear, the most urgent first, at most three.</summary>
@@ -185,7 +191,7 @@ public sealed partial class StrategyDesk : RaceModule
         {
             if (_input is null) return [];
             using var packed = new MemoryStream();
-            using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) JsonSerializer.Serialize(gzip, _input, StrategyJson.Default.StrategyInput);
+            using (var gzip = new GZipStream(packed, CompressionLevel.Fastest)) gzip.Write(JsonSerializer.SerializeToUtf8Bytes(_input, StrategyJson.Default.StrategyInput));
             return packed.ToArray();
         }
     }

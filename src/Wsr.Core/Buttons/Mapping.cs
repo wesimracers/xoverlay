@@ -6,7 +6,6 @@ public enum ActionKind : byte
 {
     /// <summary>Press a key or combination, held as long as the button is held.</summary>
     SendKeys,
-    /// <summary>Type a text.</summary>
     TypeText,
     /// <summary>Start a program, open a file, folder or web address.</summary>
     Launch,

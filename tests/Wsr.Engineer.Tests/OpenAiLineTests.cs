@@ -1,5 +1,6 @@
 using Wsr.Core.Net;
 using Wsr.Engineer.Ai.OpenAi;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -10,7 +11,7 @@ public sealed class OpenAiLineTests
     public async Task The_line_knows_whether_the_drivers_words_have_left_the_PC()
     {
         var service = new FakeLive();
-        var opening = LiveLine.OpenAsync(service, new WebHeader("Authorization", "Bearer key"), """{"type":"session.start","session":{}}"""u8.ToArray(), "gpt-live", new FakeSpending(), new ManualClock(), default);
+        var opening = LiveLine.OpenAsync(service, new WebHeader("Authorization", "Bearer key"), """{"type":"session.start","session":{}}"""u8.ToArray(), "gpt-live", new FakeSpending(), new FakeTime(), default);
         var far = await service.Line();
         var opened = far.Open();
         var line = await opening;

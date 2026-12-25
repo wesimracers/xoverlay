@@ -92,6 +92,26 @@ public sealed class TimingDeltaTests
         void Nothing() => Assert.True(float.IsNaN(stage.Race.Delta.Against(DeltaAgainst.SessionBest)) && float.IsNaN(stage.Race.Delta.Predicted(DeltaAgainst.SessionBest)));
     }
 
+    /// <summary>In one recorded race every lap had a point, and the bar stayed empty for 45 minutes.</summary>
+    [Fact]
+    public void Until_a_lap_counts_the_fastest_one_that_does_not_helps_out_and_is_never_kept()
+    {
+        var kept = new KeptKnowledge();
+        var stage = Named(kept);
+        (stage.Cars[0].LapTime, stage.Cars[0].Flags) = (58, CarFlags.LapInvalid);
+        stage.RunTo(3.02);
+        var delta = stage.Race.Delta;
+        Assert.True(delta.IsStandIn(DeltaAgainst.SessionBest) && delta.IsStandIn(DeltaAgainst.LastLap));
+        Assert.Equal(0, delta.Against(DeltaAgainst.SessionBest), 0.05);
+        Assert.True(float.IsNaN(delta.Against(DeltaAgainst.AllTimeBest)), "it is no best lap of all times");
+        // The first lap that counts takes its place, also when it is slower.
+        (stage.Cars[0].LapTime, stage.Cars[0].Flags) = (60, CarFlags.None);
+        stage.RunTo(5.5);
+        Assert.False(delta.IsStandIn(DeltaAgainst.SessionBest) || delta.IsStandIn(DeltaAgainst.LastLap));
+        Assert.Equal(0, delta.Against(DeltaAgainst.SessionBest), 0.05);
+        Assert.Equal(0, delta.Against(DeltaAgainst.AllTimeBest), 0.05);
+    }
+
     [Fact]
     public void Laps_that_do_not_count_or_that_somebody_else_drove_are_no_reference()
     {
