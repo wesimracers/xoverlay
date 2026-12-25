@@ -22,7 +22,7 @@ public sealed class RpmOverlay : Overlay
 
     public override OverlaySpec Spec { get; } = new()
     {
-        Id = "rpm", Title = "RPM", Purpose = "When to shift, seen from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
+        Id = "rpm", Title = "RPM", Purpose = "Tells you when to shift from the corner of your eye.", Rate = 30, OnByDefault = true, HoldsWhenBusy = false,
         FreeSize = (420, 12),
     };
 
