@@ -16,7 +16,7 @@ public sealed class SizedFont
     private readonly Dictionary<int, Glyph> _others = [];
     private readonly Rasterizer _rasterizer = new();
     private readonly float _digitWidth;
-    private byte[] _pixels = new byte[8192], _lowered = [];
+    private byte[] _pixels = new byte[8192];
     private int _used;
 
     internal SizedFont(int id, IFontFace face, IFontFace? fallback, int size)
@@ -101,8 +101,7 @@ public sealed class SizedFont
     }
 
     /// <summary>Draws with the baseline at <paramref name="baseline"/> and returns the end position.</summary>
-    /// <param name="lower">Letters stand on whole rows, that keeps them sharp. One that glides lies this part of a pixel lower.</param>
-    public float Draw(Surface surface, float x, int baseline, ReadOnlySpan<char> text, Rgba color, float lower = 0)
+    public float Draw(Surface surface, float x, int baseline, ReadOnlySpan<char> text, Rgba color)
     {
         var curve = color.Luminance > 0.18f ? TextContrast.Light : TextContrast.Dark;
         for (var i = 0; i < text.Length;)
@@ -111,28 +110,11 @@ public sealed class SizedFont
             var whole = (int)MathF.Floor(x);
             ref readonly var glyph = ref Find(letter, (int)((x - whole) * Phases));
             if (glyph.Width != 0)
-            {
-                ReadOnlySpan<byte> mask = _pixels.AsSpan(glyph.Offset, glyph.Width * glyph.Height);
-                if (lower > 0) mask = Lowered(mask, glyph.Width, lower);
-                surface.BlendMask(whole + glyph.Left, baseline - glyph.Top, mask, glyph.Width, mask.Length / glyph.Width, glyph.Width, color, curve);
-            }
+                surface.BlendMask(whole + glyph.Left, baseline - glyph.Top, _pixels.AsSpan(glyph.Offset, glyph.Width * glyph.Height),
+                    glyph.Width, glyph.Height, glyph.Width, color, curve);
             x += glyph.Advance;
         }
         return x;
-    }
-
-    /// <summary>Every row shows a part of the one above it, and there is one more.</summary>
-    private ReadOnlySpan<byte> Lowered(ReadOnlySpan<byte> mask, int width, float lower)
-    {
-        var length = mask.Length + width;
-        if (_lowered.Length < length) _lowered = new byte[length * 2];
-        var share = (int)(lower * 256);
-        for (var i = 0; i < length; i++)
-        {
-            var (here, above) = (i < mask.Length ? mask[i] : 0, i >= width ? mask[i - width] : 0);
-            _lowered[i] = (byte)(((here * (256 - share)) + (above * share)) >> 8);
-        }
-        return _lowered.AsSpan(0, length);
     }
 
     private ref readonly Glyph Find(int codepoint, int phase)
@@ -193,13 +175,11 @@ public sealed class SizedFont
 
     /// <summary>
     /// Moves an outline from font units to pixels. The baseline, the top of small letters and the top of capitals land on
-    /// whole rows. Round letters reach over them a little: in small text that would only be a grey row, so it is flattened,
-    /// and in large text they would look cut off without it. First pass measures, second pass draws.
+    /// whole rows; the small overshoot of round letters is flattened. First pass measures, second pass draws.
     /// </summary>
     private sealed class Fitter(IFontFace face, float scale, float shift) : IOutlineSink
     {
-        private const float LargeText = 27.5f;
-        private readonly float _xHeight = face.XHeight, _capHeight = face.CapHeight, _overshoot = face.UnitsPerEm * scale < LargeText ? face.UnitsPerEm * 0.022f : 0;
+        private readonly float _xHeight = face.XHeight, _capHeight = face.CapHeight, _overshoot = face.UnitsPerEm * 0.022f;
         private readonly float _xRows = Math.Max(1, MathF.Round(face.XHeight * scale)), _capRows = Math.Max(1, MathF.Round(face.CapHeight * scale));
         private Rasterizer? _target;
         private int _left, _top;
@@ -294,16 +274,6 @@ public sealed class FontSet(IReadOnlyList<IFontSource> sources, string defaultFa
     }
 
     public SizedFont ById(int id) => _byId[id];
-
-    /// <summary>Each one needs about 70 KB.</summary>
-    public int Count => _byId.Count;
-
-    /// <summary>For whoever has gone through many sizes. Everything that was made with these fonts has to be made again, pictures too.</summary>
-    public void Clear()
-    {
-        _fonts.Clear();
-        _byId.Clear();
-    }
 
     private IFontFace? Find(string family, int weight)
     {

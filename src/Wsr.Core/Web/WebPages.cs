@@ -241,7 +241,6 @@ public sealed class WebPages
         _fonts ??= new FontSet([new BuiltInFonts()], BuiltInFonts.Family);
         // Viewers see the running race also while he winds back. A replay from a file has none beside it: whoever makes a film of it wants the overlays in there.
         var shown = _example ?? (_driver.Race.Me < 0 ? _past?.Invoke() : null) ?? _driver;
-        shown.Go(clock);
         _viewers.Step(shown, step, clock, Slower, _fonts);
         _phone.Step(shown, step, clock, Slower, _fonts);
     }

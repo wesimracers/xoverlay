@@ -56,8 +56,7 @@ internal static class ViewSheet
             + "steady at high speed and costs grip over bumps. After every change check the ride height again.";
         (string, string) better = ("Feels better", "Before"), worse = ("Feels worse", "After"), unsure = ("Next test step", "I cannot tell");
         yield return Draw("Garage, a question", said with { Text = "Does it push before or after you touch the throttle?", Keys = [better, worse, unsure] }, garage: true);
-        yield return Draw("Garage, how it feels", said with { Text = "How does the car feel? Does it push, or does the rear step out?", Keys = [("Feels better", "The front"), ("Feels worse", "The rear"), ("Feels the same", "It is fine")] }, garage: true);
-        yield return Draw("Garage, how long", said with { Text = "How long do you have for testing?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
+        yield return Draw("Garage, how long", said with { Text = "Testing today? How long do you have?", Proposal = "45 minutes", Keys = [("Feels better", "Longer"), ("Feels worse", "Shorter")] }, garage: true);
         yield return Draw("Garage, what he would try", said with
         {
             Text = "Four changes quickly, for a direction, or one properly, to prove seven tenths or more?", Proposal = "Quick tests, 90 minutes", Title = "WORTH TRYING, by the manual: front ride height, rear ride height, rear wing",
