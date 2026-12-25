@@ -304,9 +304,9 @@ public sealed class OverlaysPage : Page
         }
         if (touch.Started && Math.Max(edge, under) >= 0)
         {
-            var column = columns[edge >= 0 ? edge : under];
-            _column = column.Spec.Id;
-            _drag = new Drag(_column, x, column.Width / style.DigitWidth, place.X, edge >= 0);
+            _column = columns[edge >= 0 ? edge : under].Spec.Id;
+            // Its own width: in a wide table it may have got more.
+            _drag = new Drag(_column, x, it.Now.ColumnsInOrder(it.Spec).First(column => column.Spec.Id == _column).Digits, place.X, edge >= 0);
         }
         if (!touch.Held) _drag = null;
         if (touch.Hover || touch.Held) ui.Cursor = (_drag?.Widens ?? edge >= 0) ? UiCursor.SizeColumn : UiCursor.Move;
@@ -424,6 +424,7 @@ public sealed class OverlaysPage : Page
     private void DrawSettings(Ui ui, IAppModel app, Edited it)
     {
         var (spec, now) = (it.Spec, it.Now);
+        DrawSize(ui, app, it);
         foreach (var option in spec.Options)
         {
             var start = StartOf(option);
@@ -435,7 +436,6 @@ public sealed class OverlaysPage : Page
                 else changed.Options[option.Id] = text;
             }, ui.SameStep, isShape: option.Id == spec.OtherSize.Option);
         }
-        DrawSize(ui, app, it);
         var clear = now.SeeThrough ?? spec.SeeThrough;
         if (ui.Toggle("See-through", ref clear, "The game stays visible behind it.")) it.Change(changed => changed.SeeThrough = clear == spec.SeeThrough ? null : clear);
         var garage = now.ShowInGarage;
@@ -451,14 +451,15 @@ public sealed class OverlaysPage : Page
     {
         var (spec, now, screen) = (it.Spec, it.Now, ScreenOf(app, it.Now));
         var sizing = new Sizing(it.Overlay, ui.Kept<Preview>().Start(it.Game != Sim.None ? it.Game : Sim.IRacing), now, app.Settings.Look, ui.Fonts, screen.ValuePixels(app.Settings.Look));
-        var percent = now.PercentOf(spec);
-        if (ui.Slider("Size", ref percent, 50, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
+        var smallest = Math.Max(50, sizing.LeastPercent);
+        var percent = Math.Max(smallest, now.PercentOf(spec));
+        if (ui.Slider("Size", ref percent, smallest, 300, "%", "100 % is the size it starts with.")) Take(sizing.Drawn(percent / 100f * spec.HundredPercent));
         if (!sizing.KeepsShape)
         {
             var (start, least, (width, height)) = (sizing.Start, sizing.Least, sizing.Now);
             var room = _room.Id == spec.Id && _room.Got == sizing.Now ? (_room.Width, _room.Height) : sizing.Now;
             if (ui.Slider("Width", ref width, least.Width, Math.Max(width, Math.Min(screen.Area.Width, 3 * start.Width)), "px")) Give((width, room.Height), Edges.Right);
-            if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "What is in it shares the room.")) Give((room.Width, height), Edges.Bottom);
+            if (ui.Slider("Height", ref height, least.Height, Math.Max(height, Math.Min(screen.Area.Height, 3 * start.Height)), "px", "Or pull its edges while you move the overlays.")) Give((room.Width, height), Edges.Bottom);
         }
         if (!now.IsStart(spec) && ui.Link("Back to the start size")) it.Change(changed => changed.StartAgain(spec));
 
