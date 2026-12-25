@@ -19,8 +19,8 @@ internal sealed partial class SetupTalk
         if (_word is { } puzzle) picture.Read("he_was_asked", $"what he means by {puzzle.Word}, for the front slides, the rear slides or something else", 120);
         else if (_asks != Asks.Nothing) picture.Word("he_was_asked", _asks switch
         {
-            Asks.Feels => _seen.What == Feeling.Good ? "how the car feels, whether the front pushes or the rear steps out" : "whether he feels too that the rear steps out", Asks.Time => "how long he has for testing", Asks.Complaint => "what bothers him about the car", Asks.Where => EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere)?.Question ?? "where it happens",
-            Asks.Origin => "whether the setup is his own or a bought one", Asks.Offer => _plan.Sure is null ? "whether to begin the quick test" : "quick tests for a direction, or one change properly for a proof",
+            Asks.Time => "how long he has for testing", Asks.Complaint => "what bothers him about the car", Asks.Where => EitherOr.For(_plan.Complaint ?? Feeling.Good, FeelingPhase.Everywhere)?.Question ?? "where it happens",
+            Asks.Origin => "whether the setup is his own or a bought one", Asks.Offer => _plan.Sure is null ? "whether to begin the quick test" : "quick tests for a direction, or one change properly for a proof", Asks.Something => "whether to test something against it",
             Asks.Instead => Choices, _ => "in which corner",
         });
         if (_asks != Asks.Nothing && _plan.Minutes > 0) picture.Add("time", _plan.Minutes * 60, FactKind.Minutes);
@@ -39,11 +39,10 @@ internal sealed partial class SetupTalk
         picture.Word("phase", test.Phase switch
         {
             TestPhase.Load => "he changes the setup in the garage", TestPhase.Drive => "he drives the laps of this run", TestPhase.Ask => "he was asked how it feels against the run before", TestPhase.AskWhere => "he was asked where it happens",
-            TestPhase.Choose when test.IsByFeel => "he likes the change, it stays, and he decides whether to try one more thing", TestPhase.Choose => $"he decides: {Choices}", _ => "the test is over",
+            TestPhase.Choose => $"he decides: {Choices}", _ => "the test is over",
         });
         if (test.Phase == TestPhase.AskWhere) picture.Word("he_was_asked", test.Question);
         picture.Add("run", test.Run, FactKind.Count).Add("of_runs", test.Runs, FactKind.Count).Outside("setup", test.Setup, 40).Add("done", test.Laps, FactKind.Laps).Add("wanted", test.LapsWanted, FactKind.Laps);
-        if (test.IsByFeel) picture.Word("this_test", "goes by what he feels, one thing after the other, and proves nothing");
         if (test.IsWayBack) picture.Word("this_run_is", "the setup from before again, to compare");
         if (test.ToDo is null) picture.Word("numbers", "restricted, the list is on his screen");
         else if (!test.IsWhole) picture.ToDo(test.ToDo);
