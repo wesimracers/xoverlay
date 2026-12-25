@@ -273,7 +273,7 @@ internal sealed partial class Blocks
         if (call == "box.empty" && RunsDry() is { } dry)
         {
             Sheet.Block(dry);
-            Put("left", (dry == "energy" ? race.Energy : race.Fuel).LapsLeft, FactKind.Laps, 1);
+            Put("left", race.Scarcer.LapsLeft, FactKind.Laps, 1);
         }
         Stop();
         if (!HasRace) return;
@@ -348,8 +348,7 @@ internal sealed partial class Blocks
         Put("lost", Math.Max(0, lost), FactKind.Seconds, 0, best.Trust);
         // What the way to the box takes at the speed limit: the rest of what was lost was lost on the way out.
         var track = race.Info.Track;
-        var way = track.PitStallFraction - race.Track.PitEntry;
-        var needed = (way - MathF.Floor(way)) * track.LengthMetres / track.PitSpeedLimit;
+        var needed = LapPlace.Ahead(race.Track.PitEntry, track.PitStallFraction) * track.LengthMetres / track.PitSpeedLimit;
         var (approach, exit) = (stop.ApproachSeconds - needed, driven - stop.ApproachSeconds - (best.Value - needed));
         var (part, seconds) = waited >= Math.Max(OrZero(approach), OrZero(exit)) ? ("waiting", waited) : approach >= exit ? ("approach", approach) : ("exit", exit);
         if (!(seconds >= 1) || (part != "waiting" && float.IsNaN(approach))) return;
@@ -379,15 +378,7 @@ internal sealed partial class Blocks
     private void Cheap()
     {
         Sheet.Block("cheap");
-        if (!HasMe || race.Info.Driver(race.Me) is not { } me) return;
-        // The class that comes by most: the next faster one.
-        ClassTable? faster = null;
-        foreach (var table in race.Standings.Classes)
-        {
-            if (table.ClassId == me.ClassId) break;
-            if (table.Count > 0) faster = table;
-        }
-        if (faster is not null) At("where", race.Prices.Cheapest(me.ClassId, faster.ClassId));
+        At("where", race.Prices.CheapestToBePassed());
     }
 
     // ---- what the driver has asked for himself ----

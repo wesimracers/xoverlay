@@ -78,7 +78,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
     /// <summary>Everything that is known, oldest first. A race taken up again from its recording has its first part in the store already.</summary>
     private IEnumerable<IncidentRecord> All(IReadOnlyList<IncidentRecord> today) =>
-        _learned.Where(old => !_goesOn || !today.Any(record => record.Lap == old.Lap && Apart(record.Fraction, old.Fraction) < 0.001f && Math.Abs(record.SessionTime - old.SessionTime) < 1)).Concat(today);
+        _learned.Where(old => !_goesOn || !today.Any(record => record.Lap == old.Lap && LapPlace.Apart(record.Fraction, old.Fraction) < 0.001f && Math.Abs(record.SessionTime - old.SessionTime) < 1)).Concat(today);
 
     // ---- under which conditions ----
 
@@ -151,7 +151,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
             left = [.. left.Where((_, i) => (i - first + left.Length) % left.Length >= count)];
         }
         var found = spots.OrderBy(spot => spot.ByChance).ToArray();
-        _warnings = [.. found.Where(spot => spot.Proven).Select(spot => Array.Find(_warnings, old => Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known ? known with { Spot = spot } : new Warning(spot))];
+        _warnings = [.. found.Where(spot => spot.Proven).Select(spot => Array.Find(_warnings, old => LapPlace.Apart(old.Spot.Fraction, spot.Fraction) < 0.01f) is { } known ? known with { Spot = spot } : new Warning(spot))];
         return found;
     }
 
@@ -200,8 +200,7 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
     private HotSpot Describe(List<IncidentRecord> crowd, float chance)
     {
         var start = crowd[0].Fraction;
-        var middle = start + crowd.Average(record => TrafficTrail.Way(start, record.Fraction));
-        middle -= MathF.Floor(middle);
+        var middle = LapPlace.Within(start + crowd.Average(record => LapPlace.Way(start, record.Fraction)));
         var spot = new HotSpot(middle, crowd.Count, crowd.Sum(record => Math.Max(0, record.Points)), crowd.Select(record => record.Visit).Distinct().Count(), chance, Condition.None);
         // Drives in which something went wrong were not counted.
         var parts = crowd.Select(record => (int)(record.Fraction * Parts)).Distinct().ToArray();
@@ -275,8 +274,6 @@ internal sealed class IncidentPlaces(RaceState race, IncidentTape tape)
 
         bool Has(int conditions) => (conditions & Bit(true, spot.Condition)) != 0;
     }
-
-    private static float Apart(float one, float other) => MathF.Abs(TrafficTrail.Way(one, other));
 
     /// <summary>A proven place and how often it was announced.</summary>
     private sealed record Warning(HotSpot Spot)
