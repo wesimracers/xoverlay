@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -40,31 +39,6 @@ public sealed class FactsPlansTests : IDisposable
         foreach (var language in Enum.GetValues<Language>())
             Assert.Equal(new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say(call, sheet) is null, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet) is null);
         return new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say(call, sheet, room)?.Text;
-    }
-
-    /// <summary>Who changes to slicks has to know where they will not hold yet.</summary>
-    [Fact]
-    public void When_slicks_are_faster_he_names_the_corner_that_is_still_damp()
-    {
-        Plant(Race.Weather, "Crossover", new Crossover { Active = true, Better = TyreKind.Dry, Gain = 1.2f, Cars = 4, Trust = Trust.Measured });
-        var (corner, damp, wetness) = (Race.Track.Corners[3], typeof(WeatherTrend).GetField("_damp", BindingFlags.NonPublic | BindingFlags.Instance)!, Race.Frame.Weather.Wetness);
-        _undo.Add(() => (Race.Frame.Weather.Wetness, _) = (wetness, Damp(0)));
-        Race.Frame.Weather.Wetness = 2;
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
-        Damp(1UL << (int)(corner.Apex * FieldScout.Parts));
-        Assert.Matches("^Slicks are faster now, by one point two seconds a lap. Still damp (in|after|on the straight after) turn .+\\.$", Advice());
-        // When half of the lap is wet, no corner is worth naming.
-        Damp(0xFFFFF);
-        Assert.Equal("Slicks are faster now, by one point two seconds a lap.", Advice());
-
-        int Damp(ulong parts)
-        {
-            damp.SetValue(Race.Weather, parts);
-            return 0;
-        }
-
-        // He is on slicks himself in this race, so for him the advice would be none: the facts are those of the question about the weather.
-        static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
     [Fact]

@@ -590,10 +590,6 @@ es-419 any  Aún no sé quién va atrás.
 en    any  {limits.track_limit_points} for track limits.
 pt    any  {limits.track_limit_points} por limites de pista.
 es    any  {limits.track_limit_points} por límites de pista.
-? limits.left_points limits.where
-en    any  Incidents at {limits.points}, {limits.left_points} left. Most of them {limits.where}.
-pt    any  {limits.points} de incidente, [falta/faltam] {limits.left_points}. A maioria {limits.where}.
-es    any  {limits.points} de incidentes, [queda/quedan] {limits.left_points}. La mayoría {limits.where}.
 ? limits.left_points
 en    any  Incidents at {limits.points}, {limits.left_points} left.
 pt    any  {limits.points} de incidente, [falta/faltam] {limits.left_points}.

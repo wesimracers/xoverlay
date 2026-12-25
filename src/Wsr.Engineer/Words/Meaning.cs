@@ -122,7 +122,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal",
+        "where", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>

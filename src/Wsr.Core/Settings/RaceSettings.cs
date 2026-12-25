@@ -13,16 +13,6 @@ public sealed class OwnRule
     public bool HoldsAt(string track) => Track.Length == 0 || Track == track;
 }
 
-public enum TellMeKind : byte { AheadWithin, BehindWithin, AheadEvery, BehindEvery, FuelBelow }
-
-/// <summary>What the engineer tells in every race without being asked again. The PC watches for it, so it needs no AI and no microphone.</summary>
-public sealed class TellMe
-{
-    public TellMeKind Kind;
-    /// <summary>Seconds for a gap that is within something, laps for all others.</summary>
-    public float Value;
-}
-
 /// <summary>Where the sound asks him to brake: a little later each time he manages it, or at once where the target brakes.</summary>
 public enum CuePace : byte { StepByStep, LikeTheTarget }
 
@@ -68,8 +58,6 @@ public sealed class RaceSettings
     public TargetSettings Target = new();
     /// <summary>At most four.</summary>
     public List<OwnRule> OwnRules = [];
-    /// <summary>One of each kind.</summary>
-    public List<TellMe> TellMe = [];
     /// <summary>Shift points the driver set, by car path.</summary>
     public Dictionary<string, int> RedlineByCar = [];
 }

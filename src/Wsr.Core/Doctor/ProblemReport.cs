@@ -28,8 +28,6 @@ public sealed record ProblemReport
     public IReadOnlyList<string> Overlays { get; init; } = [];
     /// <summary>Only their names and health are told: their sentences may name a device or a channel.</summary>
     public IReadOnlyList<PartStatus> Parts { get; init; } = [];
-    /// <summary>See <see cref="CostDiary.Last"/>, empty when it is not kept.</summary>
-    public string Costs { get; init; } = "";
     /// <summary>Errors since the start.</summary>
     public IReadOnlyList<Fault> Errors { get; init; } = [];
     /// <summary>Why the app closed by itself the last time, null when it did not.</summary>
@@ -45,7 +43,6 @@ public sealed record ProblemReport
         text.AppendLine($"Running for {Running.TotalMinutes:F0} min, {CpuPercent:F1}% processor{(MemoryMb > 0 ? $", {MemoryMb:F0} MB memory" : "")}");
         text.AppendLine($"Overlays: {(Overlays.Count == 0 ? "none" : string.Join(", ", Overlays))}");
         text.AppendLine($"Parts: {string.Join(", ", Parts.Select(part => $"{part.Name} ({part.Health.ToString().ToLowerInvariant()})"))}");
-        if (Costs.Length > 0) text.AppendLine(Costs.Replace(" | ", "\n- "));
         if (Crash is { } crash) Describe(text, $"Closed by itself on {crash.At.ToLocalTime():d MMM HH:mm}, version {crash.Version}", [crash]);
         if (Errors.Count > 0) Describe(text, "Errors since the start", Errors);
         return text.ToString().ReplaceLineEndings("\n").TrimEnd();
