@@ -212,6 +212,7 @@ internal sealed partial class Blocks
         var trouble = player.Trouble;
         if ((Frame.Known & KnownFacts.BodyDamage) != 0)
             Sheet.Word("body", (trouble & (CarTrouble.HeavyBodyDamage | CarTrouble.PartLost)) != 0 ? "heavy" : (trouble & CarTrouble.BodyDamage) != 0 ? "yes" : "no");
+        if (player.FastRepairsLeft >= 0) Sheet.Word("fast_repair", player.FastRepairsLeft > 0 ? "yes" : "no");
         Word("flat_tyre", (trouble & CarTrouble.FlatLeftFront) != 0 ? "lf" : (trouble & CarTrouble.FlatRightFront) != 0 ? "rf"
             : (trouble & CarTrouble.FlatLeftRear) != 0 ? "lr" : (trouble & CarTrouble.FlatRightRear) != 0 ? "rr" : null);
         Word("engine", (trouble & CarTrouble.Stalled) != 0 ? "stalled" : (trouble & CarTrouble.OilPressure) != 0 ? "low oil pressure" : (trouble & CarTrouble.FuelPressure) != 0 ? "low fuel pressure"

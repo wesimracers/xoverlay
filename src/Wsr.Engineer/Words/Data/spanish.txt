@@ -318,6 +318,8 @@ needs.stops-again = todavia tiene que parar | aun tiene que parar | tiene que pa
 needs.stops-no-more = el ya no para | ya no tiene que parar | el no tiene que parar mas | el no para mas | no le quedan paradas | ya hizo su ultima parada | ya ha hecho su ultima parada | hizo su ultima parada | el llega hasta el final sin parar
 needs.stopped-car = coche parado | coches parados | auto parado | autos parados | coche detenido | auto detenido | parado en la pista | parado en pista | detenido en la pista | alguien ha trompeado | alguien trompeo
 needs.debris = restos en la pista | restos en pista | escombros | aceite en la pista | aceite en pista
+needs.fast-repair = tienes fast repair | tienes un fast repair | tienes el fast repair | te queda un fast repair | queda un fast repair | fast repair disponible | tienes una reparacion rapida | te queda una reparacion rapida
+needs.no-fast-repair = usaste el fast repair | has usado el fast repair | ya usaste la reparacion rapida | has gastado el fast repair
 needs.give-back = devuelve la posicion | devuelve el puesto | devuelve el lugar | devolver la posicion | devolver el puesto | devolver el lugar | devuelvele la posicion | devuelvele el puesto | devuelvele el lugar | devolverle la posicion | devolverle el puesto
 needs.met-before = ganaste aqui | has ganado aqui | ya ganaste aqui | ya has ganado aqui | ya corriste contra el | ya has corrido contra el | ya corriste con el | ya has corrido con el | le ganaste la | lo venciste la
 spotter = libre a la izquierda | libre a la derecha | libre por dentro | libre por fuera | izquierda libre | derecha libre | pista libre | pista esta libre | coche al lado | auto al lado | coche a tu lado | auto a tu lado
@@ -435,7 +437,7 @@ hear.energy = energia | energia virtual | bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
   | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
   | falta mucho | queda mucho
-hear.tyres = neumaticos | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
+hear.tyres = neumaticos | llevan los neumaticos | tienen los neumaticos | con estos neumaticos | llevan las llantas | tienen las llantas | con estas llantas | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
 hear.position = posicion | puesto | lugar | donde estoy | donde voy | en que posicion | que posicion | en que puesto | en que lugar | donde estamos | donde vamos | que lugar | que puesto
 hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tiempo de la ultima vuelta | mi ultimo tiempo | ultima | mi tiempo | que tiempo he hecho | que tiempo hice | cuanto he hecho | cuanto hice
   | cual es la ultima vuelta | cual es mi ultima vuelta | cual es la ultima | esa vuelta | que tal la vuelta | que tal mi vuelta | tiempos de vuelta | tiempos por vuelta | tiempos por la vuelta
@@ -484,6 +486,9 @@ hear.home = llego al final | llegamos al final | llega al final | llegar al fina
 hear.start = desde donde sali | de donde sali | donde sali | desde donde he salido | de donde he salido | donde he salido | en que puesto sali | en que posicion sali | en que lugar sali | en que puesto he salido | en que posicion he salido | desde donde largue | de donde largue | donde largue | en que puesto largue | en que posicion largue
   | en que lugar largue | desde donde arranque | de donde arranque | donde arranque | en que puesto arranque | en que posicion arranque | en que lugar arranque | posicion de salida | puesto de salida | posicion de largada | lugar de largada | puesto en la parrilla | posicion en la parrilla
   | cuantos puestos he ganado | cuantos puestos gane | cuantas posicion he ganado | cuantas posicion gane | cuantos lugares he ganado | cuantos lugares gane | cuantos puestos he perdido | cuantos puestos perdi | cuantas posicion he perdido | cuantas posicion perdi | cuantos lugares perdi
+hear.lapnow = en que vuelta estamos | en que vuelta estoy | en que vuelta vamos | en que vuelta voy | que vuelta es esta | cuantas vueltas llevo | cuantas vueltas llevamos | cuantas vueltas he dado | cuantas vueltas hemos dado
+hear.wholeads = quien va lider | quien va de lider | quien lidera | quien es el lider | quien va primero | quien va en cabeza | quien esta en cabeza | quien esta liderando
+hear.fastrepair = fast repair | fast repairs | reparacion rapida | reparaciones rapidas
 hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas | deci me | decime | avises | des | repitas | recuerdes
   | dar me | darme
 hear.when = cuando | si | en cuanto

@@ -266,6 +266,63 @@ pt-PT  any  Não sei de onde arrancaste.
 es-ES  any  No sé desde dónde saliste.
 es-419 any  No sé desde dónde arrancaste.
 
+[answer.lap-now] 1
+? session.lap session.to_go_laps
+en    any  {session.lap}, {session.to_go_laps} to go.
+pt    any  {session.lap}, [falta/faltam] {session.to_go_laps}.
+es    any  {session.lap}, [queda/quedan] {session.to_go_laps}.
+? session.lap
+en    any  This is {session.lap}.
+pt-BR any  Essa é a {session.lap}.
+pt-PT any  Esta é a {session.lap}.
+es    any  Esta es la {session.lap}.
+?
+en    any  I can't see the lap yet.
+pt    any  Ainda não sei a volta.
+es    any  Aún no sé la vuelta.
+
+[answer.who-leads] 1
+? leader.is_me=yes
+en    any  You do.
+pt-BR any  Você.
+pt-PT any  És tu.
+es    any  Tú.
+? leader.name leader.gap_s
+en    any  {leader.name}, {leader.gap_s} ahead of you.
+pt-BR any  {leader.name}, {leader.gap_s} na sua frente.
+pt-PT any  {leader.name}, {leader.gap_s} à tua frente.
+es-ES any  {leader.name}, {leader.gap_s} por delante de ti.
+es-419 any  {leader.name}, {leader.gap_s} adelante de ti.
+? leader.name
+en    any  That's {leader.name}.
+pt    any  É {leader.name}.
+es    any  Es {leader.name}.
+? leader.car
+en    any  That's {leader.car}.
+pt    any  É o {leader.car}.
+es    any  Es el {leader.car}.
+?
+en    any  I can't see who leads yet.
+pt    any  Ainda não sei quem lidera.
+es    any  Aún no sé quién lidera.
+
+[answer.fast-repair] 1
+? damage.fast_repair=yes
+en    any  Yes, you still have a fast repair.
+pt    any  Sim, ainda tem fast repair.
+es-ES any  Sí, aún tienes un fast repair.
+es-419 any  Sí, todavía tienes un fast repair.
+? damage.fast_repair=no
+en    any  No fast repair left.
+pt-BR any  Não tem mais fast repair.
+pt-PT any  Já não há fast repair.
+es    any  Ya no queda fast repair.
+?
+en    any  This game doesn't tell me about fast repairs.
+pt-BR any  Esse jogo não me informa os fast repairs.
+pt-PT any  Este jogo não me diz nada sobre fast repairs.
+es    any  Este juego no me informa de los fast repairs.
+
 [answer.last-lap] 1
 ? me.last_lap_time me.last_lap_counts=no
 en    any  Last lap, {me.last_lap_time}, but it doesn't count.

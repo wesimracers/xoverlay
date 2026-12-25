@@ -322,6 +322,8 @@ needs.stops-again = @ ainda precisa parar | @ ainda tem que parar | @ ainda tem 
 needs.stops-no-more = @ nao para mais | @ nao precisa mais parar | @ nao precisa parar mais | @ ja nao para | @ ja nao tem de parar | @ nao tem mais paradas | @ ja fez a ultima parada | @ ja fez a ultima paragem | @ fez a ultima parada | @ vai ate o fim | @ vai ate ao fim
 needs.stopped-car = carro parado | carros parados | parado na pista | parado em pista | carro rodado | carro rodou | alguem rodou
 needs.debris = detrito~ | destroco~ | oleo na pista | oleo em pista
+needs.fast-repair = tem fast repair | tem um fast repair | tens fast repair | tens um fast repair | tem o fast repair | tens o fast repair | fast repair disponivel | tem reparo rapido | tens reparacao rapida | tem um reparo rapido
+needs.no-fast-repair = usou o fast repair | usaste o fast repair | ja usou o reparo rapido | fast repair acabou
 needs.give-back = devolv~ a posicao | devolv~ o lugar | devolv~ essa posicao | devolv~ esse lugar | devolv~ a posicao para ele | devolv~ -lhe | devolver a posicao | devolver o lugar
 needs.met-before = voce ganhou aqui | ganhaste aqui | voce ja ganhou aqui | ja ganhaste aqui | voce ja correu com ele | voce ja correu contra ele | ja correste com ele | ja correste contra ele | ganhou dele na | ganhaste lhe na
 spotter = livre a esquerda | livre a direita | livre na esquerda | livre na direita | livre por dentro | livre por fora | esquerda livre | direita livre | pista livre | pista esta livre | caminho livre | carro do seu lado
@@ -441,7 +443,7 @@ hear.energy = energia | energia virtual | bateria
 hear.laps = voltas | quantas voltas | volta | voltas faltam | falta | faltam | restam | quanto falta | quanto tempo falta | quanto tempo | tempo restante | para o fim | para acabar | ate o fim | ate ao fim | para terminar
   | é a ultima volta | é a ultima | essa é a ultima volta | essa é a ultima | esta é a ultima volta | esta é a ultima
   | falta muito | faltam muitas | falta quanto
-hear.tyres = pneus | desgaste | borracha | desgaste dos pneus | jogo de pneus
+hear.tyres = pneus | nesses pneus | nestes pneus | com esses pneus | com estes pneus | desgaste | borracha | desgaste dos pneus | jogo de pneus
 hear.position = posicao | lugar | onde estou | onde eu estou | que lugar | qual posicao | em que posicao | em que lugar | onde estamos | que posicao | colocacao
 hear.last = ultima volta | boa volta | bela volta | volta boa | otima volta | grande volta | tempo da volta | ultima | volta anterior | tempo da ultima volta | tempo de volta | meu ultimo tempo | meu tempo | quanto fiz | quanto eu fiz
   | qual é a ultima volta | qual é a ultima | essa volta | quanto eu virei | quanto virei | virei quanto | fiz quanto | tempos de volta | tempos por volta
@@ -496,6 +498,9 @@ hear.home = chego ao fim | chego no fim | chegamos ao fim | chegamos no fim | ch
 hear.start = de onde eu larguei | de onde larguei | onde eu larguei | onde larguei | larguei de onde | larguei onde | larguei em que posicao | larguei em que lugar | em que posicao eu larguei | em que posicao larguei | em que lugar eu larguei | em que lugar larguei | qual foi minha posicao de largada
   | posicao de largada | lugar de largada | de onde arranquei | de onde é que arranquei | em que lugar arranquei | em que posicao arranquei | de que lugar arranquei | de que posicao arranquei | de onde parti | de que lugar parti | em que lugar parti | posicao de partida | lugar de partida | lugar na grelha | posicao na grelha | posicao no grid
   | quantas posicao eu ganhei | quantas posicao ganhei | quantas posicao ja ganhei | quantos lugares ganhei | quantos lugares ja ganhei | ganhei quantas posicao | ganhei quantos lugares | quantas posicao eu perdi | quantas posicao perdi | quantos lugares perdi | perdi quantas posicao | perdi quantos lugares
+hear.lapnow = em que volta estamos | em que volta estou | em que volta eu estou | em que volta a gente esta | que volta é essa | que volta é esta | qual volta é essa | quantas voltas eu fiz | quantas voltas ja fiz | quantas voltas eu ja fiz | quantas voltas fizemos | quantas voltas ja demos
+hear.wholeads = quem esta liderando | quem lidera | quem é o lider | quem esta na lideranca | quem esta em primeiro | quem vai em primeiro
+hear.fastrepair = fast repair | fast repairs | reparo rapido | reparos rapidos | conserto rapido | reparacao rapida | reparacoes rapidas
 hear.tell = digas | avisa | me avisa | avise | me avise | me fala | fala | me diz | diz | me lembra | lembra | me lembre | me informa | avisa me | lembra me | diz me | me passa | passa | informa | falar | avisar | dizer | lembrar | me da | da me | me manda | manda
   | me conta | conta | me dar | dizer me | dar me
 hear.when = quando | se | assim que | na hora que

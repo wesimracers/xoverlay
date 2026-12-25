@@ -452,7 +452,8 @@ en | session.lap=16 stop.from_lap=19 stop.to_lap=26 | no | The window is open.
 en | session.lap=16 stop.from_lap=19 stop.to_lap=26 | yes | The window is open from lap nineteen.
 en | stop.now_air=clean stop.now_place=8 | yes | You come out in clean air.
 en | stop.now_place=8 | no | You come out in clean air.
-en | stop.now_place=8 | yes | You come out in traffic.
+en | stop.now_traffic_costs_s=2 | yes | You come out in traffic.
+en | plan_result.then_air=clean | yes | Then you come out in clean air.
 en | stop.now_air=clean stop.now_place=8 | no | You come out in traffic.
 en | stop.now_place=8 | no | If you box now you come out in clean air.
 en | stop.pit_lane=closed | yes | Pits are closed.
@@ -506,3 +507,10 @@ pt-BR | me.place=9 me.grid_place=12 | no | Você largou em P9.
 pt-PT | me.place=9 me.grid_place=12 | no | Arrancaste de P9.
 es-ES | me.place=9 me.grid_place=12 | no | Saliste desde P9.
 es-419 | me.place=9 me.grid_place=12 | no | Arrancaste en P9.
+en | damage.fast_repair=yes | yes | You still have a fast repair left.
+en | damage.fast_repair=no | no | You still have a fast repair left.
+en | me.place=9 | no | You have a fast repair left.
+en | damage.fast_repair=no | yes | No fast repair left.
+en | damage.fast_repair=yes | no | You've used your fast repair.
+pt-BR | me.place=9 | no | Você ainda tem um fast repair.
+es-ES | me.place=9 | no | Aún te queda un fast repair.

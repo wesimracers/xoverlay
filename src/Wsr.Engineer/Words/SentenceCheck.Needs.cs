@@ -17,8 +17,9 @@ public sealed partial class SentenceCheck
         ("needs.podium", static (facts, _) => facts.ValueOf("me.place") <= Podium),
         ("needs.last-place", static (facts, _) => facts.Is("me.nobody_behind", "yes")),
         ("needs.window-open", static (facts, _) => facts.ValueOf("session.lap") is var lap && lap >= facts.ValueOf("stop.from_lap") && lap <= facts.ValueOf("stop.to_lap")),
-        ("needs.clean-rejoin", static (facts, _) => facts.Is("stop.now_air", "clean")),
-        ("needs.rejoin-traffic", static (facts, _) => facts.ValueOf("stop.now_place") > 0 && !facts.Is("stop.now_air", "clean")),
+        // After a stop now, or after the one he has asked about: "now_air" and "then_air".
+        ("needs.clean-rejoin", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Text == "clean" && entry.Fact.Path.EndsWith("_air", StringComparison.Ordinal))),
+        ("needs.rejoin-traffic", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Path.Contains("_traffic_costs", StringComparison.Ordinal))),
         ("needs.pits-closed", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Path == "stop.pit_lane")),
         ("needs.plan-b", static (facts, _) => HasPlan(facts, 'B')),
         ("needs.plan-c", static (facts, _) => HasPlan(facts, 'C')),
@@ -26,6 +27,8 @@ public sealed partial class SentenceCheck
         ("needs.stops-again", static (facts, cars) => StopsOf(facts, cars).Any(stops => stops > 0)),
         ("needs.stops-no-more", static (facts, cars) => StopsOf(facts, cars).Any(stops => stops == 0)),
         ("needs.stopped-car", static (facts, _) => facts.Entries.Exists(entry => entry.Fact.Text is "stopped_on_track" or "retired")),
+        ("needs.fast-repair", static (facts, _) => facts.Is("damage.fast_repair", "yes")),
+        ("needs.no-fast-repair", static (facts, _) => facts.Is("damage.fast_repair", "no")),
         // No game tells that, and nobody has noted what was in another race.
         ("needs.debris", static (_, _) => false),
         ("needs.give-back", static (_, _) => false),
