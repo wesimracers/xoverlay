@@ -401,7 +401,7 @@ public sealed class IncidentBook : RaceModule
         var record = Tell(true, Points < 0 ? -1 : 0, CauseSoFar);
         var same = 0;
         foreach (var earlier in Session)
-            if (earlier.CloseCall && MathF.Abs(TrafficTrail.Way(earlier.Fraction, record.Fraction)) < 0.01f) same++;
+            if (earlier.CloseCall && LapPlace.Apart(earlier.Fraction, record.Fraction) < 0.01f) same++;
         if (same >= MostAtOnePlace) return;
         Keep(record);
         Race.Events.Add(RaceEventKind.NearMiss, Race.Me);

@@ -125,7 +125,7 @@ internal sealed class CoachNotice() : Notice("coaching")
         CornerSummary? worst = null;
         foreach (var corner in race.Driving.Corners)
             if (corner.Passes >= EnoughPasses && corner.TypicalLoss >= WorthTelling && !(corner.TypicalLoss <= worst?.TypicalLoss) && (uint)corner.Corner < (uint)_told.Length && lap - _told[corner.Corner] >= SameCornerAfter) worst = corner;
-        if (worst is { } found && PlaceOfCorner(race, found.Corner) is var place && HasName(place)) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
+        if (worst is { } found && race.Track.PlaceOfCorner(found.Corner) is var place && place.HasName) Want(race, "coach", 150, new(-1, place, new RaceEvent { Number = found.Corner }));
     }
 
     protected override void Over(RaceState race, Remark remark) => _told[remark.Subject.Event.Number] = _last = LapOf(race);
@@ -158,7 +158,7 @@ internal sealed class TargetNotice() : Notice("target-lap")
         foreach (var corner in race.Target.Worst)
         {
             var number = corner.Corner.Number;
-            if (!corner.Clear || (uint)number >= (uint)_told.Length || lap - _told[number] < SameCornerAfter || PlaceOfCorner(race, number) is var place && !HasName(place)) continue;
+            if (!corner.Clear || (uint)number >= (uint)_told.Length || lap - _told[number] < SameCornerAfter || race.Track.PlaceOfCorner(number) is var place && !place.HasName) continue;
             Want(race, "target.corner", 150, new(-1, place, new RaceEvent { Number = number }));
             return;
         }

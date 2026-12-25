@@ -60,7 +60,7 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
         var worst = 0f;
         _corner = 0;
         foreach (var (corner, passes) in _passes)
-            if (passes.Count(pass => pass.Seconds > TooLong) >= Often && passes[^1].Seconds > TooLong && passes.Sum(pass => pass.Seconds) is var sum && sum > worst && HasName(PlaceOfCorner(race, corner)))
+            if (passes.Count(pass => pass.Seconds > TooLong) >= Often && passes[^1].Seconds > TooLong && passes.Sum(pass => pass.Seconds) is var sum && sum > worst && race.Track.PlaceOfCorner(corner).HasName)
                 (worst, _corner, _degrees) = (sum, corner, passes.Where(pass => pass.Seconds > TooLong).Average(pass => pass.Degrees));
     }
 
@@ -71,7 +71,7 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
         // When he has just come out of it, he still feels it in his hands.
         if (race.Track.CornerBefore(race.Frame.PlayerCar.LapFraction)?.Number != corner || race.Track.SecondsSinceExit is not (>= 0 and < RightAfter) || race.Track.Load > 1) return;
         var facts = new FactSheet(default, sendNames: false).Block("wheel");
-        if (_tellsPraise == 0) facts.Add("over", _degrees * (MathF.PI / 180), FactKind.Angle).Where("where", PlaceOfCorner(race, corner));
+        if (_tellsPraise == 0) facts.Add("over", _degrees * (MathF.PI / 180), FactKind.Angle).Where("where", race.Track.PlaceOfCorner(corner));
         Want(race, _tellsPraise > 0 ? "wheel.better" : "wheel.too-much", StillFresh, new CallSubject(-1, Event: new RaceEvent { Number = corner }) { Facts = facts }, urgency: 3, tries: true);
     }
 

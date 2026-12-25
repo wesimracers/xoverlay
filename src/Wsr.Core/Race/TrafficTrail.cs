@@ -47,7 +47,7 @@ internal sealed class TrafficTrail
         if (_count[car] > 0)
         {
             if (elapsed == 0) return;
-            var way = Way(place, sample.LapFraction) * length;
+            var way = LapPlace.Way(place, sample.LapFraction) * length;
             if (!(elapsed is > 0 and < LongestGap && way > -Shaken && way < (FastestCar * elapsed) + Shaken)) Break(car);
         }
         if (_count[car] == 0) _since[car] = sample.SeenAt;
@@ -67,19 +67,11 @@ internal sealed class TrafficTrail
             var before = _marks[Slot(car, i)];
             if (before.At <= time)
             {
-                var place = before.Place + (Way(before.Place, after.Place) * (float)((time - before.At) / (after.At - before.At)));
-                return place - MathF.Floor(place);
+                return LapPlace.Within(before.Place + (LapPlace.Way(before.Place, after.Place) * (float)((time - before.At) / (after.At - before.At))));
             }
             after = before;
         }
         return float.NaN;
-    }
-
-    /// <summary>From one place to another as a share of the lap, the short way round: negative = backwards.</summary>
-    public static float Way(float from, float to)
-    {
-        var way = to - from;
-        return way - MathF.Round(way);
     }
 
     private static int Slot(int car, int number) => (car * Marks) + (number % Marks);
