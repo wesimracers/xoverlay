@@ -434,7 +434,7 @@ internal sealed partial class Blocks
         if (!HasMe || !MayTellSetup) return;
         var name = control switch
         {
-            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", _ => null,
+            InCarControl.TractionControl => "tc", InCarControl.Abs => "abs", InCarControl.BrakeBias => "bias", InCarControl.EngineMap => "map", InCarControl.FuelMixture => "mix", InCarControl.HybridMode => "hybrid", _ => null,
         };
         var usual = name is null ? Reading.Unknown : race.Cockpit.Usual(control, race.Tyres.Kind(race.Me));
         var set = name is null ? float.NaN : Frame.Player.Control(control);
@@ -465,8 +465,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block("pit");
         var stop = race.Strategy.Plan?.Stops is [var next, ..] ? next : new PlannedStop(0, race.Fuel.ToAdd, race.Energy.ToAdd, TyreMark.Unknown);
-        if (stop.Fuel > 0) Put("add", MathF.Ceiling(stop.Fuel), FactKind.Litres);
-        if (stop.Energy > 0) Put("add", MathF.Ceiling(stop.Energy), FactKind.Percent);
+        ToAdd(stop);
         if (race.Strategy.Plan?.Stops.Count > 0) Sheet.Word("tyres", TyresOf(stop));
     }
 

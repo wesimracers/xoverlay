@@ -135,7 +135,7 @@ internal sealed partial class Blocks
         Sheet.Block("plan");
         if (stopIn < 0) Sheet.Word("asked", "no more stop");
         else Sheet.Add("asked_stop_on_lap", lap + stopIn, FactKind.LapNumber);
-        var reach = isEnergy ? race.Energy.LapsLeft : race.Fuel.LapsLeft;
+        var reach = race.Scarcer.LapsLeft;
         if (stopIn + rest > reach) Sheet.Word("possible", "no, the tank is empty before that").Add("tank_lasts", reach, FactKind.Laps, 1);
         else if (stopIn >= 0 && stopIn < race.Strategy.Rejoin.Count) Rejoin("then", race.Strategy.Rejoin[stopIn]);
         // The strategist's best plan stands in the picture as "stop".
