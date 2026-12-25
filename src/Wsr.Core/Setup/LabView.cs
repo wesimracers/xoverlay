@@ -69,7 +69,6 @@ internal sealed record LabView
     /// <summary>The knobs in the cockpit as they stood in his last run, by <see cref="InCarControl"/>. NaN = the car does not have it. Empty without a run.</summary>
     public IReadOnlyList<float> Controls { get; init; } = [];
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
-    public Suits Suits { get; init; }
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
     /// <summary>What the clicks in the cockpit brought in this session.</summary>
     public IReadOnlyList<ClickEffect> Clicks { get; init; } = [];
@@ -177,7 +176,6 @@ public sealed record LabForAi
     public bool WantsSecond { get; init; }
     public bool LastPassCounted { get; init; } = true;
     public IReadOnlyList<FeelingScore> Scores { get; init; } = [];
-    public Suits Suits { get; init; }
     public IReadOnlyList<FeelingCheck> Feelings { get; init; } = [];
     public IReadOnlyList<WordsForAi> Said { get; init; } = [];
     /// <summary>What the clicks in the cockpit brought in this session, and that the last four brought nothing.</summary>
