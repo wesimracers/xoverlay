@@ -31,23 +31,11 @@ public sealed partial class TargetPage : Page
     /// <summary>Seconds of the countdown that are shown before and after the line while it plays.</summary>
     private const float HeardAhead = 1.6f, HeardBehind = 0.8f;
 
-    /// <summary>Where the corner begins that is open, and the one that another page has asked for.</summary>
-    private float _open = float.NaN, _asked = float.NaN;
-    /// <summary>The name in the box, and which corner it belongs to with which name.</summary>
-    private string _name = "";
-    private (float From, string Own) _named = (float.NaN, "");
+    private string _open = "";
     private double _heardAt = double.NegativeInfinity, _drawnAt = double.NegativeInfinity;
     private bool _isAskingBought;
 
-    /// <summary>The place on the lap whose corner another page wants to see open, with the cursor in the box for its name. Lives with the window, see <see cref="Ui.Kept"/>.</summary>
-    internal sealed class Wish
-    {
-        public float Place = float.NaN;
-    }
-
-    public const string Name = "Target lap";
-    public override string Title => Name;
-    public override IReadOnlyList<(string What, string Words)> Topics => [("Your own names for corners", "corner turn curve bend call rename")];
+    public override string Title => "Target lap";
     public override int Icon => Shapes.Stopwatch;
     public override double RefreshEvery => 1;
 

@@ -3,7 +3,6 @@ using System.Text.Json;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
-using Wsr.Engineer.Words;
 
 namespace Wsr.Engineer.Facts;
 
@@ -24,7 +23,7 @@ public static class Lookups
         Tool("compare_cars", "Two cars: gap now and lap by lap before, whose laps are quicker and where on the lap, whether one catches the other, and for me where the time since the start went: pace, pits, slow laps, traffic.",
             Text("car_a", Car), Text("car_b", Car), Whole("laps", "laps to look ahead, 1 to 30, normally 10")),
         Tool("get_driving", "How the driver drives: where on the lap he loses time against his own best and against his class, slides, balance, consistency.",
-            Text(OneCorner, $"{Corners} the places where he loses most")),
+            Whole("corner", "official turn number, 0 = the places where he loses most")),
         Tool("test_plan", "What if: asks the strategist about one plan. The place after the stop, what it costs against the best plan, and what would make it the better one. Also lists the agreed plans.",
             Whole("stop_in_laps", "0 = at the end of this lap, -1 = no more stop"), Choice("tyres", "", "keep", "dry", "wet", "best"),
             Whole("fuel", "litres, or percent for cars limited by energy; -1 = as much as is best")),
@@ -33,25 +32,18 @@ public static class Lookups
         Tool("get_settings", "In-car settings: how they are now, what the driver has changed in this session, and what he normally uses.", Choice("which", "", "all", "changed")),
         Tool("list_events", "What happened lately: stops, places won and lost, incidents, penalties, flags, weather.", Whole("minutes", "1 to 60"), Choice("about", "", "everything", "my_car", "my_class", "track")),
         Tool(CompareTarget, "The driver against his target lap, his own best one or that of somebody else: how much he loses over the lap and in which corners, and what the target does there: braking, speed, throttle, gear.",
-            Text(OneCorner, $"{Corners} the corners where he loses most")),
+            Whole(TargetCorner, "official turn number, 0 = the corners where he loses most")),
     ];
 
     /// <summary>When that lap may not leave this PC the app answers itself, so whoever passes on the look-ups has to know its name.</summary>
     internal const string CompareTarget = "compare_target";
-    private const string OneCorner = "corner", Corners = "Official turn number, or the name that the driver or the data uses for it. Empty =";
+    private const string TargetCorner = "corner";
 
     /// <summary>His target lap may not leave this PC: what a brain wants to know about it the driver hears from the app itself.</summary>
     internal static bool IsForUs(RaceState race) => Blocks.IsClosed(race);
 
-    /// <summary>The corner that was asked for in <see cref="CompareTarget"/>, unknown = none in particular.</summary>
-    internal static Place CornerIn(ToolCall call, RaceState race)
-    {
-        if (!AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked) || CornerIn(asked) is not { Length: > 0 } name) return default;
-        return CornerWords.Of(name, race.Track) is { } corner ? race.Track.PlaceAt(corner.Apex) : new Place(PlaceKind.Turn, OwnText.TurnIn(name) is > 0 and var turn ? turn : CornerWords.WithoutNumber, "", float.NaN);
-    }
-
-    /// <summary>Models write 5, 5.0, "5" and "turn 5" for a number, and 0 for none. Empty = no corner in particular.</summary>
-    private static string CornerIn(JsonElement asked) => Number(asked, OneCorner, -1) switch { 0 => "", > 0 and var turn => $"{turn}", _ => asked.Text(OneCorner).Trim() };
+    /// <summary>The corner that was asked for in <see cref="CompareTarget"/>, 0 = none in particular.</summary>
+    internal static int CornerIn(ToolCall call) => AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var asked) ? Number(asked, TargetCorner, 0) : 0;
 
     /// <summary>
     /// Call it on the race thread; everything is read before it returns. Only for a plan the strategist needs a moment more, and
@@ -84,11 +76,11 @@ public static class Lookups
             case "list_laps": blocks.LapsOf(asked.Text("car"), Number(asked, "count", 5)); break;
             case "list_stops": blocks.StopsOf(asked.Text("car")); break;
             case "compare_cars": blocks.Compare(asked.Text("car_a"), asked.Text("car_b"), Number(asked, "laps", 10)); break;
-            case "get_driving": blocks.Driving(CornerIn(asked)); break;
+            case "get_driving": blocks.Driving(Number(asked, "corner", 0)); break;
             case "get_weather": blocks.WeatherAhead(Number(asked, "minutes_ahead", 0)); break;
             case "get_settings": blocks.Settings(asked.Text("which") != "changed"); break;
             case "list_events": blocks.Events(Number(asked, "minutes", 10), asked.Text("about")); break;
-            case CompareTarget: blocks.CompareTarget(CornerIn(asked)); break;
+            case CompareTarget: blocks.CompareTarget(Number(asked, TargetCorner, 0)); break;
             default: blocks.Problem("no_such_look_up", $"There is no look-up with this name. There are {string.Join(", ", All.Select(tool => tool.Name))}."); break;
         }
     }

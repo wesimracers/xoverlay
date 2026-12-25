@@ -214,8 +214,7 @@ public sealed partial class Radio
     {
         var words = new List<string>();
         var rivals = new List<(int Away, string Name)>();
-        foreach (var corner in race.Track.Corners)
-            foreach (var name in (ReadOnlySpan<string>)[corner.Own, corner.Name]) if (name.Length > 0 && !words.Contains(name)) words.Add(name);
+        foreach (var corner in race.Track.Corners) if (corner.Name.Length > 0) words.Add(corner.Name);
         foreach (var driver in race.Info.Drivers)
         {
             if (driver is not { IsPaceCar: false, IsSpectator: false }) continue;

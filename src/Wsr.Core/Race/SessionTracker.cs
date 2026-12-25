@@ -148,7 +148,7 @@ public sealed class SessionTracker(RaceState race) : RaceModule(race)
     private double LineOf(int car)
     {
         if (Race.Passed(car, 0, out var at)) return at;
-        if (Away > 0) return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Best);
+        if (Away > 0) return Frame.SessionTime - float.MaxNumber(0, Frame.Cars[car].LapFraction * Race.Laps[car].Guess);
         var since = Race.Laps[car].RunningSince;
         return Frame.SessionTime - since < 10 ? since : Frame.SessionTime;
     }

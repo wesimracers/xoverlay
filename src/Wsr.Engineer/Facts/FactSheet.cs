@@ -74,7 +74,9 @@ public sealed class FactSheet(Units units, bool sendNames)
             FactKind.Minutes => value / 60,
             _ => value,
         };
-        return Keep(key + UnitOf(kind), kind, MathF.Round(value, kind == FactKind.LapTime ? 1 : decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
+        // "Fill in 18 gallons" instead of 18.5 would be half a lap too little.
+        if (kind == FactKind.LapTime || (kind == FactKind.Litres && !units.Metric)) decimals = Math.Max(decimals, 1);
+        return Keep(key + UnitOf(kind), kind, MathF.Round(value, decimals, MidpointRounding.AwayFromZero), "", trust, ageSeconds);
     }
 
     /// <summary>A place on the lap. The AI reads "turn 5", or the driver's own name for it; the driver hears it in his language.</summary>
@@ -89,9 +91,7 @@ public sealed class FactSheet(Units units, bool sendNames)
             (PlaceKind.StraightAfterTurn, _) => "straight after " + name,
             _ => name,
         };
-        // A name in letters that our voices do not know is for the eye. He hears the number then, or the place.
-        var isSpoken = own.Any(letter => char.IsAsciiLetterOrDigit(letter) || letter is >= '\u00C0' and <= '\u024F');
-        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = isSpoken ? own : "" });
+        return Keep(key, text.Length > 0 ? FactKind.Where : FactKind.NotReported, float.NaN, text, where: place with { Name = own });
     }
 
     /// <summary>Remembered too, so that a wrong direction or a wrong call is caught.</summary>

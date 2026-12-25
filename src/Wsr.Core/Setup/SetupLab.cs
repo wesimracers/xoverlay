@@ -37,7 +37,6 @@ public sealed class SetupLab : ITestBench
     // ---- worker ----
     private readonly SetupShelf _shelf;
     private readonly FeelingBook _feelings;
-    private readonly OwnWords _words;
     private readonly ClickBook _clicks = new();
     /// <summary>Where the game is, and what is open here. The page can open another car while the game is away.</summary>
     private LabPlace? _game, _place;
@@ -65,7 +64,7 @@ public sealed class SetupLab : ITestBench
     public SetupLab(IKnowledge knowledge, ICarLibrary cars, IWorker worker, TimeProvider? time = null)
     {
         (_knowledge, _cars, _worker, _time) = (knowledge, cars, worker, time ?? TimeProvider.System);
-        (_shelf, _feelings, _words) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge), new OwnWords(knowledge));
+        (_shelf, _feelings) = (new SetupShelf(knowledge, cars), new FeelingBook(knowledge));
         Do(() =>
         {
             if (Places.Count > 0) Open(Places[0]);
@@ -153,7 +152,7 @@ public sealed class SetupLab : ITestBench
         (_epoch, _car, _track, _setup, _seenEvent) = (race.Epoch, info.PlayerCar.Path, info.Track.Key, null, race.Events.LastNumber);
         var track = info.Track.Layout.Length > 0 ? $"{info.Track.Name}, {info.Track.Layout}" : info.Track.Name;
         var place = new LabPlace(info.Sim, info.PlayerCar.Path, info.PlayerCar.Name.Length > 0 ? info.PlayerCar.Name : info.PlayerCar.Path, info.Track.Key, track.Length > 0 ? track : info.Track.Key);
-        var (build, lap, corners, length) = (info.GameBuild, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners, info.Track.LengthMetres);
+        var (build, lap, corners) = (info.GameBuild, info.Driver(race.Me)?.ReferenceLap ?? float.NaN, race.Track.Corners);
         var began = _time.GetUtcNow().ToUnixTimeSeconds() - (race.Frame.SessionTime is > 0 and var clock ? (long)clock : 0);
         Do(() =>
         {
@@ -166,7 +165,7 @@ public sealed class SetupLab : ITestBench
             _places = null;
             Remember(place);
             Open(place);
-            Know(corners, length);
+            Know(corners);
             // The app was started again in the same session: what he drives now can still be compared with what he drove before.
             _session = _book?.Runs is [.., var last] && Math.Abs(last.Session - began) < SameSession ? last.Session : began;
             // It ended in the middle of a run: that one goes on now, or it is over.
@@ -175,9 +174,9 @@ public sealed class SetupLab : ITestBench
         });
     }
 
-    private void Know(IReadOnlyList<Corner> corners, float length)
+    private void Know(IReadOnlyList<Corner> corners)
     {
-        if (_place != _game || _book is not { } book || book.Know(corners, length) is not { } numbers) return;
+        if (_place != _game || _book is not { } book || book.Know(corners) is not { } numbers) return;
         // The corners have other numbers now: also in the run that goes on and in the test of one of them, unless it is no corner any more.
         _run = book.Runs.FirstOrDefault(run => run.At == _run?.At);
         if (_trial is { } trial && !trial.CallIt(numbers.GetValueOrDefault(trial.Plan.Corner))) _trial = null;
@@ -224,10 +223,10 @@ public sealed class SetupLab : ITestBench
     {
         var passes = race.Driving.LastPasses;
         var controls = (float[])race.Frame.Player.Controls.Clone();
-        var (corners, length, drives) = (race.Track.Corners, race.Info.Track.LengthMetres, race.Frame.Player.Driving);
+        var (corners, drives) = (race.Track.Corners, race.Frame.Player.Driving);
         Do(() =>
         {
-            Know(corners, length);
+            Know(corners);
             PassesDone(passes, controls);
             if (!drives) SaveRun();
         });
@@ -255,17 +254,6 @@ public sealed class SetupLab : ITestBench
         Keep(note);
         _test?.Say(note.Feeling, note.Phase);
     });
-
-    /// <summary>What his own words for the car mean. Any thread.</summary>
-    public IReadOnlyList<OwnWord> Words => _words.All;
-
-    /// <summary>He has said or written what he means by this word.</summary>
-    public void LearnWord(string word, Feeling means, FeelingPhase where) => Do(() => _words.Learn(word, means, where));
-
-    public void ForgetWord(string word) => Do(() => _words.Forget(word));
-
-    /// <summary>He has said it again, and it was understood.</summary>
-    public void UseWord(string word) => Do(() => _words.Use(word));
 
     /// <summary>What the driver has just said belongs to the corner he has just driven. On the race thread, at the moment he begins to speak.</summary>
     public static FeelingNote PlaceOf(FeelingNote note, RaceState race) => race.Me < 0 ? note : note with
@@ -515,8 +503,7 @@ public sealed class SetupLab : ITestBench
     private void Keep(FeelingNote note)
     {
         if ((_run ?? _book?.Runs.LastOrDefault(run => run.Session == _session)) is not { } run) return;
-        // The same sentence with another meaning: he has corrected what a word in it means.
-        Update(run with { Feelings = [.. run.Feelings.Where(old => old.Words.Length == 0 || old.Words != note.Words || old.Feeling == note.Feeling), note.Lap > 0 ? note : note with { Lap = run.Laps[^1].Number }] });
+        Update(run with { Feelings = [.. run.Feelings, note.Lap > 0 ? note : note with { Lap = run.Laps[^1].Number }] });
         _book!.Save();
     }
 

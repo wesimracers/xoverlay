@@ -40,8 +40,6 @@ internal static class Recipes
         [Feeling.Bottoms] = [("front-ride-height", 1), ("rear-ride-height", 1), ("front-heave-spring", 1), ("rear-heave-spring", 1), ("front-packer", 1)],
         [Feeling.Bouncy] = [("front-fast-bump", -1), ("rear-fast-bump", -1), ("front-heave-spring", 1), ("rear-heave-spring", 1)],
         [Feeling.SlowToReact] = [("front-bar", 1), ("front-slow-bump", 1), ("front-toe", -1)],
-        // More load, and bars and springs that let the tyres follow the road. The rear first: that is the safe side.
-        [Feeling.NoGrip] = [("rear-wing", 1), ("rear-bar", -1), ("front-bar", -1), ("rear-spring", -1), ("front-spring", -1)],
     };
 
     /// <summary>What carries the car at one end, the best for its height first: a pushrod does not touch the preload of a spring.</summary>
