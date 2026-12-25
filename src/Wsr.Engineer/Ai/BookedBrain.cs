@@ -17,7 +17,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     private static int _count;
     /// <summary>With every question the whole conversation goes along. What stands in the book already is not written again.</summary>
     private readonly ConditionalWeakTable<BrainItem, BrainItem> _written = [];
-    private string _rules = "", _background = "";
+    private string _rules = "";
 
     public string Provider => brain.Provider;
     public bool CostsNothing => brain.CostsNothing;
@@ -29,7 +29,7 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     {
         var (began, answer, end) = (Stopwatch.GetTimestamp(), new StringBuilder(), "given up");
         var number = book.IsOn ? Interlocked.Increment(ref _count) : 0;
-        if (number > 0) book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, {ModelTraits.Of(Provider, request.Model).Fitting(request.Manner)}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
+        if (number > 0) book.Add(Page, $"---- question {number}, {DateTime.Now:HH:mm:ss}, {Provider}, {request.Model}, thinks {request.Depth}{(request.MayLookUp ? "" : ", may not look anything up")}\n{Question(request)}\n");
         try
         {
             await using var events = brain.RunAsync(request, stop).GetAsyncEnumerator(stop);
@@ -63,7 +63,6 @@ internal sealed class BookedBrain(IBrain brain, DebugBook book) : IBrain
     {
         var text = new StringBuilder();
         if (request.Rules != _rules) Line("RULES", _rules = request.Rules);
-        if (request.Background != _background) Line("RACE DATA THAT SELDOM CHANGES", _background = request.Background);
         foreach (var item in request.History)
         {
             if (!_written.TryAdd(item, item)) continue;

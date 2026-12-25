@@ -56,7 +56,7 @@ public sealed record OverlaySpec
     public bool OnByDefault { get; init; }
     /// <summary>Start value of "show when not driving".</summary>
     public bool InGarageByDefault { get; init; }
-    /// <summary>Has something to show even when no game runs, for example the chat.</summary>
+    /// <summary>What it shows comes from somewhere else than the game, for example the chat: a page on a phone or in OBS has it all the time. On the screen it goes with the game like every other one.</summary>
     public bool WorksWithoutGame { get; init; }
     /// <summary>Start size at a text size of 15 pixels, for content that fills any size (RPM, inputs, map, delta, chat). (0, 0) = as large as its columns and rows; width and height are then not offered.</summary>
     public (int Width, int Height) FreeSize { get; init; }

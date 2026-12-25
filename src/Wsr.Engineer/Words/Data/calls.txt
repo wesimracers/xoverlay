@@ -1409,21 +1409,21 @@ es    any  {lap.time}. | {lap.time}, empatas con tu mejor.
 es    any  {lap.time}. | Clavada a tu mejor, {lap.time}.
 ? lap.off_s lap.time
 en    any  {lap.time}. | {lap.time}, {lap.off_s} off.
-en    any  {lap.off_s} off. | {lap.time}. {lap.off_s} off your best.
+en    any  {lap.time}. | {lap.time}. {lap.off_s} off your best.
 en    any  {lap.time}. | {lap.off_s} off, {lap.time}.
-en    any  {lap.off_s} off. | {lap.time}, that's {lap.off_s} off.
+en    any  {lap.time}. | {lap.time}, that's {lap.off_s} off.
 pt-BR any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-BR any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da sua melhor.
+pt-BR any  {lap.time}. | {lap.time}. {lap.off_s} acima da sua melhor.
 pt-BR any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-BR any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-BR any  {lap.time}. | {lap.time}, a {lap.off_s} da melhor.
 pt-PT any  {lap.time}. | {lap.time}, {lap.off_s} acima.
-pt-PT any  {lap.off_s} acima. | {lap.time}. {lap.off_s} acima da tua melhor.
+pt-PT any  {lap.time}. | {lap.time}. {lap.off_s} acima da tua melhor.
 pt-PT any  {lap.time}. | {lap.off_s} acima, {lap.time}.
-pt-PT any  {lap.off_s} acima. | {lap.time}, a {lap.off_s} da melhor.
+pt-PT any  {lap.time}. | {lap.time}, a {lap.off_s} da melhor.
 es    any  {lap.time}. | {lap.time}, a {lap.off_s}.
-es    any  A {lap.off_s} de tu mejor. | {lap.time}. A {lap.off_s} de tu mejor.
+es    any  {lap.time}. | {lap.time}. A {lap.off_s} de tu mejor.
 es    any  {lap.time}. | A {lap.off_s}, {lap.time}.
-es    any  A {lap.off_s} de tu mejor. | {lap.time}, {lap.off_s} por encima.
+es    any  {lap.time}. | {lap.time}, {lap.off_s} por encima.
 
 [tip.what] 3
 ? tip.slip=yes tip.lost_s tip.where tip.corner
@@ -1431,14 +1431,14 @@ en    any  {tip.lost_s} went {tip.where}.
 en    any  You left {tip.lost_s} {tip.where}.
 en    any  {tip.corner} cost you {tip.lost_s}.
 en    any  That was {tip.corner}, {tip.lost_s}.
-pt-BR any  Perdeu {tip.lost_s} {tip.where}.
+pt-BR any  Foram {tip.lost_s} {tip.where}.
 pt-BR any  Você deixou {tip.lost_s} {tip.where}.
 pt-BR any  {tip.corner} custou {tip.lost_s}.
-pt-BR any  Foi {tip.where}, {tip.lost_s}.
-pt-PT any  Perdeste {tip.lost_s} {tip.where}.
+pt-BR any  Ficou {tip.where}, {tip.lost_s}.
+pt-PT any  Foram {tip.lost_s} {tip.where}.
 pt-PT any  Deixaste {tip.lost_s} {tip.where}.
 pt-PT any  {tip.corner} custou {tip.lost_s}.
-pt-PT any  Foi {tip.where}, {tip.lost_s}.
+pt-PT any  Ficou {tip.where}, {tip.lost_s}.
 es    any  Se fueron {tip.lost_s} {tip.where}.
 es-ES any  Te has dejado {tip.lost_s} {tip.where}.
 es-419 any  Dejaste {tip.lost_s} {tip.where}.

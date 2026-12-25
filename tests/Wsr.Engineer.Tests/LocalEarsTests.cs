@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ai;
@@ -237,20 +236,20 @@ public sealed class LocalEarsTests : WithFolder
         _scripts.Enqueue((input, output) =>
         {
             EarsLine.Write(output, EarsLine.Ready, []);
-            while (EarsLine.Read(input) is { Content: var question })
+            while (EarsLine.Read(input) is { Content: var sound })
             {
                 go.Wait();
-                Say(output, $"{question.Length - 2} bytes in {Encoding.ASCII.GetString(question.AsSpan(0, 2))}");
+                Say(output, $"question of {sound.Length} bytes");
             }
         });
         using var over = new CancellationTokenSource();
         var first = AskAsync(_ears, Voice(1));
         var second = AskAsync(_ears, Voice(2), stop: over.Token);
-        var third = AskAsync(_ears, Voice(3), "pt-BR");
+        var third = AskAsync(_ears, Voice(3));
         await over.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
         go.Set();
-        Assert.Equal(("32000 bytes in en", "96000 bytes in pt"), (await first, await third));
+        Assert.Equal(("question of 32000 bytes", "question of 96000 bytes"), (await first, await third));
     }
 
     [Theory]
@@ -259,11 +258,6 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Thank you.", 0.75f, "")]
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
-    [InlineData("Obrigado.", 0.8f, "")]
-    [InlineData("No, no.", 0.75f, "")]
-    [InlineData("Não.", 0.82f, "Não.")]
-    [InlineData("\u3046\u3093\u3002", 0.97f, "")]
-    [InlineData("50.", 0.9f, "50.")]
     [InlineData("I'm not sure", 0.3f, "")]
     // "Nope" and "pior", when they are not understood.
     [InlineData("Yep.", 0.8f, "")]
@@ -273,8 +267,8 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Alright.", 0.63f, "")]
     [InlineData("Yahoo", 0.81f, "")]
     // These a driver has to be heard with. Of 2,408 noises one became a "no" that is believed, and none a "yes".
-    [InlineData("No.", 0.55f, "")]
-    [InlineData("Yes.", 0.6f, "")]
+    [InlineData("No.", 0.55f, "No.")]
+    [InlineData("Yes.", 0.6f, "Yes.")]
     [InlineData("Remind me on lap twenty.", 0.7f, "Remind me on lap twenty.")]
     public async Task A_word_that_noise_becomes_counts_only_when_it_was_clearly_heard(string text, float certainty, string heard)
     {
@@ -290,12 +284,12 @@ public sealed class LocalEarsTests : WithFolder
 
     /// <summary>A "yes" can set something in the game. What only makes sense with another word than the one that was heard is a guess.</summary>
     [Theory]
-    [InlineData("Yes.", 0.92f, "Yes.", true)]
-    [InlineData("Box this lap.", 0.6f, "Box this lap.", false)]
+    [InlineData("Yes.", 0.92f, "Yes.", 0.92f)]
+    [InlineData("Yes.", 0.6f, "Yes.", 0.6f)]
     // Out of a short "no" it makes that too, and believes it.
-    [InlineData("Yeah.", 0.95f, "Yeah.", false)]
-    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", false)]
-    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, bool isSure)
+    [InlineData("Yeah.", 0.95f, "Yeah.", 0)]
+    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", 0)]
+    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, float sure)
     {
         _scripts.Enqueue((input, output) =>
         {
@@ -311,7 +305,7 @@ public sealed class LocalEarsTests : WithFolder
         await foreach (var news in talk.EventsAsync(default))
         {
             if (news is not LiveQuestion asked) continue;
-            Assert.Equal((said, certainty, isSure), (asked.Text, asked.Certainty, Noise.IsSure(asked.Text, asked.AsHeard, asked.Certainty)));
+            Assert.Equal((said, sure), (asked.Text, asked.Certainty));
             break;
         }
     }
@@ -427,52 +421,6 @@ public sealed class LocalEarsTests : WithFolder
         // And a word of his own for the car stays his.
         Assert.Equal("Se va de trompa.", NearSounds.Repair("Se va de tumba.", Language.Spain, []));
         Assert.Equal("Se va de tumba.", NearSounds.Repair("Se va de tumba.", Language.Spain, ["tumba"]));
-    }
-
-    /// <summary>He says "it may have been this" to the AI, which knows better what makes sense.</summary>
-    [Fact]
-    public async Task What_it_may_have_been_instead_comes_along()
-    {
-        _scripts.Enqueue((input, output) =>
-        {
-            EarsLine.Write(output, EarsLine.Ready, []);
-            EarsLine.Read(input);
-            EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(0.8f, "How are my gunners?", "How are my tyres?"));
-            EarsLine.Read(input);
-        });
-        await using var session = await _ears.OpenAsync("", "en", [], default);
-        session.Send(Voice());
-        Assert.Equal("How are my gunners?", await session.FinishAsync(default));
-        Assert.Equal(("How are my tyres?", "", 0.8f), (session.Other, session.AsHeard, session.Certainty));
-    }
-
-    /// <summary>The better ones arrive while he hears with the former ones, and later he takes them away again.</summary>
-    [Fact]
-    public async Task He_hears_with_the_former_ones_as_long_as_the_better_ones_are_missing()
-    {
-        const string file = "a model";
-        _web.On("https://ears.example/", 200, file);
-        using var better = new EarsStore(_web, Path.Combine(_folder, "better"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file)))))], TimeProvider.System);
-        List<string> folders = [];
-        using var ears = new LocalEars(better, folder =>
-        {
-            folders.Add(Path.GetFileName(folder));
-            return new PretendHelper((input, output) =>
-            {
-                EarsLine.Write(output, EarsLine.Ready, []);
-                for (var text = "Yes."; EarsLine.Read(input) is not null; text = "Box this lap.") Say(output, text, 0.6f);
-            });
-        }, () => "", TimeProvider.System) { Former = _store };
-        // The former ones are less certain also when they are right.
-        Assert.Equal("Yes.", await AskAsync(ears));
-        Assert.Equal("Box this lap.", await AskAsync(ears));
-        better.Get();
-        await better.Work;
-        Assert.Equal("", await AskAsync(ears));
-        better.Remove();
-        await better.Work;
-        Assert.Equal("Yes.", await AskAsync(ears));
-        Assert.Equal(["ears", "better", "ears"], folders);
     }
 
     /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>

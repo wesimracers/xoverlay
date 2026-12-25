@@ -216,7 +216,7 @@ internal sealed partial class Blocks
     {
         Sheet.Block($"field_{number}");
         if (car == race.Me) Sheet.Word("is", "me");
-        Identity(car, withClass: car != race.Me);
+        Identity(car, withClass: true);
         var place = _order.PlaceOf(car);
         if (place > 0) Sheet.Add("place", place, FactKind.Place);
         if (car != race.Me && race.SameClass(car, race.Me) && _order.PlaceOf(race.Me) is > 0 and var mine)
@@ -226,13 +226,10 @@ internal sealed partial class Blocks
         }
         else if (InRace && car != first) Gap(first, car, withTrend: false, of: "to_first_");
         Put("last_lap_time", race.Laps[car].Last, FactKind.LapTime);
-        Put("best_lap_time", race.Laps.BestOf(car), FactKind.LapTime);
-        Put("pace_lap_time", race.Pace[car].Now, FactKind.LapTime);
         Stint(car);
         Word("tyre", TyreWord(race.Tyres.Mark(car)));
         Word("pits", PitsOf(car) is { } pits and not "no" ? pits : null);
         Word("status", StatusOf(car));
-        if (HasMe && car != race.Me && race.SameClass(car, race.Me)) Plans(car);
     }
 
     // ---- laps and stops ----

@@ -20,11 +20,8 @@ public enum SpeakPlace : byte
     Anywhere,
 }
 
-/// <summary>How hard an AI thinks before it answers. More takes longer and costs more.</summary>
-public enum Effort : byte { Low, Medium, High, ExtraHigh, Max }
-
 /// <summary>One AI service in one role.</summary>
-public class ProviderChoice
+public sealed class ProviderChoice
 {
     /// <summary>
     /// "openai", "openai-plan", "anthropic", "google", "xai", "windows" (voice only), "none", or empty = automatic: the best
@@ -33,16 +30,6 @@ public class ProviderChoice
     public string Provider = "";
     /// <summary>Empty = the recommended model of that provider.</summary>
     public string Model = "";
-}
-
-/// <summary>An AI that thinks, and how it does. What a model does not know is left out when it is asked.</summary>
-public sealed class BrainChoice : ProviderChoice
-{
-    public Effort Effort = Effort.Medium;
-    /// <summary>It answers without thinking first.</summary>
-    public bool Still;
-    /// <summary>The same model on faster machines, for more money.</summary>
-    public bool Fast;
 }
 
 public sealed class EngineerSettings
@@ -57,12 +44,10 @@ public sealed class EngineerSettings
     public ProviderChoice Ears = new();
     /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
     public string VoiceName = "";
-    /// <summary>Another AI that answers while he drives. Empty or "none" = nobody, then his brain does.</summary>
-    public BrainChoice QuickBrain = new();
-    /// <summary>His brain, for everything he is asked. The name is as old as the file.</summary>
-    public BrainChoice DeepBrain = new();
-    /// <summary>The AI of the workshop. Empty = the same as his brain.</summary>
-    public BrainChoice WorkshopBrain = new();
+    /// <summary>Thinks while driving: must be fast.</summary>
+    public ProviderChoice QuickBrain = new();
+    /// <summary>Thinks about strategy, setup and the debrief: may take longer.</summary>
+    public ProviderChoice DeepBrain = new();
 
     /// <summary>"en", "pt-BR", "pt-PT", "es-ES" or "es-419". Never without the country: voices, recognisers and number words differ.</summary>
     public string Language = "en";
