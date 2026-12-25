@@ -14,8 +14,6 @@ public sealed partial class WeatherTrend
     private const float UsualWetPace = 1.13f;
     /// <summary>A stretch is damp where dry tyres are so much slower than in the driest part. The game's reference lap is good to 5% in single corners, so it takes more there.</summary>
     private const float DampFrom = 1.04f, DampFromReference = 1.08f;
-    /// <summary>Laps on the other kind of tyre before the driver's own pace says anything about it: the first one begins in the pits, and on the second the tyres are cold.</summary>
-    private const int NewTyres = 2;
 
     private readonly Runner[] _cars = new Runner[Frame.MaxCars];
     private readonly float[] _pace = new float[Frame.MaxCars];
@@ -24,9 +22,7 @@ public sealed partial class WeatherTrend
     private float _wetPace, _middleOwn;
     private ulong _damp;
     private bool _told, _recalled;
-    /// <summary>On which kind the driver is, and since which lap when he has changed to it.</summary>
-    private TyreKind _mine;
-    private int _mineSince;
+    private TyreKind _toldFor;
 
     private struct Runner
     {
@@ -62,7 +58,6 @@ public sealed partial class WeatherTrend
         Array.Fill(_pace, float.NaN);
         (_looks, _damp, _wetPace) = (0, 0, UsualWetPace);
         _told = _recalled = false;
-        (_mine, _mineSince) = (TyreKind.Unknown, -NewTyres);
         Crossover = default;
     }
 
@@ -208,17 +203,15 @@ public sealed partial class WeatherTrend
 
     private void Compare(in WeatherSample weather)
     {
-        var (kind, laps) = (Race.Tyres.Kind(Race.Me), Race.Me < 0 ? 0 : Frame.PlayerCar.LapsCompleted);
-        if (kind != _mine) (_told, _mine, _mineSince) = (false, kind, _mine == TyreKind.Unknown || !Race.Session.IsRace ? -NewTyres : laps);
-        Crossover = kind == TyreKind.Unknown ? default : Compare(kind, weather, isNew: laps - _mineSince < NewTyres);
-        if (Crossover.Better == kind) _told = false;
+        var kind = Race.Tyres.Kind(Race.Me);
+        Crossover = kind == TyreKind.Unknown ? default : Compare(kind, weather);
+        if (kind != _toldFor || Crossover.Better == kind) (_told, _toldFor) = (false, kind);
         if (_told || Crossover.Better is TyreKind.Unknown || Crossover.Better == kind) return;
         _told = true;
         Race.Events.Add(RaceEventKind.CrossoverNear, Race.Me, value: (float)Crossover.Better, before: Crossover.Gain);
     }
 
-    /// <param name="isNew">He has only just changed: how he drives on them nobody knows yet. In a recorded race the first one on slicks was called back in for wets on his out lap.</param>
-    private Crossover Compare(TyreKind kind, in WeatherSample weather, bool isNew)
+    private Crossover Compare(TyreKind kind, in WeatherSample weather)
     {
         const float close = 0.01f, oneCar = 0.01f, oneStranger = 0.02f, unproven = 0.02f;
         const int fewStrangers = 3, lapsOfEach = 3;
@@ -232,7 +225,7 @@ public sealed partial class WeatherTrend
         var allowed = weather.DeclaredWet || (Frame.Known & KnownFacts.WetDeclared) == 0;
         // How slicks would go on a drying track nobody can know before somebody has tried. How wets go is known: always about the same.
         var untried = kind == TyreKind.Dry && changing && allowed ? AgainstOwnBest() - MathF.Log(_wetPace) : float.NaN;
-        if (isNew || (nobody && float.IsNaN(untried))) return new Crossover { Active = changing, Gain = float.NaN, GainTrend = float.NaN };
+        if (nobody && float.IsNaN(untried)) return new Crossover { Active = changing, Gain = float.NaN, GainTrend = float.NaN };
         var apart = nobody ? untried : own.Pace - other.Pace;
         var lap = Race.Laps[Race.Me].AverageOf(3);
         if (float.IsNaN(lap)) lap = Race.Laps[Race.Me].Last;

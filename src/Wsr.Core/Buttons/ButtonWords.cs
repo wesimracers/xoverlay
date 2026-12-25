@@ -1,4 +1,3 @@
-using Wsr.Core.Model;
 using Wsr.Core.Util;
 
 namespace Wsr.Core.Buttons;
@@ -73,9 +72,6 @@ public static class ButtonWords
 
     /// <summary>Most drivers only ever have one layer and need not know about others.</summary>
     private static string LayerOf(ButtonAction action) => action.Layer > 1 ? $" (number {action.Layer})" : "";
-
-    /// <param name="other">For everything that is none of our games.</param>
-    public static string GameName(Sim game, string other) => game switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "Le Mans Ultimate", Sim.RFactor2 => "rFactor 2", _ => other };
 
     /// <summary>The game runs with rights that keep our keys out, and Windows does not say so. The driver would look for the fault for hours.</summary>
     /// <param name="protectedByWindows">Not the rights, but the protection of Windows against keys that no real keyboard sends.</param>

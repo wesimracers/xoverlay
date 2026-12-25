@@ -9,7 +9,7 @@ internal sealed record TargetDrive(TargetLap Lap, LapRecord Record, TraceMarks[]
 internal readonly record struct TargetBrake(float From, float Until, float SpeedFrom, float SpeedUntil)
 {
     /// <summary>How hard it was on average, m/s2. NaN when he did not brake.</summary>
-    public float Slows(float length) => ((SpeedFrom * SpeedFrom) - (SpeedUntil * SpeedUntil)) / (2 * length * TrackCorners.Ahead(From, Until));
+    public float Slows(float length) => ((SpeedFrom * SpeedFrom) - (SpeedUntil * SpeedUntil)) / (2 * length * LapPlace.Ahead(From, Until));
 }
 
 /// <summary>How the newest pass of a corner went, for whoever wants to ask more of him next time.</summary>
@@ -53,12 +53,11 @@ internal static class TargetReview
     /// <summary>Litres between two laps that are put together. More laps make the picture sharper, and the tank costs the same everywhere.</summary>
     private const float MostFuel = 30;
     /// <summary>Metres before the braking where the corner begins.</summary>
-    private const float Before = 15;
+    internal const float Before = 15;
     /// <summary>Seconds beside another car or in a slide after which a pass does not count, as in <see cref="DrivingReview"/>.</summary>
     private const float Spoils = 0.3f;
     private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.OffTrack | TraceMarks.Pits;
-    /// <summary>Pedals: the brake is on, the foot is down.</summary>
-    private const byte On = TargetBraking.On, Down = 230;
+    private const byte On = TargetBraking.On, Down = TargetBraking.FootDown;
     /// <summary>Seconds. Less is not worth a word.</summary>
     public const float Least = 0.05f;
 
@@ -82,7 +81,7 @@ internal static class TargetReview
         }
         // A second braking in the same corner, or one where we know no corner: whoever has the sound everywhere waits for it there too.
         foreach (var (number, braking) in TargetBraking.In(target).Index())
-            if (points.TrueForAll(at => MathF.Abs(Apart(at.His.From, braking.From)) * target.Length > Before)) points.Add(PointsOf(target, -number, braking, alike));
+            if (points.TrueForAll(at => LapPlace.Apart(at.His.From, braking.From) * target.Length > Before)) points.Add(PointsOf(target, -number, braking, alike));
         if (found.Count == 0) return TargetComparison.None with { Points = points };
         HandBack(found);
         var (everywhere, usual) = (Math.Max(0, Shared(found, 0.25f)), Math.Max(0, Shared(found, 0.5f)));
@@ -171,16 +170,16 @@ internal static class TargetReview
             var own = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? BackTo(SlowsAt(drive.Lap, known, corner, cut)) : float.NaN));
             if (float.IsNaN(first) && !(corner.Slows && !float.IsNaN(own))) continue;
             // As a way back from the slowest point, because the line may lie in between.
-            var late = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? Apart(pass.SlowestAt, known.SlowestAt) : float.NaN));
+            var late = MiddleOf(drives.Select(drive => drive.Passes[i] is { } known ? LapPlace.Way(pass.SlowestAt, known.SlowestAt) : float.NaN));
             chosen.Add((i, pass.SlowestAt, float.MaxNumber(BackTo(first), own) + (Before / target.Length), pass.SlowestAt + float.MaxNumber(0, late)));
 
-            float BackTo(float place) => TrackCorners.Ahead(place, pass.SlowestAt) is var way && way < 0.5f ? way : float.IsNaN(place) ? place : 0;
+            float BackTo(float place) => LapPlace.Ahead(place, pass.SlowestAt) is var way && way < 0.5f ? way : float.IsNaN(place) ? place : 0;
         }
         var from = new int[chosen.Count];
         for (var i = 0; i < from.Length; i++)
         {
             // Never before the slowest point of the corner before: there both would claim the same road.
-            var most = from.Length == 1 ? 1 : TrackCorners.Ahead(chosen[(i + from.Length - 1) % from.Length].Latest, chosen[i].Slowest);
+            var most = from.Length == 1 ? 1 : LapPlace.Ahead(chosen[(i + from.Length - 1) % from.Length].Latest, chosen[i].Slowest);
             from[i] = (int)MathF.Round((chosen[i].Slowest - Math.Min(chosen[i].Back, most)) * steps);
         }
         var sections = new List<Section>();
@@ -199,21 +198,21 @@ internal static class TargetReview
         if (float.IsNaN(pass.ThrottlePoint)) return float.NaN;
         var step = (int)MathF.Round(pass.SlowestAt * lap.Steps);
         for (var back = 0; back < lap.Steps / 4; back++)
-            if (lap.Throttle[Step(lap, step - back)] > Down) return Within((step - back) / (float)lap.Steps);
+            if (lap.Throttle[Step(lap, step - back)] > Down) return LapPlace.Within((step - back) / (float)lap.Steps);
         return pass.SlowestAt;
     }
 
     /// <summary>Two bends that are one corner to us can have a braking each, and measured is the harder one. What is lost at the first one is no fault of the corner before.</summary>
     private static float FirstBrake(TargetLap lap, float cut, float measured)
     {
-        for (var step = (int)(cut * lap.Steps) + 1; Apart(step / (float)lap.Steps, measured) > 0; step++)
-            if (lap.Brake[Step(lap, step)] >= TargetBraking.Real) return Within(step / (float)lap.Steps);
+        for (var step = (int)(cut * lap.Steps) + 1; LapPlace.Way(step / (float)lap.Steps, measured) > 0; step++)
+            if (lap.Brake[Step(lap, step)] >= TargetBraking.Real) return LapPlace.Within(step / (float)lap.Steps);
         return measured;
     }
 
-    private static float BrakesAt(TargetLap lap, CornerPass pass, Corner corner) => Within(corner.Entry - (pass.BrakePoint / lap.Length));
+    private static float BrakesAt(TargetLap lap, CornerPass pass, Corner corner) => LapPlace.Within(corner.Entry - (pass.BrakePoint / lap.Length));
 
-    private static float OpensAt(TargetLap lap, CornerPass pass) => Within(pass.SlowestAt + (pass.ThrottlePoint / lap.Length));
+    private static float OpensAt(TargetLap lap, CornerPass pass) => LapPlace.Within(pass.SlowestAt + (pass.ThrottlePoint / lap.Length));
 
     private static float SecondsWith(TraceMarks marks, TargetDrive drive, Section section)
     {
@@ -241,7 +240,7 @@ internal static class TargetReview
             passes.GroupBy(pass => pass.Gear).MaxBy(gear => gear.Count())!.Key, his.Gear, TargetCause.None, passes.Length)
         {
             // Of two in the middle the quicker one.
-            Mine = laps[Array.IndexOf(times, times.Order().ElementAt((times.Length - 1) / 2))], From = Within(from / (float)target.Steps), Until = Within(until / (float)target.Steps),
+            Mine = laps[Array.IndexOf(times, times.Order().ElementAt((times.Length - 1) / 2))], From = LapPlace.Within(from / (float)target.Steps), Until = LapPlace.Within(until / (float)target.Steps),
         };
         return new Found(found, takes, spread, Math.Max(slowest, 5), parts, exit);
     }
@@ -278,7 +277,7 @@ internal static class TargetReview
         CornerPass[] passes = [.. clean.Select(drive => drive.Passes[section.Index]!)];
         TargetBrake[] brakings = [.. clean.Zip(passes).Where(pair => !float.IsNaN(pair.Second.BrakePoint)).Select(pair => BrakeOf(pair.First.Lap, pair.Second, corner))];
         var mine = brakings.Length > 0 ? AsOne(brakings, his.SlowestAt, target.Length) : NotMeasured;
-        var opens = Within(his.SlowestAt + MiddleOf(passes.Select(pass => Apart(his.SlowestAt, OpensAt(target, pass)))));
+        var opens = LapPlace.Within(his.SlowestAt + MiddleOf(passes.Select(pass => LapPlace.Way(his.SlowestAt, OpensAt(target, pass)))));
         var newest = alike[^1].Passes[section.Index];
         return new TargetPoints(corner.Number, braking, mine, OpensAt(target, his), opens, newest is null || float.IsNaN(newest.BrakePoint) ? float.NaN : BrakesAt(target, newest, corner), How(alike[^1], newest, section, clean, passes), usual);
     }
@@ -288,7 +287,7 @@ internal static class TargetReview
     {
         const float same = 100;
         TargetBrake[] brakings = [.. alike.Where(drive => (drive.Record.Marks & LapMarks.Slow) == 0).SelectMany(drive => TargetBraking.In(drive.Lap)
-            .OrderBy(one => MathF.Abs(Apart(braking.From, one.From))).Take(1).Where(one => MathF.Abs(Apart(braking.From, one.From)) * target.Length < same).Select(one => BrakeOf(drive.Lap, one)))];
+            .OrderBy(one => LapPlace.Apart(braking.From, one.From)).Take(1).Where(one => LapPlace.Apart(braking.From, one.From) * target.Length < same).Select(one => BrakeOf(drive.Lap, one)))];
         return new TargetPoints(number, BrakeOf(target, braking), brakings.Length < FewestPasses ? NotMeasured : AsOne(brakings, braking.Slowest, target.Length), float.NaN, float.NaN, float.NaN, TargetPass.Unknown, null);
 
         static TargetBrake BrakeOf(TargetLap lap, TargetBraking one) => new(one.From, one.Slowest, lap.SpeedAt(one.From), lap.SpeedAt(one.Slowest));
@@ -301,8 +300,8 @@ internal static class TargetReview
         const int shown = 5;
         // Not the best one of all: that may have been luck.
         var hard = brakings.TakeLast(shown).Select(one => one.Slows(length)).OrderDescending().Take(2).Last();
-        var (from, speed, slow) = (near + MiddleOf(brakings.Select(one => Apart(near, one.From))), MiddleOf(brakings.Select(one => one.SpeedFrom)), MiddleOf(brakings.Select(one => one.SpeedUntil)));
-        return new TargetBrake(Within(from), Within(from + (((speed * speed) - (slow * slow)) / (2 * hard * length))), speed, slow);
+        var (from, speed, slow) = (near + MiddleOf(brakings.Select(one => LapPlace.Way(near, one.From))), MiddleOf(brakings.Select(one => one.SpeedFrom)), MiddleOf(brakings.Select(one => one.SpeedUntil)));
+        return new TargetBrake(LapPlace.Within(from), LapPlace.Within(from + (((speed * speed) - (slow * slow)) / (2 * hard * length))), speed, slow);
     }
 
     /// <summary>Good = nothing went wrong and nothing was lost. Bad = he has asked too much of the car. Unknown = somebody was in the way, or something in between.</summary>
@@ -314,7 +313,7 @@ internal static class TargetReview
         if (SecondsWith(Spoiled, newest, section) > Spoils) return TargetPass.Unknown;
         var (typical, spread) = Typical([.. clean.Select(drive => Takes(drive.Lap, section.From, section.Until))]);
         var time = Takes(newest.Lap, section.From, section.Until) - typical;
-        var behind = Apart(MiddleOf(passes.Select(known => Apart(section.His.SlowestAt, known.SlowestAt))), Apart(section.His.SlowestAt, pass.SlowestAt)) * newest.Lap.Length;
+        var behind = LapPlace.Way(MiddleOf(passes.Select(known => LapPlace.Way(section.His.SlowestAt, known.SlowestAt))), LapPlace.Way(section.His.SlowestAt, pass.SlowestAt)) * newest.Lap.Length;
         // A slow pass alone says little: his passes differ by a tenth without any reason.
         if (behind > late || time > Math.Max(muchLost, 2.5f * spread)) return TargetPass.Bad;
         return time <= Math.Max(lost, spread) && pass.ApexSpeed >= MiddleOf(passes.Select(known => known.ApexSpeed)) - slower ? TargetPass.Good : TargetPass.Unknown;
@@ -332,7 +331,7 @@ internal static class TargetReview
         // Trailed into the corner it can still be on a little behind the slowest point.
         const float behind = 20;
         var (from, slowest) = (BrakesAt(lap, pass, corner), (int)MathF.Round((pass.SlowestAt + (behind / lap.Length)) * lap.Steps));
-        var most = (int)(TrackCorners.Ahead(from, pass.SlowestAt + (behind / lap.Length)) * lap.Steps);
+        var most = (int)(LapPlace.Ahead(from, pass.SlowestAt + (behind / lap.Length)) * lap.Steps);
         for (var back = 0; back < most; back++)
         {
             if (lap.Brake[Step(lap, slowest - back)] < On) continue;
@@ -442,11 +441,6 @@ internal static class TargetReview
     // ---- steps, also across the line ----
 
     private static int Step(TargetLap lap, int step) => ((step % lap.Steps) + lap.Steps) % lap.Steps;
-
-    private static float Within(float place) => place - MathF.Floor(place);
-
-    /// <summary>The short way from one place to another, below 0 = back.</summary>
-    private static float Apart(float from, float to) => to - from - MathF.Round(to - from);
 
     /// <summary>Seconds from this step to the next one.</summary>
     private static float Takes(TargetLap lap, int step) => lap.Seconds[Step(lap, step) + 1] - lap.Seconds[Step(lap, step)];

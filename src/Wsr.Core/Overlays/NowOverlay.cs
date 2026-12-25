@@ -339,7 +339,7 @@ public sealed class NowOverlay : Overlay
 
     /// <summary>"T9". Names are too long for the top line.</summary>
     private static ReadOnlySpan<char> ShortPlace(Span<char> buffer, in Place place) =>
-        place is { Turn: > 0, Kind: PlaceKind.Turn or PlaceKind.StraightAfterTurn } ? Format.Line(buffer, $"T{place.Turn}") : "";
+        place.Turn > 0 ? Format.Line(buffer, $"T{place.Turn}") : "";
 
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
@@ -486,8 +486,7 @@ public sealed class NowOverlay : Overlay
             NextKind.StopWindow => "window", NextKind.PlannedStop => "your stop", NextKind.LeaderLapsMe => "leader laps you", NextKind.LastLap => "last lap", NextKind.LowSun => "low sun",
             _ => "a rival stops",
         };
-        // "L20 last lap" would be wrong for whoever drives 21, as he did in two recorded races.
-        return next.Kind is NextKind.LastLap or NextKind.LeaderLapsMe && next.LastLap > next.FirstLap ? Format.Line(buffer, $"L{next.FirstLap}\u2013{next.LastLap} {what}") : Format.Line(buffer, $"L{next.FirstLap} {what}");
+        return Format.Line(buffer, $"L{next.FirstLap} {what}");
     }
 
     // ---- what it remembers ----

@@ -60,11 +60,12 @@ public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, fl
 /// <summary>Is the car hurt? Free laps before and after the last contact compared: top speed, and the steering needed to go straight.</summary>
 /// <param name="SinceLap">Lap of the contact, -1 when there was none: then everything is unknown.</param>
 /// <param name="Laps">Free laps since then that can be compared with laps before. From three on there is an answer.</param>
-/// <param name="TopSpeedLoss">m/s at the end of the longest straight that could be compared; less than about 0.6 counts as none.</param>
-/// <param name="Pull">Degrees of the steering wheel that are needed to go straight, compared with before; less than about 1 counts as none. NaN on a track without a real straight.</param>
+/// <param name="TopSpeedLoss">m/s at the end of the longest straight that could be compared; less than <see cref="NoLoss"/> counts as none.</param>
+/// <param name="Pull">Degrees of the steering wheel that are needed to go straight, compared with before; less than <see cref="NoPull"/> counts as none. NaN on a track without a real straight.</param>
 /// <param name="SecondsPerLap">What the lost speed costs, estimated from a normal lap as if the car had more drag. NaN when it cannot be told.</param>
 public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLoss, float Pull, float SecondsPerLap, Trust Trust)
 {
+    public const float NoLoss = 0.56f, NoPull = 1;
     public static readonly CarCheck Unknown = new(-1, 0, float.NaN, float.NaN, float.NaN, Trust.Unknown);
 }
 
@@ -155,14 +156,8 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// </summary>
     public IReadOnlyList<float> LossBySection(int againstCar = -1)
     {
-        const int sections = 20, cells = PaceCurves.Cells / sections;
         if (Info.Driver(Race.Me) is not { } me) return [];
-        var mine = Race.Curves.CellTimes(Race.Me);
-        var other = againstCar >= 0 ? Race.Curves.CellTimes(againstCar) : Race.Curves.ClassCellTimes(me.ClassId);
-        if (mine.IsEmpty || other.IsEmpty) return [];
-        var lost = new float[sections];
-        for (var i = 0; i < sections * cells; i++) lost[i / cells] += mine[i] - other[i];
-        return lost;
+        return PaceCurves.LostBySection(Race.Curves.CellTimes(Race.Me), againstCar >= 0 ? Race.Curves.CellTimes(againstCar) : Race.Curves.ClassCellTimes(me.ClassId));
     }
 
     // ---- a session begins and ends ----
@@ -326,8 +321,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         {
             ref readonly var other = ref Frame.Cars[car];
             if (car == Race.Me || !other.InWorld || other.OnPitRoad || Frame.SessionTime - other.SeenAt > 1) continue;
-            var ahead = other.LapFraction - Race.Track.Here;
-            ahead = (ahead - MathF.Round(ahead)) * Race.Track.Length;
+            var ahead = LapPlace.Way(Race.Track.Here, other.LapFraction) * Race.Track.Length;
             InTraffic |= ahead > -beside && ahead < Math.Max(beside, Frame.Player.Speed * close);
             InTow |= ahead > -beside && ahead < Frame.Player.Speed * tow;
         }
@@ -362,7 +356,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         for (var i = 0; i < _slides.Count; i++) _slides[i] = _slides[i] with { Corner = CornerOf(_slides[i].Fraction) };
         // A little before the usual braking point, where he still has his foot down on every lap.
         const float metres = 40;
-        _watched = [.. pace.LongestStraights(corners, DrivingHealth.Places, 4).Select(brakes => brakes - (metres / Race.Track.Length)).Select(place => place - MathF.Floor(place))];
+        _watched = [.. pace.LongestStraights(corners, DrivingHealth.Places, 4).Select(brakes => LapPlace.Within(brakes - (metres / Race.Track.Length)))];
         _health.Move();
     }
 
