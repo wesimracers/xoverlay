@@ -1,4 +1,3 @@
-using Wsr.Core.Doctor;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai.Anthropic;
@@ -57,27 +56,20 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         new(LocalEars.Id, "This PC", AiAccess.Free, Thinks: false, Hears: true, Speaks: false),
     ];
 
-    /// <summary>What the brains are asked and answer goes in there, as long as somebody keeps it.</summary>
-    public DebugBook Book { get; init; } = DebugBook.None;
-
     /// <summary>There is a key or a sign-in for it, or it needs none.</summary>
     public bool IsReady(string id) => id == LocalEars.Id ? here is { IsThere: true } : All.Any(service => service.Id == id && (service.Access == AiAccess.Free || credentials.Has(id)));
 
     private const string NoEars = "To hear you he needs his free ears (page Engineer) or a key for ChatGPT, Gemini or Grok.";
 
     /// <summary>Also for the list of models in the settings. Null when the service cannot think.</summary>
-    public IBrain? Brain(string id)
+    public IBrain? Brain(string id) => id switch
     {
-        IBrain? brain = id switch
-        {
-            "openai" or "openai-plan" => new OpenAiBrain(web, credentials, spending, plan: id == "openai-plan"),
-            "anthropic" => new AnthropicBrain(web, credentials, spending),
-            "google" => new GeminiBrain(web, credentials, spending),
-            "xai" => new GrokBrain(web, credentials, spending),
-            _ => null,
-        };
-        return brain is null ? null : new BookedBrain(brain, Book);
-    }
+        "openai" or "openai-plan" => new OpenAiBrain(web, credentials, spending, plan: id == "openai-plan"),
+        "anthropic" => new AnthropicBrain(web, credentials, spending),
+        "google" => new GeminiBrain(web, credentials, spending),
+        "xai" => new GrokBrain(web, credentials, spending),
+        _ => null,
+    };
 
     /// <summary>Also for the list of voices in the settings. Null when the service cannot speak.</summary>
     public ITextToSpeech? Mouth(string id) => id switch
@@ -117,9 +109,8 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>The voice the driver has chosen, otherwise one for his language. The first three of every list are meant for the three characters.</summary>
     public static string VoiceNameFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
     {
+        if (voices.Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         var fitting = Fitting(voices, settings.Language);
-        // He has chosen George, and then he speaks Portuguese: George is for English.
-        if ((fitting.Count == 0 ? voices : fitting).Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
         return fitting.Count == 0 ? "" : fitting[Math.Min((int)settings.Character, fitting.Count - 1)].Name;
     }
 

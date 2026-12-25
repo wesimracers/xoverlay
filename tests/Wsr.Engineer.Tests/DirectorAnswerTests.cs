@@ -39,14 +39,12 @@ public sealed class DirectorAnswerTests
         var race = OnTrack(script: GivesPlaces);
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
         race.Run(40);
-        Assert.True(race.Until(() => race.Director.TapMeans.Length == 0));
+        Assert.True(race.Until(() => race.Director.Tap.Length == 0));
         race.Run(1.2);
         Assert.False(Tap(race));
         // A place is lost and nobody has said why.
         race.Game = frame => frame.PlayerCar.ClassPosition = 4;
-        Assert.True(race.Until(() => race.Director.TapMeans == "what was that", 10));
-        // He has not said a word, so the card shows nothing.
-        Assert.Equal("", race.Director.Tap);
+        Assert.True(race.Until(() => race.Director.Tap == "what was that", 10));
         Assert.False(Tap(race));
         race.Run(1.2);
         Assert.True(Tap(race));
@@ -90,7 +88,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         race.Game = frame => frame.PlayerCar.ClassPosition = 2;
         race.Run(8);
-        Assert.NotEqual("what was that", race.Director.TapMeans);
+        Assert.NotEqual("what was that", race.Director.Tap);
         race.Director.Handle(new AppCommand(CommandKind.QuickAsk, Argument: "what-was-that"), race.Race);
         race.Run(8);
         Assert.Equal("Nothing happened that I know of.", race.Line.Heard[^1].Text);
@@ -104,8 +102,7 @@ public sealed class DirectorAnswerTests
         race.Until(() => race.Race.Pits[race.Race.Me].InLane, 900);
         race.Plan = new StopOption();
         race.Until(() => !race.Race.Pits[race.Race.Me].InLane, 120);
-        Assert.True(race.Until(() => race.Director.TapMeans == "what did I miss", 20), race.Director.TapMeans + race.Story());
-        Assert.Equal("", race.Director.Tap);
+        Assert.True(race.Until(() => race.Director.Tap == "what did I miss", 20), race.Director.Tap + race.Story());
         race.Run(1.2);
         Assert.True(Tap(race));
         Assert.True(race.Until(() => race.Said.Any(call => call is "answer.what-did-i-miss" or "missed.stops"), 15), race.Story());
@@ -362,7 +359,7 @@ public sealed class DirectorAnswerTests
         race.Run(8);
         Assert.Equal("A blue flag, for a faster car.", race.Line.Heard[^1].Text);
         // It happens fifty times in a race: a touch of the button keeps its other meanings.
-        Assert.NotEqual("what was that", race.Director.TapMeans);
+        Assert.NotEqual("what was that", race.Director.Tap);
     }
 
     [Fact]

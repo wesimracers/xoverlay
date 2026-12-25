@@ -55,7 +55,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private string QuickRules => field ??= Rules.For(setup.Settings, deep: false, _canPassOn, setup.Knows.HasHands);
     private string DeepRules => field ??= Rules.For(setup.Settings, deep: true, canPassOn: false, setup.Knows.HasHands);
     private IReadOnlyList<ToolSpec> QuickTools => field ??= [.. DeepTools, .. _canPassOn ? [PassOnTool] : Array.Empty<ToolSpec>()];
-    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast, Forms.Stop }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
+    private IReadOnlyList<ToolSpec> DeepTools => field ??= [.. setup.Knows.LookUps, .. setup.Knows.IsOver ? [] : new[] { Forms.Remind, Forms.Forecast }, .. setup.Knows.HasGarage ? [Forms.Setup] : Array.Empty<ToolSpec>()];
 
     /// <summary>The driver has begun to talk: whoever will answer can get ready.</summary>
     public async Task WarmUpAsync(Story story, CancellationToken stop)
@@ -179,8 +179,8 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
         if (calls.Any(static call => call.Name == AppTools.Change)) inquiry.Changes("");
-        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or Forms.StopName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
-            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
+            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(AppTools.InHisWords(call, inquiry.Question), race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
         {
@@ -215,9 +215,6 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             case Forms.SetupName:
                 if (Forms.SetupFrom(call.ArgumentsJson, inquiry.Question, _language, setup.Knows.Words(), out why) is not { } words) return why;
                 return direct(new Heard(HeardKind.Unsure) { Car = words }, race) ? "" : "The app cannot do anything with that now. Answer him yourself, with get_setup.";
-            case Forms.StopName:
-                if (Forms.StopFrom(call.ArgumentsJson, out why) is not { } wish) return why;
-                return direct(new Heard(HeardKind.PitOrder) { Wish = wish }, race) ? "" : "This cannot be ordered now.";
             // A lap that this brain may not see: he hears it from the app itself, in the voice of Windows.
             case Lookups.CompareTarget:
                 var corner = Lookups.CornerIn(call, race);

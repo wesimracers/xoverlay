@@ -80,7 +80,7 @@ public sealed partial class Director
     public Director(IVoiceLine line, IPitDesk pits, Func<AppSettings> settings, GarageDesk? desk = null)
     {
         (_line, _pits, _settings, _desk) = (line, pits, settings, desk);
-        _card = new PitCardNotice(pits, (call, race) => _card!.WithHisWords(Facts(call, race, Rules(_settings()), new CallSubject(-1)), race, isShort: false));
+        _card = new PitCardNotice(pits, (call, race) => Facts(call, race, Rules(_settings()), new CallSubject(-1)));
         _notices =
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
@@ -130,7 +130,6 @@ public sealed partial class Director
         if (_moment.Busy && _remark is { Urgency: > 1 }) StopForDriver();
         if (_call is not null && _remark is not { Urgency: 0 } && _line.State == LineState.Listening) Stop("the driver speaks");
         _garage.HasToWait = _desk?.IsAtWork(race) == true;
-        WatchOrder(race);
         LookAround(race, settings.Engineer.TalkLevel);
         EarnCredit(race, settings.Engineer.TalkLevel);
         if (_phrases is not null && !SpeakAnswer(race, settings)) Speak(race, settings);
@@ -298,8 +297,6 @@ public sealed partial class Director
         var urgent = remark.Urgency == 0;
         if (urgent ? _remark is { Urgency: 0 } || _line.State == LineState.Listening && _now < remark.Latest : _call is not null || _line.State != LineState.Silent) return true;
         var free = _moment.InBox && _toldInBox < MostInBox;
-        // He waits for a yes, and whatever is said now would be what the driver answers.
-        if (!urgent && WaitsForOrder) return false;
         // What cannot wait only waits for a fact that is missing.
         if (_now < remark.NotBefore && (!urgent || remark.Made is null)) return false;
         var counts = notice.Counts && remark.Urgency > 1 && !free;
@@ -377,7 +374,6 @@ public sealed partial class Director
     private Call? Sentence(RaceState race, AppSettings settings, string name, in CallSubject subject, float room, Call? before)
     {
         if (subject.Order is { Words.Length: > 0 } order && name == "order.due") return new Call(name, NoFacts, Line: new Line(name, 1, order.Words, [], _time.Seconds(order.Words)));
-        if (name is ReadsBack or AsksAgain or "pit.already") WithRow(subject.Facts!);
         var sheet = subject.Facts ?? name switch
         {
             "stop.count" => new FactSheet(default, sendNames: false).Block("stop").Add("count", subject.Event.Value, FactKind.Count),
@@ -385,7 +381,6 @@ public sealed partial class Director
             "box.changed" => StayOut(race),
             "plan.letter" => new FactSheet(default, sendNames: false).Block("plan").Word("letter", char.ToLowerInvariant((char)subject.Event.Value).ToString()),
             "pit.set" when _card.Taken is { } taken => taken,
-            AsksToConfirm or PitCardNotice.TooLittle => WithRow(_card.WithHisWords(Facts(name, race, Rules(settings), subject), race, isShort: name != AsksToConfirm)),
             // Beside the fuel that is there what it takes to the flag, whatever the strategist makes of the half full tank.
             "check.fuel" => new FactSheet(Rules(settings).Units, sendNames: false).Block("fuel").Add("left", race.Fuel.Level, FactKind.Litres).Block("stint").Add("needs", MathF.Ceiling(race.Fuel.Level - (race.Fuel.Margin * race.Fuel.PerLap)), FactKind.Litres),
             "need.first" when _garage.Missing is { } need => new FactSheet(default, sendNames: false).Block("need").Word("first", need.Word),
@@ -435,7 +430,6 @@ public sealed partial class Director
     {
         if (_call is not null) WasCut(race, "", "something more urgent");
         (_call, _for, _remark, _saidAt, _stopped) = (call, notice, remark, _now, null);
-        if (AsksForPress(call.Name)) _put = _pits.Proposal;
         if (remark is not null) (remark.Fate, remark.Reasons) = (Fate.Speaks, IsAdvice(remark.Call) ? race.Strategy.Reasons : null);
         (_point, _pointBy) = (call.Car, _now + PointWithin);
         _line.Say(call);
@@ -451,7 +445,6 @@ public sealed partial class Director
         if (!ReferenceEquals(last, _last))
         {
             (_last, _silentSince) = (last, _now);
-            HasHeard(last);
             // Of a race on another track he may have spoken too: there the corner has another number.
             if (last?.Facts.LastOrDefault(fact => fact.Kind == FactKind.Where) is { Where: { Kind: not PlaceKind.Unknown, Fraction: >= 0 } place }
                 && race.Track.PlaceAt(place.Fraction) is var here && here.Turn == place.Turn && (place.Name.Length == 0 || here.Name == place.Name)) _spokenPlace = (place.Fraction, _now);

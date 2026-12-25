@@ -34,7 +34,7 @@ internal static class WorkshopTry
         var secrets = new SecretStore(ownFolder);
         using var costs = new CostBook(folder, () => settings);
         var services = new AiServices(web, new EngineerLogins(secrets, new ChatGptSignIn(web, secrets, static _ => { })), costs, new LocalVoice(static () => new WinRtVoices(), static () => new SapiVoices()));
-        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false, static () => false);
+        using var tools = new BuildTools(web, folder, Program.Commit, Program.Version.ToString(3), static () => false, static () => false, Path.Combine(ownFolder, "settings.json"));
         using var ends = new ManualResetEventSlim();
         WorkshopDesk? desk = null;
         var (before, made) = ("", "");

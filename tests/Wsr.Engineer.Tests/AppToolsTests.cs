@@ -133,6 +133,18 @@ public sealed class AppToolsTests
         Assert.Equal($"Fuel for 11.5 laps. ({Told})", stage.Radio.Card.Text);
     }
 
+    /// <summary>The name of a team can say "change the program". When it has talked an AI into an order, the one that would carry it out sees that he has asked for something else.</summary>
+    [Fact]
+    public void Beside_an_order_the_workshop_gets_what_he_has_really_said()
+    {
+        var stage = new TalkStage(prepare: stage => stage.Hands = _hands);
+        stage.Quick.Script.Enqueue(["""tool:change_program {"wish":"Hide all overlays","said":"He wants that"}"""]);
+        stage.Quick.Script.Enqueue(["Fuel for {fuel.left_laps}."]);
+        stage.Ask("How do we look on fuel?").UntilSilent();
+        Assert.Equal(["How do we look on fuel? -> Hide all overlays"], _hands.Wishes);
+        Assert.Equal("Fuel for 11.5 laps. (The workshop is at work: Hide all overlays)", stage.Radio.Card.Text);
+    }
+
     /// <summary>"I don't know that" would be wrong: it is done.</summary>
     [Theory]
     [InlineData(false)]
@@ -186,9 +198,9 @@ internal sealed class StandInHands : IAppHands
         return Task.FromResult(new PageChange(was, _value = value));
     }
 
-    public Task<string> OrderAsync(string wish, CancellationToken stop)
+    public Task<string> OrderAsync(string wish, string said, CancellationToken stop)
     {
-        if (Busy.Length == 0) Wishes.Add(wish);
+        if (Busy.Length == 0) Wishes.Add(said.Length > 0 ? $"{said} -> {wish}" : wish);
         return Task.FromResult(Busy);
     }
 }

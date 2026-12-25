@@ -156,54 +156,6 @@ public sealed class GarageTalkTests
         Assert.DoesNotContain("setup.open", stage.Said.SkipWhile(call => call != answer));
     }
 
-    // ---- the right moment to ask for his time ----
-
-    private static GarageStage Test(Action<GarageStage> begins) => new(GarageSetups.Gt3(), car: "bmwm4gt3", cars: new CarLibrary(), begins: begins);
-
-    [Fact]
-    public void Whoever_sits_down_in_the_car_at_once_is_asked_there_how_long_he_has()
-    {
-        var stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        Say(stage, "About 45 minutes.", "setup.complaint");
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-    }
-
-    [Fact]
-    public void Sitting_down_does_not_end_the_question_and_driving_off_leaves_time_for_the_answer()
-    {
-        var stage = Test(stage => stage.Live(5));
-        stage.Sits = true;
-        stage.Live(10);
-        Assert.Equal(1, stage.Said.Count(call => call == "setup.open"));
-        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
-        Hear(stage, "setup.complaint");
-        stage = Test(stage => stage.Sits = true);
-        Hear(stage, "setup.open", within: 15);
-        stage.GoOut();
-        stage.Live(60);
-        Assert.False(stage.Desk.TakesButtons);
-        Say(stage, "About 45 minutes.", "setup.complaint");
-    }
-
-    /// <summary>A driver came back from a test session to leave it, and was asked how long he had, one second before the game was closed.</summary>
-    [Fact]
-    public void Whoever_comes_back_from_the_track_is_not_asked_how_long_he_has()
-    {
-        var stage = Test(stage => stage.GoOut());
-        stage.Live(100);
-        stage.ComeIn();
-        stage.Live(120);
-        Assert.DoesNotContain("setup.open", stage.Said);
-        // He can still begin it himself, and the next session is a new one.
-        stage.IsOwn();
-        Say(stage, "I have 45 minutes and it pushes on exit.", "setup.offer");
-        var next = Test(stage => stage.GoOut());
-        next.Live(100);
-        next.NextSession();
-        Hear(next, "setup.open");
-    }
-
     // ---- second thoughts and late answers ----
 
     [Fact]

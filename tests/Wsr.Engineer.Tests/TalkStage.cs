@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Channels;
-using Wsr.Core.Doctor;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -45,7 +44,7 @@ internal sealed class TalkStage
         (Quick, Deep, Ears) = (new StageBrain(this, "quick"), new StageBrain(this, "deep"), new StageEars(this));
         if (settings is not null) Settings = settings;
         prepare?.Invoke(this);
-        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump) { Book = Book };
+        Radio = new Radio(Speaker, Microphone, Race, Setup, Clock, _pump);
         Radio.Changed += () => Cards.Add(Radio.Card);
         Radio.Tapped += () => Taps++;
         Radio.Direct = (heard, race) =>
@@ -74,8 +73,6 @@ internal sealed class TalkStage
     /// <summary>What may leave this PC.</summary>
     public (bool Names, bool BoughtSetups, bool BoughtLaps) Allowed { get; set; } = (true, false, false);
     public ClipStore? Store { get; set; }
-    /// <summary>What the switch "Debug" keeps. To be set before the radio is there.</summary>
-    public DebugBook Book { get; set; } = DebugBook.None;
     /// <summary>False: the driver's own limit is reached.</summary>
     public bool MaySpend { get; set; } = true;
     public FactSheet Facts { get; set; } = Words.Picture.Fixed();
@@ -404,8 +401,6 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
     public Func<Trouble> OnQuestion { get; set; } = () => Trouble.None;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public Func<Trouble> OnConnect { get; set; } = () => Trouble.None;
-    /// <summary>How sure it is of what it has heard. Most do not say.</summary>
-    public float Certainty { get; set; } = float.NaN;
     /// <summary>What keeps it from listening. It knows that while the driver is still talking.</summary>
     public AiError? Deaf { get; set; }
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "stage", "test").Error;
@@ -473,7 +468,7 @@ internal sealed class StageVoice(TalkStage stage) : ILiveVoice
             }
             _question = $"q{++_questions}";
             Post(turn, new LiveHeard(words));
-            Post(turn, new LiveQuestion(_question, words) { Certainty = voice.Certainty });
+            Post(turn, new LiveQuestion(_question, words));
         }
 
         /// <summary>The line is gone for good.</summary>
@@ -571,21 +566,16 @@ internal sealed class StageMouth(TalkStage stage, string provider) : ITextToSpee
 {
     public string Provider => provider;
     public int SampleRate => StageSpeaker.Rate;
-    /// <summary>Empty = it speaks everything.</summary>
-    public IReadOnlyList<VoiceInfo> Voices { get; set; } = [];
+    public IReadOnlyList<VoiceInfo> Voices => [];
     public bool Exact { get; set; } = true;
     public double FirstSound { get; set; } = 0.5;
     public Func<Trouble> OnSentence { get; set; } = () => Trouble.None;
     public AiError Error { get; set; } = AiFaults.New(AiErrorKind.Network, "xai", "test").Error;
     public List<string> Made { get; } = [];
 
-    /// <summary>The language and the voice of each sentence.</summary>
-    public List<(string Language, string Voice)> Spoke { get; } = [];
-
     public async IAsyncEnumerable<ReadOnlyMemory<byte>> SpeakAsync(string text, string model, string voice, string language, [EnumeratorCancellation] CancellationToken stop)
     {
         Made.Add(text);
-        Spoke.Add((language, voice));
         await stage.Wait(FirstSound, stop);
         switch (OnSentence())
         {
