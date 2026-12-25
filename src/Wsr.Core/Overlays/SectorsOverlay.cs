@@ -141,7 +141,7 @@ public sealed class SectorsOverlay : Overlay
                 case "s1" or "s2" or "s3": Sector(style, list, cell, race, car, driver.ClassId, SlotOf(column.Spec.Id), isPlayer); break;
                 case "lap" when lap.Time > 0 && (lap.Marks & LapMarks.Invalid) != 0: TableParts.Struck(list, style, cell, lap.Time, 3); break;
                 case "lap":
-                    TableParts.Time(list, style, cell, lap.Time, 3, theme.Text, lap.Time <= race.Laps.ClassBest(driver.ClassId) ? BestOf.Class : mine && lap.Time <= TableParts.BestLap(race, car) ? BestOf.Driver : BestOf.Nobody);
+                    TableParts.Time(list, style, cell, lap.Time, 3, theme.Text, lap.Time <= race.Laps.ClassBest(driver.ClassId) ? BestOf.Class : mine && lap.Time <= race.Laps.BestOf(car) ? BestOf.Driver : BestOf.Nobody);
                     break;
                 // Bright are only the sectors of the running lap.
                 case "tyre": TableParts.Tyre(list, style, cell, race.Tyres.Mark(car), theme.Text); break;
@@ -177,7 +177,7 @@ public sealed class SectorsOverlay : Overlay
             lost[slot] = Mine(race, sector, out _) - (to == me ? sectors.OnBestLap(me, sector) : sectors.Last(to, sector));
             if (lost[slot] > WorthIt && lost[slot] < Accident && (worst < 0 || lost[slot] > lost[worst])) worst = slot;
         }
-        var lap = Mine(race).Time is > 0 and var time ? time - (to == me ? TableParts.BestLap(race, me) : Newest(race, to).Time) : float.NaN;
+        var lap = Mine(race).Time is > 0 and var time ? time - (to == me ? race.Laps.BestOf(me) : Newest(race, to).Time) : float.NaN;
         Span<char> buffer = stackalloc char[16];
         var left = 0;
         foreach (var column in style.Columns)

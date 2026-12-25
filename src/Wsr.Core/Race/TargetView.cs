@@ -48,13 +48,11 @@ public sealed class TargetWatch
 
     private static TargetRow[] Rows(RaceState race, TargetLap lap)
     {
-        // Metres before the braking where a corner begins, as in the comparison.
-        const float before = 15;
         var brakings = TargetBraking.In(lap);
         if (race.Target.Corners.Count > 0) return [.. race.Target.Corners.Select(corner => new TargetRow(NameOf(race, corner.Corner.Apex, lap), corner.From, corner.Until, In(corner.From, corner.Until), corner))];
         return [.. brakings.Select((braking, i) => new TargetRow(NameOf(race, braking.Slowest, lap), Begins(braking), Begins(brakings[(i + 1) % brakings.Length]), braking, null))];
 
-        float Begins(TargetBraking braking) => LapPlace.Within(braking.From - (before / lap.Length));
+        float Begins(TargetBraking braking) => LapPlace.Within(braking.From - (TargetReview.Before / lap.Length));
 
         TargetBraking? In(float from, float until)
         {
