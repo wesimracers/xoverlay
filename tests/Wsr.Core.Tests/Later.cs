@@ -7,6 +7,8 @@ internal sealed class Later : IWorker
 {
     private readonly Queue<Action> _jobs = new();
 
+    public int Count => _jobs.Count;
+
     public void Run(Action job) => _jobs.Enqueue(job);
 
     /// <summary>Does the next job. False when there is none.</summary>

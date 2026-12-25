@@ -1,6 +1,5 @@
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Core.Util;
 
 namespace Wsr.Engineer.Tests.GarageTests;
 

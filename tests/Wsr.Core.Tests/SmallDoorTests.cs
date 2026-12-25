@@ -4,7 +4,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Web;

@@ -11,9 +11,9 @@ namespace Wsr.Core.Web;
 /// </summary>
 internal sealed class WebOutput
 {
-    /// <summary>The clock of all overlays, see the architecture. Viewers do not need the last bit of speed.</summary>
-    public const int StepsPerSecond = 30;
-    private const int MostPerSecond = 15, RetryAfter = 10 * StepsPerSecond;
+    /// <summary>Viewers do not need the last bit of speed.</summary>
+    private const int MostPerSecond = 15;
+    private const int RetryAfter = 10 * Overlay.StepsPerSecond;
     /// <summary>Text height of an ordinary value. The pages scale the picture to any size, so it only sets the proportions.</summary>
     private const int TextPixels = 20;
     private readonly WebPicture[] _pictures;
@@ -69,7 +69,7 @@ internal sealed class WebOutput
             var picture = _pictures[i];
             if (step < picture.Due || !IsWatched(picture)) continue;
             var rate = picture.Settings.Rate > 0 ? Math.Min(picture.Settings.Rate, picture.Overlay.Spec.Rate) : picture.Overlay.Spec.Rate;
-            var every = Math.Max(1, StepsPerSecond / Math.Clamp(rate, 1, MostPerSecond)) * slower;
+            var every = Math.Max(1, Overlay.StepsPerSecond / Math.Clamp(rate, 1, MostPerSecond)) * slower;
             // The next multiple of its pace, shifted by its number: so they do not all want to be drawn in the same step.
             picture.Due = step + every - ((step + i) % every);
             Draw(picture, context, step, fonts);

@@ -3,7 +3,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Engineer.Talk;
-using Wsr.Engineer.Words;
 using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;

@@ -10,29 +10,18 @@ using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Settings;
+using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
+using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
-/// <summary>Whole races and files need megabytes and a processor: other tests measure how much memory is in use, or how quickly something comes.</summary>
-[CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class WholeRaces
-{
-    public const string Name = "Whole races";
-}
-
 /// <summary>The real loop with real windows: the app comes back into a race, and shows what was at the moment of a replay.</summary>
-[Collection(WholeRaces.Name)]
-public sealed class DayOneHostTests : IDisposable
+[Collection(Alone.Name)]
+public sealed class DayOneHostTests : WithFolder
 {
     private static readonly DemoScript Small = new() { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 4)], Player = 1, Formation = 10 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void After_a_restart_the_race_goes_on_and_a_replay_shows_what_was_then()
@@ -107,9 +96,9 @@ public sealed class DayOneHostTests : IDisposable
         using var recording = new RecordingService(memory, loop, overlays);
         recording.Apply(new AppSettings());
         loop.Start();
-        Wait(() => recording.State is { Health: ServiceHealth.Good } now && now.Text.StartsWith("Recording, ", StringComparison.Ordinal), "it records");
+        Wait(() => recording.State is { Health: Health.Good } now && now.Text.StartsWith("Recording, ", StringComparison.Ordinal), "it records");
         game.HasGone = true;
-        Wait(() => recording.State is { Health: ServiceHealth.Waiting, Text: "Begins with the next session." }, "it waits for the next one");
+        Wait(() => recording.State is { Health: Health.Waiting, Text: "Begins with the next session." }, "it waits for the next one");
     }
 
     [Fact]

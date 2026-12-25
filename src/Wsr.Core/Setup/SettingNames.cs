@@ -1,3 +1,5 @@
+using Wsr.Core.Model;
+
 namespace Wsr.Core.Setup;
 
 /// <summary>What kind of thing a line of the garage is.</summary>
@@ -18,15 +20,13 @@ internal enum LineKind : byte
 /// <summary>Groups in the order in which they are worth testing when nothing is known about the car.</summary>
 public enum Area : byte { Wing, RideHeight, Bars, Differential, Springs, Dampers, Alignment, Brakes, Cockpit, Other, Pressure }
 
-/// <summary>Where on the car. The order of the wheels is that of <see cref="Model.Wheel"/>.</summary>
-internal enum Corner4 : byte { LeftFront, RightFront, LeftRear, RightRear, Whole }
-
 /// <param name="Id">The stable name of <see cref="SettingFacts.Id"/>, without the side: both front springs are "front-spring". Empty when unknown.</param>
 /// <param name="Name">"Front spring".</param>
+/// <param name="Wheel">Null = it belongs to no single wheel.</param>
 /// <param name="Up">What a higher number means where its unit is a real one, for example "stiffer" for N/mm.</param>
-internal readonly record struct LineMeaning(LineKind Kind, string Id, string Name, Area Area, Corner4 Place, string Up = "", string Down = "")
+internal readonly record struct LineMeaning(LineKind Kind, string Id, string Name, Area Area, Wheel? Wheel, string Up = "", string Down = "")
 {
-    public static readonly LineMeaning Nothing = new(LineKind.Looks, "", "", Area.Other, Corner4.Whole);
+    public static readonly LineMeaning Nothing = new(LineKind.Looks, "", "", Area.Other, null);
 }
 
 /// <summary>
@@ -154,11 +154,11 @@ internal static class SettingNames
     {
         var split = path.LastIndexOf('/');
         var (section, leaf) = (split < 0 ? "" : path[..split], path[(split + 1)..]);
-        var place = PlaceOf(section, leaf);
-        var front = IsFront(section, leaf, place);
-        if (leaf is "FuelLevel" or "Fuel") return new LineMeaning(LineKind.Drive, SetupDifference.Fuel, "Fuel", Area.Other, Corner4.Whole);
-        if (leaf is "TireType") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, "Tyres", Area.Other, place);
-        if (leaf is "Compound" or "FrontTireCompound" or "RearTireCompound") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, $"{End()} tyres", Area.Other, place);
+        var wheel = WheelOf(section, leaf);
+        var front = IsFront(section, leaf, wheel);
+        if (leaf is "FuelLevel" or "Fuel") return new LineMeaning(LineKind.Drive, SetupDifference.Fuel, "Fuel", Area.Other, null);
+        if (leaf is "TireType") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, "Tyres", Area.Other, wheel);
+        if (leaf is "Compound" or "FrontTireCompound" or "RearTireCompound") return new LineMeaning(LineKind.Drive, SetupDifference.Tyres, $"{End()} tyres", Area.Other, wheel);
         if (Others.TryGetValue(leaf, out var kind)) return Plain(kind);
         if (leaf.EndsWith("Defl", StringComparison.Ordinal) || leaf.StartsWith("SpeedIn", StringComparison.Ordinal)) return Plain(LineKind.Reading);
         // The calculator page repeats the wing; its heights are only questions to the calculator.
@@ -174,26 +174,26 @@ internal static class SettingNames
         if (id == "gears") name = Words(leaf);
         (id, name) = (id.Replace("{}", front ? "front" : "rear", StringComparison.Ordinal), name.Replace("{}", End(), StringComparison.Ordinal));
         var isReading = leaf == "RideHeight" && char.IsAsciiLetterLower(section[^1]) && !isThere($"{section}/BumpRubberGap");
-        return new LineMeaning(isReading ? LineKind.Reading : LineKind.Setting, id, name, area, place, up, down);
+        return new LineMeaning(isReading ? LineKind.Reading : LineKind.Setting, id, name, area, wheel, up, down);
 
-        LineMeaning Plain(LineKind of) => new(of, "", place == Corner4.Whole ? Words(leaf) : $"{End()} {Words(leaf, begins: false)}", Area.Other, place);
+        LineMeaning Plain(LineKind of) => new(of, "", wheel is null ? Words(leaf) : $"{End()} {Words(leaf, begins: false)}", Area.Other, wheel);
 
-        string End() => place switch { Corner4.LeftFront => "Left front", Corner4.RightFront => "Right front", Corner4.LeftRear => "Left rear", Corner4.RightRear => "Right rear", _ => front ? "Front" : "Rear" };
+        string End() => wheel switch { Wheel.LeftFront => "Left front", Wheel.RightFront => "Right front", Wheel.LeftRear => "Left rear", Wheel.RightRear => "Right rear", _ => front ? "Front" : "Rear" };
     }
 
     /// <summary>LMU writes its sections in capitals, iRacing "LeftFrontTire" or "RightRearDamper".</summary>
-    private static Corner4 PlaceOf(string section, string leaf)
+    private static Wheel? WheelOf(string section, string leaf)
     {
         var last = section[(section.LastIndexOf('/') + 1)..];
-        if (last is "FRONTLEFT" || last.StartsWith("LeftFront", StringComparison.Ordinal) || last is "LEFTFENDER" || leaf is "LeftCaster") return Corner4.LeftFront;
-        if (last is "FRONTRIGHT" || last.StartsWith("RightFront", StringComparison.Ordinal) || last is "RIGHTFENDER" || leaf is "RightCaster") return Corner4.RightFront;
-        if (last is "REARLEFT" || last.StartsWith("LeftRear", StringComparison.Ordinal) || leaf is "LeftTrackBar") return Corner4.LeftRear;
-        return last is "REARRIGHT" || last.StartsWith("RightRear", StringComparison.Ordinal) || leaf is "RightTrackBar" ? Corner4.RightRear : Corner4.Whole;
+        if (last is "FRONTLEFT" || last.StartsWith("LeftFront", StringComparison.Ordinal) || last is "LEFTFENDER" || leaf is "LeftCaster") return Wheel.LeftFront;
+        if (last is "FRONTRIGHT" || last.StartsWith("RightFront", StringComparison.Ordinal) || last is "RIGHTFENDER" || leaf is "RightCaster") return Wheel.RightFront;
+        if (last is "REARLEFT" || last.StartsWith("LeftRear", StringComparison.Ordinal) || leaf is "LeftTrackBar") return Wheel.LeftRear;
+        return last is "REARRIGHT" || last.StartsWith("RightRear", StringComparison.Ordinal) || leaf is "RightTrackBar" ? Wheel.RightRear : null;
     }
 
-    private static bool IsFront(string section, string leaf, Corner4 place)
+    private static bool IsFront(string section, string leaf, Wheel? wheel)
     {
-        if (place != Corner4.Whole) return place is Corner4.LeftFront or Corner4.RightFront;
+        if (wheel is not null) return wheel is Wheel.LeftFront or Wheel.RightFront;
         if (leaf.StartsWith("Front", StringComparison.Ordinal) || leaf.StartsWith("Farb", StringComparison.Ordinal)) return true;
         if (leaf.StartsWith("Rear", StringComparison.Ordinal) || leaf.StartsWith("Rarb", StringComparison.Ordinal)) return false;
         return section[(section.LastIndexOf('/') + 1)..].StartsWith("Front", StringComparison.Ordinal);

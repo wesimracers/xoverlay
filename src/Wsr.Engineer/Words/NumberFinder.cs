@@ -139,52 +139,53 @@ internal sealed class NumberFinder(Lexicon lexicon, List<Token> tokens)
             : isBare ? null : new FoundNumber(at, next, "", [new(count.Value / parts, null, 0.25), new(count.Value * 100 / parts, FactKind.Percent, 10)], []);
     }
 
+    /// <summary>What was said in a row, before anybody asks what it means.</summary>
+    /// <param name="Fraction">"Point two", or the seconds of "1 32.4".</param>
+    /// <param name="Written">A number in digits with a point: then there are no others.</param>
+    /// <param name="AnyJoined">There is an "and" between two of the numbers.</param>
+    /// <param name="LateJoin">And not only between the first two.</param>
+    private readonly record struct Said(List<Whole> Numbers, double? Fraction, double? Written, double Step, int To, bool AnyJoined = false, bool LateJoin = false);
+
+    private Said? SaidAt(int at, FactKind? label)
+    {
+        var first = T(at);
+        if (first.Kind == TokenKind.Decimal) return new([], null, first.Value, first.Step, at + 1);
+        // "was a one thirty-two": the article is not part of the number
+        if (first.Text.Length <= 2 && _words.Hundred.Count > 0 && _words.Articles.Contains(first.Text) && !_words.Hundred.Contains(T(at + 1).Text) && WholeAt(at + 1) is not null) return null;
+        if (first.Text == "un" && WholeAt(at + 1) is not null) return null; // "un noventa por ciento", "un uno cincuenta y ocho"
+        var (numbers, to, anyJoined, lateJoin) = (new List<Whole>(), at, false, false);
+        if (_words.Double.Contains(first.Text) && WholeAt(at + 1) is { Digit: true } twice)
+        {
+            numbers.Add(new Whole(twice.Value * 11, twice.Digits + twice.Digits, twice.Next));
+            to = twice.Next;
+        }
+        var isName = first.Kind == TokenKind.Whole && (label is not null || NamedByArticle(T(at - 1).Text) is not null); // "car 77 seven point two behind"
+        while (numbers.Count < (isName ? 1 : 6))
+        {
+            var joined = numbers.Count > 0 && _words.AndJoins && _words.And.Contains(T(to).Text) && AndHalf(to) is null;
+            var from = joined ? to + 1 : to;
+            if (T(from) is { Kind: TokenKind.Decimal } seconds && !joined && numbers is [{ Value: < 10 }]) return new(numbers, seconds.Value, null, seconds.Step, from + 1); // "1 32.4"
+            if (WholeAt(from, IsSix(from, at, numbers)) is not { } number) break;
+            if (joined && numbers[^1].Value >= 10 && number.Value >= 10 && UnitAt(number.Next) is not null) break; // "10 e 12 voltas" are two
+            anyJoined |= joined;
+            lateJoin |= joined && numbers.Count > 1;
+            numbers.Add(number);
+            to = number.Next;
+        }
+        if (_words.Point.Contains(T(to).Text) && (numbers.Count > 0 || T(to).Text == "point") && FractionAt(to + 1) is { } digits && !(T(to).Text == "con" && IsWith(digits, label)))
+            return new(numbers, digits.Value, null, digits.Step, digits.Next, anyJoined, lateJoin);
+        return numbers.Count == 0 ? null : new(numbers, null, null, 1, to, anyJoined, lateJoin);
+    }
+
     /// <summary>One or more whole numbers in a row with everything that may follow: a fraction, a half, a unit, seconds after minutes.</summary>
     private FoundNumber? Row(int at, ref int next)
     {
-        var label = LabelBefore(at);
-        var numbers = new List<Whole>();
-        bool anyJoined = false, lateJoin = false;
-        var to = at;
-        double? fraction = null, written = null;
-        double step = 1;
-        var first = T(at);
+        var (first, label) = (T(at), LabelBefore(at));
         if (first.Kind == TokenKind.Clock)
             return new FoundNumber(at, UnitAt(at + 1)?.Next ?? at + 1, first.Text, [new(first.Value, FactKind.LapTime, first.Step), new(first.Value / 60, FactKind.Minutes, 1 / 60.0)], []);
-        if (first.Kind == TokenKind.Decimal) (written, step, to) = (first.Value, first.Step, at + 1);
-        else
-        {
-            // "was a one thirty-two": the article is not part of the number
-            if (first.Text.Length <= 2 && _words.Hundred.Count > 0 && _words.Articles.Contains(first.Text) && !_words.Hundred.Contains(T(at + 1).Text) && WholeAt(at + 1) is not null) return null;
-            if (first.Text == "un" && WholeAt(at + 1) is not null) return null; // "un noventa por ciento", "un uno cincuenta y ocho"
-            if (_words.Double.Contains(first.Text) && WholeAt(at + 1) is { Digit: true } twice)
-            {
-                numbers.Add(new Whole(twice.Value * 11, twice.Digits + twice.Digits, twice.Next));
-                to = twice.Next;
-            }
-            var isName = first.Kind == TokenKind.Whole && (label is not null || NamedByArticle(T(at - 1).Text) is not null); // "car 77 seven point two behind"
-            while (numbers.Count < (isName ? 1 : 6))
-            {
-                var joined = numbers.Count > 0 && _words.AndJoins && _words.And.Contains(T(to).Text) && AndHalf(to) is null;
-                var from = joined ? to + 1 : to;
-                if (T(from) is { Kind: TokenKind.Decimal } seconds && !joined && numbers is [{ Value: < 10 }])
-                {
-                    // "1 32.4"
-                    (fraction, step, to) = (seconds.Value, seconds.Step, from + 1);
-                    break;
-                }
-                if (WholeAt(from, IsSix(from, at, numbers)) is not { } number) break;
-                if (joined && numbers[^1].Value >= 10 && number.Value >= 10 && UnitAt(number.Next) is not null) break; // "10 e 12 voltas" are two
-                anyJoined |= joined;
-                lateJoin |= joined && numbers.Count > 1;
-                numbers.Add(number);
-                to = number.Next;
-            }
-            if (_words.Point.Contains(T(to).Text) && (numbers.Count > 0 || T(to).Text == "point") && FractionAt(to + 1) is { } digits && !(T(to).Text == "con" && IsWith(digits, label)))
-                (fraction, step, to) = (digits.Value, digits.Step, digits.Next);
-            if (numbers.Count == 0 && fraction is null) return null;
-        }
+        if (SaidAt(at, label) is not { } said) return null;
 
+        var (numbers, fraction, written, step, to, anyJoined, lateJoin) = said;
         var digitsSaid = string.Concat(numbers.Select(number => number.Digits));
         var single = numbers.Count == 1 && fraction is null;
         if (single && AndHalf(to) is { } half)

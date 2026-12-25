@@ -7,18 +7,13 @@ using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Recording;
 using Wsr.Core.Util;
+using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryRecordingTests : IDisposable
+public sealed class MemoryRecordingTests : WithFolder
 {
     private static readonly DemoScript Small = DemoScript.Busy with { Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 5)], Player = 1, Formation = 3 };
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
-    }
 
     [Fact]
     public void Every_field_of_a_frame_comes_back()
@@ -626,21 +621,13 @@ public sealed class MemoryRecordingTests : IDisposable
     [Fact]
     public void A_disk_that_refuses_stops_the_recording_and_nothing_else()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        try
-        {
-            var live = new Live(_folder, Small);
-            live.Run(70, 0.1);
-            Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-            var report = Path.Combine(Path.GetTempPath(), $"{Path.GetFileName(_folder)}.wsr");
-            live.Recorder.Save(report, 60, nameless: true);
-            using (var replay = new ReplayReader(report)) Assert.InRange(Play(replay).Now, 69.9, 70.1);
-            File.Delete(report);
-        }
-        finally
-        {
-            File.Delete(_folder);
-        }
+        var live = new Live(RefusingDisk(), Small);
+        live.Run(70, 0.1);
+        Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
+        var report = Path.Combine(_folder, "report.wsr");
+        live.Recorder.Save(report, 60, nameless: true);
+        using var replay = new ReplayReader(report);
+        Assert.InRange(Play(replay).Now, 69.9, 70.1);
     }
 
     [Fact]

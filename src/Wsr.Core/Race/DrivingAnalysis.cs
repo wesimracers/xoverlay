@@ -83,8 +83,6 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
     /// <summary>Metres between the axles of a car we have no manual for: then angles are estimates.</summary>
     private const float UsualWheelbase = 2.75f;
     private const int MostSlides = 200, MostPasses = 100, FewestPasses = 3;
-    /// <summary>Samples before a lap that belong to its first corner.</summary>
-    private const int BeforeTheLap = 1500;
     /// <summary>Seconds between two looks at the other cars, and after which the last corner of a lap is no longer waited for.</summary>
     private const double LookEvery = 0.1, LongestWait = 25;
     /// <summary>Seconds after a slide in which a slow car may still be a spinning one.</summary>
@@ -382,7 +380,7 @@ public sealed class DrivingAnalysis(RaceState race) : RaceModule(race)
         _waiting = null;
         var track = Race.Track;
         if (!track.TryLap(lap, out var from, out var until)) return;
-        var first = Math.Max(track.Trace.First, from - BeforeTheLap);
+        var first = Math.Max(track.Trace.First, from - TrackModel.BeforeTheLap);
         var samples = track.Trace.Borrow(first, track.Trace.Count);
         if (samples.Count == 0) return;
         var version = _version;
