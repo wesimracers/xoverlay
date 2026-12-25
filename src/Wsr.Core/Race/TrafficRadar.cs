@@ -151,7 +151,7 @@ public sealed class TrafficRadar : RaceModule
             if (role == RelativeRole.FasterClass && Slower(row.Car, Window) > SlowForLong) continue;
             met[cars++] = Meet(row, me, out var seconds, out var place) ? (seconds, place, i) : (float.PositiveInfinity, float.NaN, i);
         }
-        met[..cars].Sort();
+        met[..cars].Sort(static (one, other) => one.CompareTo(other));
         foreach (var (seconds, place, i) in met[..cars])
         {
             if (seconds - last <= OneGroup) Join(ref items[groups - 1], rows[i].Car);
