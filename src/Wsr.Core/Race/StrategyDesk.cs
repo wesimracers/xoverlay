@@ -190,9 +190,9 @@ public sealed partial class StrategyDesk : RaceModule
     public StopOption? Plan { get; private set; }
     /// <summary>
     /// The plan wants him in on this lap. When it has just thought of that, it has to stand for a while: in a recorded race the comparison of wet and dry
-    /// tyres turned round for nine seconds, he was called in just before the pits, and half a minute later he heard "next lap".
+    /// tyres turned round for nine seconds, he was called in just before the pits, and half a minute later he heard "next lap". A penalty may come first.
     /// </summary>
-    public bool CallsIn => Race.Me >= 0 && Plan is { Stops: [var next, ..] } && next.Lap <= Frame.PlayerCar.Lap && !(Race.Now - _sudden < Stands);
+    public bool CallsIn => Race.Me >= 0 && Plan is { Stops: [var next, ..] } && next.Lap <= Frame.PlayerCar.Lap && !(Race.Now - _sudden < Stands) && !Race.Status.ServesFirst(Race.Me);
     /// <summary>
     /// The other kind of tyre is faster now, but the track goes the other way and the plan does not take it: some laps later it is slower again.
     /// Whoever hears "wets are faster now" as the first one on slicks comes in, and three laps later all the others have slicks.

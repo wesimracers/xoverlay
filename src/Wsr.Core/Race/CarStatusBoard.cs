@@ -67,6 +67,17 @@ public sealed class CarStatusBoard : RaceModule
 
     public PenaltyNote LastPenalty(int car) => _cars[car].Note;
 
+    /// <summary>A repair flag, a flat tyre where the game tells of one, or the end of his race by the stewards: the player comes in now, whatever the plan says.</summary>
+    public bool MustComeIn => Race.Me >= 0 && !Race.Pits[Race.Me].IsIn
+        && ((Frame.PlayerCar.Flags & CarFlags.Repair) != 0 || (Frame.Player.Trouble & CarTrouble.FlatTyre) != 0 || this[Race.Me] == CarStatus.Disqualified);
+
+    /// <summary>
+    /// In LMU and rFactor 2 the crew does nothing else at a stop as long as such a penalty is open. Seconds that LMU adds are served beside its work, and
+    /// it does not always say which kind it is.
+    /// </summary>
+    public bool ServesFirst(int car) => OpenPenalties(car) > 0
+        && (Info.Sim == Sim.RFactor2 || (Info.Sim == Sim.LeMansUltimate && LastPenalty(car).Kind is PenaltyKind.DriveThrough or PenaltyKind.StopAndGo));
+
     public override void Reset() => Array.Fill(_cars, State.New);
 
     public override void Forget(int car) => _cars[car] = State.New;

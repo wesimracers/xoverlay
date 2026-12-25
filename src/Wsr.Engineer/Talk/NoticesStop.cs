@@ -67,7 +67,7 @@ internal sealed class StopNotice() : Notice("stops")
         // The strategist may plan into the reserve, also without any stop to the flag. He is overruled only when there is nothing left at all.
         var empty = race.Fuel.RunsDry(toTheLastDrop: true) || race.Energy.RunsDry(toTheLastDrop: true);
         // "Box this lap" says somebody else then, and it is for the penalty alone.
-        if (ServesFirst(race) && !empty)
+        if (race.Status.ServesFirst(race.Me) && !empty)
         {
             Drop();
             (Waiting, _told) = (false, -1);
@@ -77,7 +77,7 @@ internal sealed class StopNotice() : Notice("stops")
         // Whoever comes in while the pits are closed gets a penalty.
         var isOpen = race.Frame.PitsOpen;
         if (isDue && isOpen) CallIn(race, lap, seconds, empty);
-        else if (_told == lap && race.Track.WayToPits > 0 && (plan is not null || !isOpen))
+        else if (_told == lap && race.Track.WayToPits > 0 && (plan is not null || !isOpen) && !race.Status.MustComeIn)
         {
             // He was told to come in on this lap, and that is not right any more.
             _told = -1;
@@ -87,7 +87,8 @@ internal sealed class StopNotice() : Notice("stops")
         else if (!isOpen && Waits is { Urgency: 0, Call: not "box.changed" }) Drop("the pits were closed");
         else if (Waits is null or { Urgency: > 0 })
         {
-            if (plan is null) Drop();
+            // Nor is there anything to choose for a car that has to come in now.
+            if (plan is null || race.Status.MustComeIn) Drop();
             else TellPlan(race, plan, lap, next);
         }
         if (Waits is not { Urgency: 0 } remark) return;

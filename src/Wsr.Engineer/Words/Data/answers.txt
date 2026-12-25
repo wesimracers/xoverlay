@@ -559,8 +559,10 @@ en    any  We're in the pits now.
 pt-BR any  Já estamos nos boxes.
 pt-PT any  Já estamos nas boxes.
 es    any  Ya estamos en boxes.
+= flag.disqualified
 = flag.black
 = flag.repair
+= tyre.flat
 ? penalty.open=yes
 en    any  We have a penalty to serve.
 pt-BR any  Temos uma punição para cumprir.

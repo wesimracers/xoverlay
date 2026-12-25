@@ -113,6 +113,14 @@ public sealed class ViewsStrategyTests : IClassFixture<ViewsStrategyTests.OneRac
         Assert.DoesNotContain(Draw(now).Commands.ToArray(), command => command.Kind == DrawKind.Fill && command.Color == Theme.Standard.Caution && command.Box.Y < 20);
     }
 
+    /// <summary>"Your front left is flat. Box this lap", he said, and beside it stood "BOX L24".</summary>
+    [Fact]
+    public void A_car_that_cannot_go_on_is_called_in_whatever_the_plan_says()
+    {
+        Assert.Equal("BOX THIS LAP", Rows(Moment with { MustComeIn = true })[0]);
+        Assert.Equal("BOX THIS LAP", Rows(Moment with { Plan = new StopOption(), MustComeIn = true })[0]);
+    }
+
     /// <summary>In the first laps of a full-course yellow a stop would cost a penalty, and the voice says "stay out".</summary>
     [Fact]
     public void Nobody_is_called_into_a_closed_pit_lane()

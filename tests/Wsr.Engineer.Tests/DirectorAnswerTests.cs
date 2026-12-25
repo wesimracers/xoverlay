@@ -226,7 +226,7 @@ public sealed class DirectorAnswerTests
         Assert.Equal("Black flag. Box this lap.", Answer(race, "pit"));
         race.Game = frame => frame.PlayerCar.Flags |= CarFlags.Repair;
         race.Run(5);
-        Assert.Equal("Repair flag. Box this lap.", Answer(race, "pit"));
+        Assert.Equal(("Repair flag. Box this lap.", "box"), (Answer(race, "pit"), RacePicture.Whole(race.Race, new PictureRules(new Units(true, true), false, true)).Facts.Single(fact => fact.Path == "stop.call").Text));
         race.Game = null;
         race.Truth.Order(race.Race.Me, race.Race.Frame.PlayerCar.Lap, 40, TyreKind.Unknown);
         Assert.True(race.Until(() => race.Race.Pits[race.Race.Me].Standing, 400));

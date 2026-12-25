@@ -6,6 +6,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Util;
 using Wsr.Engineer.Talk;
 using Wsr.Engineer.Words;
+using Wsr.Tests;
 
 namespace Wsr.Engineer.Tests;
 
@@ -519,6 +520,19 @@ public sealed class DirectorStopTests
         Assert.True(race.Line.Heard.Any(heard => heard.Text.Contains("Box this lap", StringComparison.Ordinal)), race.Story());
     }
 
+    /// <summary>The plan moves to a later lap, or is only now about to open its window: for a car with a flat tyre that is no word to be said.</summary>
+    [Fact]
+    public void Whoever_has_to_come_in_is_not_told_to_stay_out_and_hears_nothing_about_a_window()
+    {
+        var race = new DirectorRace(DirectorRace.Calm with { Sim = Sim.LeMansUltimate }).Stops(6);
+        race.To(6, 0.05f);
+        Assert.True(race.Until(() => race.Times("box.now") + race.Times("box.clean-air") > 0, 200), race.Story());
+        race.Stops(12).Window = (7, 12);
+        race.Game = static frame => frame.Player.Trouble = CarTrouble.FlatLeftFront;
+        race.To(8, 0.05f);
+        Assert.True(race.Times("tyre.flat") == 1 && race.Times("box.changed") + race.Times("window.any") + race.Times("plan.changed") == 0, race.Story());
+    }
+
     /// <summary>
     /// In LMU and rFactor 2 the crew does nothing but watch the clock as long as a penalty is open. He heard "drive-through, box this lap" and "box this lap, box" on the same
     /// lap, and would have waited in his box for energy that does not come.
@@ -539,6 +553,10 @@ public sealed class DirectorStopTests
             given = true;
             frame.Report(new GameReport(GameReportKind.PenaltyGiven, frame.PlayerIndex, Penalty: PenaltyKind.DriveThrough, Reason: PenaltyReason.TrackLimits));
         };
+        race.Run(5);
+        // Nor does the overlay call him in for the stop, on yellow and with all that the crew would not do.
+        var strategy = new Core.Overlays.StrategyOverlay();
+        Assert.StartsWith("PENALTY FIRST", CockpitStage.TextsOf(CockpitStage.Draw(new(race.Race), strategy, CockpitStage.Dress(strategy, race.Race.Info), new())), StringComparison.Ordinal);
         // On the lap on which it is given the game says it, and on the next one he does.
         race.To(8, 0.05f);
         Assert.Equal([words], Calls());

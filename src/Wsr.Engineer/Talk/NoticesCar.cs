@@ -96,7 +96,7 @@ internal sealed class PenaltyNotice() : Notice("penalties")
         }
         var lap = LapOf(race);
         // His stop waits for it, see StopNotice.
-        var isUrgent = ServesFirst(race) && race.Strategy.CallsIn;
+        var isUrgent = race.Status.ServesFirst(race.Me) && race.Strategy.Plan is { Stops: [var next, ..] } && next.Lap <= lap;
         if (race.Pits[race.Me].InLane || lap <= _givenOn || lap == _remindedOn || (_reminders >= Reminders && !isUrgent)) return;
         if (SecondsToPits(race) is not (> TooLate and < BeforePits and var seconds)) return;
         _remindedOn = lap;

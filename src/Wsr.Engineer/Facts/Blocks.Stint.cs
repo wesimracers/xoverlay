@@ -138,14 +138,15 @@ internal sealed partial class Blocks
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
         // Of a stop on this lap that the plan has only just thought of nobody can say yet whether it stands: neither come in nor stay out.
-        var isCalled = dry is not null || desk.CallsIn;
+        var mustCome = dry is not null || race.Status.MustComeIn;
+        var isCalled = mustCome || desk.CallsIn;
         var isOpen = NextStop?.Lap <= Mine.Lap && !isCalled;
         if (IsOn && (plan is not null || isCalled) && !isOpen) Sheet.Word("call", isCalled && Frame.PitsOpen ? "box" : "stay_out");
         Word("why", dry);
-        if (NextStop is { } stop) Planned(dry is null ? stop : stop with { Lap = Mine.Lap });
+        if (NextStop is { } stop) Planned(mustCome ? stop with { Lap = Mine.Lap } : stop);
         if (!Frame.PitsOpen) Sheet.Word("pit_lane", "closed now, whoever comes in is punished");
         // "Between lap seven and lap seven" is no window.
-        if (dry is null && desk.Window is (> 0, > 0) window && window.Last > window.First)
+        if (!mustCome && desk.Window is (> 0, > 0) window && window.Last > window.First)
         {
             Sheet.Add("from_lap", window.First, FactKind.LapNumber);
             Sheet.Add("to_lap", window.Last, FactKind.LapNumber);

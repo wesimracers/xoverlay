@@ -29,6 +29,10 @@ public readonly record struct Outlook(int Lap, int MostLaps)
     public bool PitsClosed { get; init; } = false;
     /// <summary>See <see cref="StrategyDesk.CallsIn"/>: a plan that has only just thought of this lap has to stand before anybody says "box".</summary>
     public bool CallsIn { get; init; } = true;
+    /// <summary>See <see cref="CarStatusBoard.ServesFirst"/>: who comes in for fuel now waits for nothing.</summary>
+    public bool ServesFirst { get; init; }
+    /// <summary>See <see cref="CarStatusBoard.MustComeIn"/>.</summary>
+    public bool MustComeIn { get; init; }
 
     /// <summary>The next stop, null when none is left or nobody has a plan.</summary>
     public PlannedStop? Stop => Plan?.Stops is [var next, ..] ? next : null;
@@ -48,7 +52,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         var now = new Outlook(Math.Max(1, me < 0 ? 0 : race.Frame.PlayerCar.Lap), race.Finish.LapsTotalSafe)
         {
             Plan = desk.Plan, Options = desk.Options, Letters = desk.Letters, Made = me < 0 ? -1 : race.Pits[me].Count, Window = desk.Window, Rejoin = desk.Rejoin, Next = desk.Next, Doors = desk.Doors,
-            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen, CallsIn = desk.CallsIn,
+            Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen, CallsIn = desk.CallsIn, ServesFirst = me >= 0 && race.Status.ServesFirst(me), MustComeIn = race.Status.MustComeIn,
             TyresAreFree = desk.Plan is { Stops: [var next, ..] } && TyreMark.KindOf(next.Tyres) == TyreKind.Unknown && desk.TakesTyres(next),
         };
         return me >= 0 && race.Pits[me].InLane ? now.InTheLane() : now;
@@ -147,10 +151,11 @@ public sealed class StrategyOverlay : Overlay
         var (stop, (first, last)) = (now.Stop, now.Window);
         // The strategist answers within a moment after the line. Until then his last word is old.
         var (here, old) = (stop?.Lap == now.Lap, stop?.Lap < now.Lap);
-        var isCalled = here && now.CallsIn;
+        var isCalled = now.MustComeIn || (here && now.CallsIn);
         var text = now.Plan is null ? "NO PLAN YET"
-            : stop is not { } next ? "TO THE FLAG"
+            : here && now.ServesFirst ? "PENALTY FIRST"
             : isCalled ? now.PitsClosed ? "PITS CLOSED" : "BOX THIS LAP"
+            : stop is not { } next ? "TO THE FLAG"
             : !old && first < last && next.Lap >= first && next.Lap <= last ? Format.Line(buffer, $"ANY LAP {Math.Max(first, now.Lap)}\u2013{last}")
             : Format.Line(buffer, $"BOX L{next.Lap}");
         var place = Box.FromEdges(row.X, row.Y, Goal(now.Goal, race, style, list, row) - (2 * unit), row.Bottom);
