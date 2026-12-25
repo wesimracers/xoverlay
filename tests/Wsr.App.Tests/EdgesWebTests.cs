@@ -58,7 +58,7 @@ public sealed class EdgesWebTests : WebContract
 public sealed class EdgesWebMemoryTests : IDisposable
 {
     private readonly WinHttpWeb _web = new() { LivePatience = LiveSocket.Patience };
-    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(60));
+    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(200));
 
     private CancellationToken Limit => _limit.Token;
 
@@ -66,6 +66,70 @@ public sealed class EdgesWebMemoryTests : IDisposable
     {
         _web.Dispose();
         _limit.Dispose();
+    }
+
+    [Theory]
+    [InlineData(0), InlineData(1), InlineData(2), InlineData(3)]
+    public async Task Probe_of_one_kind(int kind)
+    {
+        using var server = new TestServer(async visitor =>
+        {
+            if (visitor.Header("Upgrade").Length > 0)
+            {
+                using var live = await visitor.AcceptLiveAsync();
+                await live.ReceiveAsync(new byte[100], default);
+                await live.ReceiveAsync(new byte[100], default);
+                return;
+            }
+            await visitor.WriteAsync("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+            await visitor.WriteAsync(new byte[20_000]);
+        });
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Call(kind)));
+        await Task.Delay(2000);
+        var before = GC.GetTotalMemory(forceFullCollection: true);
+        var text = $"PROBE kind {kind}: open {Wsr.App.Net.WinHttpHandle.Open} live {Wsr.App.Net.WinHttpHandle.LiveOpen}";
+        for (var round = 0; round < 5; round++) await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Call(kind)));
+        foreach (var wait in new[] { 0.1, 1, 3, 10, 20 })
+        {
+            await Task.Delay(TimeSpan.FromSeconds(wait));
+            text += $" | after {wait} s: {(GC.GetTotalMemory(forceFullCollection: true) - before) / 1024} KB, open {Wsr.App.Net.WinHttpHandle.Open} live {Wsr.App.Net.WinHttpHandle.LiveOpen}";
+        }
+        Console.WriteLine(text);
+        File.AppendAllText(Path.Combine(Environment.GetEnvironmentVariable("PROBE_OUT") ?? ".", "probe-web.txt"), text + "\r\n");
+
+        async Task Call(int number)
+        {
+            using var stop = new CancellationTokenSource();
+            switch (number)
+            {
+                case 0:
+                    using (var whole = await _web.SendAsync(WebCall.Get(server.Address("http")), Limit)) Assert.Equal(20_000, (await whole.ReadAllAsync(Limit)).Length);
+                    break;
+                case 1:
+                    using (await _web.SendAsync(WebCall.Get(server.Address("http")), Limit)) break;
+                case 2:
+                    stop.CancelAfter(number % 3);
+                    try
+                    {
+                        using var stopped = await _web.SendAsync(WebCall.Get(server.Address("http")), stop.Token);
+                        await stopped.ReadAllAsync(stop.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // At another moment every time.
+                    }
+                    break;
+                default:
+                    var watch = Stopwatch.StartNew();
+                    await using (var live = await _web.ConnectAsync(server.Address("ws"), [], Limit))
+                    {
+                        // Otherwise the second try would hide that the first one got stuck.
+                        Assert.True(watch.Elapsed < LiveSocket.Patience, $"opened after {watch.Elapsed}");
+                        await live.SendAsync(Encoding.ASCII.GetBytes("hello"), binary: false, Limit);
+                    }
+                    break;
+            }
+        }
     }
 
     [Fact]

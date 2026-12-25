@@ -16,6 +16,7 @@ internal readonly record struct WebStep(int Bytes, int Kind = 0);
 /// </summary>
 internal sealed class WinHttpHandle : IDisposable
 {
+    public static int Open, LiveOpen;
     private readonly Lock _gate = new();
     private readonly bool _live;
     private readonly nint _self;
@@ -29,6 +30,7 @@ internal sealed class WinHttpHandle : IDisposable
     public unsafe WinHttpHandle(nint handle, nint connection, bool live)
     {
         (_handle, _connection, _live) = (handle, connection, live);
+        Interlocked.Increment(ref live ? ref LiveOpen : ref Open);
         _pinned = new PinnedGCHandle<byte[]>(Buffer);
         _self = GCHandle<WinHttpHandle>.ToIntPtr(new GCHandle<WinHttpHandle>(this));
         var self = _self;
@@ -181,6 +183,7 @@ internal sealed class WinHttpHandle : IDisposable
                 (_live && result->Operation != receiving ? _outgoing : _incoming)?.TrySetException(FaultOf(result->Error));
                 break;
             case WinHttp.HandleClosing:
+                Interlocked.Decrement(ref _live ? ref LiveOpen : ref Open);
                 _incoming?.TrySetException(Ended());
                 _outgoing?.TrySetException(Ended());
                 _pinned.Dispose();
