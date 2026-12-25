@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
+using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
@@ -76,6 +77,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
                 null => "Writes on its card", ILocalVoice => "Speaks with a Windows voice", var mouth => $"Speaks with the voice of {NameOf(mouth.Provider)}",
             };
             var hears = parts.Listener is not null;
+            // He has done half of it, and would wait for an answer that cannot come.
+            if (hears && !_settings.Buttons.Has(CommandKind.Talk)) return Attention($"{speaks}. He can hear you, but you have no button to talk with him yet: choose one on his page.");
+            if (!hears && (parts.Quick.Part ?? parts.Deep.Part) is { } deaf) return Attention($"{speaks} and thinks with {NameOf(deaf.Provider)}, but he cannot hear you. {parts.Ears.Missing}".TrimEnd());
             var spent = _costs.Session.Usd;
             return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
@@ -179,7 +183,19 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         return shift.DisposeAsync().AsTask();
     }
 
-    public bool Handle(AppCommand command) => _shift?.Handle(command) ?? false;
+    public bool Handle(AppCommand command)
+    {
+        if (_shift is { } shift) return shift.Handle(command);
+        if (command.Kind != CommandKind.Talk) return false;
+        // A button that does nothing looks broken.
+        if (!command.Released)
+        {
+            const string isOff = "Your engineer is off. Switch him on on his page.";
+            _ = _with.Race.AskAsync(_ => _with.Screen.Card = EngineerCard.Empty with { Text = isOff, Clock = _with.Race.Clock }, CancellationToken.None);
+            _with.Tell(isOff);
+        }
+        return true;
+    }
 
     /// <summary>A service that is still connected is told that it is over, because it counts the minutes. But nobody waits long for that.</summary>
     public void Dispose()
@@ -192,6 +208,18 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     }
 
     // ---- the settings page ----
+
+    public TalkNow Talk => _shift is not { } shift ? new TalkNow() : new TalkNow(shift.State switch
+    {
+        LineState.Listening => TalkPhase.Listening, LineState.Thinking => TalkPhase.Thinking, LineState.Speaking => TalkPhase.Speaking, _ => TalkPhase.Silent,
+    }, shift.Talk.Heard, shift.Talk.Answer, shift.Talk.Trouble);
+
+    /// <summary>A service that fails is no reason: Windows speaks meanwhile.</summary>
+    public string Mute => _speaker.Problem.Length > 0 ? _speaker.Problem : _shift?.VoiceFault is { } fault && _parts?.Mouth.Part is null or ILocalVoice ? fault.Message : "";
+
+    public float Loudness => _microphone.Loudness;
+
+    string? IEngineerDesk.Microphone => AudioDevice.InUse(_microphone.Devices, _settings.Engineer.Microphone) is { } used ? used.Name : _microphone.KnowsDevices ? "" : null;
 
     public Crew Crew => _parts is not { } parts ? new Crew("", "", "", "", "")
         : new Crew(NameOf(parts.Mouth.Part?.Provider), NameOf(parts.Listener),

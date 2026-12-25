@@ -96,6 +96,30 @@ internal static class Planted
         ],
     };
 
+    /// <summary>
+    /// Five minutes on an oval with laps of 29 seconds, forty cars of four classes, and he drives the second fastest. Everything that is measured in laps or
+    /// minutes elsewhere is over here before it has begun: in a race like this one he said not a word between the start and the flag.
+    /// </summary>
+    public static readonly DemoScript ShortOval = new()
+    {
+        Track = new DemoTrack("Demo Speedway", 2345, new Bend(0.13f, 560, 190), new Bend(0.63f, 560, 190)),
+        Field =
+        [
+            (new("GTP", "Demo Prototype", "demogtp", 4029, 0xFFDA59, 91.5f, 48, 0.0019f, 1500, 23, 1.05f, 88), 10), (new("GTE", "Demo GTE", "demogte", 100, 0x33CEFF, 82, 38, 0.0006f, 1200, 18, 1, 90), 11),
+            (new("M2", "Demo M2", "demom2", 4073, 0xFF5888, 73.5f, 32, 0, 900, 15, 0.9f, 60), 9), (new("MX-5 Cup", "Demo MX-5", "demomx5", 74, 0xAE6BFF, 60.5f, 24, 0, 700, 13, 0.6f, 45), 10),
+        ],
+        Player = 16, Seed = 19, RaceSeconds = 300, FuelAtStart = 0.5f,
+    };
+
+    /// <summary>Invented cars of the same pace stay beside each other for whole laps, real ones do not: here only who goes by is beside him.</summary>
+    public static void Apart(Frame frame, RaceInfo info)
+    {
+        ref readonly var mine = ref frame.PlayerCar;
+        for (var car = 0; car < frame.CarCount; car++)
+            if (car != frame.PlayerIndex && info.Driver(car)?.ClassId != info.Driver(frame.PlayerIndex)?.ClassId && LapPlace.Apart(frame.Cars[car].LapFraction, mine.LapFraction) * info.Track.LengthMetres < 4.5f) return;
+        frame.Player.Beside = SideBySide.Clear;
+    }
+
     public static void Set<T>(object module, string name, T value) => module.GetType().GetProperty(name, BindingFlags.Public | BindingFlags.Instance)!.SetValue(module, value);
 
     /// <summary>The part of a module that keeps a conclusion for it.</summary>

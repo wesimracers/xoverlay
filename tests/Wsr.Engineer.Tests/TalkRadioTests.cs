@@ -138,13 +138,23 @@ public sealed class TalkRadioTests
         var stage = new TalkStage(prepare: stage => stage.HasVoice = false);
         stage.Down(Hard);
         stage.Run(1);
+        // At once, and not when he has told a whole question to nobody.
+        Assert.Equal(LineState.Speaking, stage.Radio.State);
         Assert.False(stage.Radio.Card.Listening);
+        stage.Run(4);
         stage.Up();
         stage.UntilSilent();
 
-        Assert.Equal(["I can't hear you yet. The settings show what to do."], stage.Speaker.Said);
+        Assert.Equal(["I can't hear you yet. My page shows the next step."], stage.Speaker.Said);
         Assert.Equal(("To hear you, the engineer needs a key.", ""), (stage.Radio.Card.Text, stage.Radio.Card.Speaker));
+        Assert.Equal(new LastTalk("", "I can't hear you yet. My page shows the next step.", "To hear you, the engineer needs a key."), stage.Radio.Talk);
         Assert.Equal(0, stage.Microphone.Opened);
+
+        // The ears have come: what was missing is no news any more.
+        stage.HasVoice = true;
+        stage.Radio.Use(stage.Setup);
+        stage.Run(0.1);
+        Assert.Equal(LastTalk.None, stage.Radio.Talk);
     }
 
     [Fact]
@@ -159,7 +169,39 @@ public sealed class TalkRadioTests
         stage.Ask(Hard).UntilSilent();
         Assert.Equal("I can't hear you. Check your microphone.", stage.Speaker.Said[^1]);
         Assert.Equal("The microphone is silent.", stage.Radio.Card.Text);
+        Assert.Equal(("", "The microphone is silent."), (stage.Radio.Talk.Heard, stage.Radio.Talk.Trouble));
         Assert.Equal(0, stage.Quick.Started);
+
+        // The next press is a new one, and nothing of the old trouble stands there any more.
+        stage.Down(Hard);
+        stage.Run(0.1);
+        Assert.Equal(LastTalk.None, stage.Radio.Talk);
+    }
+
+    /// <summary>His page shows it without a game: what was understood, and what he has answered.</summary>
+    [Fact]
+    public void The_last_talk_is_kept_for_his_page_and_his_own_calls_do_not_belong_to_it()
+    {
+        var stage = new TalkStage();
+        stage.Ask(Hard).UntilSilent();
+        var talk = stage.Radio.Talk;
+        Assert.Equal((Hard, ""), (talk.Heard, talk.Trouble));
+        Assert.True(talk.Answer.Length > 0);
+        stage.Radio.Say(new Call("flag.last-lap", new FactSheet(default, sendNames: false).Block("session").Word("last_lap", "yes")));
+        stage.UntilSilent();
+        stage.Radio.Hello();
+        stage.UntilSilent();
+        Assert.Equal(talk, stage.Radio.Talk);
+    }
+
+    /// <summary>"One, two, three" is no question, but he has heard it: "I didn't get that" would send him looking for a fault that is not there.</summary>
+    [Fact]
+    public void Without_a_game_he_says_that_he_hears_the_driver_also_when_he_does_not_know_an_answer()
+    {
+        var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep, stage.Race.Runs) = (false, false, false));
+        stage.Ask("One, two, three.").UntilSilent();
+        Assert.StartsWith("I hear you, but I don't know that.", Assert.Single(stage.Speaker.Said), StringComparison.Ordinal);
+        Assert.Equal("One, two, three.", stage.Radio.Talk.Heard);
     }
 
     [Fact]
@@ -462,8 +504,8 @@ public sealed class TalkRadioTests
 
     [Theory]
     [InlineData("own_limit", "Your spending limit is reached. I keep going with the basics.")]
-    [InlineData("no_key", "I can't hear you yet. The settings show what to do.")]
-    [InlineData("ears_off", "I can't hear you yet. The settings show what to do.")]
+    [InlineData("no_key", "I can't hear you yet. My page shows the next step.")]
+    [InlineData("ears_off", "I can't hear you yet. My page shows the next step.")]
     [InlineData("ears_lost", "I lost you there. Ask me again in a moment.")]
     public void What_keeps_him_from_listening_is_told_as_soon_as_the_driver_has_finished(string code, string said)
     {

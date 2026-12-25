@@ -1,3 +1,5 @@
+using Wsr.Core.Settings;
+
 namespace Wsr.Core.Buttons;
 
 /// <summary>A controller that is plugged in.</summary>
@@ -26,6 +28,19 @@ public sealed record ButtonsNow
     public IReadOnlyList<string> Missing { get; init; } = [];
     /// <summary>What keeps buttons from working, in whole sentences.</summary>
     public IReadOnlyList<string> Problems { get; init; } = [];
+
+    /// <summary>A controller that gets its first job is remembered from now on.</summary>
+    public void Remember(ButtonSettings settings, string button)
+    {
+        if (!InputId.TryParse(button, out var input) || settings.Devices.Exists(device => device.Id == input.Device) || Controllers.FirstOrDefault(controller => controller.Entry.Id == input.Device) is not { } fresh) return;
+        var entry = new InputDevice { Id = fresh.Entry.Id, Name = fresh.Entry.Name };
+        DeviceMatcher.Learn(entry, fresh.Found);
+        settings.Devices.Add(entry);
+    }
+
+    /// <summary>"Button 8 on SC-Link Hub", "F9".</summary>
+    public string NameOf(ButtonSettings settings, string button) => !InputId.TryParse(button, out var input) ? button
+        : input.Kind == InputKind.Key ? ButtonWords.NameOf(input) : $"{ButtonWords.NameOf(input)} on {ButtonWords.PlaceOf(input, settings.Devices.Concat(Controllers.Select(controller => controller.Entry)))}";
 }
 
 /// <summary>What the buttons page needs from the part that reads keyboard, mouse and controllers. All members belong to the window thread.</summary>

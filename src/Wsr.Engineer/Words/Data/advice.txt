@@ -193,6 +193,20 @@ es    calm  Tu punto fuerte está {fight.where}. | Esta vale {fight.place}. Tu p
 es    warm  Tu punto fuerte está {fight.where}. Aprovecha. | Esta cuenta, vale {fight.place}. Tu punto fuerte está {fight.where}, aprovecha.
 es    tough Tu punto fuerte está {fight.where}. Ataca ahí. | Esta vale {fight.place}. Tu punto fuerte está {fight.where}. Ataca ahí.
 
+# In a short race, where nobody can say yet where he is stronger.
+[race.close] 2
+? fight.he_is=behind fight.place
+en    any  Car behind is your rival for {fight.place}.
+pt-BR any  O de trás briga com você por {fight.place}.
+pt-PT any  O de trás luta contigo por {fight.place}.
+es-ES any  El de detrás es tu rival por {fight.place}.
+es-419 any  El de atrás es tu rival por {fight.place}.
+? fight.he_is=ahead fight.place
+en    any  Car ahead is your rival for {fight.place}.
+pt-BR any  O da frente briga com você por {fight.place}.
+pt-PT any  O da frente luta contigo por {fight.place}.
+es    any  El de delante es tu rival por {fight.place}.
+
 [race.he-stops] 3
 ? fight.he_stops=yes fight.he_is=behind
 en    calm  He still has to stop. Let him go. | He still has to stop and you don't. Let him go, there is no need to fight.
@@ -388,6 +402,30 @@ en    any  {road_behind.cars} behind, {road_behind.gap_s}.
 pt    any  {road_behind.cars} atrás, a {road_behind.gap_s}.
 es-ES any  {road_behind.cars} detrás, a {road_behind.gap_s}.
 es-419 any  {road_behind.cars} atrás, a {road_behind.gap_s}.
+
+? road_behind.class
+en    any  {road_behind.class} behind, {road_behind.gap_s}.
+pt    any  {road_behind.class} atrás, a {road_behind.gap_s}.
+es-ES any  {road_behind.class} detrás, a {road_behind.gap_s}.
+es-419 any  {road_behind.class} atrás, a {road_behind.gap_s}.
+
+# The first time in a short race or on a short oval.
+[traffic.first] 2
+? road_behind.gap_trend=closing road_behind.gap_s road_behind.cars road_behind.class
+en    any  {road_behind.cars} coming, {road_behind.class}. | {road_behind.cars} coming, {road_behind.class}, {road_behind.gap_s}. Hold your line.
+pt-BR any  {road_behind.cars} chegando, {road_behind.class}. | {road_behind.cars} chegando, {road_behind.class}, a {road_behind.gap_s}. Mantém a linha.
+pt-PT any  {road_behind.cars} a chegar, {road_behind.class}. | {road_behind.cars} a chegar, {road_behind.class}, a {road_behind.gap_s}. Mantém a linha.
+es    any  {road_behind.cars} por detrás, {road_behind.class}. | {road_behind.cars} por detrás, {road_behind.class}, a {road_behind.gap_s}. Mantén la línea.
+? road_behind.gap_trend=closing road_behind.gap_s road_behind.cars
+en    any  {road_behind.cars} coming. | {road_behind.cars} coming, {road_behind.gap_s}. Hold your line.
+pt-BR any  {road_behind.cars} chegando. | {road_behind.cars} chegando, a {road_behind.gap_s}. Mantém a linha.
+pt-PT any  {road_behind.cars} a chegar. | {road_behind.cars} a chegar, a {road_behind.gap_s}. Mantém a linha.
+es    any  {road_behind.cars} por detrás. | {road_behind.cars} por detrás, a {road_behind.gap_s}. Mantén la línea.
+? road_behind.gap_trend=closing road_behind.gap_s road_behind.class
+en    any  {road_behind.class} coming, {road_behind.gap_s}. | {road_behind.class} coming, {road_behind.gap_s}. Hold your line.
+pt-BR any  {road_behind.class} chegando, a {road_behind.gap_s}. | {road_behind.class} chegando, a {road_behind.gap_s}. Mantém a linha.
+pt-PT any  {road_behind.class} a chegar, a {road_behind.gap_s}. | {road_behind.class} a chegar, a {road_behind.gap_s}. Mantém a linha.
+es    any  Llega un {road_behind.class}, a {road_behind.gap_s}. | Llega un {road_behind.class}, a {road_behind.gap_s}. Mantén la línea.
 
 [traffic.cheapest] 4 cheap.where
 en    any  Let faster cars go {cheap.where}. | Let faster cars go {cheap.where}. It costs nothing there.

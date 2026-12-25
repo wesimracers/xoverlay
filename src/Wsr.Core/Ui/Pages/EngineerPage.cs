@@ -9,10 +9,29 @@ namespace Wsr.Core.Ui.Pages;
 /// <param name="Missing">What keeps a part from working and what to do about it. Empty = everybody is there.</param>
 public sealed record Crew(string Voice, string Ears, string Quick, string Deep, string Missing);
 
+public enum TalkPhase : byte { Silent, Listening, Thinking, Speaking }
+
+/// <summary>The last talk with him over the talk button, also without a game.</summary>
+/// <param name="Heard">What was understood of the driver. Empty = nothing.</param>
+/// <param name="Answer">What came back.</param>
+/// <param name="Trouble">What keeps him from hearing and what to do about it. Empty = nothing.</param>
+public sealed record TalkNow(TalkPhase Phase = TalkPhase.Silent, string Heard = "", string Answer = "", string Trouble = "");
+
 /// <summary>What the page needs from the engineer. The app implements it; everything answers at once from what is known already.</summary>
 public interface IEngineerDesk
 {
     Crew Crew { get; }
+
+    TalkNow Talk { get; }
+
+    /// <summary>Why the driver may not hear him, and what to do: Windows has no voice, no speaker, turned down. Empty = nothing that we know of.</summary>
+    string Mute { get; }
+
+    /// <summary>How loud it is at the microphone, 0..1. 0 as long as nobody holds the talk button.</summary>
+    float Loudness { get; }
+
+    /// <summary>Name of the microphone that is used. Empty = there is none, null = Windows has not answered yet.</summary>
+    string? Microphone { get; }
 
     /// <summary>Voices of the service that speaks now, in the driver's language.</summary>
     IReadOnlyList<(string Id, string Title)> Voices { get; }
@@ -67,14 +86,14 @@ public sealed class EngineerPage : Page
     private static readonly (float, string)[] MonthLimits = [(0, "No limit"), (5, "$5"), (10, "$10"), (20, "$20"), (50, "$50"), (100, "$100")];
 
     private readonly KeyBox _keyBox = new();
-    private readonly EarsCard _ears = new();
+    private readonly TalkCard _talk = new();
     /// <summary>The service whose key goes with one more click.</summary>
     private string _removing = "";
 
     public override string Title => "Engineer";
     public override int Icon => Shapes.Microphone;
-    public override double RefreshEvery => 1;
-    public override IReadOnlyList<(string What, string Words)> Topics => [(EarsCard.Title, "free ears speech recognition listen hear understand offline without internet key")];
+    public override double RefreshEvery => _talk.RefreshEvery;
+    public override IReadOnlyList<(string What, string Words)> Topics => [(TalkCard.Title, "talk button push speak microphone free ears speech recognition listen hear understand offline without internet key")];
 
     public override void Draw(Ui ui, IAppModel app)
     {
@@ -85,23 +104,22 @@ public sealed class EngineerPage : Page
         if (!engineer.On) ui.Paragraph(whenOff, UiTheme.Soft);
         if (engineer.On)
         {
-            changed |= DrawWarning(ui, engineer);
-            // Whoever has a key that also listens needs them less. For all others they are the first thing to know.
-            var isHeard = AiService.All.Any(service => service.Listens && app.Service<ISecretStore>().Has(service.Id));
-            if (!isHeard) changed |= _ears.Draw(ui, app);
+            // One step after the other: the note first, he says nothing before it is read.
+            var mayTalk = !DrawsWarning(ui, engineer);
+            changed |= mayTalk ? _talk.Draw(ui, app) : DrawWarning(ui, engineer);
             changed |= DrawKeys(ui, app, engineer);
-            if (isHeard) changed |= _ears.Draw(ui, app);
             changed |= DrawManner(ui, app, engineer);
             changed |= DrawCost(ui, app, engineer);
             using (ui.Card())
-                if (ui.More("Who does what, devices")) changed |= DrawCrew(ui, app, engineer);
+                if (ui.More("Who does what, headphones")) changed |= DrawCrew(ui, app, engineer);
         }
         if (changed) app.Save(ui.SameStep);
     }
 
+    private static bool DrawsWarning(Ui ui, EngineerSettings engineer) => engineer.WarningAccepted < WarningVersion && ui.Filter.Length == 0;
+
     private static bool DrawWarning(Ui ui, EngineerSettings engineer)
     {
-        if (engineer.WarningAccepted >= WarningVersion || ui.Filter.Length > 0) return false;
         using var card = ui.Card("Before you race with him");
         ui.Paragraph(WarningText);
         ui.Space(6);
@@ -133,8 +151,7 @@ public sealed class EngineerPage : Page
         if (!first && app.Service<IEngineerDesk>().Crew.Missing is { Length: > 0 } missing) ui.Notice(missing, UiTheme.Warn, Shapes.Info);
         foreach (var service in known)
         {
-            var note = app.Service<IEngineerDesk>().KeyNote(service.Id);
-            if (!ui.Row(service.Name, $"{service.Does}. {(note.Length > 0 ? note : "Key saved.")} {service.Note}".TrimEnd(), 90, out var place)) continue;
+            if (!ui.Row(service.Name, WhatItDoes(app, service), 90, out var place)) continue;
             place = place.Inset(0, (place.Height - ui.Px(32)) / 2);
             if (_removing != service.Id)
             {
@@ -168,6 +185,21 @@ public sealed class EngineerPage : Page
         if (ui.ButtonAt(line with { Width = width, Height = ui.Px(34) }, button)) plan.Begin();
         using (ui.Column(new Box(line.Right - beside, line.Y + Math.Max(0, (ui.Px(34) - (lines * ui.Px(18))) / 2), beside, line.Height))) ui.Paragraph(about, UiTheme.Soft, ui.Small);
         return changed;
+    }
+
+    /// <summary>
+    /// What a key is good for, with what it is not good for: a brain alone is deaf and mute, and whoever has just pasted his first key would wait for an
+    /// answer that never comes.
+    /// </summary>
+    internal static string WhatItDoes(IAppModel app, AiService service)
+    {
+        var desk = app.Service<IEngineerDesk>();
+        var (note, crew) = (desk.KeyNote(service.Id), desk.Crew);
+        var saved = note.Length > 0 ? note : "Key saved.";
+        if (service.Listens) return $"{service.Does}. {saved} {service.Note}".TrimEnd();
+        var hears = !EarsCard.Hears(app) ? "To hear you he needs his free ears or a key for ChatGPT, Gemini or Grok." : crew.Ears.Length == 0 || crew.Ears == EarsCard.Name ? "His free ears hear you." : $"{crew.Ears} hears you.";
+        var speaks = crew.Voice.Length == 0 ? "" : crew.Voice.StartsWith("Windows", StringComparison.Ordinal) ? " He speaks with the voice of Windows." : $" He speaks with the voice of {crew.Voice}.";
+        return $"{saved} He thinks with it, but it cannot hear you and it cannot speak. {hears}{speaks}";
     }
 
     // ---- how he talks ----
@@ -264,7 +296,6 @@ public sealed class EngineerPage : Page
         changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");
-        changed |= ui.Choice("Microphone", ref engineer.Microphone, [("", "As in Windows"), .. desk.Microphones], desk.MicrophoneNote);
         changed |= ui.Choice("Headphones or speakers", ref engineer.Speaker, [("", "As in Windows"), .. desk.Speakers]);
         changed |= ui.Toggle("Radio sound", ref engineer.RadioSound, "Like the radio in a real car.");
         changed |= ui.Toggle("Leave flags to Le Mans Ultimate", ref engineer.LeaveFlagsToGame, "Its race director reads out flags and penalties already.");
@@ -367,7 +398,7 @@ internal sealed class KeyBox
         try
         {
             secrets.Write(service.Id, key);
-            ui.Toast($"Key of {service.Name} {(key is null ? "removed" : "saved")}.");
+            ui.Toast($"Key of {service.Name} {(key is null ? "removed." : service.Listens ? "saved." : "saved. He thinks with it, but it cannot hear you.")}");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
         {

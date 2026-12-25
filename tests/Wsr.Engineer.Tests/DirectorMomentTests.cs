@@ -163,10 +163,11 @@ public sealed class DirectorMomentTests
     {
         var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 0, RaceLaps = 8 });
         race.To(7, 0.05f);
+        var before = race.Said.Count();
         race.Goal = Push;
         Assert.True(race.Until(() => race.Race.Laps[race.Race.Me].Finished));
         race.Run(30);
-        Assert.Equal(["flag.last-lap", "flag.finish"], race.Said);
+        Assert.Equal(["flag.last-lap", "flag.finish"], race.Said.Skip(before));
     }
 
     /// <summary>"Your best yet, thirty-five seven", and two laps later again "thirty-five seven": he hears tenths, so a hundredth less is no news.</summary>

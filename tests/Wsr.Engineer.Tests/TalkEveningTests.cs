@@ -226,7 +226,8 @@ public sealed class TalkEveningTests
             Note("button up");
             _stage.Up();
             // Who only reads sees all the time that he thinks. Who hears him gets a word soon, whatever the services do.
-            if (_stage.Now - _downs[^1] > 0.26 && !_stage.Speaker.Dead) _asked.Add((_question, _stage.Now, _stage.Writes ? 130 : 9));
+            // Without ears he has said that he hears nothing as soon as the button was down.
+            if (_stage.Now - _downs[^1] > 0.26 && !_stage.Speaker.Dead) _asked.Add((_question, _stage.Setup.Line is null ? _downs[^1] : _stage.Now, _stage.Writes ? 130 : 9));
         }
 
         private void Say(int urgency)
@@ -282,7 +283,8 @@ public sealed class TalkEveningTests
             _stage.Run(TalkStage.Step);
             var (state, playing) = (_stage.Radio.State, _stage.Speaker.IsPlaying);
             if (playing && state != LineState.Speaking) Fail($"sound is heard, but he says he is {state}");
-            if (_isDown && state != LineState.Listening) Fail($"the button is down, but he is {state}");
+            // Without ears he does not listen: he has said so at once, however long the button stays down.
+            if (_isDown && state != LineState.Listening && _stage.Setup.Line is not null) Fail($"the button is down, but he is {state}");
             if (_stage.Radio.Last is not { } last || last == _last) return;
             // He never believes that more was heard than really was, a word that was half out aside. It may be less: how long a
             // sentence takes is a guess as long as its end has not arrived.
@@ -304,7 +306,7 @@ public sealed class TalkEveningTests
             var text = _stage.Texts[number];
             if (!_diary.LastOrDefault("").EndsWith(text, StringComparison.Ordinal)) Note($"sound: {text}");
             if (text.Contains(Wrong, StringComparison.Ordinal)) Fail($"a sentence that is wrong: \"{text}\"");
-            if (_isDown) Fail($"\"{text}\" while the driver talks");
+            if (_isDown && _stage.Setup.Line is not null) Fail($"\"{text}\" while the driver talks");
             for (var question = 0; question < _question; question++)
                 if (text.Contains(Name(question), StringComparison.Ordinal) && !text.StartsWith("This is call", StringComparison.Ordinal)) Fail($"\"{text}\" answers question {question}, and {_question} was asked since");
             // Two that speak at once: something of somebody else has not come to its end.

@@ -37,6 +37,10 @@ internal sealed record EngineerSurroundings
     public required Action<Action<AppSettings>> Change { get; init; }
     /// <summary>For the other parts of the app. Any thread.</summary>
     public required Action<AppCommand> Send { get; init; }
+    /// <summary>His page shows something else now. Any thread.</summary>
+    public Action Shown { get; init; } = static () => { };
+    /// <summary>For a driver who sits before no game and would see nothing on a card: one sentence, and a click on it opens his page. Any thread.</summary>
+    public Action<string> Tell { get; init; } = static _ => { };
 }
 
 /// <summary>
@@ -81,7 +85,11 @@ internal sealed class EngineerShift : IAsyncDisposable
         {
             if (!_director.Handle(new AppCommand(CommandKind.Talk), race, tapped: true)) _with.Send(new AppCommand(CommandKind.Mark));
         });
-        _radio.Changed += () => OnRaceThread(ShowCard);
+        _radio.Changed += () =>
+        {
+            OnRaceThread(ShowCard);
+            with.Shown();
+        };
         _pits.Changed += () => OnRaceThread(ShowCard);
         _director.SwitchedOff += kind => _with.Change(all =>
         {
@@ -91,6 +99,9 @@ internal sealed class EngineerShift : IAsyncDisposable
     }
 
     public LineState State => _radio.State;
+
+    /// <summary>What came of the last press of the talk button.</summary>
+    public LastTalk Talk => _radio.Talk;
 
     /// <summary>Why the chosen voice does not work now. Null when it does.</summary>
     public AiError? VoiceFault => _radio.VoiceFault;
@@ -175,8 +186,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         switch (command.Kind)
         {
             case CommandKind.Talk or CommandKind.QuickAsk or CommandKind.RepeatLast or CommandKind.QuietEngineer or CommandKind.ProveIt when !_mayTalk:
-                var note = EngineerCard.Empty with { Text = "Please read the note on the Engineer page of the settings first.", Clock = _with.Race.Clock };
-                if (!command.Released) OnRaceThread(_ => _with.Screen.Card = note);
+                if (!command.Released) Note("Please read the note on the Engineer page of the settings first.");
                 return true;
             case CommandKind.Talk:
                 if (command.Released) _radio.Up();
@@ -206,6 +216,14 @@ internal sealed class EngineerShift : IAsyncDisposable
                 return false;
             default: return false;
         }
+    }
+
+    /// <summary>He may not speak, so it is written where the driver looks: on the card, or without a game beside the clock.</summary>
+    private void Note(string text)
+    {
+        var note = EngineerCard.Empty with { Text = text, Clock = _with.Race.Clock };
+        OnRaceThread(_ => _with.Screen.Card = note);
+        _with.Tell(text);
     }
 
     /// <summary>After this nothing is heard and nothing is open.</summary>

@@ -138,8 +138,19 @@ internal abstract class Notice(string kind)
 
     protected static int LapOf(RaceState race) => race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
 
-    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track.</summary>
-    internal static float LapTime(RaceState race) => race.Me >= 0 && race.Pace[race.Me].Typical is > 0 and var known ? known : 100;
+    /// <summary>Seconds of a normal lap of his; until he has shown one, of a usual track, or what the game expects on a short oval.</summary>
+    internal static float LapTime(RaceState race) => race.Me < 0 ? 100 : race.Pace[race.Me].Typical is > 0 and var known ? known : race.Info.Driver(race.Me)?.ReferenceLap is > 0 and < ShortLap and var expected ? expected : 100;
+
+    /// <summary>Seconds: a race that is over before a stop, the fuel or a tyre decides anything.</summary>
+    private const double Sprint = 1500;
+    /// <summary>Seconds: on such a lap everything comes twice as often as elsewhere.</summary>
+    internal const float ShortLap = 60;
+
+    /// <summary>He races, and it is a short one.</summary>
+    protected static bool IsSprint(RaceState race) => IsRacing(race) && race.Session.TimeGone + race.Finish.SecondsToGo < Sprint;
+
+    /// <summary>The same for a long race on a short oval.</summary>
+    protected static bool IsQuick(RaceState race) => IsSprint(race) || (IsRacing(race) && LapTime(race) < ShortLap);
 
     /// <summary>The race is on and the driver is still in it.</summary>
     protected static bool IsRacing(RaceState race) => race.Me >= 0 && race.Session is { IsRace: true, Phase: SessionPhase.Racing } && !race.Laps[race.Me].Finished;

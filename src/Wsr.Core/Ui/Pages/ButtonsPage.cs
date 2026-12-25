@@ -290,7 +290,7 @@ public sealed partial class ButtonsPage : Page
 
     /// <summary>The button works, but what it is for does not yet.</summary>
     private string MissingFor(AppCommand job) => job.IsForChat && _app.Settings.Chat is { Twitch: false, YouTube: false, Discord: false } ? "The chat is off."
-        : job.Kind != CommandKind.Talk ? "" : !_app.Settings.Engineer.On ? "The engineer is off." : _app.Service<IEngineerDesk>().Crew.Ears.Length == 0 ? "Needs a key." : "";
+        : job.Kind != CommandKind.Talk ? "" : !_app.Settings.Engineer.On ? "The engineer is off." : EarsCard.Hears(_app) ? "" : "He cannot hear you yet.";
 
     /// <summary>Without this hint a button would seem dead: the profile goes first.</summary>
     private string? ReplacedBy(Mapping line, bool always) => always && ButtonCheck.IsReplaced(line, Shown, Settings) ? $"Another job under \"{ListTitle}\" goes first." : null;
