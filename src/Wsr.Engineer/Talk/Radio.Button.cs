@@ -40,6 +40,8 @@ public sealed partial class Radio
         public int Rate { get; init; }
         public Link? Line { get; set; }
         public bool IsHeard { get; set; }
+        /// <summary>So many seconds the microphone has needed to wake up. What he has said until then is lost.</summary>
+        public double Deaf { get; set; }
         /// <summary>Why nobody can understand him. Known already while he talks, and told when he is done.</summary>
         public AiError? Fault { get; set; }
         public bool IsUp { get; set; }
@@ -57,8 +59,25 @@ public sealed partial class Radio
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
+        /// <summary>What the ears have written down, before the app put it right. Empty = the same.</summary>
+        public string AsHeard { get; init; } = "";
+        /// <summary>What they may have heard instead.</summary>
+        public string Other { get; init; } = "";
+        /// <summary>0 to 1, NaN when the ears do not say.</summary>
+        public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure { get; init; } = true;
+        public bool IsSure => Noise.IsSure(Certainty);
+        /// <summary>The text for a brain. Where the ears were in doubt it learns that, because it knows best what makes sense.</summary>
+        public string ForBrain
+        {
+            get
+            {
+                const float clear = 0.9f;
+                var others = new[] { AsHeard, Other }.Where(guess => guess.Length > 0 && guess != Text).Select(guess => $"\"{guess}\"").ToList();
+                var doubt = $"{(Certainty is > 0 and < clear ? $", {Certainty * 100:0} % certain" : "")}{(others.Count > 0 ? $", it may have been {string.Join(" or ", others)}" : "")}";
+                return doubt.Length > 0 ? $"{Text} [not heard clearly{doubt}]" : Text;
+            }
+        }
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -138,7 +157,11 @@ public sealed partial class Radio
     {
         if (_press != press) return;
         // The knock says: now I hear you. Some microphones take half a second to wake up.
-        if (!press.IsHeard) _speaker.Click(down: true);
+        if (!press.IsHeard)
+        {
+            _speaker.Click(down: true);
+            press.Deaf = Math.Max(0, Now - press.Since - (sound.Length / 2.0 / press.Rate));
+        }
         press.IsHeard = true;
         press.Kept?.Add(sound);
         if (press.Line is { } line) Send(line, sound);
@@ -261,7 +284,7 @@ public sealed partial class Radio
                 GiveUp();
                 Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, IsSure = Noise.IsSure(asked.Certainty) }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, AsHeard = asked.AsHeard, Other = asked.Other, Certainty = asked.Certainty }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);

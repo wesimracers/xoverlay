@@ -209,7 +209,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void OpenSettings()
     {
         _store.ReloadIfNewer();
-        MainWindow.Open(_shell, this, _tray.AppIcon, Folders.Own);
+        MainWindow.Open(_shell, this, _tray.AppIcon);
     }
 
     private void SwitchLayout(string name)
