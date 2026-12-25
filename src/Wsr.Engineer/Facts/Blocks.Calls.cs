@@ -242,7 +242,7 @@ internal sealed partial class Blocks
             // "P six in class, P six overall" says the same thing twice.
             var place = _order.PlaceOf(race.Me);
             if (race.Strategy.NetPosition == place) Sheet.Drop("me.net_place");
-            if (_order.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
+            if (race.Standings.PlaceInAll(race.Me) == place) Sheet.Drop("me.place_all");
         }
         const int aSeries = 3;
         if (call == "praise.clean" && CleanLaps(race.Laps[race.Me].All) < aSeries) Sheet.Drop("me.clean_laps");
