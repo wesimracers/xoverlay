@@ -1,150 +1,19 @@
 set -o pipefail
 mkdir -p out
-mkdir -p out/n1 tools/tmp
-cat > tools/tmp/lib.ps1 <<'EOF_LIB'
-# Drives the finished app like a person: finds things by the names a screen reader gets, clicks with the real mouse, takes pictures.
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
-Add-Type @'
-using System; using System.Runtime.InteropServices; using System.Text; using System.Collections.Generic;
-public static class W {
-  [StructLayout(LayoutKind.Sequential)] public struct R { public int L,T,Rr,B; }
-  [DllImport("user32")] public static extern bool SetCursorPos(int x,int y);
-  [DllImport("user32")] public static extern void mouse_event(uint f,int x,int y,int d,UIntPtr e);
-  [DllImport("user32")] public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
-  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c,string t);
-  [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h,out R r);
-  [DllImport("user32")] public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int hh,bool p);
-  [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr h);
-  [DllImport("user32")] public static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32")] public static extern bool PostMessageW(IntPtr h,uint m,IntPtr w,IntPtr l);
-  [DllImport("user32")] public static extern bool SetProcessDPIAware();
-  [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h,StringBuilder s,int n);
-  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int GetClassNameW(IntPtr h,StringBuilder s,int n);
-  public delegate bool Each(IntPtr h, IntPtr l);
-  [DllImport("user32")] public static extern bool EnumWindows(Each e, IntPtr l);
-  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] public struct M { [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string N; public short a,b,Size,c; public int Fields; public int X,Y,O,F; public short d,e,f,g,h; [MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)] public string Form; public short L; public int Bits,Wi,He,Fl,Fr; public int i1,i2,i3,i4,i5,i6,i7,i8; }
-  [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int ChangeDisplaySettingsW(ref M m,int f);
-  public static int Size(int w,int h) { var m=new M(); m.Size=(short)Marshal.SizeOf(typeof(M)); m.Fields=0x180000; m.Wi=w; m.He=h; return ChangeDisplaySettingsW(ref m,0); }
-  public static string Text(IntPtr h) { var s=new StringBuilder(200); GetWindowTextW(h,s,200); return s.ToString(); }
-  public static string Kind(IntPtr h) { var s=new StringBuilder(200); GetClassNameW(h,s,200); return s.ToString(); }
-  public static string[] Of(string kind) { var l=new List<string>(); EnumWindows((h,x)=>{ if(Kind(h)==kind){ R r; GetWindowRect(h,out r); l.Add(Text(h)+"|"+(IsWindowVisible(h)?"seen":"hidden")+"|"+r.L+","+r.T+" "+(r.Rr-r.L)+"x"+(r.B-r.T)); } return true; },IntPtr.Zero); l.Sort(); return l.ToArray(); }
-}
-'@
-if (-not ("D" -as [type])) { [W]::SetProcessDPIAware() | Out-Null }
-$script:n = 0
-function Shot($name) {
-    $script:n++
-    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $picture = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-    $g = [System.Drawing.Graphics]::FromImage($picture); $g.CopyFromScreen(0, 0, 0, 0, $picture.Size)
-    $picture.Save(('{0}/{1:D2}-{2}.png' -f $Out, $script:n, $name)); $g.Dispose(); $picture.Dispose()
-}
-function Window { [W]::FindWindowW('wesimracers.window', [NullString]::Value) }
-function Wait-Window($seconds = 20) {
-    for ($i = 0; $i -lt $seconds * 5; $i++) { if ((Window) -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 600; return $true }; Start-Sleep -Milliseconds 200 }
-    Write-Host "PROBLEM no window after $seconds s"; return $false
-}
-function Nodes {
-    $h = Window
-    if ($h -eq [IntPtr]::Zero) { return @() }
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
-    @($root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition))
-}
-function List($title) {
-    Write-Output "=== $title"
-    foreach ($e in (Nodes)) {
-        try { $c = $e.Current; $r = $c.BoundingRectangle
-            '{0,-10} {1}{2}{3} [{4:F0},{5:F0} {6:F0}x{7:F0}]{8}' -f ($c.ControlType.ProgrammaticName -replace 'ControlType\.', ''), $c.Name, $(if ($c.HelpText) { "  <<$($c.HelpText)>>" }), $(if (-not $c.IsEnabled) { ' (off)' }), $r.X, $r.Y, $r.Width, $r.Height, $(if ($c.IsOffscreen) { ' offscreen' })
-        } catch { "gone: $_" }
-    }
-}
-function Find($name, $which = 0) {
-    $found = @(Nodes | Where-Object { $_.Current.Name -eq $name })
-    if ($found.Count -eq 0) { $found = @(Nodes | Where-Object { $_.Current.Name -like "$name*" }) }
-    if ($found.Count -le $which) { Write-Output "PROBLEM not found: $name" | Out-Host; return $null }
-    $buttons = @($found | Where-Object { $_.Current.ControlType.ProgrammaticName -ne 'ControlType.Text' })
-    if ($buttons.Count -gt $which) { $buttons[$which] } else { $found[$which] }
-}
-function ClickAt($x, $y) {
-    [W]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 120
-    [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 450
-}
-function Click($name, $which = 0) {
-    $e = Find $name $which
-    if (-not $e) { return }
-    $r = $e.Current.BoundingRectangle
-    ClickAt ([int]($r.X + $r.Width / 2)) ([int]($r.Y + $r.Height / 2))
-}
-function Drag($x1, $y1, $x2, $y2) {
-    [W]::SetCursorPos($x1, $y1) | Out-Null; Start-Sleep -Milliseconds 150
-    [W]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 100
-    for ($i = 1; $i -le 12; $i++) { [W]::SetCursorPos([int]($x1 + ($x2 - $x1) * $i / 12), [int]($y1 + ($y2 - $y1) * $i / 12)) | Out-Null; Start-Sleep -Milliseconds 25 }
-    Start-Sleep -Milliseconds 100; [W]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 500
-}
-function Wheel([int]$notches, [int]$x, [int]$y) { [W]::SetCursorPos($x, $y) | Out-Null; for ($i = 0; $i -lt [Math]::Abs($notches); $i++) { [W]::mouse_event(0x800, 0, 0, $(if ($notches -gt 0) { -120 } else { 120 }), [UIntPtr]::Zero); Start-Sleep -Milliseconds 30 }; Start-Sleep -Milliseconds 300 }
-function Key($code) { [W]::keybd_event($code, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [W]::keybd_event($code, 0, 2, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200 }
-function Overlays { [W]::Of('wesimracers.overlay') }
-
-function Wait-For($name, $seconds = 60) {
-    for ($i = 0; $i -lt $seconds * 2; $i++) { if (@(Nodes | Where-Object { $_.Current.Name -like "*$name*" }).Count) { Write-Host "came after $($i / 2) s: $name"; return }; Start-Sleep -Milliseconds 500 }
-    Write-Host "PROBLEM did not come in $seconds s: $name"
-}
-function SendText($text) { [System.Windows.Forms.SendKeys]::SendWait($text); Start-Sleep -Milliseconds 400 }
-# On a page that is longer than the window: down until the thing is to be seen, then click.
-function Seek($name, $which = 0) {
-    for ($i = 0; $i -lt 40; $i++) {
-        $e = Find $name $which
-        if (-not $e) { return }
-        if (-not $e.Current.IsOffscreen) { Click $name $which; return }
-        Wheel 3 1000 600
-    }
-    Write-Host "PROBLEM never on the screen: $name"
-}
-function Top { Wheel -60 1000 600 }
-$names = @{ iracing = 'iRacingSim64DX11'; lmu = 'Le Mans Ultimate'; rf2 = 'rFactor2' }
-function Play($kind, $more, $wait = 11) { Copy-Item "$Game/Wsr.Pretender.exe" "$Game/$($names[$kind]).exe" -Force; $script:running = Start-Process "$Game/$($names[$kind]).exe" -ArgumentList (@($kind) + $more) -PassThru; Start-Sleep $wait }
-function End-Game { if ($script:running -and -not $script:running.HasExited) { $script:running.Kill() }; Start-Sleep 5 }
-EOF_LIB
-cat > tools/tmp/n1.ps1 <<'EOF_FIRST'
-param([string]$App, [string]$Game, [string]$Out)
-$ErrorActionPreference = 'Continue'
-New-Item -ItemType Directory -Force $Out | Out-Null
-$Out = (Resolve-Path $Out).Path; $App = (Resolve-Path $App).Path; $Game = (Resolve-Path $Game).Path
-. "$PSScriptRoot/lib.ps1"
-Write-Output "display: $([W]::Size(1920, 1080))"
-function Say($what) { Write-Output "##### $what $((Get-Date).ToString('HH:mm:ss'))" }
-function Texts($title) { Write-Output "=== $title"; foreach ($e in (Nodes)) { try { $c = $e.Current; $kind = $c.ControlType.ProgrammaticName -replace 'ControlType\.', ''; if ($kind -in 'Text', 'Button', 'ListItem') { "$kind | $($c.Name) $(if ($c.HelpText) { "<<$($c.HelpText)>>" })" } } catch { "gone" } } }
-function Of($name) { (Overlays) -match "^wesimracers $name\|" }
-function Center($title) { foreach ($line in (Overlays)) { if ($line -match "^wesimracers $title\|seen\|(-?\d+),(-?\d+) (\d+)x(\d+)") { return @(([int]$Matches[1] + [int]$Matches[3] / 2), ([int]$Matches[2] + [int]$Matches[4] / 2)) } }; Write-Host "PROBLEM not on the screen: $title"; return @(0, 0) }
-function Move-Overlay($title, $dx, $dy) { $c = Center $title; Drag ([int]$c[0]) ([int]$c[1]) ([int]($c[0] + $dx)) ([int]($c[1] + $dy)) }
-# Jos(e acute) M(u umlaut)ller, a Japanese name, spaces and a percent sign: written by number, so that no editor can spoil it.
-$name = "Jos$([char]0xE9) M$([char]0xFC)ller $([char]0x5065) 100%"
-$data = "$Out/$name"; New-Item -ItemType Directory -Force $data | Out-Null; $data = (Resolve-Path -LiteralPath $data).Path
-$on = @{}; foreach ($id in 'relative', 'standings', 'fuel', 'info') { $on[$id] = @{ on = $true } }
-[IO.File]::WriteAllText("$data\settings.json", (@{ general = @{ firstRunDone = $true }; engineer = @{ on = $true; warningAccepted = 1 }; overlays = $on } | ConvertTo-Json -Depth 5))
-function Open-App { Start-Process $App -ArgumentList '--data', "`"$data`"", '--no-sound' }
-Open-App; Wait-Window | Out-Null; Start-Sleep 1; Texts 'home' | Select-Object -First 6
-Say 'moved, and taken back with Ctrl+Z'
-Click 'Move overlays on screen'; Start-Sleep 5; "before: $(Of 'Relative')"; Move-Overlay 'Relative' 400 -200; "moved: $(Of 'Relative')"; Click 'Done moving'; Start-Sleep 1
-[W]::SetForegroundWindow((Window)) | Out-Null; SendText '^z'; Start-Sleep 1; Shot 'undone'; Texts 'after Ctrl+Z' | Select-String 'undone|undo'
-Click 'Move overlays on screen'; Start-Sleep 2; "after Ctrl+Z: $(Of 'Relative')"; Click 'Done moving'; Start-Sleep 1
-Say 'a race, and the app falls over in the middle'
-Play 'iracing' @('scene=busy', 'race=420', 'at=60', 'minutes=8', 'speed=3') 45
-Get-Process wesimracers | Stop-Process -Force; Start-Sleep 2; Open-App; Start-Sleep 12; Shot 'again'; Texts 'after the crash' | Select-Object -First 8
-Start-Sleep 90; End-Game; Start-Sleep 14; Open-App; Start-Sleep 2
-Click 'Races'; Start-Sleep 3; Shot 'races'; Texts 'races' | Select-String 'ListItem|One moment|could not|cannot'
-Click 'After the race'; Start-Sleep 3; Shot 'after'; Texts 'after' | Select-Object -First 12
-Click 'Help and updates'; Start-Sleep 1; Seek 'Read the report'; Start-Sleep 1; Seek 'Copy it'; Start-Sleep 1; $t = [System.Windows.Forms.Clipboard]::GetText(); "the report names the person: $($t -match 'ller|Jos')"; Top; Click 'Open the data folder'; Start-Sleep 3
-"folders open: $(@([W]::Of('CabinetWClass')).Count)"; Shot 'folder'
-Get-Process wesimracers | Stop-Process; Start-Sleep 2; $log = Get-Content -LiteralPath "$data\logs\wesimracers.log"; $log; "the log names the person: $([bool]($log -match 'ller|Jos'))"
-Get-ChildItem -LiteralPath $data -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName.Substring($data.Length + 1))" }
-Rename-Item -LiteralPath $data "$Out/data-named"; Remove-Item "$Out/data-named/recordings" -Recurse -Force -ErrorAction SilentlyContinue
-EOF_FIRST
-true
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|rror\(s\)' | sort -u
+mkdir -p voices && cd voices
+base64 -d > speak.py <<'X'
+aW1wb3J0IHNoZXJwYV9vbm54IGFzIHMsbnVtcHkgYXMgbnAsd2F2ZSxvcyxzeXMsZ2xvYgpSPTE2MDAwCnNyYz1vcGVuKHN5cy5hcmd2WzFdLGVuY29kaW5nPSd1dGY4JykucmVhZCgpOyBleGVjKHNyY1tzcmMuaW5kZXgoJ2RlZiBlbmdpbmUoJyk6c3JjLmluZGV4KCdkZWYgc2F5KCcpXSkKZGVmIHJlc2FtcGxlKHgsYSk6CiAgICBuPWludChsZW4oeCkqUi9hKTsgZj1ucC5mZnQucmZmdCh4KTsgZz1ucC56ZXJvcyhuLy8yKzEsY29tcGxleCk7IGs9bWluKGxlbihmKSxsZW4oZykpOyBnWzprXT1mWzprXTsgcmV0dXJuIChucC5mZnQuaXJmZnQoZyxuKSpuL2xlbih4KSkuYXN0eXBlKG5wLmZsb2F0MzIpClE9eydlbic6KCdlbl9VUy1rcmlzdGluLW1lZGl1bScsWygnSG93IGlzIG15IGZ1ZWw/Jyw5OSksKCJXaGF0J3MgdGhlIGdhcCB0byB0aGUgY2FyIGluIGZyb250PyIsOTkpLCgnSG93IG1hbnkgbGFwcyBhcmUgbGVmdD8nLDEyKSwoJ0RvIHdlIGJveCB0aGlzIGxhcD8nLDk5KSwoJ1dobyBpcyBiZWhpbmQgbWU/JywxMiksKCdFTkdJTkUnLDApLCgnQ0xJQ0tTJywwKSwoJ1doYXQgd2FzIG15IGxhc3QgbGFwPycsNiksKCdXaGF0IHBvc2l0aW9uIGFtIEkgaW4/Jyw5OSksKCdSZW1pbmQgbWUgaW4gdGhyZWUgbGFwcy4nLDk5KSwoJ1RlbGwgbWUgd2hlbiB0aGVyZSBhcmUgdGVuIGxhcHMgbGVmdC4nLDk5KSwoJ1FVSUVUIEhvdyBpcyBteSBmdWVsPycsOTkpLCgnTE9ORycsOTkpXSksCidwdC1CUic6KCdwdF9CUi1mYWJlci1tZWRpdW0nLFsoJ1F1YW50YSBnYXNvbGluYSBldSB0ZW5obz8nLDk5KSwoJ1F1YWwgYSBkaWZlcmVuw6dhIHBybyBjYXJybyBkYSBmcmVudGU/Jyw5OSksKCdQYXJvIG5lc3RhIHZvbHRhPycsOTkpLCgnUXVlbSB0w6EgYXRyw6FzIGRlIG1pbT8nLDEyKSwoJ1F1YW50YXMgdm9sdGFzIGZhbHRhbT8nLDk5KSwoJ0VOR0lORScsMCksKCdNZSBhdmlzYSBxdWFuZG8gZmFsdGFyZW0gZGV6IHZvbHRhcy4nLDk5KV0pLAonZXMtRVMnOignZXNfRVMtZGF2ZWZ4LW1lZGl1bScsWygnwr9DdcOhbnRhIGdhc29saW5hIHRlbmdvPycsOTkpLCgnwr9RdcOpIGRpc3RhbmNpYSB0ZW5nbyBjb24gZWwgZGUgZGVsYW50ZT8nLDk5KSwoJ8K/UGFybyBlbiBlc3RhIHZ1ZWx0YT8nLDEyKSwoJ8K/Q3XDoW50YXMgdnVlbHRhcyBxdWVkYW4/Jyw5OSksKCdBdsOtc2FtZSBjdWFuZG8gcXVlZGVuIGRpZXogdnVlbHRhcy4nLDk5KV0pfQpmb3IgbGFuZywodixsaW5lcykgaW4gUS5pdGVtcygpOgogICAgZD0ndHRzL3ZpdHMtcGlwZXItJyt2KycvJzsgdD1zLk9mZmxpbmVUdHMocy5PZmZsaW5lVHRzQ29uZmlnKG1vZGVsPXMuT2ZmbGluZVR0c01vZGVsQ29uZmlnKHZpdHM9cy5PZmZsaW5lVHRzVml0c01vZGVsQ29uZmlnKG1vZGVsPWdsb2IuZ2xvYihkKycqLm9ubngnKVswXSx0b2tlbnM9ZCsndG9rZW5zLnR4dCcsZGF0YV9kaXI9ZCsnZXNwZWFrLW5nLWRhdGEnKSxudW1fdGhyZWFkcz00KSkpCiAgICBvcy5tYWtlZGlycygnc3Bva2VuLycrbGFuZyxleGlzdF9vaz1UcnVlKTsgcm5nPW5wLnJhbmRvbS5kZWZhdWx0X3JuZyg3KQogICAgZm9yIGksKHRleHQsZGIpIGluIGVudW1lcmF0ZShsaW5lcywxKToKICAgICAgICBpZiB0ZXh0PT0nRU5HSU5FJzogeD1lbmdpbmUoMipSLHJuZykqMTAqKigtMzAvMjApCiAgICAgICAgZWxpZiB0ZXh0PT0nQ0xJQ0tTJzogeD1ybmcubm9ybWFsKDAsMSxpbnQoMS41KlIpKSoxMCoqKC02OC8yMCk7IHhbNDAwMDo0MDYwXSs9LjM7IHhbMTUwMDA6MTUwODBdLT0uMjUKICAgICAgICBlbHNlOgogICAgICAgICAgICAjIExPTkc6IHNvbWVib2R5IHdobyBkb2VzIG5vdCBjb21lIHRvIGFuIGVuZC4gUVVJRVQ6IGEgbWljcm9waG9uZSB0aGF0IGlzIDIwIGRCIHRvbyBxdWlldCBhbmQgd2hvc2Ugc2lsZW5jZSBpcyBub3QgemVyby4KICAgICAgICAgICAgc2F5PVtsIGZvciBsLF8gaW4gbGluZXNbOjVdXSoyIGlmIHRleHQ9PSdMT05HJyBlbHNlIFt0ZXh0LnJlcGxhY2UoJ1FVSUVUICcsJycpXTsgeD1ucC56ZXJvcygwLG5wLmZsb2F0MzIpCiAgICAgICAgICAgIGZvciBvbmUgaW4gc2F5OiBhPXQuZ2VuZXJhdGUob25lLHNpZD0wLHNwZWVkPTEuMSk7IHk9bnAuYXJyYXkoYS5zYW1wbGVzLG5wLmZsb2F0MzIpOyB4PW5wLmNvbmNhdGVuYXRlKFt4LHJlc2FtcGxlKHksYS5zYW1wbGVfcmF0ZSkgaWYgYS5zYW1wbGVfcmF0ZSE9UiBlbHNlIHksbnAuemVyb3MoaW50KC4yNSpSKSxucC5mbG9hdDMyKV0pCiAgICAgICAgICAgIHg9eC9hY3RpdmUoeCkqMTAqKigtMjQvMjApOyB4PW5wLmNvbmNhdGVuYXRlKFtucC56ZXJvcyhpbnQoLjI1KlIpKSx4LG5wLnplcm9zKGludCguMipSKSldKStybmcubm9ybWFsKDAsMSxsZW4oeCkraW50KC4yNSpSKStpbnQoLjIqUikpKjEwKiooLTY4LzIwKQogICAgICAgICAgICBpZiBkYjw5OTogeD14K2VuZ2luZShsZW4oeCkscm5nKSoxMCoqKCgtMjQtZGIpLzIwKQogICAgICAgIGlmIHRleHQuc3RhcnRzd2l0aCgnUVVJRVQnKTogeD14Ki4xKy4wMQogICAgICAgIHNhdmUoZidzcG9rZW4ve2xhbmd9L3tpOjAyZH0ud2F2Jyx4KTsgcHJpbnQobGFuZyxpLHRleHQsZGIscm91bmQobGVuKHgpL1IsMSksJ3MnKQo=
+X
+base64 -d > sayhear.py <<'X'
+IiIiT24gR2l0SHViJ3MgbWFjaGluZTogc3BlYWtzIHNlbnRlbmNlcyB3aXRoIGZyZWUgdm9pY2VzLCBwdXRzIGVuZ2luZSBub2lzZSB1bmRlciB0aGVtIGFuZCBsZXRzIHRoZSByZWNvZ25pc2VyIHdyaXRlIHRoZW0gZG93bi4Kc2F5aGVhci5weSBzYXkgPHNlbnRlbmNlcy50c3Y+IDxmb2xkZXI+IDxzZXQgMHwxPiB8IHNheWhlYXIucHkgaGVhciA8Zm9sZGVyPiA8b3V0Lmpzb25sPiA8dmFyaWFudD4iIiIKaW1wb3J0IHN5cyxvcyxqc29uLHRpbWUsd2F2ZSx6bGliLGdsb2IKaW1wb3J0IG51bXB5IGFzIG5wClI9MTYwMDAKVk9JQ0VTPXsnZW4nOihbJ2VuX1VTLW5vcm1hbi1tZWRpdW0nLCdlbl9VUy1rcmlzdGluLW1lZGl1bSddLFsnZW5fVVMtam9obi1tZWRpdW0nLCdlbl9VUy1qb2UtbWVkaXVtJ10pLCdwdC1CUic6KFsncHRfQlItZmFiZXItbWVkaXVtJ10sWydwdF9CUi1jYWR1LW1lZGl1bScsJ3B0X0JSLWplZmYtbWVkaXVtJ10pLCdwdC1QVCc6KFsncHRfUFQtdHVnYW8tbWVkaXVtJ10sWydwdF9QVC10dWdhby1tZWRpdW0nXSksCiAnZXMtRVMnOihbJ2VzX0VTLWRhdmVmeC1tZWRpdW0nXSxbJ2VzX0VTLWNhcmxmbS14X2xvdyddKSwnZXMtNDE5JzooWydlc19NWC1hbGQtbWVkaXVtJ10sWydlc19NWC1jbGF1ZGUtaGlnaCddKX0KZGVmIGVuZ2luZShuLHJuZyk6CiAgICAiIiJBIHJhY2luZyBlbmdpbmUgdGhhdCBpcyByZXZ2ZWQgYW5kIHNoaWZ0ZWQsIHR5cmVzIGFuZCB3aW5kLiIiIgogICAgdD1ucC5hcmFuZ2UobikvUjsgY3lsPXJuZy5jaG9pY2UoWzYsOCwxMF0pOyB0b3A9cm5nLnVuaWZvcm0oNjUwMCw5NTAwKTsgbG93PXRvcCpybmcudW5pZm9ybSguNTUsLjc1KTsgZ2Vhcj1ybmcudW5pZm9ybSguOSwyLjIpOyBhdD1ybmcudW5pZm9ybSgwLGdlYXIpCiAgICBwaGFzZT0oKHQrYXQpJWdlYXIpL2dlYXI7IHJwbT1sb3crKHRvcC1sb3cpKnBoYXNlKiouODsgZj1ycG0vNjAqY3lsLzI7IHBoPTIqbnAucGkqbnAuY3Vtc3VtKGYpL1IKICAgIGU9c3VtKG5wLnNpbihrKnBoK2sqaykqKDErLjIqbnAuc2luKDIqbnAucGkqcm5nLnVuaWZvcm0oMyw5KSp0KSkvayoqLjkgZm9yIGsgaW4gbnAuYXJhbmdlKC41LDEyLC41KSk7IGUqPS43NSsuMjUqcGhhc2UKICAgIG56PXJuZy5ub3JtYWwoMCwxLG4pOyB3aW5kPW5wLmNvbnZvbHZlKG56LG5wLm9uZXMoMTIpLzEyLCdzYW1lJyk7IGhpc3M9bnotbnAuY29udm9sdmUobnosbnAub25lcyg0KS80LCdzYW1lJykKICAgIGU9ZS9ucC5zdGQoZSkrLjM1KndpbmQvbnAuc3RkKHdpbmQpKy4xMipoaXNzL25wLnN0ZChoaXNzKQogICAgcmV0dXJuIGUvbnAuc3RkKGUpCmRlZiBhY3RpdmUoeCk6CiAgICBwPW5wLmFycmF5KFtucC5tZWFuKHhbaTppKzMyMF0qKjIpIGZvciBpIGluIHJhbmdlKDAsbGVuKHgpLTMxOSwzMjApXSk7IHJldHVybiBucC5zcXJ0KG5wLm1lYW4ocFtwPnAubWF4KCkqLjAxXSkpCmRlZiBzYXZlKGYseCk6CiAgICB3PXdhdmUub3BlbihmLCd3YicpOyB3LnNldG5jaGFubmVscygxKTsgdy5zZXRzYW1wd2lkdGgoMik7IHcuc2V0ZnJhbWVyYXRlKFIpOyB3LndyaXRlZnJhbWVzKChucC5jbGlwKHgsLTEsMSkqMzI3NjcpLmFzdHlwZShucC5pbnQxNikudG9ieXRlcygpKTsgdy5jbG9zZSgpCmRlZiBzYXkodHN2LGZvbGRlcix3aGljaCk6CiAgICBpbXBvcnQgc2hlcnBhX29ubnggYXMgcwogICAgZnJvbSBzY2lweS5zaWduYWwgaW1wb3J0IHJlc2FtcGxlX3BvbHkKICAgIG9zLm1ha2VkaXJzKGZvbGRlcixleGlzdF9vaz1UcnVlKTsgbWFkZT17fTsgb3V0PVtdCiAgICBmb3IgbGluZSBpbiBvcGVuKHRzdixlbmNvZGluZz0ndXRmOCcpOgogICAgICAgIGksbGFuZyx0ZXh0LG1lYW4sbmFtZT1saW5lLnJzdHJpcCgnXG4nKS5zcGxpdCgnXHQnKTsgcm5nPW5wLnJhbmRvbS5kZWZhdWx0X3JuZyh6bGliLmNyYzMyKGYne2l9e3doaWNofScuZW5jb2RlKCkpKQogICAgICAgIHZzPVZPSUNFU1tsYW5nXVt3aGljaF07IHY9dnNbaW50KGkpJWxlbih2cyldCiAgICAgICAgaWYgdiBub3QgaW4gbWFkZToKICAgICAgICAgICAgZD0ndHRzL3ZpdHMtcGlwZXItJyt2KycvJzsgbWFkZVt2XT1zLk9mZmxpbmVUdHMocy5PZmZsaW5lVHRzQ29uZmlnKG1vZGVsPXMuT2ZmbGluZVR0c01vZGVsQ29uZmlnKHZpdHM9cy5PZmZsaW5lVHRzVml0c01vZGVsQ29uZmlnKG1vZGVsPWdsb2IuZ2xvYihkKycqLm9ubngnKVswXSx0b2tlbnM9ZCsndG9rZW5zLnR4dCcsZGF0YV9kaXI9ZCsnZXNwZWFrLW5nLWRhdGEnKSxudW1fdGhyZWFkcz00KSkpCiAgICAgICAgYT1tYWRlW3ZdLmdlbmVyYXRlKHRleHQsc2lkPTAsc3BlZWQ9ZmxvYXQocm5nLnVuaWZvcm0oMS4wLDEuMikpKTsgeD1ucC5hcnJheShhLnNhbXBsZXMsbnAuZmxvYXQzMikKICAgICAgICBpZiBsZW4oeCk8ODAwOiBjb250aW51ZQogICAgICAgIGlmIGEuc2FtcGxlX3JhdGUhPVI6IHg9cmVzYW1wbGVfcG9seSh4LFIsYS5zYW1wbGVfcmF0ZSkgaWYgYS5zYW1wbGVfcmF0ZSE9MjIwNTAgZWxzZSByZXNhbXBsZV9wb2x5KHgsMzIwLDQ0MSkKICAgICAgICB4PXgvYWN0aXZlKHgpKjEwKiooLTI0LzIwKTsgeD1ucC5jb25jYXRlbmF0ZShbbnAuemVyb3MoaW50KFIqcm5nLnVuaWZvcm0oLjE1LC40NSkpKSx4LG5wLnplcm9zKGludChSKi4zKSldKTsgcm9vbT1ybmcubm9ybWFsKDAsMSxsZW4oeCkpKjEwKiooLTY4LzIwKTsgZT1lbmdpbmUobGVuKHgpLHJuZykqMTAqKigtMjQvMjApCiAgICAgICAgZm9yIGRiIGluICg5OSwxMiw2KToKICAgICAgICAgICAgZj1mJ3tmb2xkZXJ9L3tpfS17ZGJ9Lndhdic7IHNhdmUoZix4K3Jvb20rKDAgaWYgZGI9PTk5IGVsc2UgZSoxMCoqKC1kYi8yMCkpKTsgb3V0LmFwcGVuZChkaWN0KGZpbGU9ZixpZD1pbnQoaSksbGFuZz1sYW5nLHNhaWQ9dGV4dCxtZWFuPW1lYW4sbGlzdD1uYW1lLHZvaWNlPXYsZGI9ZGIpKQogICAganNvbi5kdW1wKG91dCxvcGVuKGZvbGRlcisnL2xpc3QuanNvbicsJ3cnKSkKICAgIHByaW50KGxlbihvdXQpLCdjbGlwcycpCmRlZiBoZWFyKGZvbGRlcix0YXJnZXQsdmFyaWFudCxwYXJ0PTAscGFydHM9MSk6CiAgICBpbXBvcnQgc2hlcnBhX29ubnggYXMgcwogICAgbT0nbW9kZWwvJzsgbW9yZT17fQogICAgaG90PXt9CiAgICBpZiB2YXJpYW50LnN0YXJ0c3dpdGgoJ2JwJyk6IG1vcmU9ZGljdChibGFua19wZW5hbHR5PWZsb2F0KHZhcmlhbnRbMjpdKSkKICAgIGlmIHZhcmlhbnQuc3RhcnRzd2l0aCgnaG90Jyk6CiAgICAgICAgbW9yZT1kaWN0KGRlY29kaW5nX21ldGhvZD0nbW9kaWZpZWRfYmVhbV9zZWFyY2gnLG1heF9hY3RpdmVfcGF0aHM9NCxob3R3b3Jkc19zY29yZT1mbG9hdCh2YXJpYW50WzM6XSksbW9kZWxpbmdfdW5pdD0nYnBlJyxicGVfdm9jYWI9J2JwZS52b2NhYicpCiAgICAgICAgZm9yIGwsdyBpbiBqc29uLmxvYWQob3BlbignaG90LnR4dCcsZW5jb2Rpbmc9J3V0ZjgnKSkuaXRlbXMoKTogdz13LnNwbGl0KCd8Jyk7IGhvdFtsXT0nLycuam9pbihkaWN0LmZyb21rZXlzKHcrW3hbMF0udXBwZXIoKSt4WzE6XSBmb3IgeCBpbiB3XSkpCiAgICBpZiB2YXJpYW50PT0nYmVhbSc6IG1vcmU9ZGljdChkZWNvZGluZ19tZXRob2Q9J21vZGlmaWVkX2JlYW1fc2VhcmNoJyxtYXhfYWN0aXZlX3BhdGhzPTQpCiAgICByZWM9cy5PZmZsaW5lUmVjb2duaXplci5mcm9tX3RyYW5zZHVjZXIoZW5jb2Rlcj1tKydlbmNvZGVyLmludDgub25ueCcsZGVjb2Rlcj1tKydkZWNvZGVyLmludDgub25ueCcsam9pbmVyPW0rJ2pvaW5lci5pbnQ4Lm9ubngnLHRva2Vucz1tKyd0b2tlbnMudHh0JyxudW1fdGhyZWFkcz0yLG1vZGVsX3R5cGU9J25lbW9fdHJhbnNkdWNlcicsKiptb3JlKQogICAgcGFkPWRpY3QocGFkPS40LHBhZDI9LjgpLmdldCh2YXJpYW50LDApOyBvdXQ9b3Blbih0YXJnZXQsJ3cnLGVuY29kaW5nPSd1dGY4JykKICAgIGZvciBvbmUgaW4ganNvbi5sb2FkKG9wZW4oZm9sZGVyKycvbGlzdC5qc29uJykpW3BhcnQ6OnBhcnRzXToKICAgICAgICB3PXdhdmUub3BlbihvbmVbJ2ZpbGUnXSk7IHg9bnAuZnJvbWJ1ZmZlcih3LnJlYWRmcmFtZXMody5nZXRuZnJhbWVzKCkpLG5wLmludDE2KS5hc3R5cGUobnAuZmxvYXQzMikvMzI3NjgKICAgICAgICBpZiBwYWQ6IHg9bnAuY29uY2F0ZW5hdGUoW25wLnplcm9zKGludChSKnBhZCksbnAuZmxvYXQzMikseCxucC56ZXJvcyhpbnQoUipwYWQpLG5wLmZsb2F0MzIpXSkKICAgICAgICBpZiB2YXJpYW50LnN0YXJ0c3dpdGgoJ2hwJyk6CiAgICAgICAgICAgIGZyb20gbnVtcHkuZmZ0IGltcG9ydCByZmZ0LGlyZmZ0LHJmZnRmcmVxCiAgICAgICAgICAgIGY9cmZmdCh4KTsgcT1yZmZ0ZnJlcShsZW4oeCksMS9SKTsgYz1mbG9hdCh2YXJpYW50WzI6XSk7IGYqPTEvbnAuc3FydCgxKyhjL25wLm1heGltdW0ocSwxKSkqKjgpOyB4PWlyZmZ0KGYsbGVuKHgpKS5hc3R5cGUobnAuZmxvYXQzMikKICAgICAgICBpZiB2YXJpYW50LnN0YXJ0c3dpdGgoJ3R3aWNlJyk6CiAgICAgICAgICAgIGdhcD1mbG9hdCh2YXJpYW50WzU6XSBvciAuMyk7IHg9bnAuY29uY2F0ZW5hdGUoW3gsbnAuemVyb3MoaW50KFIqZ2FwKSxucC5mbG9hdDMyKSx4XSkKICAgICAgICBpZiB2YXJpYW50LnN0YXJ0c3dpdGgoJ3Nsb3cnKToKICAgICAgICAgICAgaz1mbG9hdCh2YXJpYW50WzQ6XSk7IHg9bnAuaW50ZXJwKG5wLmFyYW5nZSgwLGxlbih4KS0xLGspLG5wLmFyYW5nZShsZW4oeCkpLHgpLmFzdHlwZShucC5mbG9hdDMyKQogICAgICAgIHQ9dGltZS50aW1lKCk7IHN0PXJlYy5jcmVhdGVfc3RyZWFtKGhvdHdvcmRzPWhvdFtvbmVbJ2xhbmcnXV0pIGlmIGhvdCBlbHNlIHJlYy5jcmVhdGVfc3RyZWFtKCk7IHN0LmFjY2VwdF93YXZlZm9ybShSLHgpOyByZWMuZGVjb2RlX3N0cmVhbShzdCk7IHI9c3QucmVzdWx0CiAgICAgICAgb25lLnVwZGF0ZShoZWFyZD1yLnRleHQscHJvYnM9W3JvdW5kKGZsb2F0KG5wLmV4cChwKSksMykgZm9yIHAgaW4gci55c19sb2dfcHJvYnNdLHNlY29uZHM9cm91bmQobGVuKHgpL1IsMiksdG9vaz1yb3VuZCh0aW1lLnRpbWUoKS10LDMpKTsgb3V0LndyaXRlKGpzb24uZHVtcHMob25lLGVuc3VyZV9hc2NpaT1GYWxzZSkrJ1xuJykKICAgIG91dC5jbG9zZSgpCmlmIHN5cy5hcmd2WzFdPT0nc2F5Jzogc2F5KHN5cy5hcmd2WzJdLHN5cy5hcmd2WzNdLGludChzeXMuYXJndls0XSkpCmVsc2U6IGhlYXIoc3lzLmFyZ3ZbMl0sc3lzLmFyZ3ZbM10sc3lzLmFyZ3ZbNF0saW50KHN5cy5hcmd2WzVdKSBpZiBsZW4oc3lzLmFyZ3YpPjUgZWxzZSAwLGludChzeXMuYXJndls2XSkgaWYgbGVuKHN5cy5hcmd2KT42IGVsc2UgMSkK
+X
+python -m pip -q install sherpa-onnx==1.13.8 numpy 2>&1 | tail -1
+mkdir -p tts && cd tts && for v in en_US-kristin-medium pt_BR-faber-medium es_ES-davefx-medium; do curl -sSL --retry 5 -o $v.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-$v.tar.bz2 && tar xjf $v.tar.bz2 && rm $v.tar.bz2; done; cd ..
+PYTHONIOENCODING=utf8 python speak.py sayhear.py 2>&1 | grep -v '^$' | tail -30
+cd ..
+dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E 'error|warning|rror\(s\)' | sort -u
 echo program size $(stat -c %s out/app/wesimracers.exe)
 dotnet build tools/Wsr.Pretender -c Release 2>&1 | grep -E 'error|rror\(s\)' | sort -u
-dotnet run --project tools/Wsr.Lab -c Release -- downloads out/user > /dev/null
-powershell -ExecutionPolicy Bypass -File tools/tmp/n1.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Out out/n1  2>&1
-rm -rf out/user out/app
+powershell -ExecutionPolicy Bypass -File tools/free-ears.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Spoken voices/spoken -Out out/ears 2>&1
+taskkill //F //IM wesimracers.exe > /dev/null 2>&1; taskkill //F //IM iRacingSim64DX11.exe > /dev/null 2>&1; sleep 3; rm -rf out/ears/Meus*/ears out/app
+for f in out/ears/Meus*/logs/*.log; do cp "$f" out/ears/; done; rm -rf out/ears/Meus*

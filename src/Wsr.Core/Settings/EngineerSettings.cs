@@ -40,7 +40,7 @@ public sealed class EngineerSettings
 
     /// <summary>Who talks. Windows is free and works at once; live voices cost money, so the driver chooses them himself.</summary>
     public ProviderChoice Voice = new() { Provider = "windows" };
-    /// <summary>Who listens: "openai", "google" or "xai". Empty = the voice itself, or the best service with a key. When nobody can, the talk button says so.</summary>
+    /// <summary>Who listens: "openai", "google", "xai", or "pc" for the free ears. Empty = the voice itself, or the free ears, or the best service with a key. When nobody can, the talk button says so.</summary>
     public ProviderChoice Ears = new();
     /// <summary>Name of the voice, empty = the recommended one for language and character.</summary>
     public string VoiceName = "";
