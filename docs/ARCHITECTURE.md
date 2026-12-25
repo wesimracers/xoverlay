@@ -66,7 +66,7 @@ game memory --> IGameReader --> Frame + RaceInfo --> RaceState (its modules) -->
 | Race | waits for the game, updates the race state, paints overlays, runs questions from others. Without a game it looks for one every two seconds. With every overlay off, our window closed and no service that needs every frame (`IAppService.NeedsEveryFrame`) it reads five times per second | never waits for anything else, allocates nothing on ordinary frames |
 | Window | settings screens, tray | may allocate; talks to the race thread only by posting |
 | Input | keyboard and mouse hooks, controllers | answers within a millisecond, never locks, never allocates in the hook |
-| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode |
+| Worker | files, texts of the game, strategy search, learning | lowest priority, energy-saving mode; normal priority only while the overlays wait for it after a restart in a race, and when the app ends |
 | Old telemetry | exists only while the driver's old files are read (`Learning`): never beside a game or a full screen, at most 2 GB on one evening | gets disk and processor only when nobody else wants them, stops within a second |
 | Sound | exists only while somebody talks or a tick of the target lap is due within two seconds: plays, records, runs Windows' own voices | the only one that waits for a driver; nobody waits for it. Its mixer has the one lock that others share, held for microseconds |
 | Network | ordinary async code | every call has a time limit |

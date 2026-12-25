@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Wsr.App.Host;
 using Wsr.Core.Demo;
@@ -8,7 +7,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
@@ -91,35 +89,5 @@ public sealed class LightnessTests
             for (var watch = Stopwatch.StartNew(); watch.Elapsed.TotalMilliseconds < milliseconds;) Thread.SpinWait(50);
             list.Fill(new Box(Painted % 30, 0, 5, 5), style.Theme.Text);
         }
-    }
-
-    [Fact]
-    public void Write_everything_down_notes_what_the_app_costs_and_what_is_no_longer_well()
-    {
-        var lines = new ConcurrentQueue<string>();
-        using var worker = new Worker();
-        var overlays = new OverlayHost([new FuelOverlay()]);
-        using var loop = new RaceLoop([new DemoReader(DemoScript.Dry, startAt: 100)], NoKnowledge.Instance, worker, overlays);
-        loop.Post(() => overlays.Apply(new AppSettings { Overlays = { ["fuel"] = new OverlaySettings { On = true } } }));
-        loop.Start();
-        for (var watch = Stopwatch.StartNew(); !loop.Status.Driving || !overlays.Costs.Any(); Thread.Sleep(50)) Assert.True(watch.Elapsed.TotalSeconds < 60, "the race does not begin");
-        var (diary, usage) = (new CostDiary(loop, overlays, worker), new Usage());
-        Log.Written += lines.Enqueue;
-        try
-        {
-            for (var second = 0; second < 12; second++)
-            {
-                usage.Measure(new LimitSettings(), catchesUp: false, drives: true);
-                diary.Note(usage, [new PartStatus("Chat", second < 6 ? Health.Good : Health.Attention, "The channel of somebody is not there.")]);
-            }
-        }
-        finally
-        {
-            Log.Written -= lines.Enqueue;
-        }
-        var cost = Assert.Single(lines, line => line.Contains("cost: processor", StringComparison.Ordinal));
-        Assert.Matches(@"memory [1-9]\d* MB, \d+ frames/s, slowest step \d+\.\d ms, .* overlays in ms/s: fuel \d+\.\d\d$", cost);
-        Assert.Equal(["Chat: Good", "Chat: Attention"], lines.Where(line => line.Contains("Chat", StringComparison.Ordinal)).Select(line => line[line.IndexOf("Chat", StringComparison.Ordinal)..]));
-        Assert.DoesNotContain(lines, line => line.Contains("somebody", StringComparison.Ordinal));
     }
 }

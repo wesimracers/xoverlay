@@ -591,6 +591,11 @@ es-ES tough {tyres.used_laps} con estos neumáticos. Cuídalos.
 es-419 tough {tyres.used_laps} con estas llantas. Cuídalas.
 
 [tyres.switch] 2
+? weather.faster_tyre=dry weather.damp_where weather.track
+en    any  Slicks are faster now. Still damp {weather.damp_where}. | Slicks are faster now, by {weather.faster_by_s_per_lap}. Still damp {weather.damp_where}.
+pt-BR any  Slicks já são mais rápidos. Ainda úmido {weather.damp_where}. | Slicks já são mais rápidos, {weather.faster_by_s_per_lap}. Ainda úmido {weather.damp_where}.
+pt-PT any  Os slicks já são mais rápidos. Ainda húmido {weather.damp_where}. | Os slicks já são mais rápidos, {weather.faster_by_s_per_lap}. Ainda húmido {weather.damp_where}.
+es    any  Los slicks ya son más rápidos. Aún húmedo {weather.damp_where}. | Los slicks ya son más rápidos, {weather.faster_by_s_per_lap}. Aún húmedo {weather.damp_where}.
 ? weather.faster_tyre=dry
 en    calm  Slicks are faster now. | Slicks are faster now, by {weather.faster_by_s_per_lap}.
 en    warm  It's slick time. Slicks are faster. | Slicks are faster now, {weather.faster_by_s_per_lap}. Good moment to think about it.

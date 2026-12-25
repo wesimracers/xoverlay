@@ -42,14 +42,20 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private readonly OverlayHost _overlays;
     private readonly Comeback? _comeback;
     private readonly ReplayRace? _replay;
+    private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
     private volatile bool _stop, _isWatched = true;
+    private bool _hurries;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
     private double _nextSearch, _nextStatus;
+    /// <summary>When a step with the game has last come to its end, by the clock of the PC: ours can jump ahead.</summary>
+    private long _workedAt;
+    /// <summary>When a step has last brought a new picture of the race.</summary>
+    private double _givenAt;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
@@ -58,10 +64,14 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
-        (_readers, _overlays, _comeback, _replay, _programs) = (readers, overlays, comeback, replay, [.. readers.SelectMany(reader => reader.ProcessNames)]);
+        (_readers, _overlays, _comeback, _replay, _worker, _programs) = (readers, overlays, comeback, replay, worker, [.. readers.SelectMany(reader => reader.ProcessNames)]);
         _race = new RaceState(knowledge, new Waking(worker, _wake));
         _overlays.Attach(_race);
-        (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
+        (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, () =>
+        {
+            Step();
+            _workedAt = Stopwatch.GetTimestamp();
+        }, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
@@ -119,6 +129,15 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile: then it jumps ahead once.</summary>
     private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
 
+    /// <summary>The steps with the game end in an error again and again: its last numbers must not stay on the screen as if they were new.</summary>
+    private bool FallsOver => _reader is not null && Stopwatch.GetElapsedTime(_workedAt).TotalSeconds > 2;
+
+    /// <summary>
+    /// The driver waits for what the background thread finds: the first part of the session, or the texts of the game, without which
+    /// iRacing's numbers say nothing. While a game stands still this is true too, and then there is nothing to do.
+    /// </summary>
+    private bool Waits => _comeback is { IsBusy: true } || (_reader is not null && Clock - _givenAt > 0.25);
+
     /// <summary>What was recorded before a restart is being played into the race state, as fast as it goes. Any thread.</summary>
     public bool CatchesUp => _comeback is { IsFeeding: true };
 
@@ -132,6 +151,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             while (_posts.TryDequeue(out var action)) Try("post", action);
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
+            if (FallsOver) _race.GoSilent();
+            if (_hurries != Waits) _worker.Hurry(_hurries = !_hurries);
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
@@ -211,7 +232,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 return;
         }
         _framesSeen++;
-        frame.Clock = Clock;
+        frame.Clock = _givenAt = Clock;
         if (_comeback?.Holds(_race, _reader, frame) == true) return;
         frame.Clock = Clock;
         var info = _reader.Info;
@@ -248,7 +269,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
         // A game that was closed, or has crashed, with him in the car leaves its last moment behind: nobody drives any more.
         var drives = _reader is not null && _race.Frame.Player.Driving;
-        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
+        var problem = inReplay ? "" : FallsOver ? "The game cannot be read at the moment. The log says why." : (_reader ?? _silent)?.Problem ?? "";
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
             inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");

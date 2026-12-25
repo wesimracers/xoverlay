@@ -227,7 +227,7 @@ internal static class ScoutReport
             foreach (var (type, name) in ClassesOf(info))
             {
                 var laps = new List<(int Met, float Raw, float Free)>();
-                foreach (var (car, list) in _laps.Where(entry => info.Driver(entry.Key)?.ClassId == type))
+                foreach (var (_, list) in _laps.Where(entry => info.Driver(entry.Key)?.ClassId == type))
                     for (var i = 0; i < list.Count; i++)
                     {
                         if (!list[i].Clean) continue;
