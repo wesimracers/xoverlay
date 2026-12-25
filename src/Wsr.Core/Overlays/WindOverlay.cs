@@ -13,11 +13,8 @@ public sealed class WindOverlay : Overlay
     private const float Turns = MathF.PI / 18, Changes = 0.6f;
     /// <summary>km/h, also for whoever reads miles. Back it goes a little below the border: iRacing's wind comes in gusts, and right at the border the colour would flicker.</summary>
     private const float Fresh = 10, Strong = 15, Play = 1;
-    /// <summary>
-    /// Shares of a shape, which has 24 units: from the middle of a pointer to its tip, and backwards as well as sideways to the corners of its tail; from the middle of the car
-    /// to its rear corners, which stick out further than nose and tail.
-    /// </summary>
-    private const float Tip = 10 / 24f, Tail = 8 / 24f, Corner = 11.2f / 24;
+    /// <summary>Shares of a shape, which has 24 units: from the middle of a pointer to its tip, and from the middle of the car to its rear corners, which stick out further than nose and tail.</summary>
+    private const float Tip = 10 / 24f, Corner = 11.2f / 24;
     private static readonly int Car = Shapes.Add("M9 2 L15 2 Q17 2 17 5 L17 7 L18.5 7 L18.5 11 L17 11 L17 15 L18.5 15 L18.5 20 L17 20 L17 22 L7 22 L7 20 L5.5 20 L5.5 15 L7 15 L7 11 L5.5 11 L5.5 7 L7 7 L7 5 Q7 2 9 2 Z");
     /// <summary>By strength: slim, broad, double. No corner is more than 12 units from the middle, or it would be cut off when the pointer is turned.</summary>
     private static readonly int[] Pointers = [Shapes.Add("M12 2 L17 20 L12 16.5 L7 20 Z"), Shapes.ArrowUp, Shapes.Add("M12 2 L20.6 11.8 L12 8.7 L3.4 11.8 Z M12 9.5 L20.6 19.3 L12 16.5 L3.4 19.3 Z")];
@@ -59,13 +56,13 @@ public sealed class WindOverlay : Overlay
     private static (int Car, int Pointer, float Way, int Half) SizesOf(OverlayStyle style)
     {
         var size = style.Value.Size;
-        // Never less than 0.2 cm on the glass, or the pointer looks like a part of the car. On a dense monitor that is 11 pixels, and less than that nobody gets who
-        // has one that does not say how dense it is. Beside large letters it is more, so that the picture stays the same.
-        var gap = MathF.Ceiling(Math.Max(Math.Max(12, 2.2f * style.Millimetre), size * 0.5f));
+        // Never less than 0.2 cm on the glass, or the pointer looks like a part of the car. On a dense monitor that is 11 pixels. A quarter more, and never less than 12, because
+        // one that does not say how dense it is may be denser than we think. Beside large letters it is more, so that the picture stays the same.
+        var gap = MathF.Ceiling(Math.Max(Math.Max(12, 2.5f * style.Millimetre), size * 0.5f));
         // Even, so that the middle of both lies between two pixels and none of the gap is lost.
         var (car, pointer) = ((int)(size * 1.05f) * 2, (int)(size * 0.8f) * 2);
         var way = (car * Corner) + gap + (pointer * Tip);
-        return (car, pointer, way, (int)MathF.Ceiling(float.Hypot(way + (pointer * Tail), pointer * Tail)) + (style.Unit / 2) + 1);
+        return (car, pointer, way, (int)MathF.Ceiling(way + (pointer / 2f)));
     }
 
     public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list)
