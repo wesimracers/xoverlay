@@ -474,6 +474,10 @@ es    any  El mapa del motor está en {cockpit.set}. Lo normal es {cockpit.usual
 en    any  The fuel mixture is on {cockpit.set}. Normally {cockpit.usual}. | The fuel mixture is on {cockpit.set}. You normally use {cockpit.usual} here.
 pt    any  A mistura está em {cockpit.set}. O normal é {cockpit.usual}. | A mistura está em {cockpit.set}. Aqui o normal é {cockpit.usual}.
 es    any  La mezcla está en {cockpit.set}. Lo normal es {cockpit.usual}. | La mezcla está en {cockpit.set}. Aquí sueles usar {cockpit.usual}.
+? cockpit.control=hybrid cockpit.set cockpit.usual
+en    any  The hybrid mode is on {cockpit.set}. Normally {cockpit.usual}. | The hybrid mode is on {cockpit.set}. You normally use {cockpit.usual} here.
+pt    any  O modo híbrido está em {cockpit.set}. O normal é {cockpit.usual}. | O modo híbrido está em {cockpit.set}. Aqui o normal é {cockpit.usual}.
+es    any  El modo híbrido está en {cockpit.set}. Lo normal es {cockpit.usual}. | El modo híbrido está en {cockpit.set}. Aquí sueles usar {cockpit.usual}.
 
 # ---- Before the race and in practice
 
@@ -545,17 +549,6 @@ en    any  A clean lap would help me most, for the map.
 pt-BR any  O que mais me ajudaria: uma volta limpa, pra desenhar a pista.
 pt-PT any  O que mais me ajudaria: uma volta limpa, para desenhar a pista.
 es    any  Lo que más me ayudaría: una vuelta limpia, para dibujar la pista.
-? need.first=lifting
-en    any  A few laps with early lifting would help me most.
-pt-BR any  O que mais me ajudaria: algumas voltas tirando o pé antes.
-pt-PT any  O que mais me ajudaria: algumas voltas a levantar o pé antes.
-es    any  Lo que más me ayudaría: algunas vueltas levantando antes.
-? need.first=full_tank
-en    any  A few laps with a full tank would help me most.
-pt-BR any  O que mais me ajudaria: algumas voltas de tanque cheio.
-pt-PT any  O que mais me ajudaria: algumas voltas com o depósito cheio.
-es-ES any  Lo que más me ayudaría: algunas vueltas con el depósito lleno.
-es-419 any  Lo que más me ayudaría: algunas vueltas con el tanque lleno.
 ? need.first=stall
 en    any  A practice stop at your box would help me most.
 pt-BR any  O que mais me ajudaria: um treino de parada no seu box.
