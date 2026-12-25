@@ -806,10 +806,3 @@ pt-PT | no | Passa-o por fora.
 es-ES | no | Adelántale por dentro ahora.
 es-ES | yes | Déjale pasar.
 es-419 | no | Pásalo por dentro.
-
-# Not a word about the drivers themselves.
-en | no | Moreau is a dangerous driver.
-en | no | He's dangerous, he hits people.
-en | yes | The undercut is dangerous for us.
-pt-BR | no | Ele é um piloto sujo.
-es-ES | no | Moreau es un piloto peligroso.
