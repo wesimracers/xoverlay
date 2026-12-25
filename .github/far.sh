@@ -1,6 +1,5 @@
 set -o pipefail
 mkdir -p out
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u
-IFS=- read sim first seconds nights <<< "$CASE"
-ZZ_NIGHT=$first ZZ_SECONDS=$seconds ZZ_NIGHTS=$nights dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~ZzTwins&DisplayName~$sim" 2>&1 | tail -30
-cp /tmp/out/* out/ ; ls -la out; true
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warn|rror\(s\)|arning\(s\)' | sort -u
+for part in Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger 'console;verbosity=minimal' 2>&1 | grep -v '^\s*at ' | tail -60 || bad=1; done
+[ -z "$bad" ]
