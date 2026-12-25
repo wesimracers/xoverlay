@@ -452,7 +452,7 @@ internal sealed partial class Blocks
     private void WrongSetup()
     {
         Sheet.Block("setup");
-        if (GridCheck.SetupOn(race) is { } setup && Checks.MadeFor(setup, Frame.Weather) is { Length: > 0 } what) Sheet.Word("for", what);
+        if (GridCheck.WrongSetup(race) is { Length: > 0 } what) Sheet.Word("for", what);
     }
 
     private void Cockpit()

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
@@ -126,26 +127,28 @@ public static class Checks
     /// the name: it may be a bought setup, and findings are also spoken and written into reports.
     /// </summary>
     /// <param name="setup">What the name of its file says.</param>
-    public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather)
+    /// <param name="rebuilt">See <see cref="PlayerCarInfo.RebuiltIn"/>.</param>
+    public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather, string rebuilt = "")
     {
         const string whileYouCan = "Load another one while you can still get into the garage.";
-        return MadeFor(setup, weather) switch
+        return MadeFor(setup, weather, rebuilt) switch
         {
             "qualifying" => new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}"),
             "wet" => new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}"),
             "dry" => new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}"),
+            "older" => new(true, "The setup is older than the car", $"The game has changed this car in {DateOnly.ParseExact(rebuilt, "yyyy.MM", CultureInfo.InvariantCulture):MMMM yyyy}. {whileYouCan}"),
             _ => null,
         };
     }
 
-    /// <summary>What it is made for when that is certainly not this race: "qualifying", "wet", "dry". Else empty.</summary>
-    public static string MadeFor(SetupName setup, in WeatherSample weather)
+    /// <summary>What it is made for when that is certainly not this race: "qualifying", "wet", "dry", or "older", the car as it was before an update. Else empty.</summary>
+    public static string MadeFor(SetupName setup, in WeatherSample weather, string rebuilt)
     {
         const int dry = 1, lightlyWet = 4;
         return setup.Kind == SetupKind.Qualifying ? "qualifying"
-            : setup.Wet == setup.Dry ? ""
-            : setup.Wet ? (weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? "wet" : "")
-            : weather.Wetness >= lightlyWet ? "dry" : "";
+            : setup is { Wet: true, Dry: false } && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? "wet"
+            : setup is { Wet: false, Dry: true } && weather.Wetness >= lightlyWet ? "dry"
+            : setup.Version.Length > 0 && string.CompareOrdinal(setup.Version, rebuilt) < 0 ? "older" : "";
     }
 
     private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";

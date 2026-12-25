@@ -330,7 +330,7 @@ internal sealed class CheckNotice() : Notice("checks")
         if (race.Now - _since < Settled) return;
         if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
         // In the formation lap it is too late for another one.
-        else if (!_setup && race.Session.Phase != SessionPhase.Formation && GridCheck.SetupOn(race) is { } setup && Checks.MadeFor(setup, race.Frame.Weather).Length > 0) Want(race, "check.setup", AsLongAsTrue);
+        else if (!_setup && race.Session.Phase != SessionPhase.Formation && GridCheck.WrongSetup(race).Length > 0) Want(race, "check.setup", AsLongAsTrue);
         else if (!_rules)
         {
             _rules = true;

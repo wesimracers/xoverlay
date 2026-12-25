@@ -9,7 +9,7 @@ public sealed class DirectorGridTests
     private static DirectorRace BeforeTheStart(string setup, byte wetness = 1, SessionPhase phase = SessionPhase.WarmUp, bool isFixed = false)
     {
         var race = new DirectorRace();
-        race.Info = race.Info with { Setup = new SetupSheet(race.Info.PlayerCar.Path, setup, 1, new Dictionary<string, string>()), Rules = race.Info.Rules with { FixedSetup = isFixed } };
+        race.Info = race.Info with { PlayerCar = race.Info.PlayerCar with { RebuiltIn = "2026.12" }, Setup = new SetupSheet(race.Info.PlayerCar.Path, setup, 1, new Dictionary<string, string>()), Rules = race.Info.Rules with { FixedSetup = isFixed } };
         race.Game = frame => (frame.Phase, frame.Weather.Wetness, frame.Weather.Rain) = (phase, wetness, 0);
         return race.Run(60);
     }
@@ -18,6 +18,7 @@ public sealed class DirectorGridTests
     [InlineData("Monza_Q1.sto", 1, "That's your qualifying setup. Load another one while you can.")]
     [InlineData("Spa_R_Wet.sto", 1, "The track is dry. This setup isn't made for that.")]
     [InlineData("R_261222_dry.sto", 5, "The track is wet. This setup isn't made for that.")]
+    [InlineData("R_261124.sto", 1, "Your setup is older than the last change to this car.")]
     public void The_wrong_setup_is_said_once(string setup, byte wetness, string words)
     {
         var race = BeforeTheStart(setup, wetness);

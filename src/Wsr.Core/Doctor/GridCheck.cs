@@ -25,15 +25,18 @@ public sealed class GridCheck(IKnowledge knowledge)
         [
             fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null,
             Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: fuel.Margin < 0),
-            SetupOn(race) is { } setup ? Checks.SetupOnCar(setup, race.Frame.Weather) : null,
+            SetupOn(race) is { } setup ? Checks.SetupOnCar(setup, race.Frame.Weather, race.Info.PlayerCar.RebuiltIn) : null,
         ];
     }
+
+    /// <summary>What the setup on the car is made for when that is not this race, see <see cref="Checks.MadeFor"/>.</summary>
+    public static string WrongSetup(RaceState race) => SetupOn(race) is { } setup ? Checks.MadeFor(setup, race.Frame.Weather, race.Info.PlayerCar.RebuiltIn) : "";
 
     /// <summary>
     /// What the name of the setup on the car says. Null when that is no business of ours: in a series with a fixed one nobody can
     /// choose, and who has changed it in the garage, for the tank of a race perhaps, knows what is on his car.
     /// </summary>
-    public static SetupName? SetupOn(RaceState race) => race.Info.Setup is { } setup && !race.Info.Rules.FixedSetup && !race.Info.PlayerCar.SetupModified ? SetupName.Of(setup.Name) : null;
+    private static SetupName? SetupOn(RaceState race) => race.Info.Setup is { } setup && !race.Info.Rules.FixedSetup && !race.Info.PlayerCar.SetupModified ? SetupName.Of(setup.Name) : null;
 
     /// <summary>After every frame. Once a race is under way its rules are the ones to compare with next time.</summary>
     public void Follow(RaceState race)

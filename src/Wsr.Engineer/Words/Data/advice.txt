@@ -518,6 +518,12 @@ pt-BR any  A pista está molhada. Esse acerto não é pra isso. | A pista está 
 pt-PT any  A pista está molhada. Esta afinação não é para isso. | A pista está molhada. Esta afinação não é para isso, carrega outra enquanto podes.
 es-ES any  La pista está mojada. Este reglaje no es para eso. | La pista está mojada. Este reglaje no es para eso, carga otro mientras puedas.
 es-419 any  La pista está mojada. Esta puesta a punto no es para eso. | La pista está mojada. Esta puesta a punto no es para eso, carga otra mientras puedas.
+? setup.for=older
+en    any  Your setup is older than the last change to this car. | Your setup is older than the last change to this car. Load another one while you can.
+pt-BR any  O seu acerto é mais antigo que a última mudança neste carro. | O seu acerto é mais antigo que a última mudança neste carro. Carrega outro enquanto dá.
+pt-PT any  A tua afinação é mais antiga do que a última mudança neste carro. | A tua afinação é mais antiga do que a última mudança neste carro. Carrega outra enquanto podes.
+es-ES any  Tu reglaje es anterior al último cambio de este coche. | Tu reglaje es anterior al último cambio de este coche. Carga otro mientras puedas.
+es-419 any  Tu puesta a punto es anterior al último cambio de este auto. | Tu puesta a punto es anterior al último cambio de este auto. Carga otra mientras puedas.
 
 [need.first] 4
 ? need.first=pit_lane
