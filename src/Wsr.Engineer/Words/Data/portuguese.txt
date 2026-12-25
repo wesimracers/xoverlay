@@ -492,12 +492,14 @@ garage.understeer = sai de frente | sa~ mais de frente | foge mais de frente | s
   | foge de frente | fugindo de frente | frente fugindo | frente escapa~ | escapa~ de frente | frente foge | frente nao segura | falta frente | sem frente | frente sai~ | frente saindo | frente vai embora | frente indo embora
   | nao aponta | abre a trajetoria | abre demais | frente desliza~ | desliza~ de frente | frente nao agarra | frente nao morde | falta de frente | nao tem frente | frente esta fugindo | perde a frente | carro empurra
   | carro * empurrando | empurra de frente | frente * nao segura | frente * nao agarra | nao segura na frente | nao segura a frente
+  | mais a frente do que a traseira | mais a frente que a traseira | mais na frente do que atras | mais na frente do que na traseira
 garage.oversteer = sai de traseira | sa~ mais de traseira | foge mais de traseira | escapa~ mais de traseira | saindo de traseira | saida de traseira | sair de traseira | sa~ de traseira | sobreesterc~ | sobre esterc~ | sobrevira~ | solto | solta | escapa~ atras | escapa~ de traseira | foge de traseira
   | traseira foge | traseira escorrega~ | traseira escapa~ | fugindo de traseira | traseira fugindo | escorrega~ de traseira | traseira solta | traseira sai~ | traseira saindo | traseira vai embora | traseira indo embora
   | sai a traseira | sai atras | saindo atras | rabeia~ | rabeando | traseira desgarra~ | desgarra~ de traseira | traseira desliza~ | desliza~ de traseira | roda facil | gira demais | roda demais | sai de tras | escorrega~ de tras
   | derrapa~ | roda sozinho | traseira sai | perde a traseira | sem traseira | falta traseira | traseira esta saindo | traseira esta fugindo | carro roda | quase roda | quase rodei | roda na saida | traseira * nao segura | traseira * nao agarra | nao segura atras | nao segura a traseira
-garage.front = frente | dianteira | dianteiro | bico
-garage.rear = traseira | traseiro | atras | tras | rabo
+  | mais a traseira do que a frente | mais a traseira que a frente | mais atras do que na frente | mais na traseira do que na frente
+garage.front = frente | dianteira | dianteiro | dianteiras | dianteiros | bico
+garage.rear = traseira | traseiro | traseiras | traseiros | atras | tras | rabo
 garage.snappy = arisco | arisca | imprevisivel | tranco | brusco | brusca | traicoeiro | traicoeira | carro * nervoso | carro * nervosa | traseira * nervosa | frente * nervosa | nervoso demais | escapa~ de repente
   | foge de repente | solta de repente | de repente escapa~ | de repente foge | de repente solta | de repente a traseira | sem aviso | nervoso na | nervoso no | nervosa na | nervosa no | nervoso ao | nervosa ao
 garage.slow = preguicoso | preguicosa | demora a responder | demora para responder | demora a reagir | demora para reagir | demora a virar | demora para virar | demora~ reagindo | demora~ respondendo | demora~ virando | lento para virar | lento a virar | carro * pesado | reag~ * devagar | reag~ * tarde | reag~ * lento | respond~ * devagar | respond~ * tarde | nao responde | nao reage | reacoes lentas | reacao lenta | fica lento | ficou lento
@@ -511,7 +513,7 @@ car.have = tem | tinha | teve | tenho | tive | ha | havia | existe | da | deu | 
 garage.grip = sem * aderencia | sem * grip | aderencia nenhuma | grip nenhum | nao <car.have> * aderencia | nao <car.have> * grip | falta~ * aderencia | falta~ * grip | pouca aderencia | pouco grip | zero aderencia | zero grip | perd~ * aderencia | perd~ * grip | acab~ * aderencia | acab~ * grip
   | aderencia acabou | grip acabou | aderencia sumiu | grip sumiu | nao agarra~ | nao gruda~ | nao cola~ | nao segura~ | parece gelo | no gelo | sobre gelo | parece sabao | um sabao | escorregadio | escorregadia | escorrega~ | desliza~
 # Front and rear alike. It is looked for in the whole sentence, across an "e".
-garage.both = ^ os dois $ | ^ as duas $ | ^ os dois juntos $ | ^ as duas juntas $ | ^ as duas coisas $ | dos dois lados | dos # lados | # rodas | as # $ | nas # $ | frente e traseira | frente e a traseira | frente e atras | frente e de traseira | frente e na traseira | frente e tras | dianteira e traseira | dianteira e a traseira
+garage.both = ^ os dois $ | pouco dos dois | pouco das duas | bocado dos dois | bocado das duas | pouco de cada | os-quatro | ^ as duas $ | ^ os dois juntos $ | ^ as duas juntas $ | ^ as duas coisas $ | dos dois lados | dos # lados | # rodas | as # $ | nas # $ | frente e traseira | frente e a traseira | frente e atras | frente e de traseira | frente e na traseira | frente e tras | dianteira e traseira | dianteira e a traseira
   | traseira e frente | traseira e a frente | traseira e de frente | atras e na frente | os dois eixos | nos dois eixos | carro todo | carro inteiro | todos os lados | todo o lado | todo lado
 garage.braking = frea~ | freio~ | quando eu freio | travage~ | trava~ | brecada
 garage.entry = entrada | entradas | na entrada | ao virar | quando viro | quando eu viro | quando solto o pe | quando eu solto o pe | tirando o pe | quando tiro o pe | quando eu tiro o pe | quando eu entro | ao tirar o pe | insercao | ao entrar | quando entro | entrando na curva | sem acelerador
@@ -581,6 +583,9 @@ car.a = um | uma | o | a
 car.like = como | tipo | feito
 car.that = que
 car.we = eu
+# It is the rear, unless he names the front.
+car.loose = solto | solta
+car.fine = bom | boa | bem $ | bem na | bem no | bem a | bem nas | bem em | otimo | otima | perfeito | perfeita | certo | certa | ok | estavel | firme
 # "Na saída tá ...": nobody says who, and it is the car.
 car.place = entrada | saida | meio | freada | travagem | reta | zebra | zebras | curva | curvas | apice
 car.noun = corrida

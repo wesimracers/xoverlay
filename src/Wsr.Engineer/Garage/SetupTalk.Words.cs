@@ -39,11 +39,12 @@ internal sealed partial class SetupTalk
     private bool? TakeWord(GarageWords words, RaceState race, bool canThink)
     {
         if (words.Defines.Length > 0) return !IsName(words.Defines, race) && Learn(words.Defines, words.Complaint, words.Where, words.About == GarageWords.Of.Nobody ? null : words, race);
-        if (race.Now - _explained.At < CorrectsWithin)
+        if (race.Now - _explained.At < CorrectsWithin && (words.DeniesSide || words.Any(Says.No | Says.Mean)))
         {
             // "No, the rear."
-            if (words.Any(Says.No | Says.Mean) && (words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both))) return Learn(_explained.Word, words.Meant, words.Where, _explained.Said, race);
-            if (words.Any(Says.Mean) && words.Unknown == 0) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
+            if (words.HasComplaint || words.Any(Says.Front | Says.Rear | Says.Both)) return Learn(_explained.Word, words.Meant, words.Where, _explained.Said, race);
+            // "That's wrong", or "the front is fine".
+            if (words.Unknown == 0 && (words.DeniesSide || words.Any(Says.Mean))) return AskInOtherWords(race, new WordQuestion(_explained.Word, _explained.Said, _asks));
         }
         if (_asks == Asks.Word && _word is { } open) return AnswerWord(open, words, race);
         // A brain takes a word that nobody knows for something: only the driver can say whether that is so. When he cannot be asked, it counts for nothing.
@@ -166,7 +167,7 @@ internal sealed partial class SetupTalk
         lab.UseWord(own.Word);
         _explained = (own.Word, words, own.Uses > 0 ? double.NegativeInfinity : race.Now);
         if (own.Uses > 0) return;
-        SayFirst("word.used", Meaning(own.Word, own.Means, words.Where));
+        SayFirst("word.used", Meaning(own.Word, own.Means == Feeling.NoGrip ? GarageWords.At(own.Means, words.Has) : own.Means, words.Where));
     }
 
     /// <summary>In front of what he says now. The meaning stands in it, so nothing after it says that again.</summary>

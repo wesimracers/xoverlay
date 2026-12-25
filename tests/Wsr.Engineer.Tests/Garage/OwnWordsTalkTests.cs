@@ -123,6 +123,39 @@ public sealed class OwnWordsTalkTests
         Assert.StartsWith("Got it. Sleepy means no grip, front and rear.", Tell(stage, "No, both."), StringComparison.Ordinal);
         Assert.StartsWith("Then tell me in other words", Tell(stage, "That's wrong."), StringComparison.Ordinal);
         Assert.StartsWith("Got it. Sleepy means understeer.", Tell(stage, "Not the rear, the front."), StringComparison.Ordinal);
+        Assert.StartsWith("Then tell me in other words", Tell(stage, "No, the front is fine."), StringComparison.Ordinal);
+        Assert.StartsWith("Got it. Sleepy means oversteer.", Tell(stage, "The rear."), StringComparison.Ordinal);
+        Assert.StartsWith("Then tell me in other words", Tell(stage, "It's not the rear."), StringComparison.Ordinal);
+    }
+
+    /// <summary>"Sleepy" is a car without grip, and this time only its front. Then the plan is about the front.</summary>
+    [Fact]
+    public void Said_of_one_end_the_word_means_that_end()
+    {
+        var stage = Garage();
+        stage.GoOut();
+        stage.Live(400);
+        stage.ComeIn();
+        stage.Live(10);
+        Tell(stage, "The front is sleepy on exit.");
+        Tell(stage, "It has no grip.");
+        Assert.Equal(Feeling.NoGrip, stage.Lab.Words.Single().Means);
+        Assert.Equal((Feeling.Understeer, FeelingPhase.Exit), stage.Lab.ForAi().Said.Single() is var said ? (said.Note.Feeling, said.Note.Phase) : default);
+        stage = Garage();
+        Assert.StartsWith("Sleepy, so oversteer, on the exit.", Tell(stage, "The rear is sleepy on exit."), StringComparison.Ordinal);
+    }
+
+    /// <summary>To "what bothers you?" that says no more than what does not.</summary>
+    [Fact]
+    public void The_end_that_is_fine_is_no_complaint()
+    {
+        var stage = Garage();
+        Tell(stage, "Let's test the setup, I have 45 minutes.");
+        Assert.Equal("setup.complaint", stage.Said.Last());
+        stage.Tell("The rear is fine.");
+        stage.Live(14);
+        Assert.DoesNotContain(stage.Lab.ForAi().Said, said => said.Note.Feeling == Feeling.Oversteer);
+        Assert.NotEqual("setup.offer", stage.Said.Last());
     }
 
     /// <summary>The changes that he proposes rest on what the word meant. Also a long time later, and for a word that he has known for weeks.</summary>

@@ -474,19 +474,21 @@ garage.better = mejor | mejoro | mejorado | mejora | me gusta | me gusto | mas f
   | mejor que * antes | mejor que * primer~ | mejor que * anterior
 garage.same = igual | lo mismo | sin diferencia | no cambio nada | no cambia nada | no note diferencia | no noto diferencia | no noto * diferencia | no note * diferencia | ninguna diferencia | no he notado * diferencia | no siento * diferencia | no senti * diferencia | iguales | como antes | igual que * antes | igual que * anterior | igual que * primer~
 garage.worse = peor | empeoro | no me gusta | no me gusto | horrible | fatal | mas dificil | ha empeorado | peor que * antes | peor que * primer~ | peor que * anterior
-garage.unsure = no se | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~ | amigo | amiga | otra persona
+garage.unsure = no se | poco de los dos | poco de las dos | no lo se | no sabria | no sabria decir~ | no sabria decirte | dificil de decir | no estoy seguro | ni idea | ninguna de las dos | ninguno de los dos | las dos | los dos | me da igual | da igual | ni una ni otra | otra cosa | no se decir~ | amigo | amiga | otra persona
 garage.nothing = nada | va bien | esta bueno | todo bien | sin quejas | nada en especial | nada especial | estoy contento | coche va bien | auto va bien | esta perfecto | bien equilibrado | esta equilibrado | va muy bien | predecible | previsible | sobre railes | sobre rieles
 # The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
 garage.understeer = subvira~ | se va de trompa | se va de adelante | se va de delante | se va de morro | se va de frente | va de morro | va de trompa | de morro | de trompa | no gira | ya no gira | no quiere girar | se va largo | me voy largo
   | falta tren delantero | falta morro | morro se va | trompa se va | se va el morro | se va la trompa | se me va el morro | se me va la trompa | morro no agarra | trompa no agarra | morro * no agarra | trompa * no agarra | desliza~ de delante | desliza~ de adelante
   | desliza~ de morro | no agarra delante | no agarra adelante | no apunta | sin tren delantero | pierde el morro | pierde la trompa | coche empuja | auto empuja | coche * empujando | auto * empujando | empuja de | coche no entra
   | auto no entra | no entra en la curva | no entra en curva | no quiere entrar en | coche se abre | auto se abre | se me abre
+  | mas el morro que la trasera | mas el morro que la cola | mas la trompa que la cola | mas delante que detras | mas adelante que atras
 garage.oversteer = sobrevira~ | suelto | suelta | se va de cola | se va de atras | se va de detras | se va de culo | va de cola | de cola | colea~ | derrapa~ | se me va de atras | se va la trasera | se va la cola
   | se me va la cola | se me va la trasera | pierde la cola | cola se va | trasera se va | trasero se va | cola se me va | trasera se me va | trasera se escapa | cola se escapa | se escapa la trasera | se escapa la cola
   | trasera desliza~ | cola desliza~ | trasera * no agarra | cola * no agarra | no agarra detras | no agarra atras | desliza~ de atras | desliza~ de detras | desliza~ de cola | gira demasiado | trasera se mueve | cola se mueve | pierde la trasera | trompea~ | hace trompos | se me cruza | coche se cruza
   | auto se cruza | se cruza el coche | se cruza el auto | se cruza de atras | se cruza en la
-garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | tren delantero
-garage.rear = cola | culo | atras | detras | trasera | trasero | tren trasero
+  | mas la trasera que el morro | mas la cola que el morro | mas la cola que la trompa | mas detras que delante | mas atras que adelante
+garage.front = morro | trompa | frente | delante | adelante | delantero | delantera | delanteros | delanteras | tren delantero
+garage.rear = cola | culo | atras | detras | trasera | trasero | traseras | traseros | tren trasero
 garage.snappy = latigazo~ | brusco | brusca | impredecible | traicionero | traicionera | coche * nervioso | auto * nervioso | trasera * nerviosa | cola * nerviosa | demasiado nervioso | se va de golpe | se va de repente
   | de golpe se va | de repente se va | se suelta de golpe | se suelta de repente | sin avisar | nervioso en | nervioso al | nerviosa en | nerviosa al
 garage.slow = perezoso | perezosa | tarda en reaccionar | tarda en responder | tarda en girar | lento de reacciones | coche * pesado | auto * pesado | reaccion~ * tarde | reaccion~ * lento | respond~ * tarde | respond~ * lento | reacciones lentas | reaccion lenta | no responde | ya no responde | no reacciona | tarda * en reaccionar | tarda * en responder
@@ -500,7 +502,7 @@ car.have = tiene | tenia | tuvo | tengo | tuve | hay | habia | hubo | queda | qu
 garage.grip = sin * agarre | sin * grip | no <car.have> * agarre | no <car.have> * grip | ya no <car.have> * agarre | ya no <car.have> * grip | ya no agarra~ | falta~ * agarre | falta~ * grip | poco agarre | poco grip | nada de agarre | nada de grip | cero agarre | cero grip | pierd~ * agarre | pierd~ * grip | perd~ * agarre | perd~ * grip | no agarra~ | no agarra nada
   | parece hielo | como hielo | sobre hielo | en hielo | parece jabon | un jabon | resbaladizo | resbaladiza | resbala~ | desliza~
 # Front and rear alike. It is looked for in the whole sentence, across an "y".
-garage.both = ^ los dos $ | ^ las dos $ | ^ los dos a la vez $ | ^ las dos cosas $ | las dos puntas | ambas puntas | ambos ejes | las-cuatro | # ruedas | delante y detras | delante y atras | de delante y de detras | adelante y atras | de adelante y de atras | atras y adelante | detras y delante | morro y cola | morro y la cola | morro y trasera
+garage.both = ^ los dos $ | poco de los dos | poco de las dos | poco de ambos | poco de ambas | poco de cada | ^ los # neumaticos $ | ^ las dos $ | ^ los dos a la vez $ | ^ las dos cosas $ | las dos puntas | ambas puntas | ambos ejes | las-cuatro | # ruedas | delante y detras | delante y atras | de delante y de detras | adelante y atras | de adelante y de atras | atras y adelante | detras y delante | morro y cola | morro y la cola | morro y trasera
   | morro y la trasera | trompa y cola | trompa y la cola | cola y trompa | los dos ejes | todo el coche | todo el auto | coche entero | auto entero | todos lados | todos los lados | todas partes
 garage.braking = fren~
 garage.entry = entrada | entradas | al girar | al entrar | cuando giro | entrando | cuando entro | al soltar el gas | al levantar | cuando suelto el gas | sin gas
@@ -570,6 +572,9 @@ car.a = un | una | el | la
 car.like = como | tipo
 car.that = que
 car.we = yo
+# It is the rear, unless he names the front.
+car.loose = suelto | suelta
+car.fine = bueno | buena | bien $ | bien en | bien a | bien al | perfecto | perfecta | genial | ok | estable | firme
 # "A la salida está ...": nobody says who, and it is the car.
 car.place = entrada | salida | mitad | medio | frenada | recta | piano | pianos | curva | curvas | vertice
 car.noun = carrera

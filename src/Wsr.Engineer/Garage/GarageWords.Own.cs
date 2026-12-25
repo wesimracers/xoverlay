@@ -27,7 +27,10 @@ public sealed partial record GarageWords
 
     /// <summary>The same sentence as if he had said it in our words.</summary>
     internal GarageWords As(Feeling means, FeelingPhase where) =>
-        this with { Complaint = means, Where = Where == FeelingPhase.Everywhere ? where : Where, Denies = false, Puzzle = "", Defines = "", Own = null, FromBrain = false };
+        this with { Complaint = means == Feeling.NoGrip ? At(means, Has) : means, Where = Where == FeelingPhase.Everywhere ? where : Where, Denies = false, Puzzle = "", Defines = "", Own = null, FromBrain = false };
+
+    /// <summary>What slides or has no grip, at the end that he names: "the front has no grip" is a front that slides.</summary>
+    internal static Feeling At(Feeling feeling, Says has) => (has & (Says.Front | Says.Rear)) switch { Says.Front => Feeling.Understeer, Says.Rear => Feeling.Oversteer, _ => feeling };
 
     /// <summary>What he answers when he was asked what a word means: there "the front", "the second one" and "both" say enough. Good = it is no answer.</summary>
     internal Feeling Meant => HasComplaint ? Complaint : Any(Says.Both) || Any(Says.Front) == Any(Says.Rear) && Any(Says.Front | Says.Everywhere) ? Feeling.NoGrip
@@ -186,6 +189,19 @@ public sealed partial record GarageWords
 
     /// <summary>One of the small words that stand around a word for the car.</summary>
     private static bool IsAround(Item item, Lexicon lexicon) => Array.Exists(["car.so", "car.part", "car.feels", "car.aux", "garage.filler"], list => lexicon[list].Contains(item.Word));
+
+    /// <summary>Something in it "is good" or "feels really stable".</summary>
+    private static bool IsFine(List<Item> items, Lexicon lexicon)
+    {
+        for (var at = 1; at < items.Count; at++)
+        {
+            if (!lexicon.Patterns("car.fine").Any(pattern => pattern.Match(items, at, []) > at)) continue;
+            var before = at - 1;
+            while (before > 0 && lexicon["car.so"].Contains(items[before].Word)) before--;
+            if (lexicon["car.feels"].Contains(items[before].Word)) return true;
+        }
+        return false;
+    }
 
     private static Feeling ComplaintIn(Says says) => Array.Find(Complaints, pair => (says & pair.Said) != 0) is { Said: not Says.None } known ? known.Feeling : Feeling.Good;
 
