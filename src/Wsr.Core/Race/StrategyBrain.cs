@@ -37,7 +37,7 @@ internal sealed partial class StrategyBrain
     private readonly Stop[] _buffer = new Stop[150];
     private StrategyInput _in = new();
     private World[] _worlds = [];
-    private readonly Dictionary<int, RejoinForecast[]> _exits = [];
+    private readonly Dictionary<(StrategyPlanner, int, int?), RejoinForecast[]> _exits = [];
     private int _used, _fewest;
     /// <summary>The plans of the best way to save.</summary>
     private List<Idea> _saved = [];
@@ -76,7 +76,7 @@ internal sealed partial class StrategyBrain
         var normal = Ideas(_worlds, 0);
         var best = Cheapest(normal);
         var saving = SavingIdea(normal, out var share);
-        if (best is null) return new StrategyAnswer { Rejoin = ExitsWith(1) };
+        if (best is null) return new StrategyAnswer { Rejoin = ExitsWith(_worlds[0], 1, TyresPlanned) };
         var least = saving is not null && saving.Cost < best.Cost ? saving : best;
         // One more stop than he needs is a bet on tyres that fade. How fast they do is often only what is usual in the class, so it has to be nearly certain.
         if (Cheapest(normal.Append(saving).OfType<Idea>().Where(idea => idea.Likely.Length < least.Likely.Length)) is { } fewer && Better(Sample(least), Sample(fewer)) < SureEnough) least = fewer;
@@ -110,7 +110,7 @@ internal sealed partial class StrategyBrain
         var (goal, wish) = GoalOf(chosen, plan);
         return new StrategyAnswer
         {
-            Options = options, Plan = chosen, Window = WindowOf(plan, normal), Rejoin = ExitsWith(Math.Max(1, plan.Likely.Length)), FreeTyres = FreeTyresAt(chosen),
+            Options = options, Plan = chosen, Window = WindowOf(plan, normal), Rejoin = ExitsWith(plan.Worlds[0], Math.Max(1, plan.Likely.Length), plan.First < 0 ? null : plan.Likely[0].Tyres), FreeTyres = FreeTyresAt(chosen),
             ExtraStop = more is null ? _worlds[0].Problem.StopCost(1, false) : more.Bare - best.Bare,
             StopSeconds = SecondsOf(plan), Doors = DoorsOf(plan, best, saving, share), Goal = goal, Wish = wish, Letters = LettersOf(normal, plan, chosen, options),
         };
@@ -314,7 +314,7 @@ internal sealed partial class StrategyBrain
             }
             if (chance > 0) cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
         }
-        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(stops[0].Length, first) - YellowGain(worlds[0].Problem, stops[0]));
+        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(worlds[0], stops[0].Length, first) - YellowGain(worlds[0].Problem, stops[0]));
     }
 
     /// <summary>The best stops in one world when the first one is made between these laps, however many it takes; none when nobody has said what to do there and that is best.</summary>
@@ -439,7 +439,7 @@ internal sealed partial class StrategyBrain
     private float[] Sample(Idea idea)
     {
         var costs = new float[Draws];
-        var (second, traffic, gain) = (_in.Pace / 95, TrafficAfter(idea.Likely.Length, idea.First), YellowGain(idea.Worlds[0].Problem, idea.Likely));
+        var (second, traffic, gain) = (_in.Pace / 95, TrafficAfter(idea.Worlds[0], idea.Likely.Length, idea.First), YellowGain(idea.Worlds[0].Problem, idea.Likely));
         for (var i = 0; i < Draws; i++)
         {
             var luck = _draws[i];

@@ -67,6 +67,17 @@ public sealed class FactsPlansTests : IDisposable
         static string? Advice() => new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("tyres.switch", Play.For("answer.weather"))?.Text;
     }
 
+    /// <summary>In a recorded race he stood by two stops for twenty laps, because the plan with one was five seconds better but not surely so. A brain was told that the next best one costs 0 seconds.</summary>
+    [Theory]
+    [InlineData(0, 12, "stop.next_best_costs_s", 12)]
+    [InlineData(5, 0, "stop.next_best_costs", float.NaN)]
+    public void The_price_of_the_next_best_plan_counts_from_the_plan_that_stands(float mine, float other, string path, float costs)
+    {
+        var plan = new StopOption { Stops = [new PlannedStop(Lap + 4, 40, float.NaN, 'D')], Cost = mine };
+        Plant(Race.Strategy, "Plan", plan).Plant(Race.Strategy, "Options", new[] { plan, new StopOption { Cost = other, Chance = 0.6f } });
+        Assert.Equal(costs, Play.For("box.next").Facts.Single(fact => fact.Path == path).Value);
+    }
+
     [Fact]
     public void A_stop_at_the_end_of_this_lap_is_box_now_and_a_later_one_is_told_when_it_comes()
     {

@@ -60,15 +60,6 @@ public sealed class GarageTalkTests
         stage.Live(8);
     }
 
-    /// <summary>The first change was driven, and he is asked how it feels.</summary>
-    internal static GarageStage AtFirstChangeDriven()
-    {
-        var stage = AtFirstChange();
-        DoTheList(stage);
-        Run(stage);
-        return stage;
-    }
-
     /// <summary>The new version and then the old one again were driven, and he is asked what to keep.</summary>
     internal static GarageStage AtTheDecision()
     {

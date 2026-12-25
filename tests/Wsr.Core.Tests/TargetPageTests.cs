@@ -237,7 +237,7 @@ public sealed class TargetPageTests : WithFolder
         var (lap, braking) = (_alone.Now.Lap!, TargetBraking.In(_alone.Now.Lap!)[0]);
         var (from, slowest) = (lap.SpeedAt(braking.From) * 3.6f, lap.SpeedAt(braking.Slowest) * 3.6f);
         Assert.True(stage.Shows($"It brakes at {from:F0} km/h, is {slowest:F0} km/h at the slowest point, and takes the corner in gear {braking.Gear}."), stage.Read());
-        Assert.DoesNotContain("\nYou\n", stage.Read(), StringComparison.Ordinal);
+        Assert.False(stage.Shows("You"));
         // In miles for whoever drives in miles.
         Assert.True(Open(settings => settings.Look.MetricUnits = false).Shows($"It brakes at {from / 1.609344f:F0} mph, is {slowest / 1.609344f:F0} mph at the slowest point, and takes the corner in gear {braking.Gear}."));
     }

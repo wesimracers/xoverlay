@@ -362,7 +362,7 @@ public sealed class SetupPageTests
         Assert.DoesNotContain("Traction control", window.Click("Brake bias").Text, StringComparison.Ordinal);       // this car has none
         // The next day, without the game, the corners still have their names.
         var tomorrow = new SetupLab(evening.Knowledge, new StageCars(Facts), RunAtOnce.Instance).View;
-        Assert.Equal(["Turn 1", "The Loop", "Right-hander at 3480 m"], tomorrow.Corners.Values);
+        Assert.Equal(["Turn 1", "The Loop", "Corner at 87%"], tomorrow.Corners.Values);
         Assert.Equal((4, 83f), tomorrow.Habits[1]);
     }
 

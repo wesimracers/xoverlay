@@ -99,7 +99,7 @@ public sealed partial class PitBook : RaceModule
 
     public CarPits this[int car] => _cars[car];
 
-    /// <summary>The crew works on the player's car. iRacing shows the service as active until the car leaves: here it ends with the work.</summary>
+    /// <summary>The crew works on the player's car. iRacing shows the service as active also while a repair goes on that he may leave: here it ends with the work he came for.</summary>
     public bool CrewAtWork { get; private set; }
 
     /// <summary>Tyres the crew has changed on the player's car at his newest visit, as far as the game tells it wheel by wheel: in iRacing, when he brings the car in and takes it out himself.</summary>
@@ -407,7 +407,7 @@ public sealed partial class PitBook : RaceModule
 
     /// <summary>
     /// iRacing takes a tyre off the list of wishes when the crew begins with it, and the fuel when it is in. The work is done
-    /// when the list is empty or the game says so, whichever comes first, but never before a required repair is. While a
+    /// when the game says so, or when the list is empty and the wheels are on, but never before a required repair is. While a
     /// teammate sits in the car we do not see the list: what is gone from it when the player is back has been done meanwhile.
     /// </summary>
     private void WatchCrew(int me, PlayerSample player)
@@ -422,8 +422,10 @@ public sealed partial class PitBook : RaceModule
         var wishes = player.PitRequest & (PitService.AllTyres | PitService.Fuel | PitService.Windscreen | PitService.FastRepair);
         if (known && player.PitServiceActive) _changed |= _wanted & ~wishes & PitService.AllTyres;
         _wanted = wishes;
+        // The last wheels are off as the list runs empty. When they are on again only the game knows, and while a repair goes on that he may leave, their time is all there is.
+        var wheels = _changed != PitService.None && (!(player.OptionalRepairSeconds > 0) || TyresLeft(player) > 0);
         // A towed car stands in its box at once, but the crew waits until the time of the tow is over.
-        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known)));
+        var working = !(player.TowSeconds > 0) && (player is { InPitStall: true, RepairSeconds: > 0 } || (player is { PitServiceActive: true, StallStatus: not PitStallStatus.Complete } && (wishes != 0 || !known || wheels)));
         if (working) _readyAt = Frame.SessionTime;
         if (working && !CrewAtWork)
         {

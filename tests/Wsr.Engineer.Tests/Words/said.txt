@@ -193,7 +193,7 @@ es-ES | Ya no se va de morro. | not Understeer Everywhere
 en | The car in front is sliding all over the place. | others
 en | He keeps running wide. | others
 en | The Porsche ahead is sliding everywhere. | others
-pt-BR | O cara da frente está saindo de traseira. | others
+pt-BR | O cara da frente está saindo de traseira. | others, front
 es-ES | El coche de delante derrapa mucho. | others, a lot
 # Two things at once
 en | It's fine on entry but it pushes on exit. | Understeer Exit, nothing
