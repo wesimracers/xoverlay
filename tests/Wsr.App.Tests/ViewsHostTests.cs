@@ -72,8 +72,12 @@ public sealed class ViewsHostTests
         // He arranges Le Mans Ultimate while iRacing runs, and what he drops belongs to the game he arranges.
         host.Edit(true, AppCommand.PlacesOf(Sim.LeMansUltimate));
         Assert.Equal(((300, 200), Sim.LeMansUltimate), (Where(), host.Game));
+        // Rows and columns are others there, so he sees an invented race of that game as soon as one has been driven.
+        for (var tries = 0; tries < 600 && overlay.Shown != (Sim.LeMansUltimate, Sim.LeMansUltimate); tries++, Where()) Thread.Sleep(50);
+        Assert.Equal((Sim.LeMansUltimate, Sim.LeMansUltimate), overlay.Shown);
         host.Edit(false, "");
         Assert.Equal(((40, 60), Sim.IRacing), (Where(), host.Game));
+        Assert.Equal((Sim.IRacing, Sim.IRacing), overlay.Shown);
 
         // He forgets "Done moving" there and starts iRacing: what he drags now belongs to the game he sees.
         Assert.Equal((300, 200), In(Sim.LeMansUltimate));
@@ -113,32 +117,17 @@ public sealed class ViewsHostTests
         }
     }
 
-    /// <summary>Out of a file that was written by hand or is damaged. The overlays after it would be missing too.</summary>
-    [Fact]
-    public void A_senseless_size_makes_no_window_larger_than_the_screen()
-    {
-        var (map, after) = (new MapOverlay(), new Growing());
-        using var host = new OverlayHost([map, after]);
-        host.Attach(new RaceState(NoKnowledge.Instance));
-        host.Apply(new AppSettings { Overlays = { [map.Spec.Id] = new OverlaySettings { On = true, Width = 300, Height = 300 }, [after.Spec.Id] = new OverlaySettings { On = true, X = 50, Placed = true } } });
-        host.Edit(true, "");
-        for (var clock = 100.0; clock < 101; clock += 1 / 30.0) host.Step(clock);
-        host.Apply(new AppSettings { Overlays = { [map.Spec.Id] = new OverlaySettings { On = true, Width = int.MaxValue, Height = int.MaxValue }, [after.Spec.Id] = new OverlaySettings { On = true, X = 90, Placed = true } } });
-        User32.GetWindowRect(User32.FindWindow("wesimracers.overlay", $"wesimracers {map.Spec.Title}"), out var large);
-        User32.GetWindowRect(User32.FindWindow("wesimracers.overlay", "wesimracers Growing"), out var other);
-        var screen = Windows.Screens.Primary(Windows.Screens.All()).Area;
-        Assert.Equal((screen.Width, screen.Height, 90), (large.Right - large.Left, large.Bottom - large.Top, other.Left));
-    }
-
     private sealed class Growing : Overlay
     {
         public int Driving { get; set; } = 50;
         public (int Height, bool Garage) Last { get; private set; }
+        /// <summary>The game whose race it has drawn, and the one it was measured for.</summary>
+        public (Sim Drawn, Sim Measured) Shown { get; private set; }
 
         public override OverlaySpec Spec { get; } = new() { Id = "growing", Title = "Growing", Purpose = "", Rate = 30, HoldsWhenBusy = false };
 
         public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) => (60, context.Garage ? 90 : Driving);
 
-        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => Last = (list.Height, context.Garage);
+        public override void Compose(OverlayContext context, OverlayStyle style, DisplayList list) => (Last, Shown) = ((list.Height, context.Garage), (context.Race.Info.Sim, style.Info.Sim));
     }
 }

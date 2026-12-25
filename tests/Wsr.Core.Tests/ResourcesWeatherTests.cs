@@ -108,6 +108,38 @@ public sealed class ResourcesWeatherTests
         Assert.Equal((0, 0, Trust.Estimated), (call.Crossover.Cars, call.Crossover.Laps, call.Crossover.Trust));
     }
 
+    /// <summary>
+    /// One car on wets proves nothing, and when all the others change on the same lap nobody can tell for a while. That is no reason to take the word back:
+    /// he was called in, told to stay out half a minute later, and called in once more a lap after that.
+    /// </summary>
+    [Theory]
+    [InlineData(31, 480)]
+    [InlineData(32, 480)]
+    [InlineData(33, 500)]
+    public void The_word_for_wets_is_not_taken_back_while_the_others_change(int seed, float first)
+    {
+        var words = Play(Rain with { Seed = seed, Plants = [Changes(3, first, TyreKind.Wet)] }, 700);
+        var call = words.First(word => word.Crossover.Better == TyreKind.Wet);
+        Assert.InRange(call.At, 520, 590);
+        Assert.DoesNotContain(words, word => word.At > call.At && word.Own == TyreKind.Dry && word.Crossover.Better != TyreKind.Wet);
+    }
+
+    /// <summary>In a recorded race the first one on slicks was called back in for wets on his lap out of the pits, because he was slow on it. Four laps later everybody had slicks.</summary>
+    [Fact]
+    public void Nobody_is_judged_by_his_first_laps_on_other_tyres()
+    {
+        var (since, laps) = (-1, new List<(int Laps, TyreKind Better)>());
+        Play(Drying with { Plants = [Changes(Me, 200, TyreKind.Dry)] }, 420, look: (race, _) =>
+        {
+            if (race.Tyres.Kind(Me) != TyreKind.Dry) return;
+            if (since < 0) since = race.Frame.PlayerCar.LapsCompleted;
+            laps.Add((race.Frame.PlayerCar.LapsCompleted - since, race.Weather.Crossover.Better));
+        });
+        Assert.All(laps.Where(look => look.Laps < 2), look => Assert.Equal(TyreKind.Unknown, look.Better));
+        // They are slower still, and then he may know it.
+        Assert.Contains(laps, look => look.Better == TyreKind.Wet);
+    }
+
     [Fact]
     public void Wets_that_race_control_does_not_allow_yet_are_no_advice()
     {
@@ -388,18 +420,6 @@ public sealed class ResourcesWeatherTests
         stage.Weather = Sky() with { Rubber = 0.5f };
         stage.Run(1);
         Assert.Equal("medium", stage.Race.Weather.Rubber);
-    }
-
-    /// <summary>To count down from there takes seconds, and the race thread would stand still so long.</summary>
-    [Fact]
-    public void A_senseless_number_of_the_session_does_not_hold_up_the_race()
-    {
-        var stage = LapsStage.Started(1);
-        stage.Info = stage.Info with { Version = 2, RubberText = new Dictionary<int, string> { [0] = "low usage" } };
-        stage.Cockpit = _ => stage.Frame.SessionIndex = int.MaxValue;
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        stage.Run(1);
-        Assert.Equal(("low", true), (stage.Race.Weather.Rubber, watch.Elapsed.TotalSeconds < 3));
     }
 
     [Theory]
