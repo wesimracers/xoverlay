@@ -135,7 +135,7 @@ You can mix them: one speaks, another thinks. You pay the company directly. The 
 Good things to try:
 
 - "What if I stop now?" · "Can I skip a stop?" · "When do I catch him?"
-- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds."
+- "Remind me to change the brake bias in three laps." · "Tell me when the gap is under two seconds." · "Tell me when there are ten laps left."
 - "Stop the gap updates." · "No more about the tyres."
 - "Careful from ten incident points." He holds you to your own rules.
 - "What did I miss?" after a stop, "What was that?" after a moment.

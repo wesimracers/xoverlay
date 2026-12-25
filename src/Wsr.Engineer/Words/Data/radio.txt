@@ -226,6 +226,16 @@ en    any  Copy. I'll remind you on {order.on_lap}.
 pt-BR any  Copiado. Te lembro na {order.on_lap}.
 pt-PT any  Entendido. Lembro-te na {order.on_lap}.
 es    any  Recibido. Te lo recuerdo en la {order.on_lap}.
+? order.left_laps
+en    any  Copy. I'll tell you with {order.left_laps} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_laps}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_laps}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_laps}.
+? order.left_min
+en    any  Copy. I'll tell you with {order.left_min} to go.
+pt-BR any  Copiado. Aviso quando [faltar/faltarem] {order.left_min}.
+pt-PT any  Entendido. Aviso quando [faltar/faltarem] {order.left_min}.
+es    any  Recibido. Te aviso cuando [quede/queden] {order.left_min}.
 ? order.where
 en    any  Copy. I'll remind you {order.where}.
 pt-BR any  Copiado. Te lembro {order.where}.
