@@ -53,6 +53,26 @@ public sealed class CockpitPictureTests
         Assert.Equal([], missing);
     }
 
+    /// <summary>"BO... NRG 88%": he had pulled the panel narrow and high, the sign had grown with the line, and nothing was left for the one thing he has to do.</summary>
+    [Fact]
+    public void However_narrow_and_high_he_pulls_the_panel_the_order_is_read_to_its_end_and_as_large_as_its_number()
+    {
+        var missing = new List<string>();
+        foreach (var (title, stage) in CockpitStage.Moments())
+            foreach (var size in (float[])[11, 14.11f, 22.5f])
+                foreach (var (wide, high) in ((float, float)[])[(0.7f, 1.4f), (0.7f, 2.6f), (1, 2), (1.5f, 4)])
+                {
+                    var list = stage.Draw(new NowOverlay(), size, new OverlaySettings { Wide = wide, High = high });
+                    // A long sentence below it may end with dots, as in every panel that is too small for it.
+                    var top = list.Commands.ToArray().Where(command => command.Kind == DrawKind.Text && command.Box.Bottom < list.Height / 2).ToArray();
+                    missing.AddRange(top.Where(command => CockpitStage.CutOff(list).Contains(list.TextOf(command).ToString())).Select(command => $"{title} at {size}, {wide} x {high}: {list.TextOf(command)}"));
+                    missing.AddRange(CockpitStage.Covered(list).Select(text => $"{title} at {size}, {wide} x {high}: something lies on {text}"));
+                    if (top.FirstOrDefault(command => list.TextOf(command).SequenceEqual("BOX THIS LAP")) is { Length: > 0 } order)
+                        Assert.All(top, other => Assert.Equal(order.Resource, other.Resource));
+                }
+        Assert.Equal([], missing);
+    }
+
     [Fact]
     public void Nothing_is_written_over_anything_else()
     {

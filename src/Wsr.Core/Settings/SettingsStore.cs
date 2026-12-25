@@ -124,7 +124,8 @@ public sealed class SettingsStore
             try
             {
                 var settings = JsonSerializer.Deserialize(file, SettingsJson.Default.AppSettings);
-                settings?.TakeEarlierSizes();
+                // An earlier version leaves the shapes out when it writes the file again, because it does not know them. The number of the format it keeps.
+                settings?.TakeEarlierSizes(hasShapes: file.AsSpan().IndexOf("\"wide\""u8) >= 0);
                 return settings;
             }
             catch (JsonException fault) when (tries < 50 && JsonWithout.Value(file, fault.Path) is { } rest)

@@ -41,7 +41,7 @@ public sealed class TyresOverlay : Overlay
     private static int TyreHeight(OverlayStyle style) => style.RowHeight + style.HeaderHeight + BarHeight(style);
 
     public override (int Width, int Height) Measure(OverlayContext context, OverlayStyle style) =>
-        (style.Widened((6 * style.DigitsToPixels(3.6f)) + Between(style)), (2 * TyreHeight(style)) + style.HeaderHeight + (6 * style.Unit));
+        (style.Widened((6 * style.DigitsToPixels(3.6f)) + Between(style)), style.HeightOf(2, 3) + (2 * BarHeight(style)) + (6 * style.Unit));
 
     // ---- picture ----
 

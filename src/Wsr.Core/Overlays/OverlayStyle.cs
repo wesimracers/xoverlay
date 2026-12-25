@@ -90,6 +90,8 @@ public sealed class OverlayStyle
     public int ValueHeight { get; }
     public int LabelHeight { get; }
     public float DigitWidth { get; }
+    /// <summary>Between two columns, at least.</summary>
+    public int Space => Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
     /// <summary>Pixels of a millimetre on the glass, whatever the text size. A guess, and rather too few, where the monitor does not tell how large it is.</summary>
     public float Millimetre { get; }
     public bool SeeThrough { get; }
@@ -107,6 +109,12 @@ public sealed class OverlayStyle
 
     /// <summary>The same for their height.</summary>
     public int Raised(int height) => Stretched(height, High);
+
+    /// <summary>
+    /// So many rows and headings with the air that the driver has given them, to the pixel. All rows are equally high, and what is left after them stays empty: a window that ended with its last row would
+    /// stop a little before the place to which he has pulled it, and with every further pull it would lose some more.
+    /// </summary>
+    public int HeightOf(int rows, int headings) => Raised((rows * ValueHeight) + (headings * LabelHeight));
 
     /// <summary>The middle of a high row, as high as the row would be by itself.</summary>
     public static Box Middle(Box row, int height) => row.Height <= height ? row : row with { Y = row.Y + ((row.Height - height) / 2), Height = height };
@@ -165,7 +173,6 @@ public sealed class OverlayStyle
     {
         var places = new List<ColumnPlace>(columns.Count);
         var (x, wider) = (BarWidth + Unit, 0);
-        var space = Math.Max(2, (int)MathF.Round(Value.Size * 0.38f));
         foreach (var column in columns)
         {
             if (!column.On || !column.Spec.IsIn(Info.Sim) || !column.Spec.IsOn(Info.Track)) continue;
@@ -173,9 +180,9 @@ public sealed class OverlayStyle
             var width = DigitsToPixels(isOwn ? column.Digits : column.Digits + (column.Spec.More?.Invoke(Info) ?? 0));
             wider += DigitsToPixels(isOwn || column.Spec.Before == 0 ? column.Digits : column.Spec.Before) - width;
             places.Add(new ColumnPlace(column.Spec, column.Header, x, width));
-            x += width + space;
+            x += width + Space;
         }
-        var natural = x - space + (2 * Unit);
+        var natural = x - Space + (2 * Unit);
         if (asBefore && wider > 0) Wide = (float)(natural + wider) / natural;
         if (Wide <= 1 || places.Count == 0) return [.. places];
         var (more, moved, names) = (Stretched(natural, Wide) - natural, 0, places.Count(static place => place.Spec.IsLong));

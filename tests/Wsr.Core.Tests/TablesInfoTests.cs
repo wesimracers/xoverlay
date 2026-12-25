@@ -155,6 +155,29 @@ public sealed class TablesInfoTests
         Assert.EndsWith("PC " + heading, picture.Lines[0], StringComparison.Ordinal);
     }
 
+    /// <summary>"FULL ~L..." stood there at both sizes that the driver has on his own screen: small letters do not shrink as much as their columns.</summary>
+    [Theory]
+    [InlineData(3600, 27.4f, "FULL ~L27")]
+    [InlineData(24 * 3600, 127.4f, "FULL ~L127")]
+    public void The_lap_on_which_his_points_are_full_can_be_read_in_every_size(double seconds, float lap, string heading)
+    {
+        var context = TablesStage.Alone();
+        context.Race.Update(context.Race.Frame, context.Race.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "", seconds, -1)] });
+        foreach (var (name, value) in new (string, object)[] { (nameof(IncidentBook.Points), 18), (nameof(IncidentBook.NextPenaltyAt), 25), (nameof(IncidentBook.PenaltyChance), 0.7f), (nameof(IncidentBook.GoneAtLap), Reading.Estimated(lap)) })
+            TablesStage.Put(context.Race.Incidents, name, value);
+        for (var pixels = 11; pixels < 60; pixels++)
+        {
+            var picture = TablesStage.Draw(new InfoOverlay(SevenPastNine), context, pixels: pixels);
+            var full = picture.Find(heading);
+            Assert.True(full.Font.Measure(heading) <= full.Box.Width, $"at {pixels}: needs {full.Font.Measure(heading)} and has {full.Box.Width}");
+            Assert.True(picture.Texts.TrueForAll(text => !text.Covers(full)) && full.Box.Right <= picture.Width, $"at {pixels}");
+            // The bar below the points leaves them a pixel of air, and one below itself.
+            var bar = picture.List.Commands.ToArray().First(command => command.Kind == DrawKind.Fill && command.Color == picture.Style.Theme.Line).Box;
+            var points = picture.Find("18");
+            Assert.True(bar.Y > points.Box.Y + ((points.Box.Height + points.Font.CapHeight) / 2) && bar.Bottom < picture.Height, $"at {pixels}: {bar} below {points.Box}");
+        }
+    }
+
     [Fact]
     public void Amber_from_seventy_percent_on_and_filled_when_one_contact_is_a_penalty()
     {

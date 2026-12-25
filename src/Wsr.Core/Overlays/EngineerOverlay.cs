@@ -202,7 +202,7 @@ public sealed class EngineerOverlay : Overlay
         Span<char> buffer = stackalloc char[24];
         var head = Title(isToDo ? "TO DO" : card.Title, isToDo ? Format.Line(buffer, $"{done} of {card.Steps.Count} done") : "", style, list, room);
         var row = room with { Y = head.Bottom, Height = style.RowHeight };
-        var fit = Math.Max(1, (room.Bottom - head.Bottom) / row.Height);
+        var (fit, showsNow) = (Math.Max(1, (room.Bottom - head.Bottom) / row.Height), HasRoomForNow(card, style, row));
         for (var i = 0; i < card.Steps.Count && i < fit; i++, row = row.Offset(0, row.Height))
         {
             if (i == fit - 1 && card.Steps.Count > fit)
@@ -210,12 +210,21 @@ public sealed class EngineerOverlay : Overlay
                 list.Text(row, Format.Line(buffer, $"and {card.Steps.Count - i} more"), style.Value, style.Theme.Label);
                 return;
             }
-            Step(card.Steps[i], isToDo, style, list, row);
+            Step(card.Steps[i], isToDo, showsNow, style, list, row);
         }
     }
 
+    /// <summary>In a narrow card the values of now stay away, in all rows alike: what is meant and what to set is worth more, and must never be cut.</summary>
+    private static bool HasRoomForNow(EngineerCard card, OverlayStyle style, Box row)
+    {
+        for (var i = 0; i < card.Steps.Count; i++)
+            if (card.Steps[i] is { From.Length: > 0 } step
+                && row.Width - style.Value.Size - style.ValueBold.Measure(step.To) - style.Value.Measure(step.From) - style.Label.Size - (5 * style.Unit) < Math.Min(style.Value.Measure(step.Text), row.Width / 3f)) return false;
+        return true;
+    }
+
     /// <summary>What to change, and from what to what. Something to do has a box in front of it, checked in the game: a tick, or a warning when the game shows something else.</summary>
-    private static void Step(CardStep step, bool isToDo, OverlayStyle style, DisplayList list, Box row)
+    private static void Step(CardStep step, bool isToDo, bool showsNow, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, unit, size) = (style.Theme, style.Unit, style.Value.Size);
         var box = new Box(row.X, row.Y + ((row.Height - size) / 2), size, size);
@@ -226,13 +235,13 @@ public sealed class EngineerOverlay : Overlay
         var right = row.Right;
         var ink = step.Done == true ? theme.Label : theme.Key;
         // The value to set must never be cut: "about 207 N/mm".
-        Right(step.To, style.ValueBold, ink, row.Width * 2 / 5);
-        if (step.From.Length > 0)
+        Right(step.To, style.ValueBold, ink, row.Width * 3 / 5);
+        if (step.From.Length > 0 && showsNow)
         {
             var arrow = style.Label.Size;
             list.Shape(new Box(right - arrow - unit, row.Y + ((row.Height - arrow) / 2), arrow, arrow), Shapes.ChevronRight, theme.Label);
             right -= arrow + (2 * unit);
-            Right(step.From, style.Value, theme.Label, row.Width / 4);
+            Right(step.From, style.Value, theme.Label, row.Width / 3);
         }
         list.Text(Box.FromEdges(row.X + size + (2 * unit), row.Y, right - unit, row.Bottom), step.Text, style.Value, step.Done == true ? theme.Label : theme.Text);
 
