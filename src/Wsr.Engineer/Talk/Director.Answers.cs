@@ -23,7 +23,7 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
-    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack;
+    private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack or AsksAgain;
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;

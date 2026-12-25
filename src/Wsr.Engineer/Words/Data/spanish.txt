@@ -671,7 +671,8 @@ pit.full = tanque lleno | deposito lleno | tanque completo | todo el tanque | to
   | a tope | hasta arriba | hasta el tope | el maximo | al maximo | el maximo de combustible | maximo de combustible | todo lo que entre | todo lo que quepa
 pit.tyres = neumaticos | neumatico | ruedas | rueda | caucho | delanteros | delanteras | traseros | traseras | lado izquierdo | lado derecho | neumaticos de lluvia | neumatico de lluvia | neumaticos de seco | neumaticos lisos | neumaticos blandos | neumaticos blandas | neumaticos medios | neumaticos medias | neumaticos duros
   | neumaticos duras
-pit.new = nuevo | nuevos | nueva | nuevas | todos | todas | todos los | todas las | los-cuatro | las-cuatro | juego nuevo | juego nuevo de | un juego nuevo | un juego nuevo de | juego de | un juego de | juego completo | juego completo de | juego | frescos | frescas
+pit.new = nuevo | nuevos | nueva | nuevas | los-cuatro | las-cuatro | juego nuevo | juego nuevo de | un juego nuevo | un juego nuevo de | juego de | un juego de | juego completo | juego completo de | juego | frescos | frescas
+pit.all = todos | todas | todos los | todas las
 pit.left = izquierda | izquierdo | izquierdos | izquierdas | lado izquierdo
 pit.right = derecha | derecho | derechos | derechas | lado derecho
 pit.front = delantero | delanteros | delantera | delanteras | de delante | delante | de adelante | adelante | del frente | frente
@@ -701,7 +702,7 @@ pit.yes = sí | si | sí sí | si si | claro | claro que sí | claro que si | co
   | afirmativo | por supuesto | mandalo | manda lo | ponlo | pon lo | desde luego | ya
 pit.leave = cancela | cancelalo | cancela lo | cancela eso | cancelar | cancelar lo | dejalo | deja lo | dejalo asi | deja lo asi | dejalo como esta | olvidalo | olvida lo | olvida eso | no importa | ahora no | todavia no | aun no | luego | mas tarde | despues | negativo | mal | esta mal | eso no | asi no | no gracias | nada de eso
   | quitalo | quita lo | anula | anulalo | anula lo | anula eso | no lo hagas | para nada
-pit.other = cuanto | cuantos | cuanta | cuantas | cual | cuales | como | cuando | por que | tengo | tenemos | yo tengo | hay
+pit.other = cuanto | cuantos | cuanta | cuantas | cual | cuales | como | cuando | por que | tengo | tenemos | yo tengo | hay | de nuevo | otra vez | el de delante | el de adelante | el de atras | el coche de | el auto de
 pit.filler = el | la | los | las | lo | de | del | en | para | por | por favor | y | e | tambien | un | una | unos | unas | me | mi | te | le | les | nos | se | al | a | ese | esa | esos | esas | este | esta | estos | estas | entonces | ahora | yo | tu | vos | ambos | ambas | lado | que | sea | sean | en total
   | en la parada | en la proxima parada | en la proxima | para la parada | para la proxima parada | en esta parada | para esta parada | en mi parada | en la detencion | para la detencion | en el pit | en el pit stop | en boxes | en box | en los boxes | cuando pare | cuando entre | cuando paremos | cuando entremos | box | box box
   | box en esta vuelta | box esta vuelta | entro | entro ahora | entro en esta vuelta | entro esta vuelta | estoy entrando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a parar | voy a parar en esta vuelta | paro en esta vuelta | paro esta vuelta | paro ahora | en esta vuelta | esta vuelta | en la proxima vuelta

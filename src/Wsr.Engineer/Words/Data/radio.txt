@@ -375,20 +375,20 @@ es    any  Anotado.
 # Somebody understands him: then his yes is enough. {pit.row} is "sixty-two litres, no tyres", see pit.order.
 ? pit.voice=yes pit.row
 en    any  For the stop: {pit.row}. Yes?
-en    any  At the stop {pit.row}. Shall I set it?
-en    any  I'd take {pit.row}. OK?
-en    any  Your stop: {pit.row}. Confirm?
+en    any  At the stop {pit.row}. Shall I do it?
+en    any  I'd take {pit.row}. Go ahead?
+en    any  Your stop: {pit.row}. Correct?
 pt-BR any  Para a parada: {pit.row}. Confirma?
 pt-BR any  Na parada eu faria {pit.row}. Pode ser?
-pt-BR any  Pra parada, {pit.row}. Sim?
-pt-BR any  Sua parada: {pit.row}. Certo?
+pt-BR any  Pra parada, {pit.row}. Tá bom assim?
+pt-BR any  Sua parada: {pit.row}. É isso?
 pt-PT any  Para a paragem: {pit.row}. Confirmas?
 pt-PT any  Na paragem eu fazia {pit.row}. Pode ser?
-pt-PT any  Para a paragem, {pit.row}. Sim?
-pt-PT any  A tua paragem: {pit.row}. Certo?
+pt-PT any  Para a paragem, {pit.row}. É isso?
+pt-PT any  A tua paragem: {pit.row}. Está certo?
 es    any  Para la parada: {pit.row}. ¿Confirmas?
-es    any  En la parada yo haría {pit.row}. ¿Te parece?
-es    any  Para la parada, {pit.row}. ¿Sí?
+es    any  En la parada yo haría {pit.row}. ¿Correcto?
+es    any  Para la parada, {pit.row}. ¿De acuerdo?
 es    any  Tu parada: {pit.row}. ¿Está bien?
 ? pit.add_l pit.tyres=keep
 en    any  {pit.add_l}, no tyres. Press confirm. | For the stop: {pit.add_l}, no tyres. Press confirm and I'll set it.
@@ -565,13 +565,14 @@ es    any  Plan C.
 # ---- Orders for the stop by voice (StopWords, StopOrder, Director.Stop)
 
 # He reads back what he has understood, and asks. A yes to this sends it. {pit.row} is made of the parts below, "twenty litres, no tyres".
+# Who is asked "sim?" says "sim", and that is so short that the free ears seldom hear it. "Confirma?", "pode ser?" and "¿está bien?" bring answers that they hear.
 [pit.order] 1
 ? pit.limit=tank pit.tank_l pit.row
 en     any {pit.tank_l} is all it holds. {pit.row}. Yes?
-pt-BR  any No tanque só cabem {pit.tank_l}. {pit.row}. Sim?
-pt-PT  any No depósito só cabem {pit.tank_l}. {pit.row}. Sim?
-es-ES  any En el depósito solo caben {pit.tank_l}. {pit.row}. ¿Sí?
-es-419 any En el tanque solo caben {pit.tank_l}. {pit.row}. ¿Sí?
+pt-BR  any No tanque só cabem {pit.tank_l}. {pit.row}. Confirma?
+pt-PT  any No depósito só cabem {pit.tank_l}. {pit.row}. Confirmas?
+es-ES  any En el depósito solo caben {pit.tank_l}. {pit.row}. ¿Confirmas?
+es-419 any En el tanque solo caben {pit.tank_l}. {pit.row}. ¿Confirmas?
 ? pit.limit=enough pit.enough=yes pit.needs_l pit.row
 en     any {pit.needs_l} gets you to the end. Still {pit.row}?
 pt-BR  any Com {pit.needs_l} você chega no fim. Mesmo assim {pit.row}?
@@ -579,9 +580,9 @@ pt-PT  any Com {pit.needs_l} chegas ao fim. Mesmo assim {pit.row}?
 es     any Con {pit.needs_l} llegas al final. ¿Aun así {pit.row}?
 ? pit.limit=no_need pit.enough=yes pit.fuel=none pit.row
 en     any You have enough to the end, so {pit.row}. Yes?
-pt-BR  any Você já tem o bastante até o fim, então {pit.row}. Sim?
-pt-PT  any Já tens o suficiente até ao fim, por isso {pit.row}. Sim?
-es     any Ya tienes suficiente hasta el final, así que {pit.row}. ¿Sí?
+pt-BR  any Você já tem o bastante até o fim, então {pit.row}. Confirma?
+pt-PT  any Já tens o suficiente até ao fim, por isso {pit.row}. Confirmas?
+es     any Ya tienes suficiente hasta el final, así que {pit.row}. ¿Confirmas?
 ? pit.limit=no_need pit.enough=yes pit.row
 en     any You have enough to the end. Still {pit.row}?
 pt-BR  any Você já tem o bastante até o fim. Mesmo assim {pit.row}?
@@ -594,27 +595,40 @@ pt-PT  any Assim [falta/faltam] {pit.fuel_short_laps} de combustível. Mesmo ass
 es     any Así [falta/faltan] {pit.fuel_short_laps} de combustible. ¿Aun así {pit.row}?
 ? pit.limit=far pit.enough=no pit.row
 en     any A full tank is not enough. {pit.row}. Yes? | Even a full tank won't get you to the end. {pit.row}. Yes?
-pt-BR  any O tanque cheio não dá pra chegar no fim. {pit.row}. Sim?
-pt-PT  any O depósito cheio não chega até ao fim. {pit.row}. Sim?
-es-ES  any El depósito lleno no te alcanza para llegar al final. {pit.row}. ¿Sí?
-es-419 any El tanque lleno no te alcanza para llegar al final. {pit.row}. ¿Sí?
+pt-BR  any O tanque cheio não dá pra chegar no fim. {pit.row}. Confirma?
+pt-PT  any O depósito cheio não chega até ao fim. {pit.row}. Confirmas?
+es-ES  any El depósito lleno no te alcanza para llegar al final. {pit.row}. ¿Confirmas?
+es-419 any El tanque lleno no te alcanza para llegar al final. {pit.row}. ¿Confirmas?
 ? pit.row
 en     any {pit.row}. Yes?
-en     any {pit.row}. Shall I set it?
-en     any {pit.row}. OK?
-en     any {pit.row}. Confirm?
-pt-BR  any {pit.row}. Sim?
+en     any {pit.row}. Shall I do it?
+en     any {pit.row}. Correct?
+en     any {pit.row}. Go ahead?
 pt-BR  any {pit.row}. Confirma?
 pt-BR  any {pit.row}. Pode ser?
-pt-BR  any {pit.row}. Certo?
-pt-PT  any {pit.row}. Sim?
+pt-BR  any {pit.row}. É isso?
+pt-BR  any {pit.row}. Tá bom assim?
 pt-PT  any {pit.row}. Confirmas?
 pt-PT  any {pit.row}. Pode ser?
-pt-PT  any {pit.row}. Certo?
-es     any {pit.row}. ¿Sí?
+pt-PT  any {pit.row}. É isso?
+pt-PT  any {pit.row}. Está certo?
 es     any {pit.row}. ¿Confirmas?
-es     any {pit.row}. ¿Lo pongo?
 es     any {pit.row}. ¿Está bien?
+es     any {pit.row}. ¿Correcto?
+es     any {pit.row}. ¿De acuerdo?
+
+# He has not understood the answer, or is not sure that it was a yes.
+[pit.again] 1 pit.row
+en     any I didn't get that. {pit.row}: yes or no?
+en     any Say again? {pit.row}: yes or no?
+pt-BR  any Não entendi bem. {pit.row}: confirma ou não?
+pt-BR  any Não ouvi direito. {pit.row}: confirma ou não?
+pt-PT  any Não percebi bem. {pit.row}: confirmas ou não?
+pt-PT  any Não ouvi bem. {pit.row}: confirmas ou não?
+es-ES  any No te he entendido bien. {pit.row}: ¿confirmas o no?
+es-ES  any No te he oído bien. {pit.row}: ¿confirmas o no?
+es-419 any No te entendí bien. {pit.row}: ¿confirmas o no?
+es-419 any No te oí bien. {pit.row}: ¿confirmas o no?
 
 [pit.part-all] 1 pit.all=off
 en    any  everything off
