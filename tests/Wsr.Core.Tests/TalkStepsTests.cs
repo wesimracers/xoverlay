@@ -378,6 +378,17 @@ public sealed class TalkStepsTests
         Assert.True(stage.Send(default).Shows("He hears you") && !stage.Shows("may not") && !stage.Shows("Step "), stage.Read());
     }
 
+    [Theory]
+    [InlineData("His ears on this PC have stopped. They start again by themselves.")]
+    [InlineData("Windows does not let his free ears start. A virus scanner may be the reason.")]
+    [InlineData("There is no connection to Gemini.")]
+    public void What_the_settings_of_Windows_cannot_repair_sends_nobody_there(string trouble)
+    {
+        var stage = Page(There);
+        _app.Talk = new(TalkPhase.Silent, "", "I lost you there. Ask me again in a moment.", trouble);
+        Assert.True(stage.Send(default).Shows("He does not hear you") && stage.Shows(trouble) && !stage.Shows("settings of Windows"), stage.Read());
+    }
+
     // ---- the try ----
 
     /// <summary>It goes the same way as the button on the wheel, so what works here works in the car.</summary>
