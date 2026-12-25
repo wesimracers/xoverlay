@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
-using Wsr.Core.Buttons;
 using Wsr.Core.Doctor;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
@@ -335,9 +334,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
             case OpenMessage:
                 OpenSettings();
                 return true;
-            // Close comes from other programs, for example one that starts and ends others with the game. Left to Windows it would take only this
-            // window away: the app would run on, and nobody could open, end or start it any more.
-            case QuitMessage or User32.WM_CLOSE:
+            case QuitMessage:
                 User32.PostQuitMessage(0);
                 return true;
             case TrayMessage when (uint)l is User32.WM_LBUTTONUP:

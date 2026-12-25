@@ -96,8 +96,7 @@ public sealed class PitDesk(IPitCommands commands, Func<double> clock, Func<bool
     public static string Describe(PitOrder order, IReadOnlyList<char> marks, Units units)
     {
         List<string> parts = [];
-        // The game takes whole litres only.
-        if (order.FuelLitres is { } litres) parts.Add(litres > 0 ? $"{units.Volume(MathF.Ceiling(litres)):0.#} {units.VolumeUnit}" : "no fuel");
+        if (order.FuelLitres is { } litres) parts.Add(litres > 0 ? $"{units.Refill(litres):0.#} {units.VolumeUnit}" : "no fuel");
         if (order.Services is { } services)
         {
             var kind = order.TyreIndex is { } index && index >= 0 && index < marks.Count ? marks[index] switch { 'W' => "wet ", 'S' => "soft ", 'M' => "medium ", 'H' => "hard ", _ => "dry " } : "";

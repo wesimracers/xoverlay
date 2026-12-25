@@ -53,12 +53,11 @@ internal static class TargetReview
     /// <summary>Litres between two laps that are put together. More laps make the picture sharper, and the tank costs the same everywhere.</summary>
     private const float MostFuel = 30;
     /// <summary>Metres before the braking where the corner begins.</summary>
-    private const float Before = 15;
+    internal const float Before = 15;
     /// <summary>Seconds beside another car or in a slide after which a pass does not count, as in <see cref="DrivingReview"/>.</summary>
     private const float Spoils = 0.3f;
     private const TraceMarks Spoiled = TraceMarks.Traffic | TraceMarks.OffTrack | TraceMarks.Pits;
-    /// <summary>Pedals: the brake is on, the foot is down.</summary>
-    private const byte On = TargetBraking.On, Down = 230;
+    private const byte On = TargetBraking.On, Down = TargetBraking.FootDown;
     /// <summary>Seconds. Less is not worth a word.</summary>
     public const float Least = 0.05f;
 

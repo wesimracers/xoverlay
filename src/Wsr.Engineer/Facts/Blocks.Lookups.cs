@@ -1,5 +1,4 @@
 using Wsr.Core.Model;
-using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Review;
 using Wsr.Engineer.Words;
@@ -249,7 +248,7 @@ internal sealed partial class Blocks
         var pace = race.Pace[car];
         Number("clean_laps_counted", pace.CleanLaps, FactKind.Count);
         Put("clean_average_lap_time", race.Laps[car].AverageOf(5), FactKind.LapTime);
-        Put("best_lap_time", TableParts.BestLap(race, car), FactKind.LapTime);
+        Put("best_lap_time", race.Laps.BestOf(car), FactKind.LapTime);
         Put("spread", pace.Noise, FactKind.Seconds, 1);
         for (var i = 0; i < Math.Min(laps.Length, Math.Clamp(count, 1, 12)); i++)
         {
