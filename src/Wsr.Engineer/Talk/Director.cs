@@ -16,12 +16,15 @@ namespace Wsr.Engineer.Talk;
 /// </summary>
 public sealed partial class Director
 {
-    /// <summary>Seconds of silence after any speech, by urgency: ears need time to come back to the car.</summary>
+    /// <summary>Seconds of silence after any speech, by urgency: ears need time to come back to the car. On a short oval a lap at least, for all that has time.</summary>
     private static readonly double[] Pause = [0, 0, 8, 20, 30];
     /// <summary>He may be this many calls ahead of his share: two that belong together, after a long silence.</summary>
     private const float MostCredit = 2;
-    /// <summary>A lap counts as at least and at most so many seconds: two laps are a quarter of an hour on the Nordschleife and half a minute on a short oval.</summary>
-    private const float ShortestLap = 60, LongestLap = 150;
+    /// <summary>
+    /// Seconds. A lap counts as at most so long: two laps are a quarter of an hour on the Nordschleife. And between two calls there is at least so much on
+    /// average, at every level: one per lap would be one every half minute on a short oval.
+    /// </summary>
+    private const float LongestLap = 150, ShortestShare = 60;
     private const int MostFaults = 3;
     /// <summary>Seconds: a place that comes so soon is worth waiting for, and nothing else is said before it.</summary>
     private const float SoonIs = 12;
@@ -29,6 +32,8 @@ public sealed partial class Director
     private const float Longest = 5;
     /// <summary>Seconds: a voice that has not said it by then does not come, and what is nearly over may go on although the driver brakes.</summary>
     private const float VoiceIsLost = 6, NearlyDone = 0.6f;
+    /// <summary>Seconds: "last lap" is over in a moment. When its time runs out it is said beside another car too: in a crowd there may be no better place on the whole lap.</summary>
+    private const float LastChance = 10, InAMoment = 1.2f;
     /// <summary>Whoever has heard this share of a sentence knows the rest.</summary>
     private const float MostlyHeard = 0.7f;
     /// <summary>Seconds: two reasons for the same sentence within this time are one.</summary>
@@ -80,7 +85,7 @@ public sealed partial class Director
         [
             _stops, new PitWorkNotice(), new BoxNotice(), _card, new FlagNotice(), new PenaltyNotice(), new FlatTyreNotice(), new OrderNotice(), new FuelNotice(), new AfterStopNotice(),
             new RuleNotice(), new FightNotice(), new RivalNotice(), new GripNotice(), new TyreNotice(), _weather, new TrafficNotice(), new GoalNotice(), new DoorNotice(), new SavingNotice(), new PointsNotice(),
-            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
+            new DamageNotice(), new SwitchNotice(), new PaceNotice(), new CheckNotice(), new PlaceNotice(), new SprintNotice(), new TrapNotice(), new SunNotice(), new WindNotice(), new TargetNotice(), new CoachNotice(), new LastRaceNotice(), new PraiseNotice(), .. desk?.Notices ?? [], _garage,
         ];
         foreach (var notice in _notices) notice.Log = Calls;
     }
@@ -219,8 +224,8 @@ public sealed partial class Director
         var passed = _now - _creditAt;
         _creditAt = _now;
         if (passed is not (> 0 and < 60) || race.Me < 0) return;
-        var lap = Math.Clamp(Notice.LapTime(race), ShortestLap, LongestLap);
-        _credit = Math.Min(MostCredit, _credit + ((float)passed / (lap * (level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 }))));
+        var laps = level switch { TalkLevel.Talkative => 1, TalkLevel.Normal => 2, _ => 5 };
+        _credit = Math.Min(MostCredit, _credit + ((float)passed / Math.Max(ShortestShare, Math.Min(Notice.LapTime(race), LongestLap) * laps)));
     }
 
     /// <summary>The most urgent remark first, among equals the one that is over soonest. When its place comes soon, nothing else is said before it.</summary>
@@ -294,7 +299,8 @@ public sealed partial class Director
         var free = _moment.InBox && _toldInBox < MostInBox;
         // What cannot wait only waits for a fact that is missing.
         if (_now < remark.NotBefore && (!urgent || remark.Made is null)) return false;
-        if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : Pause[remark.Urgency])) return false;
+        var counts = notice.Counts && remark.Urgency > 1 && !free;
+        if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : counts && Notice.LapTime(race) is < Notice.ShortLap and var lap ? Math.Max(lap, Pause[remark.Urgency]) : Pause[remark.Urgency])) return false;
         if (!race.Frame.Player.Driving && !notice.InGarage) return false;
         // On the way to the pits he hears of the stop, and nothing that has time.
         if (remark.Urgency > 2 && _stops.IsCalling(race))
@@ -302,7 +308,6 @@ public sealed partial class Director
             remark.Why = "he was told to come in";
             return false;
         }
-        var counts = notice.Counts && remark.Urgency > 1 && !free;
         if (counts && _credit < remark.Urgency - 2)
         {
             remark.Why = "he had said enough in these laps";
@@ -310,6 +315,7 @@ public sealed partial class Director
         }
         var room = _moment.Room(remark.Urgency, remark.Needs + _lead, notice.IsAboutTraffic);
         if (float.IsNaN(room) && urgent && _now >= remark.Latest) room = 0;
+        if (float.IsNaN(room) && remark.Call == "flag.last-lap" && remark.Until - _now < LastChance && !_moment.Busy) room = InAMoment + _lead;
         if (float.IsNaN(room))
         {
             // When it is not the place that is wrong but the situation, something else may be right in it: a word about this fight.

@@ -26,9 +26,10 @@ internal static class EngineerReport
         ["drying"] = DemoScript.Drying with { Field = DemoScript.Busy.Field },
         ["rain"] = DemoScript.RainBegins with { Field = DemoScript.Busy.Field },
         ["trouble"] = Planted.Trouble,
+        ["short"] = Planted.ShortOval, ["oval"] = Planted.ShortOval,
     };
 
-    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why)
+    public static int Run(string[] races, string scene, double minutes, string level, string language, string character, string place, float delay, bool held, string session, bool numbers, bool why, int seed, int player)
     {
         var settings = new AppSettings();
         (settings.Engineer.TalkLevel, settings.Engineer.Language, settings.Engineer.Character) = (Enum.Parse<TalkLevel>(level, true), language, Enum.Parse<Character>(character, true));
@@ -47,7 +48,9 @@ internal static class EngineerReport
         Log.Failed += error => Console.WriteLine($"FAULT {error}");
         if (races.Length == 0)
         {
-            var script = scene == "trouble" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
+            var script = scene is "trouble" or "short" ? Scenes[scene] : Scenes[scene] with { RaceSeconds = (float)(minutes * 60) };
+            if (seed >= 0) script = script with { Seed = seed };
+            if (player >= 0) script = script with { Player = player };
             // Only iRacing takes orders for the pit stop.
             crew.Supported = script.Sim == Sim.IRacing;
             var (simulator, frame, race) = (new RaceSimulator(script), new Frame(), new RaceState(NoKnowledge.Instance));
@@ -57,6 +60,7 @@ internal static class EngineerReport
             simulator.RunUntil(script.Formation + script.RaceSeconds + 150, scene == "trouble" ? 0.1 : 0.05, frame, _ =>
             {
                 if (kind != SessionKind.Race && (seen != simulator.Info || info == simulator.Info)) (seen, info) = (simulator.Info, simulator.Info with { Sessions = [simulator.Info.Sessions[0] with { Kind = kind }] });
+                if (scene is "short" or "oval") Planted.Apart(frame, simulator.Info);
                 show.Step(race, frame, kind == SessionKind.Race ? simulator.Info : info);
             });
         }

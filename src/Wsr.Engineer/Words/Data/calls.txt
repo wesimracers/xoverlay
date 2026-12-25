@@ -207,6 +207,33 @@ pt-BR any  Bandeira vermelha. Reduz.
 pt-PT any  Bandeira vermelha. Abranda.
 es    any  Bandera roja. Baja el ritmo.
 
+# Only in a short race, two laps before the last one.
+[laps.left] 2
+? session.to_go_laps me.place behind.gap_s
+en    calm  {session.to_go_laps} to go, {me.place}. | {session.to_go_laps} to go. {me.place}, {behind.gap_s} to the car behind.
+en    warm  {session.to_go_laps} to go, {me.place}. | {session.to_go_laps} to go. {me.place}, {behind.gap_s} to the car behind. Nicely done so far.
+en    tough {session.to_go_laps} to go, {me.place}. | {session.to_go_laps} to go. {me.place}, {behind.gap_s} to the car behind. Stay on it.
+pt-BR calm  [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} pro de trás.
+pt-BR warm  [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} pro de trás. Está indo bem.
+pt-BR tough [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} pro de trás. Não relaxa.
+pt-PT calm  [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} para o de trás.
+pt-PT warm  [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} para o de trás. Estás a ir bem.
+pt-PT tough [Falta/Faltam] {session.to_go_laps}, {me.place}. | [Falta/Faltam] {session.to_go_laps}. {me.place}, {behind.gap_s} para o de trás. Não relaxes.
+es-ES calm  [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de detrás.
+es-ES warm  [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de detrás. Vas bien.
+es-ES tough [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de detrás. No aflojes.
+es-419 calm  [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de atrás.
+es-419 warm  [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de atrás. Vas bien.
+es-419 tough [Queda/Quedan] {session.to_go_laps}, {me.place}. | [Queda/Quedan] {session.to_go_laps}. {me.place}, {behind.gap_s} con el de atrás. No aflojes.
+? session.to_go_laps me.place
+en    any  {session.to_go_laps} to go, {me.place}.
+pt    any  [Falta/Faltam] {session.to_go_laps}, {me.place}.
+es    any  [Queda/Quedan] {session.to_go_laps}, {me.place}.
+? session.to_go_laps
+en    any  {session.to_go_laps} to go.
+pt    any  [Falta/Faltam] {session.to_go_laps}.
+es    any  [Queda/Quedan] {session.to_go_laps}.
+
 [flag.last-lap] 2 session.last_lap=yes
 en    calm  Last lap. | Last lap. Bring it home.
 en    warm  Last lap. Bring it home. | Last lap. One more like the others.
@@ -765,6 +792,57 @@ es-ES any  Dirección de carrera ha declarado pista seca.
 es-419 any  Dirección de carrera declaró pista seca.
 
 # ---- Places, laps and points
+
+# Only in a short race, when the first lap is over.
+[start.place] 2
+? me.place me.places_gained_since_start
+en    calm  {me.place} after the start, {me.places_gained_since_start} up.
+en    warm  {me.place} after the start, {me.places_gained_since_start} up. Good start.
+en    tough {me.place} after the start, {me.places_gained_since_start} up. More of that.
+pt-BR calm  {me.place} depois do início, ganhou {me.places_gained_since_start}.
+pt-BR warm  {me.place} depois do início, ganhou {me.places_gained_since_start}. Bom começo.
+pt-BR tough {me.place} depois do início, ganhou {me.places_gained_since_start}. Quero mais.
+pt-PT calm  {me.place} depois do arranque, ganhaste {me.places_gained_since_start}.
+pt-PT warm  {me.place} depois do arranque, ganhaste {me.places_gained_since_start}. Bom arranque.
+pt-PT tough {me.place} depois do arranque, ganhaste {me.places_gained_since_start}. Quero mais.
+es-ES calm  {me.place} tras la salida, has ganado {me.places_gained_since_start}.
+es-ES warm  {me.place} tras la salida, has ganado {me.places_gained_since_start}. Buena salida.
+es-ES tough {me.place} tras la salida, has ganado {me.places_gained_since_start}. Quiero más.
+es-419 calm  {me.place} después del arranque, ganaste {me.places_gained_since_start}.
+es-419 warm  {me.place} después del arranque, ganaste {me.places_gained_since_start}. Buen arranque.
+es-419 tough {me.place} después del arranque, ganaste {me.places_gained_since_start}. Quiero más.
+? me.place me.places_lost_since_start
+en    calm  {me.place} after the start, {me.places_lost_since_start} down.
+en    warm  {me.place} after the start, {me.places_lost_since_start} down. Settle in.
+en    tough {me.place} after the start, {me.places_lost_since_start} down. Get it back.
+pt-BR calm  {me.place} depois do início, perdeu {me.places_lost_since_start}.
+pt-BR warm  {me.place} depois do início, perdeu {me.places_lost_since_start}. Com calma.
+pt-BR tough {me.place} depois do início, perdeu {me.places_lost_since_start}. Vai buscar.
+pt-PT calm  {me.place} depois do arranque, perdeste {me.places_lost_since_start}.
+pt-PT warm  {me.place} depois do arranque, perdeste {me.places_lost_since_start}. Com calma.
+pt-PT tough {me.place} depois do arranque, perdeste {me.places_lost_since_start}. Vai buscar.
+es-ES calm  {me.place} tras la salida, has perdido {me.places_lost_since_start}.
+es-ES warm  {me.place} tras la salida, has perdido {me.places_lost_since_start}. Con calma.
+es-ES tough {me.place} tras la salida, has perdido {me.places_lost_since_start}. A recuperar.
+es-419 calm  {me.place} después del arranque, perdiste {me.places_lost_since_start}.
+es-419 warm  {me.place} después del arranque, perdiste {me.places_lost_since_start}. Con calma.
+es-419 tough {me.place} después del arranque, perdiste {me.places_lost_since_start}. A recuperar.
+? me.place
+en    calm  {me.place} after the start.
+en    warm  {me.place} after the start. Settle in.
+en    tough {me.place} after the start. Go get the next one.
+pt-BR calm  {me.place} depois do início.
+pt-BR warm  {me.place} depois do início. Com calma.
+pt-BR tough {me.place} depois do início. Vai buscar o próximo.
+pt-PT calm  {me.place} depois do arranque.
+pt-PT warm  {me.place} depois do arranque. Com calma.
+pt-PT tough {me.place} depois do arranque. Vai buscar o próximo.
+es-ES calm  {me.place} tras la salida.
+es-ES warm  {me.place} tras la salida. Con calma.
+es-ES tough {me.place} tras la salida. A por el siguiente.
+es-419 calm  {me.place} después del arranque.
+es-419 warm  {me.place} después del arranque. Con calma.
+es-419 tough {me.place} después del arranque. A buscar al siguiente.
 
 [place.gained] 3 event.gained
 en    calm  {me.place}. {event.gained} up. | You're {me.place} now, {event.gained} up.

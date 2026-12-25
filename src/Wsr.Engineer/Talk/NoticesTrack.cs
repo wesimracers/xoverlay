@@ -5,20 +5,26 @@ using Wsr.Engineer.Facts;
 
 namespace Wsr.Engineer.Talk;
 
-/// <summary>Groups of faster cars, never a single one: that one is on the panel. And once per race where it costs least to let them by.</summary>
+/// <summary>
+/// Groups of faster cars, never a single one: that one is on the panel. Only where everything goes quickly, in a short race and on a short oval, the first
+/// two times whoever it is: until then he may not know that they are so much faster. And once per race where it costs least to let them by.
+/// </summary>
 internal sealed class TrafficNotice() : Notice("traffic")
 {
     /// <summary>Seconds before the meeting between which it is worth a word, and between two groups.</summary>
     private const float Farthest = 12, Nearest = 4;
-    private const double Between = 300, LookForPlace = 20;
-    private const int Group = 3, SmallGroup = 2, EnoughPasses = 300;
-    private double _groupAt, _nextPlace;
+    /// <summary>Seconds. On an oval a prototype needs half a lap for the last second: whoever is told of it when it is there has nothing left to decide.</summary>
+    private const float FarthestFirst = 25;
+    private const double Between = 300, BetweenFirst = 60, TriesAgain = 15, LookForPlace = 20;
+    private const int Group = 3, SmallGroup = 2, FirstTimes = 2, EnoughPasses = 300;
+    private double _groupAt, _nextFirst, _nextPlace;
+    private int _met;
     private bool _place;
 
     public override bool IsAboutTraffic => true;
     public override TalkLevel From(int urgency) => urgency <= 2 ? TalkLevel.Quiet : TalkLevel.Normal;
 
-    public override void Reset() => (_groupAt, _nextPlace, _place) = (double.NegativeInfinity, 0, false);
+    public override void Reset() => (_groupAt, _nextFirst, _nextPlace, _met, _place) = (double.NegativeInfinity, 0, 0, 0, false);
 
     public override void Look(RaceState race)
     {
@@ -27,7 +33,17 @@ internal sealed class TrafficNotice() : Notice("traffic")
             Drop();
             return;
         }
-        if (race.Now - _groupAt > Between)
+        if (_met < FirstTimes && IsQuick(race))
+        {
+            if (Waits is not null || race.Now < _nextFirst) return;
+            foreach (ref readonly var item in race.Traffic.FasterBehind)
+            {
+                if (item.MeetsIn is not (> Nearest and < FarthestFirst)) continue;
+                Want(race, _met == 0 ? "traffic.first" : "traffic.group", item.MeetsIn - Nearest, new(item.Car), forecast: new(item.MeetsIn + 10, Low: item.MeetsIn));
+                return;
+            }
+        }
+        else if (race.Now - _groupAt > Between)
             foreach (ref readonly var item in race.Traffic.FasterBehind)
             {
                 if (item.GroupSize < (Level == TalkLevel.Talkative ? SmallGroup : Group) || item.MeetsIn is not (> Nearest and < Farthest)) continue;
@@ -41,14 +57,15 @@ internal sealed class TrafficNotice() : Notice("traffic")
 
     protected override void Over(RaceState race, Remark remark)
     {
-        if (remark.Call == "traffic.group") _groupAt = race.Now;
-        else _place = true;
+        if (remark.Call == "traffic.cheapest") _place = true;
+        else if (remark.Fate == Fate.Said) (_groupAt, _nextFirst, _met) = (race.Now, race.Now + BetweenFirst, _met + 1);
+        else (_groupAt, _nextFirst) = (IsQuick(race) ? _groupAt : race.Now, race.Now + TriesAgain);
     }
 
     /// <summary>The first of them was there within four seconds of the time he gave.</summary>
     public override Verdict? Judge(RaceState race, Remark remark)
     {
-        if (remark.Call != "traffic.group") return null;
+        if (remark.Call == "traffic.cheapest") return null;
         const float play = 4;
         var late = (float)(race.Now - remark.Clock) - remark.Forecast!.Value.Low;
         var isThere = race.Relative.TryRow(remark.Subject.Car, out var row) && row.Interval > -0.2f;
