@@ -60,9 +60,15 @@ public sealed partial class Director
 
     private enum TapMeaning : byte { Mark, Confirm, Copy, WhatWasThat, WhatDidIMiss, SayAgain }
 
-    /// <summary>What a short press of the talk button does now: "what was that". Empty = nothing special, it marks the moment.</summary>
+    /// <summary>
+    /// What a short press of the talk button does now, for the card: only while the engineer speaks or waits for an answer. After a spin and after a break it asks "what was that" and "what did
+    /// I miss" too, but there nothing is shown: to a driver who had said nothing it looked as if he had.
+    /// </summary>
     public string Tap => _call is { } call && !(AsksForPress(call.Name) && _tap == TapMeaning.Confirm) ? _now - _saidAt < NotAgain + _lead && CanForget(_for, _remark) ? "not this again" : "stop"
-        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", TapMeaning.SayAgain => "say again", _ => "" };
+        : _tap switch { TapMeaning.Confirm => "confirm", TapMeaning.Copy => "copy", TapMeaning.SayAgain => "say again", _ => "" };
+
+    /// <summary>The same for whoever wants to know all of it.</summary>
+    internal string TapMeans => _tap switch { TapMeaning.WhatWasThat => "what was that", TapMeaning.WhatDidIMiss => "what did I miss", _ => Tap };
 
     /// <summary>What the last sentence rests on, in up to three short lines, for some seconds after the driver has asked for it. Else empty.</summary>
     public IReadOnlyList<string> Proof { get; private set; } = [];
