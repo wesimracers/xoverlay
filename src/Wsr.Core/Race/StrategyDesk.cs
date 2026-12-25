@@ -82,14 +82,7 @@ public readonly record struct PaceGoal(GoalKind Kind, GoalReason Reason, int Car
 /// <param name="PerLap">Seconds a saving lap costs against the driver's own normal laps.</param>
 /// <param name="ExtraStop">Seconds one more stop would cost.</param>
 /// <param name="LiftMetres">Metres to lift earlier on each of the straights in <paramref name="LiftAt"/> (number of the corner that follows).</param>
-public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust)
-{
-    /// <summary>He has saved for some laps, and only a few normal ones could tell what that costs.</summary>
-    public bool NeedsNormalLaps => Trust == Trust.Unknown && SavingLaps >= 5;
-
-    /// <summary>What is lost already is lost: only the laps to come decide. A few seconds are worth no word.</summary>
-    public bool IsTooDear(float lapsToGo) => PerLap * lapsToGo > ExtraStop + 5;
-}
+public sealed record SavingBill(float PerLap, float SoFar, float ExtraStop, int SavingLaps, int NormalLaps, float LiftMetres, IReadOnlyList<int> LiftAt, Trust Trust);
 
 public enum DoorKind : byte { SkipAStop, OtherTyres, LongerStint }
 
@@ -113,7 +106,6 @@ public readonly record struct NextMark(NextKind Kind, int FirstLap, int LastLap,
 /// <param name="Threat">Chance that the order between the two still changes before the flag, 0..1. Below 0.05 he is not the player's race.</param>
 /// <param name="EnergyLaps">Laps his virtual energy lasts (LMU), NaN elsewhere.</param>
 /// <param name="Damaged">Repair flag, a fast repair used, or a confirmed loss of pace.</param>
-/// <param name="Trust">Of what is said about his stops. Unknown also while he makes one.</param>
 public readonly record struct RivalPlan(float LapsUntilStop, float StopSoon, float StopsOwed, bool SavingFuel, float NetGap, float Threat, float EnergyLaps, bool Damaged, Trust Trust)
 {
     /// <summary>Laps after which he has come in for sure: then his tank is empty, whatever he has in mind. NaN when nobody knows his tank, or when he may get home without another stop.</summary>

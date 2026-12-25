@@ -384,22 +384,24 @@ public sealed class RaceFinish : RaceModule
     /// </summary>
     private double PaceOf(int car, DriverEntry driver, in Usual usual, out double doubt)
     {
-        var pace = Race.Pace[car];
+        var (pace, wet) = (Race.Pace[car], Frame.Weather.IsWet);
         var known = pace.Forecast;
         // More than nineteen laps are not behind it: the older ones hardly count any more.
         doubt = pace.Noise / Math.Sqrt(Math.Clamp(pace.CleanLaps, 1, 19));
         if (!(known > 0))
         {
             known = pace.Early > 0 ? pace.Early : usual.Pace;
+            if (!(known > 0)) known = Race.Pace.Learned(driver.ClassId) * (wet ? 1 + PaceBook.DryGain : 1);
             doubt = known * 0.01;
         }
         if (!(known > 0))
         {
-            known = Race.Pace.Beforehand(driver, out var isLearned);
-            doubt = known * (isLearned ? 0.01 : 0.025);
+            // Nobody drives the reference lap in traffic and with a full tank; on a wet track iRacing makes it slower by less than cars really lose.
+            known = driver.ReferenceLap > 0 ? driver.ReferenceLap * (wet ? 1.08f : 1.04f) : float.NaN;
+            doubt = known * 0.025;
         }
         // Nobody knows how long a track stays wet.
-        if (Frame.Weather.IsWet) doubt = Math.Max(doubt, known * WetDoubt);
+        if (wet) doubt = Math.Max(doubt, known * WetDoubt);
         return known;
     }
 
