@@ -55,7 +55,6 @@ internal sealed class DuckFile
     /// <summary>With the checksum.</summary>
     public int BlockBytes { get; private set; }
 
-
     /// <summary>Null when there is no such column of numbers.</summary>
     public DuckColumn? Column(string table, string column = "value")
     {

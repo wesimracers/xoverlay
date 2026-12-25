@@ -24,7 +24,6 @@ public sealed class CascadeVoice(ISpeechToText? ears, string earsModel, ITextToS
 
     public LiveVoiceTraits Traits { get; } = new(ears?.SampleRate ?? 16_000, mouth.SampleRate, mouth.Exact, BillsWhileOpen: false);
 
-
     /// <summary>Opens nothing yet. The lines are opened when somebody talks.</summary>
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop) => Task.FromResult<ILiveVoiceSession>(new Session(ears, earsModel, mouth, atOnce, LongestWait, request));
 
