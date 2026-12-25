@@ -256,11 +256,11 @@ public sealed class SetupShelfTests
         Assert.DoesNotContain(typeof(SetupSheet).GetMethods(BindingFlags.Public | BindingFlags.Instance), method => method.Name == "Deconstruct");
         Assert.DoesNotContain(Secret, SetupStage.Gt3($"{Secret} shop", 1, ("Chassis/Rear/ArbBlades", Secret)).ToString(), StringComparison.Ordinal);
 
-        // Differences come out in these places, all of them behind the shelf. InTheCar has no values in it, and what is made for the screen is no difference any more: its type fits only on the card.
+        // Differences come out in these places, all of them behind the shelf. InTheCar and AtTheStop have no values in them, and what is made for the screen is no difference any more: its type fits only on the card.
         var ways = typeof(SetupSheet).Assembly.GetExportedTypes().SelectMany(type => type.GetMembers(all).Where(IsPublic).Where(member => Shows(member, typeof(SettingChange)) || Shows(member, typeof(TestStep)) || Shows(member, typeof(TestPlan)) || Shows(member, typeof(SettingForAi)))
             .Select(member => $"{type.Name}.{member.Name}")).Where(name => !name.Contains("Equals", StringComparison.Ordinal) && !name.Contains("Clone", StringComparison.Ordinal) && !name.Contains(".ctor", StringComparison.Ordinal) && !name.Contains("get_", StringComparison.Ordinal)
             && !name.Contains("set_", StringComparison.Ordinal) && !name.Contains("Deconstruct", StringComparison.Ordinal)).Order(StringComparer.Ordinal);
-        Assert.Equal(["PlanForAi.Plan", "ResultForAi.Changes", "SetupForAi.Settings", "SetupLab.InTheCar", "TestForAi.Also", "TestForAi.Kept", "TestForAi.ToDo", "TestPlan.Steps", "TestStep.Changes", "TriedForAi.Changes"], ways);
+        Assert.Equal(["PlanForAi.Plan", "ResultForAi.Changes", "SetupForAi.Settings", "SetupLab.AtTheStop", "SetupLab.InTheCar", "TestForAi.Also", "TestForAi.Kept", "TestForAi.ToDo", "TestPlan.Steps", "TestStep.Changes", "TriedForAi.Changes"], ways);
 
         static bool IsPublic(MemberInfo member) => member switch { MethodInfo method => method.IsPublic, PropertyInfo property => property.GetMethod?.IsPublic == true, FieldInfo field => field.IsPublic, _ => false };
 

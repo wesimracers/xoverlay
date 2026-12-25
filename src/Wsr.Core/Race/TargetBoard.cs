@@ -97,13 +97,13 @@ public sealed class TargetBoard(RaceState race) : RaceModule(race)
     }
 
     /// <summary>What the target did at the place where the driver was at this sample of <see cref="PedalTrace.At"/>: so both lie on top of each other when they do the same at the same place.</summary>
-    public (byte Throttle, byte Brake) Then(int back)
+    public (byte Throttle, byte Brake, sbyte Turn) Then(int back)
     {
         if (Lap is not { } lap || back < 0 || back >= Math.Min(_taken, PedalTrace.Length)) return default;
         var place = _places[(int)((_taken - 1 - back) % PedalTrace.Length)];
         if (float.IsNaN(place)) return default;
         var (throttle, brake, _) = lap.PedalsAt(place);
-        return (throttle, brake);
+        return (throttle, brake, lap.TurnAt(place));
     }
 
     public override void Reset()

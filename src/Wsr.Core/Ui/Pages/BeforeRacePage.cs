@@ -194,7 +194,7 @@ public sealed class BeforeRacePage : Page
     private static void DrawTrouble(Ui ui, IAppModel app, Preparation now)
     {
         var reminds = app.Settings.Engineer is { On: true, TalkLevel: not TalkLevel.Quiet };
-        using var card = ui.Card("Where it keeps going wrong", $"From your earlier drives here.{(reminds ? " The engineer reminds you on the first two laps." : "")}");
+        using var card = ui.Card("Where it keeps going wrong", $"From your earlier drives here.{(reminds ? " The engineer reminds you before you get there." : "")}");
         foreach (var (where, spot) in now.Trouble)
         {
             var times = $"{spot.Count} times in {spot.Sessions} sessions{(spot.Points > 0 ? $", {Format.Count(spot.Points, "incident point")}" : "")}";
