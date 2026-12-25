@@ -378,8 +378,8 @@ public sealed class MapOverlay : Overlay
         while (Height() > whole.Height && low > 2) low--;
         while (Height() > whole.Height && tall > low) tall--;
         var y = Math.Max(0, (whole.Height - Height()) / 2);
-        if (isMap && whole.Height > Height() + (3 * style.RowHeight))
-            list.Text(new Box(0, y + Height() + unit, whole.Width, style.RowHeight), "The map comes after one lap", style.Label, theme.Label, TextAlign.Center);
+        if (isMap && whole.Height > Height() + (5 * font.LineHeight))
+            list.Text(new Box(0, y + Height() + unit, whole.Width, 2 * font.LineHeight), "The map comes after one lap", font, theme.Label, TextAlign.Center);
 
         var thick = Math.Max(2, unit * 2 / 3);
         var line = new Box(sizes.Widest, y + numbers + ((signs - thick) / 2), whole.Width - (2 * sizes.Widest), thick);
