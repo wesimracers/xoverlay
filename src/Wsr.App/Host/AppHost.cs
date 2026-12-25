@@ -37,6 +37,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
+    /// <summary>It was a game that ran and told us nothing.</summary>
+    private bool _wasSilent;
     /// <summary>The page that the last notification was about.</summary>
     private string _toldOf = "";
 
@@ -175,14 +177,23 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void Arrange(bool on, string what)
     {
         _arranging = on;
-        _parts.Loop.Post(() => _parts.Overlays.Edit(on, what));
-        Status = Status with { Arranging = on };
+        Status = Status with { Arranging = on, ArrangedFor = "" };
         MainWindow.Current?.Refresh();
+        _parts.Loop.Post(() =>
+        {
+            _parts.Overlays.Edit(on, what);
+            // Only now it is known whose places they are.
+            Post(() =>
+            {
+                Status = Status with { ArrangedFor = _arranging ? PlacesInWords() : "" };
+                MainWindow.Current?.Refresh();
+            });
+        });
     }
 
     private string PlacesInWords()
     {
-        var game = Settings.SamePlaces || Settings.Places.Count == 0 ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+        var game = Settings.SamePlaces || Settings.FirstGame == Sim.None ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
         return _parts.Overlays.Layout is not { } layout ? game : game.Length == 0 ? $"the layout {layout.Name}" : $"the layout {layout.Name} in {game}";
     }
 
@@ -257,7 +268,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
         _parts.Loop.IsWatched = isWatched;
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
-        if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
+        if (problem.Length > 0) (_pastProblem, _wasSilent) = ($"{problem} ({DateTime.Now:HH:mm})", loop is { Connected: false, Problem.Length: > 0 });
+        // Why a game did not answer is of no use any more as soon as it does.
+        else if (_wasSilent && loop.Connected) (_pastProblem, _wasSilent) = ("", false);
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim.Name(),
@@ -280,7 +293,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void OpenMenu()
     {
-        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Quiet while racing off", "", "Quit"]))
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Pause \"Quiet while racing\"", "", "Quit"]))
         {
             case 1: OpenSettings(); break;
             case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;
