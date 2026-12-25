@@ -217,10 +217,10 @@ pt-BR any  Agora é {test.change}. A lista está na sua tela.
 pt-PT any  Agora é {test.change}. A lista está no teu ecrã.
 es    any  Ahora toca {test.change}. La lista está en tu pantalla.
 ? test.change
-en    any  Now {test.change}. The value is on your screen.
-pt-BR any  Agora é {test.change}. O valor está na sua tela.
-pt-PT any  Agora é {test.change}. O valor está no teu ecrã.
-es    any  Ahora toca {test.change}. El valor está en tu pantalla.
+en    any  Now {test.change}. How much is on your screen.
+pt-BR any  Agora é {test.change}. Quanto está na sua tela.
+pt-PT any  Agora é {test.change}. Quanto está no teu ecrã.
+es    any  Ahora toca {test.change}. Cuánto está en tu pantalla.
 ?
 en    any  Now the next change. The list is on your screen.
 pt-BR any  Agora a próxima mudança. A lista está na sua tela.
@@ -432,8 +432,7 @@ es    any  No se pueden comparar. La pista había cambiado.
 en    any  I can't compare these runs. The tyres were too different.
 pt-BR any  Não dá pra comparar. Os pneus estavam diferentes demais.
 pt-PT any  Não dá para comparar. Os pneus estavam demasiado diferentes.
-es-ES any  No se pueden comparar. Los neumáticos eran demasiado distintos.
-es-419 any  No se pueden comparar. Las llantas eran demasiado distintas.
+es    any  No se pueden comparar. Los neumáticos eran demasiado distintos.
 ? test.verdict=not_comparable
 en    any  I can't compare these runs. Too much was different.
 pt-BR any  Não dá pra comparar. Tinha coisa demais diferente.
@@ -521,8 +520,7 @@ es    any  Así que yo me quedaría con la versión nueva. ¿De acuerdo?
 en    any  You liked the new version better, so I'd keep it. Agreed?
 pt-BR any  Você gostou mais da versão nova, então eu ficaria com ela. Fechado?
 pt-PT any  Gostaste mais da versão nova, por isso eu ficava com ela. De acordo?
-es-ES any  La versión nueva te ha gustado más, así que yo me la quedaría. ¿De acuerdo?
-es-419 any  La versión nueva te gustó más, así que yo me la quedaría. ¿De acuerdo?
+es    any  La versión nueva te gustó más, así que yo me la quedaría. ¿De acuerdo?
 ? test.next=keep test.missing_laps
 en    any  I'd keep the new version. Agreed? | I'd keep the new version. It would take about {test.missing_laps} more to prove it. Agreed?
 pt-BR any  Eu ficaria com a versão nova. Fechado? | Eu ficaria com a versão nova. Pra provar faltariam cerca de {test.missing_laps}. Fechado?
@@ -614,7 +612,7 @@ es    any  Prueba terminada. Quitamos el último cambio y mantenemos lo que ya h
 en    any  That was the test. Nothing beat your first setup. | That was the test. Nothing beat your first setup, so that one stays. All your laps still count next time.
 pt-BR any  Esse foi o teste. Nada superou o primeiro acerto. | Esse foi o teste. Nada superou o primeiro acerto, então ele fica. Todas as voltas contam da próxima vez.
 pt-PT any  O teste está feito. Nada foi melhor do que a primeira afinação. | O teste está feito. Nada foi melhor do que a primeira afinação, por isso fica essa. Todas as voltas contam da próxima vez.
-es-ES any  Prueba terminada. Nada ha sido mejor que el primer reglaje. | Prueba terminada. Nada ha sido mejor que el primer reglaje, así que no cambiamos nada. Todas tus vueltas cuentan la próxima vez.
+es-ES any  Prueba terminada. Nada fue mejor que el primer reglaje. | Prueba terminada. Nada fue mejor que el primer reglaje, así que no cambiamos nada. Todas tus vueltas cuentan la próxima vez.
 es-419 any  Prueba terminada. Nada fue mejor que la primera puesta a punto. | Prueba terminada. Nada fue mejor que la primera puesta a punto, así que no cambiamos nada. Todas tus vueltas cuentan la próxima vez.
 ?
 en    any  The test is over. Your laps still count next time.
@@ -670,35 +668,30 @@ es    any  Anotado.
 en    any  About {feel.what}: the data shows it too. Shall we try something? | You told me about {feel.what}. The data shows it too. Shall we try something against it?
 pt-BR any  Você falou de {feel.what}. Os dados mostram também. Testamos algo? | Você falou de {feel.what}. Os dados mostram também, não é impressão sua. Vamos testar algo contra isso?
 pt-PT any  Falaste de {feel.what}. Os dados também o mostram. Testamos algo? | Falaste de {feel.what}. Os dados também o mostram, não é impressão tua. Vamos testar algo contra isso?
-es-ES any  Me has hablado de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Me has hablado de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
-es-419 any  Me hablaste de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Me hablaste de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
+es    any  Hablaste de {feel.what}. Los datos también lo muestran. ¿Probamos algo? | Hablaste de {feel.what}. Los datos también lo muestran, no es impresión tuya. ¿Probamos algo contra eso?
 ? feel.what feel.agrees=no
 en    any  About {feel.what}: in the data it looks as usual. Shall we test it? | You told me about {feel.what}. In the data it looks as usual. A quick test would tell who's right. Shall we?
 pt-BR any  Você falou de {feel.what}. Nos dados está como sempre. Vamos testar? | Você falou de {feel.what}. Nos dados está como sempre. Um teste rápido mostraria quem tem razão. Vamos?
 pt-PT any  Falaste de {feel.what}. Nos dados está como sempre. Vamos testar? | Falaste de {feel.what}. Nos dados está como sempre. Um teste rápido mostrava quem tem razão. Vamos?
-es-ES any  Me has hablado de {feel.what}. En los datos está como siempre. ¿Lo probamos? | Me has hablado de {feel.what}. En los datos está como siempre. Una prueba corta diría quién tiene razón. ¿Vamos?
-es-419 any  Me hablaste de {feel.what}. En los datos está como siempre. ¿Lo probamos? | Me hablaste de {feel.what}. En los datos está como siempre. Una prueba corta diría quién tiene razón. ¿Vamos?
+es    any  Hablaste de {feel.what}. En los datos está como siempre. ¿Lo probamos? | Hablaste de {feel.what}. En los datos está como siempre. Una prueba corta diría quién tiene razón. ¿Vamos?
 ? feel.what
 en    any  You told me about {feel.what}. Shall we try something against it?
 pt-BR any  Você falou de {feel.what}. Vamos testar algo contra isso?
 pt-PT any  Falaste de {feel.what}. Vamos testar algo contra isso?
-es-ES any  Me has hablado de {feel.what}. ¿Probamos algo contra eso?
-es-419 any  Me hablaste de {feel.what}. ¿Probamos algo contra eso?
+es    any  Hablaste de {feel.what}. ¿Probamos algo contra eso?
 
 # In a race only what can be turned from the seat.
 [feel.cockpit] 1
 ? feel.change feel.second
 en    any  From the seat you can {feel.change}. | From the seat you can {feel.change}, or {feel.second}. Take it click by click.
-pt-BR any  No carro dá pra {feel.change}. | No carro dá pra {feel.change}, ou {feel.second}. Vai de clique em clique.
-pt-PT any  No carro podes {feel.change}. | No carro podes {feel.change}, ou {feel.second}. Vai clique a clique.
-es-ES any  Desde el coche puedes {feel.change}. | Desde el coche puedes {feel.change}, o {feel.second}. Ve clic a clic.
-es-419 any  Desde el auto puedes {feel.change}. | Desde el auto puedes {feel.change}, o {feel.second}. Ve clic a clic.
+pt-BR any  Do banco dá pra {feel.change}. | Do banco dá pra {feel.change}, ou {feel.second}. Vai de clique em clique.
+pt-PT any  Do banco podes {feel.change}. | Do banco podes {feel.change}, ou {feel.second}. Vai clique a clique.
+es    any  Desde el asiento puedes {feel.change}. | Desde el asiento puedes {feel.change}, o {feel.second}. Ve clic a clic.
 ? feel.change
 en    any  From the seat you can {feel.change}. | From the seat you can {feel.change}. Take it click by click.
-pt-BR any  No carro dá pra {feel.change}. | No carro dá pra {feel.change}. Vai de clique em clique.
-pt-PT any  No carro podes {feel.change}. | No carro podes {feel.change}. Vai clique a clique.
-es-ES any  Desde el coche puedes {feel.change}. | Desde el coche puedes {feel.change}. Ve clic a clic.
-es-419 any  Desde el auto puedes {feel.change}. | Desde el auto puedes {feel.change}. Ve clic a clic.
+pt-BR any  Do banco dá pra {feel.change}. | Do banco dá pra {feel.change}. Vai de clique em clique.
+pt-PT any  Do banco podes {feel.change}. | Do banco podes {feel.change}. Vai clique a clique.
+es    any  Desde el asiento puedes {feel.change}. | Desde el asiento puedes {feel.change}. Ve clic a clic.
 ? feel.racing=yes
 en    any  Noted. We look at that after the race. | Noted. Nothing in the cockpit helps against that, so we look at it after the race.
 pt-BR any  Anotado. No cockpit não tem nada contra isso, então a gente vê depois da corrida.
@@ -739,8 +732,8 @@ es    any  Así la tomas ya. ¿Qué otra cosa quieres probar?
 ? trial.verdict=not-done
 en    any  You took it as usual every time, so there's nothing to compare yet.
 pt-BR any  Você fez como sempre todas as vezes, então ainda não tem o que comparar.
-pt-PT any  Fizeste como sempre todas as vezes, por isso ainda não há nada para comparar.
-es-ES any  La has tomado como siempre cada vez, así que aún no hay nada que comparar.
+pt-PT any  Fizeste como sempre todas as vezes, por isso ainda não há o que comparar.
+es-ES any  La tomaste como siempre cada vez, así que aún no hay nada que comparar.
 es-419 any  La tomaste como siempre cada vez, así que aún no hay nada que comparar.
 ? trial.verdict=early
 en    any  Too early to say. I need more passes.
