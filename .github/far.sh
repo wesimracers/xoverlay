@@ -1,16 +1,5 @@
 set -o pipefail
 mkdir -p out
-echo ZGlmZiAtLWdpdCBhL3NyYy9Xc3IuQ29yZS9CdXR0b25zL0lucHV0Rm9yZ2VJbXBvcnQuY3MgYi9zcmMvV3NyLkNvcmUvQnV0dG9ucy9JbnB1dEZvcmdlSW1wb3J0LmNzCmluZGV4IGVlMTA3OTNiLi5jOTcwYmM0NiAxMDA2NDQKLS0tIGEvc3JjL1dzci5Db3JlL0J1dHRvbnMvSW5wdXRGb3JnZUltcG9ydC5jcworKysgYi9zcmMvV3NyLkNvcmUvQnV0dG9ucy9JbnB1dEZvcmdlSW1wb3J0LmNzCkBAIC0yMiwxMSArMjIsMTQgQEAgcHVibGljIHN0YXRpYyBjbGFzcyBJbnB1dEZvcmdlSW1wb3J0CiAgICAgICAgIHJldHVybiBuZXcgSW1wb3J0KG9sZCwgQ29weShjdXJyZW50ID8/IG5ldyBCdXR0b25TZXR0aW5ncygpKSkuUnVuKCk7CiAgICAgfQogCi0gICAgLy8vIDxzdW1tYXJ5PlRoZSBmb2xkZXJzIGZyb20gd2hpY2ggYnV0dG9ucyBzdGFydCB0aGUgb2xkIG92ZXJsYXkgcHJvZ3JhbS4gSXQga2VlcHMgaXRzIHNldHRpbmdzIGJlc2lkZSBpdHNlbGYsIHdoZXJldmVyIHRoZSBkcml2ZXIgaGFzIHB1dCBpdC48L3N1bW1hcnk+CisgICAgLy8vIDxzdW1tYXJ5PgorICAgIC8vLyBUaGUgZm9sZGVycyBmcm9tIHdoaWNoIGJ1dHRvbnMgc3RhcnQgdGhlIG9sZCBvdmVybGF5IHByb2dyYW0uIEl0IGtlZXBzIGl0cyBzZXR0aW5ncyBiZXNpZGUgaXRzZWxmLCB3aGVyZXZlciB0aGUgZHJpdmVyIGhhcyBwdXQgaXQgb24gdGhpcyBQQy4KKyAgICAvLy8gVG8gbG9vayBpbnRvIG9uZSBvbiBhbm90aGVyIGNvbXB1dGVyIFdpbmRvd3MgbG9ncyBpbiB0aGVyZSB3aXRoIGhpcyBhY2NvdW50LCBhbmQgd2FpdHMgdHdlbnR5IHNlY29uZHMgd2hlbiBub2JvZHkgYW5zd2Vycy4KKyAgICAvLy8gPC9zdW1tYXJ5PgogICAgIHB1YmxpYyBzdGF0aWMgSVJlYWRPbmx5TGlzdDxzdHJpbmc+IE92ZXJsYXlGb2xkZXJzKFJlYWRPbmx5U3BhbjxieXRlPiBmaWxlKSA9PgogICAgIFsKICAgICAgICAgLi4gKFBhcnNlKGZpbGUpPy5Qcm9maWxlcyA/PyBbXSkuU2VsZWN0TWFueShwcm9maWxlID0+IHByb2ZpbGU/Lk1hcHBpbmdzID8/IFtdKS5TZWxlY3QobGluZSA9PiBsaW5lPy5BY3Rpb24/LlBhdGg/LlRyaW0oKS5UcmltKCciJykgPz8gIiIpCi0gICAgICAgICAgICAuV2hlcmUocGF0aCA9PiBwYXRoLkVuZHNXaXRoKCQiXFx7T3ZlcmxheVByb2dyYW19IiwgU3RyaW5nQ29tcGFyaXNvbi5PcmRpbmFsSWdub3JlQ2FzZSkpLlNlbGVjdChwYXRoID0+IHBhdGhbLi5eKE92ZXJsYXlQcm9ncmFtLkxlbmd0aCArIDEpXSkuRGlzdGluY3QoU3RyaW5nQ29tcGFyZXIuT3JkaW5hbElnbm9yZUNhc2UpLAorICAgICAgICAgICAgLldoZXJlKHBhdGggPT4gcGF0aC5FbmRzV2l0aCgkIlxce092ZXJsYXlQcm9ncmFtfSIsIFN0cmluZ0NvbXBhcmlzb24uT3JkaW5hbElnbm9yZUNhc2UpICYmIHBhdGhbMF0gaXMgbm90ICgnXFwnIG9yICcvJykpLlNlbGVjdChwYXRoID0+IHBhdGhbLi5eKE92ZXJsYXlQcm9ncmFtLkxlbmd0aCArIDEpXSkuRGlzdGluY3QoU3RyaW5nQ29tcGFyZXIuT3JkaW5hbElnbm9yZUNhc2UpLAogICAgIF07CiAKICAgICBwcml2YXRlIGNvbnN0IHN0cmluZyBPdmVybGF5UHJvZ3JhbSA9ICJPdmVybGF5QXBwLmV4ZSI7Cg== | base64 -d > p.patch
-git apply -R p.patch
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
-echo "--- before"
-dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=normal" --no-build --filter "FullyQualifiedName~The_button_that_starts_the_old" 2>&1 | grep -E "\[FAIL\]|^Total|Passed|Failed|Expected|Actual" | cut -c1-240 | head -12
-git apply p.patch
-dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
-echo "--- after"
-dotnet test tests/Wsr.Core.Tests -c Release --nologo --logger "console;verbosity=normal" --no-build --filter "FullyQualifiedName~ButtonsImportTests" 2>&1 | grep -E "\[FAIL\]|^Total|Passed:|Failed" | cut -c1-240 | head -12
-export REPORT=$PWD/out/nonsense PARTS=4
-dotnet build tests/Wsr.Engineer.Tests -c Release -v q --nologo 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | cut -c1-300
-for part in 0 1 2 3; do PART=$part timeout 1500 dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~TemporaryFacts" > out/t$part.txt 2>&1 & done; wait; true
-for f in out/t*.txt; do tail -n 4 $f; done | cut -c1-300
-cat out/nonsensefacts* | cut -c1-600
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E 'error|warn|rror\(s\)|arning\(s\)' | sort -u
+for part in Core Engineer; do dotnet test "tests/Wsr.$part.Tests" -c Release --no-build --logger 'console;verbosity=minimal' 2>&1 | grep -v '^\s*at ' | tail -60 || bad=1; done
+[ -z "$bad" ]
