@@ -700,6 +700,27 @@ public sealed class DirectorAnswerTests
         Assert.DoesNotContain("radio.copy", race.Said);
     }
 
+    /// <summary>"¿Paro en esta vuelta?" comes out of the free ears as "vale en esta vuelta" now and then, and the question of every race got silence for an answer.</summary>
+    [Theory]
+    [InlineData("Vale en esta vuelta.", Language.Spain)]
+    [InlineData("Bueno en esta vuelta", Language.LatinAmerica)]
+    [InlineData("Ok, nessa volta.", Language.Brazil)]
+    [InlineData("Okay, this lap.", Language.English)]
+    public void An_okay_about_this_lap_says_that_he_has_heard_our_call_and_without_one_it_was_the_question(string said, Language language)
+    {
+        var race = OnTrack().Stops(12);
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        Assert.True(race.Until(() => race.Times("answer.pit") == 1, 20), race.Story());
+
+        race = new DirectorRace();
+        race.To(5, 0.05f);
+        race.Stops(5);
+        Assert.True(race.Until(() => race.Times("box.now") == 1), race.Story());
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        race.Run(5);
+        Assert.DoesNotContain("answer.pit", race.Said);
+    }
+
     /// <summary>"Last lap?" "Last lap, thirty-five two." With two laps to go he would take that for a yes.</summary>
     [Fact]
     public void Near_the_end_nobody_mistakes_his_last_lap_time_for_the_last_lap()

@@ -12,7 +12,7 @@ public enum HeardKind : byte
     /// <summary>Answered from data at once: the call "answer." and <see cref="Heard.Topic"/>.</summary>
     Question,
     SayAgain, Quiet, Talk, RadioCheck,
-    /// <summary>"Copy", "thanks": nothing to answer.</summary>
+    /// <summary>"Copy", "thanks": nothing to answer. With the topic "pit" it was "okay, this lap", see <c>Director</c>.</summary>
     Noted,
     /// <summary>Tell me when, every, on lap: <see cref="Heard.Order"/>.</summary>
     Order,
@@ -166,7 +166,7 @@ public static class Hearing
         {
             if ((core & ~(Word.Now | Word.Coming | Word.Noted | Word.Pit)) != 0 || (words & Word.He) != 0 || numbers.Count > 0) return Heard.Unsure;
             // "Copy, box this lap" is our own call said back. Without a "copy" it may be a question that has lost its question mark: the plan answers both.
-            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted) : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
+            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted, (core & Word.Now) != 0 ? "pit" : "") : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
         }
         if (core != Word.Noted) core &= ~Word.Noted; // "Okay, how much fuel?"
         if ((core & Word.NoMore) != 0)
