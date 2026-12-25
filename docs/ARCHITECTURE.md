@@ -171,6 +171,7 @@ The driver says what is wrong or what he would like, an AI changes the source of
 - Four text sizes: label, value, key number, hero. One key number per overlay. The size follows from the monitor and how far the driver sits: 16 arc minutes for an ordinary value.
 - An overlay belongs to a monitor and hangs on one of six points of it. A layout may differ by game, session or car.
 - It says who may see it: everybody, nobody who races against the driver, or only the driver.
+- On the screen everything goes with the game, also what does not come from it (`WorksWithoutGame`, the chat). Pages for a phone keep that. The last word counts: a switch in the settings also ends what a button has shown.
 - Grey and white are normal. Colour means "different from normal" and always comes with a sign, word or shape.
 - The size never changes while driving. Windows are created once and stay. While the driver is out of the car an overlay may be larger (`OverlayContext.Garage`); it folds at the moment he drives, also when the car moves already.
 - All overlays share one clock of 30 steps per second; each paints on a divisor of it. What would take a step above a millisecond waits for the next one; what has to run smoothly never waits.
