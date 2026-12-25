@@ -20,9 +20,6 @@ public sealed partial class Ui
         ("cpu", "processor"), ("performance", "processor"), ("ram", "memory"), ("reserve", "left over"), ("margin", "left over"), ("flash", "blink"), ("interval", "gap"), ("ibt", "telemetry"), ("delete", "erase"),
         ("blacklist", "mark"), ("headset", "headphones"), ("push", "talk"), ("spotter", "engineer"), ("openai", "chatgpt"), ("anthropic", "claude"), ("google", "gemini"),
         ("position", "place"), ("ghost", "target"), ("referen", "target"), ("coach", "target"), ("vrs", "lap file"), ("beep", "ticks"),
-        ("miles", "mph"), ("imperial", "mph"), ("metric", "km/h"), ("kilomet", "km/h"), ("background", "seethrough"), ("theme", "colour"), ("radar", "side bars"), ("proximity", "side bars"), ("wear", "worn"),
-        ("safety", "licence"), ("boot", "start with windows"), ("tray", "windows clock"), ("quit", "close wesimracers"), ("exit", "close wesimracers"), ("login", "sign in"), ("account", "sign in"), ("mute", "quiet"),
-        ("qr", "phone"), ("reminder", "race week"),
     ];
 
     /// <summary>True when the search words are found in one of these texts, or when nobody searches.</summary>

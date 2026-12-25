@@ -10,6 +10,7 @@ using Wsr.Core.Settings;
 using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
+using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Host;
 
@@ -27,7 +28,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly SettingsStore _store;
     private readonly Dictionary<Type, object> _services = [];
-    private readonly Usage _usage = new();
+    private readonly Usage _usage;
     private readonly CostDiary _costs = new();
     private readonly uint _taskbarCreated;
     private readonly nint _window;
@@ -37,12 +38,10 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly bool _demo;
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
-    /// <summary>It was a game that ran and told us nothing.</summary>
-    private bool _wasSilent;
     /// <summary>The page that the last notification was about.</summary>
     private string _toldOf = "";
 
-    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
+    public AppHost(Folders folders, bool demo, string? replay, ISoundSystem sound)
     {
         _instance = this;
         _demo = demo;
@@ -52,7 +51,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
+        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, sound);
+        _usage = new Usage(() => _parts.Ears.Local.Cost);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -177,18 +177,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private void Arrange(bool on, string what)
     {
         _arranging = on;
-        Status = Status with { Arranging = on, ArrangedFor = "" };
+        _parts.Loop.Post(() => _parts.Overlays.Edit(on, what));
+        Status = Status with { Arranging = on };
         MainWindow.Current?.Refresh();
-        _parts.Loop.Post(() =>
-        {
-            _parts.Overlays.Edit(on, what);
-            // Only now it is known whose places they are.
-            Post(() =>
-            {
-                Status = Status with { ArrangedFor = _arranging ? PlacesInWords() : "" };
-                MainWindow.Current?.Refresh();
-            });
-        });
     }
 
     private string PlacesInWords()
@@ -234,7 +225,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _usage.Measure(_store.Current.Limits, _parts.Loop.CatchesUp, loop.Driving);
         _parts.Overlays.Slower = _usage.Slower;
         if (_store.Current.Limits.Debug
-            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) : null)) Log.Info(_costs.Last);
+            && _costs.Take(loop.Connected ? new AppCost(_usage.CpuPercent, _usage.MemoryMb, loop.FramesPerSecond, loop.WorstStepMs, _parts.Worker.Busy, GC.GetTotalPauseDuration(), _usage.Slower, _parts.Overlays.Costs) { EarsMb = _usage.HelperMb } : null)) Log.Info(_costs.Last);
         var isOpen = MainWindow.Current is not null;
         if (_windowWasOpen && !isOpen)
         {
@@ -268,14 +259,12 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         }
         _parts.Loop.IsWatched = isWatched;
         var problem = loop.Problem.Length > 0 ? loop.Problem : trouble.Length > 0 ? trouble : _store.Problem;
-        if (problem.Length > 0) (_pastProblem, _wasSilent) = ($"{problem} ({DateTime.Now:HH:mm})", loop is { Connected: false, Problem.Length: > 0 });
-        // Why a game did not answer is of no use any more as soon as it does.
-        else if (_wasSilent && loop.Connected) (_pastProblem, _wasSilent) = ("", false);
+        if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
             Sim = loop.Sim, Game = loop.Sim.Name(),
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
-            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, EarsMb = _usage.HelperMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");
@@ -293,7 +282,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private void OpenMenu()
     {
-        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Pause \"Quiet while racing\"", "", "Quit"]))
+        switch (_tray.Menu(["Open wesimracers", "Show or hide all overlays", "Move overlays", "Buttons on or off", "", "Quiet while racing off", "", "Quit"]))
         {
             case 1: OpenSettings(); break;
             case 2: Do(new AppCommand(CommandKind.ToggleAllOverlays)); break;

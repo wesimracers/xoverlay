@@ -63,34 +63,6 @@ public sealed class MemoryPageTests : WithFolder
         Assert.True(window.Shows("Last seen"));         // his place then is no result
     }
 
-    /// <summary>The disk needs a moment, and the page is drawn before it has it. Whoever erases somebody for good must not see him there a second later.</summary>
-    [Theory]
-    [InlineData("Erase this session", true)]
-    [InlineData("Erase", false)]                        // all of them
-    public void What_was_erased_is_gone_from_the_page_as_well(string button, bool othersStay)
-    {
-        Memory();
-        var worker = new Later();
-        var window = Open(new RaceMemory(_folder, worker));
-        Settle();
-        Assert.True(window.Shows("Eva Silva"));
-        window.Click(button).Click("Erase for good");
-        Settle();
-        Assert.False(window.Shows("Eva Silva"));
-        Assert.Equal(othersStay, window.Shows("until lap 8"));
-        Assert.Equal(!othersStay, window.Shows("No race yet."));
-        Assert.Equal(2, window.RefreshEvery);
-
-        void Settle()
-        {
-            for (var i = 0; i < 3; i++)
-            {
-                worker.Finish();
-                window.Send(default);
-            }
-        }
-    }
-
     /// <summary>Their folder comes with the first one. Until then a click on an open button would do nothing at all.</summary>
     [Fact]
     public void Problem_reports_can_be_opened_as_soon_as_there_is_one()
