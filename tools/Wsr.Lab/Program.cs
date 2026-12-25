@@ -3,6 +3,10 @@ using Wsr.Tests;
 
 return args switch
 {
+    ["mapbench", .. var more] => MapBench.Run(Option(more, "only", "map"), int.Parse(Option(more, "cars", "0")), float.Parse(Option(more, "pixels", "19")), double.Parse(Option(more, "every", "0.5"))),
+    ["linecheck"] => LineCheck.Run(),
+    ["paintbench", .. var more] => PaintBench.Run(int.Parse(Option(more, "cars", "0")), Option(more, "only", ""), float.Parse(Option(more, "pixels", "19"))),
+    ["perf", .. var more] => PerfReport.Run(int.Parse(Option(more, "cars", "0")), double.Parse(Option(more, "from", "900")), double.Parse(Option(more, "minutes", "5")), Option(more, "sim", "IRacing"), Option(more, "scene", "busy"), Option(more, "engineer", "yes") == "yes", Option(more, "overlays", "yes") == "yes", Option(more, "folder", Path.Combine(Path.GetTempPath(), "wsr-perf")), int.Parse(Option(more, "rate", "60")), double.Parse(Option(more, "slow", "1")), Option(more, "late", "") == "yes"),
     ["fonts", var folder, var output] => FontSheet.Run(folder, output),
     ["ui", var output] => UiSheet.Run(output, 1f),
     ["ui", var output, var scale] => UiSheet.Run(output, float.Parse(scale)),

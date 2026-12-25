@@ -59,6 +59,8 @@ internal sealed class ChatService : IAppService
         }
     }
 
+    public bool NeedsEveryFrame => _desk.View.Services.Count > 0;
+
     public void Apply(AppSettings settings)
     {
         _settings = settings;

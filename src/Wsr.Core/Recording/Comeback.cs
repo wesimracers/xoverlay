@@ -16,7 +16,7 @@ namespace Wsr.Core.Recording;
 public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? time = null)
 {
     /// <summary>The newest recordings, of which the first facts are read, and those among them that are looked at to their end because they may be the one.</summary>
-    private const int MostFiles = 30, MostLooks = 5, MostTries = 2;
+    private const int MostFiles = 30, MostLooks = 5;
     /// <summary>Seconds. Older recordings are not looked at, and one that was tried before must have grown by so much since. Who begins empty so early has lost nothing.</summary>
     private const double Oldest = 6 * 3600, LeastGrowth = 60, Early = 60;
     /// <summary>Seconds to find the recording, to wait for what is worked out in the background, and to take all of it in.</summary>
@@ -58,9 +58,6 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
 
     /// <summary>The past is being played: call <see cref="Go"/> again at once.</summary>
     public bool IsFeeding => _stage == Stage.Feeding;
-
-    /// <summary>It is looking for the first part of the session, or playing it: until then nobody sees anything of the race.</summary>
-    public bool IsBusy => _stage != Stage.Decided;
 
     /// <summary>It stands still for a moment, until something is worked out in the background.</summary>
     public bool IsWaiting { get; private set; }
@@ -323,18 +320,16 @@ public sealed class Comeback(Recorder recorder, IWorker worker, TimeProvider? ti
     }
 
     /// <summary>
-    /// A recording is tried twice: if this app falls over it, he must not be left without the app. Once is no proof, he may have
-    /// started it again only because he was impatient. When the app has ended as it should or the recording has gone on since,
-    /// all was well. What cannot be noted is not tried.
+    /// A recording is tried once: if this app falls over it, the next start must not fall over it again. When the app has ended
+    /// as it should or the recording has gone on since, all was well. What cannot be noted is not tried.
     /// </summary>
     private string WhyNot(ReplayReader replay, string file)
     {
         if (replay.About.App != RecordingAbout.ThisApp) return "its first part was recorded by another version of this app";
         var (name, end) = (RecordingFolder.WithoutMark(file), replay.EndSessionTime);
-        var tries = File.Exists(Tried) && File.ReadAllText(Tried).Split('\n') is [var before, var until, var count, ..] && before == name && double.TryParse(until, out var tried) && end < tried + LeastGrowth
-            && int.TryParse(count, out var known) ? known : 0;
-        if (tries >= MostTries) return "reading its first part failed twice";
-        SafeFile.Write(Tried, Encoding.UTF8.GetBytes($"{name}\n{end:R}\n{tries + 1}\n"), keepOld: false);
+        if (File.Exists(Tried) && File.ReadAllText(Tried).Split('\n') is [var before, var until, ..] && before == name && double.TryParse(until, out var tried) && end < tried + LeastGrowth)
+            return "reading its first part failed last time";
+        SafeFile.Write(Tried, Encoding.UTF8.GetBytes($"{name}\n{end:R}\n"), keepOld: false);
         return "";
     }
 

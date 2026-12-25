@@ -22,32 +22,30 @@ internal sealed record LoopStatus(Sim Sim, bool Connected, string Problem, strin
 
 /// <summary>
 /// The race thread. It sleeps until the game has news, a window needs attention or somebody asks something. Then it reads
-/// the game, updates the race state and lets the overlays paint. Without a game it wakes once a second.
+/// the game, updates the race state and lets the overlays paint. Without a game it looks for one every two seconds.
 /// </summary>
 internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 {
-    private const uint WaitWithGame = 16, WaitInMenu = 100, WaitWithoutGame = 1000, WaitForAnswer = 20;
+    private const uint WaitWithGame = 16, WaitInMenu = 100, WaitWhenUnwatched = 200, WaitForAnswer = 20;
+    private const double SearchEvery = 2;
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly IReadOnlyList<IGameReader> _readers;
+    private readonly string[] _programs;
     private readonly Frame _frame = new();
     private readonly RaceState _race;
     private readonly OverlayHost _overlays;
     private readonly Comeback? _comeback;
     private readonly ReplayRace? _replay;
-    private readonly IWorker _worker;
     private readonly List<Action<RaceState>> _watchers = [];
     private Action<RaceState, Frame, RaceInfo>? _first;
     private IGameReader? _reader, _silent;
-    private volatile bool _stop;
-    private bool _hurries;
+    private volatile bool _stop, _isWatched = true;
     private volatile Action<RaceState>? _follower;
     private volatile LoopStatus _status = LoopStatus.Idle;
     private readonly Action _pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep;
-    private double _nextSearch, _nextStatus;
-    /// <summary>When a step with the game has last come to its end, and when it has last brought a new picture of the race.</summary>
-    private double _workedAt, _givenAt;
+    private double _nextSearch, _nextStatus, _nextReport;
     private long _framesSeen;
     /// <summary>Milliseconds.</summary>
     private double _worstStep;
@@ -56,14 +54,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <param name="replay">Knows what was at the moment that a replay of the game shows, null = replays show nothing.</param>
     public RaceLoop(IReadOnlyList<IGameReader> readers, IKnowledge knowledge, IWorker worker, OverlayHost overlays, Comeback? comeback = null, ReplayRace? replay = null)
     {
-        (_readers, _overlays, _comeback, _replay, _worker) = (readers, overlays, comeback, replay, worker);
+        (_readers, _overlays, _comeback, _replay, _programs) = (readers, overlays, comeback, replay, [.. readers.SelectMany(reader => reader.ProcessNames)]);
         _race = new RaceState(knowledge, new Waking(worker, _wake));
         _overlays.Attach(_race);
-        (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, () =>
-        {
-            Step();
-            _workedAt = Clock;
-        }, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
+        (_pumpStep, _searchStep, _frameStep, _pastStep, _replayStep, _overlayStep) = (PumpMessages, FindGame, Step, () => _comeback!.Go(_race), FollowReplay, () => _overlays.Step(Clock));
         _thread = new Thread(Run) { Name = "race", IsBackground = true };
     }
 
@@ -92,6 +86,12 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     public void Follow(Action<RaceState>? everyFrame) => _follower = everyFrame;
 
+    /// <summary>
+    /// Somebody besides overlays and engineer needs every picture of the game: the recorder, a page, the window. When nobody at all
+    /// does, five looks per second are enough to know what is driven where. Any thread.
+    /// </summary>
+    public bool IsWatched { get => _isWatched; set => _isWatched = value; }
+
     double IRaceAccess.Clock => Clock;
 
     public Task<T> AskAsync<T>(Func<RaceState, T> question, CancellationToken stop)
@@ -115,17 +115,8 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>Steady, and it goes on where an earlier part of the session ended, also when the PC was off meanwhile: then it jumps ahead once.</summary>
     private double Clock => (Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency) + (_comeback?.Ahead ?? 0);
 
-    /// <summary>The steps with the game end in an error again and again: its last numbers must not stay on the screen as if they were new.</summary>
-    private bool FallsOver => _reader is not null && Clock - _workedAt > 2;
-
-    /// <summary>
-    /// The driver waits for what the background thread finds: the first part of the session, or the texts of the game, without which
-    /// iRacing's numbers say nothing. While a game stands still this is true too, and then there is nothing to do.
-    /// </summary>
-    private bool Waits => _comeback is { IsBusy: true } || (_reader is not null && Clock - _givenAt > 0.25);
-
-    /// <summary>What was recorded before a restart is being played into the race state.</summary>
-    private bool CatchesUp => _comeback is { IsFeeding: true };
+    /// <summary>What was recorded before a restart is being played into the race state, as fast as it goes. Any thread.</summary>
+    public bool CatchesUp => _comeback is { IsFeeding: true };
 
     private void Run()
     {
@@ -133,15 +124,20 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Wait();
             var (began, started) = (Stopwatch.GetTimestamp(), Clock);
+            Probe.StepBegins();
             Try("messages", _pumpStep);
             while (_posts.TryDequeue(out var action)) Try("post", action);
             if (_reader is null && started >= _nextSearch) Try("search", _searchStep);
             if (_reader is not null) Try("frame", _frameStep);
-            if (FallsOver) _race.GoSilent();
-            if (_hurries != Waits) _worker.Hurry(_hurries = !_hurries);
             if (CatchesUp) Try("the past", _pastStep);
             else if (_replay is not null) Try("replay", _replayStep);
             Try("overlays", _overlayStep);
+            Probe.StepEnds();
+            if (started >= _nextReport)
+            {
+                if (_nextReport > 0) Probe.Report(clear: true);
+                _nextReport = started + 60;
+            }
             _worstStep = Math.Max(_worstStep, Stopwatch.GetElapsedTime(began).TotalMilliseconds);
             if (started >= _nextStatus) Publish(started);
         }
@@ -150,6 +146,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
             _comeback?.End(_race);
             _race.End();
         });
+        Probe.Report();
         Try("closing overlays", _overlays.Dispose);
     }
 
@@ -157,9 +154,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     {
         var handles = stackalloc nint[2];
         handles[0] = _wake.SafeWaitHandle.DangerousGetHandle();
-        var news = _reader?.NewsEvent ?? 0;
+        var isNeeded = _isWatched || _follower is not null || _overlays.AnyOn;
+        var news = isNeeded ? _reader?.NewsEvent ?? 0 : 0;
         handles[1] = news;
-        var time = CatchesUp ? _comeback!.IsWaiting ? WaitForAnswer : 0 : _replay is { HasWork: true } ? 0 : _reader is null ? WaitWithoutGame : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
+        var time = CatchesUp ? _comeback!.IsWaiting ? WaitForAnswer : 0 : _replay is { HasWork: true } ? 0 : _reader is null ? (uint)(Math.Clamp(_nextSearch - Clock, 0, SearchEvery) * 1000) + 1
+            : !isNeeded ? WaitWhenUnwatched : _race.Frame.Player.Driving || news != 0 ? WaitWithGame : WaitInMenu;
         User32.MsgWaitForMultipleObjectsEx(news == 0 ? 1u : 2u, handles, Math.Min(time, _overlays.WaitAtMost), User32.QS_ALLINPUT, User32.MWMO_INPUTAVAILABLE);
     }
 
@@ -174,11 +173,13 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     private void FindGame()
     {
-        _nextSearch = Clock + 1;
+        _nextSearch = Clock + SearchEvery;
         _silent = null;
+        // One look for all games: Windows needs a millisecond or two for it, and most of the day nobody plays.
+        var running = Programs.Running(_programs);
         foreach (var reader in _readers)
         {
-            if (!Runs(reader)) continue;
+            if (reader.ProcessNames.Count > 0 && !reader.ProcessNames.Any(running.Contains)) continue;
             if (reader.Read(_frame) == ReadResult.NoGame)
             {
                 _silent = reader;       // it runs but gives nothing: it may know why
@@ -195,7 +196,10 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     private void Step()
     {
         var frame = _frame;
-        switch (_reader!.Read(frame))
+        var probe = Probe.Begin();
+        var read = _reader!.Read(frame);
+        Probe.End(Probe.Id("read"), probe);
+        switch (read)
         {
             case ReadResult.Nothing:
                 if (Clock - _race.Frame.Clock < 2) return;
@@ -214,12 +218,16 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
                 return;
         }
         _framesSeen++;
-        frame.Clock = _givenAt = Clock;
+        frame.Clock = Clock;
         if (_comeback?.Holds(_race, _reader, frame) == true) return;
         frame.Clock = Clock;
         var info = _reader.Info;
+        probe = Probe.Begin();
         _first?.Invoke(_race, frame, info);
+        Probe.End(Probe.Id("recorder first"), probe);
+        probe = Probe.Begin();
         _race.Update(frame, info);
+        Probe.End(Probe.Id("race state"), probe);
         foreach (var watcher in _watchers) Show(watcher);
         if (_follower is { } follower) Show(follower);
     }
@@ -235,6 +243,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
 
     private void Show(Action<RaceState> watcher)
     {
+        var probe = Probe.Begin();
         try
         {
             watcher(_race);
@@ -243,7 +252,11 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Log.Error("watcher", error);
         }
+        if (!_names.TryGetValue(watcher, out var id)) _names[watcher] = id = Probe.Id("watcher " + (watcher.Target?.GetType().Name ?? "?"));
+        Probe.End(id, probe);
     }
+
+    private readonly Dictionary<Action<RaceState>, int> _names = [];
 
     private void Publish(double now)
     {
@@ -251,8 +264,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         var (info, inReplay) = (_race.Info, _race.OnScreen.IsPast);
         // A game that was closed, or has crashed, with him in the car leaves its last moment behind: nobody drives any more.
         var drives = _reader is not null && _race.Frame.Player.Driving;
-        var problem = inReplay ? "" : FallsOver ? "The game cannot be read at the moment. The log says why." : (_reader ?? _silent)?.Problem ?? "";
-        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, problem, info.Track.Name, _race.Session.Name,
+        _status = new LoopStatus((_reader ?? _silent)?.Sim ?? Sim.None, _reader is not null && _framesSeen > 0, inReplay ? "" : (_reader ?? _silent)?.Problem ?? "", info.Track.Name, _race.Session.Name,
             info.PlayerCar.Name, drives, _framesSeen, _worstStep, info.PlayerCar.Path, info.PlayerCar.ShiftRpm > 0 ? info.PlayerCar.ShiftRpm : info.PlayerCar.RedlineRpm,
             drives && _race.Frame.Player.Speed > 5, _race.Session is { IsRace: true, Racing: true }, info.GameBuild,
             inReplay ? "The overlays show the moment in the replay, from your own recording." : _comeback?.Note ?? "");
@@ -263,6 +275,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
     /// <summary>One broken part must never take the others down.</summary>
     private static void Try(string what, Action action)
     {
+        var probe = Probe.Begin();
         try
         {
             action();
@@ -271,6 +284,7 @@ internal sealed unsafe class RaceLoop : IRaceAccess, IDisposable
         {
             Log.Error(what, error);
         }
+        Probe.End(Probe.Id("part", what), probe);
     }
 
     public void Dispose()

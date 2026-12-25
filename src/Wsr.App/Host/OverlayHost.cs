@@ -99,6 +99,17 @@ internal sealed class OverlayHost : IDisposable
     /// <summary>Shows or hides one overlay until the session or the layout changes.</summary>
     public void Toggle(string id) => _byButton[id] = !IsOn(_items.Find(item => item.Overlay.Spec.Id == id));
 
+    /// <summary>By the settings or by a button, whether it is on the screen now or not.</summary>
+    public bool AnyOn
+    {
+        get
+        {
+            foreach (var item in _items)
+                if (IsOn(item)) return true;
+            return false;
+        }
+    }
+
     private bool IsOn(Item? item) => item is not null && _byButton.GetValueOrDefault(item.Overlay.Spec.Id, item.Settings.On);
 
     public bool Editing => _editing;
@@ -128,6 +139,13 @@ internal sealed class OverlayHost : IDisposable
     }
 
     private void LayOut()
+    {
+        var probe = Probe.Begin();
+        LayOutNow();
+        Probe.End(Probe.Id("lay out"), probe);
+    }
+
+    private void LayOutNow()
     {
         var settings = _settings;
         Context.Race.Settings = settings.Race;
@@ -236,24 +254,34 @@ internal sealed class OverlayHost : IDisposable
     private void Paint(Item item, OverlayContext context, long step)
     {
         var started = Stopwatch.GetTimestamp();
+        var probe = Probe.Begin();
         item.LastPaint = step;
         try
         {
-            item.EnsureWindow(this, _settings.Look);
+            // Asked here and not in there: with its three answers to the mouse the method makes an object with every call.
+            if (item.Window is null) item.OpenWindow(this, _settings.Look);
             var window = item.Window!;
             var (now, before) = item.NextLists();
             now.Begin(item.Place.Width, item.Place.Height, item.Style.Background);
             var shown = _editing && context.Race.Me < 0 && _sample is { } sample ? sample : context;
             shown.Garage = context.Garage;
+            var composing = Probe.Begin();
             item.Overlay.Compose(shown, item.Style, now);
+            Probe.End(Probe.Id("compose", item.Overlay.Spec.Id), composing);
             if (_editing) DrawEditFrame(now, item);
             _dirty.Clear();
             if (item.Fresh) _dirty.Add(new Box(0, 0, now.Width, now.Height));
             else _dirty.Compare(before, now);
             if (!_dirty.IsEmpty)
             {
+                var painting = Probe.Begin();
                 Painter.Paint(window.Surface, now, _fonts, _dirty.Boxes);
+                Probe.End(Probe.Id("paint", item.Overlay.Spec.Id), painting);
+                painting = Probe.Begin();
                 window.Present(_dirty.Boxes);
+                Probe.End(Probe.Id("present", item.Overlay.Spec.Id), painting);
+                Probe.Sum("pixels", item.Overlay.Spec.Id, _dirty.Area);
+                Probe.Sum("boxes", item.Overlay.Spec.Id, _dirty.Count);
                 item.Pixels += (int)_dirty.Area;
                 item.Paints++;
             }
@@ -271,6 +299,7 @@ internal sealed class OverlayHost : IDisposable
             item.Window?.Show(false);
         }
         item.Ticks += Stopwatch.GetTimestamp() - started;
+        Probe.End(Probe.Id("overlay", item.Overlay.Spec.Id), probe);
     }
 
     private static void DrawEditFrame(DisplayList list, Item item)
@@ -360,9 +389,8 @@ internal sealed class OverlayHost : IDisposable
         private (Glass, bool, bool) KindFor(LookSettings look) =>
             (!Style.SeeThrough ? Glass.Solid : Environment.OSVersion.Version.Build >= 26100 ? Glass.Bitmap : Glass.Layered, look.ClickThrough && !Overlay.WantsClicks(Style), look.PassiveWindows);
 
-        public void EnsureWindow(OverlayHost host, LookSettings look)
+        public void OpenWindow(OverlayHost host, LookSettings look)
         {
-            if (Window is not null) return;
             _kind = KindFor(look);
             Window = new OverlayWindow($"wesimracers {Overlay.Spec.Title}", Place, _kind.Glass, _kind.ClickThrough, _kind.Passive)
             {
