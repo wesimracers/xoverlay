@@ -234,12 +234,9 @@ public sealed class StandingsBoard : RaceModule
         return (Math.Ceiling(entry.Distance - 0.1), -entry.SeenAt - (rest > 0 ? rest : 0));
     }
 
-    /// <summary>
-    /// Its place is the one on the road. Once somebody has won, a car that has gone home stands as far as it has come, and whoever takes the flag is
-    /// ahead of it. Of one that has gone while nobody looked only the game knows whether it had finished.
-    /// </summary>
+    /// <summary>Its place is the one on the road. Once somebody has won, a car that has gone home stands as far as it has come, and whoever takes the flag is ahead of it.</summary>
     private bool IsOnTheRoad(int car) => !double.IsNaN(_cars[car].Distance)
-        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || (!double.IsNaN(Race.Session.WonAt) && !_cars[car].GoneUnseen));
+        && (Race.Laps[car].Finished ? Frame.SessionTime - _cars[car].SeenAt < UntilPlaced : Frame.Cars[car].InWorld || !double.IsNaN(Race.Session.WonAt));
 
     private static int PlaceOf(in CarSample sample) => sample.ClassPosition > 0 ? sample.ClassPosition : sample.Position > 0 ? sample.Position : int.MaxValue;
 
@@ -301,7 +298,6 @@ public sealed class StandingsBoard : RaceModule
         ref readonly var sample = ref Frame.Cars[car];
         ref var entry = ref _cars[car];
         var (finished, place, seenAt) = (Race.Laps[car].Finished, entry.LapFraction, entry.SeenAt);
-        entry.GoneUnseen = !sample.InWorld && (entry.GoneUnseen || Race.Session.Away > 0);
         if (finished && Race.Laps[car].All is [.., var last] && last.EndedAt > Race.Session.WonAt - 2)
         {
             // The game goes on counting after the flag, but that is no part of the race. Of a finish that nobody saw the time is only worked out.
@@ -420,8 +416,6 @@ public sealed class StandingsBoard : RaceModule
         /// <summary>Its place on the lap and the session time of it: at the line when it has finished, unknown when it is away.</summary>
         public float LapFraction;
         public double SeenAt;
-        /// <summary>It is away, and nobody looked when it went.</summary>
-        public bool GoneUnseen;
         public int Start;
         public bool StartKnown;
         /// <summary>His place in his class now, and at the look before.</summary>

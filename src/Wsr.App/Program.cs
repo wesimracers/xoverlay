@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Wsr.App.Host;
 using Wsr.App.Native;
+using Wsr.App.Sound;
 using Wsr.App.Tools;
 using Wsr.Core.Games.IRacing;
 using Wsr.Core.Settings;
@@ -44,9 +45,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        Shell32.OleInitialize(0);
+        // The helper that hears stays for hours without ever asking for messages, so it must not have a window, not even one of Windows' own.
+        if (args is not [EarsHelper.Command]) Shell32.OleInitialize(0);
         var result = args switch
         {
+            [EarsHelper.Command] => EarsHelper.Run(),
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
             ["--sound", var folder] => SoundCheck.Run(folder),
@@ -87,7 +90,8 @@ internal static class Program
         Crash.Begin();
         var folders = StaysInItsFolder ? new Folders(OwnFolder, OwnFolder) : Folders.Open(OwnFolder, DataHome.Shared, DataHome.Me, Version);
         int result;
-        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1), noSound: args.Contains("--no-sound")))
+        using (var app = new AppHost(folders, demo: args.Contains("--demo"), replay: args.SkipWhile(arg => arg != "--replay").ElementAtOrDefault(1),
+            sound: args.Contains("--no-sound") ? new NoSound(args.SkipWhile(arg => arg != "--spoken").ElementAtOrDefault(1)) : new CoreAudio()))
         {
             result = app.Run(openWindow: app.FirstStart || !args.Contains(Background));
             Crash.End();
