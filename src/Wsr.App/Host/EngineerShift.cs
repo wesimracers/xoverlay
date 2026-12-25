@@ -60,9 +60,6 @@ internal sealed class EngineerShift : IAsyncDisposable
     private IReadOnlyList<string>? _proof;
     private PitProposal? _proposal;
     private GarageCard _beside = GarageCard.Empty;
-    /// <summary>The settings for which the next two are true: he has a button to talk with, and one to say yes with.</summary>
-    private AppSettings? _handsOf;
-    private bool _canTap, _canAgree;
 
     /// <param name="newSession">Gets a name for every event that begins, always the same for the same one. On the race thread.</param>
     public EngineerShift(EngineerSurroundings with, ISpeaker speaker, IMicrophone microphone, RadioSetup setup, Func<AppSettings> settings, Action<string> newSession)
@@ -70,7 +67,7 @@ internal sealed class EngineerShift : IAsyncDisposable
         (_with, _settings, _newSession) = (with, settings, newSession);
         _garage = new GarageDesk(with.Lab, settings, with.Cars, with.Manual, with.Races);
         _radio = new Radio(speaker, microphone, with.Race, setup with { Knows = _garage.Knows });
-        _pits = new PitDesk(with.Pits, () => with.Race.Clock, () => _canAgree);
+        _pits = new PitDesk(with.Pits, () => with.Race.Clock);
         _director = new Director(_radio, _pits, settings, _garage) { Notes = new VoiceNotes(Path.Combine(with.Folder, "notes"), with.Worker), Shelf = with.Lab.Shelf };
         _radio.Direct = Answer;
         _radio.IsForHimself = () => _director.ListensForNote;
@@ -227,8 +224,6 @@ internal sealed class EngineerShift : IAsyncDisposable
             (_epoch, _isNamed) = (race.Epoch, false);
             _radio.NewSession();
         }
-        var settings = _settings();
-        if (!ReferenceEquals(settings, _handsOf)) (_handsOf, _canTap, _canAgree) = (settings, settings.Buttons.Has(CommandKind.Talk), settings.Buttons.Has(CommandKind.Talk, CommandKind.Confirm));
         // Its texts come a moment later than its numbers.
         if (!_isNamed && race.Info.SessionId == race.Frame.SessionId)
         {
@@ -236,12 +231,11 @@ internal sealed class EngineerShift : IAsyncDisposable
             _newSession(race.Info.EventKey is { Length: > 0 } key ? key : $"{race.Info.Sim} {race.Info.SessionId}");
         }
         // He has asked, so he hears the answer in a fast bend too. Only braking, sliding and hard steering come first: two thirds of a lap are "busy".
-        var isHard = race.Track.Load >= 3 && settings.Engineer.SpeakPlace != SpeakPlace.Anywhere;
+        var isHard = race.Track.Load >= 3 && _settings().Engineer.SpeakPlace != SpeakPlace.Anywhere;
         (_radio.InCar, _radio.Busy) = (race is { Live: true, Frame.Player.Driving: true }, isHard);
         _pits.Watch(race);
         _director.Watch(race);
-        // Whoever has no talk button would look in vain for what to tap.
-        (_with.Screen.Tap, _with.Screen.Pointed) = (_canTap ? _director.Tap : "", _director.Pointed);
+        (_with.Screen.Tap, _with.Screen.Pointed) = (_director.Tap, _director.Pointed);
         ShowCard(race);
     }
 

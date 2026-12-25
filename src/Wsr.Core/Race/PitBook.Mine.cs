@@ -212,19 +212,16 @@ public sealed partial class PitBook
         // For a second nothing has run in any more: the tank is as full as it gets.
         if ((player.PitRequest & PitService.Fuel) != 0 && !(Frame.SessionTime - _fuelAt > 1))
         {
-            fuel = Math.Max(0, float.MinNumber(Info.PlayerCar.TankLitres, _tankBefore + player.PitFuelRequest) - player.FuelLitres) / FillRate;
+            var tank = Info.PlayerCar.TankLitres;
+            var full = float.MinNumber(tank, _tankBefore + player.PitFuelRequest);
+            fuel = Math.Max(0, full - player.FuelLitres) / (_fillRate > 0 ? _fillRate : tank / (Info.Rules.SeriesTag == "NEC" ? 120 : 40));
         }
         var wheels = BitOperations.PopCount((uint)(_changed | (player.PitRequest & PitService.AllTyres)));
         var tyres = (wheels + 1) / 2 * PairSeconds;
         if (!double.IsNaN(_tyresFrom)) tyres = Math.Max(0, tyres - (float)(Frame.SessionTime - _tyresFrom));
-        return repair + (TyresBesideFuel ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
+        var together = Info.Rules.SeriesTag is "IMSA" or "NEC" or "DTM";
+        return repair + (together ? Math.Max(fuel, tyres) : fuel + tyres) is > 0 and var left ? left : float.NaN;
     }
-
-    /// <summary>In iRacing the rules of the series say whether the crew works on the tyres while the fuel runs in.</summary>
-    private bool TyresBesideFuel => Info.Rules.SeriesTag is "IMSA" or "NEC" or "DTM";
-
-    /// <summary>Litres per second in iRacing: as the driver has seen it, else a whole tank in 40 seconds, however much of it is allowed.</summary>
-    private float FillRate => _fillRate > 0 ? _fillRate : float.MaxNumber(Info.PlayerCar.TankLitres, Info.PlayerCar.WholeTankLitres) / (Info.Rules.SeriesTag == "NEC" ? 120 : 40);
 
     /// <summary>Seconds for two tyres in iRacing. A car that needs longer shows it when the crew goes to the second pair.</summary>
     private float PairSeconds

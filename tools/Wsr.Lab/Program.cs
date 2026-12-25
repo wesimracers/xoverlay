@@ -19,7 +19,6 @@ return args switch
     ["timing", .. var more] when more.Any(File.Exists) => TimingReport.Run([.. more.Where(File.Exists)], [.. Option(more, "sectors", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse)], Option(more, "live", "") == "yes"),
     ["traffic", .. var more] when more.Any(File.Exists) => TrafficReport.Run([.. more.Where(File.Exists)], int.Parse(Option(more, "every", "3"))),
     ["incidents", .. var more] when more.Length > 0 => IncidentReport.Run([.. more.Where(text => !text.Contains('='))], int.Parse(Option(more, "limit", "25"))),
-    ["strategy", .. { Length: > 0 } more] => StrategyReport.Run([.. more.Where(text => !text.Contains('='))], [.. Option(more, "cars", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)], Option(more, "show", "") == "yes", Option(more, "obey", "") == "yes"),
     ["overlays", var output, .. var more] => OverlaySheet.Run(output, Option(more, "scene", "busy"), double.Parse(Option(more, "time", "900")), float.Parse(Option(more, "scale", "1")), Option(more, "only", "")),
     ["remember", var folder, .. { Length: > 0 } files] => OldRaces.Run(folder, files),
     ["screen", var output, .. var more] => ScreenPicture.Run(output, int.Parse(Option(more, "width", "1920")), int.Parse(Option(more, "height", "1080")), float.Parse(Option(more, "pixels", "19")), double.Parse(Option(more, "from", "1500"))),
@@ -80,7 +79,6 @@ static int Usage()
     Console.WriteLine("wsr-lab timing <old recording.jsonl> [its next part.jsonl] [sectors=0,0.31,0.72] [live=yes]");
     Console.WriteLine("wsr-lab traffic <old recording.jsonl> [its next part.jsonl] [every=3 (every third car is the driver once)]");
     Console.WriteLine("wsr-lab incidents <old recording.jsonl[+its next part.jsonl]> [another race] [limit=25]");
-    Console.WriteLine("wsr-lab strategy dry|two|together|long|day|busy|traffic|drying|rain|lmu|<old recording.jsonl>[+<its next part>] [<another race> ...] [cars=4,7 (each once in the place of the player)] [obey=yes (he stops as he is told)] [show=yes (every plan)]");
     Console.WriteLine("wsr-lab overlays <output.png> [scene=busy|dry|drying|lmu] [time=900] [scale=1] [only=relative,fuel]");
     Console.WriteLine("wsr-lab tables <folder> [scale=1] [only=busy,lmu,garage,classes-3], or tables costs, or tables screen <output.png> [width=2560] [height=1440] [pixels=19] [garage=on]");
     Console.WriteLine("wsr-lab tables <folder> <old recording.jsonl>[+<its next part>] [at=600,3000] [scale=1]");
