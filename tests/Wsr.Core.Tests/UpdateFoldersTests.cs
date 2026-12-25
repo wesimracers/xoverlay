@@ -214,7 +214,8 @@ public sealed class UpdateFoldersTests : IDisposable
         anna.Master.Look.MetricUnits = false;
         anna.Commit();
         anna.Flush();
-        // The app does this once a second.
+        // The app does this once a second. On an older Windows two files written within sixteen milliseconds have the same time.
+        Thread.Sleep(20);
         ben.ReloadIfNewer();
         ben.Master.General.CheckForUpdates = false;
         ben.Commit();

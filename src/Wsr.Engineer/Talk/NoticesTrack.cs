@@ -214,7 +214,8 @@ internal sealed class TyreNotice() : Notice("tyres")
         {
             if (_switch != other.Better) Want(race, "tyres.switch", AsLongAsTrue, forecast: new(400, Low: (float)other.Better));
         }
-        else if (isReal && other.Trust != Trust.Measured && other.Cars > 0)
+        // With the stop that comes now he gets them: a doubt about what has been decided helps nobody.
+        else if (isReal && other.Trust != Trust.Measured && other.Cars > 0 && !(stops is [var soon, ..] && soon.Lap <= lap + 1 && TyreMark.KindOf(soon.Tyres) == other.Better))
         {
             if (_maybe != other.Better && _switch != other.Better) Want(race, "tyres.maybe", AsLongAsTrue);
         }
