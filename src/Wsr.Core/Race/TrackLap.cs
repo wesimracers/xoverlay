@@ -149,7 +149,7 @@ internal sealed class TrackLap(float metres, float[] seconds, byte[] work)
                 if ((one & Braking) != 0) braking++;
                 if ((one & Lifting) != 0) lifting++;
             }
-            times.AsSpan().Sort();
+            Array.Sort(times);
             middle.Seconds[step] = times[(times.Length - 1) / 2];
             loads.Sort();
             middle.Work[step] = (byte)(loads[loads.Length / 2] | (braking * 2 >= laps.Count ? Braking : 0) | (lifting * 2 >= laps.Count ? Lifting : 0));
