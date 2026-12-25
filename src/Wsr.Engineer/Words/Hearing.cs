@@ -171,13 +171,6 @@ public static class Hearing
             var ends = last > 0 && lexicon["hear.for"].Contains(items[last - 1].Word);
             return new Order(OrderWhen.EveryLaps, laps.Count == 0 || (ends && laps.Count == 1) ? 1 : laps[0], topic, SideOf(topic), ends ? (int)laps[^1] : 0);
         }
-        // "When five laps are left", "with five laps to go": not five laps from now.
-        if ((about & ~Word.Laps) == Word.None && (words & Word.He) == 0 && numbers is [var left] && items.Exists(item => lexicon["hear.to-go"].Contains(item.Word)))
-        {
-            if (left.Can(FactKind.Minutes)) return new Order(OrderWhen.MinutesLeft, ValueOf(left, FactKind.Minutes), "laps");
-            if (left.Can(FactKind.Laps)) return new Order(OrderWhen.LapsLeft, ValueOf(left, FactKind.Laps), "laps");
-            if (left.Bare && (core & Word.When) != 0) return new Order(OrderWhen.LapsLeft, (float)left.Meanings[0].Value, "laps");
-        }
         if ((core & Word.When) != 0)
         {
             var conditions = about & ~(Word.Laps | Word.Gap);
