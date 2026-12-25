@@ -129,7 +129,7 @@ internal static class Meaning
     [
         "s", "l", "gal", "pct", "c", "f", "kmh", "mph", "m", "mm", "deg", "min", "per", "lap", "laps", "time", "gap", "place", "me", "session",
         "weather", "car", "cars", "name", "class", "in", "on", "by", "for", "at",
-        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races", "tip", "is", "do", "again", "rhythm", "even", "within", "first", "level",
+        "where", "marked", "damp", "call", "trend", "kind", "if", "of", "event", "apart", "corner", "targetcorner", "againsttarget", "everywhere", "inside", "brake", "throttle", "phase", "test", "run", "count", "ratio", "role", "problem", "tracklimit", "places", "since", "start", "plan", "gear", "my", "result", "bill", "lane", "may", "be", "gone", "goal", "switched", "habit", "trouble", "races",
     ]);
 
     /// <summary>What a word of ours in the sheet proves, by its text and the last two, one or no words of its path.</summary>
@@ -231,12 +231,6 @@ internal static class Meaning
 
     /// <summary>Texts of the game that are said as they are: the name of a driver or of a class.</summary>
     public static bool IsName(in Fact fact) => Parts(fact.Path)[^1] is "name" or "class";
-
-    /// <summary>"Turn five: you brake early" and not "in turn five".</summary>
-    public static bool IsOnlyItsName(string path) => path == "tip.corner";
-
-    /// <summary>On every lap he hears "twenty-seven seven": the minute he knows.</summary>
-    public static bool IsWithoutMinute(string path) => path == "lap.time";
 
     public static bool IsCarNumber(in Fact fact) => Parts(fact.Path)[^1] == "car" && fact.Text.Length > 0 && char.IsAsciiDigit(fact.Text[0]);
 

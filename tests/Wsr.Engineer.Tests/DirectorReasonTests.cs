@@ -321,22 +321,19 @@ public sealed class DirectorReasonTests
         Assert.Equal(1, race.Times("cockpit.forgotten"));
     }
 
-    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet, and it is about the place and not about a car.</summary>
+    /// <summary>Worked out from the times of all cars. A slow place of half a second is worth a word to everybody who has not asked for quiet.</summary>
     [Theory]
     [InlineData(TalkLevel.Normal, 1)]
     [InlineData(TalkLevel.Quiet, 0)]
     public void In_a_race_he_says_where_the_leaders_are_quicker(TalkLevel level, int times)
     {
         const float slow = 0.6f, length = 0.05f;
-        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => (settings.Engineer.TalkLevel, settings.Engineer.SilentKinds) = (level, ["gaps"]));
-        var pointed = new List<int>();
-        race.Then = _ => { if (race.Director.Pointed.Car >= 0 && race.Said.LastOrDefault() == "coach.leaders") pointed.Add(race.Director.Pointed.Car); };
+        var race = new DirectorRace(DirectorRace.Calm with { RaceSeconds = 2700, Plants = [new(PlantKind.SlowPlace, 0, 9999, DirectorRace.Calm.Player, slow, length, 0.1f)] }, settings => settings.Engineer.TalkLevel = level);
         race.Run(1500);
         Assert.True(race.Times("coach.leaders") == times, race.Story());
-        Assert.Empty(pointed);
         if (times == 0) return;
         var said = race.Line.Heard.First(heard => heard.Call.Name == "coach.leaders");
-        Assert.Contains("leaders", said.Text, StringComparison.Ordinal);
+        Assert.StartsWith("You lose ", said.Text, StringComparison.Ordinal);
         Assert.Equal(slow + (length / 2), said.Call.Facts.Facts.First(fact => fact.Path == "leaders_1.where").Where.Fraction, 0.001f);
     }
 
@@ -382,6 +379,24 @@ public sealed class DirectorReasonTests
             var (_, _, answer, call) = race.Line.Heard.Last(heard => heard.Call.Name == "answer.their-tyres");
             return (answer, call);
         }
+    }
+
+    [Fact]
+    public void A_word_about_a_corner_points_at_no_car()
+    {
+        var race = new DirectorRace(set: settings => settings.Engineer.TalkLevel = TalkLevel.Talkative);
+        race.To(6, 0.05f);
+        var pointed = new List<int>();
+        race.Then = _ => { if (race.Director.Pointed.Car >= 0) pointed.Add(race.Director.Pointed.Car); };
+        race.Modules = state =>
+        {
+            var corner = state.Track.Corners.First(one => state.Track.PlaceAt(one.Apex).Kind == PlaceKind.Turn);
+            Planted.Set(state.Driving, nameof(DrivingAnalysis.Corners), (IReadOnlyList<CornerSummary>)new[] { new CornerSummary(corner.Number, 6, 5, 4.7f, 0.3f, 2, 0, 0) });
+        };
+        race.Until(() => race.Times("coach") > 0, 400);
+        race.Run(5);
+        Assert.Contains("coach", race.Said);
+        Assert.Empty(pointed);
     }
 
     [Theory]
