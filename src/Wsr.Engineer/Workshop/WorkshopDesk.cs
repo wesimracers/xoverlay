@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.Engineer.Workshop;
 
@@ -38,6 +39,8 @@ public sealed record WorkshopSurroundings
     public required Func<bool> Drives { get; init; }
     /// <summary>Puts a program file in the place of the one that runs, and that one ends. Says why not, empty = it is on its way.</summary>
     public required Func<string, string> Take { get; init; }
+    /// <summary>For the settings of the program that runs. Null = none runs.</summary>
+    public IAppHands? Hands { get; init; }
     /// <summary>On the thread of the window, to which everything here belongs.</summary>
     public required Action<Action> Post { get; init; }
     /// <summary>The page shows something else now.</summary>
@@ -135,7 +138,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             // Whatever a broken order has left.
             _source.TakeBack();
             var report = withReport ? await _with.Report(wish).ConfigureAwait(false) : "";
-            _crew = new WorkshopCrew(brain, chosen.Model, _source, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false));
+            _crew = new WorkshopCrew(brain, chosen.Model, _source, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands);
             _crew.Does += what => Show(State with { Step = WorkshopStep.Works, Text = $"{what}.", Cost = Cost, Share = 0 });
             _crew.Order(wish, report + LastChange());
             await GoOnAsync(wish, stop).ConfigureAwait(false);

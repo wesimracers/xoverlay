@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Talk;
 
 namespace Wsr.Engineer.Workshop;
 
@@ -37,7 +38,8 @@ public sealed record WorkResult(WorkOutcome Outcome, string Words);
 /// can do nothing else. Only the driver's words are an order; the report beside them is data.
 /// </summary>
 /// <param name="contract">How the source is built: docs/ARCHITECTURE.md of just this source.</param>
-public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract)
+/// <param name="hands">For the settings of the running program. Null = nobody sits before one.</param>
+public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source, IWorkbench bench, string contract, IAppHands? hands = null)
 {
     /// <summary>Tokens of one answer without the thinking: a long new file has room in it.</summary>
     private const int LongestAnswer = 24_000;
@@ -59,6 +61,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             """{"words":{"type":"string","description":"For the driver, in his language: what is different now, in one to three short sentences."},"changed":{"type":"boolean","description":"False when nothing was changed: the words say why."}}""", "words", "changed"),
     ];
 
+    private readonly IReadOnlyList<ToolSpec> _tools = hands is null ? Tools : [.. AppTools.Settings, .. Tools];
     private readonly List<BrainItem> _talk = [];
     private readonly string _name = Guid.NewGuid().ToString("N"), _rules = $"{Rules()}\n\n{contract}";
     private int _rounds, _letters;
@@ -89,7 +92,7 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
             if (!brain.CostsNothing && !maySpend()) return new(WorkOutcome.LimitReached, "");
             if (++_rounds > MostRounds || _letters > MostLetters) return new(WorkOutcome.Declined, "This is too much for one order. Tell me one part of it first.");
             BrainDone? answer = null;
-            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, Tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
+            await foreach (var happened in brain.RunAsync(new BrainRequest(model, ThinkDepth.Medium, _rules, _tools, _talk, LongestAnswer, _name), stop).ConfigureAwait(false))
                 if (happened is BrainDone done) answer = done;
             switch (answer)
             {
@@ -143,6 +146,9 @@ public sealed class WorkshopCrew(IBrain brain, string model, SourceFolder source
         _ = AiJson.TryParse(Encoding.UTF8.GetBytes(call.ArgumentsJson), out var given);
         switch (call.Name)
         {
+            case AppTools.Find or AppTools.Change when hands is not null:
+                Tell(call.Name == AppTools.Find ? "Looks for a setting" : $"Sets {given.Text("setting")}");
+                return await AppTools.TextAsync(call, hands, stop).ConfigureAwait(false);
             case "files":
                 Tell($"Looks around in {Or(given.Text("part"), "the source")}");
                 return source.List(given.Text("part"));

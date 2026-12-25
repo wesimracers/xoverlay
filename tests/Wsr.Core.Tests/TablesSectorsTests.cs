@@ -164,4 +164,15 @@ public sealed class TablesSectorsTests
         Assert.Equal(context.Race.Sectors.Shown.ToArray().Select(sector => $"S{sector + 1}"), headings);
         Assert.NotEqual(["S1", "S2", "S3"], headings);
     }
+
+    /// <summary>On the oval of Charlotte the third column stood there empty all evening.</summary>
+    [Fact]
+    public void A_track_with_two_sectors_has_two_columns()
+    {
+        var context = TablesStage.Play(TablesStage.Script, 420, change: info => info with { Track = info.Track with { SectorStarts = [0, 0.5f] } });
+        var (picture, three) = (TablesStage.Draw(new SectorsOverlay(), context), TablesStage.Draw(new SectorsOverlay(), TablesStage.Shared()));
+        Assert.Contains("S1 S2 LAP", picture.Lines[0], StringComparison.Ordinal);
+        Assert.Contains("S1 S2 S3 LAP", three.Lines[0], StringComparison.Ordinal);
+        Assert.True(picture.Style.TableWidth < three.Style.TableWidth);
+    }
 }

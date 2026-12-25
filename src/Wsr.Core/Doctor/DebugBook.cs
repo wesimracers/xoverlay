@@ -27,8 +27,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>So long after its last picture a session is still what everything is about.</summary>
     private const double Epilogue = 600;
     private const double RoomEvery = 60, TriesAgain = 10;
-    /// <summary>The facts about a session come a moment after its first numbers, and its folder with them. A saved replay never has any.</summary>
-    private const double FactsComeWithin = 10;
     private const long LeastFree = 1L << 30;
     /// <summary>Letters and bytes: more does not wait for a slow disk.</summary>
     private const int MostWaiting = 4 << 20;
@@ -51,8 +49,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private GameLook? _look;
     /// <summary>The session that is kept, and which switching on that was: whoever switches it off and on again gets another folder.</summary>
     private (int Epoch, int Turn) _running = (-1, 0);
-    private double _nextShown, _firstSeen = double.NaN;
-    private bool _hasFacts;
+    private double _nextShown;
 
     // ---- worker ----
     /// <summary>What waits for the disk, by file.</summary>
@@ -61,7 +58,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>The folder for what comes now, and what stands in its first file. Empty = the next entry that is worth it opens one.</summary>
     private (string Path, string About, bool IsSession) _chapter = ("", "", false);
     private FileStream? _file;
-    /// <summary>The recording that has a second name in this folder, and what stands last in the file of the overlays.</summary>
     private string _recorded = "", _shown = "";
     private long _most = long.MaxValue;
     private double _nextRoom;
@@ -130,7 +126,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     }
 
     /// <summary>"Debug is on: 1.2 GB", for the menu and for Home. Empty while it is off.</summary>
-    public string Sign => !_on ? "" : _state.Problem.Length > 0 ? "Debug cannot save" : $"Debug is on: {_state.Size}";
+    public string Sign => !_on ? "" : _state.Problem.Length > 0 ? "Debug is on, but nothing is saved" : $"Debug is on: {_state.Size}";
 
     public void Delete() => worker.Run(() =>
     {
@@ -142,7 +138,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     // ---- entries, any thread ----
 
     /// <summary>One line of talk.txt.</summary>
-    /// <param name="who">"YOU", "HE", "HELD BACK": the file that explains the others has all of them.</param>
+    /// <param name="who">"YOU", "HE", "HELD BACK".</param>
     /// <param name="note">What a reader wants to know about it: how it was understood, how long it took, why.</param>
     public void Say(string who, string text, string note = "")
     {
@@ -185,8 +181,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <summary>After every picture of the race: a new session gets a new folder, and every five seconds the texts on the screen are kept.</summary>
     public void Follow(RaceState race, Func<IReadOnlyList<ShownText>> shown)
     {
-        if (!_on || race.Info.SessionId == 0 || race.Info.SessionId != race.Frame.SessionId) return;
-        (_hasFacts, _lap) = (true, race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap);
+        if (!_on || race.Info.SessionId != race.Frame.SessionId) return;
+        _lap = race.Me < 0 ? -1 : race.Frame.PlayerCar.Lap;
         // Whoever comes back after a long break finds his folder closed.
         var isNew = _running != (race.Epoch, _turn) || race.Now > _nextShown + Epilogue;
         if (isNew || race.Now >= _nextShown) Keep(race, isNew, shown);
@@ -202,7 +198,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         Volatile.Write(ref _seen, Steady);
         if (!isNew) return;
         _running = (race.Epoch, _turn);
-        _look?.BeginAnew();
+        _look?.BeginSession();
         Volatile.Write(ref _voices, 0);
         var (info, kind) = (race.Info, race.Session.Kind);
         worker.Run(() => Turn(RecordingFolder.NameFor(at, info, kind), string.Join(", ", new[] { $"{info.Sim.Name()} {info.GameBuild}", $"{info.Track.Name} {info.Track.Layout}", info.PlayerCar.Name, kind.Name() }.Select(part => part.Trim()).Where(part => part.Length > 0)), at));
@@ -212,18 +208,16 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     /// <param name="game">Null = it has gone.</param>
     public void Look(IGameReader? game, bool hasNews)
     {
-        if (!_on || game is null)
+        if (!_on) _look = null;
+        else if (game is null)
         {
             _look?.HandOver();
-            if (!_on) _look = null;
-            (_hasFacts, _firstSeen, _lap, _sim) = (false, double.NaN, -1, Sim.None);
+            (_lap, _sim) = (-1, Sim.None);
         }
         else if (hasNews || game.Problem is not null)
         {
-            var now = Steady;
             _sim = game.Sim;
-            if (double.IsNaN(_firstSeen)) _firstSeen = now;
-            if (_hasFacts || now > _firstSeen + FactsComeWithin) (_look ??= new GameLook(worker.Run, Store)).Take(game, now, _isLost);
+            (_look ??= new GameLook(worker.Run, Store)).Take(game, Steady, _isLost);
         }
     }
 
@@ -250,7 +244,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private void Turn(string name, string session, DateTimeOffset at)
     {
         CloseLook();
-        _chapter = (Path.Combine(folder, name), About(at, session), session.Length > 0);
+        (_chapter, _recorded, _shown) = ((Path.Combine(folder, name), About(at, session), session.Length > 0), "", "");
     }
 
     /// <summary>The folder for what comes now. Somebody may have deleted it meanwhile.</summary>
@@ -261,7 +255,6 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         if (Directory.Exists(_chapter.Path)) return _chapter.Path;
         Directory.CreateDirectory(_chapter.Path);
         File.WriteAllText(Path.Combine(_chapter.Path, ReadMe), _chapter.About);
-        (_recorded, _shown) = ("", "");
         return _chapter.Path;
     }
 
@@ -291,11 +284,7 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     {
         if (!_writes) return;
         var text = ReportText.Of(texts, static cell => cell);
-        if (text.Length > 0 && text != _shown)
-        {
-            Write(Shown, $"{at:HH:mm:ss}\n{text}\n");
-            _shown = text;
-        }
+        if (text.Length > 0 && text != _shown) Write(Shown, $"{at:HH:mm:ss}\n{_shown = text}\n");
         Try(TakeRecording);
     }
 
@@ -303,11 +292,10 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     private void TakeRecording()
     {
         var recording = Recording();
-        var name = Path.GetFileName(RecordingFolder.WithoutMark(recording));
-        if (name.Length == 0 || name == _recorded) return;
-        var here = Path.Combine(Place(), name);
-        _recorded = name;
-        if (!Link(recording, here)) Write(Diary, $"The recording of this session lies in the folder of the recordings: {name}\n");
+        if (recording.Length == 0 || RecordingFolder.WithoutMark(recording) == _recorded) return;
+        _recorded = RecordingFolder.WithoutMark(recording);
+        var name = Path.GetFileName(_recorded);
+        if (!Link(recording, Path.Combine(Place(), name))) Write(Diary, $"The recording of this session lies in the folder of the recordings: {name}\n");
     }
 
     /// <summary>Every block is packed by itself: after a crash all of the file can be read but the last one.</summary>
@@ -455,12 +443,8 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
         All of it was made on this PC, and nothing was sent anywhere. It holds the voice of the driver and the names of everybody who was there, but no keys and no chat.
         Give it only to somebody you trust.
 
-        talk.txt      Begin here: everything that was said, one line after the other. The time is that of the end of a sentence.
-                      YOU                   The driver: what was understood, what the app took it for, and the sound file.
-                      EARS                  What the free ears have written down, how sure they were, and what the app made of it.
-                      HE                    The engineer.
-                      HELD BACK, CUT OFF    What he kept to himself or did not finish, and why.
-                      CAME TRUE, WAS WRONG  What became of something that he had said about the race to come.
+        talk.txt      Begin here: everything that was said, one line after the other. YOU is the driver, with what was understood and the sound file. HE is the engineer.
+                      HELD BACK is what he kept to himself, and why. The time is that of the end of a sentence.
         voice         What the driver said while he held the talk button.
         ai.txt        What an AI was asked and what it answered.
         overlays.txt  What stood on the overlays, every five seconds when something had changed.

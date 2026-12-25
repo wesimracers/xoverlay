@@ -389,6 +389,38 @@ public sealed class TalkRadioTests
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
     }
 
+    /// <summary>The app reads it back and asks, so the brain has nothing more to say. And a yes can never come from a brain.</summary>
+    [Fact]
+    public void An_order_for_the_stop_that_only_a_brain_understands_is_read_back_like_every_other()
+    {
+        var stage = new TalkStage();
+        stage.Quick.Script.Enqueue(["tool:order_for_the_stop {\"fuel\":\"litres\",\"number\":20,\"how\":\"exactly\",\"tyres\":\"none\",\"kind\":\"not_said\",\"windscreen\":\"not_said\",\"fast_repair\":\"not_said\"}"]);
+        stage.Direct = (heard, _) =>
+        {
+            if (heard.Kind != HeardKind.PitOrder) return false;
+            stage.Radio.Say(new Call("pit.order", new FactSheet(new(true, true), true).Block("pit").Outside("row", "twenty litres, no tyres", 60)));
+            return true;
+        };
+        stage.Ask("Splash twenty in her and let the boots be, will you?").UntilSilent();
+        var wish = stage.Handled.Single(heard => heard.Kind == HeardKind.PitOrder).Wish!;
+        Assert.Equal((StopFuel.Amount, 20, StopUnit.Litres, PitService.None, null), (wish.Fuel, wish.Amount, wish.Unit, wish.Tyres, wish.Agrees));
+        Assert.Equal(["Twenty litres, no tyres. Yes?"], stage.Speaker.Said);
+        Assert.Equal(1, stage.Quick.Started);
+    }
+
+    /// <summary>A "yes" sets something in the game, so whoever takes it has to know how clearly it was heard.</summary>
+    [Theory]
+    [InlineData(float.NaN, true)]
+    [InlineData(0.9f, true)]
+    [InlineData(0.6f, false)]
+    public void What_was_not_clearly_heard_is_marked(float certainty, bool isSure)
+    {
+        var stage = new TalkStage { Direct = (_, _) => true };
+        stage.Voice.Certainty = certainty;
+        stage.Ask("Yes").UntilSilent();
+        Assert.Equal(isSure, stage.Handled.Single().IsSure);
+    }
+
     /// <summary>"Copy, no more tyre talk", and three laps later he talks about tyres: a brain cannot promise that, but it can have it done.</summary>
     [Fact]
     public void What_he_does_not_want_to_hear_any_more_really_stops()
