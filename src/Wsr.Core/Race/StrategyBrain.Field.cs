@@ -157,7 +157,7 @@ internal sealed partial class StrategyBrain
     {
         // What stands stays until its reason is clearly gone.
         const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
-        const float muchLikelier = 2, wider = 1.2f, tooFast = 0.015f;
+        const float muchLikelier = 2, wider = 1.2f;
         const int longest = 15, shortest = 2, few = 4, known = 5;
         var before = _in.Goal;
         // How hard to fight nobody can say before the others have shown what they can do. What is missing in the tank he hears as soon as his own use is known.
@@ -165,17 +165,13 @@ internal sealed partial class StrategyBrain
         if (!_in.GoalPossible && !isSaving) return (PaceGoal.None, default);
         var laps = Math.Clamp(_worlds[0].Laps + 1, 1, longest);
         var usual = StrategyClass.Of(_in.ClassName);
-        var (ahead, behind, rival, chance, isBehind, still, isComing) = (float.NaN, float.NaN, -1, 0f, false, 0f, false);
+        var (ahead, behind, rival, chance, isBehind, still) = (float.NaN, float.NaN, -1, 0f, false, 0f);
         foreach (var car in _in.Cars)
         {
             if (float.IsNaN(car.NetGap)) continue;
             var isAhead = car.NetGap > 0;
             if (isAhead) ahead = float.MinNumber(ahead, car.NetGap);
             else behind = float.MinNumber(behind, -car.NetGap);
-            // Whoever will be there before the flag leaves no room, also from half a minute away. And nobody holds up for long a car that wins a second and a half on every lap.
-            var closing = _in.Pace - car.Pace;
-            isComing |= !isAhead && closing * (_worlds[0].Laps + 1) > -car.NetGap;
-            if (!isAhead && closing > tooFast * _in.Pace) continue;
             // Me past him, or him past me.
             var pass = isAhead ? StrategyGap.InFront(usual, car.NetGap, car.Pace - _in.Pace, _in.Pace, laps, wider) : StrategyGap.InFront(usual, -car.NetGap, _in.Pace - car.Pace, car.Pace, laps, wider);
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
@@ -187,7 +183,6 @@ internal sealed partial class StrategyBrain
         else if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
         // Of two that are about as near, the one that was named stays.
         if (goal.Kind == GoalKind.Push && before.Kind == GoalKind.Push && still >= hardly && chance < still * muchLikelier) goal = goal with { Reason = before.Reason, Car = before.Car };
-        if (goal is { Kind: GoalKind.Hold, Reason: GoalReason.NobodyNear } && isComing) goal = PaceGoal.None;
         var wish = _in.Wish.Kind == goal.Kind ? _in.Wish : new GoalWish(goal.Kind, _in.Lap);
         if (before.Kind == goal.Kind) return (goal with { SinceLap = before.SinceLap }, wish);
         var cannotWait = goal.Kind == GoalKind.Push ? chance >= danger : goal.Reason == GoalReason.SavingReachesTheFlag;

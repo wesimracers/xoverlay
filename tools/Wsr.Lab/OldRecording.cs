@@ -18,7 +18,7 @@ internal sealed partial class OldRecording(string path)
     public IEnumerable<(Frame Frame, RaceInfo Info)> Read()
     {
         var frame = new Frame();
-        var (tick, allowed, tank) = (0L, AllowedShare(), 0f);
+        var (tick, allowed) = (0L, AllowedShare());
         foreach (var line in File.ReadLines(path))
         {
             if (line.Length < 10) continue;
@@ -34,9 +34,8 @@ internal sealed partial class OldRecording(string path)
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
-                // Nearly empty it does not tell its size any more, and the facts are written anew whenever somebody joins or leaves.
-                if (frame.Player.FuelFraction > 0.1f) tank = MathF.Round(frame.Player.FuelLitres / frame.Player.FuelFraction);
-                if (_info.PlayerCar.TankLitres is not > 0 && tank > 0) _info = _info with { PlayerCar = _info.PlayerCar with { TankLitres = tank * allowed, WholeTankLitres = tank } };
+                if (_info.PlayerCar.TankLitres is not > 0 && frame.Player.FuelFraction > 0.1f && MathF.Round(frame.Player.FuelLitres / frame.Player.FuelFraction) is var whole)
+                    _info = _info with { PlayerCar = _info.PlayerCar with { TankLitres = whole * allowed, WholeTankLitres = whole } };
                 Shown = sample.TryGetProperty("_widgets", out var shown) ? shown : default;
                 yield return (frame, _info);
             }
@@ -99,8 +98,6 @@ internal sealed partial class OldRecording(string path)
             Sim = Sim.IRacing, Version = _info.Version + 1, Drivers = drivers, Sessions = sessions,
             Track = new TrackInfo { Key = KeyOf(meta), Name = Text(weekend, "TrackDisplayName") is { Length: > 0 } shown ? shown : Text(weekend, "TrackName"), LengthMetres = length.Length > 1 && float.TryParse(length[0], out var km) ? km * 1000 : 5430 },
             PlayerCar = new PlayerCarInfo { Path = me < 0 ? "" : drivers[me]?.CarPath ?? "", Name = me < 0 ? "" : drivers[me]?.CarName ?? "" },
-            // The series is not written down. Where several classes race together, his crews changed the tyres beside the fuel, else after it.
-            Rules = new EventRules { SeriesTag = drivers.Where(driver => driver is { IsPaceCar: false }).DistinctBy(driver => driver!.ClassId).Count() > 1 ? "IMSA" : "" },
         };
     }
 

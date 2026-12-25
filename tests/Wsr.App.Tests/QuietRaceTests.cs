@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Wsr.App.Guard;
 using Wsr.App.Input;
 using Wsr.App.Native;
@@ -86,6 +87,43 @@ public sealed class QuietRaceTests : IDisposable
         input.KeyFlags = up;
         InputApi.SendInput(1, &input, sizeof(SentInput));
     }
+
+    [Fact]
+    public void What_was_hidden_comes_back_after_the_race_also_when_the_app_fell_over_meanwhile() => OnWindowThread(() =>
+    {
+        var (game, popup, file) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"), Path.Combine(_folder, "quiet.json"));
+        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };
+        uint before = 0, after = 0;
+        FocusTimeout(ref before);
+        Process running;
+        byte[] left;
+        using (var guard = new QuietRace(action => action(), _folder))
+        {
+            guard.Apply(settings);
+            running = Start(game, $"game 12 \"{popup}\"");
+            Pump(() => guard.Interruptions.Any(item => item is { Program: "WsrFakePopup", Result: InterruptionResult.Hidden }), 8);
+            left = File.ReadAllBytes(file);
+        }
+        // This one has put everything back in good order. As it is without that:
+        Pump(() => Shows("WsrFakePopup"), 3);
+        var hidden = Assert.Single(JsonSerializer.Deserialize(left, QuietJson.Default.QuietChanges)!.Moved!);
+        User32.ShowWindowAsync((nint)hidden.Window, 0);
+        File.WriteAllBytes(file, left);
+        using var next = new QuietRace(action => action(), _folder);
+        next.Apply(settings);
+        Pump(() => false, 1.5);
+        next.Check();
+        Assert.False(Shows("WsrFakePopup"));        // he is still racing
+        running.WaitForExit(15000);
+        Pump(() =>
+        {
+            next.Check();
+            return Shows("WsrFakePopup");
+        }, 3);
+        Assert.True(Shows("WsrFakePopup"));
+        FocusTimeout(ref after);
+        Assert.Equal((before, false), (after, File.Exists(file)));
+    });
 
     [Fact]
     public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
