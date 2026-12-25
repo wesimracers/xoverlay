@@ -1023,42 +1023,6 @@ es-ES | cuándo toca parar | pit
 es-ES | repite porfa | SayAgain
 es-ES | a cuánto está el de alante | gap-ahead
 
-<<<<<<< HEAD
-# How much of the race is left when he wants to hear something: not so many laps from now.
-en | Tell me when there are 10 laps left. | Order LapsLeft 10 Unsaid
-en | let me know when we have five laps to go | Order LapsLeft 5 Unsaid
-en | tell me when there's one lap left | Order LapsLeft 1 Unsaid
-en | remind me with 5 laps to go | Order LapsLeft 5 Unsaid
-en | tell me ten laps before the end | Order LapsLeft 10 Unsaid
-en | tell me when there are ten to go | Order LapsLeft 10 Unsaid
-en | Tell me when there are 20 minutes left. | Order MinutesLeft 20 Unsaid
-en | let me know when we have half an hour left | Order MinutesLeft 30 Unsaid
-en | tell me when I have fuel for five laps left | Order FuelUnder 5 Unsaid
-en | tell me when he has five laps left | Unsure
-en | tell me when the tyres have five laps left | Unsure
-en | tell me how many laps are left | laps
-pt-BR | Me avisa quando faltarem dez voltas. | Order LapsLeft 10 Unsaid
-pt-BR | me avisa quando faltar uma volta | Order LapsLeft 1 Unsaid
-pt-BR | me avisa faltando cinco voltas | Order LapsLeft 5 Unsaid
-pt-BR | me lembra quando faltarem 3 voltas pro fim | Order LapsLeft 3 Unsaid
-pt-BR | me avisa quando faltar meia hora | Order MinutesLeft 30 Unsaid
-pt-BR | me avisa quando faltarem 5 voltas de combustível | Order FuelUnder 5 Unsaid
-pt-PT | Avisa-me quando faltarem dez voltas. | Order LapsLeft 10 Unsaid
-pt-PT | avisa-me quando restarem 20 minutos | Order MinutesLeft 20 Unsaid
-es-ES | Avísame cuando queden diez vueltas. | Order LapsLeft 10 Unsaid
-es-ES | dime cuando falten 5 vueltas para el final | Order LapsLeft 5 Unsaid
-es-ES | avísame cuando quede una vuelta | Order LapsLeft 1 Unsaid
-es-ES | avísame cuando me queden 5 vueltas de gasolina | Order FuelUnder 5 Unsaid
-es-419 | avísame cuando falten 20 minutos | Order MinutesLeft 20 Unsaid
-
-# What the free ears have really written once, and what our own reading fell over.
-pt-BR | Me avisa quando tiver gasolina para 50 mil motos. | Unsure
-en | Tell me when the gap is fifty thousand laps. | Unsure
-en | the gap is 5 -3 | Unsure
-en | the gap is point 2 -3 | Unsure
-pt-BR | Cala essa boca! | Quiet
-es-ES | No te entiendo. | SayAgain
-=======
 # What he says back to "box this lap", "press confirm" and a call at a bad moment. It is no question about the weather, the gap or the laps, and "not now" is not for the whole race.
 en | I'm staying out | Reply stay
 en | stay out | Reply stay
@@ -1148,4 +1112,3 @@ pt-BR | tem um carro na pista | Unsure
 pt-BR | quanto tá a temperatura na pista | weather
 pt-BR | a volta foi boa? | last-lap
 es-ES | hay un coche en la pista | Unsure
->>>>>>> b/next

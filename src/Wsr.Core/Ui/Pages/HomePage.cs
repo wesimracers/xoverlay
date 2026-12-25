@@ -36,7 +36,7 @@ public sealed class HomePage : Page
         Tiles(ui, [new PartStatus("Overlays", on > 0 ? Health.Good : Health.Off, on > 0 ? $"{on} of {app.Overlays.Count} are on" : "All are off", "Overlays"), .. status.Parts.Select(part => part with { Text = OnTile(part.Text) })]);
         if (ui.GoTo == "Setup" && shops.State is var (_, text) && status.Parts.Any(part => part.Text == text)) shops.OpensPage = true;
         // Without a game the number says little: opening this window costs more than a whole race.
-        if (status.Connected) ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}{(status.EarsMb > 0 ? $", {status.EarsMb:F0} MB of it for the free ears of your engineer" : "")}.", UiTheme.Soft, ui.Small);
+        if (status.Connected) ui.Paragraph($"This app uses {status.CpuPercent:F1} % of the processor{(status.MemoryMb > 0 ? $" and {status.MemoryMb:F0} MB of memory" : "")}.", UiTheme.Soft, ui.Small);
     }
 
     /// <summary>What has become of downloaded setups, a question about them, and the first look in a new race week. On most days nothing.</summary>
@@ -76,7 +76,7 @@ public sealed class HomePage : Page
             : status.Hidden ? (Shapes.Eye, UiTheme.Warn, "All overlays are hidden", "Somebody pressed the button for it, here or on the wheel. They stay away until you show them again.")
             : !check.Ready ? (Shapes.Warning, UiTheme.Warn, "Before you race", check.Line)
             : status.Connected ? (Shapes.Check, UiTheme.Good, $"{status.Game} is connected", string.Join("  \u00B7  ", new[] { status.Session, status.Track, status.Car }.Where(part => part.Length > 0)))
-            : (Shapes.Flag, UiTheme.Accent, "Ready when you are", status.Game.Length > 0 ? $"{status.Game} is running. The overlays come as soon as you are in a session." : "Start iRacing, Le Mans Ultimate or rFactor 2. The overlays come by themselves.");
+            : (Shapes.Flag, UiTheme.Accent, "Ready when you are", status.Game.Length > 0 ? $"{status.Game} is running. The overlays come as soon as you are in a session." : "Start iRacing, Le Mans Ultimate or rFactor 2. The overlays come by themselves. A saved replay in iRacing is enough to try them.");
         var past = trouble.Length > 0 ? "" : status.Note.Length > 0 ? status.Note : status.PastProblem.Length > 0 ? $"Earlier: {status.PastProblem}" : "";
         var side = ui.Px(76);
         var width = ui.Width - side;
