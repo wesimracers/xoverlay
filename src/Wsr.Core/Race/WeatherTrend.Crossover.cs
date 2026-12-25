@@ -96,7 +96,7 @@ public sealed partial class WeatherTrend
     /// </summary>
     private float PaceOf(int car, ref Runner runner)
     {
-        if (!Frame.Cars[car].InWorld || Race.Pits[car] is { InLane: true } or { Visiting: true } || Info.Driver(car) is not { IsPaceCar: false } driver) return float.NaN;
+        if (!Frame.Cars[car].InWorld || Race.Pits[car].IsIn || Info.Driver(car) is not { IsPaceCar: false } driver) return float.NaN;
         Span<float> lap = stackalloc float[Parts];
         var isOwn = false;
         if (!IsDryLap(car, lap, ref isOwn) && !IsClassLap(driver.ClassId, lap)) return float.NaN;
@@ -212,7 +212,7 @@ public sealed partial class WeatherTrend
     {
         var kind = Race.Tyres.Kind(Race.Me);
         if (kind != _mine) (_told, _mine, _isNew, _knownAt) = (false, kind, _mine != TyreKind.Unknown && Race.Session.IsRace, double.NegativeInfinity);
-        else if (Race.Me >= 0 && Race.Pits[Race.Me] is { InLane: false, Visiting: false, StintLaps: < 0 or >= NewTyres }) _isNew = false;
+        else if (Race.Me >= 0 && Race.Pits[Race.Me] is { IsIn: false, StintLaps: < 0 or >= NewTyres }) _isNew = false;
         Crossover = kind == TyreKind.Unknown ? default : Compare(kind, weather);
         if (Crossover.Better == kind) _told = false;
         if (_told || Crossover.Better is TyreKind.Unknown || Crossover.Better == kind) return;

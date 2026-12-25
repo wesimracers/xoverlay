@@ -30,7 +30,7 @@ public readonly ref struct TrackView
 
     private static bool IsStopNear(RaceState race)
     {
-        if (race.Me < 0 || !race.Session.IsRace || !race.Session.Racing || race.Pits[race.Me].InLane || race.Strategy.Plan?.Stops is not [var next, ..]) return false;
+        if (race.Me < 0 || !race.Session.IsRace || !race.Session.Racing || race.Pits[race.Me].IsIn || race.Strategy.Plan?.Stops is not [var next, ..]) return false;
         var (first, _) = race.Strategy.Window;
         return (first > 0 ? Math.Min(first, next.Lap) : next.Lap) - race.Frame.PlayerCar.Lap <= Near;
     }

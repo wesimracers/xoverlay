@@ -92,12 +92,22 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     public static string VoiceNameFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
     {
         if (voices.Any(voice => voice.Name == settings.VoiceName)) return settings.VoiceName;
-        var fitting = voices.Where(voice => Speaks(voice, settings.Language)).ToList();
-        // For a driver from Portugal a Brazilian voice is still better than an English one.
-        var family = settings.Language.Split('-')[0];
-        if (fitting.Count == 0) fitting = [.. voices.Where(voice => voice.Languages.Any(spoken => spoken.StartsWith(family, StringComparison.Ordinal)))];
-        if (fitting.Count == 0) fitting = [.. voices];
+        var fitting = Fitting(voices, settings.Language);
         return fitting.Count == 0 ? "" : fitting[Math.Min((int)settings.Character, fitting.Count - 1)].Name;
+    }
+
+    /// <summary>For the chat: a voice for the same language and, where there is a choice, not the one with which the engineer speaks.</summary>
+    public static string OtherVoiceFor(IReadOnlyList<VoiceInfo> voices, EngineerSettings settings)
+    {
+        var (his, fitting) = (VoiceNameFor(voices, settings), Fitting(voices, settings.Language));
+        return (fitting.FindLast(voice => voice.Name != his) ?? fitting.LastOrDefault())?.Name ?? "";
+    }
+
+    /// <summary>For a driver from Portugal a Brazilian voice is still better than none.</summary>
+    private static List<VoiceInfo> Fitting(IReadOnlyList<VoiceInfo> voices, string language)
+    {
+        var (exact, family) = (voices.Where(voice => Speaks(voice, language)).ToList(), language.Split('-')[0]);
+        return exact.Count > 0 ? exact : [.. voices.Where(voice => voice.Languages.Any(spoken => spoken.StartsWith(family, StringComparison.Ordinal)))];
     }
 
     private Chosen<IBrain> ChooseBrain(ProviderChoice choice, bool quick)

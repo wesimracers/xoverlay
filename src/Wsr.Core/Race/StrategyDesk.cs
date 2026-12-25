@@ -430,7 +430,7 @@ public sealed partial class StrategyDesk : RaceModule
     /// </summary>
     private void Think(int me)
     {
-        if (Race.Session is { IsRace: true, Racing: true } && (!Frame.PlayerCar.InWorld || Race.Pits[me] is { InLane: true } or { Visiting: true })) return;
+        if (Race.Session is { IsRace: true, Racing: true } && (!Frame.PlayerCar.InWorld || Race.Pits[me].IsIn)) return;
         if (Race.Laps[me].Finished)
         {
             if (Plan is not null) Take(new StrategyAnswer());
