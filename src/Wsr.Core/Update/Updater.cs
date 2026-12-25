@@ -27,7 +27,7 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
 {
     /// <summary>Why something was stopped, or not begun.</summary>
     public const string AfterTheRace = "A game is running, so this waits. Try again after the race.";
-    private const int MostListBytes = 64 << 10, MostHops = 5;
+    private const int MostListBytes = 64 << 10;
     private const string NobodyKnows = "Could not find out whether there is a newer version. wesimracers tries again later.";
     private volatile UpdateState? _state;
 
@@ -167,18 +167,11 @@ public sealed class Updater(IWeb web, UpdateSeal trust, ProgramFile program, Upd
         program.TakeNext();
     }
 
-    /// <summary>GitHub sends every download on to another address, once or twice.</summary>
     private async Task<WebAnswer> GetAsync(string address, CancellationToken stop)
     {
-        for (var hops = 0; hops <= MostHops; hops++)
-        {
-            var answer = await web.SendAsync(WebCall.Get(address), stop).ConfigureAwait(false);
-            if (answer.Good) return answer;
-            var (status, next) = (answer.Status, answer.Header("Location"));
-            answer.Dispose();
-            if (status is < 300 or >= 400 || next.Length == 0 || !Uri.TryCreate(new Uri(address), next, out var target) || target.Scheme != "https") throw new WebFault(WebFaultKind.Other, $"GitHub answers with status {status}.");
-            address = target.AbsoluteUri;
-        }
-        throw new WebFault(WebFaultKind.Other, "The way to the file has no end.");
+        var answer = await web.FollowAsync(WebCall.Get(address), stop).ConfigureAwait(false);
+        if (answer.Good) return answer;
+        answer.Dispose();
+        throw new WebFault(WebFaultKind.Other, $"GitHub answers with status {answer.Status}.");
     }
 }
