@@ -31,6 +31,13 @@ public static class Checks
     /// <param name="wanted">The driver lets the app switch on iRacing's telemetry file.</param>
     public static Finding? Files(string? reason, bool wanted) => string.IsNullOrEmpty(reason) || !wanted ? null : new(false, "iRacing writes no telemetry files", reason);
 
+    public static Finding? Setup(string? reason) => string.IsNullOrEmpty(reason) ? null : new(false, "iRacing does not show your setup", reason);
+
+    /// <summary>OBS opens a page once, at its own start. When this app was not there yet, the source stays empty, and viewers see the garage.</summary>
+    /// <param name="now">What the cover shows, null while nobody has opened it.</param>
+    public static Finding? GarageCover(bool wanted, bool obsRuns, bool? now) => !wanted || !obsRuns || now is not null ? null
+        : new(true, "Viewers can see your garage", "OBS has not opened the garage cover. Refresh that source in OBS.", "Stream and phone");
+
     /// <param name="free">Bytes, negative when unknown.</param>
     public static Finding? Drive(string name, long free) => free is < 0 or >= LeastFree ? null
         : new(true, $"Drive {name} is almost full", $"Only {free / Megabyte} MB are left. Make room, otherwise the race cannot be recorded and settings are lost.", "ms-settings:storagesense");
@@ -109,8 +116,8 @@ public static class Checks
     /// <param name="now">iRacing's tag for the rules of the series.</param>
     /// <param name="before">The same of the last race in this car, null when there was none.</param>
     /// <param name="stops">This race cannot be finished without a stop.</param>
-    public static Finding? PitRules(string now, string? before, bool stops) => before is null || EventRules.BothAtOnce(now) == EventRules.BothAtOnce(before) ? null
-        : new(stops, "Other pit rules than last time", EventRules.BothAtOnce(now)
+    public static Finding? PitRules(string now, string? before, bool stops) => before is null || BothAtOnce(now) == BothAtOnce(before) ? null
+        : new(stops, "Other pit rules than last time", BothAtOnce(now)
             ? "Here the tyres are changed while the tank fills. In your last race with this car they came after the fuel."
             : "Here the tank is filled first, then come the tyres. In your last race with this car both happened at once.");
 
@@ -122,13 +129,26 @@ public static class Checks
     public static Finding? SetupOnCar(SetupName setup, in WeatherSample weather)
     {
         const string whileYouCan = "Load another one while you can still get into the garage.";
-        const int dry = 1, lightlyWet = 4;
-        return setup.Kind == SetupKind.Qualifying ? new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}")
-            : setup.Wet && setup.Dry ? null
-            : setup.Wet && weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}")
-            : setup.Dry && weather.Wetness >= lightlyWet ? new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}")
-            : null;
+        return MadeFor(setup, weather) switch
+        {
+            "qualifying" => new(true, "The qualifying setup is on the car", $"This is the race. {whileYouCan}"),
+            "wet" => new(true, "The setup for a wet track is on the car", $"The track is dry. {whileYouCan}"),
+            "dry" => new(true, "The setup for a dry track is on the car", $"The track is wet. {whileYouCan}"),
+            _ => null,
+        };
     }
+
+    /// <summary>What it is made for when that is certainly not this race: "qualifying", "wet", "dry". Else empty.</summary>
+    public static string MadeFor(SetupName setup, in WeatherSample weather)
+    {
+        const int dry = 1, lightlyWet = 4;
+        return setup.Kind == SetupKind.Qualifying ? "qualifying"
+            : setup.Wet == setup.Dry ? ""
+            : setup.Wet ? (weather is { Wetness: dry, DeclaredWet: false } and not { Rain: > 0 } ? "wet" : "")
+            : weather.Wetness >= lightlyWet ? "dry" : "";
+    }
+
+    private static bool BothAtOnce(string tag) => tag is "IMSA" or "NEC" or "DTM";
 
     private static string Amount(float litres, bool metric) => metric ? $"{litres:F0} litres" : $"{litres / 3.785412f:F1} gallons";
 

@@ -23,6 +23,8 @@ public readonly record struct Outlook(int Lap, int MostLaps)
     public IReadOnlyList<Order> Orders { get; init; } = [];
     public PaceGoal Goal { get; init; } = PaceGoal.None;
     public int NetPosition { get; init; } = 0;
+    /// <summary>Nobody has planned new tyres for the next stop, but all four cost no time: the order takes them.</summary>
+    public bool TyresAreFree { get; init; } = false;
     /// <summary>Whoever came in now would get a penalty: the first laps of a full-course yellow in iRacing.</summary>
     public bool PitsClosed { get; init; } = false;
 
@@ -45,6 +47,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         {
             Plan = desk.Plan, Options = desk.Options, Letters = desk.Letters, Made = me < 0 ? -1 : race.Pits[me].Count, Window = desk.Window, Rejoin = desk.Rejoin, Next = desk.Next, Doors = desk.Doors,
             Orders = race.Orders.Open, Goal = desk.Goal, NetPosition = desk.NetPosition, PitsClosed = !race.Frame.PitsOpen,
+            TyresAreFree = desk.Plan is { Stops: [var next, ..] } && TyreMark.KindOf(next.Tyres) == TyreKind.Unknown && desk.TakesTyres(next),
         };
         return me >= 0 && race.Pits[me].InLane ? now.InTheLane() : now;
     }
@@ -71,7 +74,7 @@ public readonly record struct Outlook(int Lap, int MostLaps)
         return new Outlook(lap, -1)
         {
             Plan = plan, Options = [plan, other], Letters = [('A', plan), ('B', other)], Window = (lap + 4, lap + 8), Rejoin = [stuck, stuck, stuck, stuck, free, free, free], NetPosition = 5,
-            Next = [new(NextKind.RivalStop, lap + 2, lap + 4, ahead), new(NextKind.RivalStop, lap + 7, lap + 9, behind)], Doors = [new(DoorKind.SkipAStop, lap + 9, 22, 0.03f)],
+            Next = [new(NextKind.RivalStop, lap + 2, lap + 4, ahead), new(NextKind.RivalStop, lap + 7, lap + 9, behind)], Doors = [new(DoorKind.SkipAStop, lap + 9, 22, 0.03f, -1)],
             Goal = new(GoalKind.Hold, GoalReason.NobodyNear, -1, 35, 53, float.NaN, lap),
         };
     }
@@ -159,7 +162,7 @@ public sealed class StrategyOverlay : Overlay
         else if (stop is { } planned && !old)
         {
             Back(now, race, style, list, second, planned.Lap - now.Lap, best: true);
-            Service(planned, style, list, second);
+            Service(planned, now.TyresAreFree, style, list, second);
             Back(now, race, style, list, third, here ? 1 : 0, best: false);
         }
         else Back(now, race, style, list, second, 0, best: false);
@@ -203,11 +206,11 @@ public sealed class StrategyOverlay : Overlay
     }
 
     /// <summary>What to take, at the right edge: "62 L  M", or energy where the car has it. Rounded up: a little too little is far too little.</summary>
-    private static void Service(in PlannedStop stop, OverlayStyle style, DisplayList list, Box row)
+    private static void Service(in PlannedStop stop, bool tyresAreFree, OverlayStyle style, DisplayList list, Box row)
     {
         var (theme, right) = (style.Theme, row.Right);
         Span<char> buffer = stackalloc char[16], number = stackalloc char[16];
-        if (TyreMark.KindOf(stop.Tyres) == TyreKind.Unknown) right -= Right("no tyres", style.Label, theme.Label);
+        if (TyreMark.KindOf(stop.Tyres) == TyreKind.Unknown) right -= Right(tyresAreFree ? "new tyres" : "no tyres", style.Label, theme.Label);
         else
         {
             var (letter, size) = (stop.Tyres, style.Value.Size);
@@ -372,6 +375,8 @@ public sealed class StrategyOverlay : Overlay
         {
             DoorKind.SkipAStop => "SKIP A STOP",
             DoorKind.OtherTyres => (race.Me < 0 ? TyreKind.Unknown : race.Tyres.Kind(race.Me)) switch { TyreKind.Wet => "DRY TYRES", TyreKind.Dry => "WET TYRES", _ => "OTHER TYRES" },
+            DoorKind.Undercut => Format.Line(buffer, $"UNDERCUT {Place(number, race, door.Car)}"),
+            DoorKind.CoverRival => Format.Line(buffer, $"COVER {Place(number, race, door.Car)}"),
             _ => "LONGER STINT",
         };
         list.Text(row with { Width = style.DigitsToPixels(13) }, name, style.ValueBold, theme.Key);

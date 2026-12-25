@@ -256,7 +256,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             Identity = Or(tokens.Text("id_token"), before.Identity),
             Plan = tokens.Text("scope") is { Length: > 0 } scope ? scope.Split(' ').Contains(PlanScope) : before.Plan,
             Expires = Seconds + (tokens.Number("expires_in") is > 0 and var seconds ? seconds : 3600),
-            Earliest = Moment(tokens.At("earliest_refresh_at")),
+            Earliest = Moment(tokens.Inner("earliest_refresh_at")),
         };
 
         static string Or(string now, string before) => now.Length > 0 ? now : before;
@@ -353,7 +353,7 @@ public sealed class ChatGptSignIn(IWeb web, ISecretStore secrets, Action<string>
             var genuine = head.RootElement.Text("alg") == "RS256"
                 && rsa.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), Base64Url.DecodeFromChars(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             var who = claims.RootElement;
-            var forUs = who.At("aud") is { ValueKind: JsonValueKind.Array } several ? several.EnumerateArray().Any(one => one.GetString() == client) : who.Text("aud") == client;
+            var forUs = who.Inner("aud") is { ValueKind: JsonValueKind.Array } several ? several.EnumerateArray().Any(one => one.GetString() == client) : who.Text("aud") == client;
             if (!genuine || !forUs || who.Text("iss") != Issuer || who.Text("nonce") != nonce || who.Text("sub").Length == 0) throw NotGenuine();
             if (who.Number("exp") + Margin < Seconds) throw Failed(AiErrorKind.Unknown, "wrong_clock", "The clock of this PC is wrong. Please set date and time, then sign in again.");
             return (who.Text("sub"), who.Text("email"));

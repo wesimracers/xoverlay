@@ -19,11 +19,14 @@ public sealed class Theme
 
     private Theme(ColorSet set)
     {
+        Set = set;
         var blind = set == ColorSet.ColorBlind;
         Gain = Rgba.Rgb(blind ? 0x5CB3FF : 0x4BE3B4);
         Loss = Rgba.Rgb(blind ? 0xFF9F45 : 0xFF6A55);
         LapUp = Rgba.Rgb(blind ? 0xFFB070 : 0xFF8F80);
     }
+
+    public ColorSet Set { get; }
 
     // Surfaces
     public Rgba Panel { get; } = Rgba.Rgb(0x101317);
@@ -57,6 +60,8 @@ public sealed class Theme
     public Rgba Wet { get; } = Rgba.Rgb(0x5CB3FF);
     public Rgba Throttle => Gain;
     public Rgba Brake { get; } = Rgba.Rgb(0xD81E3C);
+    /// <summary>The app's own colour: settings screens and logo only, never in an overlay.</summary>
+    public Rgba Accent { get; } = Rgba.Rgb(0x19E3C2);
 
     // Flags keep their real colours in every set
     public Rgba FlagYellow { get; } = Rgba.Rgb(0xFFD60A);

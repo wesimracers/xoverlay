@@ -10,28 +10,6 @@ public interface IOutlineSink
     void Close();
 }
 
-/// <summary>Curves as short straight lines.</summary>
-internal static class Bends
-{
-    public static void Quad(IOutlineSink sink, int steps, float x0, float y0, float cx, float cy, float x, float y)
-    {
-        for (var i = 1; i <= steps; i++)
-        {
-            float t = i / (float)steps, u = 1 - t;
-            sink.LineTo((u * u * x0) + (2 * u * t * cx) + (t * t * x), (u * u * y0) + (2 * u * t * cy) + (t * t * y));
-        }
-    }
-
-    public static void Cubic(IOutlineSink sink, int steps, float x0, float y0, float c1x, float c1y, float c2x, float c2y, float x, float y)
-    {
-        for (var i = 1; i <= steps; i++)
-        {
-            float t = i / (float)steps, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-            sink.LineTo((a * x0) + (b * c1x) + (c * c2x) + (d * x), (a * y0) + (b * c1y) + (c * c2y) + (d * y));
-        }
-    }
-}
-
 /// <summary>
 /// Turns outlines into 8-bit coverage with exact area anti-aliasing. Each edge adds the signed area it covers to an
 /// accumulation buffer; a running sum along the row then gives the coverage of every pixel. One instance per thread.
@@ -69,14 +47,26 @@ public sealed class Rasterizer : IOutlineSink
 
     public void QuadTo(float cx, float cy, float x, float y)
     {
-        var bend = MathF.Abs(_x - (2 * cx) + x) + MathF.Abs(_y - (2 * cy) + y);
-        Bends.Quad(this, Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(bend * 2f)), 1, 24), _x, _y, cx, cy, x, y);
+        float x0 = _x, y0 = _y;
+        var bend = MathF.Abs(x0 - (2 * cx) + x) + MathF.Abs(y0 - (2 * cy) + y);
+        var steps = Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(bend * 2f)), 1, 24);
+        for (var i = 1; i <= steps; i++)
+        {
+            float t = i / (float)steps, u = 1 - t;
+            LineTo((u * u * x0) + (2 * u * t * cx) + (t * t * x), (u * u * y0) + (2 * u * t * cy) + (t * t * y));
+        }
     }
 
     public void CubicTo(float c1x, float c1y, float c2x, float c2y, float x, float y)
     {
-        var bend = MathF.Abs(_x - (2 * c1x) + c2x) + MathF.Abs(_y - (2 * c1y) + c2y) + MathF.Abs(c1x - (2 * c2x) + x) + MathF.Abs(c1y - (2 * c2y) + y);
-        Bends.Cubic(this, Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(bend * 2.5f)), 1, 32), _x, _y, c1x, c1y, c2x, c2y, x, y);
+        float x0 = _x, y0 = _y;
+        var bend = MathF.Abs(x0 - (2 * c1x) + c2x) + MathF.Abs(y0 - (2 * c1y) + c2y) + MathF.Abs(c1x - (2 * c2x) + x) + MathF.Abs(c1y - (2 * c2y) + y);
+        var steps = Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(bend * 2.5f)), 1, 32);
+        for (var i = 1; i <= steps; i++)
+        {
+            float t = i / (float)steps, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            LineTo((a * x0) + (b * c1x) + (c * c2x) + (d * x), (a * y0) + (b * c1y) + (c * c2y) + (d * y));
+        }
     }
 
     public void Close()

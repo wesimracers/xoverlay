@@ -192,15 +192,6 @@ public sealed partial class Ui
     private (int Id, int Index) _picked;
     private int _popupRow;
 
-    /// <summary>The ground of an open list: below its control, or above it when there is no room.</summary>
-    private void Spread(Box owner, int width, int height)
-    {
-        var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
-        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
-        List.Fill(_popupBox, UiTheme.Hover, Px(6));
-        List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
-    }
-
     private void DrawList(int id, Box owner, string[] titles, int current)
     {
         var row = Px(32);
@@ -217,7 +208,11 @@ public sealed partial class Ui
         var width = owner.Width;
         // The tick before a line, the edge around all of them and the bar for scrolling.
         foreach (var title in titles) width = Math.Max(width, (int)MathF.Ceiling(Body.Measure(title)) + Px(26 + 4 + 8 + 12 + 2));
-        Spread(owner, width, (most * row) + Px(8));
+        var height = (most * row) + Px(8);
+        var y = owner.Bottom + Px(4) + height <= List.Height ? owner.Bottom + Px(4) : Math.Max(Px(4), owner.Y - height - Px(4));
+        _popupBox = new Box(Math.Min(owner.X, List.Width - width - Px(8)), y, width, height);
+        List.Fill(_popupBox, UiTheme.Hover, Px(6));
+        List.Stroke(_popupBox, UiTheme.InputBorder, Math.Max(1, Px(1)), Px(6));
         using var scroll = Scroll("popup", _popupBox.Inset(Px(4)));
         for (var i = 0; i < titles.Length; i++)
         {

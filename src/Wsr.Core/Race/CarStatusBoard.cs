@@ -47,6 +47,9 @@ public sealed class CarStatusBoard : RaceModule
     /// </summary>
     public bool IsInTrouble(int car) => _cars[car].Stopped || _cars[car].Slow || Race.Laps[car].Off >= OffForLong;
 
+    /// <summary>Seconds the car has been in this state.</summary>
+    public float Since(int car) => (float)(Frame.SessionTime - _cars[car].At);
+
     /// <summary>
     /// Incident points of a car. Measured only where the game publishes them; for iRacing rivals an estimate from
     /// off-tracks, sudden stops and damage, and marked as one. LMU has no points: the number of contacts it reported.

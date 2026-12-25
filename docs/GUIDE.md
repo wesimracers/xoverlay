@@ -47,7 +47,7 @@ The app lives beside the Windows clock, perhaps behind the small arrow. Click it
 | The stripe on the left edge | The class: full, dashed or dotted, so it can be told apart without colours |
 | `13/38` | You are in lap 13 and will have done 38 at the finish. In a race over time the 38 follows your pace, the leader's pace and the clock |
 | `!` beside a name | You marked this driver |
-| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind. `PUSH` and `SAVE` say why, too |
+| `HOLD 35 s / 53 s` | Nobody to fight: 35 s to the car ahead, 53 s to the one behind, everybody's stops counted. `PUSH` says why, `SAVE` how much |
 | `NET ~P5` | Your place once everybody has made his stops |
 | `TAP` say again | What a short press of your talk button does now |
 
@@ -108,7 +108,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Ask: gap ahead".
+**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
 **With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
 
@@ -149,13 +149,15 @@ Get into a car once, and its setup stands on the page *Setup*. From then on ever
 
 **He never calls something proven that is not.** Before that he says "leans better", "likely better" or "too early", and how many laps are missing. Too little, too different or too much traffic is told as it is. Laps from another evening count too, and a crash of the PC costs you none.
 
+**Ride heights:** *Setup*, *Laps* shows every lap of your newest drives out of the telemetry files of your games, how low the car was at each wheel, and how far that is from what is best for this car. iRacing shows it nowhere else.
+
 **One corner:** two gears or two braking points in one corner, tested against each other in eight laps. Just ask him in practice: "Second or third gear in turn five?"
 
 **Bought setups:** say where the setup on your car comes from; for older ones one answer counts for a whole folder. Nothing of a bought setup goes to an AI, not even a difference, unless you allow it after reading the rules of the shop. He still helps with how it feels and how fast it is.
 
 **Setups from shops** (*Setup*, *Shops*): click a download at your shop, and the app puts a copy into the folder of the right car and track, for iRacing and Le Mans Ultimate, also out of zips. When it is not sure it asks, never guesses, and remembers your answer. It only ever adds files: nothing that is there is replaced or removed, a newer one of the same name gets the date behind it, and *Undo* takes back what the app has added, unless you have changed it since. What lay in your downloads before stays as it is until you want that sorted too. With *Short names* the files are called like `E_261222_SAFE`: endurance, week of 22 December, the safe one. Name your shops, and *Home* reminds you of them when a new race week begins on Tuesday. The app itself never visits a shop and asks for no login: VRS and others forbid that. Whoever wants it all the same, with their permission, can add a small program for it, written by himself, a friend or any AI: [Setups from shops](SHOPS.md).
 
-**On the grid** the app tells you when the qualifying setup is still on the car, or the one for a wet track in the dry. It knows that only from the name of the file, so it is silent when the name does not say it, or when you have changed the setup since.
+**On the grid** the engineer and the overlay *Now* tell you when the qualifying setup is still on the car, or the one for a wet track in the dry. They know that only from the name of the file, so they are silent when the name does not say it, or when you have changed the setup since.
 
 **Manuals:** for iRacing the app fetches the manual of the car you drive from iRacing's public pages, about once a week, and you can add PDFs of your own. They stay on your PC. Ask "What does the manual say about the third spring?" and the passage stands on your screen, with its page.
 
@@ -173,7 +175,7 @@ A game sees your button too, so take a free one. Nothing is ever sent to a game 
 
 ## Before and after a race
 
-**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes two or three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
+**Before the race** says what the app knows about this car on this track and what it would still like to know, with the shortest way to find out. It proposes up to three plans with letters. The letters stay for the whole race; only the laps move. *Where it keeps going wrong* shows the places that cost you incident points again and again on this track, and what these moments have in common: cold tyres, a car close, a kerb. You can also make rules with yourself, with a cool head.
 
 **After the race** shows where every second went against the winner of your class: normal laps, slow laps, stops, laps in and out. Every line adds up to the gap. You see which of the engineer's forecasts came true, and whether the game ran smoothly.
 
@@ -216,7 +218,7 @@ Several Windows accounts can share their settings and laps: *General*, *Other Wi
 
 - **No overlay?** *Home* says what is missing. The game must run without a border, and you must sit in the car.
 - **Overlays behind the game?** Exclusive full screen. Choose borderless in the game.
-- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause.
+- **Stutter?** *After the race* tells what else was busy at that moment. Two overlay programs at the same time are a common cause. *General*, *More*, *Write down what the app costs* puts the cost of every overlay into the report.
 - **A gap looks wrong?** Switch on the column `RPT` in Relative and click it, or give a button the job *Save the last minute*. Then the moment can be looked at.
 - **Something else?** *Help and updates*, *Something went wrong?* makes a report without names or keys. Read it, copy it and [write to us](https://github.com/wesimracers/xoverlay/issues).
 

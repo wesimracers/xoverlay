@@ -51,6 +51,7 @@ public sealed class FactsCallsTests
             (RaceEventKind.PlayerFinished, _, _) => [("flag.finish", subject)],
             (RaceEventKind.PositionGained, true, _) => [("place.gained", subject)],
             (RaceEventKind.PositionLost, true, _) => [("place.lost", subject), ("answer.what-was-that", subject)],
+            (RaceEventKind.LapCompleted, true, _) when race.Laps[me].Last > 0 => [("lap.time", subject)],
             (RaceEventKind.PersonalBest, true, _) => [("lap.best", subject)],
             (RaceEventKind.ClassBest, true, _) => [("lap.class-best", subject)],
             (RaceEventKind.PaceSlower, true, _) => [("pace.down", subject)],
@@ -59,7 +60,7 @@ public sealed class FactsCallsTests
             (RaceEventKind.PenaltyServed, true, _) => [("penalty.served", subject)],
             (RaceEventKind.IncidentPoints, true, _) => [("limits.count", subject), ("answer.what-was-that", subject)],
             (RaceEventKind.PitExited, true, _) when news.Before >= 2 => [("stop.out", subject), ("answer.what-did-i-miss", subject)],
-            (RaceEventKind.BlueFlag, true, _) => [("answer.what-was-that", subject)],
+            (RaceEventKind.BlueFlag, true, _) => [("flag.blue", subject), ("answer.what-was-that", subject)],
             (RaceEventKind.WetnessChanged, _, _) when race.Weather.Track == TrackTrend.Drying => [("track.drying", subject)],
             (RaceEventKind.WetnessChanged, _, _) when race.Weather.Track == TrackTrend.GettingWetter => [("track.wetter", subject)],
             (RaceEventKind.RainStarted, _, _) => [("rain.start", subject)],
@@ -86,16 +87,23 @@ public sealed class FactsCallsTests
             if ((own & flag) != 0) yield return ("flag." + name, none);
         if (race.Frame.Player.StallStatus is > PitStallStatus.Complete and var stall) yield return ("stall." + stall switch
         {
-            PitStallStatus.TooFarLeft => "left", PitStallStatus.TooFarRight => "right", PitStallStatus.TooFarForward => "forward", PitStallStatus.TooFarBack => "back", PitStallStatus.BadAngle => "angle", _ => "",
+            PitStallStatus.TooFarLeft => "left", PitStallStatus.TooFarRight => "right", PitStallStatus.TooFarForward => "forward", PitStallStatus.TooFarBack => "back", PitStallStatus.BadAngle => "angle", _ => "no-repair",
         }, none);
         if (race.Frame.Player.OptionalRepairSeconds > 0) yield return ("repair.do", none);
-        if (race.Traffic.FasterBehind is [{ MeetsIn: >= 0, GroupSize: >= 3 } faster, ..]) yield return ("traffic.group", new CallSubject(faster.Car));
+        if (race.Traffic.FasterBehind is [{ MeetsIn: >= 0 } faster, ..]) yield return (faster.GroupSize >= 3 ? "traffic.group" : "traffic.faster", new CallSubject(faster.Car));
+        if (race.Traffic.SlowerAhead is [{ MeetsIn: >= 0 } slower, ..]) yield return ("traffic.slower", new CallSubject(slower.Car));
+        foreach (var hazard in race.Traffic.Hazards.ToArray())
+            if (hazard.Hazard is HazardKind.StoppedCar or HazardKind.SlowCar) yield return (hazard.Hazard == HazardKind.StoppedCar ? "hazard.stopped" : "hazard.slow", new CallSubject(hazard.Car));
+        if (race.Traffic.ClosingFast) yield return ("closing.fast", new CallSubject(race.Traffic.ClosingCar));
         if (race.Field.Slippery.Length > 0) yield return ("grip.low", none);
         if (race.Field.Traps.Length > 0) yield return ("trap", none);
         if (race.Weather.Crossover is { Active: true, Trust: Trust.Measured } crossover && crossover.Better != TyreKind.Unknown && crossover.Better != race.Tyres.Kind(race.Me)) yield return ("tyres.switch", none);
         if (race.Weather.Crossover is { Active: true, Trust: Trust.Estimated } maybe && maybe.Better != TyreKind.Unknown && maybe.Better != race.Tyres.Kind(race.Me)) yield return ("tyres.maybe", none);
         if (race.Session is not { IsRace: true, Racing: true } || race.Finish.Finished || race.Pits[race.Me].InLane) yield break;
         var whole = RacePicture.Whole(race, FactsRace.Rules);
+        if (whole.Text("ahead.gap_trend") is "closing" or "growing" && whole.Has("ahead.gap_s")) yield return ("gap.ahead", none);
+        if (whole.Text("behind.gap_trend") is "closing" or "growing" && whole.Has("behind.gap_s")) yield return ("gap.behind", none);
+        if (whole.Has("behind.gap_s")) yield return ("mistake", none);
         if (race.Fuel.Margin > 0) yield return ("fuel.good", none);
         if (race.Fuel.Margin < 0) yield return ("fuel.short", none);
         if (race.Energy.Margin > 0) yield return ("energy.good", none);
@@ -105,6 +113,7 @@ public sealed class FactsCallsTests
         if (whole.Has("limits.gone_on_lap")) yield return ("points.budget", none);
         if (!float.IsNaN(race.Prices.Cheapest(race.Info.Driver(race.Me)!.ClassId, race.Standings.Classes[0].ClassId))) yield return ("traffic.cheapest", none);
         if (whole.Has("weather.air_c") && RacePicture.For("sun.low", race, FactsRace.Rules).Facts.Count > 0) yield return ("sun.low", none);
+        if (RacePicture.For("wind.tail", race, FactsRace.Rules).Facts.Count > 0) yield return ("wind.tail", none);
     }
 
     private static bool IsNeighbour(RaceState race, int car)
@@ -199,7 +208,7 @@ public sealed class FactsCallsTests
     [Fact]
     public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
     {
-        string[] elsewhere = ["test", "feel", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
+        string[] elsewhere = ["marked", "test", "feel", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
         Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
     }
 
@@ -245,6 +254,7 @@ public sealed class FactsCallsTests
             var now = frame.SessionTime;
             frame.Flags |= (now % 200 < 10 ? TrackFlags.Yellow : 0) | (now % 300 is > 20 and < 30 ? TrackFlags.Blue : 0) | (now is > 1100 and < 1180 ? TrackFlags.Caution : 0) | (now is > 1160 and < 1180 ? TrackFlags.OneToGreen : 0) | (now is > 2300 and < 2310 ? TrackFlags.Red : 0);
             (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, (float)(now % 700 / 700 * Math.Tau));
+            (frame.Weather.WindSpeed, frame.Weather.WindFrom) = (now < 1500 ? 4 : 11, 2.5f);
             if (frame.Player.InPitStall) (frame.Player.StallStatus, frame.Player.OptionalRepairSeconds) = ((PitStallStatus)(3 + ((int)now % 6)), 12);
             // A car of another class stands on the track for a while.
             ref var car = ref frame.Cars[20];

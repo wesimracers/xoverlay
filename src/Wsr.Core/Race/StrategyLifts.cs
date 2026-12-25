@@ -5,14 +5,14 @@ namespace Wsr.Core.Race;
 
 /// <summary>A straight that ends with braking: from the corner before it to the braking point.</summary>
 /// <param name="Corner">Number of the corner that follows.</param>
-internal readonly record struct Straight(float From, float Metres, int Corner)
+internal readonly record struct Straight(float From, float Braking, float Metres, int Corner)
 {
     /// <summary>The longest first. A bend that is taken flat out does not end a straight.</summary>
     public static Straight[] Of(TrackModel track, float shortest, int most)
     {
         var slow = track.Corners.Where(corner => corner.Slows).ToArray();
         return [.. slow.Select((corner, i) => (corner, From: slow[(i + slow.Length - 1) % slow.Length].Exit))
-            .Select(way => new Straight(way.From, TrackCorners.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
+            .Select(way => new Straight(way.From, way.corner.BrakingStart, TrackCorners.Ahead(way.From, way.corner.BrakingStart) * track.Length, way.corner.Number))
             .Where(straight => straight.Metres >= shortest).OrderByDescending(straight => straight.Metres).Take(most)];
     }
 }
