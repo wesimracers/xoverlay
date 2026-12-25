@@ -43,8 +43,7 @@ public sealed class TimingSectorTests
         static (RaceState Race, Dictionary<(int Car, int Number), float[]> Laps) Play(Sim sim)
         {
             var race = new RaceState(NoKnowledge.Instance);
-            var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
-            var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1, Sim = sim, Seed = 5, Formation = 10 });
+            var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1, Sim = sim, Seed = 5, Formation = 10 });
             var (laps, seen) = (new Dictionary<(int, int), float[]>(), 0L);
             simulator.RunUntil(300, 0.1, new Frame(), frame =>
             {

@@ -28,8 +28,7 @@ public sealed class TimingDeltaTests
     public void At_the_line_the_delta_is_the_difference_of_the_lap_times(Sim sim)
     {
         var race = new RaceState(NoKnowledge.Instance);
-        var track = new DemoTrack("Small Park", 2600, new Bend(0.2f, 60, 40), new Bend(0.45f, 90, -70), new Bend(0.75f, 60, 45));
-        var simulator = new RaceSimulator(new DemoScript { Track = track, Field = [(DemoScript.Gtp, 2)], Player = 0, Sim = sim, Noise = 0.01f, Formation = 10 });
+        var simulator = new RaceSimulator(new DemoScript { Track = SmallTracks.SmallPark(2600), Field = [(DemoScript.Gtp, 2)], Player = 0, Sim = sim, Noise = 0.01f, Formation = 10 });
         var (seen, last, best, predicted, checkedLaps, largest) = (0L, float.NaN, float.NaN, float.NaN, 0, 0f);
         simulator.RunUntil(280, 0.1, new Frame(), frame =>
         {

@@ -163,6 +163,28 @@ public sealed class StrategyBrainTests
         Assert.Single(_brain.Solve(input with { Standing = [best with { Lap = 14 }, best with { Lap = 30 }] }).Plan!.Stops);
     }
 
+    /// <summary>
+    /// As in a recorded race of three hours: a full tank lasts to the flag if the race is not a lap longer, two halves always do. He stood by the two for an hour, because
+    /// the one was the better bet but not quite a sure one. The driver filled up, and saved a stop.
+    /// </summary>
+    [Fact]
+    public void A_stop_less_takes_the_place_of_the_plan_when_it_is_clearly_the_better_bet()
+    {
+        var input = At(34, 91, 29) with
+        {
+            Lengths = [new(91, 0.66f), new(92, 0.34f)], TyreAge = 3, Fade = 0.065f, Crew = new PitTimes { LitresPerSecond = 2.25f, FourTyres = 20, TwoTyres = 10, TyresBesideFuel = true },
+            Standing = [new PlannedStop(60, 42, float.NaN, 'D'), new PlannedStop(76, 45, float.NaN, 'D')],
+        };
+        var answer = _brain.Solve(input);
+        var one = Assert.Single(answer.Plan!.Stops);
+        var two = Assert.Single(answer.Options, option => option.Stops.Count == 2);
+        Assert.InRange(two.Cost, 2, 10);
+        Assert.InRange(two.Chance, 0.3f, 0.35f);
+        // For an even chance he does not change it, and back again he goes only for a sure thing.
+        Assert.Equal(2, _brain.Solve(input with { FadeKnown = false, Fade = 0.06f }).Plan!.Stops.Count);
+        Assert.Single(_brain.Solve(input with { Standing = [one], Fade = 0.08f }).Plan!.Stops);
+    }
+
     [Fact]
     public void The_lap_moves_forward_when_the_tank_does_not_last_and_the_idea_stays()
     {
@@ -320,6 +342,26 @@ public sealed class StrategyBrainTests
         var hold = After(2, input with { Cars = [Rival(7, -30, 100), Rival(8, 30, 100)] });
         Assert.Equal((GoalKind.Hold, GoalReason.NobodyNear), (hold.Kind, hold.Reason));
         Assert.Equal((30, 30), (hold.Ahead, hold.Behind));
+    }
+
+    /// <summary>In a recorded race he heard "hold this pace, you have room both ways" while somebody won two seconds on every lap, and lost the place eight laps later.</summary>
+    [Theory]
+    [InlineData(-40, 100, true)]
+    [InlineData(-40, 98.4f, false)]
+    [InlineData(-60, 98.4f, true)]      // he does not get there before the flag
+    public void There_is_no_room_when_somebody_will_be_there_before_the_flag(float net, float pace, bool hasRoom)
+    {
+        var goal = After(2, At(30, 58, 29) with { GoalPossible = true, Cars = [Rival(7, net, pace), Rival(8, 60, 100)] });
+        Assert.Equal(hasRoom ? GoalKind.Hold : GoalKind.None, goal.Kind);
+    }
+
+    /// <summary>Whoever wins two seconds on every lap is not held up by a driver who pushes: that is no reason to risk anything.</summary>
+    [Fact]
+    public void Nobody_is_told_to_push_against_a_car_that_is_much_faster()
+    {
+        var input = At(30, 58, 29) with { GoalPossible = true };
+        Assert.Equal(GoalKind.Push, After(2, input with { Cars = [Rival(7, -8, 99.2f)] }).Kind);
+        Assert.Equal(GoalKind.None, After(2, input with { Cars = [Rival(7, -8, 98)] }).Kind);
     }
 
     [Fact]
