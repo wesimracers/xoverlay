@@ -16,7 +16,7 @@ public sealed partial class Director
     private const int ProofLines = 3;
     /// <summary>Seconds: a new meaning of the button counts only after the driver could have read it; how long something wants an explanation; how long he may have missed something; how long the last sentence is worth repeating.</summary>
     private const double Readable = 1, Unexplained = 60, Missed = 90, Repeatable = 30, NotAgain = 2, JustCut = 1;
-    private const double NoteWithin = 60, HalfAnOrder = 15, NotNow = 180;
+    private const double NoteWithin = 60, HalfAnOrder = 15;
     /// <summary>So few laps before the flag, "last lap?" asks whether this is it.</summary>
     private const float NearlyOver = 3.5f;
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
@@ -25,8 +25,6 @@ public sealed partial class Director
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
     private double _askedAt;
     private bool _quiet;
-    /// <summary>He has said "not now": until then he hears only what he must know.</summary>
-    private double _quietUntil = double.NegativeInfinity;
     private Order? _halfOrder;
     private double _halfOrderAt;
 
@@ -72,7 +70,7 @@ public sealed partial class Director
         _answers.Clear();
         (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
-        (_orderedAt, _quietUntil) = (double.NegativeInfinity, double.NegativeInfinity);
+        _orderedAt = double.NegativeInfinity;
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
     }
 
@@ -117,11 +115,6 @@ public sealed partial class Director
             Reply(race);
             return true;
         }
-        if (heard.Kind == HeardKind.Reply)
-        {
-            if (TakeReply(race, heard.Topic)) return true;
-            heard = heard with { Kind = HeardKind.Unsure };
-        }
         // "How was it?" "Good." There is nothing in it to understand, but it is an answer. A longer one is better off with a brain.
         if (heard.Kind is HeardKind.Noted or HeardKind.Unsure && _desk?.TakeAnything(race, CanThink && heard.Kind == HeardKind.Unsure) == true)
         {
@@ -129,8 +122,11 @@ public sealed partial class Director
             return true;
         }
         // "Ahead or behind?" "Behind."
-        if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" or "gaps" })
-            return Take(race, half with { Side = heard.Topic switch { "gap-ahead" => Side.Ahead, "gap-behind" => Side.Behind, "gap-leader" => Side.Leader, _ => Side.Unsaid }, Topic = heard.Topic });
+        if (_halfOrder is { } half && _now - _halfOrderAt < HalfAnOrder && heard is { Kind: HeardKind.Question, Topic: "gap-ahead" or "gap-behind" or "gap-leader" })
+        {
+            var side = heard.Topic switch { "gap-ahead" => Side.Ahead, "gap-behind" => Side.Behind, _ => Side.Leader };
+            return Take(race, half with { Side = side, Topic = half.When is OrderWhen.GapUnder or OrderWhen.GapOver ? heard.Topic : half.Topic });
+        }
         _halfOrder = null;
         switch (heard.Kind)
         {
@@ -148,31 +144,6 @@ public sealed partial class Director
             case HeardKind.StopOrder: StopTelling(race, heard.Topic); return true;
             default: return false;
         }
-    }
-
-    /// <summary>What he says back to "box this lap" and "press confirm". False = he was asked nothing of that kind, and it can mean anything.</summary>
-    private bool TakeReply(RaceState race, string reply)
-    {
-        var heard = _now - _silentSince < HalfAnOrder ? _last?.Call?.Name ?? "" : "";
-        var isAsked = heard == AsksToConfirm && _pits.State == PitDeskState.Waiting;
-        var isAboutStop = _stops.Waiting || isAsked || heard.Split('.')[0] is "box" or "window" or "plan" || heard == "answer.pit";
-        switch (reply)
-        {
-            // Only his button sends it: he hears the same once more.
-            case "confirm" when _pits.State == PitDeskState.Waiting: Answer(race, AsksToConfirm); return true;
-            case "no" when isAsked: Refuse(race); break;
-            case "no" when heard == "order.set" && race.Orders.Newest is { } order:
-                race.Orders.Remove(order);
-                Answer(race, "order.stopped");
-                return true;
-            case "later" when !isAboutStop: _quietUntil = _now + NotNow; break;
-            case "stay" when !isAboutStop && (CanThink || _desk?.Expects(race) == true): case "no" when !_stops.Waiting: case "confirm": return false;
-        }
-        // It is his decision, but not when the tank is empty.
-        var isEmpty = _stops is { Waiting: true, IsEmpty: true };
-        _stops.Answer();
-        Answer(race, isEmpty ? "box.empty" : "radio.copy");
-        return true;
     }
 
     /// <summary>The driver presses the talk button: what he says about the car now belongs to the place where he is. On the race thread.</summary>
@@ -279,7 +250,7 @@ public sealed partial class Director
 
     private void BeQuiet(RaceState race, bool quiet)
     {
-        (_quiet, _quietUntil) = (quiet, double.NegativeInfinity);
+        _quiet = quiet;
         Answer(race, quiet ? "radio.quiet" : "radio.talk");
     }
 
@@ -320,16 +291,15 @@ public sealed partial class Director
     private bool Take(RaceState race, Order order)
     {
         _halfOrder = null;
-        var isBoth = order.Topic == "gaps";
-        if (!isBoth && order is { Side: Side.Unsaid, When: OrderWhen.GapUnder or OrderWhen.GapOver } or { Topic: "gap" })
+        if (order is { Side: Side.Unsaid, When: OrderWhen.GapUnder or OrderWhen.GapOver })
         {
             (_halfOrder, _halfOrderAt) = (order, _now);
             Answer(race, "order.which-side");
         }
-        else if (isBoth ? race.Orders.Add(order with { Side = Side.Behind, Topic = "gap-behind" }) & race.Orders.Add(order with { Side = Side.Ahead, Topic = "gap-ahead" }) : race.Orders.Add(order))
+        else if (race.Orders.Add(order))
         {
             _orderedAt = _now;
-            Answer(race, "order.set", isBoth ? null : new CallSubject(-1, Order: order));
+            Answer(race, "order.set", new CallSubject(-1, Order: order));
         }
         else if (race.Orders.IsFull) Answer(race, "order.full");
         else return false;

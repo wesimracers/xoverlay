@@ -18,13 +18,13 @@ pt-BR any  Box nesta volta. Box. | Box, box. Box nesta volta.
 pt-PT any  Box nesta volta. Box. | Box, box. Entra nesta volta.
 es    any  Box en esta vuelta. Box. | Box, box. Entra en esta vuelta.
 
-[box.sooner] 0 stop.call=box
+[box.changed] 0
+? stop.call=box
 en    any  Change of plan. Box this lap.
 pt-BR any  Mudou o plano. Box nesta volta.
 pt-PT any  Mudança de plano. Box nesta volta.
 es    any  Cambio de plan. Box en esta vuelta.
-
-[box.changed] 0 stop.call=stay_out
+? stop.call=stay_out
 en    any  Change of plan. Stay out.
 pt-BR any  Mudou o plano. Fica na pista.
 pt-PT any  Mudança de plano. Fica em pista.
@@ -756,19 +756,19 @@ pt-BR calm  Caiu pra {me.place}. | Caiu pra {me.place}, perdeu {event.lost}.
 pt-BR warm  {me.place} agora. Tem muita corrida ainda. | Agora você é {me.place}, perdeu {event.lost}. Esquece e vamos de novo.
 pt-BR warm  {me.place}. Respira e vamos de novo. | {me.place}, perdeu {event.lost}. Respira e vamos de novo.
 pt-BR tough {me.place}. Recupera. | {me.place}, perdeu {event.lost}. Recupera.
-pt-BR tough Caiu pra {me.place}. Briga. | Caiu pra {me.place}, perdeu {event.lost}. Vai pra briga.
+pt-BR tough Caiu pra {me.place}. Briga. | Caiu pra {me.place}, perdeu {event.lost}. Vai brigar por ela.
 pt-PT calm  {me.place}. Perdeste {event.lost}. | Agora és {me.place}, perdeste {event.lost}.
 pt-PT calm  Caíste para {me.place}. | Caíste para {me.place}, perdeste {event.lost}.
 pt-PT warm  {me.place} agora. Ainda há muita corrida. | Agora és {me.place}, perdeste {event.lost}. Esquece e vamos outra vez.
 pt-PT warm  {me.place}. Respira e vamos outra vez. | {me.place}, perdeste {event.lost}. Respira e vamos outra vez.
 pt-PT tough {me.place}. Recupera. | {me.place}, perdeste {event.lost}. Recupera.
-pt-PT tough Caíste para {me.place}. Luta. | Caíste para {me.place}, perdeste {event.lost}. Vai à luta.
+pt-PT tough Caíste para {me.place}. Luta. | Caíste para {me.place}, perdeste {event.lost}. Vai lutar por ela.
 es    calm  {me.place}. Pierdes {event.lost}. | Ahora vas {me.place}, pierdes {event.lost}.
 es    calm  Bajas a {me.place}. | Bajas a {me.place}, pierdes {event.lost}.
 es    warm  {me.place} ahora. Queda mucha carrera. | Ahora vas {me.place}, pierdes {event.lost}. Olvídalo y vamos otra vez.
 es    warm  {me.place}. Respira y vamos otra vez. | {me.place}, pierdes {event.lost}. Respira y vamos otra vez.
-es    tough {me.place}. A recuperar. | {me.place}, pierdes {event.lost}. A recuperar.
-es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. A pelear.
+es    tough {me.place}. Recupérala. | {me.place}, pierdes {event.lost}. Recupérala.
+es    tough Bajas a {me.place}. Pelea. | Bajas a {me.place}, pierdes {event.lost}. Pelea por ella.
 
 [lap.best] 4 me.last_lap_is_best=yes me.best_lap_time
 en    calm  Personal best, {me.best_lap_time}. | That's your personal best, {me.best_lap_time}.
