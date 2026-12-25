@@ -233,6 +233,17 @@ public sealed class DirectorAnswerTests
         Assert.Equal("We're in the pits now.", Answer(race, "pit"));
     }
 
+    /// <summary>In his box before the start he has not come in: he wants to know the plan.</summary>
+    [Fact]
+    public void Before_the_race_he_hears_the_plan_also_while_he_stands_in_his_box()
+    {
+        var race = new DirectorRace().Stops(12);
+        race.Game = static frame => frame.Phase = SessionPhase.Garage;
+        race.Modules = static state => Planted.Set(state.Pits[state.Me], nameof(CarPits.InLane), true);
+        race.Run(5);
+        Assert.StartsWith("Plan is lap twelve.", Answer(race, "pit"), StringComparison.Ordinal);
+    }
+
     /// <summary>In a recorded race "fuel for six and a half laps, box this lap" was the answer a second after he had driven out of the pits with a full tank.</summary>
     [Fact]
     public void Whoever_asks_for_his_fuel_right_after_a_stop_is_not_called_in_again()

@@ -114,7 +114,12 @@ internal sealed partial class Blocks
     {
         var (desk, plan, dry) = (race.Strategy, race.Strategy.Plan, RunsDry());
         Sheet.Block("stop");
-        if (!HasRace || (IsOn && IsInPits)) return;
+        if (!HasRace) return;
+        if (IsOn && IsInPits)
+        {
+            Sheet.Word("now", "yes");
+            return;
+        }
         // The plan is what we have decided: "box on lap 71", without "I think". What it leads to is a forecast.
         if (plan is not null) Sheet.Add("stops_left", plan.Stops.Count, FactKind.Count);
         if (IsOn && (plan is not null || dry is not null)) Sheet.Word("call", (dry is not null || NextStop?.Lap <= Mine.Lap) && Frame.PitsOpen ? "box" : "stay_out");

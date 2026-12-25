@@ -400,7 +400,7 @@ es-ES any  Aún no tengo los números de los neumáticos.
 es-419 any  Aún no tengo los números de las llantas.
 
 [answer.pit] 1
-? me.pits=lane
+? stop.now=yes
 en    any  We're in the pits now.
 pt-BR any  Já estamos nos boxes.
 pt-PT any  Já estamos nas boxes.

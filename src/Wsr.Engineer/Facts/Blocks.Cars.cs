@@ -149,7 +149,7 @@ internal sealed partial class Blocks
     private string? PitsOf(int car)
     {
         var pits = race.Pits[car];
-        if (pits.InLane || (car == race.Me && pits.Visiting)) return pits.Standing ? "box" : "lane";
+        if (pits.InLane) return pits.Standing ? "box" : "lane";
         if (!Frame.Cars[car].InWorld) return null;
         return race.Session.IsRace && (race.Laps[car].RunningMarks & LapMarks.Out) != 0 ? "out_lap" : "no";
     }
