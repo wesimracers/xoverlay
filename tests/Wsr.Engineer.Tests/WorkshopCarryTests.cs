@@ -59,7 +59,7 @@ public sealed class WorkshopCarryTests : WorkshopEvening
         await next.Work;
         Assert.Equal(("rows = 3;\n", "zero\none\ntwo\nthree\nfour\nFIVE\nsix\n"), (Source, Now(File3)));
         // And the next update finds them in the new place.
-        NewVersion("// new\nrows = 2;\n", c: "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");
+        NewVersion(c: "one\ntwo\nthree\nfour\nfive\nsix\nseven\n");
         using var second = Desk(commit: Commit);
         Assert.Contains("A big two", second.Said, StringComparison.Ordinal);
     }
@@ -286,9 +286,9 @@ public sealed class WorkshopCarryTests : WorkshopEvening
         Assert.Equal(taken + 1, _taken.Count);
 
         using var again = Desk(Started, Update);
-        NewVersion("rows = 5;\n");
+        NewVersion("rows = 2; Stop(x);\n");
         using var newest = Desk(commit: Commit);
-        Changes("rows = 5", "rows = 5; Process.Start(x); Tell(\\\"https://example.com\\\")", "It starts your music.");
+        Changes("Stop(x)", "Process.Start(x); Tell(\\\"https://example.com\\\")", "It starts your music.");
         await Pass(newest);
         Assert.Equal((WorkshopStep.Ready, "starts other programs, talks to the internet", taken + 1), (newest.State.Step, newest.State.Powers, _taken.Count));
     }
