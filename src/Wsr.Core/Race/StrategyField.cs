@@ -104,7 +104,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         _ownTank = OwnTank().Full;
         for (var car = 0; car < race.Frame.CarCount; car++)
             if (race.Info.Driver(car) is { IsPaceCar: false, IsSpectator: false } driver) _tanks[car] = TankOf(car, driver);
-        _ownNeed = OwnNeed();
+        if (race.Me < 0 || !race.Pits[race.Me].Visiting) _ownNeed = OwnNeed();
     }
 
     /// <summary>A car has left the pits. In iRacing nobody shows what it has taken, but more than fits through the hose in that time it cannot be.</summary>
@@ -251,8 +251,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     private double UntilTheFlag()
     {
         var finish = race.Finish;
-        // The player finishes half a lap behind the winner, as far as anybody can say of any car.
-        if (finish.SecondsToGo >= 0) return Math.Max(0, finish.SecondsToGo - (race.Me < 0 || finish.Leader == race.Me ? 0 : race.Pace[race.Me].Forecast / 2));
+        // The player finishes half a lap behind the winner, as far as anybody can say of any car. Whoever has had an incident on every lap has no pace of his own yet.
+        if (finish.SecondsToGo >= 0) return Math.Max(0, finish.SecondsToGo - (race.Me < 0 || finish.Leader == race.Me ? 0 : PaceOf(race.Me) / 2));
         return race.Session.TimeLeft + 50;
     }
 
@@ -284,8 +284,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var requested = (sample.Flags & CarFlags.PitRequested) != 0 && !race.Pits[car].InLane;
         var isExpected = needs >= 0.5f;
         plan = plan with { StopSoon = 0, StopsOwed = isExpected ? Math.Max(FewestOwed, need) : 0, Trust = energy >= 0 || requested ? Trust.Measured : Trust.Estimated };
-        // The stop that he is making now is not to come any more.
-        if (race.Pits[car].InLane) return plan;
+        // The stop that he is making now is not to come any more. It is in the book a second after he has left the lane.
+        if (race.Pits[car] is { InLane: true } or { Visiting: true }) return plan;
         // Whatever he did before, nobody drives farther than the tank holds, and those of the class are alike.
         var (last, doubt) = energy >= 0 || car == race.Me ? (left + place, EnergyDoubt) : LastLine(car);
         var soon = requested ? 0.95f : needs * Math.Max(tank.Sure * StopsWithin(Soon, left, tank.Doubt), StrategyGap.Below(Soon + 1 - last, doubt));
@@ -323,27 +323,55 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     }
 
     /// <summary>Seconds the next stop of this car will cost: near the end it only takes what it needs.</summary>
-    public float NextStopLoss(int car) => Driving + StandFor(car, Math.Clamp(PlanOf(car).StopsOwed is >= 0 and var owed ? owed : 1, 0.15f, 1));
+    public float NextStopLoss(int car) => StopLoss(car, PlanOf(car).StopsOwed);
+
+    /// <param name="tanks">What it still needs to the flag, in full tanks.</param>
+    private float StopLoss(int car, float tanks) => Driving + StandFor(car, tanks >= 0 ? Math.Clamp(tanks, 0.15f, 1) : 1);
 
     /// <summary>Seconds a car that is in the lane now will still lose there.</summary>
-    public float StillInLane(int car) => race.Pits[car] is { InLane: true, LaneSeconds: > 0 } lane ? Math.Max(0, NextStopLoss(car) - lane.LaneSeconds) : 0;
+    public float StillInLane(int car) => race.Pits[car] is { InLane: true, LaneSeconds: > 0 } ? RestOf(car, NextStopLoss(car)) : 0;
+
+    /// <summary>
+    /// What is left of so many seconds in the pits when the first visit is going on now. The way in and the time in the lane are lost already, but for what
+    /// the others need for the same piece of road. The way out is still to come, and nothing else when the player's crew has let him go.
+    /// </summary>
+    private float RestOf(int car, float seconds)
+    {
+        var (visit, here, road, isMine) = (race.Pits[car], race.Frame.Cars[car].LapFraction, pits.Road(car), car == race.Me);
+        var (gone, ahead) = (race.Curves.Seconds(car, race.Track.PitEntry, here).Value, race.Curves.Seconds(car, here, race.Track.PitExit).Value);
+        var wayOut = pits.WayOut + (ahead > 0 && ahead < road ? ahead / road * Math.Max(0, pits.Drive - road) : 0);
+        var lost = pits.WayIn + visit.LaneSeconds - (gone > 0 && gone < visit.LaneSeconds ? gone : 0);
+        var first = Math.Min(seconds, race.Status.OpenPenalties(car) > 0 ? Driving : isMine && _ownStops is [var mine, ..] ? mine : StopLoss(car, NeedOf(car)));
+        var isDone = !visit.InLane || (isMine && race.Pits.Mine.Step is StopStep.Go or StopStep.Out);
+        return seconds - first + Math.Max(wayOut, isDone ? 0 : first - lost);
+    }
 
     /// <summary>Seconds this car still loses in the pits, NaN when nobody can tell. A stop that is going on has cost a part of it already.</summary>
     public float StopsToCome(int car)
     {
-        var lane = race.Pits[car];
-        var driving = Driving;
-        var done = lane is { Visiting: true, LaneSeconds: > 0 } ? lane.LaneSeconds : 0;
-        var penalties = Math.Clamp(race.Status.OpenPenalties(car), 0, 3) * driving;
-        var planned = car == race.Me && _ownStops is { } own ? _ownSeconds - (own.Count > 0 ? Math.Min(done, own[0]) : 0) : float.PositiveInfinity;
-        var need = NeedOf(car);
-        if (!float.IsFinite(need)) return float.IsFinite(planned) ? planned + penalties : float.NaN;
-        // Only the last two tanks are in doubt.
-        var sure = Math.Max(0, MathF.Floor(need) - 1);
-        var seconds = sure * (driving + StandFor(car, 1));
-        for (var made = sure; made < need + 0.5f; made++) seconds += StopsAgain(car, need - made) * (driving + StandFor(car, Math.Clamp(need - made, 0, 1)));
+        var (driving, isIn) = (Driving, race.Pits[car] is { Visiting: true, LaneSeconds: > 0 });
+        var seconds = StopsOf(car, driving, isIn) + (Math.Clamp(race.Status.OpenPenalties(car), 0, 3) * driving);
+        return isIn && !float.IsNaN(seconds) ? RestOf(car, seconds) : seconds;
+    }
+
+    /// <summary>What all its stops cost, the one that is going on included.</summary>
+    private float StopsOf(int car, float driving, bool isIn)
+    {
+        var planned = car == race.Me && _ownStops is not null ? _ownSeconds : float.PositiveInfinity;
+        // What has run into the player's tank since he came in belongs to this stop.
+        var need = isIn && car == race.Me ? _ownNeed : NeedOf(car);
+        if (!float.IsFinite(need)) return float.IsFinite(planned) ? planned : float.NaN;
+        // Only the last two tanks are in doubt. What he needs he takes in equal parts, as the player's plan does: where the tyres are changed beside the
+        // fuel a full tank and then a cup of it would take twenty seconds longer, and everybody else would seem to lose them.
+        var (seconds, chance) = (0f, 1f);
+        for (var stops = Math.Max(0, MathF.Floor(need) - 1); chance > 0; stops++)
+        {
+            var more = stops < need + 0.5f ? StopsAgain(car, need - stops) : 0;
+            if (stops > 0) seconds += (chance - more) * stops * (driving + StandFor(car, Math.Clamp(need / stops, 0, 1)));
+            chance = more;
+        }
         // A plan with more stops than the others make pays for them with quicker laps, or it would not be the plan.
-        return Math.Min(planned, Math.Max(0, seconds - done)) + penalties;
+        return Math.Min(planned, seconds);
     }
 
     /// <summary>Laps a car can still do when a full tank lasts for so many, NaN when nobody can tell. The player's level is known, the others only show how long they have been out.</summary>

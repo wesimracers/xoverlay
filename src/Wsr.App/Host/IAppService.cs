@@ -32,9 +32,6 @@ internal interface IAppService : IDisposable
     {
     }
 
-    /// <summary>It works with every picture of the game now. When no part does, the race thread looks only now and then.</summary>
-    bool NeedsEveryFrame => false;
-
     /// <summary>A command from a button, the tray or a page. Any thread. True when this service took care of it.</summary>
     bool Handle(AppCommand command);
 }
