@@ -405,6 +405,8 @@ public sealed class StandingsBoard : RaceModule
     private float Since(int car, int ahead, float way)
     {
         ref readonly var mine = ref _cars[car];
+        // LMU and rFactor 2 do not say how long a lap takes: until somebody has driven one there is only what was measured since the green flag.
+        if (float.IsNaN(way)) return Race.Curves.Since(ahead, mine.LapFraction) + (float)(mine.SeenAt - Frame.SessionTime);
         var was = Race.Curves.WasAt(ahead, mine.LapFraction);
         // At the flag both stand on the line, and the winner may have come past it again since.
         if (!(was <= _cars[ahead].SeenAt) || Race.Laps[car].Finished) return way;

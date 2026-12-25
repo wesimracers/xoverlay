@@ -512,6 +512,31 @@ public sealed class TimingStandingsTests
         Assert.Equal((0, 3), (changes, last));
     }
 
+    /// <summary>Nobody has driven a lap yet, and these games do not say how long one takes. At Le Mans the table had no gaps for four minutes, although every car is seen all the way.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate)]
+    [InlineData(Sim.RFactor2)]
+    public void There_are_gaps_in_the_first_lap_of_every_game(Sim sim)
+    {
+        var race = new RaceState(NoKnowledge.Instance);
+        var simulator = new RaceSimulator(new DemoScript { Field = [(DemoScript.Gtp, 4), (DemoScript.Gt3, 5)], Player = 6, Sim = sim });
+        var (errors, unknown) = (new List<float>(), 0);
+        simulator.RunUntil(130, 0.1, new Frame(), now =>
+        {
+            race.Update(now, simulator.Info);
+            if (simulator.Time < 70) return;
+            foreach (var table in race.Standings.Classes)
+                foreach (ref readonly var row in table.Rows[1..])
+                {
+                    if (float.IsNaN(row.GapToLeader) || float.IsNaN(row.Interval)) unknown++;
+                    else errors.Add(MathF.Abs(row.GapToLeader - simulator.TrueGap(row.Car, table.Leader)));
+                }
+        });
+        errors.Sort();
+        Assert.InRange(unknown, 0, errors.Count / 50);
+        Assert.True(errors[errors.Count * 9 / 10] < 0.2, $"9 of 10 within {errors[errors.Count * 9 / 10]:F2} s");
+    }
+
     /// <summary>Cars are measured five times per second, frames come sixty times.</summary>
     [Fact]
     public void Gaps_in_LMU_follow_the_road_without_jitter()
