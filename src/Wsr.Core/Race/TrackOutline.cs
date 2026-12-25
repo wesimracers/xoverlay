@@ -17,12 +17,12 @@ internal sealed class TrackOutline
     /// <summary>Metres. A car that has moved farther was not driving.</summary>
     private const float FarthestMove = 60;
     /// <summary>
-    /// Points over which the line of a car comes in and goes out again. Everybody drives some metres beside the others, and out of the pit lane from far beside the road: where
-    /// a line simply began or ended the road would have a step.
+    /// Points over which the line of a car comes in and goes out again. Everybody drives some metres beside the others: where a line simply began or ended the road would have a
+    /// step. And so many points before and behind the pit lane do not count at all: there a car is on its way from far beside the road.
     /// </summary>
-    private const int Soft = 8;
-    /// <summary>Where every car was, and how many points it has passed since then without a break.</summary>
-    private readonly (float Place, float X, float Y, double At, int Passed)[] _before = new (float, float, float, double, int)[Frame.MaxCars];
+    private const int Soft = 12;
+    /// <summary>Where every car was, how many points it has passed since then without a break, and how many it still has to pass before they count.</summary>
+    private readonly (float Place, float X, float Y, double At, int Passed, int Aside)[] _before = new (float, float, float, double, int, int)[Frame.MaxCars];
     /// <summary>The last points of every car: how much they count is known when it has gone on.</summary>
     private readonly (int Point, float X, float Y)[] _open = new (int, float, float)[Frame.MaxCars * Soft];
     private readonly (double X, double Y, double Lines)[] _sum = new (double, double, double)[Points];
@@ -37,12 +37,14 @@ internal sealed class TrackOutline
     public void Reset()
     {
         Shape = [];
-        Array.Fill(_before, (float.NaN, float.NaN, float.NaN, double.NaN, 0));
+        Array.Fill(_before, Nowhere);
         Array.Clear(_sum);
         (_nextLook, _wanted) = (0, Whole);
     }
 
-    public void Forget(int car) => _before[car] = (float.NaN, float.NaN, float.NaN, double.NaN, 0);
+    private static readonly (float, float, float, double, int, int) Nowhere = (float.NaN, float.NaN, float.NaN, double.NaN, 0, 0);
+
+    public void Forget(int car) => _before[car] = Nowhere;
 
     /// <summary>From an earlier session. Only many more lines are better.</summary>
     public void Take(IReadOnlyList<TrackPoint> shape) => (Shape, _wanted) = (shape, Enough);
@@ -61,18 +63,23 @@ internal sealed class TrackOutline
         ref var before = ref _before[car];
         if (sample.SeenAt == before.At) return;
         var from = before;
-        before = (sample.LapFraction, sample.X, sample.Z, sample.SeenAt, from.Passed);
+        before = (sample.LapFraction, sample.X, sample.Z, sample.SeenAt, from.Passed, sample.OnPitRoad ? Soft : from.Aside);
         if (sample.OnPitRoad || sample.Spot != TrackSpot.OnTrack || float.IsNaN(sample.X)) before.At = double.NaN;
         var moved = LapPlace.Way(from.Place, before.Place);
         var (x, y) = (before.X - from.X, before.Y - from.Y);
         if (double.IsNaN(before.At + from.At) || moved is not (>= 0 and < 0.05f) || (x * x) + (y * y) > FarthestMove * FarthestMove)
         {
-            End(car, from.Passed);
+            if (!sample.OnPitRoad) End(car, from.Passed);
             before.Passed = 0;
             return;
         }
         for (var point = (int)MathF.Floor(from.Place * Points) + 1; point <= (from.Place + moved) * Points; point++)
         {
+            if (before.Aside > 0)
+            {
+                before.Aside--;
+                continue;
+            }
             var part = ((point / (float)Points) - from.Place) / moved;
             ref var open = ref _open[(car * Soft) + (before.Passed % Soft)];
             if (before.Passed >= Soft) Add(open, Math.Min(1, (before.Passed - Soft + 1) / (float)Soft));

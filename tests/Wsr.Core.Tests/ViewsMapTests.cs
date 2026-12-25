@@ -239,6 +239,10 @@ public sealed class ViewsMapTests
         Assert.Equal(before, Texts(shape, [.. corners.Select((corner, i) => i == 2 ? corner with { Apex = corner.Exit } : corner)]));
         // Two metres farther out everywhere is less than a pixel.
         Assert.Equal(before, Texts([.. shape.Select(point => new TrackPoint(point.X + 2, point.Y - 2))], corners));
+        // Now the road is a little wider than everybody thought: every number goes along with it, and none hops over it.
+        foreach (var (one, other) in before.Zip(Texts([.. shape.Select(point => point with { X = point.X * 1.03f })], corners)))
+            Assert.True(one.Text == other.Text && Math.Abs(one.Box.X - other.Box.X) < 9 && Math.Abs(one.Box.Y - other.Box.Y) < 9, $"{one} and {other}");
+        before = Texts(shape, corners);
         // One that nobody knew yet: the others stay.
         var all = Texts(shape, [.. corners[..4], .. corners[5..]]);
         Assert.Equal(["5"], before.Except(all).Select(number => number.Text));

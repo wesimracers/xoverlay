@@ -37,6 +37,8 @@ public sealed class FieldShapeTests
         public TrackModel Track => Laps.Race.Track;
         /// <summary>He has left his box.</summary>
         public bool Drives { get; set; }
+        /// <summary>It is a practice: at first everybody comes out of the pit lane.</summary>
+        public bool IsPractice { get; init; }
 
         private void Show(Frame frame)
         {
@@ -51,7 +53,7 @@ public sealed class FieldShapeTests
                 }
                 var place = sample.LapFraction;
                 // The way into the pit lane leaves the road long before the game says that he is in it.
-                var away = car != Pits ? 0 : place > 0.5f ? Math.Clamp((place - 0.93f) / 0.03f, 0, 1) : 1 - Math.Clamp((place - 0.03f) / 0.03f, 0, 1);
+                var away = car != Pits && !(IsPractice && sample.LapsCompleted < 1 && place < 0.5f) ? 0 : place > 0.5f ? Math.Clamp((place - 0.93f) / 0.03f, 0, 1) : 1 - Math.Clamp((place - 0.03f) / 0.03f, 0, 1);
                 if (_shown[car] != sample.SeenAt)
                 {
                     var (x, z) = Beside(place, (away * 35) + (car % 7) - 3);
@@ -92,20 +94,23 @@ public sealed class FieldShapeTests
 
     /// <summary>Every joint of the road is one that the real one has too, also where cars leave it for the pit lane and come back.</summary>
     [Theory]
-    [InlineData(2, 0.3f)]
-    [InlineData(6, 0.3f)]
-    [InlineData(30, 0.3f)]
-    [InlineData(9, 0.8f)]
-    public void The_road_that_others_draw_is_smooth(int cars, float noise)
+    [InlineData(2, 0.3f, false)]
+    [InlineData(6, 0.3f, false)]
+    [InlineData(6, 0.3f, true)]
+    [InlineData(30, 0.3f, false)]
+    [InlineData(30, 0.3f, true)]
+    [InlineData(9, 0.8f, false)]
+    public void The_road_that_others_draw_is_smooth(int cars, float noise, bool isPractice)
     {
-        var evening = new Evening(cars: cars, noise: noise);
-        for (var time = 60; time < 600; time += 30)
+        var evening = new Evening(cars: cars, noise: noise) { IsPractice = isPractice };
+        for (var time = 120; time < 600; time += 30)
         {
+            // From here on everybody has been round once, and past the place where he came out of the pit lane.
             evening.Laps.Run(time);
-            if (time < 120) continue;
             var (farthest, sharpest) = evening.Errors();
-            Assert.InRange(farthest, 0, 5);
-            Assert.InRange(sharpest, 0, 5);
+            // One car alone draws its own line, and that lies some metres beside the middle of the road.
+            Assert.InRange(farthest, 0, cars == 2 ? 3.6f : 2.2f);
+            Assert.InRange(sharpest, 0, 4);
         }
     }
 
