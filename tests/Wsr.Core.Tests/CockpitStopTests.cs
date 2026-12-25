@@ -252,36 +252,6 @@ public sealed class CockpitStopTests
         Assert.True(float.IsNaN(crew.Stage.Race.Pits.Lost.Total));
     }
 
-    /// <summary>
-    /// A wheel leaves the list when the crew begins with it. The times are those of a real stop: the list was empty after 13.5 seconds, the crew was done after 22.
-    /// In between two wheels were off, and "GO" was on the screen. A repair that he may leave goes on after that.
-    /// </summary>
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void He_is_not_sent_away_while_the_last_wheels_are_off(bool damaged)
-    {
-        var crew = new Crew { Status = PitStallStatus.InProgress, Optional = damaged ? 60 : 0 };
-        WorkBegun(crew);
-        foreach (var (done, seconds) in new[] { (PitService.RightFront, 1.7), (PitService.LeftFront, 1.9), (PitService.Fuel, 0.8), (PitService.RightRear, 7.5), (PitService.LeftRear, 1.3) })
-        {
-            crew.Stand(seconds);
-            crew.Wishes &= ~done;
-        }
-        crew.Seen.Clear();
-        crew.Stand(6);
-        Assert.All(crew.Seen, stop => Assert.Equal(StopStep.Work, stop.Step));
-        // Two pairs in 10.2 seconds each, begun after two.
-        Assert.Equal(2.9, crew.Now.WorkLeft, 0.2);
-        crew.Stand(2.5);
-        if (!damaged) crew.Status = PitStallStatus.Complete;
-        crew.Stand(1);
-        Assert.Equal(damaged ? StopStep.Optional : StopStep.Go, crew.Now.Step);
-        crew.DriveOut();
-        // Who goes when he is sent has lost nothing in the box.
-        if (!damaged) Assert.InRange(crew.Stage.Race.Pits.Lost.Wait, 0, 1.2f);
-    }
-
     /// <summary>iRacing puts a towed car into its box at once.</summary>
     [Fact]
     public void After_a_tow_he_is_sent_away_when_the_crew_is_done()

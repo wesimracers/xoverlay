@@ -77,12 +77,8 @@ public sealed class RelativeBoard : RaceModule
             var road = LapPlace.Way(here.LapFraction, place);
             var ahead = road > 0;
             var gap = ahead ? Race.Curves.Seconds(me, here.LapFraction, place) : Race.Curves.Seconds(car, place, here.LapFraction);
-            // Closer to the truth than any guess about pace: how long ago the one ahead was where the one behind is now. Who was last seen behind that place gets there just now: before that he was there a lap ago.
-            if (!Race.Curves.Knows(ahead ? me : car))
-            {
-                if (ahead && LapPlace.Way(here.LapFraction, other.LapFraction) <= 0) gap = Reading.Estimated(road * Race.Track.Length / other.Speed);
-                else if (Race.Curves.Since(ahead ? car : me, ahead ? here.LapFraction : place) is > 0 and var since) gap = Reading.Estimated(since);
-            }
+            // Closer to the truth than any guess about pace: how long ago the one ahead was where the one behind is now.
+            if (!Race.Curves.Knows(ahead ? me : car) && Race.Curves.Since(ahead ? car : me, ahead ? here.LapFraction : place) is > 0 and var since) gap = Reading.Estimated(since);
             var row = new RelativeRow
             {
                 Car = car, Interval = ahead ? gap.Value : -gap.Value, Trust = gap.Trust, Metres = road * Race.Track.Length, LapsApart = LapsApart(here, other, road),

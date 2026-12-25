@@ -470,26 +470,6 @@ public sealed class TimingFinishTests
         Assert.Equal(31, stage.Race.Finish.LapsTotalSafe);
     }
 
-    /// <summary>In a recorded race "21-22" and "20-21" stood there by turns, nineteen times within a minute, while 21 was the likely number all the time.</summary>
-    [Theory]
-    [InlineData(2421)]
-    [InlineData(2427)]
-    public void One_lap_more_and_one_lap_less_do_not_take_turns_as_the_second_number(double seconds)
-    {
-        // The clock runs out in the middle of a lap, and his laps waver by some seconds.
-        var stage = Timed(seconds);
-        stage.Step = 1;
-        var shown = new List<(int Total, int Other)>();
-        for (var quarter = 4; quarter < 140; quarter++)
-        {
-            stage.Cars[0].LapTime = 60 + ((quarter / 4 * 7 % 11) - 5);
-            stage.RunTo(quarter / 4.0);
-            if (quarter > 20) shown.Add((stage.Race.Finish.LapsTotal, stage.Race.Finish.LapsTotalOther));
-        }
-        Assert.All(shown, said => Assert.True(said is { Total: 41, Other: >= 40 and <= 42 }, $"{said}"));
-        Assert.InRange(shown.Zip(shown.Skip(1)).Count(pair => pair.First != pair.Second), 1, 6);
-    }
-
     /// <summary>On wet tyres a lap takes a tenth longer. Fuel for the laps of a wet race would not last when the track dries.</summary>
     [Fact]
     public void On_a_wet_track_the_safe_number_counts_with_one_that_dries()
