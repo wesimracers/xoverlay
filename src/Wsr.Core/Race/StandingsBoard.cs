@@ -98,6 +98,16 @@ public sealed class StandingsBoard : RaceModule
         return false;
     }
 
+    /// <summary>Its place among the cars of all classes, by the same rules, 0 when nobody knows.</summary>
+    public int PlaceInAll(int car)
+    {
+        if (!TryRow(car, out var own) || own.Position <= 0) return 0;
+        StandingRow[] rows = [.. _classes.SelectMany(static table => table.Rows.ToArray()).OrderBy(static row => row.Position > 0 ? row.Position : int.MaxValue)];
+        var before = Array.FindIndex(rows, row => row.Car == car);
+        FollowTheRoad(rows);
+        return own.Position + Array.FindIndex(rows, row => row.Car == car) - before;
+    }
+
     public override void Reset()
     {
         _classes.Clear();
@@ -214,8 +224,10 @@ public sealed class StandingsBoard : RaceModule
     /// last look counts until somebody is clearly ahead, so two cars side by side do not change places all the time. Who has just taken the flag is still
     /// one of them: iRacing needs four seconds for his place, and so long it would be the one from before his last lap.
     /// </summary>
+    /// <param name="rows">In the order of the game.</param>
     private void FollowTheRoad(Span<StandingRow> rows)
     {
+        if (Frame.Sim != Sim.IRacing || Race.Session is not { IsRace: true, Phase: >= SessionPhase.Racing }) return;
         Span<int> slots = stackalloc int[rows.Length], cars = stackalloc int[rows.Length];
         var racing = 0;
         for (var i = 0; i < rows.Length; i++)
@@ -256,7 +268,7 @@ public sealed class StandingsBoard : RaceModule
         var racing = Race.Session is { IsRace: true, Phase: >= SessionPhase.Racing };
         // The places the game gives, in their order: some may be missing, for cars that nobody sees.
         for (var i = 0; i < rows.Length; i++) (rows[i].ClassPosition, _cars[rows[i].Car].Measured) = (Frame.Cars[rows[i].Car].ClassPosition is > 0 and var place ? place : i + 1, false);
-        if (racing && Frame.Sim == Sim.IRacing) FollowTheRoad(rows);
+        FollowTheRoad(rows);
         var leader = table.Leader = rows.Length == 0 ? -1 : racing ? LeaderOf(rows) : rows[0].Car;
         for (var i = 0; i < rows.Length; i++)
         {
