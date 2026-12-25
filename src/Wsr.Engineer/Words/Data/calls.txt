@@ -1633,12 +1633,12 @@ en    any  {tip.corner} next: {tip.do}.
 en    any  {tip.corner}. {tip.brake_later_m} later this time.
 pt    any  {tip.corner} agora, {tip.brake_later_m} mais tarde.
 pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
+pt    any  Próxima, {tip.corner}: {tip.do}.
 pt-BR any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
 pt-PT any  {tip.corner}. {tip.brake_later_m} depois, desta vez.
 es    any  {tip.corner} ahora, {tip.brake_later_m} más tarde.
 es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
+es    any  Próxima, {tip.corner}: {tip.do}.
 es    any  {tip.corner}. {tip.brake_later_m} después esta vez.
 ? tip.gear tip.corner
 en    any  {tip.corner} now, {tip.gear}.
@@ -1647,11 +1647,11 @@ en    any  {tip.corner} next: {tip.gear}.
 en    any  {tip.corner}. Try {tip.gear}.
 pt    any  {tip.corner} agora, {tip.gear}.
 pt    any  Agora {tip.corner}. {tip.gear}.
-pt    any  Vem {tip.corner}: {tip.gear}.
+pt    any  Próxima, {tip.corner}: {tip.gear}.
 pt    any  {tip.corner}. Tenta a {tip.gear}.
 es    any  {tip.corner} ahora, {tip.gear}.
 es    any  Ahora {tip.corner}. {tip.gear}.
-es    any  Viene {tip.corner}: {tip.gear}.
+es    any  Próxima, {tip.corner}: {tip.gear}.
 es    any  {tip.corner}. Prueba la {tip.gear}.
 ? tip.do tip.corner
 en    any  {tip.corner} now, {tip.do}.
@@ -1660,11 +1660,11 @@ en    any  {tip.corner} next: {tip.do}.
 en    any  {tip.corner}. {tip.do} this time.
 pt    any  {tip.corner} agora, {tip.do}.
 pt    any  {tip.corner}, {tip.do}.
-pt    any  Vem {tip.corner}: {tip.do}.
+pt    any  Próxima, {tip.corner}: {tip.do}.
 pt    any  {tip.corner}. {tip.do} desta vez.
 es    any  {tip.corner} ahora, {tip.do}.
 es    any  {tip.corner}, {tip.do}.
-es    any  Viene {tip.corner}: {tip.do}.
+es    any  Próxima, {tip.corner}: {tip.do}.
 es    any  {tip.corner}. {tip.do} esta vez.
 
 # Right behind the corner.
@@ -1883,13 +1883,13 @@ en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s}, d
 en    any  {behind.gap_s} behind, you pull away. | {behind.gap_s} behind. You gain {behind.gap_change_s_per_lap} on him.
 en    any  Car behind drops back, {behind.gap_s}. | Car behind {behind.gap_s} and falling away, {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} pro de trás, você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás a {behind.gap_s}, ficando {behind.gap_change_s_per_lap}.
+pt-BR any  Ele tá ficando pra trás: {behind.gap_s}. | O de trás a {behind.gap_s}, perdendo {behind.gap_change_s_per_lap}.
 pt-BR any  {behind.gap_s} pro de trás, abrindo. | {behind.gap_s} atrás. Você abre {behind.gap_change_s_per_lap}.
-pt-BR any  O de trás tá ficando: {behind.gap_s}. | O de trás tá ficando: {behind.gap_s}, {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás a {behind.gap_s}, a ficar {behind.gap_change_s_per_lap}.
-pt-PT any  {behind.gap_s} para o de trás, a ficar. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
-pt-PT any  O de trás está a ficar: {behind.gap_s}. | O de trás está a ficar: {behind.gap_s}, {behind.gap_change_s_per_lap}.
+pt-BR any  Ele tá ficando pra trás: {behind.gap_s}. | Ele tá ficando pra trás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} para o de trás, a abrir. | {behind.gap_s} para o de trás, abres {behind.gap_change_s_per_lap}.
+pt-PT any  Ele está a ficar para trás: {behind.gap_s}. | O de trás a {behind.gap_s}, a perder {behind.gap_change_s_per_lap}.
+pt-PT any  {behind.gap_s} para o de trás, a abrir. | {behind.gap_s} atrás. Abres {behind.gap_change_s_per_lap}.
+pt-PT any  Ele está a ficar para trás: {behind.gap_s}. | Ele está a ficar para trás: {behind.gap_s}, {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás, le abres {behind.gap_change_s_per_lap}.
 es-ES any  El de detrás se queda: {behind.gap_s}. | El de detrás a {behind.gap_s}, se queda {behind.gap_change_s_per_lap}.
 es-ES any  {behind.gap_s} con el de detrás, le abres. | {behind.gap_s} con el de detrás. Le abres {behind.gap_change_s_per_lap}.
