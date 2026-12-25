@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Wsr.Core.History;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
@@ -58,13 +57,12 @@ internal sealed class RunBook
     /// The corners as they are counted now. After more laps the app may know one more or one less than on the evening before:
     /// then the older runs get the numbers of today. Gives back the new number of every old one, 0 = it is gone, or null when nothing has changed.
     /// </summary>
-    /// <param name="length">Metres of a lap.</param>
-    public IReadOnlyDictionary<int, int>? Know(IReadOnlyList<Corner> today, float length = float.NaN)
+    public IReadOnlyDictionary<int, int>? Know(IReadOnlyList<Corner> today)
     {
         if (today.Count == 0 || ReferenceEquals(today, _today)) return null;
         _today = today;
         var before = Corners;
-        Corners = Named(today, length);
+        Corners = Named(today);
         var numbers = before.ToDictionary(old => old.Key, old => today.Where(corner => LapPlace.Apart(corner.Apex, old.Value.Place) < SamePlace).MinBy(corner => LapPlace.Apart(corner.Apex, old.Value.Place))?.Number ?? 0);
         if (numbers.All(corner => corner.Key == corner.Value)) return null;
         Runs = [.. Runs.Select(run => run with
@@ -75,17 +73,13 @@ internal sealed class RunBook
         return numbers;
     }
 
-    private static Dictionary<int, KnownCorner> Named(IReadOnlyList<Corner> corners, float length)
+    private static Dictionary<int, KnownCorner> Named(IReadOnlyList<Corner> corners)
     {
         var names = corners.Select(NameOf).ToList();
         return corners.Select((corner, i) => (corner.Number, Known: new KnownCorner(names[i] + Part(i), corner.Apex))).ToDictionary(corner => corner.Number, corner => corner.Known);
 
-        string NameOf(Corner corner)
-        {
-            if (corner.Called.Length > 0) return corner.Called;
-            var words = corner.Official > 0 ? $"turn {corner.Official}" : SessionNumbers.WordsFor(corner, corner.Apex, length);
-            return char.ToUpperInvariant(words[0]) + words[1..];
-        }
+        // Our own count is not the official one: without a number or a name only the place on the lap is certain.
+        static string NameOf(Corner corner) => corner.Official > 0 ? $"Turn {corner.Official}" : corner.Name.Length > 0 ? corner.Name : $"Corner at {corner.Apex * 100:0}%";
 
         // The two halves of one turn have the same number.
         string Part(int i) => names.Count(name => name == names[i]) == 1 ? "" : $", part {names.Take(i + 1).Count(name => name == names[i])}";

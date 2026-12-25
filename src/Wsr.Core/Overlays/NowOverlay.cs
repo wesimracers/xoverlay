@@ -344,8 +344,8 @@ public sealed class NowOverlay : Overlay
     private static ReadOnlySpan<char> LongPlace(Span<char> buffer, in Place place)
     {
         var after = place.Kind == PlaceKind.StraightAfterTurn;
-        if (place.Name is { Length: > 0 and < 16 }) return Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}");
-        return place.Turn > 0 ? Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}") : "";
+        if (place.Turn > 0) return Format.Line(buffer, $"{(after ? "after" : "in")} T{place.Turn}");
+        return place.Name is { Length: > 0 and < 16 } ? Format.Line(buffer, $"{(after ? "after" : "in")} {place.Name}") : "";
     }
 
     /// <summary>"T6–T8", or nothing where the turns have no numbers.</summary>

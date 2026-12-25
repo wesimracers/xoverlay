@@ -38,6 +38,16 @@ public sealed class ReviewPageTests : WithFolder
     }
 
     [Fact]
+    public void Traffic_that_cost_nobody_anything_is_not_worth_a_line()
+    {
+        var race = ReviewStage.Race();
+        var bill = race.Bills[0];
+        var stage = After(race with { Bills = [bill with { Lines = [.. bill.Lines.Select(line => line.Part == BillPart.Traffic ? line with { Mine = 0.3f, Theirs = 0 } : line)] }] });
+        Assert.True(stage.Shows("At the line after 112 laps"));
+        Assert.False(stage.Shows("In all this"));
+    }
+
+    [Fact]
     public void Another_car_can_be_chosen_and_the_next_race_begins_with_the_winner_again()
     {
         var stage = After(ReviewStage.Race());
@@ -351,7 +361,7 @@ public sealed class ReviewPageTests : WithFolder
     public void Places_where_it_keeps_going_wrong_are_shown_with_what_they_have_in_common()
     {
         var stage = Before(ReviewStage.Known());
-        foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "Right-hander at 2330 m",
+        foreach (var text in (string[])["Where it keeps going wrong", "Turn 5", "9 times in 5 sessions, 9 incident points", "Much more often on cold tyres.", "Perhaps more often with another car close.", "At 57 % of the lap",
             "The engineer reminds you on the first two laps."]) Assert.True(stage.Shows(text), text);
         Assert.False(Before(ReviewStage.Known(), app => app.Settings.Engineer.On = false).Shows("The engineer reminds you"));
         Assert.False(Before(ReviewStage.Practice()).Shows("Where it keeps going wrong"));
