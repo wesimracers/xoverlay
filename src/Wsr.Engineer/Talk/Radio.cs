@@ -57,8 +57,6 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     private Thinker _thinker;
     private Story _story = new();
     private bool _shortening;
-    /// <summary>What he is after this answer: the driver has asked for the change himself, and waits for the word that it is done.</summary>
-    private RadioSetup? _next;
     private double _quietSince, _droveAt = double.NegativeInfinity, _lineLostAt = double.NegativeInfinity;
 
     public Radio(ISpeaker speaker, IMicrophone microphone, IRaceAccess race, RadioSetup setup, TimeProvider? clock = null, SynchronizationContext? loop = null)
@@ -108,22 +106,6 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     /// <summary>Somebody else shall listen, think or speak, or in another way. Whatever he is doing ends.</summary>
     public void Use(RadioSetup setup) => Post(() =>
     {
-        if (_question is { IsChange: true } && !setup.Rules.Forbids(_setup.Rules)) _next = setup;
-        else Become(setup);
-    });
-
-    private void TakeNext()
-    {
-        if (_next is not { } next || _question is not null) return;
-        // His answer stays on the page.
-        var talk = _talk;
-        Become(next);
-        _talk = talk;
-    }
-
-    private void Become(RadioSetup setup)
-    {
-        _next = null;
         Quieten();
         // The story goes along with every question, so what must not leave any more must not be in it.
         if (setup.Rules.Forbids(_setup.Rules)) _story = new Story();
@@ -132,7 +114,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
         // What was missing may be there now.
         _talk = LastTalk.None;
         Settle();
-    }
+    });
 
     /// <summary>Another practice or race: he starts with a fresh story.</summary>
     public void NewSession() => Post(() =>
@@ -231,9 +213,7 @@ public sealed partial class Radio : IVoiceLine, IAsyncDisposable
     }
 
     /// <param name="who">Empty = a note of the app.</param>
-    /// <param name="changed">What has changed in the program, behind his words.</param>
-    private void Show(string text, string who, string changed = "") =>
-        Renew(_card with { Text = (who == Engineer ? CardText.Of(text, _language) : text) + (changed.Length > 0 ? $" ({changed})" : ""), Speaker = who, Clock = _race.Clock });
+    private void Show(string text, string who) => Renew(_card with { Text = who == Engineer ? CardText.Of(text, _language) : text, Speaker = who, Clock = _race.Clock });
 
     private void Renew(EngineerCard card)
     {

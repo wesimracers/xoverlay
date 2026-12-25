@@ -59,10 +59,6 @@ public sealed partial class Radio
         public Speech? Speech { get; set; }
         /// <summary>He has said something to it, if only that he cannot answer.</summary>
         public bool IsAnswered { get; set; }
-        /// <summary>It is about a setting that changes because of it.</summary>
-        public bool IsChange { get; set; }
-        /// <summary>What has changed because of it, in the words of the app. Empty = nothing.</summary>
-        public string Changed { get; set; } = "";
     }
 
     /// <summary>The talk button goes down. Whatever he is saying ends at once.</summary>
@@ -76,7 +72,6 @@ public sealed partial class Radio
         }
         Interrupt();
         GiveUp();
-        TakeNext();
         _promised = null;
         _presses++;
         _talk = LastTalk.None;

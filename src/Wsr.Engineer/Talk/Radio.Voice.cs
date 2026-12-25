@@ -64,9 +64,6 @@ public sealed partial class Radio
         return FixedAsync(line, patience: 25, ready: _setup.Speaks ? _clips.MakeAsync(line.Text, _gone.Token) : null);
     }));
 
-    /// <summary>What the app has for him in words of his language: a question of the workshop, or what is different now. It stands in the story, so he can answer it.</summary>
-    public void Read(string text) => Post(() => Go(() => FixedAsync(new Line("app.reads", 1, text, [], _time.Seconds(text)))));
-
     /// <summary>One of the sentences that need no facts: "radio.no-game".</summary>
     public void Tell(string call) => Post(() => Go(() => FixedAsync(call)));
 

@@ -35,7 +35,7 @@ return args switch
     ["look", var file, .. var more] => LookReport.Run(file, double.Parse(Option(more, "every", "10")), Option(more, "list", "")),
     ["learn", var folder, .. var more] => LearningReport.Run(folder, Option(more, "keep", "")),
     ["engineer", .. var more] => EngineerReport.Run([.. more.Where(File.Exists)], Option(more, "scene", "busy"), double.Parse(Option(more, "minutes", "60")), Option(more, "level", "normal"), Option(more, "lang", "en"),
-        Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes", Option(more, "session", "race"), Option(more, "numbers", "") == "yes", Option(more, "why", "") == "yes", int.Parse(Option(more, "seed", "-1")), int.Parse(Option(more, "player", "-1"))),
+        Option(more, "character", "calmpro"), Option(more, "place", "aftercorner"), float.Parse(Option(more, "delay", "1")), Option(more, "held", "yes") == "yes", Option(more, "session", ""), Option(more, "numbers", "") == "yes", Option(more, "why", "") == "yes", int.Parse(Option(more, "seed", "-1")), int.Parse(Option(more, "player", "-1")), Option(more, "habit", ""), Option(more, "coach", "") == "yes"),
     ["ask", .. var more] when more.Any(text => !text.Contains('=', StringComparison.Ordinal)) => AskReport.RunAsync([.. more.Where(text => !text.Contains('=', StringComparison.Ordinal))],
         PictureReport.Moment(Option(more, "scene", "busy"), Option(more, "recording", ""), double.Parse(Option(more, "time", "900")), Option(more, "names", "on") == "on"), Option(more, "lang", "en"), Option(more, "character", "calmpro"),
         Option(more, "service", ""), Option(more, "key", ""), Option(more, "quick", ""), Option(more, "deep", ""), Option(more, "answers", "")).GetAwaiter().GetResult(),
@@ -90,8 +90,8 @@ static int Usage()
     Console.WriteLine("wsr-lab target <lap.blap> ... [telemetry.ibt ...], or target <output.png> [scale=1] [ground=bright|dark] [colours=blind] [ahead=3]");
     Console.WriteLine("wsr-lab look <file of look-at-game.ps1> [every=10] [list=all|Replay,Flags]");
     Console.WriteLine("wsr-lab learn <folder with .ibt files, or LMU's UserData> [keep=<folder for what was learned>]");
-    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl]] [scene=iracing|lmu|busy|gt3|drying|rain|trouble|short|oval] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
-    Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying]");
+    Console.WriteLine("wsr-lab engineer [recording.wsr | old recording.jsonl [its next part.jsonl] | telemetry.ibt ...] [scene=iracing|lmu|busy|gt3|calm|alone|drying|rain|trouble|short|oval] [minutes=60] [level=quiet|normal|talkative] [lang=pt-BR]");
+    Console.WriteLine("                 [character=calmpro|motivator|toughcoach] [place=aftercorner|straights|anywhere] [delay=1] [held=no] [numbers=yes] [why=yes] [session=race|practice|qualifying (another sign on the door of the same drive)] [habit=BrakesEarly|SlowInside|Lifts,0.29,20,<from second>,<until second>] [coach=yes (against the best lap of such a car)]");
     Console.WriteLine("wsr-lab ask <question> [the next question ...] [scene=busy|dry|drying|rain|lmu|rf2, or one of the exam: G2] [recording=<file>] [time=900] [lang=en] [names=off] [character=calmpro|motivator|toughcoach]");
     Console.WriteLine("            [service=openai|anthropic|google|xai key=<key> [quick=<model>] [deep=<model>]] or [answers=<what a brain of ours says, one after the other: text with {paths} || tool:get_car {...} || ...>]");
     Console.WriteLine("wsr-lab exam [lang=en,pt-BR] [only=F,B1] [show=all] [service=openai|anthropic|google|xai key=<key> [model=<name>] [deep=yes|<name>] [times=3]]");

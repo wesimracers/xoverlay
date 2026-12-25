@@ -42,7 +42,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private readonly ConcurrentDictionary<string, IReadOnlyList<RaceAnswer>> _answers = new();
     /// <summary>What the parts were chosen for.</summary>
     private string _choices = "";
-    private int _windowsVoices;
+    private bool _knowsWindowsVoices;
 
     /// <param name="ears">The free ones of this PC.</param>
     /// <param name="folder">Of the settings: what was spent belongs to the limits in them.</param>
@@ -98,8 +98,8 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     /// <summary>Who thinks when there is time for it, with the driver's choice and key. Also while the engineer is off.</summary>
     public Chosen<IBrain> Thinker => _services.Make(_settings.Engineer).Deep;
 
-    /// <summary>US dollars, and whether his limits allow more.</summary>
-    public decimal SpentUsd => _costs.All.Usd;
+    /// <summary>US dollars since the start of the app, and whether his limits allow more.</summary>
+    public decimal SpentUsd => _costs.Session.Usd;
     public bool MaySpend => _costs.MaySpend;
 
     /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>
@@ -158,13 +158,12 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     private void Arrange(AppSettings settings)
     {
         var engineer = settings.Engineer;
-        // Between two looks there are none. One more is a language that he can speak now.
-        _windowsVoices = Math.Max(_windowsVoices, _windows.Voices.Count);
+        _knowsWindowsVoices = _knowsWindowsVoices || _windows.Voices.Count > 0;
         // Whatever is not in here changes nothing for a talk that is under way: volume, limits, when and how much he says.
         var choices = string.Join('\n', engineer.Voice.Provider, engineer.Voice.Model, engineer.VoiceName, engineer.Ears.Provider, engineer.Ears.Model,
             engineer.QuickBrain.Provider, engineer.QuickBrain.Model, engineer.DeepBrain.Provider, engineer.DeepBrain.Model,
             engineer.Language, engineer.Character, engineer.StayConnected, engineer.SendNames, engineer.Microphone, settings.Look.MetricUnits, settings.Look.Celsius,
-            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _windowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
+            settings.SetupLab.BoughtSetupsAllowed, settings.Race.Target.BoughtAllowed, _knowsWindowsVoices, string.Join(' ', AiServices.All.Select(service => service.Id).Where(_services.IsReady)));
         if (_shift is null || choices != _choices)
         {
             _choices = choices;
@@ -251,9 +250,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     public string KeyNote(string service) => _logins.NoteOf(service);
 
     public void SayHello() => _shift?.SayHello();
-
-    /// <summary>Reads something out that another part of the app has for the driver, in his language. Not while he drives.</summary>
-    public void Read(string text) => _shift?.Read(text);
 
     // ---- questions about a session that is over, window thread ----
 
