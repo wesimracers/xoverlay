@@ -21,6 +21,21 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
     [InlineData("", "")]
     public void A_program_knows_the_source_it_was_made_from(string version, string commit) => Assert.Equal(commit, Program.CommitIn(version));
 
+    /// <summary>The tools take more room than everything else together, and without the program nobody needs them.</summary>
+    [Fact]
+    public void Whoever_removes_the_program_does_not_keep_its_tools()
+    {
+        string[] files = ["changes.json", "changes/1/change.patch", "changes/1/files/src/A.cs", "source-0123.zip", "builds.txt", "dotnet/dotnet.exe", "packages/a/b.nupkg", "source/src/A.cs", "build/1/wesimracers.exe"];
+        foreach (var file in files)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_folder, file))!);
+            File.WriteAllText(Path.Combine(_folder, file), "x");
+        }
+        BuildTools.Leave(_folder);
+        BuildTools.Leave(Path.Combine(_folder, "never there"));
+        Assert.Equal(files[..3], Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(_folder, file).Replace('\\', '/')).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>
     /// The whole way with the real tools, the real source and the real program: some minutes and a gigabyte, so only where somebody asks for it. The variable
     /// holds the commit that lies on GitHub.

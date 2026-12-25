@@ -78,7 +78,9 @@ internal sealed partial class WorkshopJson : JsonSerializerContext;
 /// <param name="commit">The source of the running program, <paramref name="number"/> which of our own programs it is, 0 = one that everybody has.</param>
 public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 {
-    private const string MemoryFile = "changes.json", Difference = "change.patch", Reads = "Reads your order.";
+    /// <summary>The folder with the files of every change, and the beginning of the name of their list.</summary>
+    public const string Kept = "changes";
+    private const string MemoryFile = Kept + ".json", Difference = "change.patch", Reads = "Reads your order.";
     /// <summary>Letters of the last change that go along with the next order, and how often the finished program may fail its check.</summary>
     private const int LongestDifference = 20_000, MostFailures = 2;
     private readonly WorkshopSurroundings _with;
@@ -135,7 +137,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 
     private WorkshopChange? Newest => _memory.Changes.Find(static change => change is { IsBack: false, IsGone: false });
 
-    private string FolderOf(int number) => Path.Combine(_folder, "changes", $"{number}");
+    private string FolderOf(int number) => Path.Combine(_folder, Kept, $"{number}");
     private string FilesOf(int number) => Path.Combine(FolderOf(number), "files");
 
     /// <summary>Once per second: a program that is ready starts as soon as he is out of the car.</summary>

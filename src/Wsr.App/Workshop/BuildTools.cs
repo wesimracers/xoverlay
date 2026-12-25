@@ -21,6 +21,9 @@ namespace Wsr.App.Workshop;
 /// <param name="settings">His settings file, which a new program has to understand.</param>
 internal sealed class BuildTools(IWeb web, string folder, string commit, string version, Func<bool> gameRuns, Func<bool> drives, string settings) : IWorkshopTools, IDisposable
 {
+    /// <summary>Beside the other things of this Windows user.</summary>
+    public const string Place = "workshop";
+
     /// <summary>One fixed version, with the fingerprint from Microsoft's own list.</summary>
     private static readonly EarsDownload Sdk = new("https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-win-x64.zip",
         new EarsFile("sdk.zip", 303_609_984, "d88229e853e254122027af63a802d62bbc70e3e83779b1a7adfebb00def9c794"));
@@ -193,6 +196,17 @@ internal sealed class BuildTools(IWeb web, string folder, string commit, string 
             {
                 // A virus scanner looks at it. The next one goes with the next build.
             }
+        }
+    }
+
+    /// <summary>The program goes. What was changed for him is his; everything else, some gigabytes, can be fetched again.</summary>
+    public static void Leave(string folder)
+    {
+        if (!Directory.Exists(folder)) return;
+        foreach (var part in Directory.GetFileSystemEntries(folder).Where(static part => !Path.GetFileName(part).StartsWith(WorkshopDesk.Kept, StringComparison.Ordinal)))
+        {
+            Remove(part);
+            File.Delete(part);
         }
     }
 
