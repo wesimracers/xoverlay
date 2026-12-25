@@ -46,7 +46,7 @@ public enum PlaceKind : byte { Unknown, Turn, StraightAfterTurn, Share }
 public readonly record struct Place(PlaceKind Kind, int Turn, string Name, float Fraction)
 {
     /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
-    public bool HasName => Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
+    public bool HasName() => Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
 }
 
 /// <summary>A stretch where speech disturbs least: load 0 or 1, after a corner, ending 1.5 s before the driver brakes.</summary>

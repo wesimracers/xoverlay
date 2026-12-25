@@ -36,7 +36,7 @@ internal sealed class TrafficNotice() : Notice("traffic")
             }
         if (_place || Waits is not null || race.Now < _nextPlace) return;
         _nextPlace = race.Now + LookForPlace;
-        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(race.Prices.CheapestToBePassed()) is var place && place.HasName) Want(race, "traffic.cheapest", AsLongAsTrue, new(-1, place));
+        if (race.Prices.Known >= EnoughPasses && race.Track.PlaceAt(race.Prices.CheapestToBePassed()) is var place && place.HasName()) Want(race, "traffic.cheapest", AsLongAsTrue, new(-1, place));
     }
 
     protected override void Over(RaceState race, Remark remark)
@@ -75,7 +75,7 @@ internal sealed class GripNotice() : Notice("slippery-places")
             there = true;
             var (seconds, place) = (SecondsTo(race, stretch.From), race.Track.PlaceAt(stretch.From));
             // Was he there after it began? Then he has felt it himself.
-            if (!(seconds > Earliest) || !place.HasName || race.Now + seconds - LapTime(race) > stretch.Since) continue;
+            if (!(seconds > Earliest) || !place.HasName() || race.Now + seconds - LapTime(race) > stretch.Since) continue;
             Want(race, "grip.low", Math.Min(NewsFor, seconds - (Earliest / 2)), new(-1, place), forecast: new(300, Low: stretch.From));
             return;
         }
@@ -110,11 +110,11 @@ internal sealed class TrapNotice() : Notice("traps")
         var session = race.Session;
         var early = !session.IsRace || (session.TimeGone < session.TimeLimit / 3) || race.Frame.PlayerCar.LapsCompleted < race.Finish.LapsTotal / 3;
         if (race.Me < 0 || session.Phase != SessionPhase.Racing || session.Kind == SessionKind.Qualifying || _count == _told.Length || Waits is not null) return;
-        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && race.Track.PlaceAt(spot.Fraction).HasName) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), urgency: 3, tries: true);
+        if (race.Incidents.Approaching is { } spot && IsNew(spot.Fraction) && race.Track.PlaceAt(spot.Fraction).HasName()) Want(race, "hotspot", 7, new(-1, race.Track.PlaceAt(spot.Fraction)), urgency: 3, tries: true);
         else if (early)
             foreach (ref readonly var trap in race.Field.Traps)
             {
-                if (!IsNew(trap.Fraction) || !race.Track.PlaceAt(trap.Fraction).HasName || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
+                if (!IsNew(trap.Fraction) || !race.Track.PlaceAt(trap.Fraction).HasName() || SecondsTo(race, trap.Fraction) is not (> Nearest and < Farthest and var seconds)) continue;
                 Want(race, "trap", seconds - (Nearest / 2), new(-1, race.Track.PlaceAt(trap.Fraction)), urgency: 3, tries: true);
                 return;
             }

@@ -53,7 +53,7 @@ internal sealed partial class Blocks
             if (run > 0) all++;
             if (run > longest) (longest, from) = (run, part - run + 1);
         }
-        if (all is > 0 and <= FieldScout.Parts / 4 && race.Track.PlaceAt((from + (longest / 2f)) / FieldScout.Parts) is { HasName: true } place) Sheet.Where("damp_where", place);
+        if (all is > 0 and <= FieldScout.Parts / 4 && race.Track.PlaceAt((from + (longest / 2f)) / FieldScout.Parts) is var place && place.HasName()) Sheet.Where("damp_where", place);
     }
 
     /// <summary>When the rain comes, or while it rains when it ends, so that nobody has to read that out of a list. And how far the forecast looks when it does not say.</summary>
@@ -155,7 +155,7 @@ internal sealed partial class Blocks
         {
             var behind = -wind.WindSpeed * MathF.Cos(wind.WindFrom - race.Track.DirectionAt(corner.BrakingStart));
             var seconds = race.Curves.Seconds(race.Me, corner.BrakingStart - bit, corner.BrakingStart).Value;
-            if (corner.Slows && behind >= felt && seconds < shortest && race.Track.PlaceAt(corner.Apex).HasName) (worst, shortest) = (corner, seconds);
+            if (corner.Slows && behind >= felt && seconds < shortest && race.Track.PlaceAt(corner.Apex).HasName()) (worst, shortest) = (corner, seconds);
         }
         return worst;
     }

@@ -60,7 +60,7 @@ internal sealed class WheelNotice(Func<bool> isTaken) : Notice("too-much-wheel")
         var worst = 0f;
         _corner = 0;
         foreach (var (corner, passes) in _passes)
-            if (passes.Count(pass => pass.Seconds > TooLong) >= Often && passes[^1].Seconds > TooLong && passes.Sum(pass => pass.Seconds) is var sum && sum > worst && race.Track.PlaceOfCorner(corner).HasName)
+            if (passes.Count(pass => pass.Seconds > TooLong) >= Often && passes[^1].Seconds > TooLong && passes.Sum(pass => pass.Seconds) is var sum && sum > worst && race.Track.PlaceOfCorner(corner).HasName())
                 (worst, _corner, _degrees) = (sum, corner, passes.Where(pass => pass.Seconds > TooLong).Average(pass => pass.Degrees));
     }
 

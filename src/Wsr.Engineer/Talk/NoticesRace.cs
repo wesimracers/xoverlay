@@ -95,7 +95,7 @@ internal sealed class FightNotice() : Notice("fights")
         else if (race.Now - _since < FightsFor) return;
         else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
         // That he fights for a place he knows himself.
-        else if (topic.Place.HasName) Want(race, "race.yours", NewsFor, about);
+        else if (topic.Place.HasName()) Want(race, "race.yours", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
@@ -296,7 +296,7 @@ internal sealed class SavingNotice() : Notice("saving")
         }
         if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", AsLongAsTrue);
         else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", AsLongAsTrue);
-        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt: [var first, ..] } && race.Track.PlaceOfCorner(first).HasName && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
+        else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt: [var first, ..] } && race.Track.PlaceOfCorner(first).HasName() && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
         else Drop();
     }
 
