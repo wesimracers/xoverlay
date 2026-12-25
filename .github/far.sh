@@ -1,5 +1,3 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warn|rror\(s\)|arning\(s\)" | sort -u
-dotnet test tests/Wsr.App.Tests -c Release --no-build --blame-hang --blame-hang-timeout 100s --blame-hang-dump-type none --filter "FullyQualifiedName~QuietRace|FullyQualifiedName~GuardStart" --logger "console;verbosity=normal" 2>&1 | grep -v "^\s*at \|^\s*$" | tail -50 || bad=1
-[ -z "$bad" ]
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u | head -40; dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:" | cut -c1-900 | head -220; dotnet test tests/Wsr.Engineer.Tests -c Release --nologo -v q --no-build --logger 'console;verbosity=normal' 2>&1 | grep -vE "^\s+Passed |^\s*$|\[xUnit|Starting:|Discover|Finished:" | cut -c1-900 | head -220
