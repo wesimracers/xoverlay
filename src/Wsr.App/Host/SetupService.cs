@@ -39,8 +39,6 @@ internal sealed class SetupService(SetupLab lab, ShopDesk shops, string download
         }
     }
 
-    public bool NeedsEveryFrame => lab.IsTesting;
-
     public void Apply(AppSettings settings)
     {
         lab.Apply(settings.SetupLab);

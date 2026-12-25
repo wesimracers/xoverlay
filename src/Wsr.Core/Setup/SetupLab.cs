@@ -81,9 +81,6 @@ public sealed class SetupLab : ITestBench
 
     internal LabView View => _view;
 
-    /// <summary>Test runs with setups are under way. Any thread.</summary>
-    public bool IsTesting => _view.Test is not null;
-
     /// <summary>Another one whenever something has changed in here: cheap to compare after every frame.</summary>
     public object News => _view;
 
