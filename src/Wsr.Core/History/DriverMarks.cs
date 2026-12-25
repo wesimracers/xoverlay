@@ -29,9 +29,7 @@ public sealed class DriverMarks
     private DriverMark[]? Read()
     {
         Volatile.Write(ref _written, WrittenAt);
-        // What a damaged entry has lost arrives as null, and the app reads this at its start: an error here would leave him without the app.
-        return SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark)) is { } read
-            ? [.. read.OfType<DriverMark>().Select(mark => mark with { Name = mark.Name ?? "", Note = mark.Note ?? "" }).Where(mark => mark.DriverId > 0 || mark.Name.Length > 0)] : null;
+        return SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, HistoryJson.Default.ListDriverMark)) is { } read ? [.. read.Where(mark => mark is not null && (mark.DriverId > 0 || mark.Name.Length > 0))] : null;
     }
 
     private long WrittenAt => (SafeFile.WrittenAt(_path) ?? SafeFile.NoFile).Ticks;

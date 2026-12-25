@@ -160,9 +160,8 @@ public sealed class LapBook : RaceModule
     /// Seconds. Line and counter belong together when they are closer than Patience; what was no lap, iRacing takes back after
     /// five. The time of a lap can appear a little before the line (LMU) or up to WaitForTime after it.
     /// </summary>
-    private const double Patience = 7, EarlyTime = 3, WaitForTime = 4, LongestWait = 9, ShortestLap = 8, Unexplained = 15, OffTrack = 1.5, OldSign = 2, LookEvery = 0.5;
-    /// <summary>Seconds. Whoever was out of sight for so long may have done anything.</summary>
-    internal const double Unseen = 5;
+    private const double Patience = 7, EarlyTime = 3, WaitForTime = 4, LongestWait = 9, ShortestLap = 8, Unseen = 5, Unexplained = 15, OffTrack = 1.5, OldSign = 2,
+        LookEvery = 0.5;
     private readonly CarLaps[] _cars = new CarLaps[Frame.MaxCars];
     private readonly Watch[] _watches = new Watch[Frame.MaxCars];
     private readonly Dictionary<int, float> _classBest = [];

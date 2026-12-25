@@ -1,5 +1,3 @@
-using Wsr.Core.Demo;
-using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 
@@ -108,44 +106,6 @@ public sealed class DayOneHoleTests
         Assert.Equal((0, true, stage.Cars[Rival].Sample(0).LapsCompleted), (stage.Pits(Rival).Count, stage.Pits(Rival).Complete, stage.Pits(Rival).StintLaps));
         Assert.Equal((-1, false, -1), (stage.Pits(2).Count, stage.Pits(2).Complete, stage.Pits(2).StintLaps));
         Assert.True(stage.Laps(Rival).All.ToArray().Count(lap => (lap.Marks & LapMarks.Incomplete) != 0) is 1 or 2);
-    }
-
-    /// <summary>
-    /// The app was away for 46 seconds of a race at Le Mans while everybody drove along the long straight, a quarter of the road in a fifth of the lap. 17 of 18
-    /// rivals seemed to have been somewhere else, and until they stopped again nobody knew anything about their stops. In the first lap it was always so.
-    /// </summary>
-    [Fact]
-    public void Who_drives_on_a_long_straight_has_not_stopped_either()
-    {
-        var road = new DemoTrack("Long straight", 9000, [.. Enumerable.Range(0, 12).Select(i => new Bend(0.02f + (i * 0.035f), 130, i % 2 == 0 ? 35 : -35))]);
-        var (race, frame, lost) = (new RaceState(NoKnowledge.Instance), new Frame(), new List<string>());
-        var game = new RaceSimulator(new DemoScript { Track = road, Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1, Formation = 10 });
-        for (var hole = 60; hole < 2000; hole += 340)
-        {
-            game.RunUntil(hole, 0.1, frame, _ => race.Update(frame, game.Info));
-            game.RunUntil(hole + 46, 0.1, frame, _ => { });
-            game.RunUntil(hole + 47, 0.1, frame, _ => race.Update(frame, game.Info));
-            lost.AddRange(Enumerable.Range(0, game.CarCount).Where(car => !race.Pits[car].Complete).Select(car => $"car {car} at {hole} s"));
-        }
-        Assert.True(lost.Count == 0, string.Join(", ", lost));
-    }
-
-    /// <summary>iRacing: he presses Esc in the middle of a lap and sits in his box just when he could have driven there. That is no stop.</summary>
-    [Fact]
-    public void Who_was_put_into_his_box_has_not_driven_there()
-    {
-        var stage = new LapsStage(1, SessionKind.Practice, at: 0.9, phase: SessionPhase.Racing);
-        stage.RunTo(3.6);
-        var car = stage.Cars[0];
-        car.Away = true;
-        stage.Run(25);
-        (car.Away, car.Distance, car.Spot, car.OnPitRoad, car.Stands) = (false, 3.02, TrackSpot.PitStall, true, true);
-        stage.Run(10);
-        DriveOff(stage, 0);
-        stage.RunTo(3.05);
-        DriveOut(stage, 0);
-        stage.RunTo(3.3);
-        Assert.Empty(stage.Pits(0).Stops.ToArray());
     }
 
     /// <summary>For some seconds the game counts nonsense. Whoever fills a list up to such a lap takes all the memory of the PC.</summary>

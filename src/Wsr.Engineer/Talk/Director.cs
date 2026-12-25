@@ -281,7 +281,7 @@ public sealed partial class Director
         if (!notice.MayBeSilenced(remark)) return null;
         if (race.Orders.Muted.Contains(notice.Kind) || settings.SilentKinds.Contains(notice.Kind)) return "switched off by the driver";
         if (Calls.IsSilent(remark, notice.StartsSilent(remark))) return "such forecasts have to prove themselves first";
-        return remark.Urgency <= 1 ? null : _quiet ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
+        return remark.Urgency <= 1 ? null : _quiet || _now < _quietUntil ? "he was asked to be quiet" : notice.From(remark.Urgency) > settings.TalkLevel ? "not at this talk level" : null;
     }
 
     private static bool TellsTimes(string call) => call.StartsWith("lap.", StringComparison.Ordinal) || call.StartsWith("pace.", StringComparison.Ordinal) || call.StartsWith("coach", StringComparison.Ordinal) || call.StartsWith("target.", StringComparison.Ordinal);
@@ -296,6 +296,12 @@ public sealed partial class Director
         if (_now < remark.NotBefore && (!urgent || remark.Made is null)) return false;
         if (!urgent && _now - _silentSince < (free ? Math.Min(PauseInBox, Pause[remark.Urgency]) : Pause[remark.Urgency])) return false;
         if (!race.Frame.Player.Driving && !notice.InGarage) return false;
+        // On the way to the pits he hears of the stop, and nothing that has time.
+        if (remark.Urgency > 2 && _stops.Waiting)
+        {
+            remark.Why = "he was told to come in";
+            return false;
+        }
         var counts = notice.Counts && remark.Urgency > 1 && !free;
         if (counts && _credit < remark.Urgency - 2)
         {

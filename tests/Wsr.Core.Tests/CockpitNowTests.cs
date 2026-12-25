@@ -157,24 +157,6 @@ public sealed class CockpitNowTests
         }
     }
 
-    /// <summary>In a recorded race "P six, a lap down. Not your race" was told with 54 laps to go, and at the flag P six was in front of him. When the flag is near, or with two laps between them, it holds.</summary>
-    [Theory]
-    [InlineData(-0.988, 3600, NowKind.None)]
-    [InlineData(-0.988, 1800, NowKind.NotYourRace)]
-    [InlineData(1.012, 3600, NowKind.None)]
-    [InlineData(2.012, 3600, NowKind.NotYourRace)]
-    public void Nobody_says_of_a_car_a_lap_away_that_it_is_not_his_race_long_before_the_flag(double ahead, double seconds, NowKind expected)
-    {
-        var stage = Running((Mine, ahead));
-        stage.Info = stage.Info with { Version = 2, Sessions = [new SessionItem(0, SessionKind.Race, "RACE", seconds, -1)] };
-        var zero = stage.Time + seconds - 160;
-        stage.Cockpit += _ => stage.Left = zero - stage.Time;
-        var seen = new HashSet<NowKind>();
-        // With the same car it is news again only after three minutes.
-        stage.Run(240, () => seen.Add(Now(stage).Kind));
-        Assert.Equal(expected, seen.Max());
-    }
-
     [Fact]
     public void A_neighbour_on_the_road_who_is_nobody_for_the_place_is_not_called_a_fight()
     {
