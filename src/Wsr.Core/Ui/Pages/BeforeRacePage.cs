@@ -44,7 +44,7 @@ public sealed class BeforeRacePage : Page
         ui.PageTitle(Title);
         // Nothing for a moment is better than something wrong.
         if (_waiting) return;
-        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp, now);
+        DrawHeadline(ui, app.Service<IHelpDesk>().CheckUp ?? CheckUp.Fine, now);
         var asks = now.Stage == RaceStage.Practice && now.Needs.Any(need => need.IsOpen);
         if (asks) DrawNeeds(ui, now, asks);
         if (now.Stage is not (RaceStage.NoCar or RaceStage.Over)) DrawPlans(ui, app, now);
