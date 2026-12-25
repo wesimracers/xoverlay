@@ -267,6 +267,18 @@ public sealed class DebugServiceTests : WithFolder
         return all.ToArray();
     }
 
+    /// <summary>"He hardly ever says a word": the first thing to know is how he is set, and who hears and thinks for him.</summary>
+    [Fact]
+    public void How_the_engineer_is_set_stands_in_one_line()
+    {
+        using var room = new EngineerRoom();
+        room.Secrets.Write("xai", "xai-secret");
+        room.Apply(settings => (settings.Engineer.TalkLevel, settings.Engineer.QuickBrain.Model) = (TalkLevel.Quiet, "grok-quick"));
+        Assert.Matches("^Engineer: Quiet, AfterCorner, CalmPro, en\\. Speaks: Windows voice\\. Hears: Grok[^.]*\\. Thinks while he drives: Grok grok-quick, with more time: Grok.*\\.$", room.Service.InWords);
+        room.Apply(settings => settings.Engineer.On = false);
+        Assert.Equal("The engineer is off.", room.Service.InWords);
+    }
+
     /// <summary>He is off, or not allowed to talk yet: then nobody listens, and "I have pressed and nothing happened" needs its line all the same.</summary>
     [Theory]
     [InlineData(false, "YOU        (pressed the talk button)  [Your engineer is off. Switch him on on his page.]")]

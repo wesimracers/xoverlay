@@ -30,7 +30,7 @@ public sealed partial class Radio
     private void KeepQuestion(string text, Heard heard)
     {
         if (!Book.IsOn) return;
-        var meaning = heard.Kind != HeardKind.Unsure ? $"{heard.Kind} {heard.Topic}".TrimEnd().ToLowerInvariant() : _thinker.CanThink ? "not one of the sentences he knows, so the AI is asked" : "not one of the sentences he knows";
+        var meaning = heard.Kind != HeardKind.Unsure ? $"{heard.Kind} {heard.Topic}".TrimEnd().ToLowerInvariant() : heard.Car is { HasComplaint: true } ? "how his car feels" : _thinker.CanThink ? "not one of the sentences he knows, so the AI is asked" : "not one of the sentences he knows";
         // The free ears have a line of their own.
         var ears = _setup.Parts.Listener is { } who and not LocalEars.Id ? $"; heard by {AiFaults.NameOf(who)}" : "";
         Book.Say(You, text, meaning + ears + _kept);

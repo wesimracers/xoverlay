@@ -298,7 +298,8 @@ public sealed class DebugBookTests : WithFolder
     [Fact]
     public void Every_session_has_a_folder_that_says_what_it_is()
     {
-        var (book, evening, screen) = (Book(), new IRacingEvening(), "qualifying");
+        var (evening, screen) = (new IRacingEvening(), "qualifying");
+        var book = new DebugBook(Root, RunAtOnce.Instance, _clock) { Free = _ => _free, Version = "1.3.4.2+3f2a1bc", Engineer = () => $"Engineer: Normal, and it is {screen}." };
         // The overlays are painted after the book has seen a picture: what stands on the screen is that of the one before.
         void Paint() => screen = evening.Frame.SessionIndex == 1 ? "the race" : "qualifying";
         book.Set(true, 5000);
@@ -313,6 +314,8 @@ public sealed class DebugBookTests : WithFolder
         Assert.All(Folders, name => Assert.Matches("^261224-1[89]\\d{4}_demo-park-full_demo-prototype_race$", name));
         var (first, second) = (Path.Combine(Root, Folders[0]), Path.Combine(Root, Folders[1]));
         Assert.Contains("iRacing 2026.12.16.02, Demo Park Full, Demo Prototype, Race", File.ReadAllText(Path.Combine(first, "read-me.txt")), StringComparison.Ordinal);
+        Assert.StartsWith("wesimracers 1.3.4.2+3f2a1bc has written this from 24 December 2026, 18:00:00 on", File.ReadAllText(Path.Combine(first, "read-me.txt")), StringComparison.Ordinal);
+        Assert.Contains("Engineer: Normal, and it is qualifying.", File.ReadAllLines(Path.Combine(first, "read-me.txt")));
         Assert.Equal(["18:00:12  lap 0    YOU        How is my fuel?  [question fuel, voice/001_180012.wav]", "18:00:12  lap 0    HE         Fuel for / twelve laps."], File.ReadAllLines(Path.Combine(first, "talk.txt")));
         Assert.Equal(["18:00:01", "[relative]", "  qualifying | +1.2", "[fuel]", "  FUEL", ""], File.ReadAllLines(Path.Combine(first, "overlays.txt")));
         Assert.Equal(["[relative]", "  the race | +1.2", "[fuel]", "  FUEL", ""], File.ReadAllLines(Path.Combine(second, "overlays.txt"))[1..]);

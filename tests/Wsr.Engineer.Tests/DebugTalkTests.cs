@@ -44,6 +44,7 @@ public sealed class DebugTalkTests : WithFolder
         stage.Run(0.8).Up();
         stage.UntilSilent();
         stage.Ask("", held: 0.1).Run(2);
+        stage.Ask("The rear steps out in the slow corners.").UntilSilent();
 
         Assert.Equal(
         [
@@ -53,6 +54,7 @@ public sealed class DebugTalkTests : WithFolder
             $"HE         Fuel for ...  [answer of the AI, began after 1.5 s, cut off: \"{Fuel}\"]",
             "YOU        Thanks.  [noted; heard by stage; voice/003_180009.wav, 0.7 s]",
             "YOU        (a short tap)",
+            "YOU        The rear steps out in the slow corners.  [how his car feels; heard by stage; voice/004_180013.wav, 0.9 s]",
         ], Talk);
         // All that the microphone has heard, as a file that every program plays.
         var (sound, rate) = Wav.Read(File.ReadAllBytes(Path.Combine(Place, "voice", "001_180001.wav")));
