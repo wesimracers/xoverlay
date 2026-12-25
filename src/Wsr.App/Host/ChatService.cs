@@ -127,16 +127,11 @@ internal sealed class ChatVoice(ChatSound sound, Func<EngineerSettings> settings
         }
     }
 
-    /// <summary>The last one for the language, because the engineer takes the first, or the one the driver has chosen for him.</summary>
     private async Task<string> VoiceForAsync(EngineerSettings engineer, CancellationToken stop)
     {
         // The first look only starts the search: Windows takes a moment to list its voices.
         for (var look = 0; look < 20 && sound.Voice.Voices.Count == 0; look++) await Task.Delay(LookEvery, stop).ConfigureAwait(false);
-        var fitting = Speaking(engineer.Language);
-        if (fitting.Count == 0) fitting = Speaking(engineer.Language.Split('-')[0]);
-        return (fitting.LastOrDefault(voice => voice.Name != engineer.VoiceName) ?? fitting.LastOrDefault())?.Name ?? "";
-
-        List<VoiceInfo> Speaking(string language) => [.. sound.Voice.Voices.Where(voice => voice.Languages.Any(own => own.StartsWith(language, StringComparison.OrdinalIgnoreCase)))];
+        return AiServices.OtherVoiceFor(sound.Voice.Voices, engineer);
     }
 }
 

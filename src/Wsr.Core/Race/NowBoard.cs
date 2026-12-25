@@ -401,8 +401,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
     {
         topic = NowTopic.None;
         var (first, last) = Race.Strategy.Window;
-        // On its last lap there is nothing to choose any more: "any lap 27–27" beside "box this lap" would be two answers.
-        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last;
+        // On its last lap there is nothing to choose any more, nor when he is called in: "any lap 24–27" beside "box this lap" would be two answers.
+        var isOpen = first > 0 && Frame.PlayerCar.Lap >= first && Frame.PlayerCar.Lap < last && !Race.Strategy.CallsIn;
         // Until it closes it stands in the quiet line.
         _windowTold = isOpen && (_windowTold || IsTold(NowKind.StopWindow));
         if (!isOpen || _windowTold) return false;

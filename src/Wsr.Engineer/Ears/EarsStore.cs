@@ -2,7 +2,7 @@ using System.IO.Compression;
 using Wsr.Core.Net;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
-using Wsr.Engineer.Ai.OpenAi;
+using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Ears;
 
@@ -178,7 +178,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
         if (file.Length == download.File.Size) return null;
         var from = file.Length;
         using var answer = await web.FollowAsync(from == 0 ? WebCall.Get(download.Address) : WebCall.Get(download.Address, new WebHeader("Range", $"bytes={from}-")), stop).ConfigureAwait(false);
-        if (answer.Status is 408 or 429 or >= 500) return Math.Max(BusyPause, OpenAiErrors.Wait(answer, clock.GetUtcNow())?.TotalSeconds ?? 0);
+        if (answer.Status is 408 or 429 or >= 500) return Math.Max(BusyPause, AiFaults.WaitOf(answer, clock.GetUtcNow())?.TotalSeconds ?? 0);
         // Not every server goes on in the middle. Then it begins again.
         var goesOn = answer.Status == 206 && answer.Header("Content-Range").StartsWith($"bytes {from}-", StringComparison.OrdinalIgnoreCase);
         if (from > 0 && !goesOn && answer.Status is 206 or 416)

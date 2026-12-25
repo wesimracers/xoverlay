@@ -380,6 +380,20 @@ public sealed class EngineerServiceTests
         Assert.StartsWith("He answers when", desk.Missing, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "", "Your spending limit is reached. Your ChatGPT plan, fixed sentences and the Windows voice go on.")]
+    [InlineData(false, "Your spending limit is reached, so he cannot answer questions now.", "Your spending limit is reached. Fixed sentences and the Windows voice go on.")]
+    public void At_his_spending_limit_the_plan_he_pays_anyway_goes_on(bool hasPlan, string missing, string state)
+    {
+        using var room = new EngineerRoom();
+        if (hasPlan) room.SignIn();
+        else room.Secrets.Write("anthropic", Key);
+        Directory.CreateDirectory(Path.Combine(room.Folder, "costs"));
+        File.WriteAllText(Path.Combine(room.Folder, "costs", $"{DateTime.Now:yyyy-MM}.txt"), $"time;session;service;model;US dollars;exact or about\n{DateTime.Now:yyyy-MM-dd} 00:00:01;0011AABB;openai;gpt-live;6;exact");
+        room.Apply(settings => settings.Engineer.MonthlyLimit = 5);
+        Assert.Equal((missing, state), (((IRaceQuestions)room.Service).Missing, room.Service.State.Text));
+    }
+
     [Fact]
     public void A_touch_of_the_talk_button_that_means_nothing_else_marks_the_moment()
     {
@@ -414,7 +428,7 @@ internal sealed class EngineerRoom : IDisposable
     public OverlayContext Screen { get; }
     public QuickVoice Voice { get; init; } = new();
     public CountedSound Sound { get; } = new();
-    public EngineerLogins Logins { get; }
+    public EngineerLogins Logins { get; private set; }
     /// <summary>The free ones, which are not on this PC unless a test puts them there.</summary>
     public LocalEars? Ears { get; set; }
     public ConcurrentQueue<string> Opened { get; } = new();
@@ -433,6 +447,13 @@ internal sealed class EngineerRoom : IDisposable
     {
         change?.Invoke(Settings);
         Service.Apply(Settings.Copy());
+    }
+
+    /// <summary>With his ChatGPT plan, before anybody has asked for the service.</summary>
+    public void SignIn()
+    {
+        Secrets.Write("openai-plan", """{"Client":"app","Plan":true,"Access":"a","Refresh":"r","Identity":"i","Expires":4000000000,"Earliest":0}""");
+        Logins = new EngineerLogins(Secrets, new ChatGptSignIn(Web, Secrets, Opened.Enqueue));
     }
 
     public bool Press(int held = 0)

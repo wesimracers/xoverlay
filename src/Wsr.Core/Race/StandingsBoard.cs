@@ -396,7 +396,7 @@ public sealed class StandingsBoard : RaceModule
     private ref (float Behind, double At) AtLine(int car, int lap) => ref _atLine[(car * KeptLaps) + (lap % KeptLaps)];
 
     /// <summary>It is in the pits, or has been there or lost time on the road since it was at the line on this lap.</summary>
-    private bool HasLost(int car, int lap) => Race.Pits[car] is var pits && (pits.InLane || pits.Visiting || (lap >= 1 && double.MaxNumber(pits.LeftAt, _cars[car].LateAt) >= AtLine(car, lap).At));
+    private bool HasLost(int car, int lap) => Race.Pits[car] is var pits && (pits.IsIn || (lap >= 1 && double.MaxNumber(pits.LeftAt, _cars[car].LateAt) >= AtLine(car, lap).At));
 
     /// <summary>Seconds a car is behind another one of its class in the race, whole laps included. NaN when unknown, and when it is in front by now.</summary>
     private float Behind(int car, int ahead)

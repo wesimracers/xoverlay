@@ -240,7 +240,11 @@ internal sealed class RowReader
             if (car.InWorld && (isEarly || isBehindTheLine)) (car.LapsCompleted, car.Lap) = (laps - 1, car.Lap - 1);
             _pictured[i] = (car.LapsCompleted, place);
         }
-        if (isHis && frame.PlayerCar.InWorld) FillPicturedCar(frame.Player, row, frame.PlayerCar.Spot);
+        if (isHis && frame.PlayerCar.InWorld)
+        {
+            FillDriving(frame.Player, row);
+            frame.Player.InPitStall = frame.PlayerCar.Spot == TrackSpot.PitStall;
+        }
         frame.Player.Incidents = row.Whole("PlayerCarMyIncidentCount");
         FillSurroundings(frame, row);
     }
@@ -257,10 +261,12 @@ internal sealed class RowReader
         frame.TimeRemaining = state == SessionPhase.Racing && _flagAt.TryGetValue(frame.SessionIndex, out var flag) && time >= flag ? Math.Max(0, limit - (time - flag)) : double.NaN;
     }
 
-    private static void FillPicturedCar(PlayerSample player, in Row row, TrackSpot spot)
+    /// <summary>What the game tells of the car in the picture of a replay too.</summary>
+    private static void FillDriving(PlayerSample player, in Row row)
     {
-        (player.Driving, player.InPitStall) = (true, spot == TrackSpot.PitStall);
+        player.Driving = true;
         (player.Throttle, player.Brake, player.Steering) = (row.Single("Throttle"), row.Single("Brake"), row.Single("SteeringWheelAngle"));
+        // The whole way from lock to lock.
         if (row.Single("SteeringWheelAngleMax") is > 0 and var wholeWay) player.SteeringLock = wholeWay / 2;
         (player.Gear, player.Rpm, player.Speed) = ((sbyte)row.Whole("Gear", 0), row.Single("RPM"), row.Single("Speed"));
         (player.ForwardSpeed, player.SideSpeed, player.Heading) = (row.Single("VelocityX"), row.Single("VelocityY"), Around(row.Single("YawNorth")));
@@ -270,28 +276,17 @@ internal sealed class RowReader
     private void FillCar(Frame frame, in Row row, double time)
     {
         var player = frame.Player;
-        player.Driving = true;
-        player.Throttle = row.Single("Throttle");
-        player.Brake = row.Single("Brake");
+        FillDriving(player, row);
         player.ClutchPedal = 1 - row.Single("Clutch");      // the game counts how far it grips
         player.Handbrake = row.Single("HandbrakeRaw");
-        player.Steering = row.Single("SteeringWheelAngle");
-        // The whole way from lock to lock.
-        if (row.Single("SteeringWheelAngleMax") is > 0 and var wholeWay) player.SteeringLock = wholeWay / 2;
         player.SteeringTorque = row.Single("SteeringWheelTorque");
-        player.Gear = (sbyte)row.Whole("Gear", 0);
-        player.Rpm = row.Single("RPM");
         if (row.Single("PlayerCarSLShiftRPM") is > 0 and var shift) player.ShiftRpm = shift;
-        player.Speed = row.Single("Speed");
-        player.ForwardSpeed = row.Single("VelocityX");
-        player.SideSpeed = row.Single("VelocityY");
         player.YawRate = row.Single("YawRate");
         player.Pitch = row.Single("Pitch");
         player.Roll = row.Single("Roll");
         player.LatAccel = row.Single("LatAccel");
         player.LongAccel = row.Single("LongAccel");
         player.VertAccel = row.Single("VertAccel");
-        player.Heading = Around(row.Single("YawNorth"));
         player.CurrentLapTime = LapTime(row, time);
         if (row.Yes("LapDeltaToBestLap_OK")) player.DeltaToBest = row.Single("LapDeltaToBestLap");
         player.FuelUseKgPerHour = row.Single("FuelUsePerHour");

@@ -65,7 +65,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             var engineer = _settings.Engineer;
             if (!shift.MayTalk) return Attention("He stays silent until you have read the note on his page.");
             if (_speaker.Problem.Length > 0) return Attention(_speaker.Problem);
-            if (!_costs.MaySpend) return Attention("Your spending limit is reached. Fixed sentences and the Windows voice go on.");
+            if (!_costs.MaySpend) return Attention($"Your spending limit is reached. {(MayThink(parts.Quick.Part ?? parts.Deep.Part) ? "Your ChatGPT plan, fixed" : "Fixed")} sentences and the Windows voice go on.");
             if (shift.VoiceFault is { } fault) return Attention(parts.Mouth.Part is null or ILocalVoice ? fault.Message : $"{fault.Message} Windows speaks meanwhile.");
             // Only what he has chosen himself can be missing. Without any key the engineer is complete too, he only knows less.
             (ProviderChoice, string)[] all = [(engineer.Voice, parts.Voice.Missing), (engineer.QuickBrain, parts.Quick.Missing), (engineer.DeepBrain, parts.Deep.Missing), (engineer.Ears, parts.Ears.Missing)];
@@ -88,6 +88,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             static ServiceState Attention(string text) => new(Health.Attention, text);
         }
     }
+
+    /// <summary>At the driver's own limit only what costs him nothing goes on.</summary>
+    private bool MayThink(IBrain? brain) => brain is { CostsNothing: true } || (brain is not null && _costs.MaySpend);
 
     // ---- for the chat, any thread ----
 
@@ -133,7 +136,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         var drives = _with.Drives();
         _past.Tidy(drives);
         // Without the engineer too: then in fixed sentences.
-        _writer.Look(_settings, _shift is { MayTalk: true } && _costs.MaySpend && _parts is { } parts ? parts.Deep : Nobody, drives);
+        _writer.Look(_settings, _shift is { MayTalk: true } && _parts is { } parts && MayThink(parts.Deep.Part) ? parts.Deep : Nobody, drives);
         if (_shift is not { } shift) return;
         Arrange(_settings);
         shift.Tick();
@@ -215,7 +218,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
 
     public string Missing => _shift is not { MayTalk: true } || _parts is not { } parts ? "Switch your engineer on, and you can ask him about any lap, stop or rival."
         : parts.Quick.Part is null && parts.Deep.Part is null ? "With a key for an AI you can ask him about any lap, stop or rival."
-        : !_costs.MaySpend ? "Your spending limit is reached, so he cannot answer questions now."
+        : !MayThink(parts.Quick.Part) && !MayThink(parts.Deep.Part) ? "Your spending limit is reached, so he cannot answer questions now."
         : _with.Drives() ? "He answers when you are out of the car." : "";
 
     public IReadOnlyList<RaceAnswer> About(string session) => _answers.GetValueOrDefault(session) ?? [];

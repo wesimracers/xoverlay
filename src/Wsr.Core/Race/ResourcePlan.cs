@@ -100,7 +100,7 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     private ResourcePlan Other => Kind == ResourceKind.Fuel ? Race.Energy : Race.Fuel;
 
     /// <summary>-1 in the pits, and when nobody knows.</summary>
-    private int StopsIfOut => Race.Pits[_me] is { Complete: true, InLane: false, Visiting: false } pits ? pits.Count : -1;
+    private int StopsIfOut => Race.Pits[_me] is { Complete: true, IsIn: false } pits ? pits.Count : -1;
 
     public override void Reset()
     {
