@@ -144,27 +144,3 @@ internal sealed class TablePicture
         return count;
     }
 }
-
-/// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
-/// <param name="wide">These letters are wider by the factor.</param>
-internal sealed class WideFonts(string wide, float factor) : IFontSource
-{
-    private readonly BuiltInFonts _ours = new();
-
-    public IFontFace? Find(string family, int weight) => family == "Wide" ? new Face(_ours.Find(BuiltInFonts.Family, weight)!, wide, factor) : null;
-
-    private sealed class Face(IFontFace ours, string wide, float factor) : IFontFace
-    {
-        private readonly HashSet<int> _wide = [.. wide.Select(letter => ours.GlyphIndex(letter))];
-        public string Family => "Wide";
-        public int Weight => ours.Weight;
-        public float UnitsPerEm => ours.UnitsPerEm;
-        public float Ascent => ours.Ascent;
-        public float Descent => ours.Descent;
-        public float CapHeight => ours.CapHeight;
-        public float XHeight => ours.XHeight;
-        public int GlyphIndex(int codepoint) => ours.GlyphIndex(codepoint);
-        public float Advance(int glyph) => ours.Advance(glyph) * (_wide.Contains(glyph) ? factor : 1);
-        public void Outline(int glyph, IOutlineSink sink) => ours.Outline(glyph, sink);
-    }
-}

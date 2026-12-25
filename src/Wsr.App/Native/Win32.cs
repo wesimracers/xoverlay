@@ -157,6 +157,9 @@ internal static unsafe partial class User32
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32")]
+    public static partial int GetSystemMetrics(int index);
+
+    [LibraryImport("user32")]
     public static partial short GetAsyncKeyState(int key);
 
     [LibraryImport("user32")]
@@ -244,6 +247,10 @@ internal static unsafe partial class Gdi32
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool BitBlt(nint target, int x, int y, int width, int height, nint source, int sourceX, int sourceY, uint operation);
 
+    [LibraryImport("gdi32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GdiFlush();
+
     [LibraryImport("gdi32", EntryPoint = "CreateFontW", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint CreateFont(int height, int width, int escapement, int orientation, int weight, uint italic, uint underline, uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision, uint quality, uint pitchAndFamily, string face);
 
@@ -283,6 +290,9 @@ internal static partial class Kernel32
 
     [LibraryImport("kernel32")]
     public static partial nint GetCurrentProcess();
+
+    [LibraryImport("kernel32")]
+    public static partial int TerminateProcess(nint process, int result);
 
     [LibraryImport("kernel32")]
     public static partial nint GetCurrentThread();

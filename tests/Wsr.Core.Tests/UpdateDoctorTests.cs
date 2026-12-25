@@ -1,17 +1,20 @@
+using System.Text.Json.Serialization.Metadata;
 using Wsr.Core.Doctor;
 using Wsr.Core.Drawing;
+using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
 /// <summary>The look around before a race: right when it speaks, silent when it is not sure. And the report that holds nothing private.</summary>
 public sealed class UpdateDoctorTests
 {
+    private static readonly DateTimeOffset Now = new(2027, 1, 12, 18, 0, 0, TimeSpan.Zero);
+
     private static CheckUp Look(params Finding?[] findings) => CheckUp.Of([() => findings]);
 
     // ---- one line ----
@@ -158,10 +161,18 @@ public sealed class UpdateDoctorTests
         Assert.Equal((true, false), (found.Serious, Checks.PitRules(now, before, stops: false)!.Serious));
     }
 
+    private sealed class Remembers : IKnowledge
+    {
+        private readonly Dictionary<KnowledgeKey, KnowledgeDocument> _kept = [];
+
+        public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => (T?)_kept.GetValueOrDefault(key);
+        public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument => _kept[key] = document;
+    }
+
     [Fact]
     public void The_rules_of_the_last_race_in_this_car_are_compared_on_the_grid_and_only_there()
     {
-        var knowledge = new KeptKnowledge();
+        var knowledge = new Remembers();
 
         List<string> Race(string car, string tag, SessionKind kind = SessionKind.Race)
         {

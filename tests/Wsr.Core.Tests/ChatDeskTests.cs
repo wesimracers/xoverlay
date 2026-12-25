@@ -13,7 +13,7 @@ using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class ChatDeskTests : WithFolder
+public sealed class ChatDeskTests : IDisposable
 {
     private const string Validate = "https://id.twitch.tv/oauth2/validate", Subscribe = "https://api.twitch.tv/helix/eventsub/subscriptions", Write = "https://api.twitch.tv/helix/chat/messages";
     private readonly FakeWeb _web = new();
@@ -22,6 +22,7 @@ public sealed class ChatDeskTests : WithFolder
     private readonly FakeVoice _voice = new();
     private readonly FakeEars _ears = new("thanks, box in two laps");
     private readonly AppSettings _settings = new() { Chat = { Twitch = true } };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-chat-{Guid.NewGuid():N}");
     private readonly List<string> _links = [], _notices = [];
     private int _pictures;
     private volatile int _beats;
@@ -42,10 +43,10 @@ public sealed class ChatDeskTests : WithFolder
         });
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         _desk.DisposeAsync().AsTask().Wait(3000);
-        base.Dispose();
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
     }
 
     private ChatView View => _desk.View;
@@ -104,21 +105,12 @@ public sealed class ChatDeskTests : WithFolder
 
     private int Answers => _web.Calls.Count(call => call.Address == Write);
 
-    /// <summary>The page with the real desk behind it.</summary>
-    private Stage Page()
-    {
-        var app = new StandInApp();
-        app.Settings.Chat = _settings.Chat;
-        app.Extras.Insert(0, _desk);
-        return new Stage(app, [new ChatPage()], height: 3000);
-    }
-
     /// <summary>Lets the page look at the desk a few times, as it does every second.</summary>
-    private async Task LookAt(Stage page)
+    private async Task LookAt(ChatWindow page)
     {
         for (var i = 0; i < 4; i++)
         {
-            page.Send(default);
+            page.Happen(default);
             await _desk.DoneAsync();
             _time.Advance(0.6);
             await _desk.DoneAsync();
@@ -363,12 +355,12 @@ public sealed class ChatDeskTests : WithFolder
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        var page = Page();
+        var page = new ChatWindow(_settings, _desk);
         page.Click("Write an answer, or record it");
         await Dictate();
         await LookAt(page);
         Assert.Equal("thanks, box in two laps", _panel.Draft);
-        Assert.Contains("thanks, box in two laps", page.Texts);
+        Assert.Contains("thanks, box in two laps", page.Shown);
     }
 
     [Fact]
@@ -376,7 +368,7 @@ public sealed class ChatDeskTests : WithFolder
     {
         var line = await Connect();
         await Seen(line, "1", "Mark", "hello");
-        var page = Page();
+        var page = new ChatWindow(_settings, _desk);
         page.Click("Write an answer, or record it");
         page.Type("on my way");
         await LookAt(page);
@@ -386,7 +378,7 @@ public sealed class ChatDeskTests : WithFolder
         await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
         await LookAt(page);
         Assert.Equal("", _panel.Draft);
-        Assert.Contains("Write an answer, or record it", page.Texts);
+        Assert.Contains("Write an answer, or record it", page.Shown);
     }
 
     [Fact]
@@ -453,8 +445,8 @@ public sealed class ChatDeskTests : WithFolder
         await Dictate();
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);
-        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection."), step: 0);
-        Assert.Equal(("Probably not sent: no connection.", "thanks, box in two laps"), (_panel.Note, _panel.Draft));
+        await _time.Until(() => _voice.Said.Contains("Probably not sent: no connection.") && _panel.Note == "Probably not sent: no connection.", step: 0);
+        Assert.Equal("thanks, box in two laps", _panel.Draft);
         line.Arrive(Message("9", "Driver", "thanks, box in two laps", user: "100"));
         await _time.Until(() => _panel.Note == "Sent to Mark on Twitch.", step: 0);
     }
@@ -514,7 +506,7 @@ public sealed class ChatDeskTests : WithFolder
         _web.On(Write, 401, "{}").On("https://id.twitch.tv/oauth2/token", 400, """{"status":400,"message":"Invalid refresh token"}""");
         Press(CommandKind.SendReply);
         await _time.Until(() => _voice.Said.Contains(certain), step: 0);
-        Assert.Equal("Not sent: The Twitch login has ended. Please sign in again.", _panel.Note);
+        await _time.Until(() => _panel.Note == "Not sent: The Twitch login has ended. Please sign in again.", step: 0);
         _time.Advance(3);
         _web.On(Write, _ => throw new WebFault(WebFaultKind.NoConnection, "gone"));
         Press(CommandKind.SendReply);
@@ -863,7 +855,7 @@ public sealed class ChatDeskTests : WithFolder
         Press(CommandKind.Mark);
         await _time.Until(() => _notices.Count == 1);
         Assert.Equal("No mark in Twitch: please sign in on the chat page", _notices[0]);
-        Assert.Contains("Sign in with Twitch", Page().Texts);
+        Assert.Contains("Sign in with Twitch", new ChatWindow(_settings, _desk).Shown);
     }
 
     [Fact]
@@ -873,7 +865,7 @@ public sealed class ChatDeskTests : WithFolder
         _web.On(Validate, 200, """{"login":"driver","user_id":"100"}""").On("https://api.twitch.tv/helix/users?login=nobody", 200, """{"data":[]}""");
         _desk.Apply(_settings);
         await _time.Until(() => View.Services.GetValueOrDefault(ChatPlatform.Twitch)?.Health == Health.Attention);
-        Assert.DoesNotContain("Sign in again", Page().Texts);
+        Assert.DoesNotContain("Sign in again", new ChatWindow(_settings, _desk).Shown);
     }
 
     [Fact]

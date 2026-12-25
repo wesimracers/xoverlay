@@ -77,6 +77,7 @@ public sealed class TrafficRadar : RaceModule
 
     /// <summary>The gap to the car ahead shrinks dangerously fast: at most 5 s away and closing by 0.8 s per second for two seconds, or what the driver has chosen.</summary>
     public bool ClosingFast { get; private set; }
+    public int ClosingCar { get; private set; } = -1;
     public float ClosingGap { get; private set; } = float.NaN;
     /// <summary>Seconds the traffic has cost the player so far, an estimate.</summary>
     public float TimeLost { get; private set; }
@@ -100,7 +101,7 @@ public sealed class TrafficRadar : RaceModule
         StopClosing();
     }
 
-    private void StopClosing() => (ClosingFast, ClosingGap) = (false, float.NaN);
+    private void StopClosing() => (ClosingFast, ClosingCar, ClosingGap) = (false, -1, float.NaN);
 
     public override void Forget(int car) => _trail.Break(car);
 
@@ -269,7 +270,7 @@ public sealed class TrafficRadar : RaceModule
                 found = true;
                 // Several cars in one accident, or two side by side, are one alarm.
                 if (!ClosingFast) Race.Events.Add(RaceEventKind.ClosingFast, me, row.Car, row.Interval);
-                (ClosingFast, ClosingGap, _closingUntil) = (true, row.Interval, Race.Now + 1);
+                (ClosingFast, ClosingCar, ClosingGap, _closingUntil) = (true, row.Car, row.Interval, Race.Now + 1);
                 break;
             }
         }

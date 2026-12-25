@@ -1,5 +1,4 @@
 using Wsr.Core.Overlays;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 using Wsr.Core.Web;
 using Wsr.Engineer.Talk;
@@ -16,8 +15,8 @@ internal sealed class WebService : WebHost, IAppService
     public string Name => "Stream and phone";
 
     public ServiceState State => !On ? ServiceState.Off
-        : Problem.Length > 0 ? new ServiceState(ObsIsCutOff ? Health.Broken : Health.Attention, Problem)
-        : new ServiceState(Health.Good, Open switch { 0 => "Ready, no page is open", 1 => "1 page is open", var open => $"{open} pages are open" });
+        : Problem.Length > 0 ? new ServiceState(ObsIsCutOff ? ServiceHealth.Broken : ServiceHealth.Attention, Problem)
+        : new ServiceState(ServiceHealth.Good, Open switch { 0 => "Ready, no page is open", 1 => "1 page is open", var open => $"{open} pages are open" });
 
     public bool Handle(AppCommand command) => false;
 }

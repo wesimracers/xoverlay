@@ -1,18 +1,19 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Wsr.App.Guard;
 using Wsr.App.Input;
 using Wsr.App.Native;
 using Wsr.Core.Buttons;
 using Wsr.Core.Guard;
 using Wsr.Core.Settings;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
 /// <summary>On a real desktop, with a program that plays a game and one that plays a rude pop-up. Needs a session with a screen.</summary>
 [Collection(Alone.Name)]
-public sealed class QuietRaceTests : WithFolder
+public sealed class QuietRaceTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-quiet").FullName;
     private readonly List<Process> _started = [];
 
     [Fact]
@@ -86,6 +87,43 @@ public sealed class QuietRaceTests : WithFolder
         input.KeyFlags = up;
         InputApi.SendInput(1, &input, sizeof(SentInput));
     }
+
+    [Fact]
+    public void What_was_hidden_comes_back_after_the_race_also_when_the_app_fell_over_meanwhile() => OnWindowThread(() =>
+    {
+        var (game, popup, file) = (Copy("WsrFakeGame"), Copy("WsrFakePopup"), Path.Combine(_folder, "quiet.json"));
+        var settings = new AppSettings { Shield = new ShieldSettings { Games = ["WsrFakeGame"], OwnActionGrace = 0 } };
+        uint before = 0, after = 0;
+        FocusTimeout(ref before);
+        Process running;
+        byte[] left;
+        using (var guard = new QuietRace(action => action(), _folder))
+        {
+            guard.Apply(settings);
+            running = Start(game, $"game 12 \"{popup}\"");
+            Pump(() => guard.Interruptions.Any(item => item is { Program: "WsrFakePopup", Result: InterruptionResult.Hidden }), 8);
+            left = File.ReadAllBytes(file);
+        }
+        // This one has put everything back in good order. As it is without that:
+        Pump(() => Shows("WsrFakePopup"), 3);
+        var hidden = Assert.Single(JsonSerializer.Deserialize(left, QuietJson.Default.QuietChanges)!.Moved!);
+        User32.ShowWindowAsync((nint)hidden.Window, 0);
+        File.WriteAllBytes(file, left);
+        using var next = new QuietRace(action => action(), _folder);
+        next.Apply(settings);
+        Pump(() => false, 1.5);
+        next.Check();
+        Assert.False(Shows("WsrFakePopup"));        // he is still racing
+        running.WaitForExit(15000);
+        Pump(() =>
+        {
+            next.Check();
+            return Shows("WsrFakePopup");
+        }, 3);
+        Assert.True(Shows("WsrFakePopup"));
+        FocusTimeout(ref after);
+        Assert.Equal((before, false), (after, File.Exists(file)));
+    });
 
     [Fact]
     public void A_program_that_a_button_starts_stays_in_front_of_the_game() => OnWindowThread(() =>
@@ -177,13 +215,13 @@ public sealed class QuietRaceTests : WithFolder
         if (failed is not null) throw new InvalidOperationException(failed.Message, failed);
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         foreach (var process in _started.Where(process => !process.HasExited).Concat(((string[])["WsrFakePopup", "WsrFakePopup2", "WsrFakeTool", "WsrFakeStarter"]).SelectMany(Process.GetProcessesByName)))
         {
             process.Kill();
             process.WaitForExit(3000);
         }
-        base.Dispose();
+        Directory.Delete(_folder, recursive: true);
     }
 }

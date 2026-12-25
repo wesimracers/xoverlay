@@ -6,7 +6,6 @@ using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
-using Wsr.Tests;
 using static Wsr.Core.Tests.SetupStage;
 
 namespace Wsr.Core.Tests;

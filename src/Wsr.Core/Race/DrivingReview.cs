@@ -41,10 +41,8 @@ internal sealed record LapReview(LapDriving Lap, CornerPass[] Passes, int[] Rear
 /// <summary>Looks at one lap. Runs in the background, knows nothing but what it is given, and gives the same answer every time.</summary>
 internal sealed class DrivingReview
 {
-    /// <summary>Pedals: from here on a foot is on them.</summary>
-    public const float BrakeOn = 0.05f, ThrottleOn = 0.1f;
-    /// <summary>A braking worth the name reaches Hard.</summary>
-    private const float BrakeOff = 0.03f, Hard = 0.15f, ThrottleOff = 0.05f, FullThrottle = 0.95f;
+    /// <summary>Pedals: from here on they are used; a braking worth the name reaches Hard.</summary>
+    private const float BrakeOn = 0.05f, BrakeOff = 0.03f, Hard = 0.15f, ThrottleOn = 0.1f, ThrottleOff = 0.05f, FullThrottle = 0.95f;
     /// <summary>Hertz. Hands and sensors tremble faster than a car can react.</summary>
     public const float Cutoff = 6;
     /// <summary>10 degrees of the steering wheel: the driver has turned in.</summary>

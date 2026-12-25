@@ -287,17 +287,6 @@ internal sealed class FakeGame
         (wheel[240], wheel[241]) = (car.Compounds[i], car.Compounds[i]);
     }
 
-    /// <summary>A simulated race goes on and the game shows it. Nobody has read it yet.</summary>
-    /// <param name="timing">The table with all cars is new too. It comes only five times per second.</param>
-    public void Follow(RaceSimulator race, double seconds, Frame truth, bool timing)
-    {
-        race.Step(seconds, truth);
-        Show(race, truth);
-        Now += seconds;
-        if (timing) WriteTiming();
-        WriteInstruments();
-    }
-
     /// <summary>Writes a simulated race as the game would show it at this moment.</summary>
     /// <param name="truth">The frame the simulator has just written.</param>
     public void Show(RaceSimulator race, Frame truth)

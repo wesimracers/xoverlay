@@ -3,7 +3,6 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -14,9 +13,9 @@ public sealed class StrategyRaceTests
     private static DemoScript Real(DemoScript script) => script with { TyreSeconds = 20, SeriesTag = "", Plants = [.. script.Plants, new Plant(PlantKind.LateLaunch, 0, float.MaxValue, Strength: 1.3f)] };
 
     /// <summary>What a driver knows who has raced here before with this car.</summary>
-    private static KeptKnowledge Known(DemoScript script)
+    private static Notebook Known(DemoScript script)
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         notes.Save(new KnowledgeKey("pit-loss", script.Sim, "demo-park"), new LaneNote(19.5f, 0, 0.3f, 40), StrategyJson.Default.LaneNote);
         foreach (var type in script.Field)
             notes.Save(new KnowledgeKey("pit-crew", script.Sim, "", type.Class.CarPath), new CrewNote([new CrewRule(script.SeriesTag, false, 2.18f, script.TyreSeconds, false, 1.3f)]), StrategyJson.Default.CrewNote);
@@ -59,7 +58,7 @@ public sealed class StrategyRaceTests
     [Fact]
     public void The_first_plan_is_there_within_a_lap_when_the_fuel_is_known_from_before()
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         Play(DemoScript.Dry, 1000, notes, static (_, _) => { }).Race.Keep();
         var spoke = double.NaN;
         Play(DemoScript.Dry with { Seed = 3 }, 200, notes, (race, _) =>

@@ -60,11 +60,11 @@ internal sealed class UpdateService : IAppService, IHelpDesk
 
     public string Name => UpdatesPage.Name;
 
-    public ServiceState State => Crashed ? new(Health.Waiting, "It closed by itself the last time. There is a report about it.")
-        : !CanUpdate || !_wanted ? new(Health.Off, $"Version {Version}")
-        : Update.News is { } news ? new(Health.Good, $"Version {news.Version} is out. You decide when.")
-        : _memory.DidNotStart ? new(Health.Waiting, $"{_memory.Unwanted} did not start here, so {Version} is back.")
-        : new(Health.Good, $"Version {Version}");
+    public ServiceState State => Crashed ? new(ServiceHealth.Waiting, "It closed by itself the last time. There is a report about it.")
+        : !CanUpdate || !_wanted ? new(ServiceHealth.Off, $"Version {Version}")
+        : Update.News is { } news ? new(ServiceHealth.Good, $"Version {news.Version} is out. You decide when.")
+        : _memory.DidNotStart ? new(ServiceHealth.Waiting, $"{_memory.Unwanted} did not start here, so {Version} is back.")
+        : new(ServiceHealth.Good, $"Version {Version}");
 
     private double Uptime => Stopwatch.GetElapsedTime(_started).TotalSeconds;
 

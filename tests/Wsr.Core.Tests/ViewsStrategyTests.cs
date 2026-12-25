@@ -3,7 +3,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 

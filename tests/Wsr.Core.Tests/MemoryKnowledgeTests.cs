@@ -2,14 +2,19 @@ using System.Text.Json.Serialization;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Util;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
-public sealed class MemoryKnowledgeTests : WithFolder
+public sealed class MemoryKnowledgeTests : IDisposable
 {
     private static readonly KnowledgeKey Pace = new("pace", Sim.IRacing, "iracing-435", "acuraarx06gtp");
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"wsr-{Guid.NewGuid():N}");
     private readonly Later _worker = new();
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     [Fact]
     public void What_is_saved_is_there_at_once_and_after_a_restart()
@@ -23,6 +28,31 @@ public sealed class MemoryKnowledgeTests : WithFolder
         Assert.Equal("2026.12.16.02", after.GameBuild);
         Assert.Equal(DateTimeOffset.Now, after.SavedAt, TimeSpan.FromMinutes(1));
         Assert.Null(Open().Load(Pace with { Car = "other" }, LearnedJson.Default.Learned));
+    }
+
+    /// <summary>Both are signed in for days, each with his own copy of the app on the shared folder. They drive one after the other.</summary>
+    [Fact]
+    public void What_another_user_of_the_folder_has_learned_meanwhile_is_not_lost()
+    {
+        Open().Save(Pace, new Learned([1], []), LearnedJson.Default.Learned);
+        _worker.Finish();
+        var (anna, ben, wet) = (Open(), Open(), Pace with { Topic = "wet" });
+        _worker.Finish();
+        Assert.Null(ben.Load(wet, LearnedJson.Default.Learned));
+        Drive(anna, Pace, 2);
+        Drive(anna, wet, 3);
+        Drive(ben, Pace, 4);
+        Drive(ben, wet, 5);
+        Drive(anna, Pace, 6);
+        Assert.Equal([1, 2, 4, 6], Open().Load(Pace, LearnedJson.Default.Learned)!.Laps);
+        Assert.Equal([3, 5], Open().Load(wet, LearnedJson.Default.Learned)!.Laps);
+
+        void Drive(KnowledgeStore store, KnowledgeKey key, float lap)
+        {
+            Thread.Sleep(20);       // the clock of the files is a coarse one
+            store.Save(key, new Learned([.. store.Load(key, LearnedJson.Default.Learned)?.Laps ?? [], lap], []), LearnedJson.Default.Learned);
+            _worker.Finish();
+        }
     }
 
     [Fact]
@@ -202,10 +232,12 @@ public sealed class MemoryKnowledgeTests : WithFolder
     [Fact]
     public void A_full_disk_loses_nothing_until_the_app_ends()
     {
-        var store = new KnowledgeStore(RefusingDisk(), _worker);
+        File.WriteAllText(_folder, "a file where the folder should be");
+        var store = Open();
         store.Save(Pace, new Learned([5], []), LearnedJson.Default.Learned);
         _worker.Finish();
         Assert.Equal(5, store.Load(Pace, LearnedJson.Default.Learned)!.Laps[0]);
+        File.Delete(_folder);
     }
 
     private KnowledgeStore Open()

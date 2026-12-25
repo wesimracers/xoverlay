@@ -16,9 +16,8 @@ public sealed class RaceFinish : RaceModule
     private const double Patience = 120, Clearly = 3;
     /// <summary>So many different races of the leader are played, and at most so many numbers above and below the mean are looked at.</summary>
     private const int Runs = 40, Widest = 200;
-    /// <summary>Seconds: a stint and the loss of a stop while nobody of the class has shown them yet.</summary>
-    internal const float UsualStint = 3000;
-    private const double UsualLoss = 65;
+    /// <summary>Seconds: a stint and the loss of a stop while the class has not shown them yet.</summary>
+    private const double UsualStint = 3000, UsualLoss = 65;
     /// <summary>What a stop takes even when only a drop of fuel is missing, as a share of a full one; what a car takes at least that has come in, needed or not, as a share of a tank; and seconds that nobody knows of every stop.</summary>
     private const double ShortStop = 0.43, AnyStop = 0.5, StopNoise = 12;
     /// <summary>Share of a lap that a car on dry tyres still gains until the track is dry. One step of wetness takes at least DryingStep seconds, and until then the pace may be wrong by WetDoubt.</summary>
@@ -199,8 +198,11 @@ public sealed class RaceFinish : RaceModule
     private void CountDown(in Plan mine)
     {
         LapsToGo = (float)(LapsTotal - mine.Distance);
+        // The way to the line is known to the metre. The half lap that a tank must last beyond a clock would be one stop too many here, for whoever
+        // has filled just enough. And on the last lap nobody comes in any more, however long he has been out.
         var driving = LapsToGo * mine.Pace;
-        SecondsToGo = (float)Math.Max(0, driving + Lost(mine, driving, 0, out _));
+        var stops = LapsToGo > 1 || mine.InLane > 0 ? Lost(mine, driving - (mine.Pace / 2), 0, out _) : 0;
+        SecondsToGo = (float)Math.Max(0, driving + stops);
     }
 
     /// <summary>

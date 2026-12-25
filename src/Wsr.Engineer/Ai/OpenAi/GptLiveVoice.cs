@@ -20,6 +20,8 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
 
     public string Provider => OpenAiModels.Key;
     public LiveVoiceTraits Traits { get; } = new(24_000, 24_000, SpeaksExactly: false, BillsWhileOpen: true);
+    public IReadOnlyList<string> Models => OpenAiModels.Live;
+
     public Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop)
     {
         stop.ThrowIfCancellationRequested();
@@ -28,7 +30,7 @@ public sealed class GptLiveVoice(IWeb web, ICredentials keys, ISpending spending
     }
 
     /// <param name="reading">Makes clips instead of talking with somebody.</param>
-    internal LiveTalk Open(LiveVoiceRequest request, bool reading) => new(this, request with { Model = request.Model.Length > 0 ? request.Model : OpenAiModels.Live[0] }, reading, _clock);
+    internal LiveTalk Open(LiveVoiceRequest request, bool reading) => new(this, request with { Model = request.Model.Length > 0 ? request.Model : Models[0] }, reading, _clock);
 
     internal async Task<LiveLine> BuildLineAsync(LiveVoiceRequest request, ReadOnlyMemory<byte> start, CancellationToken stop) => spending.MaySpend
         ? await LiveLine.OpenAsync(web, OpenAiCalls.With(await _calls.KeyAsync(stop)), start, request.Model, spending, _clock, stop)

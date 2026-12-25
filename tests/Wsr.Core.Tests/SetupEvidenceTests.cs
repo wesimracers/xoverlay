@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Setup;
 using static Wsr.Core.Tests.SetupStage;

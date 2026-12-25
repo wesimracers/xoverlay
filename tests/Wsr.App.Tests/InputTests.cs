@@ -9,8 +9,15 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
 
+/// <summary>There is only one keyboard, and a window of another test in front would change what keys do. So these tests run alone.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class OneKeyboard
+{
+    public const string Name = "keyboard";
+}
+
 /// <summary>Real keys on a real Windows. Uses keys that no keyboard has, and two numbers that are no keys at all, so nothing else on the PC reacts.</summary>
-[Collection(Alone.Name)]
+[Collection(OneKeyboard.Name)]
 public sealed unsafe partial class InputTests
 {
     private const string NoKeyName = "VK0xE8", NoOtherKeyName = "VK0x97";
@@ -94,6 +101,19 @@ public sealed unsafe partial class InputTests
         loop.Dispose();
         Assert.False(IsDown(NoKey));
         Send(F14, false);
+    }
+
+    /// <summary>As after a crash, or after somebody has ended the app in the task manager while a button was held.</summary>
+    [Fact]
+    public void What_an_app_that_fell_over_has_held_down_goes_up_with_the_next_start()
+    {
+        Send(NoKey, true);
+        Send(NoOtherKey, true);
+        WaitFor(() => IsDown(NoKey) && IsDown(NoOtherKey), "both keys down");
+        var settings = Settings(Line("Key:F14", ActionKind.SendKeys, NoKeyName));
+        using (var loop = new InputLoop(new Host(), NoGames, settings, Situation.None)) WaitFor(() => !IsDown(NoKey), "the key that this app presses up");
+        Assert.True(IsDown(NoOtherKey));    // that is somebody else's
+        Send(NoOtherKey, false);
     }
 
     /// <summary>The whole PC waits for this answer with every key.</summary>

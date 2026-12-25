@@ -12,7 +12,7 @@ public sealed class OtherAiMouthTests
     private const string GoogleCall = "https://generativelanguage.googleapis.com/v1beta/interactions?alt=sse", XAiLine = "wss://api.grok.com/v1/tts?";
     private const string Done = """{"interaction":{"status":"completed","usage":{"total_input_tokens":9,"total_output_tokens":50}},"event_type":"interaction.completed"}""";
     private readonly FakeWeb _web = new();
-    private readonly FakeSpending _till = new();
+    private readonly OtherAiTill _till = new();
 
     [Fact]
     public async Task Google_speaks_a_sentence_while_it_is_still_being_made()
@@ -29,7 +29,7 @@ public sealed class OtherAiMouthTests
         Assert.Equal("gemini-3.8-flash-lite-tts", body.GetProperty("model").GetString());
         Assert.Equal("Box this lap . Fuel only, 25 °C + 2.", body.GetProperty("input")[0].GetProperty("content")[0].GetProperty("text").GetString());
         Assert.Equal("""{"speech_config":[{"voice":"Kore","language":"pt-BR"}]}""", body.GetProperty("generation_config").GetRawText());
-        Assert.Equal([new AiUsage("google", "gemini-3.8-flash-lite-tts", FreshTokens: 9, AudioOutTokens: 50)], _till.All);
+        Assert.Equal([new AiUsage("google", "gemini-3.8-flash-lite-tts", FreshTokens: 9, AudioOutTokens: 50)], _till.Usages);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class OtherAiMouthTests
         var error = await Assert.ThrowsAsync<AiException>(() => ListenAsync(new GeminiMouth(_web, new OtherAiKeys(), _till), "Box this lap.", "", "en"));
 
         Assert.Equal(kind, error.Error.Kind);
-        Assert.True(Assert.Single(_till.All) is { AudioOutTokens: > 0, Guessed: true });
+        Assert.True(Assert.Single(_till.Usages) is { AudioOutTokens: > 0, Guessed: true });
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class OtherAiMouthTests
 
         Assert.Equal(XAiLine + "language=es-MX&voice=leo&codec=pcm&sample_rate=24000&optimize_streaming_latency=1", line.Address);
         Assert.Contains(new WebHeader("Authorization", "Bearer key-of-xai"), line.Headers);
-        Assert.Equal([new AiUsage("xai", "grok-tts", Characters: 18), new AiUsage("xai", "grok-tts", Characters: 8)], _till.All);
+        Assert.Equal([new AiUsage("xai", "grok-tts", Characters: 18), new AiUsage("xai", "grok-tts", Characters: 8)], _till.Usages);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class OtherAiMouthTests
 
         Assert.Contains("language=pt-PT&voice=eve&", line.Address, StringComparison.Ordinal);
         Assert.Single(_web.Calls);
-        Assert.Empty(_till.All);
+        Assert.Empty(_till.Usages);
         line.Arrive(XAiSound([1, 2]));
         line.Arrive("""{"type":"audio.done"}""");
         Assert.Single(await ListenAsync(grok, "Fica mais duas voltas.", "eve", "pt-PT"));
@@ -128,7 +128,7 @@ public sealed class OtherAiMouthTests
         Assert.Equal([3, 4], pieces.SelectMany(piece => piece));
         Assert.True(old.Disposed);
         Assert.Contains("Stay out.", await fresh.Sent(), StringComparison.Ordinal);
-        Assert.Equal(2, _till.All.Count);
+        Assert.Equal(2, _till.Usages.Count);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class OtherAiMouthTests
         next.Arrive(XAiSound([3, 4]));
         next.Arrive("""{"type":"audio.done"}""");
         Assert.Equal([3, 4], (await ListenAsync(mouth, "Box now.", "", "en")).SelectMany(piece => piece));
-        Assert.Equal(2, _till.All.Count);
+        Assert.Equal(2, _till.Usages.Count);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class OtherAiMouthTests
             });
         }
 
-        Assert.Equal([("google", true), ("xai", false)], _till.All.Select(usage => (usage.Provider, usage.Guessed)));
+        Assert.Equal([("google", true), ("xai", false)], _till.Usages.Select(usage => (usage.Provider, usage.Guessed)));
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class OtherAiMouthTests
         Assert.Empty(await ListenAsync(new GeminiMouth(_web, new OtherAiKeys(), _till), text, "", "en"));
         Assert.Empty(await ListenAsync(new GrokMouth(_web, new OtherAiKeys(), _till), text, "", "en"));
         Assert.Empty(_web.Calls);
-        Assert.Empty(_till.All);
+        Assert.Empty(_till.Usages);
     }
 
     [Fact]
@@ -234,7 +234,7 @@ public sealed class OtherAiMouthTests
             Assert.Equal("own_limit", (await Assert.ThrowsAsync<AiException>(() => ListenAsync(mouth, "Box now.", "", "en"))).Error.Code);
 
         Assert.Empty(_web.Calls);
-        Assert.Single(_till.All);
+        Assert.Single(_till.Usages);
     }
 
     private static string GoogleSound(byte[] pcm) => $$$"""{"index":0,"delta":{"type":"audio","mime_type":"audio/l16","data":"{{{Convert.ToBase64String(pcm)}}}"},"event_type":"step.delta"}""";

@@ -169,7 +169,7 @@ public sealed class LmuTextTests
             var setup = new SetupOnCar(later, () => now);
             Assert.False(setup.Look(false, false, path, "McLaren 720S LMGT3 Evo"));
             setup.Forget();
-            later.Finish();
+            later.Job!();
             Assert.False(setup.Look(false, false, path, "Ferrari 296 LMGT3 Evo"));
             Assert.Null(setup.Sheet);
         }
@@ -177,6 +177,13 @@ public sealed class LmuTextTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    private sealed class Later : Wsr.Core.Util.IWorker
+    {
+        public Action? Job;
+
+        public void Run(Action job) => Job = job;
     }
 
     [Fact]

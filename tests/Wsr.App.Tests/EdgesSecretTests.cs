@@ -1,12 +1,15 @@
 using System.Text;
 using Wsr.App.Windows;
-using Wsr.Tests;
 
 namespace Wsr.App.Tests;
 
-public sealed class EdgesSecretTests : WithFolder
+public sealed class EdgesSecretTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-edges-").FullName;
+
     private string File => Path.Combine(_folder, "secrets.dat");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
     public void A_login_is_there_after_a_restart_and_cannot_be_read_in_the_file()

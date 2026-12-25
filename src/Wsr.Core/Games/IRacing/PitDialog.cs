@@ -17,6 +17,8 @@ public readonly record struct PitState(bool CanSend, PitService Services, float 
     }
 }
 
+public enum PitSet : byte { Done, NotAccepted, NotNow }
+
 /// <summary>
 /// Sets one order for the next stop, step by step: one message, then look until the game shows it, then the next one. So
 /// "done" means that the game has it, not that it was sent.
@@ -37,28 +39,28 @@ public sealed class PitDialog(float? litres, PitService? services, int? tyre, Fu
     private float _fuelBefore = float.NaN;
     private int _extra;
 
-    public async Task<PitOrderResult> RunAsync(CancellationToken stop)
+    public async Task<PitSet> RunAsync(CancellationToken stop)
     {
         var (failed, sent, isSure) = (0, 0, false);
         while (true)
         {
             stop.ThrowIfCancellationRequested();
-            if (await look().ConfigureAwait(false) is not { CanSend: true } before) return PitOrderResult.NotNow;
+            if (await look().ConfigureAwait(false) is not { CanSend: true } before) return PitSet.NotNow;
             if (Next(before) is not { } message)
             {
                 // With its automatic fuel the game soon puts its own amount in place of ours.
-                if (isSure || litres is null || (before.Services & PitService.AutoFuel) == 0) return PitOrderResult.Done;
+                if (isSure || litres is null || (before.Services & PitService.AutoFuel) == 0) return PitSet.Done;
                 isSure = true;
                 for (var i = 0; i < Looks * 2; i++) await pause().ConfigureAwait(false);
                 continue;
             }
-            if (isSure || failed == Tries || sent++ == MostMessages) return PitOrderResult.NotAccepted;
+            if (isSure || failed == Tries || sent++ == MostMessages) return PitSet.NotAccepted;
             send(message);
             var now = before;
             for (var i = 0; i < Looks && Next(now) == message && !IsRoundedDown(now, before); i++)
             {
                 await pause().ConfigureAwait(false);
-                if (await look().ConfigureAwait(false) is not { CanSend: true } newer) return PitOrderResult.NotNow;
+                if (await look().ConfigureAwait(false) is not { CanSend: true } newer) return PitSet.NotNow;
                 now = newer;
             }
             if (message == Filling) _fuelBefore = before.Fuel;

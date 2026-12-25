@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Wsr.Core.Net;
 using Wsr.Engineer.Ai;
 using Wsr.Engineer.Ai.OpenAi;
@@ -14,7 +15,7 @@ public sealed class OpenAiSignInTests : IDisposable
     private const string Everything = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
     private static readonly RSA OpenAi = RSA.Create(1024);
     private readonly FakeWeb _web = new();
-    private readonly MemorySecrets _secrets = new();
+    private readonly FakeSecrets _secrets = new();
     private readonly ManualClock _clock = new();
     private readonly DotNetWeb _browser = new();
     private readonly List<Dictionary<string, string>> _asked = [];
@@ -286,12 +287,12 @@ public sealed class OpenAiSignInTests : IDisposable
     public async Task A_full_disk_or_a_short_failure_does_not_end_the_race_without_an_engineer()
     {
         var app = await SignedIn();
-        _secrets.BeforeWrite = _ => throw new IOException("There is not enough space on the disk.");
+        _secrets.DiskFull = true;
         _clock.Advance(3601);
         _web.On(Tokens, 200, Answer("access-2", "refresh-2"));
         Assert.Equal("access-2", await app.TokenAsync(default));
         // An hour later the next one is made with the key that is only in memory, and then the disk has room again.
-        _secrets.BeforeWrite = null;
+        _secrets.DiskFull = false;
         _clock.Advance(3601);
         _web.On(Tokens, _ => throw new WebFault(WebFaultKind.NoConnection, "no net")).On(Tokens, 200, Answer("access-3", "refresh-3"));
         Assert.Equal(AiErrorKind.Network, (await Fails(app.TokenAsync(default).AsTask())).Kind);

@@ -77,7 +77,7 @@ public sealed partial class PitBook : RaceModule
     private const double Flicker = 5, LeftForGood = 1, Blink = 10, Hole = 2, LeastLost = 8;
     internal const double LongAway = 20;
     /// <summary>Metres. A car that has moved less stands; one that has moved more than it can drive was towed.</summary>
-    private const float Standstill = 0.05f;
+    private const float Standstill = 0.05f, FastestCar = 130;
     /// <summary>Metres per second, where the game itself tells the speed: its place can stand still in the pit lane while the car drives.</summary>
     private const float Creeping = 0.3f;
     private readonly CarPits[] _cars = new CarPits[Frame.MaxCars];
@@ -219,7 +219,7 @@ public sealed partial class PitBook : RaceModule
         {
             // Too far, too fast or too long out of sight: nobody saw it drive in.
             var moved = Apart(sample.LapFraction, watch.Place) * length;
-            var drove = gap < Blink ? moved < (TrafficTrail.FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
+            var drove = gap < Blink ? moved < (FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
             if (!drove && gap >= Blink && _started && !(sample.PitStops >= 0 && sample.PitStops == pits.Count)) LoseTrack(pits, ref watch);
             Enter(car, ref watch, sample, between, drove);
             watch.Blind = !(gap < Hole) && !isNew;
@@ -249,7 +249,21 @@ public sealed partial class PitBook : RaceModule
     }
 
     /// <summary>It has come as far as at its best pace: there was no time for the pits.</summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * Race.Laps[car].Best)) < LeastLost;
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample) => Math.Abs(sample.SeenAt - watch.SeenAt - (Way(watch, sample) * BestPace(car, sample))) < LeastLost;
+
+    /// <summary>
+    /// Its best lap may be one that nobody saw, so the word of the game counts too. The start and a stop can have made all of its first
+    /// laps slow: then only the others of its class tell how fast it could have been.
+    /// </summary>
+    private float BestPace(int car, in CarSample sample)
+    {
+        const int oneOfThemIsClean = 4;
+        var best = float.MinNumber(Race.Laps[car].Best, sample.BestLap);
+        if (sample.LapsCompleted >= oneOfThemIsClean) return best;
+        for (var other = 0; other < Frame.CarCount; other++)
+            if (Info.Driver(other)?.ClassId == Info.Driver(car)?.ClassId) best = float.MinNumber(best, Frame.Cars[other].BestLap);
+        return best;
+    }
 
     /// <summary>Laps since it was last seen.</summary>
     private static double Way(in Watch watch, in CarSample sample) => sample.LapsCompleted - watch.Laps + (double)sample.LapFraction - watch.Place;
@@ -268,7 +282,9 @@ public sealed partial class PitBook : RaceModule
         var open = Race.Session.IsRace ? Race.Session.Racing && !Race.Laps[car].Finished : Race.Session.Phase < SessionPhase.Checkered;
         (watch.Open, watch.Told, watch.Driven) = (true, false, drove && open);
         (watch.EnteredAt, watch.Shown, watch.OutAt) = (seen ? at : double.NaN, 0, double.NaN);
-        (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (sample.Lap, sample.Tyre, 0, false);
+        // Who came in unseen can be behind the line by now. On nearly every track the way in lies before it: he came on the lap before.
+        var isBehindTheLine = !(sample.SeenAt - watch.SeenAt < Hole) && sample.LapFraction < 0.5f && !(Race.Track.PitEntry < sample.LapFraction);
+        (watch.Lap, watch.Tyre, watch.Stood, watch.Neutralised) = (isBehindTheLine ? sample.Lap - 1 : sample.Lap, sample.Tyre, 0, false);
         watch.Stops = _cars[car].Count;
         (watch.FuelIn, watch.EnergyIn, watch.Penalties) = (float.IsNaN(watch.Fuel) ? float.NaN : _cars[car].FuelIn, float.IsNaN(watch.Energy) ? float.NaN : _cars[car].EnergyIn, sample.PenaltyCount);
         (watch.StillPlace, watch.StillFrom) = (sample.LapFraction, at);

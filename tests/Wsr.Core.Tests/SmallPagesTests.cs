@@ -11,10 +11,14 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>Every page of the app in a small and in a large window, and with nothing but the keyboard.</summary>
-public sealed class SmallPagesTests : WithFolder
+public sealed class SmallPagesTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-pages").FullName;
+
     // A few laps of a small field are enough here and ready at once.
     static SmallPagesTests() => Preview.Scene = (DemoScript.Dry with { Field = [(DemoScript.Gtp, 3), (DemoScript.Gt3, 3)], Player = 1 }, 100);
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private Stage Open(string page, Action<StandInApp>? prepare = null, int width = 1180, int height = 820, float scale = 1)
     {

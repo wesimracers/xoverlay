@@ -31,6 +31,7 @@ public interface ILiveVoice
 {
     string Provider { get; }
     LiveVoiceTraits Traits { get; }
+    IReadOnlyList<string> Models { get; }
 
     Task<ILiveVoiceSession> ConnectAsync(LiveVoiceRequest request, CancellationToken stop);
 }

@@ -3,10 +3,10 @@ using Wsr.Core.History;
 using Wsr.Core.Model;
 using Wsr.Core.Net;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;
+using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Audio;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
@@ -47,8 +47,9 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     {
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
-        _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows);
+        var costs = _costs = new CostBook(folder, () => _settings.Engineer);
+        _services = new AiServices(web, logins, costs, new OtherParts(id => new OpenAiBrain(web, logins, costs, plan: id != "openai"), () => new OpenAiEars(web, logins, costs),
+            () => new OpenAiMouth(web, logins, costs), () => new GptLiveVoice(web, logins, costs), () => windows));
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -75,7 +76,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
             };
             var hears = parts.Ears.Part is not null || parts.Voice.Part is not (null or CascadeVoice);
             var spent = _costs.Session.Usd;
-            return new ServiceState(Health.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
+            return new ServiceState(ServiceHealth.Good, (parts.Quick.Part ?? parts.Deep.Part) switch
             {
                 { } brain when hears => $"{speaks}, thinks with {NameOf(brain.Provider)}{(spent >= 0.005m ? $", ${spent:F2} in this session" : "")}",
                 { } => $"{speaks}. {parts.Ears.Missing}",
@@ -83,7 +84,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
                 _ => $"{speaks}, only fixed sentences",
             });
 
-            static ServiceState Attention(string text) => new(Health.Attention, text);
+            static ServiceState Attention(string text) => new(ServiceHealth.Attention, text);
         }
     }
 

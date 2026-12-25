@@ -530,12 +530,34 @@ public sealed class PagesTests
         }
     }
 
+    /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
+    private sealed class WideFonts : IFontSource
+    {
+        private readonly BuiltInFonts _ours = new();
+
+        public IFontFace? Find(string family, int weight) => family == "Wide" ? new Face(_ours.Find(BuiltInFonts.Family, weight)!) : null;
+
+        private sealed class Face(IFontFace ours) : IFontFace
+        {
+            public string Family => "Wide";
+            public int Weight => ours.Weight;
+            public float UnitsPerEm => ours.UnitsPerEm;
+            public float Ascent => ours.Ascent;
+            public float Descent => ours.Descent;
+            public float CapHeight => ours.CapHeight;
+            public float XHeight => ours.XHeight;
+            public int GlyphIndex(int codepoint) => ours.GlyphIndex(codepoint);
+            public float Advance(int glyph) => ours.Advance(glyph) * ("+~-BMWPOSLACR".Any(letter => ours.GlyphIndex(letter) == glyph) ? 1.6f : 1);
+            public void Outline(int glyph, IOutlineSink sink) => ours.Outline(glyph, sink);
+        }
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("Wide")]
     public void Nothing_in_the_Relative_is_cut_off_whatever_the_font(string font)
     {
-        var fonts = new FontSet([new BuiltInFonts(), new WideFonts("+~-BMWPOSLACR", 1.6f)], BuiltInFonts.Family);
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
         var race = SampleRace.Make(Preview.Scene.Script, Preview.Scene.Seconds);
         var relative = AllOverlays.Create()[0];
         var style = new OverlayStyle(relative.Spec, new OverlaySettings(), new LookSettings { Font = font }, race.Race.Info, fonts, 16);

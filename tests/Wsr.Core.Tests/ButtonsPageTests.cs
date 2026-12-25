@@ -1,11 +1,12 @@
 using System.Text;
 using Wsr.Core.Buttons;
-using Wsr.Core.Drawing;
 using Wsr.Core.Model;
 using Wsr.Core.Settings;
 using Wsr.Core.Ui;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
 using Wsr.Tests;
+using Wsr.Tests.Shared;
 using static Wsr.Core.Tests.ButtonsBench;
 
 namespace Wsr.Core.Tests;
@@ -13,22 +14,17 @@ namespace Wsr.Core.Tests;
 /// <summary>The page in the hands of a driver, with a wheel that exists only here.</summary>
 public sealed class ButtonsPageTests
 {
-    private readonly Stage _stage;
+    private readonly PageStage _stage;
     private readonly Wheel _wheel = new();
 
     public ButtonsPageTests()
     {
-        _stage = Open();
+        _stage = new PageStage([new ButtonsPage()], height: 2600);
+        _stage.Offer<IButtonDesk>(_wheel);
+        _stage.Offer<IEngineerDesk>(new StandInApp());
     }
 
-    private Stage Open(int width = 1180, Action<ButtonSettings>? prepare = null)
-    {
-        var app = new StandInApp { Extras = { _wheel } };
-        prepare?.Invoke(app.Settings.Buttons);
-        return new Stage(app, [new ButtonsPage()], width, height: 2600);
-    }
-
-    private ButtonSettings Buttons => _stage.App.Settings.Buttons;
+    private ButtonSettings Buttons => _stage.Settings.Buttons;
 
     private sealed class Wheel : IButtonDesk
     {
@@ -55,12 +51,12 @@ public sealed class ButtonsPageTests
     [Fact]
     public void A_screen_reader_hears_every_control_that_the_keyboard_can_reach()
     {
-        _stage.Send(default);
-        PagesTests.Hear(_stage.Ui, () => _stage.Send(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
+        _stage.Draw();
+        PagesTests.Hear(_stage.Ui, () => _stage.Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
         _stage.Click("Press a key in the game");
         _wheel.Press("Joy:wheel-hub:Button 8");
-        _stage.Send(default);
-        PagesTests.Hear(_stage.Ui, () => _stage.Send(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
+        _stage.Draw();
+        PagesTests.Hear(_stage.Ui, () => _stage.Draw(new UiEvent(UiEventKind.Key, Key: UiKey.Tab)));
     }
 
     [Fact]
@@ -81,7 +77,7 @@ public sealed class ButtonsPageTests
     {
         _stage.Click("Press a key in the game");
         _wheel.Press("Joy:wheel-hub:Button 8");
-        _stage.Send(default);
+        _stage.Draw();
         Assert.True(_stage.Shows("Choose the key."));
         _stage.Click("Add");                                // does nothing yet
         Assert.Empty(Buttons.Profiles[0].Mappings);
@@ -106,12 +102,12 @@ public sealed class ButtonsPageTests
         Assert.True(_stage.Shows("Nothing here yet"));
         _stage.Click("Press a key in the game");
         _wheel.Press("");
-        _stage.Send(default);
+        _stage.Draw();
         Assert.True(_stage.Shows("Nothing came."));
         _stage.Click("Try again");
         _wheel.Press("Joy:wheel-hub:Button 8");
-        _stage.ClickBeside("New button", right: -26);             // the arrow beside it
-        Assert.Equal((0, 0, 0), (_stage.App.Saves, Buttons.Devices.Count, Buttons.Profiles[0].Mappings.Count));
+        _stage.Click("New button", right: -26);             // the arrow beside it
+        Assert.Equal((0, 0, 0), (_stage.Saves, Buttons.Devices.Count, Buttons.Profiles[0].Mappings.Count));
     }
 
     [Fact]
@@ -120,7 +116,7 @@ public sealed class ButtonsPageTests
         Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20"));
         _stage.Click("Add a button");
         _wheel.Press("Joy:wheel-hub:Button 8");
-        _stage.Send(default);
+        _stage.Draw();
         Assert.True(_stage.Shows("This button already has a job. Here it is."));
         _stage.Click("Give this button one more job");
         _stage.Click("Take a free one");
@@ -205,7 +201,7 @@ public sealed class ButtonsPageTests
     public void Removing_a_line_can_be_undone()
     {
         Buttons.Profiles[0].Mappings.Add(Send("Joy:wheel-hub:Button 8", "F20"));
-        _stage.App.Save();
+        _stage.Save();
         _stage.Click("Button 8");
         _stage.Click("Remove");
         Assert.Empty(Buttons.Profiles[0].Mappings);
@@ -226,10 +222,10 @@ public sealed class ButtonsPageTests
         Assert.Equal("Joy:wheel-hub:Button 17", Buttons.Profiles[0].Mappings[1].Input);
         Assert.Equal("wheel-hub", Buttons.Devices.Single().Id);
 
-        Stage Press(string input)
+        PageStage Press(string input)
         {
             _wheel.Now = _wheel.Now with { Last = Id(input), Lit = new HashSet<InputId> { Id(input) } };
-            _stage.Send(default);
+            _stage.Draw();
             return _stage;
         }
     }
@@ -248,7 +244,7 @@ public sealed class ButtonsPageTests
         int Lights(int layer, params string[] down)
         {
             _wheel.Now = _wheel.Now with { Layer = layer, Last = down.Length > 0 ? Id(down[^1]) : null, Lit = down.Select(input => Id(input).Plain).ToHashSet() };
-            return Drawn().List.Commands.ToArray().Count(command => command.Kind == DrawKind.Fill && command.Color == UiTheme.Accent.WithAlpha(0.16f));
+            return Drawn().Fills(UiTheme.Accent.WithAlpha(0.16f));
         }
     }
 
@@ -259,7 +255,7 @@ public sealed class ButtonsPageTests
         _wheel.Press("Joy:wheel-hub:Button 8");
         _stage.Click("Type a text");
         _stage.Click("gg everyone");
-        _stage.Type("thanks");
+        _stage.Type("thanks", enter: false);
         _stage.Click("Add");
         Assert.Equal("thanks", Buttons.Profiles[0].Mappings.Single().Action.Text);
     }
@@ -308,19 +304,21 @@ public sealed class ButtonsPageTests
     public void Everything_has_room_in_the_smallest_window()
     {
         const int smallest = 860, scrollBar = 12;
-        var stage = Open(smallest, buttons => buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "Ctrl+Shift+Alt+PageDown"), Map("Joy:wheel-hub:Button 9", ActionKind.TypeText, "Leaving the pits, please be careful in the first corner")]));
-        Assert.InRange(RightEnd(), 1, smallest - scrollBar);
+        var stage = new PageStage([new ButtonsPage()], width: smallest, height: 2600);
+        stage.Offer<IButtonDesk>(_wheel);
+        stage.Settings.Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "Ctrl+Shift+Alt+PageDown"), Map("Joy:wheel-hub:Button 9", ActionKind.TypeText, "Leaving the pits, please be careful in the first corner")]);
+        stage.Draw();
+        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
         stage.Click("Button 8");
-        Assert.InRange(RightEnd(), 1, smallest - scrollBar);
-
-        int RightEnd() => stage.List.Commands.ToArray().Where(command => command.Kind == DrawKind.Text).Max(command => command.Box.Right);
+        stage.Draw();
+        Assert.InRange(stage.RightEnd, 1, smallest - scrollBar);
     }
 
     [Fact]
     public void Problems_are_told_in_words_at_the_top()
     {
         _wheel.Now = _wheel.Now with { Problems = [ButtonWords.KeysDoNotArrive("rFactor 2", protectedByWindows: false)] };
-        _stage.Send(default);
+        _stage.Draw();
         Assert.True(_stage.Shows("rFactor 2 runs as administrator"));
     }
 
@@ -337,13 +335,17 @@ public sealed class ButtonsPageTests
         Assert.Equal((2, Sim.LeMansUltimate, SessionKind.Race), (Buttons.Profiles.Count, Buttons.Profiles[1].When.Game, Buttons.Profiles[1].When.Sessions.Single()));
         Assert.True(Drawn().Shows("Switches on by itself in Le Mans Ultimate, in the race."));
         _stage.Click("Default  (in use)");
-        _stage.ClickBeside("Default", right: 200);                // behind the name in its box
-        _stage.Type("s").Key(UiKey.Enter);
+        _stage.Click("Default", right: 200);                // behind the name in its box
+        _stage.Type("s");
         Assert.Equal("Defaults", Buttons.Profiles[0].Name);
         Assert.Equal(("Defaults", "Defaults"), (Buttons.ActiveProfile, Buttons.Profiles[0].Mappings[0].Action.Profile));
     }
 
-    private Stage Drawn() => _stage.Send(default);
+    private PageStage Drawn()
+    {
+        _stage.Draw();
+        return _stage;
+    }
 
     [Fact]
     public void The_import_adds_everything_and_says_what_is_different()
@@ -364,22 +366,22 @@ public sealed class ButtonsPageTests
     {
         Buttons.Profiles[0].Mappings.AddRange([Send("Joy:wheel-hub:Button 8", "VolumeUp"), Send("Joy:wheel-hub:Button 9", "F20")]);
         _stage.Click("Find a setting");
-        _stage.Type("volume").Key(UiKey.Enter);
+        _stage.Type("volume");
         Assert.True(_stage.Shows("Button 8"));
         Assert.False(_stage.Shows("Button 9"));
         Buttons.Profiles[0].Mappings.AddRange([Map("Joy:wheel-hub:Button 3", ActionKind.ShiftHold, "1"), Send("Joy:wheel-hub:Button 7", "VolumeDown", layer: 1)]);
         Assert.True(Drawn().Shows("While Button 3 is held"));
         _stage.Click("Button 8");
         Assert.True(_stage.Shows("What it does"));
-        _stage.ClickBeside("volume", right: 100);
-        _stage.Type("x").Key(UiKey.Enter);                                   // another search: back to the results
+        _stage.Click("volume", right: 100);
+        _stage.Type("x");                                   // another search: back to the results
         Assert.False(_stage.Shows("What it does"));
     }
 
     [Fact]
     public void The_wheel_is_listened_to_only_while_the_page_is_there()
     {
-        _stage.Send(default);
+        _stage.Draw();
         Assert.True(_wheel.Watched > 0);
         Assert.Equal(1, new ButtonsPage().RefreshEvery);
     }
