@@ -91,7 +91,7 @@ public sealed class LmuRecording(Func<string> userData, CarNames cars, IWorker w
         }
     }
 
-    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), drive.Kind.Name()));
+    private Head? HeadOf(string path) => Read(path, drive => new Head(drive.At, drive.At - TimeSpan.FromSeconds(drive.Time(0)), drive.Track, CarOf(drive), EngineReader.NameOf(drive.Kind)));
 
     /// <summary>The car when it was on track in this app once, else the name of the entry.</summary>
     private string CarOf(DriveFile drive) => cars.Of(drive.Entry) ?? drive.Entry;

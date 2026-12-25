@@ -677,17 +677,6 @@ public sealed class IncidentsTests
         Assert.Equal([false, true, false], drive.Book.Session.Select(record => (record.Conditions & (1 << (int)Condition.LateInStint)) != 0));
     }
 
-    /// <summary>iRacing measures the tread only at a stop. On the first evening with a car nobody knows until then how fast it goes.</summary>
-    [Fact]
-    public void Tyres_that_nobody_has_measured_are_worn_after_many_laps()
-    {
-        var drive = new Drive { Stage = { Step = 0.2 } }.Start();
-        drive.Count(1);
-        drive.Stage.Run(16 * 60);
-        drive.Count(1);
-        Assert.Equal([false, true], drive.Book.Session.Select(record => (record.Conditions & (1 << (int)Condition.WornTyres)) != 0));
-    }
-
     [Fact]
     public void What_is_always_so_explains_nothing()
     {

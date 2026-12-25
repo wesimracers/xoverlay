@@ -60,12 +60,11 @@ public sealed record CornerSummary(int Corner, int Passes, float TypicalTime, fl
 /// <summary>Is the car hurt? Free laps before and after the last contact compared: top speed, and the steering needed to go straight.</summary>
 /// <param name="SinceLap">Lap of the contact, -1 when there was none: then everything is unknown.</param>
 /// <param name="Laps">Free laps since then that can be compared with laps before. From three on there is an answer.</param>
-/// <param name="TopSpeedLoss">m/s at the end of the longest straight that could be compared; less than <see cref="NoLoss"/> counts as none.</param>
-/// <param name="Pull">Degrees of the steering wheel that are needed to go straight, compared with before; less than <see cref="NoPull"/> counts as none. NaN on a track without a real straight.</param>
+/// <param name="TopSpeedLoss">m/s at the end of the longest straight that could be compared; less than about 0.6 counts as none.</param>
+/// <param name="Pull">Degrees of the steering wheel that are needed to go straight, compared with before; less than about 1 counts as none. NaN on a track without a real straight.</param>
 /// <param name="SecondsPerLap">What the lost speed costs, estimated from a normal lap as if the car had more drag. NaN when it cannot be told.</param>
 public readonly record struct CarCheck(int SinceLap, int Laps, float TopSpeedLoss, float Pull, float SecondsPerLap, Trust Trust)
 {
-    public const float NoLoss = 0.56f, NoPull = 1;
     public static readonly CarCheck Unknown = new(-1, 0, float.NaN, float.NaN, float.NaN, Trust.Unknown);
 }
 

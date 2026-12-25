@@ -61,5 +61,3 @@ What was decided, why, and how we know. Newest things go to the end.
 | What the engineer shall tell in every race is a list beside the driver's own rules, not only something he can say | Without a key nobody understands what he says. These wishes do not count among the six orders he can give while he drives, and a car that is close from the start on is no news |
 | Beside a word about the wind stands always a corner with a number or a name, and only a wind from behind is told | A headwind helps the brakes. "At thirty percent of the lap" helps nobody at the wheel |
 | While an answer for the chat is spoken the engineer keeps quiet, except for what cannot wait | The microphone would hear both, and his words would stand in the chat for everybody |
-| Until a lap counts, the delta compares with the fastest one that does not, and says so with `~` | In one recorded race every lap of the driver had a point, and the bar stayed empty to the end |
-| The menu has five groups with a little room between them and no titles | Sixteen equal lines have to be read one by one, and titles would be five more to read |

@@ -42,13 +42,13 @@ public sealed class CarLibrary : ICarLibrary
         const int pause = 250;
         if (_ownFile.Length == 0 || Environment.TickCount64 < _nextLook) return;
         _nextLook = Environment.TickCount64 + pause;
-        if (File.GetLastWriteTimeUtc(_ownFile) != _ownFrom) ReadOwn();
+        if ((SafeFile.WrittenAt(_ownFile) ?? default) != _ownFrom) ReadOwn();
     }
 
     /// <summary>Reads the user's file again, after he has changed it. A mistake in it never costs one of our facts.</summary>
     public void ReadOwn()
     {
-        if (_ownFile.Length > 0) _ownFrom = File.GetLastWriteTimeUtc(_ownFile);
+        if (_ownFile.Length > 0) _ownFrom = SafeFile.WrittenAt(_ownFile) ?? default;
         using var stream = typeof(CarLibrary).Assembly.GetManifestResourceStream("cars.json")!;
         var ours = JsonDocument.Parse(stream).RootElement;
         var problem = "";

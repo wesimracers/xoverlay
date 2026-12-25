@@ -19,23 +19,28 @@ public sealed class LmuReader : EngineReader
     // Where the tables lie in the block.
     private const int Size = 324_824, Version = 64 /* int */, UserFolder = 332 /* text 260 */, SessionStart = 1632, TextLength = 2184 /* int */, TimingStart = 2192;
     private const int TextStart = 62_928, TextBytes = 65_536, InstrumentCount = 128_464 /* byte */, InstrumentStart = 128_468, Rows = 104;
-    private const double StuckSeconds = 1;
+    private const int Attempts = 3;
+    private const double LookEverySeconds = 1, SilentSeconds = 60, StuckSeconds = 1;
     private readonly IGameMemory _memory, _gate;
     private readonly LmuPage? _page;
     private readonly CarNames? _names;
+    private readonly ICarLibrary? _library;
+    private readonly Func<double> _now;
     private readonly ResultsText _results;
     private readonly SetupOnCar _setup;
     private readonly byte[] _text = new byte[TextBytes];
     private int _textLength, _rules;
-    private double _shutSince = double.NaN;
+    private double _nextLook = double.NegativeInfinity, _waitingSince = double.NaN, _shutSince = double.NaN;
     private IReadOnlyList<RainPoint> _forecast = [];
     private (WeatherPlan? Plan, double Start, double Seconds) _forecastOf;
 
     /// <param name="page">LMU's local page, null = it is never asked.</param>
     /// <param name="names">Remembers which entry drives which car.</param>
-    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page, CarNames? names, ICarLibrary? library = null) : base(now, library)
+    /// <param name="library">Knows the wheelbase of the cars.</param>
+    /// <param name="now">Our own steady clock in seconds.</param>
+    public LmuReader(IGameMemory memory, IGameMemory gate, IWorker worker, Func<double> now, LmuPage? page, CarNames? names, ICarLibrary? library = null)
     {
-        (_memory, _gate, _page, _names) = (memory, gate, page, names);
+        (_memory, _gate, _page, _names, _library, _now) = (memory, gate, page, names, library, now);
         _results = new ResultsText(Grid, Report);
         _setup = new SetupOnCar(worker, now);
     }
@@ -60,28 +65,30 @@ public sealed class LmuReader : EngineReader
 
     private protected override int InstrumentRows => Math.Min(_memory.Bytes[InstrumentCount], (byte)Rows);
 
-    private protected override string WhenSilent => "Le Mans Ultimate runs, but it sends no data. In LMU, switch on Settings, Gameplay, Enable Plugins. Then start LMU again.";
-
-    private protected override bool HasMemory => _memory.IsOpen && _memory.Bytes.Length >= Size;
-
-    private protected override bool TryOpenMemory()
+    private protected override bool TryOpen()
     {
-        if (!_memory.TryOpen()) return false;
-        _gate.TryOpen();
-        return true;
-    }
-
-    private protected override void CloseMemory()
-    {
-        _memory.Close();
-        _gate.Close();
-        _shutSince = double.NaN;
+        if (_memory.IsOpen) return _memory.Bytes.Length >= Size;
+        if (_now() < _nextLook) return false;
+        if (_memory.TryOpen())
+        {
+            _gate.TryOpen();
+            (_waitingSince, Problem) = (double.NaN, _memory.Bytes.Length >= Size ? null : UnknownForm);
+            return Problem is null;
+        }
+        _nextLook = _now() + LookEverySeconds;
+        if (double.IsNaN(_waitingSince)) _waitingSince = _now();
+        // While it starts the game has no memory to show either.
+        if (_now() - _waitingSince > SilentSeconds) Problem = "Le Mans Ultimate runs, but it sends no data. In LMU, switch on Settings, Gameplay, Enable Plugins. Then start LMU again.";
+        return false;
     }
 
     public override void Close()
     {
         base.Close();
+        _memory.Close();
+        _gate.Close();
         _names?.Keep(Info.GameBuild);
+        (_waitingSince, _shutSince, _nextLook) = (double.NaN, double.NaN, double.NegativeInfinity);
     }
 
     /// <summary>Read twice, twice the same, and nobody was at the lock: whole.</summary>
@@ -104,8 +111,8 @@ public sealed class LmuReader : EngineReader
             _shutSince = double.NaN;
             return true;
         }
-        if (double.IsNaN(_shutSince)) _shutSince = Now;
-        return Now - _shutSince > StuckSeconds;
+        if (double.IsNaN(_shutSince)) _shutSince = _now();
+        return _now() - _shutSince > StuckSeconds;
     }
 
     private protected override ReadOnlySpan<byte> CarOf(ReadOnlySpan<byte> timing, ReadOnlySpan<byte> instruments) => instruments.IsEmpty ? default : Raw.Text(instruments, CarAt.Model, 30);
@@ -212,6 +219,7 @@ public sealed class LmuReader : EngineReader
                 FixedSetup = Raw.Flag(session, SessionAt.FixedSetup),
                 TrackLimitAt = steps == 0 || session[SessionAt.StepsPerPenalty] == 0 ? float.NaN : session[SessionAt.StepsPerPenalty] / (float)steps,
             },
+            PlayerCar = info.PlayerCar with { Wheelbase = _library?.Find(info.PlayerCar.Path)?.Wheelbase ?? float.NaN },
             Setup = _setup.Sheet, Forecast = _forecast, PitTimes = _page?.Stops,
         };
     }

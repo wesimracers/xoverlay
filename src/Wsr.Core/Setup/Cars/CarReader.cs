@@ -14,7 +14,7 @@ internal sealed class CarReader
     private static readonly string[] Numbers = ["step", "min", "max", "off", "choices"],
         CarWords = ["kind", "paths", "names", "class", "wheelbase", "kg", "abs", "rideHeight", "wing", "settings",
             "order", "manualOrder", "cockpit", "controls", "dials", "notes", "manual", "rebuilt"],
-        SettingWords = ["name", "unit", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
+        SettingWords = ["name", "unit", "where", "higher", "balance", "effect", "note", .. Numbers], HeightWords = ["front", "rear", "note"], WingWords = ["up", "down", "most"];
     private readonly JsonElement _ours;
     private readonly List<Lazy<CarFacts>> _cars = [];
     /// <summary>What the games call the cars.</summary>
@@ -199,7 +199,7 @@ internal sealed class CarReader
         var balance = Last(where, layers, "balance", "???", "three signs for entry, middle and exit: + more oversteer, - more understeer, ? unknown", json =>
             json.ValueKind == JsonValueKind.String && json.GetString() is { Length: 3 } signs && signs.AsSpan().IndexOfAnyExcept("+-?") < 0 ? (true, signs) : (false, ""));
         return new SettingFacts(id, Text(where, layers, "name"), amount, new BalanceEffect(Sign(0), Sign(1), Sign(2)), Number(where, layers, "step", 0.0001f), min, max, Number(where, layers, "off"),
-            Text(where, layers, "effect"))
+            Text(where, layers, "where"), Text(where, layers, "effect"))
         {
             Unit = Text(where, layers, "unit"), Choices = List(where, layers, "choices"), Note = Text(where, layers, "note"), Checked = IsChecked(layers, Numbers),
         };
