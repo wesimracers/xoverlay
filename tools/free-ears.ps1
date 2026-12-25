@@ -220,6 +220,6 @@ Start-App "$Out/same" -hidden
 Start-Sleep 25
 Say "one byte was changed: files left $(@(Get-ChildItem $ears -ErrorAction SilentlyContinue).Count)"
 if ((Test-Path "$ears/encoder.int8.onnx") -or -not (Test-Path "$ears/decoder.int8.onnx")) { Problem 'not the changed file is gone, and only that one' }
-Log | Select-Object -Last 3 | ForEach-Object { Say "    $_" }
+if (-not (Log | Select-Object -Last 12 | Select-String 'encoder.int8.onnx is damaged')) { Problem 'the log does not name the changed file' }
 End-App; Stop-Process $race
 if ($failed) { $failed | ForEach-Object { Write-Output "PROBLEM $_" }; exit 1 }

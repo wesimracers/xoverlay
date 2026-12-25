@@ -67,6 +67,7 @@ public sealed class EarsStore(IWeb web, string folder, IReadOnlyList<EarsDownloa
     /// <summary>One of the files is gone or is not what it was. Only this one has to come again, when the driver wants it.</summary>
     public void Spoiled(string name)
     {
+        Log.Warn($"free ears: {name} is damaged or gone");
         (_isWanted, _isReady) = (false, false);
         InTurn(_ =>
         {

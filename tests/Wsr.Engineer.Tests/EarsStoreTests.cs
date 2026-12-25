@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using Wsr.Core.Net;
 using Wsr.Core.Ui.Pages;
+using Wsr.Core.Util;
 using Wsr.Engineer.Ears;
 using Wsr.Tests;
 
@@ -259,7 +261,11 @@ public sealed class EarsStoreTests : WithFolder
         var held = EarsParts.Hold(Place, Kept, out var wrong);
         foreach (var file in held) file.Dispose();
         Assert.Equal("engine.dll", wrong);
+        var diary = new ConcurrentBag<string>();
+        Log.Written += diary.Add;
         store.Spoiled(wrong);
+        Log.Written -= diary.Add;
+        Assert.Contains(diary, line => line.EndsWith("free ears: engine.dll is damaged or gone", StringComparison.Ordinal));
         await store.Work;
         Assert.Equal((false, EarsStep.Stopped), (store.IsReady, store.State.Step));
         Assert.Equal(["model.onnx"], Files);

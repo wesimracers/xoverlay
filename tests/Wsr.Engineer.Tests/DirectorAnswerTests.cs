@@ -711,6 +711,11 @@ public sealed class DirectorAnswerTests
         var race = OnTrack().Stops(12);
         Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
         Assert.True(race.Until(() => race.Times("answer.pit") == 1, 20), race.Story());
+        race.Run(5);
+        // And now it is his answer to that.
+        Assert.True(race.Director.Handle(Hearing.Understand(said, language), race.Race));
+        race.Run(5);
+        Assert.Equal(1, race.Times("answer.pit"));
 
         race = new DirectorRace();
         race.To(5, 0.05f);
