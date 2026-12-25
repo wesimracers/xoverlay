@@ -166,7 +166,8 @@ public sealed class FactsPlansTests : IDisposable
     public void What_he_fills_in_is_the_same_number_for_the_ear_as_on_the_overlays()
     {
         foreach (var units in new[] { new Units(false, false), new Units(true, true) })
-            for (var litres = 1f; litres < 110; litres++) Assert.Equal(units.Refill(litres), new FactSheet(units, sendNames: true).Block("fuel").Add("add", litres, FactKind.Litres).Facts[0].Value);
+            foreach (var key in new[] { "add", "fill_to" })
+                for (var litres = 1f; litres < 110; litres++) Assert.Equal(units.Refill(litres), new FactSheet(units, sendNames: true).Block("fuel").Add(key, litres, FactKind.Litres).Facts[0].Value);
     }
 
     /// <summary>In the first laps of a caution the pit lane of iRacing is closed. Whoever is called in then is punished.</summary>
@@ -390,7 +391,51 @@ public sealed class FactsPlansTests : IDisposable
         }
     }
 
-    /// <summary>"Half a litre to the flag" he can drive. With virtual energy, or when it is next to nothing, the word alone has to do.</summary>
+    /// <summary>
+    /// The pit menu of LMU asks what shall be in the car after the stop, and of a car with virtual energy it takes no litres but a fuel ratio. A driver with 41 percent left
+    /// heard "seven percent energy", set that, got nothing and had to stop twice more.
+    /// </summary>
+    [Theory]
+    [InlineData(Language.English, "Energy to forty-seven percent and mediums.", "Energy to forty-seven percent, fuel ratio zero point nine eight, and mediums.", "Fuel to forty-six litres, no tyres.", "Nine litres and mediums.")]
+    [InlineData(Language.Brazil, "Energia em quarenta e sete por cento e médios.", "Energia em quarenta e sete por cento, fuel ratio zero vírgula noventa e oito, e médios.", "Combustível até quarenta e seis litros, sem trocar pneus.", "Nove litros e médios.")]
+    [InlineData(Language.Portugal, "Energia a quarenta e sete por cento e médios.", "Energia a quarenta e sete por cento, fuel ratio zero vírgula noventa e oito, e médios.", "Combustível até quarenta e seis litros, sem trocar pneus.", "Nove litros e médios.")]
+    [InlineData(Language.Spain, "Energía al cuarenta y siete por ciento y medios.", "Energía al cuarenta y siete por ciento, ratio cero coma noventa y ocho, y medios.", "Combustible hasta cuarenta y seis litros, sin cambiar neumáticos.", "Nueve litros y medios.")]
+    [InlineData(Language.LatinAmerica, "Energía al cuarenta y siete por ciento y medias.", "Energía al cuarenta y siete por ciento, ratio cero punto noventa y ocho, y medias.", "Combustible hasta cuarenta y seis litros, sin cambiar llantas.", "Nueve litros y medias.")]
+    public void In_LMU_he_hears_what_he_has_to_set_in_the_pit_menu(Language language, string energy, string withRatio, string litres, string inRFactor2)
+    {
+        var stop = new PlannedStop(12, 9, 7, 'M') { FuelAfter = 46, EnergyAfter = 47 };
+        Assert.Equal(energy, Told(Sim.LeMansUltimate, DemoScript.Gt3, stop, fuel: 32));
+        Assert.Equal(withRatio, Told(Sim.LeMansUltimate, DemoScript.Gt3, stop, fuel: 28));
+        Assert.Equal(withRatio, Told(Sim.LeMansUltimate, DemoScript.Gt3, stop, fuel: 38));
+        Assert.Equal(litres, Told(Sim.LeMansUltimate, DemoScript.Lmp2, stop with { Energy = float.NaN, Tyres = TyreMark.Unknown }, fuel: 32));
+        Assert.Equal(inRFactor2, Told(Sim.RFactor2, DemoScript.Gt3, stop with { Energy = float.NaN }, fuel: 32));
+
+        string? Told(Sim sim, DemoClass car, PlannedStop stop, float fuel)
+        {
+            var play = new FactsRace(DemoScript.Dry with { Sim = sim, Field = [(car, 3)], Player = 1, RaceSeconds = 2400 }).WithoutStrategist().To(300);
+            FactsRace.Plant(play.Race.Strategy, "Plan", new StopOption { Stops = [stop] });
+            foreach (var (plan, level, use) in new[] { (play.Race.Fuel, fuel, 2.87f), (play.Race.Energy, 33f, 2.95f) })
+            {
+                FactsRace.Plant(plan, "Level", level);
+                FactsRace.Plant(plan, "PerLap", use);
+            }
+            return new Phrases(language, Character.CalmPro, new SpeakingTime(language)).Say("pit.tell", play.For("pit.tell"), room: 1)?.Text;
+        }
+    }
+
+    /// <summary>LMU has a forecast, but it is read only when he has switched that on. Nobody had told him.</summary>
+    [Theory]
+    [InlineData(Sim.LeMansUltimate, false, "I have no forecast. You can switch it on in the app.")]
+    [InlineData(Sim.LeMansUltimate, true, "I don't have a forecast.")]
+    [InlineData(Sim.RFactor2, false, "I don't have a forecast.")]
+    public void Who_asks_for_the_forecast_hears_where_he_can_switch_it_on(Sim sim, bool isOn, string answer)
+    {
+        var play = new FactsRace(DemoScript.Dry with { Sim = sim, Field = [(DemoScript.Gt3, 2)], Player = 1 }).WithoutStrategist().To(100);
+        play.Race.Settings = new RaceSettings { LmuLocalPage = isOn };
+        Assert.Equal(answer, new Phrases(Language.English, Character.CalmPro, new SpeakingTime(Language.English)).Say("answer.forecast", play.For("answer.forecast"))?.Text);
+    }
+
+    /// <summary>"Half a litre to the flag" he can drive. When it is next to nothing the word alone has to do.</summary>
     [Fact]
     public void Who_has_to_save_to_the_flag_hears_how_much_in_all()
     {
@@ -401,6 +446,12 @@ public sealed class FactsPlansTests : IDisposable
         Assert.Equal(0.5f, Play.Whole().Value("goal.save_total_l"), 0.01f);
         Save(0.04f);
         Assert.Equal("Save fuel now. That way we reach the flag without another stop.", Say("goal.save"));
+        // In LMU it is the energy that ends first.
+        Plant(Race.Energy, "Available", true).Plant(Race.Energy, "LapsLeft", 1f);
+        Save(3);
+        Assert.Equal("Save about three percent energy to the flag. Then we need no other stop.", Say("goal.save"));
+        Plant(Race.Strategy, "Goal", new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 35.2f, 52.8f, 0.1f, Lap));
+        Assert.Equal("Save energy now, on every lap. It spares us a stop.", Say("goal.save"));
     }
 
     /// <summary>In a recorded race he heard "he still has to stop, just follow" about a car that was right behind him.</summary>
