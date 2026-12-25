@@ -182,7 +182,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
 
     private string PlacesInWords()
     {
-        var game = Settings.SamePlaces || Settings.Places.Count == 0 ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+        var game = Settings.SamePlaces || Settings.FirstGame == Sim.None ? "" : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
         return _parts.Overlays.Layout is not { } layout ? game : game.Length == 0 ? $"the layout {layout.Name}" : $"the layout {layout.Name} in {game}";
     }
 
@@ -239,9 +239,18 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         var (trouble, isWatched) = ("", _demo || isOpen);
         foreach (var service in _parts.Services)
         {
-            service.Check();
-            isWatched |= service.NeedsEveryFrame;
-            var state = service.State;
+            ServiceState state;
+            try
+            {
+                service.Check();
+                isWatched |= service.NeedsEveryFrame;
+                state = service.State;
+            }
+            catch (Exception error)
+            {
+                Log.Error($"looking after {service.Name}", error);
+                state = new ServiceState(Health.Broken, $"{service.Name} has a fault. The log says why.");
+            }
             if (state.Text.Length == 0) continue;       // nothing to say about it
             parts.Add(new PartStatus(service.Name, state.Health, state.Text, _shell.Pages.Any(page => page.Title == service.Page) ? service.Page : ""));
             if (state.Health == Health.Broken) trouble = state.Text;
