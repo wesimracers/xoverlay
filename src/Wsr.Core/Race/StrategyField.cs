@@ -11,8 +11,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     public StrategyRanges Ranges { get; } = new(race);
     public StrategyLifts Lifts { get; } = new(race);
 
-    /// <summary>Seconds: a full stop of an unknown class, and a stand in which hardly any fuel gets in.</summary>
-    private const float UsualStand = 41, ShortestStand = 10;
+    /// <summary>Seconds: a full stop of an unknown class, a stand after which more than fuel was done, and one in which hardly any fuel gets in.</summary>
+    private const float UsualStand = 41, LongestStand = 90, ShortestStand = 10;
     /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
     private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
     /// <summary>Whoever comes in before he has used up this share of the player's own tank does not come for fuel.</summary>
@@ -115,7 +115,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     {
         if (stop.DriveThrough) return false;
         var tank = _tanks[car].Holds;
-        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : pits.UsualFor(car).Fill;
+        var filling = 0.95f * pits.Crew.LitresPerSecond is > 0 and var rate && race.SameClass(car, race.Me) && race.Info.PlayerCar.TankLitres is > 0 and var litres ? litres / rate : 40;
         var left = tank > 0 ? Math.Max(0, _filled[car] - (stintLaps / tank)) : 0;
         // When nobody saw how long he stood he has filled up, as most do.
         _filled[car] = stop.StandSeconds >= 0 ? Math.Min(1, left + (stop.StandSeconds / filling)) : 1;
@@ -160,7 +160,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
             if (stop.DriveThrough) continue;
             var laps = stop.Lap - from;
             var otherTyres = TyreMark.KindOf(stop.TyreBefore) != TyreMark.KindOf(stop.TyreAfter);
-            if (from >= 0 && stop.StandSeconds > ShortestStand && !pits.StoodTooLong(car, stop) && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
+            if (from >= 0 && stop.StandSeconds is > ShortestStand and < LongestStand && (!otherTyres || laps >= usual * FullTank)) (longest, stints) = (Math.Max(longest, laps + (otherTyres ? LastLaps : 0)), stints + 1);
             from = stop.Lap;
         }
         return longest;
@@ -283,7 +283,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var need = NeedOf(car);
         if (float.IsNaN(left) || float.IsNaN(need) || !tank.Known) return plan;
         // Nobody stops who gets home without.
-        var needs = StopsAgain(car, need);
+        var needs = StopsAgain(car, need, LapsToGo(car));
         var place = sample.InWorld ? sample.LapFraction : 0;
         var requested = (sample.Flags & CarFlags.PitRequested) != 0 && !race.Pits[car].InLane;
         var isExpected = needs >= 0.5f;
@@ -298,6 +298,10 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var must = requested ? 1 : needs >= Certain && float.IsFinite(last) ? Math.Max(1, MathF.Floor(last)) : float.NaN;
         return plan with { LapsUntilStop = requested || isExpected ? line - place : float.NaN, MustStopIn = must - place, StopSoon = soon };
     }
+
+    /// <summary>Full tanks a car still has to take when it drives so many laps more, 0 when it gets home without, NaN when nobody knows its tank.</summary>
+    public float OwedFor(int car, float laps) =>
+        IsRacing(car) && _tanks[car].Known && NeedOf(car, laps) is var need && !float.IsNaN(need) ? StopsAgain(car, need, laps) >= 0.5f ? Math.Max(FewestOwed, need) : 0 : float.NaN;
 
     /// <summary>Chance of a stop within so many laps, for a car whose tank still holds so many, as far as anybody knows.</summary>
     private static float StopsWithin(float laps, float left, float doubt)
@@ -370,7 +374,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         var (seconds, chance) = (0f, 1f);
         for (var stops = Math.Max(0, MathF.Floor(need) - 1); chance > 0; stops++)
         {
-            var more = stops < need + 0.5f ? StopsAgain(car, need - stops) : 0;
+            var more = stops < need + 0.5f ? StopsAgain(car, need - stops, LapsToGo(car)) : 0;
             if (stops > 0) seconds += (chance - more) * stops * (driving + StandFor(car, Math.Clamp(need / stops, 0, 1)));
             chance = more;
         }
@@ -389,23 +393,30 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     }
 
     /// <summary>Full tanks a car still needs to the flag, NaN when nobody can tell.</summary>
-    private float NeedOf(int car) => _tanks[car] is { Later: > 0 } tank && LeftOf(car, tank.Holds) is var left && !float.IsNaN(left) ? (LapsToGo(car) - Math.Max(0, left)) / tank.Later : float.NaN;
+    private float NeedOf(int car) => NeedOf(car, LapsToGo(car));
+
+    private float NeedOf(int car, float laps) => _tanks[car] is { Later: > 0 } tank && LeftOf(car, tank.Holds) is var left && !float.IsNaN(left) ? (laps - Math.Max(0, left)) / tank.Later : float.NaN;
 
     private float OwnNeed() => race.Me >= 0 ? NeedOf(race.Me) : float.NaN;
 
     /// <summary>
     /// Chance that a car that misses so much of a tank comes in for it. The player's own plan tells something about his class: who misses as
-    /// much as he does will do as he does.
+    /// much as he does will do as he does. But only of a tank that was full at the start of the stint anybody knows what it misses. Who has
+    /// stopped has taken enough: in a recorded race the player came in for a drop, and so the leader, who missed nothing, was to do the same.
     /// </summary>
-    private float StopsAgain(int car, float missing)
+    /// <param name="laps">Laps he still drives.</param>
+    private float StopsAgain(int car, float missing, float laps)
     {
         var (seesEnergy, isMyTank) = (_tanks[car].Use > 0, IsMyTank(car));
         var (stretch, doubt) = seesEnergy ? (EnergyStretch, EnergyTankDoubt) : (Stretch, isMyTank ? OwnTankDoubt : TankDoubt);
+        // What he can save on the way.
+        var saved = isMyTank ? MostSaved * laps / _ownTank : 0;
+        var wasFull = _filled[car] >= 1 && race.Pits[car] is { Complete: true } or { Count: > 0 };
         // What went in at a stop is a guess, and he will have taken enough. But before the first one the tank was full.
-        if (!seesEnergy && isMyTank && race.Pits[car] is { Complete: true, Count: 0 }) stretch = Math.Min(stretch, MostSaved * LapsToGo(car) / _ownTank);
+        if (!seesEnergy && isMyTank && race.Pits[car] is { Complete: true, Count: 0 }) stretch = Math.Min(stretch, saved);
         // What he will do without another stop, and what he would rather come in for.
         if (_ownStops is { } own && race.SameClass(car, race.Me) && _ownNeed - own.Count is > -1 and < 1 and var without)
-            stretch = Math.Clamp(stretch, without + Alike, without + 1 - Alike);
+            stretch = Math.Max(stretch, without + Alike) is var most && (seesEnergy || wasFull) ? Math.Min(most, Math.Max(without + 1 - Alike, saved)) : most;
         return StrategyGap.Below(missing - stretch, doubt);
     }
 
@@ -443,8 +454,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>Chance that a car that is so many seconds ahead with all stops counted, and so much slower per lap, is in front at the flag.</summary>
     private float InFront(float gap, float slower, float laps, int me)
     {
-        var (spread, counted) = StrategyGap.ToTheFlag(UsualFor(me), Math.Max(laps, 0.5f), PaceOf(me));
-        return StrategyGap.Below(gap - (slower * counted), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
+        laps = Math.Max(laps, 0.5f);
+        var spread = StrategyGap.Spread(UsualFor(me), laps) * 1.2f * PaceOf(me) / 100;
+        return StrategyGap.Below(gap - (slower * laps * 0.9f / (1 + (laps / 60))), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
     }
 
     /// <summary>

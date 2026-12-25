@@ -35,7 +35,8 @@ internal sealed class TrackPitLane
         if (sample.SeenAt == from.At) return;
         _before[car] = (sample.InWorld ? sample.LapFraction : float.NaN, sample.OnPitRoad, sample.SeenAt);
         if (sample.OnPitRoad == from.Lane || float.IsNaN(from.Place) || !sample.InWorld) return;
-        var moved = LapPlace.Way(from.Place, sample.LapFraction);
+        var moved = sample.LapFraction - from.Place;
+        moved -= MathF.Round(moved);
         // Whoever was towed or put into his box has not passed the line.
         if (sample.SeenAt - from.At is not (> 0 and < 2) || moved <= 0 || moved * length > (FastestCar * (sample.SeenAt - from.At)) + 1 || sample.Spot == TrackSpot.PitStall) return;
         var line = sample.OnPitRoad ? _entry : _exit;
@@ -50,7 +51,7 @@ internal sealed class TrackPitLane
     {
         public static readonly Line Unknown = new(float.NaN, float.NaN, default);
 
-        public float Place => LapPlace.Within((From + Until) / 2);
+        public float Place => (From + Until) / 2 is var middle ? middle - MathF.Floor(middle) : float.NaN;
 
         /// <param name="slack">So far apart two cars may be and still agree: flag and place are not always from the same moment.</param>
         public Line Narrow(float from, float until, float slack)
