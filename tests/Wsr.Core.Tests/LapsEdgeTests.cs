@@ -274,6 +274,23 @@ public sealed class LapsEdgeTests
         Assert.Equal([59], stage.Events.Where(happened => happened.Kind == RaceEventKind.ClassBest).Select(happened => (int)Math.Round(happened.Value)));
     }
 
+    /// <summary>On half a mile a lap takes fifteen seconds. Nobody ever had a best lap there, and nobody the fastest one.</summary>
+    [Theory]
+    [InlineData(Sim.IRacing)]
+    [InlineData(Sim.LeMansUltimate)]
+    public void A_lap_of_a_small_oval_can_be_the_best_one(Sim sim)
+    {
+        var stage = LapsStage.Started(1, sim);
+        var car = stage.Cars[0];
+        if (sim == Sim.IRacing) car.Twist = sample => sample with { BestLap = sample.LastLap };
+        car.LapTime = 15;
+        stage.RunTo(3);
+        car.LapTime = 14.6;
+        stage.RunTo(4.5);
+        Assert.Equal((14.6, 14.6), (Math.Round(stage.Laps(0).Best, 2), Math.Round(stage.Race.Laps.ClassBest(1), 2)));
+        Assert.Equal(1, stage.Count(RaceEventKind.ClassBest));
+    }
+
     /// <summary>
     /// In Monza the green flag falls behind the line, and iRacing counts the first lap from there: in two of three recorded races it was three seconds shorter than any other. Nobody ever
     /// had the fastest lap of the class then. The game takes neither that one nor a lap with points for a best lap.
