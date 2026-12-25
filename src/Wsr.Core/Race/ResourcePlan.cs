@@ -76,9 +76,10 @@ public sealed class ResourcePlan(RaceState race, ResourceKind kind) : RaceModule
     /// menu does not ask for it, see <see cref="PlannedStop.InMenuOf"/>.
     /// </summary>
     public float ToSet { get; private set; } = float.NaN;
-    /// <summary>The same without looking at the size of the tank, below 0 when there is more than enough; and what stays in the tank at the end. For the strategist.</summary>
+    /// <summary>The same without looking at the size of the tank, below 0 when there is more than enough. For the strategist.</summary>
     internal float Need { get; private set; } = float.NaN;
-    internal float Reserve { get; private set; }
+    /// <summary>What shall be left at the finish.</summary>
+    public float Reserve { get; private set; }
     /// <summary>The finish needs more than the tank can take, so another stop is unavoidable.</summary>
     public bool ToAddIsFullTank { get; private set; }
     /// <summary>Use per lap that would avoid the stop. NaN when already enough, or when it would take more than 15% saving.</summary>

@@ -754,8 +754,10 @@ public sealed class DirectorStopTests
     [Theory]
     [InlineData(30, true, false, 1)]
     [InlineData(30, true, true, 1)]
+    // He would see the flag with the last drop, and has asked for half a litre more than that. In another race he did, and had to save all the way.
+    [InlineData(39, true, true, 1)]
     // It is enough, or a stop is planned after this one.
-    [InlineData(39, true, true, 0)]
+    [InlineData(39.5f, true, true, 0)]
     [InlineData(30, false, false, 0)]
     public void Who_turns_the_fuel_down_on_his_way_to_the_box_is_asked_once_when_he_would_not_see_the_flag(float litres, bool isLast, bool automatic, int times)
     {

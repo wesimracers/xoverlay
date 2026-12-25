@@ -293,16 +293,16 @@ internal sealed class PitCardNotice(IPitDesk pits, Func<string, RaceState, FactS
     private static TyreKind KindAfter(RaceState race, in PlannedStop stop) => TyreMark.KindOf(stop.Tyres) is not TyreKind.Unknown and var kind ? kind : race.Tyres.Kind(race.Me);
 
     /// <summary>
-    /// The last stop, and with what he has ordered he does not see the flag, although the tank holds enough, or nearly enough for who saves. In a
-    /// recorded race he turned it down by three litres in the pit lane: that cost him another stop and six places. It was the automatic fuel of iRacing
-    /// that he turned down there, as in all his races: with its margin gone it is a litre or two short now and then.
+    /// The last stop, and with what he has ordered he does not see the flag without saving, or not with what he wants to have left there, although the tank holds enough,
+    /// or nearly enough for who saves. In a recorded race he turned it down by three litres in the pit lane: that cost him another stop and six places. It was the
+    /// automatic fuel of iRacing that he turned down there, as in all his races: with its margin gone it is a litre or two short now and then.
     /// </summary>
     private static bool OrdersTooLittle(RaceState race)
     {
         const float clearly = 0.1f;
         var (player, fuel) = (race.Frame.Player, race.Fuel);
         return (race.Frame.Known & KnownFacts.PitRequest) != 0 && (player.PitRequest & PitService.Fuel) != 0 && race.Strategy.Plan is { Stops.Count: 1 }
-            && Math.Min(fuel.Level + player.PitFuelRequest, fuel.Capacity) / fuel.PerLap < Math.Min(race.Finish.LapsToGo, fuel.Capacity / fuel.PerLap) - clearly;
+            && Math.Min(fuel.Level + player.PitFuelRequest, fuel.Capacity) < Math.Min((race.Finish.LapsToGo * fuel.PerLap) + fuel.Reserve, fuel.Capacity) - (clearly * fuel.PerLap);
     }
 
     /// <summary>What the plan wants, and beside it only what the driver has ticked himself: the windscreen and a fast repair.</summary>
