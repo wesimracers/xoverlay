@@ -519,6 +519,13 @@ pt-PT any  Abastece. Só {fuel.left_l} no depósito. | Só {fuel.left_l} no dep�
 es-ES any  Echa combustible. Solo {fuel.left_l} en el depósito. | Solo {fuel.left_l} en el depósito. El primer stint pide {stint.needs_l}.
 es-419 any  Carga combustible. Solo {fuel.left_l} en el tanque. | Solo {fuel.left_l} en el tanque. El primer stint pide {stint.needs_l}.
 
+[check.tank] 3 fuel.left_l
+en    any  The tank isn't full, only {fuel.left_l}. | The tank isn't full, only {fuel.left_l}. The rest takes time at the stop.
+pt-BR any  O tanque não está cheio, só {fuel.left_l}. | O tanque não está cheio, só {fuel.left_l}. O resto custa tempo na parada.
+pt-PT any  O depósito não está cheio, só {fuel.left_l}. | O depósito não está cheio, só {fuel.left_l}. O resto custa tempo na paragem.
+es-ES any  Solo {fuel.left_l} en el depósito, y cabe más. | Solo {fuel.left_l} en el depósito, y cabe más. El resto cuesta tiempo en la parada.
+es-419 any  Solo {fuel.left_l} en el tanque, y cabe más. | Solo {fuel.left_l} en el tanque, y cabe más. El resto cuesta tiempo en la parada.
+
 # On the grid: how many of his last races, on any track, had a spin or a contact in the first lap.
 [check.first-lap] 3 habit.trouble habit.races
 en    any  Leave room on the opening lap. | Leave room on the opening lap. It went wrong there in {habit.trouble} of your last {habit.races} races.

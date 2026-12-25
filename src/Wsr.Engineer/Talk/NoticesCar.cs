@@ -326,8 +326,8 @@ internal sealed class SwitchNotice() : Notice("switches")
 }
 
 /// <summary>
-/// On the grid, only when something is wrong: fuel is missing for a race that needs no stop, the setup is made for something else, or
-/// other pit rules than last time. The panel shows the same. And a word about the first lap to whom it often goes wrong: in five of eleven recorded
+/// On the grid, only when something is wrong: fuel is missing for a race that needs no stop, the setup is made for something else, other pit rules than last time, or
+/// a tank that is not full before a stop (in a recorded race that cost six seconds there). The panel shows the same. And a word about the first lap to whom it often goes wrong: in five of eleven recorded
 /// races he had a contact there, once it cost him seventeen seconds.
 /// </summary>
 internal sealed class CheckNotice() : Notice("checks")
@@ -351,7 +351,8 @@ internal sealed class CheckNotice() : Notice("checks")
         }
         if (double.IsNaN(_since)) _since = race.Now;
         if (race.Now - _since < Settled) return;
-        if (!_fuel && race.Fuel is var fuel && Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric: true) is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
+        var tank = _fuel ? null : GridCheck.Tank(race, metric: true);
+        if (tank is { Serious: true }) Want(race, "check.fuel", AsLongAsTrue);
         // In the formation lap it is too late for another one.
         else if (!_setup && race.Session.Phase != SessionPhase.Formation && GridCheck.WrongSetup(race).Length > 0) Want(race, "check.setup", AsLongAsTrue);
         else if (!_rules)
@@ -360,9 +361,10 @@ internal sealed class CheckNotice() : Notice("checks")
             var before = race.Knowledge.Load(new("pit-rules", race.Info.Sim, Car: race.Info.PlayerCar.Path), GridJson.Default.LastPitRules)?.SeriesTag;
             if (Checks.PitRules(race.Info.Rules.SeriesTag, before, stops: race.Fuel.Margin < 0) is not null) Want(race, "check.pit-rules", AsLongAsTrue);
         }
+        else if (tank is not null) Want(race, "check.tank", AsLongAsTrue);
         // Three of the last ones, and at least one of three: less than that happens to everybody.
         else if (!_firstLap && Waits is null && race.Incidents.FirstLaps is { Trouble: >= 3 } last && last.Trouble * 3 >= last.Races) Want(race, "check.first-lap", AsLongAsTrue);
     }
 
-    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup, _firstLap) = (_fuel | remark.Call == "check.fuel", _setup | remark.Call == "check.setup", _firstLap | remark.Call == "check.first-lap");
+    protected override void Over(RaceState race, Remark remark) => (_fuel, _setup, _firstLap) = (_fuel | remark.Call is "check.fuel" or "check.tank", _setup | remark.Call == "check.setup", _firstLap | remark.Call == "check.first-lap");
 }

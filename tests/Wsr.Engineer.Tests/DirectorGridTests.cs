@@ -38,6 +38,26 @@ public sealed class DirectorGridTests
         Assert.Equal(0, BeforeTheStart("Monza_Q1.sto", phase: SessionPhase.Formation).Times("check.setup"));
     }
 
+    /// <summary>In a recorded race he started with 39 litres where the others had 50. What was missing took six seconds at the stop.</summary>
+    [Theory]
+    [InlineData(0.6f, float.NaN, 1)]
+    [InlineData(0.97f, float.NaN, 0)]
+    // The virtual energy ends before the fuel: more of it would only be weight.
+    [InlineData(0.6f, 5, 0)]
+    public void A_tank_that_is_not_full_is_told_before_a_race_with_a_stop(float share, float energyLaps, int times)
+    {
+        var race = new DirectorRace();
+        race.Modules = state =>
+        {
+            Planted.Set(state.Energy, nameof(ResourcePlan.Available), !float.IsNaN(energyLaps));
+            Planted.Set(state.Energy, nameof(ResourcePlan.LapsLeft), energyLaps);
+        };
+        race.Game = frame => (frame.Phase, frame.Player.Speed, frame.Player.FuelLitres) = (SessionPhase.WarmUp, 0, share * race.Info.PlayerCar.TankLitres);
+        race.Run(60);
+        Assert.True(times == race.Times("check.tank"), race.Story());
+        if (times > 0) Assert.StartsWith("The tank isn't full, only ", race.Line.Heard.Single(heard => heard.Call.Name == "check.tank").Text);
+    }
+
     /// <summary>In five of eleven recorded races he had a contact in the first lap. That costs places, and it is no bad luck any more.</summary>
     [Theory]
     [InlineData("1011", "Leave room on the opening lap. It went wrong there in three of your last four races.")]

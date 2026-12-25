@@ -20,14 +20,16 @@ public sealed class GridCheck(IKnowledge knowledge)
     public IReadOnlyList<Finding?> Look(RaceState race, bool metric)
     {
         if (!race.Live || race.Me < 0 || !race.Session.IsRace || race.Session.Racing) return [];
-        var fuel = race.Fuel;
         return
         [
-            fuel.Available ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null,
-            Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: fuel.Margin < 0),
+            Tank(race, metric),
+            Checks.PitRules(race.Info.Rules.SeriesTag, knowledge.Load(KeyOf(race), GridJson.Default.LastPitRules)?.SeriesTag, stops: race.Fuel.Margin < 0),
             SetupOn(race) is { } setup ? Checks.SetupOnCar(setup, race.Frame.Weather, race.Info.PlayerCar.RebuiltIn) : null,
         ];
     }
+
+    /// <summary>See <see cref="Checks.Tank"/>. Where the virtual energy ends first it decides about the stops, and nobody carries more fuel than goes with it.</summary>
+    public static Finding? Tank(RaceState race, bool metric) => race.Fuel is { Limiting: true } fuel ? Checks.Tank(fuel.Level, fuel.Capacity, fuel.PerLap, fuel.Margin, metric) : null;
 
     /// <summary>What the setup on the car is made for when that is not this race, see <see cref="Checks.MadeFor"/>.</summary>
     public static string WrongSetup(RaceState race) => SetupOn(race) is { } setup ? Checks.MadeFor(setup, race.Frame.Weather, race.Info.PlayerCar.RebuiltIn) : "";
