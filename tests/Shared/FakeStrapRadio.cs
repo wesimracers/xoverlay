@@ -75,7 +75,7 @@ internal sealed class FakeStrapRadio : IStrapRadio
         if (Hangs) await Task.Delay(Timeout.Infinite, stop);
         bool isThere;
         lock (_order) isThere = _inReach.Exists(other => other.Strap.Address == strap.Address);
-        if (Fault != 0 || !isThere) throw new StrapFault("connecting", Fault);
+        if (Fault != 0 || !isThere) throw new StrapException("connecting", Fault);
         var line = Channel.CreateUnbounded<byte[]?>();
         _line = line;
         try

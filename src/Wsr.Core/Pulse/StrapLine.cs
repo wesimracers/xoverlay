@@ -46,10 +46,10 @@ internal static class StrapLine
                     // One that is connected to this PC already does not show itself any more, so it is tried in any case.
                     heard = await ListenAsync(radio, strap, show, tell, time, stop).ConfigureAwait(false);
                 }
-                catch (Exception error) when (!stop.IsCancellationRequested && error is StrapFault or OperationCanceledException)
+                catch (Exception error) when (!stop.IsCancellationRequested && error is StrapException or OperationCanceledException)
                 {
                     // The same number every five minutes would fill the diary.
-                    if (error is StrapFault && error.Message != trouble) Log.Warn($"strap: {trouble = error.Message}");
+                    if (error is StrapException && error.Message != trouble) Log.Warn($"strap: {trouble = error.Message}");
                 }
                 if (stop.IsCancellationRequested) return;
                 wasThere |= heard;
@@ -106,7 +106,7 @@ internal static class StrapLine
         {
             await radio.ListenAsync(strap, Connected, Heard, either.Token).ConfigureAwait(false);
         }
-        catch (Exception error) when (heard && !stop.IsCancellationRequested && error is StrapFault or OperationCanceledException)
+        catch (Exception error) when (heard && !stop.IsCancellationRequested && error is StrapException or OperationCanceledException)
         {
             // Lost in the middle of a talk: out of reach, like any other time.
         }

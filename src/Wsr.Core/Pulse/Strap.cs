@@ -30,14 +30,14 @@ public sealed record Strap(ulong Address, bool IsRandom, string Name)
 public enum BluetoothState : byte { On, Off, Missing }
 
 /// <summary>Bluetooth has failed. For the diary: the step and the number that Windows gives, never a name or an address.</summary>
-public sealed class StrapFault(string step, int code) : Exception($"{step} ended with 0x{code:X8}")
+public sealed class StrapException(string step, int code) : Exception($"{step} ended with 0x{code:X8}")
 {
     public int Code { get; } = code;
 }
 
 /// <summary>
 /// The Bluetooth of this PC, as far as a strap needs it. Calls take seconds and end at their stop. What they report comes from
-/// any thread. Failures throw <see cref="StrapFault"/>.
+/// any thread. Failures throw <see cref="StrapException"/>.
 /// </summary>
 public interface IStrapRadio
 {
