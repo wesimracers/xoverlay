@@ -162,18 +162,6 @@ pt-BR any  {ahead.gap_s} na frente, ninguém atrás.
 pt-PT any  {ahead.gap_s} à frente, ninguém atrás.
 es-ES any  {ahead.gap_s} delante, nadie detrás.
 es-419 any  {ahead.gap_s} adelante, nadie atrás.
-? ahead.pits=lane behind.gap_s
-en    any  Car ahead is in the pits, {behind.gap_s} behind.
-pt-BR any  O da frente está nos boxes, {behind.gap_s} atrás.
-pt-PT any  O da frente está nas boxes, {behind.gap_s} atrás.
-es-ES any  El de delante está en boxes, {behind.gap_s} detrás.
-es-419 any  El de adelante está en boxes, {behind.gap_s} atrás.
-? behind.pits=lane ahead.gap_s
-en    any  {ahead.gap_s} ahead, car behind is in the pits.
-pt-BR any  {ahead.gap_s} na frente, o de trás está nos boxes.
-pt-PT any  {ahead.gap_s} à frente, o de trás está nas boxes.
-es-ES any  {ahead.gap_s} delante, el de detrás está en boxes.
-es-419 any  {ahead.gap_s} adelante, el de atrás está en boxes.
 ? ahead.gap_s behind.gap_s
 en    any  {ahead.gap_s} ahead, {behind.gap_s} behind.
 pt-BR any  {ahead.gap_s} na frente, {behind.gap_s} atrás.
@@ -251,89 +239,6 @@ en    any  I don't have your position yet.
 pt-BR any  Ainda não tenho a sua posição.
 pt-PT any  Ainda não tenho a tua posição.
 es    any  Aún no tengo tu posición.
-
-[answer.start] 1
-? me.grid_place me.place me.places_gained_since_start
-en     any  You started {me.grid_place}. {me.place} now, {me.places_gained_since_start} up.
-pt-BR  any  Você largou em {me.grid_place}. Agora {me.place}, ganhou {me.places_gained_since_start}.
-pt-PT  any  Arrancaste de {me.grid_place}. Agora {me.place}, ganhaste {me.places_gained_since_start}.
-es-ES  any  Saliste desde {me.grid_place}. Ahora {me.place}, has ganado {me.places_gained_since_start}.
-es-419 any  Arrancaste desde {me.grid_place}. Ahora {me.place}, ganaste {me.places_gained_since_start}.
-? me.grid_place me.place me.places_lost_since_start
-en     any  You started {me.grid_place}. {me.place} now, {me.places_lost_since_start} down.
-pt-BR  any  Você largou em {me.grid_place}. Agora {me.place}, perdeu {me.places_lost_since_start}.
-pt-PT  any  Arrancaste de {me.grid_place}. Agora {me.place}, perdeste {me.places_lost_since_start}.
-es-ES  any  Saliste desde {me.grid_place}. Ahora {me.place}, has perdido {me.places_lost_since_start}.
-es-419 any  Arrancaste desde {me.grid_place}. Ahora {me.place}, perdiste {me.places_lost_since_start}.
-? me.grid_place
-en     any  You started {me.grid_place}, and that's where you are now.
-pt-BR  any  Você largou em {me.grid_place}, e é onde você está agora.
-pt-PT  any  Arrancaste de {me.grid_place}, e é onde estás agora.
-es-ES  any  Saliste desde {me.grid_place}, y ahí sigues.
-es-419 any  Arrancaste desde {me.grid_place}, y ahí sigues.
-?
-en     any  I don't know where you started.
-pt-BR  any  Não sei de onde você largou.
-pt-PT  any  Não sei de onde arrancaste.
-es-ES  any  No sé desde dónde saliste.
-es-419 any  No sé desde dónde arrancaste.
-
-[answer.lap-now] 1
-? session.lap session.to_go_laps
-en    any  {session.lap}, {session.to_go_laps} to go.
-pt    any  {session.lap}, [falta/faltam] {session.to_go_laps}.
-es    any  {session.lap}, [queda/quedan] {session.to_go_laps}.
-? session.lap
-en    any  This is {session.lap}.
-pt-BR any  Essa é a {session.lap}.
-pt-PT any  Esta é a {session.lap}.
-es    any  Esta es la {session.lap}.
-?
-en    any  I can't see the lap yet.
-pt    any  Ainda não sei a volta.
-es    any  Aún no sé la vuelta.
-
-[answer.who-leads] 1
-? leader.is_me=yes
-en    any  You do.
-pt-BR any  Você.
-pt-PT any  És tu.
-es    any  Tú.
-? leader.name leader.gap_s
-en    any  {leader.name}, {leader.gap_s} ahead of you.
-pt-BR any  {leader.name}, {leader.gap_s} na sua frente.
-pt-PT any  {leader.name}, {leader.gap_s} à tua frente.
-es-ES any  {leader.name}, {leader.gap_s} por delante de ti.
-es-419 any  {leader.name}, {leader.gap_s} adelante de ti.
-? leader.name
-en    any  That's {leader.name}.
-pt    any  É {leader.name}.
-es    any  Es {leader.name}.
-? leader.car
-en    any  That's {leader.car}.
-pt    any  É o {leader.car}.
-es    any  Es el {leader.car}.
-?
-en    any  I can't see who leads yet.
-pt    any  Ainda não sei quem lidera.
-es    any  Aún no sé quién lidera.
-
-[answer.fast-repair] 1
-? damage.fast_repair=yes
-en    any  Yes, you still have a fast repair.
-pt    any  Sim, ainda tem fast repair.
-es-ES any  Sí, aún tienes un fast repair.
-es-419 any  Sí, todavía tienes un fast repair.
-? damage.fast_repair=no
-en    any  No fast repair left.
-pt-BR any  Não tem mais fast repair.
-pt-PT any  Já não há fast repair.
-es    any  Ya no queda fast repair.
-?
-en    any  This game doesn't tell me about fast repairs.
-pt-BR any  Esse jogo não me informa os fast repairs.
-pt-PT any  Este jogo não me diz nada sobre fast repairs.
-es    any  Este juego no me informa de los fast repairs.
 
 [answer.last-lap] 1
 ? me.last_lap_time me.last_lap_counts=no

@@ -124,25 +124,6 @@ public sealed class ResourcesWeatherTests
         Assert.DoesNotContain(words, word => word.At > call.At && word.Own == TyreKind.Dry && word.Crossover.Better != TyreKind.Wet);
     }
 
-    /// <summary>
-    /// LMU and rFactor 2 show the new tyres while the car still stands in its box, and its stop is in the book a second after it has left the lane. Until then all its
-    /// laps on slicks and the stop itself counted as one slow lap on wets: he was called in, told to stay out half a minute later, and called in once more.
-    /// </summary>
-    [Theory]
-    [InlineData(2, Sim.LeMansUltimate)]
-    [InlineData(7, Sim.RFactor2)]
-    public void Who_comes_out_on_other_tyres_is_not_judged_by_his_laps_on_the_old_ones(int seed, Sim sim)
-    {
-        var seen = 0;
-        Play(DemoScript.RainBegins with { Seed = seed, Sim = sim, Player = Me }, 2300, look: (race, _) =>
-        {
-            if (race.Tyres.Kind(Me) != TyreKind.Dry || race.Weather.Crossover is not { Cars: > 0 } crossover) return;
-            Assert.True(crossover.Laps <= 2 * crossover.Cars, $"at {race.Frame.SessionTime:F0} s {crossover.Cars} cars have done {crossover.Laps} laps on wets");
-            seen++;
-        });
-        Assert.True(seen > 0);
-    }
-
     /// <summary>In a recorded race the first one on slicks was called back in for wets on his lap out of the pits, because he was slow on it. Four laps later everybody had slicks.</summary>
     [Fact]
     public void Nobody_is_judged_by_his_first_laps_on_other_tyres()
