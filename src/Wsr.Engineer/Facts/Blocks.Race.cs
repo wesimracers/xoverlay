@@ -229,19 +229,18 @@ internal sealed partial class Blocks
     /// <param name="alsoUnknown">Say that nobody knows yet whether the last contact has cost anything.</param>
     public void Health(bool alsoUnknown = true)
     {
+        const float noLoss = 0.6f;
         var check = race.Driving.Health;
         Sheet.Block("health");
         if (check.SinceLap < 0) return;
         if (check.Trust == Trust.Unknown) Word("loss", alsoUnknown ? "unknown" : null);
-        else if (!(check.TopSpeedLoss >= CarCheck.NoLoss)) Sheet.Word("loss", "none");
+        else if (!(check.TopSpeedLoss >= noLoss)) Sheet.Word("loss", "none");
         else
         {
             Put("loss", check.TopSpeedLoss, FactKind.Speed, 0, check.Trust);
             Put("loss", check.SecondsPerLap, FactKind.SecondsPerLap, 1, Trust.Estimated);
-            // Before he stands in his box no game says how long a repair takes. But what it may cost, the laps after his stop tell.
-            var until = race.Strategy.Plan is { Stops: [var next, ..] } ? Math.Max(0, next.Lap - Mine.Lap) : 0;
-            if (InRace && check.SecondsPerLap * (race.Finish.LapsToGo - until) is >= 1 and var worth) Put("repair_worth", worth, FactKind.Seconds, 0, Trust.Estimated);
         }
-        if (MathF.Abs(check.Pull) >= CarCheck.NoPull) Sheet.Add("pull", MathF.Abs(check.Pull) * (MathF.PI / 180), FactKind.Angle, 0, check.Trust);
+        const float noPull = 1;
+        if (MathF.Abs(check.Pull) >= noPull) Sheet.Add("pull", MathF.Abs(check.Pull) * (MathF.PI / 180), FactKind.Angle, 0, check.Trust);
     }
 }

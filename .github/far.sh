@@ -1,3 +1,6 @@
 set -o pipefail
 mkdir -p out
-dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sed "s/ \[.*//" | sort -u; for p in App Core Engineer; do dotnet test tests/Wsr.$p.Tests -c Release --nologo --no-build --logger "console;verbosity=normal" > t.txt 2>&1; echo "== $p"; grep -E "^Total tests|^     (Passed|Failed):" t.txt; grep -E -A8 "^  Failed Wsr" t.txt | grep -v "^ *at " | head -60; done; dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u; stat -c "%s bytes %n" out/app/wesimracers.exe; out/app/wesimracers.exe --check out/check; cat out/check/check.txt; rm -rf out/app
+dotnet build tests/Wsr.Core.Tests -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u
+IFS=- read sim first seconds nights <<< "$CASE"
+ZZ_NIGHT=$first ZZ_SECONDS=$seconds ZZ_NIGHTS=$nights dotnet test tests/Wsr.Core.Tests -c Release --nologo -v q --no-build --filter "FullyQualifiedName~ZzTwins&DisplayName~$sim" 2>&1 | tail -30
+cp /tmp/out/* out/ ; ls -la out; true

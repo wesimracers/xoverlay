@@ -16,7 +16,7 @@ public sealed partial class TyreBook : RaceModule
     /// <summary>With half of the tread gone a tyre costs real time, a second a lap and more.</summary>
     internal const float Worn = 0.5f;
     /// <summary>Tread does not grow: more than this is another tyre.</summary>
-    private const float NewTread = 0.002f, AsNew = 0.995f;
+    private const float NewTread = 0.002f;
     private const float FewestLaps = 2, AgingLaps = 3;
 
     private readonly float[] _temps = new float[Zones], _tread = new float[Wheels], _atLine = new float[Wheels], _rates = new float[Wheels];
@@ -39,15 +39,14 @@ public sealed partial class TyreBook : RaceModule
     /// <summary>Carcass temperature in Celsius. After a change of tyres in iRacing still that of the set that came in.</summary>
     public Reading Temperature(Wheel wheel, TyreZone zone) => Aged(_temps[((int)wheel * 3) + (int)zone], _readAt);
 
-    /// <summary>Tread left in the worst zone, 0..1. Tyres that were new and that nobody has measured since are unknown: laps later "they were new" says nothing about them.</summary>
+    /// <summary>Tread left in the worst zone, 0..1.</summary>
     public Reading Tread(Wheel wheel)
     {
         var (tread, at, clock, lost) = _certain[(int)wheel];
         if (float.IsNaN(tread)) return Reading.Unknown;
         var age = (float)(Race.Now - clock);
         if (_distance <= at) return new Reading(tread, Trust.Measured, age);
-        if (!double.IsNaN(lost)) return new Reading((float)Math.Max(0, tread - lost), Trust.Estimated, age);
-        return tread > AsNew && Laps != 0 ? Reading.Unknown : new Reading(tread, Trust.Old, age);
+        return double.IsNaN(lost) ? new Reading(tread, Trust.Old, age) : new Reading((float)Math.Max(0, tread - lost), Trust.Estimated, age);
     }
 
     /// <summary>Tread lost per lap, 0..1, of the compound now fitted.</summary>

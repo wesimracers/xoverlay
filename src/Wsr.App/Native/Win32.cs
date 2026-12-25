@@ -92,14 +92,8 @@ internal static unsafe partial class User32
     /// <summary>A window that only gets messages. Nobody ever sees it.</summary>
     public static nint CreateUnseen(string kind, delegate* unmanaged<nint, uint, nuint, nint, nint> procedure)
     {
-        RegisterWindow(kind, procedure);
-        return CreateUnseen(kind);
-    }
-
-    /// <summary>The same of a kind that Windows knows already.</summary>
-    public static nint CreateUnseen(string kind)
-    {
         const int onlyMessages = -3;
+        RegisterWindow(kind, procedure);
         return CreateWindowEx(0, kind, "", 0, 0, 0, 0, 0, onlyMessages, 0, Kernel32.GetModuleHandle(0), 0);
     }
 

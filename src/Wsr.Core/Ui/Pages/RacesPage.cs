@@ -51,9 +51,6 @@ public interface IPastRaces
     string Recordings { get; }
 
     string Reports { get; }
-
-    /// <summary>That folder comes with the first of them.</summary>
-    bool HasReports { get; }
 }
 
 /// <summary>Past sessions and who was there, the driver's marks on other people, and everything that can be erased.</summary>
@@ -283,7 +280,7 @@ public sealed class RacesPage : Page
             var line = ui.Take(ui.Px(40));
             var width = ui.ButtonWidth("Open the recordings", Shapes.Folder);
             if (ui.ButtonAt(new Box(line.X, line.Y + ui.Px(3), width, ui.Px(34)), "Open the recordings", icon: Shapes.Folder, enabled: memory.Recorded > 0)) ui.Host.OpenLink(memory.Recordings);
-            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder, enabled: memory.HasReports)) ui.Host.OpenLink(memory.Reports);
+            if (ui.ButtonAt(new Box(line.X + width + ui.Px(8), line.Y + ui.Px(3), ui.ButtonWidth("Open problem reports", Shapes.Folder), ui.Px(34)), "Open problem reports", icon: Shapes.Folder)) ui.Host.OpenLink(memory.Reports);
             ui.Space(6);
             ui.Paragraph("Recordings hold the names of everybody who drove: keep them to yourself. Problem reports hold none and can be sent to others.", UiTheme.Soft, ui.Small);
             ui.Space(6);
@@ -374,13 +371,14 @@ public sealed class RacesPage : Page
 
     private static string IdOf(SessionRecord session) => session.Id.Length == 0 ? Now : session.Id;
 
+    private static string KindOf(SessionKind kind) => kind switch { SessionKind.WarmUp => "Warm-up", SessionKind.Unknown => "Session", _ => kind.ToString() };
+
     private static string GameOf(Sim sim) => sim switch { Sim.IRacing => "iRacing", Sim.LeMansUltimate => "LMU", Sim.RFactor2 => "rFactor 2", _ => "" };
 
     /// <summary>What came out of a race. One that we did not see to its end has no result: the driver may have left it, or only the app. Of any other session: what it was.</summary>
     private static string ResultOf(SessionRecord session) => session switch
     {
-        { Kind: SessionKind.Unknown } => "Session",
-        { Kind: not SessionKind.Race } => session.Kind.Name(),
+        { Kind: not SessionKind.Race } => KindOf(session.Kind),
         { End: SessionEnd.Disqualified } => "disqualified",
         { End: SessionEnd.Retired } => $"out on lap {session.Laps + 1}",
         { End: SessionEnd.Left } => $"until lap {session.Laps + 1}",
