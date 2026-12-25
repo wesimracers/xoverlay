@@ -117,36 +117,6 @@ pt-BR any  Não tem nenhum jogo aberto. Me pergunta de novo na pista.
 pt-PT any  Não há nenhum jogo aberto. Pergunta-me outra vez em pista.
 es    any  No hay ningún juego abierto. Pregúntame otra vez en la pista.
 
-[radio.not-reported] 1
-en    any  The game doesn't tell me that.
-pt-BR any  O jogo não me diz isso.
-pt-PT any  O jogo não me diz isso.
-es    any  El juego no me dice eso.
-
-[radio.not-yet] 1
-en    any  Too early to say. I need a few clean laps.
-pt-BR any  É cedo pra dizer. Preciso de algumas voltas limpas.
-pt-PT any  É cedo para dizer. Preciso de algumas voltas limpas.
-es    any  Es pronto para decirlo. Necesito algunas vueltas limpias.
-
-[radio.close-call] 1
-en    any  Too close to call.
-pt-BR any  Está apertado demais pra dizer.
-pt-PT any  Está demasiado renhido para dizer.
-es    any  Está demasiado justo para decirlo.
-
-[radio.your-choice] 1
-en    any  No real difference. Your choice.
-pt-BR any  Não faz diferença. Você escolhe.
-pt-PT any  Não faz diferença. Tu escolhes.
-es    any  No hay diferencia real. Tú eliges.
-
-[radio.no-button] 1
-en    any  I can't press that for you. That one is yours.
-pt-BR any  Esse botão eu não posso apertar. É com você.
-pt-PT any  Nesse botão não posso carregar eu. É contigo.
-es    any  Ese botón no lo puedo pulsar yo. Te toca a ti.
-
 [radio.correction] 0
 en    any  Correction. I got that wrong.
 pt-BR any  Correção. Eu errei essa.
@@ -161,24 +131,11 @@ pt-PT any  O jogo deixou de enviar dados. Os meus números são antigos.
 es-ES any  El juego ha dejado de enviar datos. Mis números son viejos.
 es-419 any  El juego dejó de enviar datos. Mis números son viejos.
 
-[radio.data-back] 2
-en    any  Data is back.
-pt    any  Os dados voltaram.
-es-ES any  Los datos han vuelto.
-es-419 any  Los datos volvieron.
-
 [radio.offline] 2
 en    any  The AI isn't answering. I keep going with the basics.
 pt-BR any  A IA não está respondendo. Sigo com o básico.
 pt-PT any  A IA não está a responder. Continuo com o básico.
 es    any  La IA no responde. Sigo con lo básico.
-
-[radio.online] 3
-en    any  The AI is back. Ask me anything again.
-pt-BR any  A IA voltou. Pode perguntar tudo de novo.
-pt-PT any  A IA voltou. Já podes perguntar tudo outra vez.
-es-ES any  La IA ha vuelto. Ya puedes preguntarme de todo.
-es-419 any  La IA volvió. Ya puedes preguntarme de todo.
 
 [radio.limit] 2
 en    any  Your spending limit is reached. I keep going with the basics.

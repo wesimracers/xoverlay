@@ -50,7 +50,6 @@ public sealed class SettingsStore
     public AppSettings Current => _current;
     /// <summary>Shown on the Home page. Empty = all is well.</summary>
     public string Problem => _notSaved.Length > 0 ? _notSaved : _notRead;
-    public bool CanUndo => _undo.Count > 0;
 
     /// <summary>Raised on the calling thread with the new copy.</summary>
     public event Action<AppSettings>? Changed;
@@ -80,13 +79,6 @@ public sealed class SettingsStore
 
     /// <summary>What happened so far cannot be undone, for example placing the overlays at the first start.</summary>
     public void ForgetSteps() => _undo.Clear();
-
-    /// <summary>Replaces everything, for example after an import. Can be undone.</summary>
-    public void Replace(AppSettings settings)
-    {
-        Master = settings;
-        Commit();
-    }
 
     /// <summary>Writes the file when something changed. Called about once per second and at the end.</summary>
     /// <param name="last">There is no later: do not wait for the next try.</param>
