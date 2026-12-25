@@ -259,7 +259,8 @@ public sealed class NowBoard(RaceState race) : RaceModule(race)
         var (here, nearest) = (Frame.PlayerCar.LapFraction, SlipperyFrom);
         foreach (ref readonly var stretch in Race.Field.Slippery)
         {
-            var seconds = LapPlace.Ahead(stretch.From, here) < LapPlace.Ahead(stretch.From, stretch.To) ? 0 : Race.Curves.Seconds(me, here, stretch.From).Value;
+            var (length, into) = (stretch.To - stretch.From, here - stretch.From);
+            var seconds = into - MathF.Floor(into) < length - MathF.Floor(length) ? 0 : Race.Curves.Seconds(me, here, stretch.From).Value;
             if (!(seconds <= nearest)) continue;
             nearest = seconds;
             topic = new(NowKind.Slippery, -1, stretch.Cars, MathF.Round(seconds), Race.Track.PlaceAt(stretch.From), stretch.To, float.NaN, Trust.Measured);

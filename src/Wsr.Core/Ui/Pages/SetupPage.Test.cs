@@ -12,7 +12,7 @@ public sealed partial class SetupPage
         using (ui.Card())
         {
             var top = ui.Take(ui.Px(24));
-            ui.List.Text(top, test.Phase == TestPhase.Done ? $"{Format.Count(test.Runs.Count, "run")} driven" : $"Run {test.At + 1} of {test.Runs.Count}", ui.Body, UiTheme.Soft);
+            ui.List.Text(top, test.Phase == TestPhase.Done ? $"{Count(test.Runs.Count, "run")} driven" : $"Run {test.At + 1} of {test.Runs.Count}", ui.Body, UiTheme.Soft);
             if (test.Phase != TestPhase.Done) ui.List.Text(top, test.EndsAt - lab.Clock is >= 60 and var left ? $"{left / 60:0} min left" : "Time is up", ui.Body, UiTheme.Soft, TextAlign.Right);
             switch (test.Phase)
             {
@@ -57,7 +57,7 @@ public sealed partial class SetupPage
             ui.Paragraph($"Or change it by hand: {string.Join(", ", other.Select(item => $"{SettingNames.InSentence(item.Change.Name)} {item.Change.To}"))}.", UiTheme.Soft);
         DrawAlso(ui, test);
         if (test.LapNote.Length > 0) ui.Paragraph($"That lap was not for this run: {test.LapNote}.", UiTheme.Warn, ui.Heading);
-        else ui.Paragraph($"Then {Format.Count(test.Wanted, "clean lap")}.", UiTheme.Text, ui.Heading);
+        else ui.Paragraph($"Then {Count(test.Wanted, "clean lap")}.", UiTheme.Text, ui.Heading);
     }
 
     /// <summary>One change, large enough to be read from the seat.</summary>
@@ -94,7 +94,7 @@ public sealed partial class SetupPage
 
     private static void DrawDrive(Ui ui, TestView test)
     {
-        Headline(ui, $"Drive {Format.Count(test.Wanted, "clean lap")}");
+        Headline(ui, $"Drive {Count(test.Wanted, "clean lap")}");
         ui.List.Text(ui.Take(ui.Px(26)), $"with {test.Now.Name}", ui.Heading, UiTheme.Text);
         var line = ui.Take(ui.Px(40));
         for (var i = 0; i < test.Wanted; i++) Circle(ui, line, i, 18, i < test.Laps);
@@ -183,7 +183,7 @@ public sealed partial class SetupPage
 
     private static void DrawEvening(Ui ui, SetupLab lab, TestView test)
     {
-        using (ui.Card("This evening", $"{Format.Count(test.Wanted, "clean lap")} in every run.")) DrawRuns(ui, test.Runs, test.First, test.Phase == TestPhase.Done ? test.Runs.Count : test.At);
+        using (ui.Card("This evening", $"{Count(test.Wanted, "clean lap")} in every run.")) DrawRuns(ui, test.Runs, test.First, test.Phase == TestPhase.Done ? test.Runs.Count : test.At);
         if (test.Phase != TestPhase.Done && ui.Button("End the test", ButtonLook.Quiet)) Ask(ui, lab.Stop);
     }
 

@@ -131,7 +131,7 @@ public sealed partial class TargetPage
     {
         var mine = row.Compared?.Mine;
         var (from, metres) = Stretch(row, lap, mine);
-        var slowest = row.Target?.Slowest ?? LapPlace.Within(from + (metres / 2 / lap.Length));
+        var slowest = row.Target?.Slowest ?? Wrap(from + (metres / 2 / lap.Length));
         ui.Space(6);
         var head = ui.Take(ui.Px(26));
         var left = ui.Px(66);
@@ -163,7 +163,7 @@ public sealed partial class TargetPage
 
         // Metres to the slowest point, as a driver counts them.
         var every = metres > 900 ? 200 : metres > 350 ? 100 : 50;
-        var before = LapPlace.Ahead(from, slowest) * lap.Length;
+        var before = TrackCorners.Ahead(from, slowest) * lap.Length;
         for (var at = -MathF.Floor(before / every) * every; at <= metres - before; at += every)
         {
             var x = plot.X + (int)((before + at) / metres * plot.Width);
@@ -199,7 +199,7 @@ public sealed partial class TargetPage
         ui.Describe(ui.Id($"graph {row.Name}"), UiRole.Text, $"{row.Name}: {where.ToLowerInvariant()} {(mine is null ? "" : $"{you.ToLowerInvariant()} {Numbers(mine, place, units)}, ")}{target.ToLowerInvariant()} {Numbers(lap, place, units)}.", area, focusable: false);
         ui.Space(10);
 
-        float PlaceOf(int x) => LapPlace.Within(from + (x * metres / plot.Width / lap.Length));
+        float PlaceOf(int x) => Wrap(from + (x * metres / plot.Width / lap.Length));
     }
 
     /// <summary>Who has this colour, and what he does at the place. Returns where the next one begins.</summary>
@@ -221,12 +221,14 @@ public sealed partial class TargetPage
     {
         const float lead = 40, after = 120, least = 200;
         const byte down = 230;
-        var whole = LapPlace.Ahead(row.From, row.Until) * lap.Length;
+        var whole = TrackCorners.Ahead(row.From, row.Until) * lap.Length;
         if (whole <= 0) whole = lap.Length;
-        var end = LapPlace.Ahead(row.From, row.Target?.Slowest ?? row.From) * lap.Length;
+        var end = TrackCorners.Ahead(row.From, row.Target?.Slowest ?? row.From) * lap.Length;
         while (end < whole && (lap.PedalsAt(At(end)).Throttle < down || (mine is not null && mine.PedalsAt(At(end)).Throttle < down))) end += TargetLap.Step;
-        return (LapPlace.Within(row.From - (lead / lap.Length)), lead + Math.Min(whole, Math.Max(least, end + after)));
+        return (Wrap(row.From - (lead / lap.Length)), lead + Math.Min(whole, Math.Max(least, end + after)));
 
-        float At(float metres) => LapPlace.Within(row.From + (metres / lap.Length));
+        float At(float metres) => Wrap(row.From + (metres / lap.Length));
     }
+
+    private static float Wrap(float place) => place - MathF.Floor(place);
 }

@@ -147,7 +147,7 @@ public sealed class OverlaysPage : Page
         var settings = app.Settings;
         if (settings.Places.Count == 0) return;
         List<(Sim, string)> names = settings.SamePlaces ? [(Sim.None, same), (settings.FirstGame, "Own places in every game")]
-            : [.. settings.Places.Keys.Prepend(settings.FirstGame).Select(known => (known, $"Places in {known.Name()}")), (Sim.None, same)];
+            : [.. settings.Places.Keys.Prepend(settings.FirstGame).Select(known => (known, $"Places in {ButtonWords.GameName(known, "")}")), (Sim.None, same)];
         var chosen = settings.SamePlaces ? Sim.None : settings.HasOwnPlaces(game) ? game : settings.FirstGame;
         if (!ui.ChoiceAt(ui.Take(ui.Px(44)) with { Height = ui.Px(32) }, "The game whose places you see", ref chosen, names)) return;
         // What stands on the screen now belongs to the choice before.

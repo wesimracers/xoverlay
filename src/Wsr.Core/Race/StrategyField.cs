@@ -443,8 +443,9 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>Chance that a car that is so many seconds ahead with all stops counted, and so much slower per lap, is in front at the flag.</summary>
     private float InFront(float gap, float slower, float laps, int me)
     {
-        var (spread, counted) = StrategyGap.ToTheFlag(UsualFor(me), Math.Max(laps, 0.5f), PaceOf(me));
-        return StrategyGap.Below(gap - (slower * counted), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
+        laps = Math.Max(laps, 0.5f);
+        var spread = StrategyGap.Spread(UsualFor(me), laps) * 1.2f * PaceOf(me) / 100;
+        return StrategyGap.Below(gap - (slower * laps * 0.9f / (1 + (laps / 60))), MathF.Sqrt((spread * spread) + (StopNoise * StopNoise)));
     }
 
     /// <summary>

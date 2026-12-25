@@ -4,12 +4,12 @@ using Wsr.App.Native;
 using Wsr.App.Windows;
 using Wsr.Core.Buttons;
 using Wsr.Core.Doctor;
-using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Settings;
 using Wsr.Core.Shops;
 using Wsr.Core.Ui;
 using Wsr.Core.Util;
+using Wsr.Engineer.Audio;
 
 namespace Wsr.App.Host;
 
@@ -27,7 +27,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private readonly ConcurrentQueue<Action> _posts = new();
     private readonly SettingsStore _store;
     private readonly Dictionary<Type, object> _services = [];
-    private readonly Usage _usage = new();
+    private readonly Usage _usage;
     private readonly CostDiary _costs = new();
     private readonly uint _taskbarCreated;
     private readonly nint _window;
@@ -38,7 +38,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     private bool _arranging, _hidden, _ended, _windowWasOpen;
     private string _pastProblem = "";
 
-    public AppHost(Folders folders, bool demo, string? replay, bool noSound)
+    public AppHost(Folders folders, bool demo, string? replay, ISoundSystem sound)
     {
         _instance = this;
         _demo = demo;
@@ -48,7 +48,8 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         _taskbarCreated = User32.RegisterWindowMessage("TaskbarCreated");
         _window = CreateWindow();
         _tray = new Tray(_window, TrayMessage);
-        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, noSound);
+        _parts = new Parts(this, folders.Data, folders.Own, demo, replay, sound);
+        _usage = new Usage(() => _parts.Ears.Local.Cost);
         _shell = new Shell(_parts.Pages);
         PlaceNewOverlays();
         _store.Changed += Apply;
@@ -142,7 +143,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     }
 
     /// <summary>In a layout of its own, an overlay that is moved for the first time gets its own copy of the settings there.</summary>
-    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName, Sim game)
+    private void SavePlace(string id, Core.Drawing.Box place, Screen screen, string layoutName, Core.Model.Sim game)
     {
         _store.ReloadIfNewer();
         if (Overlays.FirstOrDefault(overlay => overlay.Spec.Id == id)?.Spec is not { } spec) return;
@@ -182,7 +183,7 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
     }
 
     private string PlacesInWords() => _parts.Overlays.Layout is { } layout ? $"the layout {layout.Name}" : Settings.SamePlaces || Settings.Places.Count == 0 ? ""
-        : (Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame).Name();
+        : ButtonWords.GameName(Settings.HasOwnPlaces(_parts.Overlays.Game) ? _parts.Overlays.Game : Settings.FirstGame, "");
 
     private void Hide(bool hidden)
     {
@@ -249,9 +250,9 @@ internal sealed unsafe class AppHost : IAppModel, IDisposable
         if (problem.Length > 0) _pastProblem = $"{problem} ({DateTime.Now:HH:mm})";
         Status = new AppStatus
         {
-            Sim = loop.Sim, Game = loop.Sim.Name(),
+            Sim = loop.Sim, Game = loop.Sim switch { Core.Model.Sim.IRacing => "iRacing", Core.Model.Sim.LeMansUltimate => "Le Mans Ultimate", Core.Model.Sim.RFactor2 => "rFactor 2", _ => "" },
             Connected = loop.Connected, Problem = problem, PastProblem = problem.Length > 0 ? "" : _pastProblem, Note = loop.Note, Track = loop.Track, Session = loop.Session, Car = loop.Car, CarPath = loop.CarPath,
-            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, Parts = parts,
+            ShiftRpm = loop.ShiftRpm, Arranging = _arranging, ArrangedFor = _arranging ? PlacesInWords() : "", Moving = !_demo && loop is { Connected: true, Moving: true }, Hidden = _hidden, CpuPercent = _usage.CpuPercent, MemoryMb = _usage.MemoryMb, EarsMb = _usage.HelperMb, Parts = parts,
         };
         var look = trouble.Length > 0 || loop.Problem.Length > 0 ? TrayLook.Attention : loop.Connected ? TrayLook.Connected : TrayLook.Waiting;
         _tray.Update(look, $"wesimracers: {(trouble.Length > 0 ? trouble : loop.Connected ? Status.Game : $"waiting for a {(Status.Game.Length > 0 ? "session" : "game")}")}");

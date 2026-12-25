@@ -179,6 +179,17 @@ internal abstract class Notice(string kind)
     /// <summary>Seconds to the pit entry, NaN when it is behind him.</summary>
     protected static float SecondsToPits(RaceState race) => WayToPits(race) is > 0 and var way ? SecondsTo(race, race.Frame.PlayerCar.LapFraction + way) : float.NaN;
 
+    /// <summary>It has a number or a name. "At sixty percent of the lap" helps nobody at the wheel.</summary>
+    protected static bool HasName(Place place) => place.Kind is PlaceKind.Turn or PlaceKind.StraightAfterTurn;
+
+    /// <summary>What to call this corner of our own count.</summary>
+    protected static Place PlaceOfCorner(RaceState race, int number)
+    {
+        foreach (var corner in race.Track.Corners)
+            if (corner.Number == number) return race.Track.PlaceAt(corner.Apex);
+        return default;
+    }
+
     /// <summary>The car so many places in front (-) or behind (+) in the class that is still on the road, -1 when there is none and outside a race.</summary>
     protected static int Neighbour(RaceState race, int step)
     {

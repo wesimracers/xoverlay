@@ -63,7 +63,7 @@ public sealed class FuelOverlay : Overlay
     {
         var race = context.Race;
         var y = 0;
-        var limiting = race.Scarcer;
+        var limiting = race.Energy.Limiting ? race.Energy : race.Fuel;
         Compare(race);
         if (style.Switch("headers"))
         {

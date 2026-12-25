@@ -229,7 +229,7 @@ public sealed partial class ShopDesk : IDisposable
     {
         _problem = result.Failed ? "Windows did not allow a setup to be put in place. It is tried again with the next download." : string.Join(' ', new[]
         {
-            result.Damaged > 0 ? $"{Format.Count(result.Damaged, "download")} {(result.Damaged == 1 ? "is" : "are")} damaged or no setup at all. Download {(result.Damaged == 1 ? "it" : "them")} again." : "",
+            result.Damaged > 0 ? $"{Count(result.Damaged, "download")} {(result.Damaged == 1 ? "is" : "are")} damaged or no setup at all. Download {(result.Damaged == 1 ? "it" : "them")} again." : "",
             isCut ? "A zip is damaged, locked with a password or too large, so not all of its setups are in place." : "",
         }.Where(sentence => sentence.Length > 0));
         _news.AddRange(result.Placed.Except(_news));
@@ -248,11 +248,11 @@ public sealed partial class ShopDesk : IDisposable
         var questions = _book.Waiting.Where(batch => batch.Id > _toldUntil).ToList();
         var asked = questions.Where(question => question.Missing.Length == 0).Sum(question => question.Files.Count);
         var missing = questions.Find(question => question.Missing.Length > 0)?.Missing ?? "";
-        if (_offered > _book.Offered) Told?.Invoke("New setups", $"{Format.Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
-        else if (asked > 0) Told?.Invoke("Which car and track?", $"{Format.Count(asked, "new file")} {(asked == 1 ? "does" : "do")} not say where {(asked == 1 ? "it belongs" : "they belong")}. Click here to answer.{(placed.Count > 0 ? $" {placed[0]}" : "")}");
+        if (_offered > _book.Offered) Told?.Invoke("New setups", $"{Count(_offered, "setup")} in your downloads. Click here if wesimracers shall put {(_offered == 1 ? "it" : "them")} in place.");
+        else if (asked > 0) Told?.Invoke("Which car and track?", $"{Count(asked, "new file")} {(asked == 1 ? "does" : "do")} not say where {(asked == 1 ? "it belongs" : "they belong")}. Click here to answer.{(placed.Count > 0 ? $" {placed[0]}" : "")}");
         else if (placed.Count > 0) Told?.Invoke(placed.Count == 1 ? "In place" : $"In place for {placed.Count} cars and tracks", string.Join(' ', placed.Take(2)));
         else if (missing.Length > 0) Told?.Invoke("Waiting for the game", missing);
-        else if (_thereBefore > 0) Told?.Invoke("There already", $"{Format.Count(_thereBefore, "file")} {(_thereBefore == 1 ? "lies in its folder" : "lie in their folders")} already.");
+        else if (_thereBefore > 0) Told?.Invoke("There already", $"{Count(_thereBefore, "file")} {(_thereBefore == 1 ? "lies in its folder" : "lie in their folders")} already.");
         (_thereBefore, _toldUntil) = (0, _book.LastId);
         _news.Clear();
         if (_book.Offered == _offered) return;
@@ -307,7 +307,7 @@ public sealed partial class ShopDesk : IDisposable
         try
         {
             var stayed = _sorter.TakeBack(id);
-            _problem = stayed > 0 ? $"{Format.Count(stayed, "file")} stayed: you have changed {(stayed == 1 ? "it" : "them")} since, or Windows cannot open {(stayed == 1 ? "it" : "them")}." : "";
+            _problem = stayed > 0 ? $"{Count(stayed, "file")} stayed: you have changed {(stayed == 1 ? "it" : "them")} since, or Windows cannot open {(stayed == 1 ? "it" : "them")}." : "";
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
@@ -388,4 +388,6 @@ public sealed partial class ShopDesk : IDisposable
             return new WaitingView(batch.Id, batch.Files, batch.AddOn.Length > 0 ? batch.AddOn : SetupShops.NameOf(batch.Shop), batch.Lmu ? NameOf(true, batch.Car) : batch.Car.Length > 0 ? NameOf(false, batch.Car) : "", cars, SetupTracks.OfCode(batch.Track)?.Name ?? batch.Track, places, batch.Missing);
         })];
     }
+
+    private static string Count(int number, string thing) => $"{number} {thing}{(number == 1 ? "" : "s")}";
 }

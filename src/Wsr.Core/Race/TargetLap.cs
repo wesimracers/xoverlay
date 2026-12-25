@@ -117,7 +117,8 @@ public sealed class TargetLap(float length, float[] seconds, byte[] throttle, by
             ref readonly var from = ref samples[i - 1];
             ref readonly var to = ref samples[i];
             if (to.Is(TraceMarks.Gap)) return null;
-            place += LapPlace.Way(from.Place, to.Place) * (double)steps;
+            var moved = to.Place - from.Place;
+            place += (moved - MathF.Round(moved)) * (double)steps;
             if (to.Gear > 0) engaged = to.Gear;
             for (; next <= steps && next <= place + hair; next++)
             {

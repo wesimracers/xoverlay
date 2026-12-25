@@ -108,9 +108,15 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 ## The engineer
 
-**Without any key** he tells you what you must know, with a Windows voice and without internet. He cannot hear you then, but he answers buttons: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
+**Without any key** he tells you what you must know, with a Windows voice and without internet. He answers buttons too: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**With a key** you can talk with him. Paste it on the page *Engineer*; the app sees whose it is. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart; for everything else the AI thinks.
+**Talk with him for free.** Click *Get his free ears* on the page *Engineer*, once 680 MB. From then on he hears you on this PC, without a key and without internet, and your voice stays here. Give a wheel button the job *Talk to the engineer*: hold it and speak, let go, hear the answer. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
+
+- Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
+- Portuguese from Portugal he understands worse than the other languages.
+- While you drive the ears need about MEMORY of memory. Some minutes after the session they give it back.
+
+**With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. What he does not know by heart the AI thinks about.
 
 | Service | Thinks | Listens | Speaks |
 |---|---|---|---|
@@ -118,6 +124,7 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 | Claude | yes | – | – |
 | Gemini | yes | yes | yes |
 | Grok | yes | yes | yes |
+| Free ears and Windows | – | yes | yes |
 
 You can mix them: one speaks, another thinks. You pay the company directly. The page shows what a session costs, usually some cents to about a dollar, and you can set a limit. When the limit is reached he goes on with fixed sentences and the Windows voice.
 
