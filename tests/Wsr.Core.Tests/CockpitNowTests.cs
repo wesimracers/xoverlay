@@ -120,6 +120,7 @@ public sealed class CockpitNowTests
         var stage = Running((Mine, 0.012));         // 0.7 seconds in front, at the same pace
         (stage.Cars[1].ClassPlace, stage.Cars[0].ClassPlace) = (3, 4);
         var seen = new List<(double At, NowTopic Topic)>();
+        var began = stage.Time;
         stage.Run(600, () =>
         {
             if (Now(stage).Kind == NowKind.Fight && (seen.Count == 0 || stage.Time - seen[^1].At > 1)) seen.Add((stage.Time, Now(stage)));

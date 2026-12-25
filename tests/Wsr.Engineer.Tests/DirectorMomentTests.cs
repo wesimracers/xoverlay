@@ -86,7 +86,7 @@ public sealed class DirectorMomentTests
         race.Game = frame => frame.Player.Brake = 1;
         race.Run(0.3);
         Assert.Equal(LineState.Silent, race.Line.State);
-        Assert.Single(race.Line.Heard);
+        var first = Assert.Single(race.Line.Heard);
         Assert.False(race.Line.Last!.Whole);
         race.Run(2);
         race.Game = null;
