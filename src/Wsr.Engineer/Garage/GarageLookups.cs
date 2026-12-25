@@ -150,14 +150,12 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
             if (facts?.Settings.FirstOrDefault(setting => setting.Id == step.Changes[0].SettingId) is { } about) sheet.Read("does", $"{about.Effect} {about.Note}".Trim(), 240);
             sheet.Read("pay_attention_to", step.Feel, 120);
         }
-        Suiting(sheet, known);
         if (known.ManualOrder.Count > 0) sheet.Block("manual").Word("order", string.Join(", ", known.ManualOrder.Take(MostIdeas)));
     }
 
     private static void Results(FactSheet sheet, LabForAi known)
     {
         sheet.Outside("compared_with", known.Reference, 40);
-        Suiting(sheet, known);
         foreach (var (number, result) in known.Results.Take(MostResults).Index())
         {
             sheet.Block($"result_{number + 1}").Outside("setup", result.Setup, 40).Found(result.Time);
@@ -166,12 +164,6 @@ internal sealed class GarageLookups(SetupLab lab, ICarLibrary cars, Func<CarOfMa
         foreach (var (number, tried) in (known.Test?.Tried ?? []).Take(MostResults).Index()) sheet.Block($"tried_{number + 1}").Outside("setup", tried.Setup, 40).Found(tried.Found);
         foreach (var (number, click) in known.Clicks.TakeLast(MostResults).Index())
             sheet.Block($"click_{number + 1}").Word("control", click.Control.ToString()).Add("lap", click.Lap, FactKind.LapNumber).Found(OfClick(click));
-    }
-
-    /// <summary>The balance with which he was the better one in a race, from his own comparisons in this car on all tracks.</summary>
-    private static void Suiting(FactSheet sheet, LabForAi known)
-    {
-        if (known.Suits is { IsKnown: true } suits) sheet.Block("suits_him").Word("balance", suits.IsMore ? "more understeer" : "less understeer").Add("times", suits.Times, FactKind.Count).Add("of", suits.Of, FactKind.Count);
     }
 
     private static string InWords(IEnumerable<SettingChange> changes) => string.Join("; ", changes.Select(change => $"{change.Name}: {change.From} to {change.To}"));
