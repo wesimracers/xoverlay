@@ -90,11 +90,12 @@ internal static class PageSheet
         Errors = [new Fault("IOException 0x80070020", ["Wsr.Core.Util.SafeFile.Write", "Wsr.Core.Settings.SettingsStore.Flush"], DateTimeOffset.Now, "1.3.4")],
     }.Write();
 
-    private static Stage Debugging((int, int, float) at, string page) => Open(at, page, app =>
+    /// <param name="problem">Not empty: nothing can be saved, and there is nothing yet.</param>
+    private static Stage Debugging((int, int, float) at, string page, string problem = "") => Open(at, page, app =>
     {
         app.Settings.Limits.Debug = true;
-        app.Extras.Insert(0, new StandInFiles { State = new DebugState(1234L << 20, 118.0 * (1 << 20)) });
-        app.Status = app.Status with { Debug = "Debug is on: 1.2 GB" };
+        app.Extras.Insert(0, new StandInFiles { State = problem.Length > 0 ? new DebugState(0, Problem: problem) : new DebugState(1234L << 20, 118.0 * (1 << 20)) });
+        app.Status = app.Status with { Debug = problem.Length > 0 ? "Debug cannot save" : "Debug is on: 1.2 GB" };
     });
 
     private static readonly (string Name, Func<(int Width, int Height, float Scale), Stage> Prepare)[] Scenes =
@@ -136,6 +137,7 @@ internal static class PageSheet
         }),
         ("overlays-alerts", at => Open(at, "Overlays").ScrollTo("Alerts", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Alerts")),
         ("overlays-inputs", at => Open(at, "Overlays").ScrollTo("Inputs", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Inputs")),
+        ("overlays-wind", at => Open(at, "Overlays").ScrollTo("Wind", (int)(300 * at.Scale), (int)(400 * at.Scale)).Click("Wind")),
         ("overlays-games", at => Open(at, "Overlays", app =>
         {
             app.Settings.Meet(Sim.IRacing);
@@ -171,16 +173,14 @@ internal static class PageSheet
         ("engineer-voices", at => Voices(at, new(VoicesStep.Missing, "Portuguese and Spanish", 160))),
         ("engineer-voices-failed", at => Voices(at, new(VoicesStep.Failed, "Portuguese and Spanish", 160, "Windows could not put them in (0x800F081F). Restart the PC and try again."))),
         ("ears-new", at => Ears(at, new(EarsStep.Missing))),
-        ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 498_226_007))),
-        ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 498_226_007))),
+        ("ears-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249))),
+        ("ears-waiting", at => Ears(at, new(EarsStep.Waiting, "The server is busy. It goes on by itself in 20 seconds.", 0.37f, 680_658_249))),
         ("ears-stopped", at => Ears(at, new(EarsStep.Stopped, "One of the files was damaged, so they were thrown away. Please get them again."))),
         ("ears-limit", at => Ears(at, new(EarsStep.Missing), app => app.Settings.Limits.MaxMemoryMb = 512)),
         ("ears-full", at => Ears(at, new(EarsStep.Missing), lacks: 512_000_000)),
         ("ears-there", at => Ears(at, new(EarsStep.Ready))),
-        ("ears-better", at => Ears(at, new(EarsStep.Missing), hasFormer: true)),
-        ("ears-both", at => Ears(at, new(EarsStep.Ready), hasFormer: true)),
         ("talk-button", at => Ears(at, new(EarsStep.Ready), button: "")),
-        ("talk-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 498_226_007), button: "")),
+        ("talk-coming", at => Ears(at, new(EarsStep.Fetching, "", 0.37f, 680_658_249), button: "")),
         ("talk-press", at => Ears(at, new(EarsStep.Ready), button: "").Click(TalkCard.Choose)),
         ("talk-taken", at => Answer(Ears(at, new(EarsStep.Ready), app => app.Settings.Buttons.Always.Add(new Mapping { Input = "Joy:wheel-hub:Button 2", Action = new() { Kind = ActionKind.App, Command = "toggle-all-overlays" } }), button: "").Click(TalkCard.Choose), "Joy:wheel-hub:Button 2")),
         ("talk-listens", at => Ears(at, new(EarsStep.Ready), app => (app.Talk, app.Loudness) = (new(TalkPhase.Listening), 0.62f))),
@@ -273,10 +273,18 @@ internal static class PageSheet
         ("general-debug", at => Debugging(at, "General")),
         ("general-debug-ask", at => Debugging(at, "General").Click("Keep everything for finding a fault")),
         ("general-debug-search", at => Debugging(at, "Home").Click("Find a setting").Type("microphone")),
+        ("general-debug-full", at => Debugging(at, "General", "Less than 1 GB is free on this drive, so nothing more is saved.")),
         ("home-debug", at => Debugging(at, "Home")),
+        ("home-debug-full", at => Debugging(at, "Home", "Less than 1 GB is free on this drive, so nothing more is saved.")),
         ("workshop", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, Changed()))),
+        ("workshop-code", at => Open(at, WorkshopPage.Name, app =>
+        {
+            app.Settings.Engineer.WorkshopWorker = WorkshopWorker.ClaudeCode;
+            app.Extras.Insert(0, new StandInWorkshop { Worker = "Claude Code", Found = new("2.1.358"), Said = "Your 2 changes are in 1.4.0 now." });
+        })),
+        ("workshop-rests", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Three rows", State = new(WorkshopStep.Rests, "What you can use of Claude Code is used up until 15:45. Choose Go on when there is more.", CanUseKey: true) }))),
         ("workshop-allow", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Start my music when I get into the car", State = new(WorkshopStep.Ready, "Your music starts when you get into the car. It is written and has not run yet.", Cost: "$0.84", Powers: "starts other programs") }))),
-        ("workshop-other", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Three rows", State = new(WorkshopStep.Waits, "The source is ready. Copy the order and give it to your other AI. Choose Build it when it has finished, and leave this app open until then.") }))),
+        ("workshop-other", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Wish = "Three rows", State = new(WorkshopStep.Waits, "The source is open. When the work in it is done, choose Build it. You can close this app meanwhile.") }))),
         ("workshop-closed", at => Open(at, WorkshopPage.Name, app => app.Extras.Insert(0, new StandInWorkshop { Unfinished = "Three rows", Said = "The app was closed while your order was at work. Nothing of it is in the program: \"Show two decimals in the column INT of Relative\"" }))),
         ("home-check", at => Help(at, desk => desk.CheckUp = Trouble).Open("Home")),
         ("help", at => Open(at, UpdatesPage.Name)),
@@ -381,12 +389,12 @@ internal static class PageSheet
     }
 
     /// <summary>The free ears of a driver who has no key.</summary>
-    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string button = "Joy:wheel-hub:Button 8", bool hasFormer = false) => Open(at, "Engineer", app =>
+    private static Stage Ears((int Width, int Height, float Scale) at, EarsState state, Action<StandInApp>? prepare = null, long lacks = 0, string button = "Joy:wheel-hub:Button 8") => Open(at, "Engineer", app =>
     {
         app.Settings.Engineer.WarningAccepted = 1;
         app.Secrets.Clear();
-        app.Crew = new("Windows voice", state.Step == EarsStep.Ready || hasFormer ? "This PC" : "", "", "", "");
-        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks, HasFormer = hasFormer });
+        app.Crew = new("Windows voice", state.Step == EarsStep.Ready ? "This PC" : "", "", "", "");
+        app.Extras.Insert(0, new StandInEars { State = state, Lacks = lacks });
         app.Settings.Buttons = new();
         if (button.Length > 0) TalkButton.Set(app.Settings.Buttons, button);
         prepare?.Invoke(app);

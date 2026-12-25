@@ -61,7 +61,7 @@ public sealed class GarageWordsTests
         if (words.Laps > 0) parts.Add($"{words.Laps:0} laps");
         if (words.Complaint != Feeling.Good) parts.Add($"{(words.Denies ? "not " : "")}{words.Complaint} {words.Where}");
         else if (words.Where != FeelingPhase.Everywhere) parts.Add(words.Where.ToString());
-        foreach (var says in new[] { Says.Nothing, Says.Before, Says.After, Says.Yes, Says.Better, Says.Same, Says.Worse, Says.Unsure, Says.Keep, Says.Repeat, Says.Back, Says.Done, Says.Enough, Says.Skip, Says.Quick, Says.Thorough, Says.Own, Says.Bought, Says.Default, Says.Test, Says.Compare, Says.Stop, Says.Next, Says.Helped, Says.Race, Says.Manual, Says.Try, Says.Others, Says.Stay, Says.Wait, Says.Long })
+        foreach (var says in new[] { Says.Nothing, Says.Before, Says.After, Says.Yes, Says.Better, Says.Same, Says.Worse, Says.Unsure, Says.Keep, Says.Repeat, Says.Back, Says.Done, Says.Enough, Says.Skip, Says.Quick, Says.Thorough, Says.Own, Says.Bought, Says.Default, Says.Test, Says.Compare, Says.Stop, Says.Next, Says.Helped, Says.Race, Says.Manual, Says.Try, Says.Others, Says.Stay, Says.Wait, Says.Long, Says.NotNow, Says.Coming, Says.Both })
             if (words.Any(says)) parts.Add(says.ToString().ToLowerInvariant());
         if (!words.HasComplaint && words.Any(Says.Front)) parts.Add("front");
         if (!words.HasComplaint && words.Any(Says.Rear)) parts.Add("rear");

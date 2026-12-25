@@ -41,7 +41,7 @@ internal static class ScreenPicture
         var order = 0;
         foreach (var overlay in AllOverlays.Create())
         {
-            var settings = new OverlaySettings();
+            var settings = new OverlaySettings { TextSize = overlay.Spec.HundredPercent };
             Placement.PlaceNew(overlay.Spec.Id, settings, whole, order++);
             if (!Shown.Contains(overlay.Spec.Id)) continue;
             var list = CockpitStage.Draw(context, overlay, CockpitStage.Dress(overlay, race.Info, pixels, settings), new DisplayList());

@@ -1,3 +1,3 @@
 set -o pipefail
 mkdir -p out
-bash trial/win1.sh
+dotnet build tests/Wsr.App.Tests -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u; dotnet test tests/Wsr.App.Tests -c Release --nologo -v q --no-build --logger "console;verbosity=normal" 2>&1 | grep -v "xUnit.net" | grep -v "  Passed " | cut -c1-900 | tail -90; echo "=== the common branch without mine"; git worktree add -q ../glue HEAD && cp glue.patch ../glue/ && cd ../glue && git apply glue.patch && dotnet test tests/Wsr.App.Tests -c Release --nologo -v q -p:RunAnalyzers=false --logger "console;verbosity=normal" --filter "FullyQualifiedName~DebugServiceTests" 2>&1 | grep -v "xUnit.net" | cut -c1-300 | tail -30

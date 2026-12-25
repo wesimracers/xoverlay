@@ -96,7 +96,7 @@ public sealed class TrialTests : WithFolder
 
         private sealed class Sheet((string Raw, string Repaired) text) : ISpeechToTextSession
         {
-            public string AsHeard => text.Raw == text.Repaired ? "" : text.Raw;
+            public string Raw => text.Raw == text.Repaired ? "" : text.Raw;
             public void Send(ReadOnlySpan<byte> pcm)
             {
             }

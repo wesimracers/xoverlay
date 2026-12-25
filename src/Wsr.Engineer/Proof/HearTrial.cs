@@ -16,8 +16,6 @@ namespace Wsr.Engineer.Proof;
 /// <param name="Said">What was really said, when somebody has written that down.</param>
 internal sealed record HeardFile(string Name, double Sound, string Raw, string Repaired, float Certainty, double Took, string Meaning, string Said, string Fault)
 {
-    /// <summary>What it may have been instead. Empty = there is no other guess.</summary>
-    public string Other { get; init; } = "";
     public (int Words, int Wrong) RawCount { get; init; }
     public (int Words, int Wrong) RepairedCount { get; init; }
 }
@@ -25,11 +23,10 @@ internal sealed record HeardFile(string Name, double Sound, string Raw, string R
 /// <summary>Lets the ears that are set up on this PC listen to sound files, those that the switch "Debug" has kept, for example, and writes down what they hear and how sure they are.</summary>
 public static class HearTrial
 {
-    /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. </param>
+    /// <param name="folder">With *.wav, one channel and 16 bit. Beside a file may stand a text of the same name with the words that were really said. Gets heard.md and heard.json.</param>
     /// <param name="settings">Those of the driver. Only read.</param>
-    /// <param name="page">What it is written into, as *.md and as *.json.</param>
     /// <returns>False when nobody can listen, or there is nothing to listen to.</returns>
-    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop, string page = "heard")
+    public static async Task<bool> RunAsync(string folder, EngineerSettings settings, Chosen<ISpeechToText> ears, Action<string> tell, CancellationToken stop)
     {
         var files = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.wav").Order(StringComparer.Ordinal).ToList() : [];
         if (ears.Part is not { } listener || files.Count == 0)
@@ -44,7 +41,7 @@ public static class HearTrial
         foreach (var file in files)
         {
             all.Add(await HearAsync(file).ConfigureAwait(false));
-            Write(Path.Combine(folder, page), listener.Provider, all);
+            Write(folder, listener.Provider, all);
             tell($"{all.Count} of {files.Count}: {all[^1].Name} -> {(all[^1].Fault.Length > 0 ? all[^1].Fault : all[^1].Raw)}");
         }
         return true;
@@ -65,13 +62,13 @@ public static class HearTrial
                 var began = Stopwatch.GetTimestamp();
                 var repaired = await session.FinishAsync(stop).ConfigureAwait(false);
                 var took = Stopwatch.GetElapsedTime(began).TotalSeconds;
-                var raw = session.AsHeard.Length > 0 ? session.AsHeard : repaired;
+                var raw = session.Raw.Length > 0 ? session.Raw : repaired;
                 // He answers in the language he is spoken to in, so that is how it is read.
                 var language = SpokenLanguage.Of(repaired, home).FirstOrDefault(home);
                 var meant = Hearing.Understand(repaired, language, []);
                 return new HeardFile(name, seconds, raw, repaired, session.Certainty, took, meant.Kind == HeardKind.Unsure ? "" : $"{meant.Kind} {meant.Topic}".TrimEnd().ToLowerInvariant(), said, "")
                 {
-                    Other = session.Other, RawCount = Count(raw), RepairedCount = Count(repaired),
+                    RawCount = Count(raw), RepairedCount = Count(repaired),
                 };
 
                 (int, int) Count(string heard) => said.Length == 0 ? default : WordCount.Of(said, heard, SpokenLanguage.Of(said, home).FirstOrDefault(home));
@@ -83,10 +80,10 @@ public static class HearTrial
         }
     }
 
-    private static void Write(string place, string who, IReadOnlyList<HeardFile> all)
+    private static void Write(string folder, string who, IReadOnlyList<HeardFile> all)
     {
-        SafeFile.Write(place + ".md", Encoding.UTF8.GetBytes(Page(who, all)), keepOld: false);
-        SafeFile.Write(place + ".json", AiJson.Write(json =>
+        SafeFile.Write(Path.Combine(folder, "heard.md"), Encoding.UTF8.GetBytes(Page(who, all)), keepOld: false);
+        SafeFile.Write(Path.Combine(folder, "heard.json"), AiJson.Write(json =>
         {
             json.WriteStartArray();
             foreach (var one in all)
@@ -95,7 +92,6 @@ public static class HearTrial
                 json.WriteString("file", one.Name);
                 json.WriteNumber("sound_s", Math.Round(one.Sound, 2));
                 json.WriteString("heard", one.Raw);
-                if (one.Other.Length > 0) json.WriteString("or", one.Other);
                 json.WriteString("repaired", one.Repaired);
                 if (float.IsNaN(one.Certainty)) json.WriteNull("certainty");
                 else json.WriteNumber("certainty", Math.Round(one.Certainty, 3));
@@ -126,7 +122,7 @@ public static class HearTrial
         foreach (var one in all)
         {
             var sure = float.IsNaN(one.Certainty) ? "-" : $"{one.Certainty * 100:0} %";
-            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : one.Other.Length > 0 ? $"{one.Raw} (or: {one.Other})" : one.Raw)} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
+            page.Append($"| {one.Name} | {one.Sound:0.0} s | {one.Took:0.00} s | {sure} | {Cell(one.Fault.Length > 0 ? one.Fault : one.Raw)} | {(one.Repaired == one.Raw ? "" : one.Repaired.Length == 0 ? "(taken for noise)" : Cell(one.Repaired))} | {one.Meaning} | {(one.Said.Length == 0 ? "" : $"{one.RawCount.Wrong} of {one.RawCount.Words}")} | {Cell(one.Said)} |\n");
         }
         return page.ToString();
 

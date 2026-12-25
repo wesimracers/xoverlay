@@ -29,7 +29,7 @@ internal sealed class DebugService : IAppService
     public string Page => "General";
 
     /// <summary>In the menu and on Home it has a line of its own.</summary>
-    public ServiceState State => ServiceState.Off with { Text = "" };
+    public ServiceState State { get; } = ServiceState.Off with { Text = "" };
 
     public bool NeedsEveryFrame => _book.IsOn;
 
@@ -42,7 +42,7 @@ internal sealed class DebugService : IAppService
     /// <summary>What he asks with a button belongs to the talk like what he says.</summary>
     public bool Handle(AppCommand command)
     {
-        if (command is { Kind: not CommandKind.Talk, Released: false }) _book.Say("YOU", $"(button: {command})");
+        if (_book.IsOn && command is { Kind: not CommandKind.Talk, Released: false }) _book.Say("YOU", $"(button: {command})");
         return false;
     }
 

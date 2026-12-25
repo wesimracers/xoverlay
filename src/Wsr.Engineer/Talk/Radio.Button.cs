@@ -59,25 +59,8 @@ public sealed partial class Radio
         /// <summary>The service's name for it. Empty until it was understood.</summary>
         public string Id { get; init; } = "";
         public string Text { get; init; } = "";
-        /// <summary>What the ears have written down, before the app put it right. Empty = the same.</summary>
-        public string AsHeard { get; init; } = "";
-        /// <summary>What they may have heard instead.</summary>
-        public string Other { get; init; } = "";
-        /// <summary>0 to 1, NaN when the ears do not say.</summary>
-        public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure => Noise.IsSure(Certainty);
-        /// <summary>The text for a brain. Where the ears were in doubt it learns that, because it knows best what makes sense.</summary>
-        public string ForBrain
-        {
-            get
-            {
-                const float clear = 0.9f;
-                var others = new[] { AsHeard, Other }.Where(guess => guess.Length > 0 && guess != Text).Select(guess => $"\"{guess}\"").ToList();
-                var doubt = $"{(Certainty is > 0 and < clear ? $", {Certainty * 100:0} % certain" : "")}{(others.Count > 0 ? $", it may have been {string.Join(" or ", others)}" : "")}";
-                return doubt.Length > 0 ? $"{Text} [not heard clearly{doubt}]" : Text;
-            }
-        }
+        public bool IsSure { get; init; } = true;
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
@@ -221,7 +204,7 @@ public sealed partial class Radio
     {
         if (_question is not { } question) return;
         _question = null;
-        if (question.Id.Length == 0) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
+        if (question.Id.Length == 0 && Book.IsOn) Book.Say(You, "(he went on before it was understood)", _kept.TrimStart(' ', ';'));
         question.Stop.CancelSoon();
         if (question.Speech is not { Begun: false } waiting) return;
         waiting.Line?.Hush(waiting, _speaker.Heard);
@@ -284,7 +267,7 @@ public sealed partial class Radio
                 GiveUp();
                 Answer(new Question(line, question.Since) { Id = question.Id, Text = heard.Text });
                 break;
-            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, AsHeard = asked.AsHeard, Other = asked.Other, Certainty = asked.Certainty }); break;
+            case LiveQuestion asked when question is { Id.Length: 0 }: Answer(new Question(line, question.Since) { Id = asked.Id, Text = asked.Text, IsSure = Noise.IsSure(asked.Certainty) }); break;
             case LiveSaid said when line.Speech is { } speech:
                 speech.Said(said.Delta);
                 speech.Words(said.Delta);
@@ -326,7 +309,7 @@ public sealed partial class Radio
         _question = null;
         // A dead microphone explains all the rest.
         var isSilent = why.Code == "nothing_heard";
-        Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
+        if (Book.IsOn) Book.Say(You, "(nothing was understood)", $"{(isSilent && _microphone.Problem.Length > 0 ? _microphone.Problem : why.Message)}{_kept}");
         if (isSilent && _microphone.Problem.Length > 0) Go(() => FixedAsync("radio.no-sound", _microphone.Problem));
         else if (isSilent) Go(() => FixedAsync("radio.say-again"));
         else Go(() => FixedAsync(why.Code switch { "own_limit" => "radio.limit", "no_ears" or "no_key" or "ears_off" => "radio.no-hearing", LocalEars.Lost => "radio.ears-lost", _ => "radio.offline" }, why.Message));

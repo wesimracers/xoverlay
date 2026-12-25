@@ -11,7 +11,8 @@ internal static class GapHistory
 {
     /// <summary>Laps that move a gap by many seconds without saying anything about pace.</summary>
     private const LapMarks Broken = LapMarks.In | LapMarks.Out | LapMarks.Neutralised | LapMarks.Incomplete | LapMarks.First;
-    private const int TrendLaps = 5, FewestLaps = 3;
+    public const int TrendLaps = 5;
+    private const int FewestLaps = 3;
 
     /// <summary>The newest laps both have finished, newest first.</summary>
     /// <param name="untilBroken">Stop at the newest lap with a stop or a yellow in it.</param>

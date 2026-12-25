@@ -33,6 +33,17 @@ public interface IRaceArchive
 
     /// <summary>Puts a text beside the numbers, for people: the same name with another ending.</summary>
     void KeepSummary(SessionRecord session, string text);
+
+    /// <summary>The small file of a race with its numbers and words, null when there is none.</summary>
+    string? RaceOf(SessionRecord session);
+
+    /// <summary>Somebody has written the words in it, or there is no such file.</summary>
+    bool HasRaceText(SessionRecord session);
+
+    void KeepRaceText(SessionRecord session, RaceText text);
+
+    /// <summary>The files of the races on this track, those with this car first, then the newest first.</summary>
+    IReadOnlyList<string> EarlierRaces(Sim sim, string trackKey, string carPath, int most);
 }
 
 /// <summary>
@@ -153,6 +164,7 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         _worker.Run(() =>
         {
             foreach (var name in FilesOf(session)) RecordingFolder.TryDelete(Path.Combine(Recorder.Folder, name));
+            if (FileOfRace(session) is { } race) RecordingFolder.TryDelete(race);
             // With the numbers go the texts that others have written about them: the same name with another ending.
             foreach (var numbers in session.Numbers)
                 if (Path.GetDirectoryName(Path.Combine(_folder, "summaries", numbers)) is { } place && Directory.Exists(place))
@@ -177,8 +189,8 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         _worker.Run(() =>
         {
             RecordingFolder.MakeRoom(Recorder.Folder, 0, inUse: Recorder.Status.File);
-            var summaries = Path.Combine(_folder, "summaries");
-            if (Directory.Exists(summaries)) Directory.Delete(summaries, recursive: true);
+            foreach (var written in new[] { "summaries", RaceSummary.Folder }.Select(name => Path.Combine(_folder, name)))
+                if (Directory.Exists(written)) Directory.Delete(written, recursive: true);
         });
         CountFiles();
     }
@@ -323,16 +335,54 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
         var (record, session) = (_notes.Record(race) with { Calls = Calls?.Invoke() ?? [], Smoothness = Smoothness?.Invoke() }, race.Info.SessionId);
         var make = race.Session.IsRace && _notes.Me >= 0 ? RaceBills.Of(race, _notes.Me, _notes.ClassPlaceOf, _sections) : static () => [];
         IReadOnlyList<RaceBill> bills = [];
-        var numbers = _numbers && _notes.Me >= 0 && race.Laps[_notes.Me].All.Length >= LeastLapsForNumbers ? SessionNumbers.Of(race, _notes.Me, record) : null;
+        var laps = _numbers && _notes.Me >= 0 ? race.Laps[_notes.Me].All.Length : 0;
+        var (isLong, isRace) = (laps >= LeastLapsForNumbers, laps >= RaceSummary.LeastLaps && race.Session.IsRace);
+        var numbers = isLong || isRace ? SessionNumbers.Of(race, _notes.Me, record) : null;
         var path = Path.Combine(FileName.From(record.Track), FileName.From(record.Car), record.Id + ".json");
-        if (numbers is not null) record = record with { Numbers = [path] };
+        if (isLong) record = record with { Numbers = [path] };
         History.Add(record, entry => entry with { Recordings = [.. Recorder.FilesOf(session)], Bills = bills = make() });
         _hasResult = race.Now >= _homeSince;
         CountFiles();
         if (numbers is null) return;
         var (name, sheet) = (NameOfSetup, race.Info.Setup);
-        _worker.Run(() => SafeFile.Write(Path.Combine(_folder, "summaries", path), (numbers with { Setup = sheet is null ? "" : name?.Invoke(sheet) ?? "" }).ToJson(bills), keepOld: false));
+        var summary = isRace ? Path.Combine(_folder, RaceSummary.Folder, RaceSummary.FileOf(record, race.Info)) : null;
+        _worker.Run(() =>
+        {
+            var named = numbers with { Setup = sheet is null ? "" : name?.Invoke(sheet) ?? "" };
+            if (isLong) SafeFile.Write(Path.Combine(_folder, "summaries", path), named.ToJson(bills), keepOld: false);
+            // The words that somebody has written stay when the last cars come home and the numbers change once more.
+            if (summary is not null) SafeFile.Write(summary, RaceSummary.ToJson(named, bills, File.Exists(summary) ? File.ReadAllBytes(summary) : null), keepOld: false);
+        });
     }
+
+    // ---- one small file for each race ----
+
+    public string? RaceOf(SessionRecord session) => FileOfRace(session) is { } file ? File.ReadAllText(file) : null;
+
+    public bool HasRaceText(SessionRecord session) => FileOfRace(session) is not { } file || RaceSummary.TextIn(File.ReadAllBytes(file)) is not null;
+
+    public void KeepRaceText(SessionRecord session, RaceText text)
+    {
+        if (FileOfRace(session) is not { } file || RaceSummary.With(File.ReadAllBytes(file), text) is not { } whole) return;
+        SafeFile.Write(file, whole, keepOld: false);
+        _texts[session.Id] = RaceSummary.Page(session, RaceSummary.TextIn(whole) ?? text);
+    }
+
+    /// <summary>Its file. Null when it was no race, was too short, or the driver has deleted it.</summary>
+    private string? FileOfRace(SessionRecord session)
+    {
+        if (session.Kind != SessionKind.Race) return null;
+        var folder = Path.Combine(_folder, RaceSummary.Folder);
+        var id = RaceSummary.FileOf(session, RaceInfo.Empty);
+        // Heats have the number of the session behind that of the race.
+        return new[] { Path.ChangeExtension(id, null) + $"-{session.SessionIndex}.json", id }.Select(name => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+    }
+
+    public IReadOnlyList<string> EarlierRaces(Sim sim, string trackKey, string carPath, int most) =>
+    [
+        .. History.All.Where(session => session.Kind == SessionKind.Race && session.Sim == sim && session.TrackKey == trackKey && !IsRunning(session))
+            .OrderByDescending(session => session.CarPath == carPath).ThenByDescending(session => session.At).Select(RaceOf).OfType<string>().Take(most),
+    ];
 
     // ---- the text that somebody has written about a session: beside its numbers, with the same name ----
 
@@ -365,13 +415,14 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     public string? SummaryOf(SessionRecord session)
     {
-        if (session.Numbers.Count == 0) return "";
+        if (session.Numbers.Count == 0 && session.Kind != SessionKind.Race) return "";
         if (_texts.TryAdd(session.Id, null)) _worker.Run(() =>
         {
             var text = "";
             try
             {
-                if (File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
+                if (FileOfRace(session) is { } race && RaceSummary.TextIn(File.ReadAllBytes(race)) is { } words) text = RaceSummary.Page(session, words);
+                else if (session.Numbers.Count > 0 && File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
             }
             finally
             {
