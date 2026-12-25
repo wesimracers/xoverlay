@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 using Wsr.Core.Review;
 using Wsr.Core.Util;
 
