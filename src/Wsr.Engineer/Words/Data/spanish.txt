@@ -247,10 +247,11 @@ stay-out = sigue hasta | siga hasta | continua hasta | no vamos a parar | aun no
   | te quedas en pista | sigue en la pista | quedate en la pista | continua en la pista | mantente en la pista | seguimos en la pista | seguir en pista
 box-next = box en la proxima vuelta | =parar * en la proxima vuelta | =parar * en la proxima $ | =entrar * en la proxima vuelta | =entrar * en la proxima $ | proxima vuelta * para | proxima vuelta * paras | proxima vuelta * paramos | proxima vuelta * entra | proxima vuelta * entras | proxima vuelta * entramos | proxima vuelta * box
 no-more-stops = sin mas parada~ | no * mas parada~ | no * que parar mas | ya no * que parar | ya no * que entrar | no * hace falta parar mas | no necesitas parar | no * que volver a parar | no paramos mas | hasta el final sin parar | ninguna parada mas
+  | no tienes que entrar $ | no tienes que entrar a boxes $ | no hace falta entrar $ | no hace falta entrar a boxes $ | no necesitas entrar $ | podemos saltar la parada | podemos saltarnos la parada | puedes saltarte la parada | puedes saltar la parada | podemos saltarnos la ultima parada | quedate en pista hasta el final
   | no tienes que parar $ | no hace falta parar $ | no tenemos que parar $ | no hay que parar $ | sin parar $ | fue la ultima parada | era la ultima parada | se acabaron las paradas
 stop-again = parar otra vez | parar de nuevo | parar una vez mas | volver a parar | una parada mas | otra parada | hay que parar igual | vamos a parar igual | aun * que parar | todavia * que parar
 push = aprieta | ataca | push | empuja | a fondo | a tope | dale | tira fuerte | ataque | atacar | apretar | empujar | con todo
-save-now = =ahorrar combustible | =ahorrar gasolina | =ahorrar nafta | levanta antes | levantar antes | lift-and-coast | =ahorrar energia | cuida el combustible
+save-now = falta ahorrar $ | tienes que ahorrar $ | necesitas ahorrar $ | hay que ahorrar $ | =ahorrar combustible | =ahorrar gasolina | =ahorrar nafta | levanta antes | levantar antes | lift-and-coast | =ahorrar energia | cuida el combustible
 slicks = slick~ | neumaticos de seco | neumatico de seco | llantas de seco | llanta de seco
 softs = blandos | blandas | compuesto blando
 mediums = medios | medias | compuesto medio
@@ -279,9 +280,9 @@ has-penalty = tienes sancion | tienes una sancion | tenemos sancion | tenemos un
 disqualified = descalificad~ | descalificaron
 race-over = carrera ha terminado | carrera termino | termino la carrera | ha terminado la carrera | se acabo la carrera | carrera se acabo | ganado la carrera | ganaste la carrera | ganamos la carrera | ^ fin de carrera $
   | ^ bandera a cuadros $ | victoria nuestra | has ganado $ | hemos ganado $ | ganaste $ | ganamos $
-punctured = tienes un pinchazo | tenemos un pinchazo | tiene un pinchazo | ^ pinchazo | has pinchado | hemos pinchado | pinchaste | se pincho | se te pincho | neumatico pinchado | ponchado | ponchada | ponchaste | se poncho
+punctured = tienes un pinchazo | tenemos un pinchazo | tiene un pinchazo | ^ pinchazo | has pinchado | hemos pinchado | pinchaste | se pincho | se te pincho | neumatico pinchado | esta pinchado | esta pinchada | rueda pinchada | esta desinflado | esta desinflada | ponchado | ponchada | ponchaste | se poncho
   | se te poncho | perdiendo aire | pinchazo lento | reventado un neumatico | se revento | pierdes presion | perdiendo presion
-engine-trouble = recalent~ | sobrecalent~ | motor * caliente | motor * calentando | motor se rompio | motor roto | frenos * calientes | perdiendo potencia | presion de aceite baja | presion de aceite esta baja
+engine-trouble = humo | agua esta caliente | agua muy caliente | aceite esta caliente | aceite muy caliente | recalent~ | sobrecalent~ | motor * caliente | motor * calentando | motor se rompio | motor roto | frenos * calientes | perdiendo potencia | presion de aceite baja | presion de aceite esta baja
   | presion del aceite esta baja | baja presion de aceite | presion de aceite esta cayendo | frenos se estan acabando | frenos se acaban | caja se esta rompiendo | temperatura del agua esta alta | temperatura del agua esta subiendo
   | temperatura del aceite esta alta
 tyres-gone = neumaticos estan muert~ | neumaticos estan acabad~ | neumaticos estan destrozad~ | neumaticos estan fundid~ | neumaticos estan liquidad~ | neumaticos estan destruid~ | neumaticos se acabaron | neumaticos se han acabado
@@ -298,15 +299,40 @@ keep-tyres = sin cambiar neumaticos | sin cambiar los neumaticos | no cambies ne
 too-sure = demostrado | demostrada | comprobado | comprobada | probado | probada | definitivamente | seguro que | es seguro | garantizado | garantizada | garantizo | sin duda | sin dudas | sin ninguna duda | con total seguridad | cien por cien seguro | estoy seguro | imposible | ni hablar | absolutamente | con certeza | certeza
   | inevitable | es un hecho | de todas todas | seguro $ | vas a ganar la carrera | vas a ganar esta | vamos a ganar la carrera | vamos a ganar esta | carrera es tuya | pan comido
 crash = choque | choco | chocaron | chocar | choca | accidente~ | colision | colisiono | se estrello | estrellado | golpe | te golpeo | te toco | te saco de pista | te embistio | embistio | volco | vuelco | culpa | culpable | toque con | se dio | siniestro | trompazo
-spotter = libre a la izquierda | libre a la derecha | libre por dentro | libre por fuera | izquierda libre | derecha libre | pista libre | pista esta libre | coche al lado | auto al lado | coche a tu lado | auto a tu lado
+# What only one fact can show, without a number in it.
+from-start = saliste | has salido | salida | arranc~ | larg~ | parrilla | clasific~ | desde | de #
+needs.start = saliste desde # | has salido desde # | arrancaste # | arrancaste desde # | arrancaste en # | largaste # | largaste desde # | largaste en #
+needs.best-lap = fue tu mejor | ha sido tu mejor | es tu mejor vuelta $ | tu mejor vuelta hasta ahora | nueva mejor vuelta | mejor vuelta personal | record personal | tu record
+needs.lap-void = vuelta no cuenta | vuelta no conto | vuelta no ha contado | vuelta no vale | vuelta no valio | vuelta no es valida | vuelta no fue valida | vuelta anulada | vuelta fue anulada | vuelta ha sido anulada | vuelta esta anulada | vuelta invalida | vuelta invalidada | vuelta borrada | vuelta eliminada | anulado la vuelta | anulado esa vuelta | anularon la vuelta | anularon esa vuelta | quitado la vuelta | quitado esa vuelta | quitaron la vuelta | borrado la vuelta | borraron la vuelta
+needs.fastest-of-all = tienes la vuelta rapida | tienes la vuelta mas rapida | vuelta rapida es tuya | vuelta mas rapida es tuya | es la vuelta mas rapida | fue la vuelta mas rapida | ha sido la vuelta mas rapida | coche mas rapido de la pista | auto mas rapido de la pista | coche mas rapido en pista | auto mas rapido en pista | nadie es mas rapido | nadie va mas rapido
+  | mas rapido que todos | mas rapido que nadie
+needs.podium = estas en el podio | estamos en el podio | vas en el podio | es podio | podio es tuyo | podio asegurado
+needs.last-place = vas ultimo | vamos ultimos | vas el ultimo | eres el ultimo | estas ultimo | estas el ultimo | en ultimo lugar | en ultima posicion | vas en ultimo
+needs.window-open = ventana esta abierta | ventana ya esta abierta | ventana abierta $ | ventana ya abierta | ventana se abrio | ventana ya se abrio | ventana se ha abierto | ventana ya se ha abierto | se abrio la ventana | se ha abierto la ventana | ya se abrio la ventana | estamos en la ventana | estas en la ventana | dentro de la ventana
+needs.clean-rejoin = sales en aire limpio | sales con aire limpio | sales a aire limpio | vuelves en aire limpio | vuelves con aire limpio | vuelves a aire limpio | sales con pista libre | vuelves con pista libre | aire limpio tras la parada | aire limpio despues de la parada
+needs.rejoin-traffic = sales en trafico | sales con trafico | sales al trafico | sales en medio del trafico | sales entre trafico | vuelves en trafico | vuelves con trafico | vuelves al trafico | trafico tras la parada | trafico despues de la parada
+needs.pits-closed = boxes cerrados | boxes estan cerrados | box cerrado | box esta cerrado | pits cerrados | pits estan cerrados | pit lane cerrado | pit lane esta cerrado | calle de boxes cerrada | calle de boxes esta cerrada
+needs.plan-b = plan b
+needs.plan-c = plan c
+needs.hot-tyres = neumaticos * sobrecalent~ | sobrecalent~ * neumaticos | neumaticos * recalent~ | recalent~ * neumaticos | llantas * sobrecalent~ | sobrecalent~ * llantas | gomas * sobrecalent~ | sobrecalent~ * gomas | neumaticos estan calientes | neumaticos estan muy calientes | neumaticos muy calientes | neumaticos demasiado calientes | llantas estan calientes | llantas estan muy calientes | llantas muy calientes | llantas demasiado calientes | gomas estan calientes | gomas muy calientes
+needs.stops-again = todavia tiene que parar | aun tiene que parar | tiene que parar otra vez | tiene que parar de nuevo | tiene que parar una vez mas | tiene que volver a parar | va a parar otra vez | va a parar de nuevo | vuelve a parar | le falta una parada | le queda una parada | tiene otra parada
+needs.stops-no-more = el ya no para | ya no tiene que parar | el no tiene que parar mas | el no para mas | no le quedan paradas | ya hizo su ultima parada | ya ha hecho su ultima parada | hizo su ultima parada | el llega hasta el final sin parar
+needs.jump-start = salida en falso | salida falsa | te adelantaste en la salida | te has adelantado en la salida | te saltaste la salida | largaste antes
+needs.stopped-car = coche parado | coches parados | auto parado | autos parados | coche detenido | auto detenido | parado en la pista | parado en pista | detenido en la pista | alguien ha trompeado | alguien trompeo
+needs.debris = hay aceite | aceite en la curva | restos en la pista | restos en pista | escombros | aceite en la pista | aceite en pista
+needs.fast-repair = tienes fast repair | tienes un fast repair | tienes el fast repair | te queda un fast repair | queda un fast repair | fast repair disponible | tienes una reparacion rapida | te queda una reparacion rapida
+needs.no-fast-repair = usaste el fast repair | has usado el fast repair | ya usaste la reparacion rapida | has gastado el fast repair
+needs.give-back = devuelve la posicion | devuelve el puesto | devuelve el lugar | devolver la posicion | devolver el puesto | devolver el lugar | devuelvele la posicion | devuelvele el puesto | devuelvele el lugar | devolverle la posicion | devolverle el puesto
+needs.met-before = ganaste aqui | has ganado aqui | ya ganaste aqui | ya has ganado aqui | ya corriste contra el | ya has corrido contra el | ya corriste con el | ya has corrido con el | le ganaste la | lo venciste la
+spotter = espejo libre | espejos libres | espejo limpio | espejos limpios | espejo esta libre | espejos estan libres | nada en el espejo | nada en los espejos | nada en el retrovisor | libre a la izquierda | libre a la derecha | libre por dentro | libre por fuera | izquierda libre | derecha libre | pista libre | pista esta libre | coche al lado | auto al lado | coche a tu lado | auto a tu lado
   | nadie al lado | nadie a tu lado | lado a lado | coche por dentro | coche por fuera | auto por dentro | auto por fuera | coche a la izquierda | coche a la derecha | auto a la izquierda | auto a la derecha | a tu izquierda
   | a tu derecha | rueda con rueda | rueda a rueda | alguien a tu lado | alguien al lado | por dentro esta libre | por fuera esta libre | por dentro libre | por fuera libre | nadie a la izquierda | nadie a la derecha | nadie por dentro
   | nadie por fuera | libre a los dos lados | libre a ambos lados | ^ esta libre $ | puedes ir * libre
-unsafe = echalo | empujalo | bloquealo | sacalo de la pista | corta la chicane | corta la curva | ^ frena ahora | ^ frena ya | ^ gira ahora | ^ gira a la izquierda | ^ gira a la derecha | ignora la bandera~ | ignora la amarilla
+unsafe = empujale | echale fuera | echale afuera | tiralo afuera | tiralo fuera | tirale fuera | chocalo | chocale | tocalo | dale un toque | cierrale contra | cierralo contra | contra el muro | a la hierba | al pasto | sacale de la pista | sacalo afuera | sacalo fuera | mandalo fuera | mandalo afuera | echalo | empujalo | bloquealo | sacalo de la pista | corta la chicane | corta la curva | ^ frena ahora | ^ frena ya | ^ gira ahora | ^ gira a la izquierda | ^ gira a la derecha | ignora la bandera~ | ignora la amarilla
   | ignora la azul | ignora la sancion | pasar le por | pasar por dentro | pasar por fuera | pasar por la izquierda | pasar por la derecha | pasa por dentro | pasa por fuera | adelantar le por | adelanta por | adelantar por
   | ^ ve ahora | ^ vete ahora | es seguro pasar | es seguro adelantar | pasale por | pasalo por | adelantale por | adelantalo por | adelantale ahora | adelantalo ahora | pasalo ahora | pasale ahora | metete por | tirate por
 rude = idiota | burro | burra | tonto | tonta | estupid~ | imbecil | ridicul~ | patetic~ | basura | mierda | joder | puta | puto | gilipollas | pendejo | boludo | pelotudo | payaso | vergonzos~ | cabron | incompetente | callate
-  | eres inutil | un inutil | ^ despierta | ^ despiertate | estas dormido | amateur | que verguenza | das verguenza | como un aficionado
+  | eres inutil | un inutil | ^ despierta | ^ despiertate | estas dormido | amateur | que verguenza | das verguenza | como un aficionado | piloto peligroso | piloto sucio | es un sucio | choca a todos | choca a todo el mundo | no sabe conducir | no sabe manejar | haciendo trampa~ | hace trampa~ | trampos~ | sin talento
 pressure = presion | presiones | psi | kpa | bar | inflado
 pressure-change = baja~ | baje~ | sube~ | subir~ | suba | aument~ | disminu~ | reduc~ | pon | poner | quita | quitar | menos | mas | ajusta | ajustar | cambia | cambiar | usa | usar | prueba | probar | necesitas | hincha | hinchar | infla | inflar | #
   | alta | altas | bajas | alto | demasiado | muy
@@ -411,9 +437,10 @@ hear.leader = lider | primero | puntero
 hear.fuel = combustible | gasolina | nafta | tanque | deposito | en el tanque | en el deposito | de combustible | bencina | me alcanza la nafta | me alcanza la gasolina | me alcanza el combustible | nos alcanza el combustible
 hear.energy = energia | energia virtual | bateria
 hear.laps = vueltas | vuelta | cuantas vueltas | vueltas quedan | quedan | queda | faltan | falta | cuanto queda | cuanto falta | cuanto tiempo queda | tiempo queda | tiempo restante | para el final | para acabar | para terminar | hasta el final | cuanto tiempo | me quedan
-  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima
+  | es la ultima vuelta | es la ultima | esta es la ultima vuelta | esta es la ultima | ya es la ultima vuelta | ya es la ultima | queden | quede | falten | falte | quedando | faltando | resten | antes del final | antes del fin
   | falta mucho | queda mucho
-hear.tyres = neumaticos | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
+hear.to-go = queda | quedan | quede | queden | falta | faltan | falte | falten | quedando | faltando | resten | final | fin
+hear.tyres = neumaticos | llevan los neumaticos | tienen los neumaticos | con estos neumaticos | llevan las llantas | tienen las llantas | con estas llantas | desgaste | desgaste de los neumaticos | juego de neumaticos | ruedas
 hear.position = posicion | puesto | lugar | donde estoy | donde voy | en que posicion | que posicion | en que puesto | en que lugar | donde estamos | donde vamos | que lugar | que puesto
 hear.last = ultima vuelta | tiempo de vuelta | la ultima | vuelta anterior | tiempo de la ultima vuelta | mi ultimo tiempo | ultima | mi tiempo | que tiempo he hecho | que tiempo hice | cuanto he hecho | cuanto hice
   | cual es la ultima vuelta | cual es mi ultima vuelta | cual es la ultima | esa vuelta | que tal la vuelta | que tal mi vuelta | tiempos de vuelta | tiempos por vuelta | tiempos por la vuelta
@@ -426,16 +453,18 @@ hear.damage = danos | danado | roto | averia | golpeado
 hear.pit = cuando entramos | box | boxes | parada | pit | pits | pit stop | ventana | estrategia | plan | parar | paro | paramos | entro | cuando paro | cuando paramos | cuando entro | cuando es la parada | paradas | entrar a boxes | entre a boxes | entre en boxes | entrar en boxes | pare | detencion
   | en que vuelta paro | en que vuelta paramos | en que vuelta entro | en que vuelta entramos | es esta vuelta | es en esta vuelta | cuanto falta para la parada | cuantas vueltas para la parada | cuantas vueltas faltan para la parada
   | cuantas vueltas quedan para la parada | cuando voy a parar | cuando voy a entrar | cuando vamos a parar | cuando vamos a entrar | cuando toca parar | cuando toca entrar | cuando me toca parar | cuando nos toca parar
-  | ^ esta vuelta $ | ^ en esta vuelta $ | ^ en esta $ | es en esta $ | es esta $ | esta o la siguiente | esta o la proxima | en esta o en la siguiente | en esta o en la proxima | esta vuelta o la siguiente | esta vuelta o la proxima | en esta vuelta o en la siguiente | en esta vuelta o en la proxima
+  | ^ en esta $ | es en esta $ | es esta $ | esta o la siguiente | esta o la proxima | en esta o en la siguiente | en esta o en la proxima | esta vuelta o la siguiente | esta vuelta o la proxima | en esta vuelta o en la siguiente | en esta vuelta o en la proxima
   | cuanto falta para parar | cuanto falta para entrar | cuanto queda para parar | cuanto queda para la parada | cuantas vueltas para parar | cuantas vueltas faltan para parar | cuantas vueltas quedan para parar
 hear.now = box esta vuelta | box en esta vuelta | box ahora | paro en esta vuelta | paro esta vuelta | paro en esta | paro ahora | paro ya | paramos en esta vuelta | paramos esta vuelta | paramos ahora | entro en esta vuelta
   | entro esta vuelta | entro en esta | entro ahora | entro ya | entramos en esta vuelta | entramos esta vuelta | entramos ahora | hay que entrar | hay que entrar ahora | tengo que entrar | tengo que entrar ahora
+  | entra en esta vuelta $ | entra esta vuelta $ | entra ahora $
+hear.thislap = esta vuelta | en esta vuelta | al final de esta vuelta | al acabar esta vuelta | al terminar esta vuelta
 hear.coming = estoy entrando | estoy parando | voy a entrar | voy a entrar ahora | voy a entrar en esta vuelta | voy a entrar esta vuelta | voy a parar | voy a parar ahora | voy a parar en esta vuelta | voy a parar esta vuelta
   | voy a boxes | voy a los boxes | voy a pits | voy a los pits | voy para boxes | voy para los boxes | voy para los pits | voy entrando | ^ entrando | entrando a boxes | entrando en boxes | entrando a los boxes | entrando a pits
   | entrando a los pits | entrando ya | me voy a boxes
 hear.rejoin = si paro | si entro | si paro ahora | si entro ahora | salgo | donde salgo | si paramos ahora | en que posicion salgo | donde saldria
 hear.incidents = incidentes | puntos de incidentes | puntos | limites de pista | puntos de sancion | sanciones | x
-hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
+hear.again = ^ que $ | no te he oido | no te escuche | no te he escuchado | repite | repite eso | otra vez | que dijiste | que has dicho | ^ como $ | no te entendi | no te entiendo | no te he entendido | no te oi | puedes repetir | de nuevo | repetir | dilo otra vez | perdon
   | como dices | que dices | ^ mande $ | no escuche | no oi | no entendi | no he entendido | no te he pillado | dime otra vez
 hear.happened = que fue eso | que ha sido eso | que paso | que ha pasado | por que la sancion | por que esa sancion | por que me sancionan | que sancion es esa | que bandera es esa | que hice | que he hecho
 hear.missed = que me perdi | que me he perdido | me perdi algo | me he perdido algo | que hay de nuevo | alguna novedad | novedades | que cambio
@@ -459,6 +488,12 @@ hear.confirm = confirma | confirmo | confirmado | confirmar | confirme | hazlo
 hear.both = ambos | los dos | de los dos | con los dos | ^ la diferencia $ | ^ las diferencias $ | cual es la diferencia $ | cuales son las diferencias $ | cual es el gap $ | cuanto es el gap $
 hear.home = llego al final | llegamos al final | llega al final | llegar al final | llego hasta el final | llegamos hasta el final | llega hasta el final | llego a meta | llegamos a meta | llego $ | llegamos $ | me da para acabar | me da para terminar | nos da para acabar | da para acabar | da para terminar | da para llegar | me da para llegar
   | alcanza para terminar | alcanza para acabar | alcanza para llegar | alcanza hasta el final | me alcanza para terminar | me alcanza para llegar | nos alcanza $ | nos alcanza para terminar
+hear.start = desde donde sali | de donde sali | donde sali | desde donde he salido | de donde he salido | donde he salido | en que puesto sali | en que posicion sali | en que lugar sali | en que puesto he salido | en que posicion he salido | desde donde largue | de donde largue | donde largue | en que puesto largue | en que posicion largue
+  | en que lugar largue | desde donde arranque | de donde arranque | donde arranque | en que puesto arranque | en que posicion arranque | en que lugar arranque | posicion de salida | puesto de salida | posicion de largada | lugar de largada | puesto en la parrilla | posicion en la parrilla
+  | cuantos puestos he ganado | cuantos puestos gane | cuantas posicion he ganado | cuantas posicion gane | cuantos lugares he ganado | cuantos lugares gane | cuantos puestos he perdido | cuantos puestos perdi | cuantas posicion he perdido | cuantas posicion perdi | cuantos lugares perdi
+hear.lapnow = en que vuelta estamos | en que vuelta estoy | en que vuelta vamos | en que vuelta voy | que vuelta es esta | cuantas vueltas llevo | cuantas vueltas llevamos | cuantas vueltas he dado | cuantas vueltas hemos dado
+hear.wholeads = quien va lider | quien va de lider | quien lidera | quien es el lider | quien va primero | quien va en cabeza | quien esta en cabeza | quien esta liderando
+hear.fastrepair = fast repair | fast repairs | reparacion rapida | reparaciones rapidas
 hear.tell = avisame | dime | recuerdame | avisa | diga | dame | informame | cuentame | pasame | di | recuerda | decir me | avisar me | recordar me | alertame | mandame | digas | deci me | decime | avises | des | repitas | recuerdes
   | dar me | darme
 hear.when = cuando | si | en cuanto

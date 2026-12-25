@@ -67,6 +67,19 @@ public static class SafeFile
 
     public static readonly DateTime NoFile = DateTime.FromFileTimeUtc(0);
 
+    /// <summary>Bytes that are free for this folder, which need not be there yet.</summary>
+    public static long FreeSpace(string folder)
+    {
+        try
+        {
+            return new DriveInfo(Path.GetFullPath(folder)).AvailableFreeSpace;
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return long.MaxValue;       // a network folder has no drive to ask
+        }
+    }
+
     /// <summary>Tries again for two seconds. A virus scanner, a backup or the app of another Windows user may have the file open just now.</summary>
     public static void Patiently(Action work, int milliseconds = Patience)
     {

@@ -448,6 +448,8 @@ public sealed class StrategyOverlay : Overlay
                 OrderWhen.LastLap => "last lap",
                 OrderWhen.AtTurn => track.PlaceOf(order) is { Name.Length: > 0 } place ? Format.Line(buffer, $"at {place.Name}") : Format.Line(buffer, $"at T{Format.Number(number, order.Value)}"),
                 OrderWhen.CanDrink => "time to drink",
+                OrderWhen.LapsLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} laps to go"),
+                OrderWhen.MinutesLeft => Format.Line(buffer, $"{Format.Number(number, order.Value)} min to go"),
                 _ => "reminder",
             }, ref used);
         }
