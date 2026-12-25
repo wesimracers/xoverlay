@@ -111,12 +111,7 @@ public sealed unsafe partial class InputTests
         Send(NoOtherKey, true);
         WaitFor(() => IsDown(NoKey) && IsDown(NoOtherKey), "both keys down");
         var settings = Settings(Line("Key:F14", ActionKind.SendKeys, NoKeyName));
-        using (var loop = new InputLoop(new Host(), NoGames, settings, Situation.None))
-        {
-            WaitFor(() => loop.State is not null, "the first look");
-            Assert.True(IsDown(NoKey));     // after a good end nobody touches what is held
-        }
-        using (var loop = new InputLoop(new Host(), NoGames, settings, Situation.None, fellOver: true)) WaitFor(() => !IsDown(NoKey), "the key that this app presses up");
+        using (var loop = new InputLoop(new Host(), NoGames, settings, Situation.None)) WaitFor(() => !IsDown(NoKey), "the key that this app presses up");
         Assert.True(IsDown(NoOtherKey));    // that is somebody else's
         Send(NoOtherKey, false);
     }

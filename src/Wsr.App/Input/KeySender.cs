@@ -71,7 +71,10 @@ internal sealed unsafe class KeySender
         }
     }
 
-    /// <summary>Keys that an earlier run of the app has left behind, down for Windows and for the game. Whoever holds one of them with a finger at this moment presses it again.</summary>
+    /// <summary>
+    /// Keys that a run of the app which was cut off has left behind, down for Windows and for the game. At every start, because nobody can be
+    /// sure that such an end was noted somewhere. Whoever holds one of them with a finger at this moment presses it again.
+    /// </summary>
     public void LiftGhosts(IEnumerable<int> keys)
     {
         foreach (var key in keys.Distinct())
