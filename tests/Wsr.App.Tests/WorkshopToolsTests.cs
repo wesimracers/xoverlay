@@ -99,6 +99,10 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         var (place, data) = (new ProgramFile(Path.Combine(_folder, "app", "wesimracers.exe")), Path.Combine(_folder, "data"));
         Directory.CreateDirectory(Path.GetDirectoryName(place.Path)!);
         File.Copy(first.Text, place.Path);
+        var known = new SettingsStore(data);
+        known.Master.General.FirstRunDone = true;
+        known.Commit();
+        known.Flush();
         using var old = Start();
         var memory = UpdateMemory.Load(data);
         Assert.Equal("", UpdateService.TakeOwn(place, memory, second.Text, _ => true));
@@ -140,7 +144,8 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
             }
             await Task.Delay(8000);
             Assert.True(trial.HasExited);
-            Assert.Single(Process.GetProcessesByName("wesimracers"));
+            // He may be in a game by now: it is there, and shows no window.
+            Assert.Equal(0, Assert.Single(Process.GetProcessesByName("wesimracers")).MainWindowHandle);
             Tell($"{way}: the one before is back and runs");
             using var asks = Process.Start(new ProcessStartInfo(place.Path, ["--close"]) { UseShellExecute = false })!;
             await asks.WaitForExitAsync();
