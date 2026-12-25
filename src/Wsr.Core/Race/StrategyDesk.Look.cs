@@ -290,22 +290,20 @@ public sealed partial class StrategyDesk
         var (then, now) = (_sun.Peek(), _sun.Last());
         var passed = now.At - then.At;
         var (rises, turns) = passed < SunWay ? (0, 0) : ((now.Height - then.Height) / passed, MathF.IEEERemainder(now.From - then.From, MathF.Tau) / passed);
-        var (first, until, where) = (-1, -1, float.NaN);
+        var (first, until) = (-1, -1);
         for (var on = lap; on <= last; on++)
         {
             var seconds = Race.Now - now.At + ((on - lap) * Race.Pace[Race.Me].Typical);
-            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || Blinded((float)(now.From + (turns * seconds))) is not { } corner) continue;
-            if (first < 0) (first, where) = (on, corner.Apex);
-            until = on;
+            if (now.Height + (rises * seconds) is not (> 0 and < LowSun) || !Blinds((float)(now.From + (turns * seconds)))) continue;
+            (first, until) = (first < 0 ? on : first, on);
         }
-        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1, where));
+        if (first > 0) marks.Add(new(NextKind.LowSun, first, until, -1));
     }
 
-    /// <summary>The first corner of the lap before which he brakes with the sun in his eyes.</summary>
-    private Corner? Blinded(float from)
+    private bool Blinds(float from)
     {
         foreach (var corner in Race.Track.Corners)
-            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return corner;
-        return null;
+            if (corner.Slows && MathF.Abs(MathF.IEEERemainder(Race.Track.DirectionAt(corner.BrakingStart) - from, MathF.Tau)) < InTheEyes) return true;
+        return false;
     }
 }
