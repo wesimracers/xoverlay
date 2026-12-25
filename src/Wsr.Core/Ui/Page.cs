@@ -70,6 +70,8 @@ public sealed record AppStatus
     public float MemoryMb { get; init; }
     /// <summary>The part of the memory that the free ears have, 0 while they sleep.</summary>
     public float EarsMb { get; init; }
+    /// <summary>"Debug is on: 1.2 GB". Stands in the menu and on Home, so that nobody forgets it. Empty while it is off.</summary>
+    public string Debug { get; init; } = "";
     public IReadOnlyList<PartStatus> Parts { get; init; } = [];
 }
 
