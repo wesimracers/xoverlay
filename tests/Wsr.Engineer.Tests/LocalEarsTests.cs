@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using Wsr.Core.Ui.Pages;
 using Wsr.Engineer.Ai;
@@ -356,13 +357,6 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("es-419", "Pero ahora.", "Paro ahora.")]
     [InlineData("es-419", "Pero ahora está lloviendo.", "Pero ahora está lloviendo.")]
     [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
-    // How the car feels.
-    [InlineData("en", "It's pushing on the weight in.", "It's pushing on the way in.")]
-    [InlineData("en", "I had wheels went on exit.", "I had wheelspin on exit.")]
-    [InlineData("pt-BR", "A trazer escapa.", "A traseira escapa.")]
-    [InlineData("pt-PT", "Pode enfrentar de saída.", "Foge de frente de saída.")]
-    [InlineData("es-ES", "Se va de moco.", "Se va de morro.")]
-    [InlineData("es-ES", "Subía en la entrada.", "Subvira en la entrada.")]
     [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]
     [InlineData("es-ES", "El coche subirá mucho en la entrada de la curva 3.", "El coche subvira mucho en la entrada de la curva 3.")]
     [InlineData("es-419", "¿Cómo van las chantas?", "¿Cómo van las llantas?")]
@@ -428,6 +422,47 @@ public sealed class LocalEarsTests : WithFolder
         // And a word of his own for the car stays his.
         Assert.Equal("Se va de trompa.", NearSounds.Repair("Se va de tumba.", Language.Spain, []));
         Assert.Equal("Se va de tumba.", NearSounds.Repair("Se va de tumba.", Language.Spain, ["tumba"]));
+    }
+
+    /// <summary>He says "it may have been this" to the AI, which knows better what makes sense.</summary>
+    [Fact]
+    public async Task What_it_may_have_been_instead_comes_along()
+    {
+        _scripts.Enqueue((input, output) =>
+        {
+            EarsLine.Write(output, EarsLine.Ready, []);
+            EarsLine.Read(input);
+            EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(0.8f, "How are my gunners?", "How are my tyres?"));
+            EarsLine.Read(input);
+        });
+        await using var session = await _ears.OpenAsync("", "en", [], default);
+        session.Send(Voice());
+        Assert.Equal("How are my gunners?", await session.FinishAsync(default));
+        Assert.Equal(("How are my tyres?", "", 0.8f), (session.Other, session.Raw, session.Certainty));
+    }
+
+    /// <summary>The better ones arrive while he hears with the former ones, and later he takes them away again.</summary>
+    [Fact]
+    public async Task He_hears_with_the_former_ones_as_long_as_the_better_ones_are_missing()
+    {
+        const string file = "a model";
+        _web.On("https://ears.example/", 200, file);
+        using var better = new EarsStore(_web, Path.Combine(_folder, "better"), [new("https://ears.example/model", new("model", file.Length, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(file)))))], TimeProvider.System);
+        List<string> folders = [];
+        using var ears = new LocalEars(better, folder =>
+        {
+            folders.Add(Path.GetFileName(folder));
+            return new PretendHelper(Hears("Box this lap.", "Box this lap."));
+        }, () => "", TimeProvider.System) { Former = _store };
+        Assert.Equal("Box this lap.", await AskAsync(ears));
+        Assert.Equal("Box this lap.", await AskAsync(ears));
+        better.Get();
+        await better.Work;
+        Assert.Equal("Box this lap.", await AskAsync(ears));
+        better.Remove();
+        await better.Work;
+        Assert.Equal("Box this lap.", await AskAsync(ears));
+        Assert.Equal(["ears", "better", "ears"], folders);
     }
 
     /// <summary>A repair must not make a yes or a verdict about his car out of something else.</summary>

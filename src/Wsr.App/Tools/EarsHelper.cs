@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -26,16 +25,17 @@ internal static partial class EarsHelper
         using var input = Console.OpenStandardInput();
         using var output = Console.OpenStandardOutput();
         IReadOnlyList<FileStream> held;
-        Sherpa ears;
+        IRecogniser ears;
         try
         {
-            held = EarsParts.Hold(folder, EarsParts.All.SelectMany(download => download.Kept), out var wrong);
+            var isFormer = File.Exists(Path.Combine(folder, EarsParts.Engine));
+            held = EarsParts.Hold(folder, (isFormer ? EarsParts.Former : EarsParts.All).SelectMany(download => download.Kept), out var wrong);
             if (wrong.Length > 0)
             {
                 EarsLine.Write(output, EarsLine.Damaged, Encoding.UTF8.GetBytes(wrong));
                 return 1;
             }
-            ears = new Sherpa(folder, Threads);
+            ears = isFormer ? new Sherpa(folder, threads) : new WordWriter(new Onnx(folder, threads), File.ReadLines(Path.Combine(folder, EarsParts.Vocabulary)));
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException or EntryPointNotFoundException or IOException or UnauthorizedAccessException)
         {
@@ -47,11 +47,8 @@ internal static partial class EarsHelper
         {
             var sound = SamplesOf(question);
             var heard = Noise.PartsOf(sound).Select(part => ears.Hear(sound.AsSpan(part))).ToArray();
-            var text = string.Join(' ', heard.Select(part => part.Text));
-            var answer = new byte[sizeof(float) + Encoding.UTF8.GetByteCount(text)];
-            BinaryPrimitives.WriteSingleLittleEndian(answer, Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]));
-            Encoding.UTF8.GetBytes(text, answer.AsSpan(sizeof(float)));
-            EarsLine.Write(output, EarsLine.Text, answer);
+            var other = heard.Any(part => part.Other.Length > 0) ? string.Join(' ', heard.Select(part => part.Other.Length > 0 ? part.Other : part.Text)) : "";
+            EarsLine.Write(output, EarsLine.Text, EarsLine.Pack(Noise.CertaintyOf([.. heard.SelectMany(part => part.Likely)]), string.Join(' ', heard.Select(part => part.Text)), other));
         }
         GC.KeepAlive(held);
         return 0;

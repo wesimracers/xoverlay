@@ -296,7 +296,7 @@ public sealed class EngineerPage : Page
         var changed = Role(ui, "Thinks while you drive", "Must be quick.", engineer.QuickBrain, Brains(app, crew.Quick));
         changed |= Role(ui, "Thinks about strategy and setup", "May take its time.", engineer.DeepBrain, Brains(app, crew.Deep));
         var ears = Offers(app, talks: true, automatic: true, crew.Ears);
-        ears.Insert(1, ("pc", app.Service<IEarsDesk>().State.Step == EarsStep.Ready ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
+        ears.Insert(1, ("pc", EarsCard.AreHere(app) ? EarsCard.Name : $"{EarsCard.Name} (needs the free ears)"));
         changed |= Role(ui, "Listens", "Only while you hold the talk button.", engineer.Ears, ears);
         changed |= ui.Choice("Voice name", ref engineer.VoiceName, [("", "Recommended"), .. desk.Voices], "Voices of the service that talks now.");
         if (engineer.Voice.Provider is "openai" or "google" or "xai") changed |= ui.TextBox("Model", ref engineer.Voice.Model, "Recommended");

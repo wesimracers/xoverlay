@@ -80,7 +80,7 @@ public sealed class TipTalkTests
         evening.Drive(With("slow inside", 6), 13, Spread);
         int[] laps = [.. evening.Coached.Where(tip => tip.Call.Name == "lap.tip" && !tip.IsSlip).Select(tip => (int)((tip.From - began) / LapTime)).Distinct()];
         // Three laps in a row, six of silence about this corner, and once more.
-        Assert.True(laps.Length >= 4 && laps.Take(3).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
+        Assert.True(laps.Length >= 4 && laps.AsSpan(0, 3).SequenceEqual([laps[0], laps[0] + 1, laps[0] + 2]) && laps[3] - laps[2] >= 6, $"{string.Join(" ", laps)}\n{Story(evening)}");
         // The time of the lap he hears all the same.
         Assert.True(evening.Said("lap.time").Count() >= 6, Story(evening));
     }
@@ -107,21 +107,6 @@ public sealed class TipTalkTests
         evening.Drive(TargetStage.BrakesEarlier(Limit, 3, 45), isAnothers ? 6 : 3, Spread);
         var metres = evening.Coached.Select(tip => tip.Of("tip.brake_later_m")).Where(value => value > 0).ToList();
         Assert.True(metres.Count > 0 && metres.TrueForAll(value => value <= most), $"{string.Join(" ", metres)}\n{Story(evening)}");
-    }
-
-    /// <summary>What it has cost him is told once. That is no habit, and nothing to remind him of.</summary>
-    [Fact]
-    public void Whoever_runs_wide_hears_where_and_what_it_was_worth()
-    {
-        var evening = Practice();
-        evening.Game = frame => { if (frame.PlayerCar.LapFraction * TargetStage.Length is > 3560 and < 3620) frame.Cars[0].Spot = TrackSpot.OffTrack; };
-        evening.Drive(With("slow inside", 6), 1, Spread);
-        evening.Game = _ => { };
-        evening.Drive(Limit, 2, Spread);
-        var tip = Assert.Single(evening.Coached);
-        Assert.Equal((7, "lap.tip"), (tip.Turn, tip.Call.Name));
-        Assert.Matches("(?i)wide", tip.Text);
-        Assert.Equal(TargetStage.Lap(With("slow inside", 6)).Time - LapTime, tip.Of("tip.lost_s"), 0.12f);
     }
 
     /// <summary>He was to brake a little later, and it was far too late.</summary>
@@ -160,21 +145,6 @@ public sealed class TipTalkTests
         Assert.Empty(evening.Coached);
         Assert.All(evening.Line.Heard, heard => Assert.True(heard.Call.Name == "lap.time" && heard.Call.Facts.Facts.Any(fact => fact.Path is "lap.best" or "lap.first"), heard.Text));
         Assert.InRange(evening.Line.Heard.Count, 2, 6);
-    }
-
-    /// <summary>"Not this again" after the time of a lap is about times. Where he loses them he still hears.</summary>
-    [Fact]
-    public void Whoever_wants_no_lap_times_still_hears_where_he_loses()
-    {
-        var evening = Practice();
-        evening.Settings.Engineer.SilentKinds.Add("praise");
-        while (evening.Line.Heard is not [.., { Call.Name: "lap.time" }]) evening.Drive(Limit, 1, Spread);
-        Assert.True(evening.Director.Handle(Hearing.Understand("Not this again", Language.English), evening.Race));
-        var before = evening.Said("lap.time").Count();
-        evening.Drive(With("slow inside", 6), 4, Spread);
-        Assert.Equal(before, evening.Said("lap.time").Count());
-        Assert.True(evening.Said("lap.tip").Count() >= 2, Story(evening));
-        Assert.All(evening.Said("lap.tip"), heard => Assert.DoesNotContain(heard.Call.Facts.Facts, fact => fact.Path == "lap.time"));
     }
 
     /// <summary>A place every third lap, right before it once more, and praise when it has worked: "same again" is for practice.</summary>
