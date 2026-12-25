@@ -58,7 +58,9 @@ public sealed record CarFacts
     public float Wheelbase { get; init; } = float.NaN;
     /// <summary>Dry, as the manual says. The balance of performance moves it every season: work with the corner weights.</summary>
     public float WeightKg { get; init; } = float.NaN;
+    public bool Hybrid { get; init; }
     public bool HasAbs { get; init; }
+    public bool HasTractionControl { get; init; }
     public RideHeightTarget? RideHeight { get; init; }
     public WingRule? Wing { get; init; }
     public IReadOnlyList<SettingFacts> Settings { get; init; } = [];

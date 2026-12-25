@@ -7,6 +7,82 @@ using Wsr.Engineer.Ai;
 
 namespace Wsr.Engineer.Tests;
 
+/// <summary>Time that only moves when the test says so. Timers fire in their order while it moves.</summary>
+internal sealed class ManualClock : TimeProvider
+{
+    private readonly Lock _gate = new();
+    private readonly List<Alarm> _alarms = [];
+    private long _now;
+
+    /// <summary>Waits end at once; the test only looks at how long they would have been.</summary>
+    public bool Hurry { get; init; }
+    public ConcurrentQueue<TimeSpan> Waits { get; } = new();
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override long GetTimestamp() => Volatile.Read(ref _now);
+    public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2026, 12, 23, 20, 0, 0, TimeSpan.Zero) + TimeSpan.FromTicks(GetTimestamp());
+
+    public void Advance(double seconds)
+    {
+        var end = GetTimestamp() + (long)(seconds * TimeSpan.TicksPerSecond);
+        while (true)
+        {
+            Alarm? next;
+            lock (_gate)
+            {
+                next = _alarms.Where(alarm => alarm.Due <= end).MinBy(alarm => alarm.Due);
+                if (next is null) break;
+                Volatile.Write(ref _now, Math.Max(_now, next.Due));
+                if (next.Period > 0) next.Due += next.Period;
+                else _alarms.Remove(next);
+            }
+            next.Ring();
+        }
+        Volatile.Write(ref _now, end);
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var alarm = new Alarm(this, () => callback(state));
+        if (Hurry && dueTime >= TimeSpan.Zero)
+        {
+            Waits.Enqueue(dueTime);
+            _ = Task.Run(alarm.Ring);
+        }
+        else alarm.Change(dueTime, period);
+        return alarm;
+    }
+
+    private sealed class Alarm(ManualClock clock, Action ring) : ITimer
+    {
+        public long Due, Period;
+        public Action Ring => ring;
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (clock._gate)
+            {
+                clock._alarms.Remove(this);
+                if (dueTime < TimeSpan.Zero) return true;
+                (Due, Period) = (clock.GetTimestamp() + dueTime.Ticks, Math.Max(0, period.Ticks));
+                clock._alarms.Add(this);
+            }
+            return true;
+        }
+
+        public void Dispose()
+        {
+            lock (clock._gate) clock._alarms.Remove(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return default;
+        }
+    }
+}
+
 internal sealed class FakeKeys(string key = "sk-test") : ICredentials
 {
     public string Key { get; set; } = key;

@@ -35,8 +35,6 @@ public sealed class LmuRecordingTests : IDisposable
 
     private LmuRecording Recordings() => new(() => _folder.FullName, new CarNames(_knowledge), RunAtOnce.Instance);
 
-    private async Task<RecordedRun> Run() => Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default));
-
     private string Put(string name, byte[] content, int age = 0)
     {
         var path = Path.Combine(_folder.FullName, "Telemetry", name);
@@ -94,13 +92,15 @@ public sealed class LmuRecordingTests : IDisposable
         Assert.Equal((0.0643f, 0.0675f), (slip[3].Low, slip[3].High));
         Assert.InRange(slip[3].Mean, 0.0655f, 0.0665f);
         Assert.True(float.IsNaN(kerb[4].Low) && laps[0].SplitterDips == -1);        // LMU has no sensor under the splitter
+        Assert.Equal((0.035997f, 0.031997f), (laps[1].BrakeDiscs[0], laps[1].BrakeDiscs[2]), Near);
+        static bool Near((float, float) one, (float, float) two) => MathF.Abs(one.Item1 - two.Item1) < 0.0001f && MathF.Abs(one.Item2 - two.Item2) < 0.0001f;
     }
 
     [Fact]
     public async Task What_there_is_to_learn_carries_the_same_marks_as_a_live_lap()
     {
         Put("ring.duckdb", Drive);
-        var run = await Run();
+        var run = Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default));
         Assert.Equal((SessionKind.Practice, "lmu-test-ring-oval", 2000f, ""), (run.Kind, run.Track.Key, MathF.Round(run.Track.LengthMetres), run.GameBuild));
         Assert.Equal([LapMarks.Out | LapMarks.Incomplete, LapMarks.FreshTyres, LapMarks.Invalid | LapMarks.OffTrack, LapMarks.In | LapMarks.Refuelled | LapMarks.Slow, LapMarks.Out, LapMarks.FreshTyres, LapMarks.In | LapMarks.Incomplete | LapMarks.TrackChanged],
             run.Laps.Select(lap => lap.Lap.Marks));
@@ -118,7 +118,7 @@ public sealed class LmuRecordingTests : IDisposable
     public async Task Every_ten_metres_the_trace_shows_where_the_car_was_and_what_it_did()
     {
         Put("ring.duckdb", Drive);
-        var run = await Run();
+        var run = Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default));
         Assert.Equal([0, 200, 200, 200, 200, 200, 0], run.Laps.Select(lap => lap.Trace.Count));
         foreach (var lap in run.Laps.Where(lap => lap.Lap.Number is 5 or 9))
         {
@@ -145,7 +145,7 @@ public sealed class LmuRecordingTests : IDisposable
     public async Task The_fastest_clean_lap_is_there_to_drive_against()
     {
         Put("ring.duckdb", Drive);
-        var run = await Run();
+        var run = Assert.Single(await Recordings().RunsAsync((await Recordings().NewestAsync(1, default))[0], default));
         var best = run.Best!;
         // Lap 5 is as fast, but in its hole nobody knows what he did.
         Assert.Equal((run.Laps[5].Lap.Time, 1000, 2000f), (best.Time, best.Steps, MathF.Round(best.Length)));
@@ -164,9 +164,9 @@ public sealed class LmuRecordingTests : IDisposable
     public async Task The_setup_comes_with_its_limits_and_a_number_that_knows_it_again()
     {
         Put("ring.duckdb", Drive);
-        var setup = (await Run()).Setup!;
-        Assert.Equal(("P3", new SettingPosition(3, 0, 7), new SettingPosition(5, 0, 10, Locked: true)), (setup.Values["SUSPENSION/FrontAntiSway"], setup.Positions["SUSPENSION/FrontAntiSway"], setup.Positions["REARWING/RW"]));
-        Assert.False(setup.Values.ContainsKey("ENGINE/EngineBoost"));                                                   // this car has none
+        var session = (await Recordings().NewestAsync(1, default))[0];
+        Assert.Equal(("P3", new SettingPosition(3, 0, 7), new SettingPosition(5, 0, 10, Locked: true)), (session.Setup!.Values["SUSPENSION/FrontAntiSway"], session.Setup.Positions["SUSPENSION/FrontAntiSway"], session.Setup.Positions["REARWING/RW"]));
+        Assert.False(session.Setup.Values.ContainsKey("ENGINE/EngineBoost"));           // this car has none
         var print = await PrintOf(Drive);
         Assert.NotEqual(0, print);
         Assert.Equal(print, await PrintOf(Change("\"value\": 60, \"minValue\"", "\"value\": 55, \"minValue\"")));       // less fuel
@@ -177,7 +177,7 @@ public sealed class LmuRecordingTests : IDisposable
         async Task<long> PrintOf(byte[] file)
         {
             Put("ring.duckdb", file);
-            return (await Run()).SetupPrint;
+            return LmuRecording.PrintOf(Assert.Single(await Recordings().NewestAsync(1, default)).Setup);
         }
     }
 
@@ -185,8 +185,8 @@ public sealed class LmuRecordingTests : IDisposable
     public async Task Whose_drive_it_was_is_not_read()
     {
         Put("ring.duckdb", Drive);
-        var run = await Run();
-        var everything = string.Join('\n', run.Setup!.Values.Concat([new("", run.ToString())]));
+        var session = (await Recordings().NewestAsync(1, default))[0];
+        var everything = string.Join('\n', session.Setup!.Values.Concat([new("", session.ToString())]));
         Assert.DoesNotContain("Private Person", everything);
         Assert.DoesNotContain("7650000", everything);
     }
@@ -200,8 +200,8 @@ public sealed class LmuRecordingTests : IDisposable
         game.Step();
         game.Reader.Close();
         var session = (await Recordings().NewestAsync(1, default))[0];
-        var run = Assert.Single(await Recordings().RunsAsync(session, default));
-        Assert.All((string[])[session.Car, run.Car.Path, run.Setup!.CarPath], car => Assert.Equal("Porsche 911 GT3 R LMGT3", car));
+        Assert.Equal(("Porsche 911 GT3 R LMGT3", "Porsche 911 GT3 R LMGT3"), (session.Car, session.Setup!.CarPath));
+        Assert.Equal("Porsche 911 GT3 R LMGT3", Assert.Single(await Recordings().RunsAsync(session, default)).Car.Path);
     }
 
     [Fact]

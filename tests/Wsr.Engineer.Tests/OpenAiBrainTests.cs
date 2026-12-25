@@ -12,7 +12,7 @@ public sealed class OpenAiBrainTests
     private readonly FakeWeb _web = new();
     private readonly FakeKeys _keys = new();
     private readonly FakeSpending _spending = new();
-    private readonly FakeTime _clock = new() { Hurry = true };
+    private readonly ManualClock _clock = new() { Hurry = true };
 
     private OpenAiBrain Brain(bool plan = false) => new(_web, _keys, _spending, plan, _clock);
 
@@ -179,7 +179,7 @@ public sealed class OpenAiBrainTests
     [Fact]
     public async Task A_new_press_ends_the_waiting()
     {
-        var clock = new FakeTime();
+        var clock = new ManualClock();
         using var stop = new CancellationTokenSource();
         _web.On(Answers, 503, "");
         var asking = All(new OpenAiBrain(_web, _keys, _spending, clock: clock).RunAsync(Ask("Box?"), stop.Token));
