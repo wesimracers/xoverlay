@@ -118,6 +118,7 @@ public sealed class AlertsOverlay : Overlay
 
     private static bool Lasts(string id) => id is "penalty" or "caution" or "last-lap" or "fuel";
 
+    private static ResourcePlan Scarce(RaceState race) => race.Energy.Limiting ? race.Energy : race.Fuel;
 
     /// <summary>Also notes what the card says about it.</summary>
     /// <param name="isOn">He has just been told.</param>
@@ -153,7 +154,7 @@ public sealed class AlertsOverlay : Overlay
             // In qualifying nobody takes more than he needs.
             default:
                 return race.Session.Kind != SessionKind.Qualifying && !race.Pits[race.Me].InLane
-                    && race.Scarcer is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0);
+                    && Scarce(race) is { Available: true } scarce && scarce.LapsLeft < (isOn ? EnoughLaps : FewLaps) && !(scarce.Margin >= 0);
         }
     }
 
@@ -188,7 +189,7 @@ public sealed class AlertsOverlay : Overlay
             case "blue": Blue(race, style, list, lit); break;
             case "last-lap": Card(style, list, theme.FlagWhite, theme.Panel, lit ? theme.Panel : theme.FlagWhite, "LAST LAP", ""); break;
             case "fuel":
-                var (what, laps) = (race.Scarcer.Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", race.Scarcer.LapsLeft);
+                var (what, laps) = (Scarce(race).Kind == ResourceKind.Fuel ? "LOW FUEL" : "LOW ENERGY", Scarce(race).LapsLeft);
                 Card(style, list, theme.Panel, theme.Key, amber, what, Format.Line(buffer, $"{Format.Number(number, laps, 1)} laps"));
                 break;
         }

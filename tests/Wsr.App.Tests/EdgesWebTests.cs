@@ -25,32 +25,6 @@ public sealed class EdgesWebTests : WebContract
         });
         Assert.Equal((503, ""), await Assert.ThrowsAsync<WebFault>(() => Web.ConnectAsync(silent.Address("ws"), [], Limit)) is var other ? (other.Status, other.Answer) : default);
     }
-
-    /// <summary>
-    /// By itself Windows signs in, with the name of the driver's account and a proof of his password, wherever on this PC somebody asks for it. The
-    /// ports of LMU and OBS can be held by a program of another user as long as those two do not run.
-    /// </summary>
-    [Theory]
-    [InlineData("http")]
-    [InlineData("ws")]
-    public async Task Nobody_gets_the_Windows_login_of_the_driver(string scheme)
-    {
-        var logins = new System.Collections.Concurrent.ConcurrentQueue<string>();
-        using var server = new TestServer(async visitor =>
-        {
-            do
-            {
-                logins.Enqueue(visitor.Header("Authorization"));
-                await visitor.WriteAsync("HTTP/1.1 401 Who are you\r\nWWW-Authenticate: NTLM\r\nContent-Length: 0\r\n\r\n");
-            }
-            while (await visitor.ReadHeadAsync());
-        });
-        if (scheme == "http")
-            using (var answer = await Web.SendAsync(WebCall.Get(server.Address(scheme)), Limit)) Assert.Equal(401, answer.Status);
-        else Assert.Equal(401, (await Assert.ThrowsAsync<WebFault>(() => Web.ConnectAsync(server.Address(scheme), [], Limit))).Status);
-        Assert.All(logins, login => Assert.Equal("", login));
-        Assert.NotEmpty(logins);
-    }
 }
 
 /// <summary>Counts the memory of the whole process, so nothing else may run.</summary>

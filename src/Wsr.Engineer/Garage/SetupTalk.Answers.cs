@@ -369,5 +369,5 @@ internal sealed partial class SetupTalk
 
     /// <summary>The corner he has named, or the one he has just driven, as he hears it.</summary>
     private FactSheet Where(FactSheet facts, GarageWords words, RaceState race) =>
-        CornerIn(words, race) is > 0 and var corner && race.Track.PlaceOfCorner(corner) is var place && place.HasName() ? facts.Block("feel").Where("where", place) : facts;
+        CornerIn(words, race) is > 0 and var corner && PlaceOfCorner(race, corner) is var place && HasName(place) ? facts.Block("feel").Where("where", place) : facts;
 }

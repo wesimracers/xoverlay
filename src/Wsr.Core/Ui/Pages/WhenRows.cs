@@ -19,7 +19,7 @@ internal static class WhenRows
     public static bool Draw(Ui ui, UseWhen when, string noGame, IEnumerable<(string Value, string Title)> here, Func<string, string> nameOf)
     {
         const string none = "None chosen: in all of them.";
-        var changed = ui.Choice("Game", ref when.Game, [(Sim.None, noGame), .. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(sim => (sim, sim.Name()))]);
+        var changed = ui.Choice("Game", ref when.Game, [(Sim.None, noGame), (Sim.IRacing, "iRacing"), (Sim.LeMansUltimate, "Le Mans Ultimate"), (Sim.RFactor2, "rFactor 2")]);
         ui.Row("Only in these sessions", none, 0, out _);
         changed |= Choose(ui, "sessions", when.Sessions, [.. Sessions.Select(session => (session.Kind, session.Title))]);
         var cars = here.Where(car => car.Value.Length > 0).Concat(when.Cars.Select(car => (car, nameOf(car)))).DistinctBy(car => car.Item1).ToArray();

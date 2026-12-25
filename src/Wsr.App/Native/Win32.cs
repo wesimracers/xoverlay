@@ -293,6 +293,10 @@ internal static partial class Kernel32
     [LibraryImport("kernel32")]
     public static partial int SetThreadPriority(nint thread, int priority);
 
+    /// <summary>Windows lifts a thread a little for the moment when it wakes. Not any more after this, with <paramref name="never"/> = 1.</summary>
+    [LibraryImport("kernel32")]
+    public static partial int SetThreadPriorityBoost(nint thread, int never);
+
     [LibraryImport("kernel32")]
     public static unsafe partial int SetThreadInformation(nint thread, int kind, void* information, uint size);
 
