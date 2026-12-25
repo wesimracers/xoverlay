@@ -22,8 +22,6 @@ public sealed class ReplayPictureTests : WithFolder
     /// <summary>iRacing plays a file: any moment of the race, at any speed.</summary>
     private sealed class Film
     {
-        private readonly FakeIRacing _game = new();
-        private readonly IRacingReader _reader;
         private readonly Frame _truth = new();
         private readonly int[] _laps = new int[Frame.MaxCars];
         private RaceSimulator _race = new(Script);
@@ -34,19 +32,21 @@ public sealed class ReplayPictureTests : WithFolder
         {
             (Saver, Watched) = (saver, watched);
             Replay = new ReplayRace(new Recorder(folder, RunAtOnce.Instance), RunAtOnce.Instance, new WallClock(() => _clock), Kept);
-            _reader = new IRacingReader(_game, NoCars.Instance, RunAtOnce.Instance);
-            _game.LapMetres = _race.Info.Track.LengthMetres;
+            Reader = new IRacingReader(Game, NoCars.Instance, RunAtOnce.Instance);
+            Game.LapMetres = _race.Info.Track.LengthMetres;
             var end = new Frame();
             new RaceSimulator(Script).RunUntil(2000, 0.25, end, _ => { });
-            _game.WriteText(FakeIRacing.Describe(_race.Info, end, saver, session: 0).Replace("SimMode: full", "SimMode: replay", StringComparison.Ordinal));
+            Game.WriteText(FakeIRacing.Describe(_race.Info, end, saver, session: 0).Replace("SimMode: full", "SimMode: replay", StringComparison.Ordinal));
         }
 
+        private FakeIRacing Game { get; } = new();
+        private IRacingReader Reader { get; }
         public int Saver { get; }
         public int Watched { get; set; }
         public KeptKnowledge Kept { get; } = new();
         public ReplayRace Replay { get; }
         public RaceState Race => Replay.Race ?? throw new InvalidOperationException("nothing is shown");
-        public string? Problem => _reader.Problem;
+        public string? Problem => Reader.Problem;
         /// <summary>What everybody else gets to see of the replay.</summary>
         public Frame Session { get; } = new();
 
@@ -87,10 +87,10 @@ public sealed class ReplayPictureTests : WithFolder
         private void Show(Action<FakeIRacing> picture)
         {
             _clock += Rate;
-            _game.Take(_truth, picture);
-            _game.Publish();
-            _reader.Read(Session);
-            Replay.Follow(_reader.Replay, _reader.Picture);
+            Game.Take(_truth, picture);
+            Game.Publish();
+            Reader.Read(Session);
+            Replay.Follow(Reader.Replay, Reader.Picture);
         }
 
         private static void Set(FakeIRacing game, params ReadOnlySpan<(string Name, double Value)> values)
