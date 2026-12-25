@@ -29,7 +29,7 @@ internal sealed class CockpitStage
     {
         _simulator = new RaceSimulator(DemoScript.Busy with { Sim = sim, Field = [(DemoScript.Gtp, 4), (DemoScript.Lmp2, 3), (DemoScript.Gt3, 6)], Player = player, Incidents = [] });
         Info = change?.Invoke(_simulator.Info) ?? _simulator.Info;
-        Race = new RaceState(NoKnowledge.Instance);
+        Race = new RaceState(NoKnowledge.Instance).WithoutStrategist();
         Context = new OverlayContext(Race);
         Run(seconds);
     }

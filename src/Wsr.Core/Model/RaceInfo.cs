@@ -109,6 +109,8 @@ public sealed record PlayerCarInfo
     public float ShiftRpm { get; init; } = float.NaN;
     /// <summary>Fuel the rules allow in the tank, in litres.</summary>
     public float TankLitres { get; init; } = float.NaN;
+    /// <summary>The whole tank in litres, also where the rules allow less in it: the crew fills as fast as ever. NaN when the game does not say it.</summary>
+    public float WholeTankLitres { get; init; } = float.NaN;
     public float FuelKgPerLitre { get; init; } = float.NaN;
     public int ForwardGears { get; init; }
     /// <summary>Metres. The reader takes it from the car library; NaN when there is no manual: then balance angles are estimates.</summary>
