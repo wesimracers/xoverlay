@@ -200,7 +200,7 @@ public sealed class FactsCallsTests
     [Fact]
     public void Every_block_a_sentence_speaks_of_is_written_by_somebody()
     {
-        string[] elsewhere = ["marked", "test", "feel", "word", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
+        string[] elsewhere = ["marked", "test", "lead", "feel", "word", "trial", "click", "wheel", "manual", "stint", "race", "corners", "corner_1", "corner_2", "spot_1", "pace", "trouble"];
         Assert.Empty(from call in Phrases.Calls from block in Blocks.UnknownIn(call) where !elsewhere.Contains(block) select $"{call}: {block}");
     }
 

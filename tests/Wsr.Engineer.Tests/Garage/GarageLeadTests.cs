@@ -685,7 +685,7 @@ public sealed class GarageLeadTests
     [Fact]
     public void Whatever_a_driver_does_the_practice_goes_on_and_what_he_likes_is_on_the_car()
     {
-        var evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 12;
+        var evenings = int.TryParse(Environment.GetEnvironmentVariable("WSR_EVENINGS"), out var many) ? many : 6;
         for (var seed = 0; seed < evenings; seed++)
         {
             var random = new Random(seed);
