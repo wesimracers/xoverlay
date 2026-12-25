@@ -6,9 +6,8 @@ using Wsr.Core.Util;
 namespace Wsr.App.Host;
 
 /// <summary>
-/// The background thread, on the slow, economical cores where there are some. Its priority is an ordinary one: while .NET cleans up memory
-/// everything of ours stands still, also the thread that Windows asks about every key, and with a low priority the one who cleans up gets no turn
-/// beside a game that takes every core. Then all of them stood still for up to four seconds.
+/// The background thread. Windows runs it only when nobody else needs the processor, on the slow, economical cores where
+/// there are some. Handing it a job takes no lock: the race thread would wait for a thread that Windows lets starve.
 /// </summary>
 internal sealed unsafe class Worker : IWorker, IDisposable
 {
@@ -24,7 +23,9 @@ internal sealed unsafe class Worker : IWorker, IDisposable
     public Worker()
     {
         _thread = new Thread(Work) { Name = "worker", IsBackground = true };
+        // Only now the lowest priority: starting waits for the first step of the new thread, and on a busy PC that would come seconds later.
         _thread.Start();
+        Hurry(false);
     }
 
     /// <summary>How long jobs have taken so far, the running one included, waiting for the processor included too. Any thread.</summary>
@@ -37,8 +38,6 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         }
     }
 
-    public bool IsBusyNow => Volatile.Read(ref _busy) < 0;
-
     public void Run(Action job)
     {
         if (_stop) return;
@@ -46,7 +45,11 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         _wake.Set();
     }
 
-    public void Hurry(bool on) => _hurries = on;
+    public void Hurry(bool on)
+    {
+        _hurries = on;
+        _thread.Priority = on ? ThreadPriority.Normal : ThreadPriority.Lowest;
+    }
 
     private void Work()
     {

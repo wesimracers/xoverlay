@@ -148,7 +148,7 @@ public sealed class MapOverlay : Overlay
     /// <summary>Where a place of the lap is in the window.</summary>
     private (float X, float Y) At(float fraction)
     {
-        var place = (fraction - MathF.Floor(fraction)) * _x.Length;
+        var place = LapPlace.Within(fraction) * _x.Length;
         var (one, part) = ((int)place % _x.Length, place - MathF.Floor(place));
         var two = (one + 1) % _x.Length;
         return (_x[one] + ((_x[two] - _x[one]) * part), _y[one] + ((_y[two] - _y[one]) * part));
