@@ -47,7 +47,7 @@ public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
         var clock = Stopwatch.StartNew();
         using var web = new WinHttpWeb();
         var his = new SettingsStore(_folder);
-        his.Master.Look.RowSpacing = 1.3f;
+        his.Master.Look.TextSize = 1.3f;
         his.Commit();
         his.Flush();
         using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false, static () => false, Path.Combine(_folder, "settings.json"));

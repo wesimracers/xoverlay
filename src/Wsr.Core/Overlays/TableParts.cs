@@ -13,19 +13,16 @@ public static class TableParts
 {
     /// <summary>The sign beside everything that is the best of a whole class.</summary>
     private static readonly int Star = Shapes.Add("M12 2 L14.9 8.9 L22.4 9.5 L16.7 14.4 L18.4 21.7 L12 17.8 L5.6 21.7 L7.3 14.4 L1.6 9.5 L9.1 8.9 Z");
-    private const int MostDots = 1024;
+    private const int MostDots = 160;
     private static readonly string Dots = new('·', MostDots);
 
     /// <summary>The coloured bar at the left edge, cut into as many blocks as the class is steps away from the fastest.</summary>
     public static void ClassBar(DisplayList list, OverlayStyle style, int y, int height, in ClassPlate plate)
     {
         var gap = Math.Max(1, style.Unit / 2);
-        var block = (height - (2 * style.Hair) - (gap * (plate.Notches - 1))) / plate.Notches;
-        for (var i = 0; i < plate.Notches; i++) list.Fill(new Box(0, y + style.Hair + (i * (block + gap)), style.BarWidth, block), plate.Plate);
+        var block = (height - 2 - (gap * (plate.Notches - 1))) / plate.Notches;
+        for (var i = 0; i < plate.Notches; i++) list.Fill(new Box(0, y + 1 + (i * (block + gap)), style.BarWidth, block), plate.Plate);
     }
-
-    /// <summary>One of its sessions has ten hours or more: clocks and what is left of it need more digits.</summary>
-    public static bool IsLong(RaceInfo info) => info.Sessions.Any(static session => session.TimeLimit >= 36_000);
 
     /// <summary>1 for the fastest class of the session.</summary>
     public static int ClassRank(RaceState race, int classId)
@@ -130,15 +127,16 @@ public static class TableParts
         return new Box(left, cell.Y, width, cell.Height);
     }
 
-    /// <summary>A bright number and right behind it its quiet rest: 18/42, 5/25.</summary>
-    public static void Pair(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> number, scoped ReadOnlySpan<char> rest, Rgba color, TextAlign align = TextAlign.Left)
+    /// <summary>A bright number and right behind it its quiet rest: 18/42, P11/24. Returns where it ends.</summary>
+    public static int Pair(DisplayList list, OverlayStyle style, Box cell, scoped ReadOnlySpan<char> number, scoped ReadOnlySpan<char> rest, Rgba color)
     {
         var (bright, quiet) = (style.ValueBold, style.Value);
         if (bright.Measure(number) + quiet.Measure(rest) > cell.Width) bright = quiet = style.Label;
-        int first = (int)MathF.Ceiling(bright.Measure(number)), second = (int)MathF.Ceiling(quiet.Measure(rest));
-        var middle = align == TextAlign.Right ? cell.Right - second : cell.X + first;
-        list.Text(Box.FromEdges(middle - first, cell.Y, middle + 1, cell.Bottom), number, bright, color);
-        list.Text(Box.FromEdges(middle, cell.Y, middle + second + 1, cell.Bottom), rest, quiet, style.Theme.Label);
+        var width = (int)MathF.Ceiling(bright.Measure(number));
+        list.Text(cell with { Width = width + 1 }, number, bright, color);
+        var end = cell.X + width + (int)MathF.Ceiling(quiet.Measure(rest));
+        list.Text(Box.FromEdges(cell.X + width, cell.Y, end + 1, cell.Bottom), rest, quiet, style.Theme.Label);
+        return end;
     }
 
     /// <summary>The largest font from this one down in which the whole text fits.</summary>
@@ -161,7 +159,7 @@ public static class TableParts
         {
             var size = (int)(style.Value.CapHeight * (best == BestOf.Class ? 0.95f : 0.8f));
             list.Shape(new Box(cell.X, cell.Y + ((cell.Height - size + 1) / 2), size, size), best == BestOf.Class ? Star : Shapes.Dot, best == BestOf.Class ? style.Theme.Best : style.Theme.Gain);
-            cell = cell with { X = cell.X + size + style.Hair, Width = cell.Width - size - style.Hair };
+            cell = cell with { X = cell.X + size + 1, Width = cell.Width - size - 1 };
             color = best == BestOf.Class ? style.Theme.Best : style.Theme.Gain;
         }
         Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), known ? Trust.Measured : Trust.Unknown, color, font);
@@ -182,7 +180,7 @@ public static class TableParts
     {
         Span<char> buffer = stackalloc char[16];
         var place = Value(list, style, cell, Format.LapTime(buffer, seconds, decimals), Trust.Measured, style.Theme.Label);
-        list.Fill(place with { Y = cell.Y + (cell.Height / 2), Height = style.Hair }, style.Theme.Label);
+        list.Fill(place with { Y = cell.Y + (cell.Height / 2), Height = Math.Max(1, style.Unit / 3) }, style.Theme.Label);
     }
 
     /// <summary>A dotted line on the border of two rows: places in between are left out.</summary>
@@ -219,14 +217,14 @@ internal static class CarColumns
     public static readonly ColumnSpec
         Position = new("pos", "POS", "Position in class", 2.4f),
         Number = new("number", "#", "Car number on its class colour", 4.2f, Align: TextAlign.Center),
-        Name = new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left) { IsLong = true },
+        Name = new("name", "DRIVER", "Driver name", 12, OnByDefault: false, Align: TextAlign.Left),
         Car = new("car", "CAR", "Car maker", 4.2f, Align: TextAlign.Center),
         Flag = new("flag", "FLAG", "Country", 3, OnByDefault: false, Align: TextAlign.Center, Only: Sim.IRacing),
         Rating = new("rating", "iR", "Licence and iRating", 6.2f, Only: Sim.IRacing),
         Gained = new("gained", "P", "Places gained since the start", 2.8f, OnByDefault: false),
-        Best = new("best", "BEST", "Best lap", 6, OnByDefault: false),
-        Average = new("average", "±AVG", "Your average lap minus theirs", 4.6f, OnByDefault: false),
-        Last = new("last", "LAST", "Last lap", 6),
+        Best = new("best", "BEST", "Best lap", 7, OnByDefault: false),
+        Average = new("average", "±AVG", "Your average lap minus theirs", 5, OnByDefault: false),
+        Last = new("last", "LAST", "Last lap", 7),
         Incidents = new("incidents", "INC", "Incident points (a guess for other iRacing drivers, not in rFactor 2)", 3.4f, OnByDefault: false, Not: Sim.RFactor2),
         Tyre = new("tyre", "T", "Wet or dry tyres", 1.8f, Align: TextAlign.Center),
         Status = new("status", "ST", "Pit, penalty, damage, or lap of the last stop", 4.4f, Align: TextAlign.Center),

@@ -40,7 +40,8 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     {
         (_shell, _app) = (shell, app);
         _fonts = new FontSet([new BuiltInFonts(), _systemFonts], BuiltInFonts.Family);
-        User32.RegisterWindow(ClassName, &Handler, User32.CS_DBLCLKS);
+        const uint doubleClicks = 8;
+        User32.RegisterWindow(ClassName, &Handler, doubleClicks);
         var screen = Screens.Primary(Screens.All());
         int width = (int)(1180 * screen.Scale), height = (int)(820 * screen.Scale);
         // In the middle, but left of where the standings are at first: overlays lie above it, and that one would hide the button that closes it.
