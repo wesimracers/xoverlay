@@ -172,6 +172,7 @@ public sealed partial class SetupPage
         if (view.Entry(view.Reference) is not { } reference)
         {
             ui.Paragraph("Nothing has been driven here yet. Every clean lap in practice counts, also without a plan.", UiTheme.Soft);
+            DrawSuits(ui, view);
             return;
         }
         using (ui.Card("What your laps say"))
@@ -181,9 +182,16 @@ public sealed partial class SetupPage
             DrawSaid(ui, view, reference);
             if (view.Results.Count == 0) ui.Paragraph("Drive a second setup, and the two are compared here.", UiTheme.Soft);
             else DrawStandings(ui, view);
+            DrawSuits(ui, view);
         }
         DrawClicks(ui, view);
         DrawScores(ui, view);
+    }
+
+    /// <summary>What his comparisons on all tracks say about the balance: worth most on a track where he has not driven yet.</summary>
+    private static void DrawSuits(Ui ui, LabView view)
+    {
+        if (view.Suits is { IsKnown: true } suits) ui.Paragraph($"In this car the setup with {(suits.IsMore ? "more" : "less")} understeer was the better one for a race {suits.Times} of {suits.Of} times, on all your tracks together.");
     }
 
     /// <summary>Every change in the cockpit that was followed by enough laps, the newest first.</summary>
