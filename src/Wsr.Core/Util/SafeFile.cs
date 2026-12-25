@@ -42,6 +42,21 @@ public static class SafeFile
         return null;
     }
 
+    /// <summary>When the file was written, <see cref="NoFile"/> when there is none. Null when Windows refuses to tell.</summary>
+    public static DateTime? WrittenAt(string path)
+    {
+        try
+        {
+            return File.GetLastWriteTimeUtc(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public static readonly DateTime NoFile = DateTime.FromFileTimeUtc(0);
+
     /// <summary>Tries again for two seconds. A virus scanner, a backup or the app of another Windows user may have the file open just now.</summary>
     public static void Patiently(Action work)
     {
