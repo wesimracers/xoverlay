@@ -78,7 +78,7 @@ public sealed class Phrases(Language language, Character character, SpeakingTime
 
     private Line? Find(Call found, FactSheet sheet, float room)
     {
-        var check = new SentenceCheck(language, sheet);
+        var check = new SentenceCheck(language, sheet, isOurs: true);
         foreach (var part in found.Cases)
         {
             if (!part.Conditions.All(condition => Holds(condition, sheet))) continue;

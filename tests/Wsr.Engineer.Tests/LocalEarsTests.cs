@@ -260,6 +260,8 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Okay, thanks.", 0.93f, "Okay, thanks.")]
     [InlineData("Obrigado.", 0.99f, "Obrigado.")]
     [InlineData("Obrigado.", 0.8f, "")]
+    [InlineData("No, no.", 0.75f, "")]
+    [InlineData("Não.", 0.82f, "Não.")]
     [InlineData("\u3046\u3093\u3002", 0.97f, "")]
     [InlineData("50.", 0.9f, "50.")]
     [InlineData("I'm not sure", 0.3f, "")]
@@ -271,8 +273,8 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("Alright.", 0.63f, "")]
     [InlineData("Yahoo", 0.81f, "")]
     // These a driver has to be heard with. Of 2,408 noises one became a "no" that is believed, and none a "yes".
-    [InlineData("No.", 0.55f, "No.")]
-    [InlineData("Yes.", 0.6f, "Yes.")]
+    [InlineData("No.", 0.55f, "")]
+    [InlineData("Yes.", 0.6f, "")]
     [InlineData("Remind me on lap twenty.", 0.7f, "Remind me on lap twenty.")]
     public async Task A_word_that_noise_becomes_counts_only_when_it_was_clearly_heard(string text, float certainty, string heard)
     {
@@ -288,12 +290,12 @@ public sealed class LocalEarsTests : WithFolder
 
     /// <summary>A "yes" can set something in the game. What only makes sense with another word than the one that was heard is a guess.</summary>
     [Theory]
-    [InlineData("Yes.", 0.92f, "Yes.", 0.92f)]
-    [InlineData("Yes.", 0.6f, "Yes.", 0.6f)]
+    [InlineData("Yes.", 0.92f, "Yes.", true)]
+    [InlineData("Box this lap.", 0.6f, "Box this lap.", false)]
     // Out of a short "no" it makes that too, and believes it.
-    [InlineData("Yeah.", 0.95f, "Yeah.", 0)]
-    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", 0)]
-    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, float sure)
+    [InlineData("Yeah.", 0.95f, "Yeah.", false)]
+    [InlineData("Fuel for ten lots", 0.92f, "Fuel for ten laps", false)]
+    public async Task How_sure_they_are_goes_with_the_words(string text, float certainty, string said, bool isSure)
     {
         _scripts.Enqueue((input, output) =>
         {
@@ -309,7 +311,7 @@ public sealed class LocalEarsTests : WithFolder
         await foreach (var news in talk.EventsAsync(default))
         {
             if (news is not LiveQuestion asked) continue;
-            Assert.Equal((said, sure), (asked.Text, asked.Certainty));
+            Assert.Equal((said, certainty, isSure), (asked.Text, asked.Certainty, Noise.IsSure(asked.Text, asked.AsHeard, asked.Certainty)));
             break;
         }
     }
@@ -462,16 +464,21 @@ public sealed class LocalEarsTests : WithFolder
         using var ears = new LocalEars(better, folder =>
         {
             folders.Add(Path.GetFileName(folder));
-            return new PretendHelper(Hears("Box this lap.", "Box this lap."));
+            return new PretendHelper((input, output) =>
+            {
+                EarsLine.Write(output, EarsLine.Ready, []);
+                for (var text = "Yes."; EarsLine.Read(input) is not null; text = "Box this lap.") Say(output, text, 0.6f);
+            });
         }, () => "", TimeProvider.System) { Former = _store };
-        Assert.Equal("Box this lap.", await AskAsync(ears));
+        // The former ones are less certain also when they are right.
+        Assert.Equal("Yes.", await AskAsync(ears));
         Assert.Equal("Box this lap.", await AskAsync(ears));
         better.Get();
         await better.Work;
-        Assert.Equal("Box this lap.", await AskAsync(ears));
+        Assert.Equal("", await AskAsync(ears));
         better.Remove();
         await better.Work;
-        Assert.Equal("Box this lap.", await AskAsync(ears));
+        Assert.Equal("Yes.", await AskAsync(ears));
         Assert.Equal(["ears", "better", "ears"], folders);
     }
 

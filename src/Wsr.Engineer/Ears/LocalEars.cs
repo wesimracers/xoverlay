@@ -86,7 +86,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         var used = Used;
         lock (_gate)
         {
-            if (_talk is { IsOver: false } running && running.Of == used) return running;
+            if (_talk is { IsOver: false } running && running.Files == used) return running;
             _talk?.Dispose();
             return _talk = new Talk(used, start, clock);
         }
@@ -108,7 +108,8 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         Volatile.Write(ref _asked, clock.GetTimestamp());
         if (!IsThere) throw Error("no_ears", "His free ears are not on this PC yet. Get them on the page Engineer.");
         if (obstacle() is { Length: > 0 } why) throw Error("ears_off", why);
-        return Task.FromResult<ISpeechToTextSession>(new Session(Awake(), spoken, repair, book));
+        var talk = Awake();
+        return Task.FromResult<ISpeechToTextSession>(new Session(talk, talk.Files == Former, spoken, repair, book));
     }
 
     private static AiException Error(string code, string message, bool passes = false) => new(new AiError(AiErrorKind.Unknown, code, message, null, passes));
@@ -120,7 +121,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
         public Task<ISpeechToTextSession> OpenAsync(string model, string language, IReadOnlyList<string> words, CancellationToken stop) => ears.Open(Languages.Parse(language), text => text, DebugBook.None);
     }
 
-    private sealed class Session(Talk talk, Language spoken, Func<string, string> repair, DebugBook book) : ISpeechToTextSession
+    private sealed class Session(Talk talk, bool isFormer, Language spoken, Func<string, string> repair, DebugBook book) : ISpeechToTextSession
     {
         private const string Ears = "EARS";
         /// <summary>A button that is stuck must not fill the memory: one minute.</summary>
@@ -149,11 +150,10 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                 return "";
             }
             var (certainty, text, other) = await talk.AskAsync(spoken, sound, stop).WaitAsync(stop).ConfigureAwait(false);
-            var said = Noise.IsInvented(text, certainty) ? "" : repair(text);
+            var said = Noise.IsInvented(text, certainty, isFormer) ? "" : repair(text);
             if (book.IsOn) book.Say(Ears, text, $"{certainty * 100:0} % certain{(said.Length == 0 ? ", taken for noise" : said != text ? $", understood as \"{said}\"" : "")}{(other.Length > 0 ? $". Or it was \"{other}\"" : "")}");
             (AsHeard, Other) = (said != text ? text : "", other);
-            // What only makes sense with other words than those that were heard is a good guess, and no more.
-            if (said.Length > 0) Certainty = said == text && !Noise.MayBeAnything(text) ? certainty : 0;
+            if (said.Length > 0) Certainty = certainty;
             return said;
         }
 
@@ -172,11 +172,11 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
 
         public Talk(EarsStore files, Func<string, IEarsHelper> start, TimeProvider clock)
         {
-            (Of, _clock) = (files, clock);
+            (Files, _clock) = (files, clock);
             _last = BeginAsync(start);
         }
 
-        public EarsStore Of { get; }
+        public EarsStore Files { get; }
 
         /// <summary>Any thread.</summary>
         public bool IsOver => _isOver;
@@ -192,7 +192,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
             {
                 var said = await Task.Run(() =>
                 {
-                    var helper = start(Of.Folder);
+                    var helper = start(Files.Folder);
                     lock (_gate)
                     {
                         _helper = helper;
@@ -206,7 +206,7 @@ public sealed class LocalEars(EarsStore store, Func<string, IEarsHelper> start, 
                     case EarsLine.Ready: return;
                     case EarsLine.Damaged:
                         _why = Error("ears_off", "One of the files of his free ears is damaged or gone. The page Engineer gets it again.");
-                        Of.Spoiled(Encoding.UTF8.GetString(said.Value.Content));
+                        Files.Spoiled(Encoding.UTF8.GetString(said.Value.Content));
                         break;
                     case EarsLine.Broken:
                         Log.Warn($"free ears: {Encoding.UTF8.GetString(said.Value.Content)}");
