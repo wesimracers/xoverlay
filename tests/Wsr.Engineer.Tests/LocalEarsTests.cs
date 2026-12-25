@@ -356,6 +356,13 @@ public sealed class LocalEarsTests : WithFolder
     [InlineData("es-419", "Pero ahora.", "Paro ahora.")]
     [InlineData("es-419", "Pero ahora está lloviendo.", "Pero ahora está lloviendo.")]
     [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
+    // How the car feels.
+    [InlineData("en", "It's pushing on the weight in.", "It's pushing on the way in.")]
+    [InlineData("en", "I had wheels went on exit.", "I had wheelspin on exit.")]
+    [InlineData("pt-BR", "A trazer escapa.", "A traseira escapa.")]
+    [InlineData("pt-PT", "Pode enfrentar de saída.", "Foge de frente de saída.")]
+    [InlineData("es-ES", "Se va de moco.", "Se va de morro.")]
+    [InlineData("es-ES", "Subía en la entrada.", "Subvira en la entrada.")]
     [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]
     [InlineData("es-ES", "El coche subirá mucho en la entrada de la curva 3.", "El coche subvira mucho en la entrada de la curva 3.")]
     [InlineData("es-419", "¿Cómo van las chantas?", "¿Cómo van las llantas?")]
