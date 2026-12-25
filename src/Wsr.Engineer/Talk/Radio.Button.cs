@@ -123,6 +123,7 @@ public sealed partial class Radio
         var words = _setup.Line is null ? Task.FromResult<IReadOnlyList<string>>([]) : _race.AskAsync(Names, _gone.Token);
         await Wait(Touch);
         // Until now it could have been a touch only. A line is not opened for that.
+        if (press.IsUp) await Wait(Tail);
         if (_press != press) return;
         if (_setup.Line is not { } voice)
         {
@@ -166,19 +167,21 @@ public sealed partial class Radio
     private void LetGo(Press press)
     {
         (press.IsUp, press.Moves) = (true, press.Moves + 1);
-        if (Now - press.Since < Touch)
-        {
-            End(press);
-            Book.Say(You, "(a short tap)");
-            Tapped?.Invoke();
-            return;
-        }
-        if (press.IsHeard) _speaker.Click(down: false);
+        var isTouch = Now - press.Since < Touch;
+        if (!isTouch && press.IsHeard) _speaker.Click(down: false);
         Go(async () =>
         {
             var moves = press.Moves;
             await Wait(Tail);
             if (_press != press || press.Moves != moves) return;
+            // A touch can be a yes. A finger that has slipped off, or a worn button, is back by now.
+            if (isTouch)
+            {
+                End(press);
+                Book.Say(You, "(a short tap)");
+                Tapped?.Invoke();
+                return;
+            }
             if (press.Line is { } line) line.Do(session => session.EndListenAsync(answer: true, default));
             End(press);
             KeepSound(press);
