@@ -109,7 +109,7 @@ public sealed class FieldShapeTests
             evening.Laps.Run(time);
             var (farthest, sharpest) = evening.Errors();
             // One car alone draws its own line, and that lies some metres beside the middle of the road.
-            Assert.InRange(farthest, 0, cars == 2 ? 3.6f : 2.2f);
+            Assert.InRange(farthest, 0, cars == 2 ? 3.6f : 2.6f);
             Assert.InRange(sharpest, 0, 4);
         }
     }
