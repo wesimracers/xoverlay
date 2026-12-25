@@ -62,9 +62,7 @@ Green and red look the same to you? *Look* has a five-second check and a second 
 
 ## Overlays
 
-*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. Pull a corner to make one larger or smaller, pull an edge to give it more or less room: everything in it is drawn for that size. A double click brings the start size back.
-
-On the page *Overlays* a click on a name shows what else can be changed, with the same sizes as numbers. 100 % is the size it starts with. Tables have columns you can switch on, move and rename. *Look* makes all overlays larger or smaller at once.
+*Move overlays on screen* shows those that are on: drag them to where you want them, then press *Done moving*. On the page *Overlays* a click on a name shows what else can be changed, for example the size. Tables have columns you can switch on, move and rename.
 
 | Overlay | It answers |
 |---|---|
@@ -117,10 +115,11 @@ The page *Target lap* shows which lap it is. After three clean laps it also show
 
 **Without any key** he tells you what you must know, with a Windows voice and without internet. He answers buttons too: give them jobs like "Ask: fuel" or "Tell me when I can drink". And what he shall tell you in every race, for example when the car behind is within two seconds, you choose under *Before the race*.
 
-**Talk with him for free.** The page *Engineer* begins with one line that says what comes next, with the button for it. First *Get his free ears*, once 680 MB: from then on he hears you on this PC, without a key and without internet, and your voice stays here. Then *Choose the button* you hold to talk, on your wheel or the keyboard; it stands on the page *Buttons* too. Then hold it and say something: the page shows what he has understood, and he answers with his voice, no game has to run. In the car it works the same way. When something is missing he says so as soon as you hold the button. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
+**Talk with him for free.** The page *Engineer* begins with one line that says what comes next, with the button for it. First *Get his free ears*, once 500 MB: from then on he hears you on this PC, without a key and without internet, and your voice stays here. Then *Choose the button* you hold to talk, on your wheel or the keyboard; it stands on the page *Buttons* too. Then hold it and say something: the page shows what he has understood, and he answers with his voice, no game has to run. In the car it works the same way. When something is missing he says so as soon as you hold the button. A short tap answers his last question with yes. He knows about 300 ways to ask for fuel, gaps, tyres, stops, weather and more by heart.
 
 - Say a few words, not one: "How is my fuel?" is understood better than "Fuel?". When he is not sure what he has heard, he asks again.
 - Portuguese from Portugal he understands worse than the other languages.
+- If you got his ears with an earlier version, the page offers better ones. He understands more with them, above all when you mumble or speak English with an accent. The former ones may stay: remove the better ones, and he uses them again.
 - While you drive the ears need about 800 MB of memory. Some minutes after the session they give it back, and at once when a game needs it: then he says that he does not hear you.
 
 **With a key** you can ask him anything. Paste it on the page *Engineer*; the app sees whose it is. He goes on with the free Windows voice until you choose another one beside the key. What he does not know by heart the AI thinks about. Claude only thinks: with that key alone he does not hear you, so he needs his free ears too.

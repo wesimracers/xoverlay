@@ -78,6 +78,22 @@ public sealed class TalkRadioTests
         Assert.Equal([Hard, "And where are we?"], stage.Quick.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
     }
 
+    /// <summary>"How are my gunners": the PC cannot know that he meant his tyres, and a brain can when it sees both.</summary>
+    [Fact]
+    public void What_the_ears_were_not_sure_of_only_the_brain_gets_to_know()
+    {
+        var stage = new TalkStage();
+        stage.Voice.Written = ("", "How are my tyres?");
+        stage.Ask("How are my gunners?").UntilSilent();
+        Assert.Equal("How are my gunners? [not heard clearly, it may have been: \"How are my tyres?\"]", Told());
+        Assert.Equal("How are my gunners?", stage.Radio.Talk.Heard);
+        stage.Voice.Written = ("Box this level, and what then?", "Fox this level, and what then?");
+        stage.Ask("Box this lap, and what then?").UntilSilent();
+        Assert.EndsWith("[not heard clearly, it may have been: \"Box this level, and what then?\" or \"Fox this level, and what then?\"]", Told(), StringComparison.Ordinal);
+
+        string Told() => stage.Quick.Requests[^1].History.OfType<DriverSaid>().Last().Text;
+    }
+
     [Fact]
     public void A_touch_of_the_button_is_no_question()
     {

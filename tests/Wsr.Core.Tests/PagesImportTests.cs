@@ -43,7 +43,6 @@ public sealed class PagesImportTests
         Assert.Equal((fresh.Look.TextSize, fresh.Look.Font, fresh.Look.RowSpacing, fresh.Look.Padding), (settings.Look.TextSize, settings.Look.Font, settings.Look.RowSpacing, settings.Look.Padding));
         Assert.Empty(settings.Overlays["relative"].Columns);
         Assert.Empty(settings.Overlays["relative"].Options);
-        Assert.All(Specs, spec => Assert.True(settings.Overlays[spec.Id].IsStart(spec), spec.Id));
         Assert.Equal(["1 overlay: whether it is on"], report.Taken);
     }
 
@@ -162,7 +161,7 @@ public sealed class PagesImportTests
         Assert.Equal(["last", "number", "interval", "best"], columns.Select(column => column.Spec.Id));
         // They were always shown in capitals.
         Assert.Equal(["LAST", "NR", "INT", "BEST"], columns.Select(column => column.Header));
-        Assert.Equal([12f, 4.2f, 5.6f, 6f], columns.Select(column => column.Digits));
+        Assert.Equal([14f, 4.2f, 6.6f, 7f], columns.Select(column => column.Digits));
         // The seconds on the road never worked there, so "off" was no choice.
         Assert.Equal([true, true, true, false], columns.Select(column => column.On));
         Assert.Equal("4", settings.Overlays["relative"].Options["ahead"]);
@@ -186,18 +185,18 @@ public sealed class PagesImportTests
     {
         var screen = Monitor(width: 2560, height: 1440, pitch: 0.233f);
         var (settings, _) = Import("""{"ui":{"font_size":10},"windows":{"relative":{"font_size":14},"rpm":{"font_size":8},"fuel":{"font_size":20}}}""", screens: screen);
-        Assert.Equal((100, 80), (settings.Overlays["relative"].PercentOf(Relative), settings.Overlays["rpm"].PercentOf(Specs.First(spec => spec.Id == "rpm"))));
+        Assert.Equal((1f, 0.8f), (settings.Overlays["relative"].TextSize, settings.Overlays["rpm"].TextSize));
         Assert.Equal(20 * 96 / 72f * 0.914f, settings.Overlays["fuel"].TextSize * screen.ValuePixels(settings.Look), 0.2f);
     }
 
     [Theory]
-    [InlineData(10, 1.1f)] // 13 pixels were too small on this monitor: now it is readable.
+    [InlineData(10, 1f)] // 13 pixels were too small on this monitor: now it is readable.
     [InlineData(24, 1.6f)] // Somebody wanted it large.
     [InlineData(90, 2f)]
     public void Text_never_gets_smaller_than_it_was_nor_than_what_is_easy_to_read(int points, float expected)
     {
         var (settings, _) = Import($$$"""{"ui":{"font_size":{{{points}}}}}""", screens: Monitor(width: 2560, height: 1440, pitch: 0.233f));
-        Assert.Equal((expected, 1), (settings.Overlays["relative"].TextSize, settings.Look.TextSize));
+        Assert.Equal(expected, settings.Look.TextSize, 0.01f);
     }
 
     [Theory]
@@ -308,8 +307,9 @@ public sealed class PagesImportTests
             foreach (var value in strange)
             {
                 var (settings, _) = Import(string.Concat(good.AsSpan(0, start + 1), value, good.AsSpan(end)));
+                Assert.InRange(settings.Look.TextSize, 1, 2);
                 Assert.InRange(settings.Race.FuelReserve, 0, 30);
-                Assert.InRange(settings.Overlays["relative"].TextSize, 0.6f, 4);
+                Assert.InRange(settings.Overlays["relative"].TextSize, 0.6f, 2);
                 var place = PlaceOf(settings.Overlays["relative"], Monitor());
                 Assert.True(Monitor().Area.Intersect(place) == place, $"{value} at {start}: {place}");
                 Assert.All(settings.Overlays["relative"].ColumnsInOrder(Relative), column => Assert.InRange(column.Digits, 1, 60));
