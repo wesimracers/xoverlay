@@ -2,6 +2,7 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
+using Wsr.Core.Recording;
 using Wsr.Core.Settings;
 
 namespace Wsr.Core.Tests;
@@ -128,6 +129,12 @@ public sealed class CockpitOrderTests
         Assert.True(Orders.IsFull);
         Assert.False(Ask(OrderWhen.OnLap, 60));
         Assert.Equal(55, Orders.Newest!.Value);
+        // The app falls over and comes back: all of them are there again.
+        var kept = RaceInputs.FromText(RaceInputs.Of(_stage.Race).ToText());
+        Orders.Reset();
+        kept.GiveTo(_stage.Race, before: null, withSettings: false);
+        Run(1);
+        Assert.Equal((3 + OrderBook.Most, true, 55), (Orders.Open.Count, Orders.IsFull, Orders.Newest!.Value));
     }
 
     [Fact]

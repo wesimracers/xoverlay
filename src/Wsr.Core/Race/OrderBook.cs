@@ -78,6 +78,9 @@ public sealed class OrderBook(RaceState race) : RaceModule(race)
     /// <summary>False when it is full or the order makes no sense now.</summary>
     public bool Add(Order order) => !IsFull && Put(order);
 
+    /// <summary>One that was open before the app was started again. Those out of the settings are among them, and nobody knows here yet which these are.</summary>
+    internal void GiveBack(Order order) => Put(order);
+
     private bool Put(Order order)
     {
         if (_open.Count == Room || Race.Me < 0 || !MakesSense(order)) return false;
