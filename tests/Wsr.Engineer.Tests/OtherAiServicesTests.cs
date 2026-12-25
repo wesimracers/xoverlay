@@ -163,7 +163,7 @@ public sealed class OtherAiServicesTests
         _settings.Language = "pt-PT";
         var windows = Make("google");
         // The Brazilian voice, not the first one of the list.
-        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. You can add one in the Windows settings under Speech."), (windows.VoiceName, windows.Voice.Missing));
+        Assert.Equal(("Maria", "Windows has no voice for European Portuguese. Install one below, under How he talks."), (windows.VoiceName, windows.Voice.Missing));
         _settings.Voice.Provider = "google";
         var google = Make("google");
         Assert.Equal(("google", "Charon", "Google has no voice made for European Portuguese, so it may sound foreign."), (google.Voice.Part!.Provider, google.VoiceName, google.Voice.Missing));

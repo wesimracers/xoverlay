@@ -1,0 +1,330 @@
+# What drivers order for their next stop. language | said | what is understood: fuel, tyres, windscreen, fast repair, yes or no. "open" = it is an order only while he speaks of the stop already.
+en | Twenty litres, no tyres. | 20 L, no tyres
+en | twenty litres no tyres | 20 L, no tyres
+en | 20 liters and no tires | 20 L, no tyres
+en | 20l, no tyres | 20 L, no tyres
+en | No tyres, twenty litres. | 20 L, no tyres
+en | Twenty litres. | 20 L
+en | Add twenty litres | 20 L
+en | Put in twenty | 20
+en | Fuel twenty | 20
+en | Twenty, no tyres | 20, no tyres
+en | A hundred and ten litres please | 110 L
+en | One twenty litres | 120 L
+en | thirty-two point five litres | 32.5 L
+en | Five gallons | 5 gal
+en | Ten point five gallons and four tyres | 10.5 gal, tyres
+en | Can you put in twenty litres? | 20 L
+en | Can we do forty litres and four tyres? | 40 L, tyres
+en | Let's take thirty litres and new tyres | 30 L, tyres
+en | Box this lap, twenty litres, no tyres. | 20 L, no tyres
+en | I'm coming in, thirty litres and four tyres | 30 L, tyres
+en | Okay, thirty litres, no tyres. | 30 L, no tyres, yes
+en | Fuel to the end | fuel to the end
+en | Fuel to the end, no tyres. | fuel to the end, no tyres
+en | Put in enough to get to the end | fuel to the end
+en | Add enough fuel to finish | fuel to the end
+en | Fuel for the rest of the race and four tyres | fuel to the end, tyres
+en | Give me what I need to the end and new tyres | fuel to the end, tyres
+en | Fuel to the finish, and clean the windscreen | fuel to the end, windscreen
+en | Fill it up | full tank
+en | Fill her up at the next stop. | full tank
+en | Full tank, four tyres. | full tank, tyres
+en | Full tank and no tyres | full tank, no tyres
+en | Half a tank | open 50 %
+en | Fill half the tank | 50 %
+en | Four tyres or two? | nothing
+en | Four to five. | nothing
+en | Two. | nothing
+en | Four. | open tyres
+en | All of them. | open tyres
+en | Do that all. | open tyres, yes
+en | Get back. | nothing
+en | Just the car in front. | nothing
+en | Put in half a tank | 50 %
+en | Half a tank of fuel, no tyres | 50 %, no tyres
+en | Fuel for ten laps | 10 laps
+en | Add ten laps of fuel | 10 laps
+en | No fuel | no fuel
+en | No fuel, four tyres. | no fuel, tyres
+en | No fuel, just tyres | no fuel, tyres
+en | Don't add fuel | no fuel
+en | Without fuel, only tyres | no fuel, tyres
+en | Refuel and new tyres | some fuel, tyres
+en | Fuel and tyres | some fuel, tyres
+en | Just fuel | some fuel, no tyres
+en | Fuel only | some fuel, no tyres
+en | Just twenty litres | 20 L, no tyres
+en | Twenty litres, nothing else. | 20 L, no tyres
+en | Just five more litres | +5 L
+en | Five more litres | +5 L
+en | Another five litres | +5 L
+en | Five litres less | -5 L
+en | Five more | open +5
+en | Four tyres | tyres
+en | 4 tires | tyres
+en | All four tyres | tyres
+en | New tyres | tyres
+en | Four new tyres and a tear-off | tyres, windscreen
+en | Change the tyres | tyres
+en | Change all four | tyres
+en | Tyres only | no fuel, tyres
+en | Only tyres | no fuel, tyres
+en | No tyres | no tyres
+en | No new tyres | no tyres
+en | Don't change the tyres | no tyres
+en | Do not change any tyres | nothing
+en | Keep the tyres | no tyres
+en | Leave the tyres on | no tyres
+en | Leave the tyres | no tyres
+en | Stay on the same tyres | no tyres
+en | Without tyres | no tyres
+en | Left side tyres only | tyres lf lr
+en | Left sides only | tyres lf lr
+en | Only the left side | tyres lf lr
+en | Just the lefts | tyres lf lr
+en | Lefts only, twenty litres | 20 L, tyres lf lr
+en | Right side tyres | tyres rf rr
+en | Rights only | tyres rf rr
+en | Change the right side | tyres rf rr
+en | Front tyres only | tyres lf rf
+en | Fronts only please | tyres lf rf
+en | Just the rears | tyres lr rr
+en | Change the rear tyres | tyres lr rr
+en | Change the left front | tyres lf
+en | Just the front left tyre | tyres lf
+en | Only the right rear | tyres rr
+en | Left front and right rear | open tyres lf rr
+en | Two tyres | which two
+en | Change two tyres and add twenty litres | 20 L, which two
+en | Two left tyres | tyres lf lr
+en | Not the rears | keeps lr rr
+en | Fronts, not the rears, twenty litres | 20 L, tyres lf rf, keeps lr rr
+en | Wets | tyres W
+en | Put me on wets | tyres W
+en | Four wet tyres and twenty litres | 20 L, tyres W
+en | Slicks please | tyres D
+en | Put on slicks, no fuel | no fuel, tyres D
+en | Soft tyres, thirty litres | 30 L, tyres S
+en | Clean the windscreen | windscreen
+en | Clean the windshield please | windscreen
+en | Can you clean the windscreen? | windscreen
+en | New tear-off | windscreen
+en | Windscreen | windscreen
+en | No windscreen | no windscreen
+en | Don't clean the windscreen | no windscreen
+en | Skip the windscreen, no tyres | no tyres, no windscreen
+en | Only the windscreen | no fuel, no tyres, windscreen
+en | No repairs | no repair
+en | No repairs, twenty litres | 20 L, no repair
+en | Don't repair the car | no repair
+en | No fast repair | no repair
+en | Use the fast repair | repair
+en | Take the fast repair and four tyres | tyres, repair
+en | Fix the damage | repair
+en | Save the fast repair | no repair
+en | Cancel the stop | all off
+en | Cancel the pit stop. | all off
+en | Clear everything | all off
+en | No service | all off
+en | Do nothing at the stop | all off
+en | Just a drive through | all off
+en | No tyres, no fuel, no windscreen, no repairs | no fuel, no tyres, no windscreen, no repair
+en | No fuel or tyres | no fuel, no tyres
+en | Twenty litres, four tyres, clean the windscreen and no fast repair | 20 L, tyres, windscreen, no repair
+# Answers, and changes of the last order.
+en | Yes | yes
+en | Yes please | yes
+en | Yep, do it | yes
+en | Confirm | yes
+en | Correct. | yes
+en | Go ahead | yes
+en | Okay | yes
+en | No | no
+en | No. | no
+en | Nope | no
+en | Cancel that | no
+en | Forget it | no
+en | No, thirty | open 30, no
+en | No thirty | open 30, no
+en | No, thirty litres | 30 L, no
+en | No, no tyres | no tyres, no
+en | No, four tyres | tyres, no
+en | No, the left ones | open tyres lf lr, no
+en | Thirty | open 30
+en | Thirty, not twenty. | open 30
+en | Make it thirty | open 30
+en | Actually thirty litres | 30 L
+en | And four tyres | tyres
+en | With tyres | tyres
+en | And the windscreen | windscreen
+en | Yes, and the windscreen | windscreen, yes
+en | Left side | tyres lf lr
+en | The front | open tyres lf rf
+en | Nothing | open all off
+# What is no order.
+en | How much fuel do I need? | nothing
+en | Do I need tyres? | nothing
+en | Do I have a fast repair? | nothing
+en | I have fuel for ten laps | nothing
+en | Fuel to the end? | open fuel to the end
+en | New tyres? | open tyres
+en | Should I take tyres | nothing
+en | What tyres is he on | nothing
+en | Tyres? | open tyres
+en | How are the front tyres? | nothing
+en | He took four tyres | nothing
+en | The left front is gone | nothing
+en | Is the windscreen dirty | nothing
+en | I'm out of fuel | nothing
+en | Ten laps | open 10 laps
+en | Forty-five minutes | nothing
+en | It pushes on exit | nothing
+en | Can we skip the tyres? | open no tyres
+en | Can we go to slicks? | open tyres D
+en | Wets? | open tyres W
+en | Can we do twenty litres? | 20 L
+pt-BR | 30 litros, 100 pneus. | 30 L, no tyres
+pt-BR | Olha de novo. | nothing
+pt-BR | Vinte litros, sem pneus. | 20 L, no tyres
+pt-BR | vinte litros sem trocar pneu | 20 L, no tyres
+pt-BR | 20 litros e não troca os pneus | 20 L, no tyres
+pt-BR | Coloca vinte litros | 20 L
+pt-BR | Bota trinta | 30
+pt-BR | Põe trinta litros e troca os quatro pneus | 30 L, tyres
+pt-BR | Pode colocar vinte litros? | 20 L
+pt-BR | Box nesta volta, trinta litros, sem pneus | 30 L, no tyres
+pt-BR | Combustível até o fim | fuel to the end
+pt-BR | Gasolina até o final e pneus novos | fuel to the end, tyres
+pt-BR | Coloca o que precisa pra chegar | fuel to the end
+pt-BR | Coloca o necessário até o fim, sem pneus | fuel to the end, no tyres
+pt-BR | Enche o tanque | full tank
+pt-BR | Tanque cheio, quatro pneus | full tank, tyres
+pt-BR | Meio tanque de combustível | 50 %
+pt-BR | Combustível pra dez voltas | 10 laps
+pt-BR | Sem combustível, só pneus | no fuel, tyres
+pt-BR | Só combustível | some fuel, no tyres
+pt-BR | Só vinte litros | 20 L, no tyres
+pt-BR | Mais cinco litros | +5 L
+pt-BR | Cinco litros a mais | +5 L
+pt-BR | Cinco litros a menos | -5 L
+pt-BR | Troca os pneus | tyres
+pt-BR | Troca os quatro | tyres
+pt-BR | Pneus novos | tyres
+pt-BR | Não troca pneu | no tyres
+pt-BR | Não, troca os pneus | tyres, no
+pt-BR | Mantém os pneus | no tyres
+pt-BR | Fica com os mesmos pneus | no tyres
+pt-BR | Só os pneus da esquerda | tyres lf lr
+pt-BR | Só o lado esquerdo | tyres lf lr
+pt-BR | Só os da direita | tyres rf rr
+pt-BR | Só os dianteiros | tyres lf rf
+pt-BR | Só os pneus da frente | tyres lf rf
+pt-BR | Só os de trás | tyres lr rr
+pt-BR | Troca o dianteiro esquerdo | tyres lf
+pt-BR | Dois pneus | which two
+pt-BR | Pneus de chuva | tyres W
+pt-BR | Bota pneu de chuva e vinte litros | 20 L, tyres W
+pt-BR | Coloca slicks | tyres D
+pt-BR | Limpa o para-brisa | windscreen
+pt-BR | Limpa o vidro, por favor | windscreen
+pt-BR | Não limpa o para-brisa | no windscreen
+pt-BR | Sem reparo | no repair
+pt-BR | Não conserta o carro | nothing
+pt-BR | Usa o reparo rápido | repair
+pt-BR | Cancela a parada | all off
+pt-BR | Não faz nada na parada | all off
+pt-BR | Só passar | all off
+pt-BR | Sem pneus nem combustível | no fuel, no tyres
+pt-BR | Sim | yes
+pt-BR | Isso mesmo | yes
+pt-BR | Confirma | yes
+pt-BR | Pode confirmar | yes
+pt-BR | Não | no
+pt-BR | Cancela | no
+pt-BR | Não, trinta | open 30, no
+pt-BR | Não, quarenta litros | 40 L, no
+pt-BR | E limpa o para-brisa | windscreen
+pt-BR | Quanto combustível eu coloco? | nothing
+pt-BR | Combustível até o fim? | open fuel to the end
+pt-BR | Tá saindo de frente | nothing
+pt-PT | Vinte litros, sem pneus. | 20 L, no tyres
+pt-PT | Mete vinte litros | 20 L
+pt-PT | Mete vinte litros e muda os pneus | 20 L, tyres
+pt-PT | Combustível até ao fim | fuel to the end
+pt-PT | Atesta | full tank
+pt-PT | Depósito cheio, sem pneus | full tank, no tyres
+pt-PT | Não mudes os pneus | nothing
+pt-PT | Só os pneus da esquerda | tyres lf lr
+pt-PT | Só os pneus traseiros | tyres lr rr
+pt-PT | Limpa o vidro | windscreen
+pt-PT | Sem reparações | no repair
+pt-PT | Cancela a paragem | all off
+pt-PT | Anula a paragem | all off
+pt-PT | Sim, confirma | yes
+pt-PT | Não, trinta litros | 30 L, no
+es-ES | Veinte litros, sin neumáticos. | 20 L, no tyres
+es-ES | veinte litros sin cambiar ruedas | 20 L, no tyres
+es-ES | Pon veinte litros | 20 L
+es-ES | Echa treinta | 30
+es-ES | Echa treinta litros y cambia las cuatro ruedas | 30 L, tyres
+es-ES | ¿Puedes echar veinte litros? | 20 L
+es-ES | Entro en esta vuelta, treinta litros, sin ruedas | 30 L, no tyres
+es-ES | Combustible hasta el final | fuel to the end
+es-ES | Gasolina hasta el final y neumáticos nuevos | fuel to the end, tyres
+es-ES | Llena el depósito | full tank
+es-ES | Depósito lleno, cuatro ruedas | full tank, tyres
+es-ES | Medio depósito de gasolina | 50 %
+es-ES | Gasolina para diez vueltas | 10 laps
+es-ES | Sin gasolina, solo ruedas | no fuel, tyres
+es-ES | Solo gasolina | some fuel, no tyres
+es-ES | Solo veinte litros | 20 L, no tyres
+es-ES | Cinco litros más | +5 L
+es-ES | Cinco litros menos | -5 L
+es-ES | Cambia las ruedas | tyres
+es-ES | No cambies las ruedas | no tyres
+es-ES | No, cambia las ruedas | tyres, no
+es-ES | Mantén los neumáticos | no tyres
+es-ES | Solo los neumáticos de la izquierda | tyres lf lr
+es-ES | Solo el lado derecho | tyres rf rr
+es-ES | Solo las delanteras | tyres lf rf
+es-ES | Solo las de atrás | tyres lr rr
+es-ES | Cambia la delantera izquierda | tyres lf
+es-ES | Dos ruedas | which two
+es-ES | Neumáticos de lluvia | tyres W
+es-ES | Pon slicks | tyres D
+es-ES | Limpia el parabrisas | windscreen
+es-ES | No limpies el parabrisas | no windscreen
+es-ES | Sin reparaciones | no repair
+es-ES | Usa la reparación rápida | repair
+es-ES | Cancela la parada | all off
+es-ES | No hagas nada | all off
+es-ES | Ni gasolina ni ruedas | no fuel, no tyres
+es-ES | Sí | yes
+es-ES | Si | yes
+es-ES | Vale | yes
+es-ES | Confirma | yes
+es-ES | No | no
+es-ES | Cancela | no
+es-ES | No, treinta | open 30, no
+es-ES | No, treinta litros | 30 L, no
+es-ES | Y limpia el parabrisas | windscreen
+es-ES | ¿Cuánta gasolina echo? | nothing
+es-ES | ¿Gasolina hasta el final? | open fuel to the end
+es-ES | Se va de morro | nothing
+es-419 | Veinte litros, sin llantas. | 20 L, no tyres
+es-419 | Carga veinte litros | 20 L
+es-419 | Cargá veinte litros de nafta | 20 L
+es-419 | Nafta hasta el final, sin gomas | fuel to the end, no tyres
+es-419 | Tanque lleno y cuatro gomas | full tank, tyres
+es-419 | Llena el tanque | full tank
+es-419 | Cambia las llantas | tyres
+es-419 | Solo las llantas de la izquierda | tyres lf lr
+es-419 | Solo las gomas de adelante | tyres lf rf
+es-419 | No cambies las llantas | no tyres
+es-419 | Limpia el parabrisas | windscreen
+es-419 | Dale | yes
+es-419 | No, cuarenta litros | 40 L, no
+# English in between, as many do.
+pt-BR | Twenty litres, no tyres | 20 L, no tyres
+es-ES | No tyres | no tyres

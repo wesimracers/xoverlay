@@ -14,8 +14,6 @@ internal abstract class Notice(string kind)
 {
     /// <summary>Its word in <see cref="EngineerSettings.SilentKinds"/> and in the log: "last-chances".</summary>
     public string Kind { get; } = kind;
-    /// <summary>What the driver switches off with "not this again" after this one: the whole kind, or a part of it that has a word of its own.</summary>
-    public virtual string KindOf(Remark remark) => Kind;
     /// <summary>False for what the driver must hear: box, penalties, the end of the fuel, his own orders.</summary>
     public virtual bool MayBeSilenced(Remark remark) => true;
     /// <summary>The lowest talk level at which something so urgent of this kind is said.</summary>
@@ -122,14 +120,17 @@ internal abstract class Notice(string kind)
         if (gone.Fate != Fate.Waits) return;
         (gone.Fate, gone.Why, gone.Text, Waits) = (Fate.HeldBack, why, gone.Made?.Line?.Text ?? "", null);
         if (Clock - gone.Clock < Blink) Log.Remove(gone);
+        else if (_isNoted) Log.Keep(gone, Clock);
     }
 
     /// <summary>The director has done with it.</summary>
     public void Close(RaceState race, Remark remark, Fate fate, string text, string why = "")
     {
         (remark.Fate, remark.Text, remark.Why) = (fate, text.Length > 0 ? text : remark.Made?.Line?.Text ?? "", why);
-        if (!_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0))) Log.Add(this, remark);
+        var isFirst = !_isNoted && (fate != Fate.HeldBack || (_silentWhy != why && remark.Text.Length > 0));
         _silentWhy = why;
+        if (isFirst) Log.Add(this, remark);
+        if (_isNoted || isFirst || fate == Fate.CutOff) Log.Keep(remark, race.Now);
         if (ReferenceEquals(Waits, remark)) Waits = null;
         try
         {

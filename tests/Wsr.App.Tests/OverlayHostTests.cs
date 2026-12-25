@@ -58,9 +58,9 @@ public sealed class OverlayHostTests
         }
     }
 
-    /// <summary>iRacing's first picture in the car does not say yet that he drives. That one made the table of the garage, with a heading for each class, stay for the whole stint.</summary>
+    /// <summary>iRacing's first picture in the car does not say yet that he drives: what is larger in the garage stayed so for the whole stint. The table of the race is the same in the car and out of it.</summary>
     [Fact]
-    public void Who_drives_never_keeps_the_table_of_the_garage()
+    public void Who_drives_never_keeps_the_size_of_the_garage_and_who_gets_out_keeps_his_table()
     {
         var race = new RaceState(NoKnowledge.Instance);
         using var host = new OverlayHost([new StandingsOverlay()]);
@@ -78,15 +78,17 @@ public sealed class OverlayHostTests
         simulator.RunUntil(300.1, 0.05, frame, now => race.Update(now, simulator.Info));
         for (var clock = 1.05; clock < 2; clock += 0.05) host.Step(clock);
         Assert.False(host.Context.Garage);
-        Assert.DoesNotContain(host.Shown(), shown => shown.Text.Contains("CARS", StringComparison.Ordinal));
+        var driving = host.Shown();
+        // The two other classes have a heading of their own.
+        Assert.Equal(2, driving.Count(shown => shown.Text.Contains("CARS", StringComparison.Ordinal)));
 
-        // He gets out: after two seconds everybody is there, also those who come later.
         for (var clock = 2.0; clock < 8; clock += 0.05)
         {
             (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
             host.Step(clock);
         }
-        Assert.Equal(2, host.Shown().Count(shown => shown.Text.Contains("CARS", StringComparison.Ordinal)));
+        Assert.True(host.Context.Garage);
+        Assert.Equal(driving, host.Shown());
     }
 
     /// <summary>Drivers come and go while he arranges his overlays. The window jumped back under his hand, and the old place was saved.</summary>
@@ -99,14 +101,15 @@ public sealed class OverlayHostTests
         host.Apply(new AppSettings());
         host.Edit(true, "");
         var simulator = new RaceSimulator(DemoScript.Busy);
-        var frame = new Frame();
+        var (frame, info) = (new Frame(), simulator.Info with { Drivers = [.. simulator.Info.Drivers.Take(12)] });
         var clock = 1.0;
         Go(3);
         var window = User32.FindWindow("wesimracers.overlay", "wesimracers Standings");
         Assert.NotEqual(0, window);
         var places = new List<Box>();
-        host.Moved += (_, place, _) => places.Add(place);
+        host.Moved += (_, place, _, _) => places.Add(place);
         Drag(0);
+        info = simulator.Info with { Version = 2 };
         Drag(12);
         Assert.Equal((places[0].X, places[0].Y), (places[1].X, places[1].Y));
         Assert.True(places[1].Height > places[0].Height, $"{places[0].Height} and then {places[1].Height}");
@@ -125,7 +128,7 @@ public sealed class OverlayHostTests
             {
                 simulator.Step(0.05, frame);
                 (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
-                race.Update(frame, simulator.Info);
+                race.Update(frame, info);
                 host.Step(clock);
             }
         }
@@ -223,27 +226,28 @@ public sealed class OverlayHostTests
         Assert.Equal(window, User32.FindWindow("wesimracers.overlay", "wesimracers Standings"));
     }
 
+    /// <summary>"When out of the car, the standing is showing unlimited cars, should still showing only the set number of cars."</summary>
     [Fact]
-    public void The_table_of_the_garage_grows_with_the_field()
+    public void Out_of_the_car_the_table_grows_with_the_field_and_never_beyond_the_rows_he_has_set()
     {
         var race = new RaceState(NoKnowledge.Instance);
         using var host = new OverlayHost([new StandingsOverlay()]);
         host.Attach(race);
         host.Apply(new AppSettings());
-        var simulator = new RaceSimulator(DemoScript.Busy);
-        var frame = new Frame();
+        var simulator = new RaceSimulator(DemoScript.Busy with { Player = 2 });
+        var (frame, first) = (new Frame(), simulator.Info with { Drivers = [.. simulator.Info.Drivers.Take(4)] });
         var rows = new List<int>();
-        // The session has just begun: for six seconds nothing is known about anybody.
-        for (var clock = 1.0; clock < 14; clock += 0.05)
+        // The session has just begun: for six seconds nothing is known about anybody. Four are there, and then all 64.
+        for (var clock = 1.0; clock < 18; clock += 0.05)
         {
             simulator.Step(0.05, frame);
             (frame.Player.Driving, frame.Player.Speed) = (false, float.NaN);
-            race.Update(frame, simulator.Info);
+            race.Update(frame, clock < 12 ? first : simulator.Info with { Version = 2 });
             host.Step(clock);
             rows.Add(host.Shown().Count(shown => shown.Text == "DEM"));
         }
-        Assert.Equal(0, rows[20]);
-        // While he drives there are twelve.
-        Assert.True(rows[^1] > 20, $"{rows[^1]} rows");
+        Assert.Equal((0, 4), (rows[20], rows[200]));
+        // Three from the top, three ahead, he, three behind, and the first one of the two other classes.
+        Assert.Equal(12, rows[^1]);
     }
 }
