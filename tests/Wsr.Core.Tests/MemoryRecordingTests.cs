@@ -634,15 +634,15 @@ public sealed class MemoryRecordingTests : WithFolder
     [Fact]
     public void When_the_disk_takes_it_again_the_recording_goes_on_by_itself()
     {
-        File.WriteAllText(_folder, "a file where the folder should be");
-        var live = new Live(_folder, Small);
+        var disk = RefusingDisk();
+        var live = new Live(disk, Small);
         live.Run(150, 0.1);
         Assert.Contains("not being recorded", live.Recorder.Status.Problem, StringComparison.Ordinal);
-        File.Delete(_folder);
+        File.Delete(disk);
         live.Run(220, 0.1);
         Assert.Equal("", live.Recorder.Status.Problem);
         live.End();
-        using var replay = new ReplayReader(OnlyFile());
+        using var replay = new ReplayReader(Assert.Single(Directory.GetFiles(disk)));
         var first = 0.0;
         var race = Play(replay, race => first = first == 0 ? race.Now : first);
         Assert.InRange(race.Now - first, 125, 200);     // the two minutes before come along
