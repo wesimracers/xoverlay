@@ -10,6 +10,8 @@ namespace Wsr.Core.Overlays;
 public sealed class OverlayContext(RaceState race)
 {
     public RaceState Race { get; } = race;
+    /// <summary>Seconds since the newest reading of the game, for what glides: some games have news only five times a second.</summary>
+    public double Late { get; set; }
     public HeartRate Heart { get; set; } = HeartRate.None;
     /// <summary>Others are watching, and some may be rivals: what comes out of fuel, stops and plans stays away also where it would only change a colour.</summary>
     public bool HidesPlans { get; set; }
