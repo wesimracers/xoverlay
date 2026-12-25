@@ -504,7 +504,7 @@ public sealed class PagesTests
             Options =
             [
                 new SwitchOption("lights", "Lights", "", true), new NumberOption("rows", "Rows", "", 2, 1, 9, 1), new ChoiceOption("speed", "Speed", "", "fast", [("fast", "Fast"), ("slow", "Slow")]),
-                new ColorOption("color", "Colour", "", 0xFF0000), new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
+                new OrderOption("order", "Order", "", [("closing", "Closing fast"), ("yellow", "Yellow flag")]),
             ],
         };
 

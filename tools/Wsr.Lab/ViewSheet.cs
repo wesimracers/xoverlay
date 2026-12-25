@@ -98,7 +98,7 @@ internal static class ViewSheet
 
     private static IEnumerable<(string, DisplayList)> Maps(LookSettings look, FontSet fonts, float scale)
     {
-        var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6, false), new(0.88f, 5, 4, false) } };
+        var wet = new TrackView { Damp = 0b11110011100000UL, Slippery = new SlipperyStretch[] { new(0.62f, 0.70f, 0.09f, 6, 0) }, Traps = new TrapPlace[] { new(0.345f, 9, 6), new(0.88f, 5, 4) } };
         var pictures = new List<(string, DisplayList)>();
         var busy = DemoScript.Busy with { Player = 45 };
         Both("Three classes", Play(busy, 900), default);
