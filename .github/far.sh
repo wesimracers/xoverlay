@@ -1,13 +1,15 @@
 set -o pipefail
 mkdir -p out
-dotnet publish src/Wsr.App -c Release -o out/app 2>&1 | grep -E "error|warning" | sort -u
-for p in Wsr.Pretender Wsr.Strangers Wsr.BadEvening; do dotnet build tools/$p -c Release -v q --nologo -p:RunAnalyzers=false 2>&1 | grep -E " error |rror\(s\)" | sort -u; done
-printf 'create vdisk file="D:\\small.vhdx" maximum=4096 type=expandable\nattach vdisk\ncreate partition primary\nformat fs=ntfs quick label=small\nassign letter=R\n' > vd.txt
-ls "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/" 2>/dev/null | head -5
-diskpart //s vd.txt | tail -3
-IFS=- read sim seed <<< "$CASE"
-bin=bin/Release/net10.0-windows/win-x64
-tools/Wsr.BadEvening/$bin/Wsr.BadEvening.exe app=out/app/wesimracers.exe game=tools/Wsr.Pretender/$bin stranger=tools/Wsr.Strangers/$bin/Wsr.Strangers.exe data=R:/data out=out/evening sim=$sim seed=$seed minutes=14 calm=2..12 only=buttons,other-game,menu,letters,asked-to-close,three-starts; code=$?
-mkdir -p out/data; cp -r R:/data/logs R:/data/settings.json R:/data/crash.json out/data/ 2>/dev/null; find R:/data -type f | head -100 > out/data/files.txt
-rm -rf out/app
-exit $code
+
+dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
+dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+if echo 'iracing:64:all-web,iracing:64:all-open-move,none:0:open-move,iracing:64:all' | grep -q pads; then
+  dotnet publish tools/Pad -c Release -o pad -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+  powershell -Command "Invoke-WebRequest 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe' -OutFile vigem.exe; (Start-Process ./vigem.exe -ArgumentList '/quiet','/norestart' -PassThru -Wait).ExitCode"
+fi
+ls -la out/app
+powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
+powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-web,iracing:64:all-open-move,none:0:open-move,iracing:64:all' -Settle 30 -Seconds 50 -Lines 14 -Profile ''
+rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
+
