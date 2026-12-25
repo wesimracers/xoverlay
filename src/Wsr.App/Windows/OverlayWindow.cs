@@ -73,17 +73,19 @@ internal sealed unsafe class OverlayWindow : IDisposable
         User32.ShowWindow(Handle, visible ? User32.SW_SHOWNOACTIVATE : User32.SW_HIDE);
     }
 
-    /// <summary>Moves or resizes. A new size starts with an empty picture.</summary>
-    public void Move(Box place)
+    /// <summary>Moves or resizes. A new size starts with an empty picture: true then, and all of it has to be painted.</summary>
+    public bool Move(Box place)
     {
-        if (place == Place) return;
-        if (place.Width != Place.Width || place.Height != Place.Height)
+        if (place == Place) return false;
+        var isEmpty = place.Width != Place.Width || place.Height != Place.Height;
+        if (isEmpty)
         {
             _picture.Dispose();
             _picture = new Dib(place.Width, place.Height);
         }
         Place = place;
         User32.SetWindowPos(Handle, 0, place.X, place.Y, place.Width, place.Height, User32.SWP_NOZORDER | User32.SWP_NOACTIVATE | User32.SWP_NOSENDCHANGING);
+        return isEmpty;
     }
 
     /// <summary>Switches between "clicks go to the game" and "can be dragged".</summary>
