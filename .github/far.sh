@@ -15,5 +15,5 @@ MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj '/CN
 certutil -addstore -f Root cert.pem | tail -1
 printf '\r\n127.0.0.1 api.anthropic.com\r\n127.0.0.1 api.openai.com\r\n127.0.0.1 api.x.ai\r\n127.0.0.1 generativelanguage.googleapis.com\r\n' >> /c/Windows/System32/drivers/etc/hosts; ipconfig //flushdns > /dev/null
 date +%T
-powershell -NoProfile -ExecutionPolicy Bypass -File lab/talk.ps1 -App app/wesimracers.exe -Out out/talk -Web lab/server.py -Only 'money,folder' 2>&1; echo the script has ended with $?
+powershell -NoProfile -ExecutionPolicy Bypass -File lab/talk.ps1 -App app/wesimracers.exe -Out out/talk -Web lab/server.py -Only 'hang,beside' 2>&1; echo the script has ended with $?
 date +%T; rm -rf app; du -sh out
