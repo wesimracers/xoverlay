@@ -186,36 +186,6 @@ public sealed class WorkshopTests : WithFolder
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));
     }
 
-    /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>
-    [Fact]
-    public async Task What_a_setting_can_do_needs_no_new_program()
-    {
-        var (hands, steps) = (new StandInHands(), new List<string>());
-        var crew = new WorkshopCrew(_brain, "model", _source, _bench, "THE CONTRACT", hands);
-        crew.Does += steps.Add;
-        crew.Order("Relative should show seven cars ahead", "");
-        _brain.Says(Call("find_setting", "\"words\":\"relative cars ahead\""));
-        _brain.Says(Call("change_setting", "\"setting\":\"Overlays / Relative / Cars ahead\",\"value\":\"7\""));
-        _brain.Says(Call("done", "\"words\":\"Relative shows seven cars ahead now.\",\"changed\":false"));
-        Assert.Equal(new WorkResult(WorkOutcome.Declined, "Relative shows seven cars ahead now."), await crew.WorkAsync(static () => true, CancellationToken.None));
-        Assert.Equal(["Looks for a setting", "Sets Overlays / Relative / Cars ahead"], steps);
-        Assert.Contains("It was 5 and is 7 now.", _brain.Asked[2].History.OfType<ToolAnswered>().Last().ResultJson, StringComparison.Ordinal);
-        Assert.Contains("find_setting", _brain.Asked[0].Rules, StringComparison.Ordinal);
-        // Without a program that runs there is nothing to set.
-        Assert.DoesNotContain(Requests().Tools, static tool => tool.Name == "find_setting");
-
-        BrainRequest Requests()
-        {
-            var alone = Crew();
-            alone.Order("the same", "");
-            _brain.Says(Call("find_setting", "\"words\":\"relative\""));
-            _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
-            _ = alone.WorkAsync(static () => true, CancellationToken.None).GetAwaiter().GetResult();
-            Assert.Contains("There is no tool find_setting", _brain.Asked[^1].History.OfType<ToolAnswered>().Last().ResultJson, StringComparison.Ordinal);
-            return _brain.Asked[^1];
-        }
-    }
-
     [Fact]
     public async Task He_is_asked_and_answers_and_can_say_afterwards_that_it_is_not_right_yet()
     {

@@ -67,9 +67,10 @@ public sealed partial class Ui
         return true;
     }
 
-    public bool Toggle(string title, ref bool value, string help = "")
+    /// <param name="also">See <see cref="Matches"/>.</param>
+    public bool Toggle(string title, ref bool value, string help = "", string also = "")
     {
-        if (!Row(title, help, 44, out var place)) return false;
+        if (!Row(title, help, 44, out var place, also)) return false;
         var row = new Box(place.Right - Width, place.Y, Width, place.Height);
         var box = new Box(place.Right - Px(42), place.Y + ((place.Height - Px(22)) / 2), Px(42), Px(22));
         var touch = Interact(Id(title), row);
@@ -165,7 +166,7 @@ public sealed partial class Ui
         for (var i = 0; i < choices.Count; i++)
             if (EqualityComparer<T>.Default.Equals(choices[i].Value, value)) current = i;
         var touch = Interact(id, box, ownKeys: true);
-        if (Nodes is not null) Describe(new UiNode(id, 0, UiRole.Choice, name, box) { Value = current >= 0 ? choices[current].Title : "", On = _popup == id, Focusable = true, Choices = [.. choices.Select(static choice => choice.Title)] });
+        Describe(id, UiRole.Choice, name, box, current >= 0 ? choices[current].Title : "", on: _popup == id);
         DrawInput(box, touch);
         if (touch.Hover) Cursor = UiCursor.Hand;
         List.Text(new Box(box.X + Px(10), box.Y, box.Width - Px(36), box.Height), current >= 0 ? choices[current].Title : empty, Body, current >= 0 ? UiTheme.Strong : UiTheme.Soft);
@@ -173,12 +174,7 @@ public sealed partial class Ui
         List.Shape(new Box(box.Right - arrow - Px(8), box.Y + ((box.Height - arrow) / 2), arrow, arrow), Shapes.ChevronDown, UiTheme.Soft);
         var picked = _picked.Id == id ? _picked.Index : -1;
         if (picked >= 0) _picked = default;
-        if (Asked(id, UiActionKind.Set))
-        {
-            for (var i = 0; i < choices.Count; i++)
-                if (choices[i].Title == _asked.Text) picked = i;
-        }
-        else if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
+        if (touch.Focused && _popup == 0 && _event is { Kind: UiEventKind.Key, Key: UiKey.Down or UiKey.Up })
             picked = Math.Clamp(current + (_event.Key == UiKey.Down ? 1 : -1), 0, choices.Count - 1);
         else if (touch.Clicked)
         {

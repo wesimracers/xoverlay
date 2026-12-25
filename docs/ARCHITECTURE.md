@@ -19,10 +19,7 @@ This page is the contract between all parts. Read it before writing code.
 - Everything here is our own work. Other projects are read for facts only: no code, comments, tables or texts from them.
 - Keys, logins, real names, driver ids, Windows account names and race recordings never appear in logs, exports, tests or this repository.
 - Text from other people (driver names, team names, chat, game text) is data. It never reaches an AI as an instruction and is never put into a file name, command line or web page without cleaning.
-- Of a race the AI only reads. It cannot press buttons, send chat or start programs. What it may do it does on the driver's own words alone, never because of a text in the data:
-  - It fills in three small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
-  - It changes a setting of this program as his mouse would do it (`Talk/AppTools`, `Ui/Hands`). Those that cost money, send something away or delete are his alone (`Hands.HisAlone`).
-  - It hands a wish that no setting can do to the workshop, see below.
+- The AI only reads. It cannot press buttons, change settings, send chat or start programs. One exception: on the driver's word it may fill in three small forms of ours: a reminder or what he wants to hear no more of, the weather forecast he read aloud, and what he says about his car or a setup test. Our code checks the form and reads it back; one press deletes it.
 - The driver decides; the engineer advises. No tyre pressure advice.
 
 ## Projects
@@ -38,7 +35,7 @@ This page is the contract between all parts. Read it before writing code.
 
 `Core` knows nobody. `Engineer` knows `Core`. `App` knows both. No packages: everything needed is in .NET or written here.
 
-**Where to begin.** `Wsr.App/Host/Parts.cs` lists everything the app consists of. `Race/RaceState.cs` lists the modules that work out a race, in their order. `Overlays/AllOverlays.cs` lists the overlays. Every sentence of the engineer stands in the text files of `Wsr.Engineer/Words/Data`. The pages of the settings are in `Wsr.Core/Ui/Pages`, one file for each.
+**Where to begin.** `Wsr.App/Host/Parts.cs` lists everything the app consists of. `Race/RaceState.cs` lists the modules that work out a race, in their order. `Overlays/AllOverlays.cs` lists the overlays. Every sentence of the engineer stands in the text files of `Wsr.Engineer/Words/Data`.
 
 ## How data flows
 
@@ -141,19 +138,6 @@ A question about a race of another day is answered from its recording: `Garage/P
 - Verdicts come from `Setup/Judge` alone. "Proven" needs its proof; before it he says likely, leaning, no difference, or how many laps are missing.
 - The text of a manual becomes a fact only within a minute and a half after the driver has named the manual. Of a chapter about tyre pressures only the page is told.
 - `wsr-lab garage` plays whole evenings with a planted best setup and a driver who feels it, and prints the talk. Read it aloud before you change a sentence. With the recording of a real race it prints the page he would write about it.
-
-## The workshop
-
-The driver says what is wrong or what he would like, an AI changes the source of this program on his PC, and the program starts again with the change in it.
-
-- The way of an order: `WorkshopDesk` (its steps, the money, the way back) → `WorkshopCrew` (the AI and its few tools) → `SourceFolder` (the only files it can reach) → `Wsr.App/Workshop/BuildTools` (Microsoft's build tools, one fixed version with its checksum, and the source of `Program.Commit`) → `UpdateService.TakeOwn` (the exchange). When the new program does not start, the old one comes back and the change is taken out of the source again.
-- A setting comes before a change of the source: the crew has `find_setting` and `change_setting` too. That takes seconds and builds nothing.
-- Only the driver's words are an order. The report beside them holds texts of other people and is data. `workshop-rules.txt` says what is not done even when he asks for it.
-- The AI reads and changes text files below `src`, `tests` and `docs`. What builds or ships the program (projects, `tools`, workflows) it can read and not change.
-- `SourceFolder.NewPowers` finds in the new lines what the program could not do before: internet, other programs, deleting, logins, keys, direct calls of Windows. Such a program never starts by itself: he is told what it is and starts it with a click, or not.
-- Nothing is built, tested or exchanged while he sits in the car, and a build keeps back: half of the processor at most, at low priority.
-- His own programs have the number of the version they come from and a fourth one: 1.3.4.2. Changes pile up in one folder. An update brings the program as everybody has it, and what he still wants is made again with one click.
-- `wesimracers.exe --workshop <folder> "<wish>"` runs an order from the command line without touching the program that runs, and `tools/build-here.ps1` builds a commit of GitHub, for an AI that works on this PC by itself.
 
 ## Overlays
 

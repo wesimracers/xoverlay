@@ -51,7 +51,7 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
         (_with, _windows, _logins) = (with, windows, logins);
         (_speaker, _microphone) = (new Speaker(sound), new Microphone(sound));
         _costs = new CostBook(folder, () => _settings.Engineer);
-        _services = new AiServices(web, logins, _costs, windows, ears);
+        _services = new AiServices(web, logins, _costs, windows, ears) { Book = with.Book };
         (_writer, _past) = (new SummaryWriter(with.Races, with.Worker, with.Lab), new PastRaceTalk(with.Races));
         _writer.Written += _ => _shift?.HasWritten();
     }
@@ -250,9 +250,6 @@ internal sealed class EngineerService : IAppService, IEngineerDesk, IRaceQuestio
     public string KeyNote(string service) => _logins.NoteOf(service);
 
     public void SayHello() => _shift?.SayHello();
-
-    /// <summary>Reads something out that another part of the app has for the driver, in his language. Not while he drives.</summary>
-    public void Read(string text) => _shift?.Read(text);
 
     // ---- questions about a session that is over, window thread ----
 

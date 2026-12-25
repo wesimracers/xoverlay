@@ -128,17 +128,15 @@ public sealed class EngineerPage : Page
         return true;
     }
 
-    public const string WarningText = "With a key the engineer is an AI, and his voice may be one too. He reads, calculates and talks. He never drives and never touches the controls of your car. iRacing's pit menu and the settings of this program he changes only on your word. iRacing's terms of 22 October 2026 name AI "
+    public const string WarningText = "With a key the engineer is an AI, and his voice may be one too. He reads, calculates and talks. He never drives, presses buttons or changes settings. iRacing's terms of 22 October 2026 name AI "
         + "among the software that nobody may use to cheat or to change the game. iRacing has not said what it thinks of a talking engineer. Using him in official races is your own decision.";
 
     internal const string FirstKey = "Give him a brain",
         WithoutKey = "Without a key he tells you what matters with a Windows voice, free and without internet. To hear you he needs his free ears, a download on the page Engineer, or a key for ChatGPT, Gemini or Grok.";
     private const string WithKey = "Without a key he tells you what matters, and with his free ears he answers the usual questions. With a key you can ask him anything.";
 
-    internal const string Names = "Tell him the names of drivers";
-
     /// <summary>The honest line stands beside the key: without one nothing is sent.</summary>
-    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle(Names, ref engineer.SendNames,
+    internal static bool DrawNames(Ui ui, EngineerSettings engineer) => ui.Toggle("Tell him the names of drivers", ref engineer.SendNames,
         "iRacing asks not to show or publish names of its members without their consent. Whether this counts is not clear. Car numbers are the safe choice, and the engineer works just as well.");
 
     // ---- keys ----
