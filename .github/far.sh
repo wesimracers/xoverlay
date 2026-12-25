@@ -1,12 +1,10 @@
 set -o pipefail
 mkdir -p out
-
-dotnet publish src/Wsr.App -c Release -o app-new -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-git apply -R --whitespace=nowarn mine.patch && dotnet publish src/Wsr.App -c Release -o app-old -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
-dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
-ls -la app-new/*.exe app-old/*.exe
-powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
-powershell -File tools/Meter/beside.ps1 -Old app-old/wesimracers.exe -New app-new/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Kind lmu -Cars 64 -Seconds 30
-find out -name '*.wsr' -delete; true
-
+dotnet build wesimracers.slnx -c Release -v q 2>&1 | grep -E "error|warning|rror\(s\)" | sort -u
+r=0
+for t in Core Engineer App; do dotnet test tests/Wsr.$t.Tests -c Release --nologo -v q --no-build || r=1; done
+dotnet publish src/Wsr.App -c Release -v q -o out/app 2>&1 | grep -E "error|warning" | sort -u
+out/app/wesimracers.exe --check out/check || r=1
+cat out/check/*.txt 2>/dev/null | head -40
+rm -rf out/app
+exit $r
