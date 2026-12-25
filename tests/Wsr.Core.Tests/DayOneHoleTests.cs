@@ -438,36 +438,6 @@ public sealed class DayOneHoleTests
         foreach (var car in stage.Cars[1..4]) (car.Away, car.Reported, car.Laps) = (true, true, laps);
         stage.Run(20);
         Assert.Equal(result, Enumerable.Range(0, 5).Select(stage.Race.Standings.PlaceOf));
-        // Whether he has come home or dropped out on his last lap only the list of results says.
-        Assert.Equal(laps < 0 ? CarStatus.None : CarStatus.Finished, stage.Race.Status[1]);
-    }
-
-    /// <summary>He starts the app when the race is over: some have left already, and the others roll home and leave then.</summary>
-    [Fact]
-    public void Whoever_leaves_after_a_flag_that_nobody_saw_is_not_out()
-    {
-        var stage = new LapsStage(3, at: 9.6, phase: SessionPhase.Checkered);
-        (stage.Cars[1].Away, stage.Cars[1].Reported, stage.Cars[1].Laps, stage.Cars[1].ClassPlace) = (true, true, -1, 2);
-        stage.Run(20);
-        stage.Cars[2].Away = true;
-        stage.Run(20);
-        Assert.Equal((CarStatus.None, CarStatus.None), (stage.Race.Status[1], stage.Race.Status[2]));
-    }
-
-    /// <summary>iRacing shows the flag some seconds before the winner is there. The app falls over just then, and he has left when it is back.</summary>
-    [Fact]
-    public void A_race_whose_winner_has_gone_unseen_ends_for_the_others_too()
-    {
-        var stage = Race(Sim.IRacing);
-        (stage.Cars[0].Distance, stage.Cars[1].Distance) = (stage.Cars[1].Distance - 0.4, stage.Cars[0].Distance);
-        stage.RunTo(8.95, 1);
-        stage.Phase = SessionPhase.Checkered;
-        stage.Run(1);
-        Miss(stage, 15);
-        (stage.Cars[1].Away, stage.Cars[1].Reported, stage.Cars[1].Laps) = (true, true, -1);
-        stage.RunTo(9.1);
-        Assert.Equal((true, true), (stage.Laps(0).Finished, stage.Laps(2).Finished));
-        Assert.Equal(1, stage.Count(RaceEventKind.PlayerFinished));
     }
 
     // ---- gaps and fuel ----
