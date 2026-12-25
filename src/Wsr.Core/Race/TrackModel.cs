@@ -164,10 +164,14 @@ public sealed partial class TrackModel(RaceState race) : RaceModule(race)
     public Place PlaceOf(Order order) => order.Value < 1 ? PlaceAt(order.Value) : PlaceOf((int)order.Value);
 
     /// <summary>The place of the corner with this official number. Without such a corner it is the number alone.</summary>
-    public Place PlaceOf(int turn)
+    public Place PlaceOf(int turn) => CornerWith(turn) is { } corner ? PlaceAt(corner.Apex) : new Place(PlaceKind.Turn, turn, "", float.NaN);
+
+    /// <summary>The corner with this official number, null when there is none. One long turn can be two corners of ours: then the first of them.</summary>
+    public Corner? CornerWith(int turn)
     {
-        foreach (var corner in Corners) if (corner.Official == turn) return PlaceAt(corner.Apex);
-        return new Place(PlaceKind.Turn, turn, "", float.NaN);
+        foreach (var corner in Corners)
+            if (corner.Official == turn) return corner;
+        return null;
     }
 
     /// <summary>What to call this corner of our own count.</summary>

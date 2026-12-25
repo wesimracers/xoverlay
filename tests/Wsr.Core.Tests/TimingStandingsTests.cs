@@ -284,6 +284,20 @@ public sealed class TimingStandingsTests
         Assert.Equal((5 - place, place), (stage.Race.Standings.PlaceOf(1), stage.Race.Standings.PlaceOf(2)));
     }
 
+    [Fact]
+    public void Who_passes_a_car_of_another_class_on_the_last_lap_has_his_place_among_all_at_the_flag()
+    {
+        var stage = LapsStage.Started(3);
+        stage.Info = stage.Info with { Version = 2, Drivers = [stage.Info.Drivers[0], stage.Info.Drivers[1], stage.Info.Drivers[2]! with { ClassId = 2 }] };
+        var scoring = new Scoring(stage);
+        stage.Run(6 + 333, scoring.Step);
+        stage.Phase = SessionPhase.Checkered;
+        Assert.Equal((2, 3), (stage.Race.Standings.PlaceInAll(1), stage.Race.Standings.PlaceInAll(2)));
+        stage.Cars[2].LapTime = 58;
+        while (!stage.Race.Laps[1].Finished || !stage.Race.Laps[2].Finished) stage.Run(0.1);
+        stage.Run(3, () => Assert.Equal((3, 2, 1), (stage.Race.Standings.PlaceInAll(1), stage.Race.Standings.PlaceInAll(2), stage.Race.Standings.PlaceOf(2))));
+    }
+
     /// <summary>In the same race a car had gone home on the last lap. For the game it was still fifteenth when the others took the flag, and five of them heard a place too low.</summary>
     [Fact]
     public void Who_has_gone_home_on_the_last_lap_is_behind_all_who_take_the_flag()

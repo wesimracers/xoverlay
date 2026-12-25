@@ -1,4 +1,5 @@
 using Wsr.Core.History;
+using Wsr.Core.Util;
 
 namespace Wsr.Core.Race;
 
@@ -11,7 +12,7 @@ namespace Wsr.Core.Race;
 public sealed record TargetRow(string Words, string Own, float From, float Until, TargetBraking? Target, TargetCorner? Compared)
 {
     /// <summary>The same as a title.</summary>
-    public string Name => char.ToUpperInvariant(Words[0]) + Words[1..];
+    public string Name => Format.Capital(Words);
 
     /// <summary>Its slowest point, as a lap fraction.</summary>
     public float At => Compared?.Corner.Apex ?? Target?.Slowest ?? From;
