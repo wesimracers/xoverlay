@@ -320,6 +320,28 @@ public sealed class TalkRadioTests
         Assert.Equal(Fuel, stage.Speaker.Said[^1]);
     }
 
+    /// <summary>"Copy, no more tyre talk", and three laps later he talks about tyres: a brain cannot promise that, but it can have it done.</summary>
+    [Fact]
+    public void What_he_does_not_want_to_hear_any_more_really_stops()
+    {
+        var stage = new TalkStage();
+        stage.Quick.Script.Enqueue(["tool:remind_me {\"when\":\"no_more\",\"number\":0,\"car\":\"not_said\",\"tell\":\"tyres\",\"for_laps\":0,\"words\":\"\"}"]);
+        stage.Direct = (heard, _) =>
+        {
+            if (heard.Kind != HeardKind.StopOrder) return false;
+            stage.Radio.Say(new Call("order.stopped", new FactSheet(new(true, true), true)));
+            return true;
+        };
+        stage.Ask("Mate, give it a rest with those tyres, will you?").UntilSilent();
+
+        Assert.Equal("tyres", stage.Handled.Single(heard => heard.Kind == HeardKind.StopOrder).Topic);
+        Assert.Equal(["Copy. I'll stop that."], stage.Speaker.Said);
+        stage.Quick.Script.Enqueue(["Copy, no more tyre updates."]);
+        stage.Quick.Script.Enqueue(["That one is yours."]);
+        stage.Ask("Mate, give it a rest with those tyres, will you?").UntilSilent();
+        Assert.Equal(["Copy. I'll stop that.", "That one is yours."], stage.Speaker.Said);
+    }
+
     [Fact]
     public void A_forecast_he_reads_aloud_is_noted_read_back_and_can_be_taken_back()
     {

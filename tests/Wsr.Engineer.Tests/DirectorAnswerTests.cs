@@ -499,6 +499,47 @@ public sealed class DirectorAnswerTests
         Assert.Equal("radio.not-again", race.Said.Last());
     }
 
+    [Theory]
+    [InlineData("Stop the gap updates", "gap-behind")]
+    [InlineData("No more gaps", "gap-ahead")]
+    [InlineData("Stop telling me about the rain", "weather")]
+    [InlineData("Stop telling me about the weather", "forecast")]
+    public void Whatever_he_calls_it_the_reminders_about_it_end(string said, string topic)
+    {
+        var race = OnTrack();
+        race.Race.Orders.Add(new Order(OrderWhen.EveryLaps, 1, topic, ForLaps: 9));
+        race.Race.Orders.Add(new Order(OrderWhen.EveryLaps, 1, "fuel", ForLaps: 9));
+        Assert.True(race.Director.Handle(Hearing.Understand(said, Language.English), race.Race));
+        race.Run(5);
+        Assert.Equal("order.stopped", race.Said.Last());
+        Assert.Equal("fuel", Assert.Single(race.Race.Orders.Open).Topic);
+    }
+
+    /// <summary>He has never asked for them: then it is what the engineer says about it by himself. "There is nothing to stop" would be no answer.</summary>
+    [Fact]
+    public void No_more_about_the_tyres_silences_the_remarks_about_them_for_this_session_and_the_second_time_for_good()
+    {
+        var race = OnTrack();
+        var forGood = new List<string>();
+        race.Director.SwitchedOff += forGood.Add;
+        for (var again = 0; again < 3; again++)
+        {
+            Assert.True(race.Director.Handle(Hearing.Understand("Stop telling me about the tyres", Language.English), race.Race));
+            race.Run(8);
+            Assert.Equal("order.stopped", race.Said.Last());
+            Assert.Equal(["tyres"], race.Race.Orders.Muted);
+            Assert.Empty(forGood);
+        }
+        race.Race.Orders.Reset();
+        race.Director.Handle(Hearing.Understand("Stop telling me about the tyres", Language.English), race.Race);
+        Assert.Equal(["tyres"], forGood);
+        race.Run(8);
+        // About the laps to go he says nothing by himself.
+        race.Director.Handle(Hearing.Understand("Stop telling me the laps to go", Language.English), race.Race);
+        race.Run(8);
+        Assert.Equal("order.none", race.Said.Last());
+    }
+
     /// <summary>"Last lap?" "Last lap, thirty-five two." With two laps to go he would take that for a yes.</summary>
     [Fact]
     public void Near_the_end_nobody_mistakes_his_last_lap_time_for_the_last_lap()

@@ -294,20 +294,39 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of.</summary>
+    /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of. "About the tyres" without such an order is what he says about them by himself.</summary>
     private void StopTelling(RaceState race, string topic)
     {
         var stopped = false;
         for (var i = race.Orders.Open.Count - 1; i >= 0; i--)
         {
             var order = race.Orders.Open[i];
-            if (order.Topic != topic && topic.Length > 0) continue;
+            if (!Broad(order.Topic).StartsWith(Broad(topic), StringComparison.Ordinal)) continue;
             stopped |= race.Orders.Remove(order);
             if (topic.Length == 0) break;
         }
-        if (!stopped && topic.Length == 0 && _spokenOf is var (notice, remark, _) && CanForget(notice, remark)) SwitchOff(race, notice!, remark!);
-        else Answer(race, stopped ? "order.stopped" : "order.none");
+        if (!stopped && topic.Length == 0 && _spokenOf is var (notice, remark, _) && CanForget(notice, remark))
+        {
+            SwitchOff(race, notice!, remark!);
+            return;
+        }
+        if (!stopped) foreach (var kind in KindsAbout(topic))
+        {
+            stopped = true;
+            Mute(race, kind);
+        }
+        Answer(race, stopped ? "order.stopped" : "order.none");
     }
+
+    /// <summary>"Tell me when it rains" is about the weather, "nothing more about the rain" about the forecast.</summary>
+    private static string Broad(string topic) => topic == "forecast" ? "weather" : topic;
+
+    /// <summary>What the engineer says about a topic by himself. Of what he must hear nothing is silenced by this.</summary>
+    private static string[] KindsAbout(string topic) => topic switch
+    {
+        "fuel" or "energy" => ["fuel", "saving"], "tyres" => ["tyres"], "weather" or "forecast" => ["weather"], "damage" => ["damage"], "position" => ["places"], "incidents" => ["points"],
+        "last-lap" or "best-lap" => ["praise"], "losing-time" or "target" => ["coaching", "target-lap"], "gap" or "gap-ahead" or "gap-behind" or "gap-leader" => ["fights", "pace"], _ => [],
+    };
 
     // ---- one touch ----
 
@@ -343,13 +362,16 @@ public sealed partial class Director
     /// <summary>Quiet about this kind until the session ends; the second time for good.</summary>
     private void SwitchOff(RaceState race, Notice notice, Remark remark)
     {
-        if (!notice.Forget(remark))
-        {
-            race.Orders.Mute(notice.Kind);
-            if (Calls.SwitchOff(notice.Kind)) SwitchedOff?.Invoke(notice.Kind);
-        }
+        if (!notice.Forget(remark)) Mute(race, notice.Kind);
         if (ReferenceEquals(notice.Waits, remark)) notice.Close(race, remark, Fate.CutOff, "", "the driver cut him off");
         Answer(race, "radio.not-again");
+    }
+
+    private void Mute(RaceState race, string kind)
+    {
+        if (race.Orders.Muted.Contains(kind)) return;
+        race.Orders.Mute(kind);
+        if (Calls.SwitchOff(kind)) SwitchedOff?.Invoke(kind);
     }
 
     /// <summary>The panel changes only while the driver has eyes for it, and so does the meaning.</summary>
