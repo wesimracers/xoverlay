@@ -249,9 +249,42 @@ public sealed class StrategyBrainTests
         Assert.Equal(30, often.Plan.Stops[0].Lap);
     }
 
+    /// <summary>
+    /// "Box next lap" was the word on every lap of a yellow: a lap later there might have come another yellow, and that made each stop two seconds dearer than the one a lap after it.
+    /// Who believed it came in when the race was green again. Only behind a closed lane is the next lap the first one.
+    /// </summary>
     [Fact]
-    public void Under_a_yellow_a_stop_is_cheap_and_comes_at_once() =>
-        Assert.InRange(_brain.Solve(At(20, 50, 11) with { Yellow = true, Yellows = 1 }).Plan!.Stops[0].Lap, 20, 21);
+    public void Under_yellow_a_stop_is_not_put_off_from_lap_to_lap()
+    {
+        var random = new Random(7);
+        var stops = 0;
+        for (var i = 0; i < 100; i++)
+        {
+            // One full tank is enough from here on: else a lap more can save him a second stop.
+            var (lap, left) = (random.Next(2, 40), random.Next(5, 29));
+            var input = At(lap, lap + left, random.Next(3, 29)) with { Yellow = true, Yellows = 0.5f + random.NextSingle(), TyreAge = random.Next(30) };
+            // Without a plan, and when he was told "next lap" a lap ago.
+            foreach (var standing in (PlannedStop[]?[])[null, [new PlannedStop(lap, 40, float.NaN, 'D')]])
+            {
+                if (_brain.Solve(input with { Standing = standing }).Plan!.Stops is not [var open, ..]) continue;
+                var closed = _brain.Solve(input with { Standing = standing, Closed = true }).Plan!.Stops[0];
+                Assert.True(open.Lap == lap && closed.Lap == lap + 1, $"lap {lap} of {lap + left}, {input.Fuel.Level} L, tyres {input.TyreAge}, told before {standing is not null}: {open.Lap}, behind a closed lane {closed.Lap}");
+                stops++;
+            }
+        }
+        Assert.True(stops > 100, $"{stops}");
+    }
+
+    /// <summary>And the window closes with the yellow: beside "box next lap" the panel said "any lap 12 to 22, they all cost the same".</summary>
+    [Fact]
+    public void Under_a_yellow_a_stop_is_cheap_and_comes_at_once()
+    {
+        var input = At(20, 50, 11);
+        var (green, yellow) = (_brain.Solve(input), _brain.Solve(input with { Yellow = true, Yellows = 1 }));
+        Assert.InRange(yellow.Plan!.Stops[0].Lap, 20, 21);
+        Assert.True(green.Window.Last > 25, $"window {green.Window}");
+        Assert.Equal(21, yellow.Window.Last);
+    }
 
     [Fact]
     public void Under_a_yellow_nobody_comes_in_for_nothing()

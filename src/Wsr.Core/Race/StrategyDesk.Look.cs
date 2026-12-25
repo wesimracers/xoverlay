@@ -54,7 +54,7 @@ public sealed partial class StrategyDesk
             Gain = gain, GainTrend = trend, Rain = RainOf(pace),
             IsChanging = isRacing && (Race.Weather.Track is TrackTrend.Drying or TrackTrend.GettingWetter || kind == TyreKind.Wet), IsDrying = Race.Weather.Track == TrackTrend.Drying, Wetness = Frame.Weather.Wetness,
             Crew = _pits.Crew, Drive = _pits.Drive, Extra = _pits.Extra, WayOut = _pits.WayOut, Late = _pits.Stand(_pits.FullStop) - _pits.Crew.Stand(_pits.FullStop), LaneKnown = _pits.Trust == Trust.Measured,
-            Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing,
+            Yellows = Info.Rules.FullCourseCautions && isRacing ? (float)((1 + _yellows) / ((1 / UsualYellows) + (Race.Session.TimeGone / 3600))) : 0, Yellow = Race.Session.Neutralised && isRacing, Closed = !Frame.PitsOpen && isRacing,
             Cars = isRacing && car.LapsCompleted >= 1 ? Others(me) : [], Prices = isRacing ? Prices(driver.ClassId) : [],
             Standing = isRacing && Plan is { } plan ? [.. plan.Stops] : null, StandingSave = Plan?.Save ?? 0, Agreed = _agreed, Made = isRacing ? StopsMade(me) : [],
             Goal = Goal, Wish = _wish, PointsLeft = Race.Incidents.Left,

@@ -298,7 +298,7 @@ internal sealed partial class StrategyBrain
     private Idea? Make(World[] worlds, int count, int first, float save, (int, int)? exact = null)
     {
         var stops = new Stop[worlds.Length][];
-        var (cost, won) = (0f, 0f);
+        var cost = 0f;
         for (var i = 0; i < worlds.Length; i++)
         {
             var (planner, problem, laps, chance) = worlds[i];
@@ -312,11 +312,9 @@ internal sealed partial class StrategyBrain
                 if (found < 0) found = planner.Best(count + 1, first, laps, _buffer, exact);
                 stops[i] = _buffer[..Math.Max(0, found)];
             }
-            if (!(chance > 0)) continue;
-            cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps));
-            won += chance * YellowGain(problem, stops[i]);
+            if (chance > 0) cost += chance * (problem.CostOf(stops[i], laps) + SavingSeconds(save, laps) - YellowGain(problem, stops[i]));
         }
-        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(worlds[0], stops[0].Length, first) - won);
+        return new Idea(worlds, stops, stops[0].Length == 0 ? -1 : stops[0][0].After, save, cost, cost + TrafficAfter(worlds[0], stops[0].Length, first));
     }
 
     /// <summary>The best stops in one world when the first one is made between these laps, however many it takes; none when nobody has said what to do there and that is best.</summary>
@@ -337,9 +335,17 @@ internal sealed partial class StrategyBrain
 
     private float SavingSeconds(float save, int laps) => (laps + 1 - _in.Share) * SavingCost * save * save * _in.SavingPrice * _in.Pace / 95;
 
-    /// <summary>Under a full-course yellow the field crawls: whoever stops now loses only half as much. A stop that only a longer race would see wins nothing in the shorter one.</summary>
-    private float YellowGain(StintProblem problem, Stop[] stops) =>
-        _in.Yellow && stops is [{ After: 0 or 1 } first, ..] ? StintProblem.CheaperUnderYellow * problem.StopCost(Math.Max(0, first.Range - problem.Range + first.After), first.Tyres >= 0) : 0;
+    /// <summary>
+    /// Under a full-course yellow the field crawls: whoever stops now loses only half as much. A lap later it may be green again, and only behind a closed lane that lap
+    /// is the first one. A stop that only a longer race would see wins nothing in the shorter one.
+    /// </summary>
+    private float YellowGain(StintProblem problem, Stop[] stops)
+    {
+        const float stillYellow = 0.8f;
+        if (!_in.Yellow || stops is not [{ After: 0 or 1 } first, ..]) return 0;
+        var share = (first.After == 0) != _in.Closed ? 1 : _in.Closed ? 0 : stillYellow;
+        return share * StintProblem.CheaperUnderYellow * problem.StopCost(Math.Max(0, first.Range - problem.Range + first.After), first.Tyres >= 0);
+    }
 
     private static Idea? Cheapest(IEnumerable<Idea> ideas) => ideas.MinBy(idea => idea.Cost);
 
