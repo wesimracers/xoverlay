@@ -2,6 +2,7 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
+using Wsr.Engineer.Facts;
 using Wsr.Engineer.Words;
 using Wsr.Tests;
 

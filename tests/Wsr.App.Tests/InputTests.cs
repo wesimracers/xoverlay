@@ -9,8 +9,15 @@ using Wsr.Core.Util;
 
 namespace Wsr.App.Tests;
 
+/// <summary>There is only one keyboard, and a window of another test in front would change what keys do. So these tests run alone.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class OneKeyboard
+{
+    public const string Name = "keyboard";
+}
+
 /// <summary>Real keys on a real Windows. Uses keys that no keyboard has, and two numbers that are no keys at all, so nothing else on the PC reacts.</summary>
-[Collection(Alone.Name)]
+[Collection(OneKeyboard.Name)]
 public sealed unsafe partial class InputTests
 {
     private const string NoKeyName = "VK0xE8", NoOtherKeyName = "VK0x97";

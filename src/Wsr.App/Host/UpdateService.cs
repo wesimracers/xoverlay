@@ -60,11 +60,11 @@ internal sealed class UpdateService : IAppService, IHelpDesk
 
     public string Name => UpdatesPage.Name;
 
-    public ServiceState State => Crashed ? new(Health.Waiting, "It closed by itself the last time. There is a report about it.")
-        : !CanUpdate || !_wanted ? new(Health.Off, $"Version {Version}")
-        : Update.News is { } news ? new(Health.Good, $"Version {news.Version} is out. You decide when.")
-        : _memory.DidNotStart ? new(Health.Waiting, $"{_memory.Unwanted} did not start here, so {Version} is back.")
-        : new(Health.Good, $"Version {Version}");
+    public ServiceState State => Crashed ? new(ServiceHealth.Waiting, "It closed by itself the last time. There is a report about it.")
+        : !CanUpdate || !_wanted ? new(ServiceHealth.Off, $"Version {Version}")
+        : Update.News is { } news ? new(ServiceHealth.Good, $"Version {news.Version} is out. You decide when.")
+        : _memory.DidNotStart ? new(ServiceHealth.Waiting, $"{_memory.Unwanted} did not start here, so {Version} is back.")
+        : new(ServiceHealth.Good, $"Version {Version}");
 
     private double Uptime => Stopwatch.GetElapsedTime(_started).TotalSeconds;
 
@@ -253,7 +253,7 @@ internal sealed class UpdateService : IAppService, IHelpDesk
         Windows = Environment.OSVersion.Version, Cores = Environment.ProcessorCount, MemoryGb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (float)(1 << 30),
         Screens = Screens.All(), Game = _app.Status.Game, GameBuild = _loop.Status.GameBuild, Running = Stopwatch.GetElapsedTime(_started), CpuPercent = _app.Status.CpuPercent, MemoryMb = _app.Status.MemoryMb,
         Overlays = [.. _app.Overlays.Select(overlay => overlay.Spec).Where(spec => _app.Settings.Overlay(spec, null, _app.Status.Sim).On).Select(spec => spec.Id)],
-        Parts = _app.Status.Parts, Errors = [.. _errors], Crash = Program.Crash.Last,
+        Parts = _app.Status.Parts, Costs = _app.Costs, Errors = [.. _errors], Crash = Program.Crash.Last,
     }.Write();
 
     public void Dispose()

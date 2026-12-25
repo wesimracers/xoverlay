@@ -2,7 +2,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -35,9 +34,9 @@ public sealed class ScoutPriceTests
     private static float At(RaceState race, int mine, int other, int place) => race.Prices.Price(mine, other, (place + 0.5f) / Places).Value;
 
     /// <summary>Forty minutes, for all tests that only look at the result.</summary>
-    private static readonly Lazy<(RaceState Race, RaceSimulator Truth, KeptKnowledge Shelf)> FortyMinutes = new(() =>
+    private static readonly Lazy<(RaceState Race, RaceSimulator Truth, ScoutTests.Shelf Shelf)> FortyMinutes = new(() =>
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new ScoutTests.Shelf();
         var (race, truth) = Play(Race, 2460, knowledge: shelf);
         race.Keep();
         race.Keep();        // the game closed, then the app: nothing counts twice
@@ -144,7 +143,7 @@ public sealed class ScoutPriceTests
     [InlineData(true, 0.35f, 0.65f)]
     public void Where_nobody_can_measure_a_pass_it_costs_the_usual_price(bool isKnownTrack, float least, float most)
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new ScoutTests.Shelf();
         if (isKnownTrack) Play(Short with { PassCost = [0.6f] }, 1300, knowledge: shelf).Race.Keep();
         var (race, truth) = Play(Short, 390, knowledge: shelf);
         // A pass counts when both are through that part of the lap, some seconds later.
@@ -173,7 +172,7 @@ public sealed class ScoutPriceTests
     [Fact]
     public void Wet_and_dry_prices_are_two_lists()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new ScoutTests.Shelf();
         var dry = Short with { PassCost = [0.6f] };
         Play(dry, 1300, knowledge: shelf).Race.Keep();
         float Mean(RaceState race) => Enumerable.Range(0, Places).Select(place => At(race, Slow, Gtp, place)).Where(price => !float.IsNaN(price)).Average();

@@ -13,6 +13,29 @@ public sealed class TablesTests
 {
     private static readonly string[] Strange = ["Bartholomew Featherstonehaugh-Cholmondeley III", "山田 太郎", "Иванов Пример", "", "Z̶̢̛a̷̧͝l̵̡̕g̸̢͘o̶", "<b>bold</b> &amp; \u202Ereversed", "\ud83c half"];
 
+    /// <summary>Like Verdana: the same digits as ours, but wide capitals and signs.</summary>
+    private sealed class WideFonts : IFontSource
+    {
+        private readonly BuiltInFonts _ours = new();
+
+        public IFontFace? Find(string family, int weight) => family == "Wide" ? new Face(_ours.Find(BuiltInFonts.Family, weight)!) : null;
+
+        private sealed class Face(IFontFace ours) : IFontFace
+        {
+            private readonly HashSet<int> _wide = [.. "+~-BMWPOSLACRTGINEDFKU".Select(letter => ours.GlyphIndex(letter))];
+            public string Family => "Wide";
+            public int Weight => ours.Weight;
+            public float UnitsPerEm => ours.UnitsPerEm;
+            public float Ascent => ours.Ascent;
+            public float Descent => ours.Descent;
+            public float CapHeight => ours.CapHeight;
+            public float XHeight => ours.XHeight;
+            public int GlyphIndex(int codepoint) => ours.GlyphIndex(codepoint);
+            public float Advance(int glyph) => ours.Advance(glyph) * (_wide.Contains(glyph) ? 1.45f : 1);
+            public void Outline(int glyph, IOutlineSink sink) => ours.Outline(glyph, sink);
+        }
+    }
+
     internal static OverlaySettings AllColumns(Overlay overlay) => new()
     {
         Columns = [.. overlay.Spec.Columns.Select(column => new ColumnSettings { Id = column.Id })], Options = overlay.Spec.Options.OfType<SwitchOption>().ToDictionary(option => option.Id, _ => "on"),
@@ -28,7 +51,7 @@ public sealed class TablesTests
     [InlineData("Wide", 26)]
     public void Every_maker_country_and_number_can_be_read_to_its_end(string font, int pixels)
     {
-        var fonts = new FontSet([new BuiltInFonts(), new WideFonts("+~-BMWPOSLACRTGINEDFKU", 1.45f)], BuiltInFonts.Family);
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
         foreach (var overlay in TablesStage.Tables)
         {
             var picture = TablesStage.Draw(overlay, Wide, AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts);
@@ -46,7 +69,7 @@ public sealed class TablesTests
     [InlineData(Sim.RFactor2, "", 40)]
     public void No_number_is_cut_off_and_nothing_leaves_the_window(Sim sim, string font, int pixels)
     {
-        var fonts = new FontSet([new BuiltInFonts(), new WideFonts("+~-BMWPOSLACRTGINEDFKU", 1.45f)], BuiltInFonts.Family);
+        var fonts = new FontSet([new BuiltInFonts(), new WideFonts()], BuiltInFonts.Family);
         foreach (var overlay in TablesStage.Tables)
         {
             var picture = TablesStage.Draw(overlay, TablesStage.Shared(sim), AllColumns(overlay), new LookSettings { Font = font }, pixels, fonts);

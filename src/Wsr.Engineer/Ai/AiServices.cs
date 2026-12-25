@@ -2,7 +2,6 @@ using Wsr.Core.Net;
 using Wsr.Core.Settings;
 using Wsr.Engineer.Ai.Anthropic;
 using Wsr.Engineer.Ai.Google;
-using Wsr.Engineer.Ai.OpenAi;
 using Wsr.Engineer.Ai.XAi;
 
 namespace Wsr.Engineer.Ai;
@@ -13,6 +12,10 @@ public enum AiAccess : byte { Free, Key, SignIn }
 /// <param name="Id">As in the settings.</param>
 /// <param name="Speaks">Makes sound from a text.</param>
 public sealed record AiService(string Id, string Name, AiAccess Access, bool Thinks, bool Hears, bool Speaks);
+
+/// <summary>What is built elsewhere: OpenAI's parts and the voice of Windows. Making one opens no connection.</summary>
+/// <param name="OpenAiBrain">Gets "openai" or "openai-plan".</param>
+public sealed record OtherParts(Func<string, IBrain> OpenAiBrain, Func<ISpeechToText> OpenAiEars, Func<ITextToSpeech> OpenAiMouth, Func<ILiveVoice> OpenAiVoice, Func<ITextToSpeech> WindowsMouth);
 
 /// <param name="Part">Null when the driver wants none or something is missing.</param>
 /// <param name="Model">Empty = the usual one of the service.</param>
@@ -28,8 +31,8 @@ public sealed record EngineerParts(Chosen<IBrain> Quick, Chosen<IBrain> Deep, Ch
     public string Missing => new[] { Quick.Missing, Ears.Missing, Voice.Missing, Deep.Missing }.FirstOrDefault(sentence => sentence.Length > 0) ?? "";
 }
 
-/// <summary>Who can do what, and the parts of the engineer for the settings of the driver. Making a part opens no connection.</summary>
-public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spending, ITextToSpeech windows)
+/// <summary>Who can do what, and the parts of the engineer for the settings of the driver.</summary>
+public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spending, OtherParts others)
 {
     /// <summary>The order for "automatic": what costs nothing extra, then whoever begins to answer, to speak or to understand first.</summary>
     private static readonly string[] Brains = ["openai-plan", "anthropic", "openai", "google", "xai"], Voices = ["xai", "google", "openai"], Ears = ["google", "xai", "openai"];
@@ -50,7 +53,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>Also for the list of models in the settings. Null when the service cannot think.</summary>
     public IBrain? Brain(string id) => id switch
     {
-        "openai" or "openai-plan" => new OpenAiBrain(web, credentials, spending, plan: id == "openai-plan"),
+        "openai" or "openai-plan" => others.OpenAiBrain(id),
         "anthropic" => new AnthropicBrain(web, credentials, spending),
         "google" => new GeminiBrain(web, credentials, spending),
         "xai" => new GrokBrain(web, credentials, spending),
@@ -60,10 +63,10 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
     /// <summary>Also for the list of voices in the settings. Null when the service cannot speak.</summary>
     public ITextToSpeech? Mouth(string id) => id switch
     {
-        "openai" => new OpenAiMouth(web, credentials, spending),
+        "openai" => others.OpenAiMouth(),
         "google" => new GeminiMouth(web, credentials, spending),
         "xai" => new GrokMouth(web, credentials, spending),
-        "windows" => windows,
+        "windows" => others.WindowsMouth(),
         _ => null,
     };
 
@@ -80,8 +83,9 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         // OpenAI's live voice hears the driver itself. It also makes the clips: another model could be another person.
         if (mouth.Provider == "openai")
         {
-            if (model.Length == 0) model = OpenAiModels.Live[0];
-            return new(quick, deep, new(new GptLiveVoice(web, credentials, spending), model, silent), new(mouth, model, silent), ears with { Missing = "" }, name);
+            var live = others.OpenAiVoice();
+            if (model.Length == 0 && live.Models is [var usual, ..]) model = usual;
+            return new(quick, deep, new(live, model, silent), new(mouth, model, silent), ears with { Missing = "" }, name);
         }
         // Two sentences at once only where the mouth is ours: whether others can do it is not known.
         var voice = new CascadeVoice(ears.Part, ears.Model, mouth, mouth.Provider == "windows" ? 1 : 2);
@@ -114,7 +118,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var (id, missing) = Choose(choice.Provider, Ears.OrderByDescending(id => id == voice), service => service.Hears, "listen", "To hear you, the engineer needs a key for ChatGPT, Gemini or Grok.");
         ISpeechToText? ears = id switch
         {
-            "openai" => new OpenAiEars(web, credentials, spending),
+            "openai" => others.OpenAiEars(),
             "google" => new GeminiEars(web, credentials, spending),
             "xai" => new GrokEars(web, credentials, spending),
             _ => null,
@@ -131,7 +135,7 @@ public sealed class AiServices(IWeb web, ICredentials credentials, ISpending spe
         var choice = settings.Voice.Provider;
         if (choice.Length == 0) choice = Voices.FirstOrDefault(id => IsReady(id) && Fits(Mouth(id))) ?? "windows";
         var (id, missing) = Choose(choice, [], service => service.Speaks, "speak", "");
-        if (missing.Length > 0) return (windows, $"{missing} Until then Windows speaks.");
+        if (missing.Length > 0) return (others.WindowsMouth(), $"{missing} Until then Windows speaks.");
         var mouth = Mouth(id);
         if (mouth is null || Fits(mouth)) return (mouth, "");
         var language = settings.Language switch { "pt-BR" => "Brazilian Portuguese", "pt-PT" => "European Portuguese", "es-ES" => "Spanish from Spain", "es-419" => "Latin American Spanish", _ => "English" };

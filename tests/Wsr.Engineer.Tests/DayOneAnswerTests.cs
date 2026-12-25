@@ -1,6 +1,7 @@
 using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
+using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Util;
 using Wsr.Engineer.Ai;

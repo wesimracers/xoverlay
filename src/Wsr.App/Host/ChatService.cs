@@ -47,6 +47,9 @@ internal sealed class ChatService : IAppService
 
     public string Name => "Chat";
 
+    /// <summary>The driver speaks an answer. Any thread.</summary>
+    public bool Dictates => _desk.View.Recording;
+
     public ServiceState State
     {
         get
@@ -54,8 +57,8 @@ internal sealed class ChatService : IAppService
             var services = _desk.View.Services.Values;
             foreach (var health in (ReadOnlySpan<Health>)[Health.Attention, Health.Waiting, Health.Off])
                 foreach (var service in services)
-                    if (service.Health == health) return new ServiceState((Health)health, service.Text);
-            return services.Any() ? new ServiceState(Health.Good, $"{string.Join(", ", services.Select(service => service.Name))} connected") : ServiceState.Off;
+                    if (service.Health == health) return new ServiceState((ServiceHealth)health, service.Text);
+            return services.Any() ? new ServiceState(ServiceHealth.Good, $"{string.Join(", ", services.Select(service => service.Name))} connected") : ServiceState.Off;
         }
     }
 

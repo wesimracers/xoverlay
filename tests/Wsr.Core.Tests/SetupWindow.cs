@@ -13,9 +13,9 @@ namespace Wsr.Core.Tests;
 internal sealed class SetupWindow
 {
     private readonly Stage _stage;
-    private readonly StandingClock? _time;
+    private readonly StageTime? _time;
 
-    public SetupWindow(SetupLab lab, int width = 1180, int height = 820, float scale = 1, StandingClock? time = null)
+    public SetupWindow(SetupLab lab, int width = 1180, int height = 820, float scale = 1, StageTime? time = null)
     {
         var app = new StandInApp();
         app.Extras.InsertRange(0, [lab, new ManualShelf(Path.Combine(Path.GetTempPath(), "wsr-no-such-folder"), NoCars.Instance, new DotNetWeb(), () => false, (_, _) => Task.FromResult(PdfOutcome.Good))]);
@@ -80,6 +80,8 @@ internal sealed class SetupWindow
         }
         return found;
     }
+
+    public void SaveAs(string file) => _stage.Save(file);
 
     private SetupWindow With(Stage _) => this;
 }

@@ -1,4 +1,6 @@
 using Wsr.Core.Games.IRacing;
+using Wsr.Core.Knowledge;
+using Wsr.Core.Model;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Tests;
@@ -316,7 +318,7 @@ public sealed class TargetTests
     [Fact]
     public void His_best_clean_lap_is_there_again_on_the_next_evening()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var evening = new TargetStage(perSecond: 60, shelf);
         evening.Drive(TargetStage.Lap(TargetStage.AtTheLimit(1.02f), 1.02f));
         evening.Drive(Coach);
@@ -344,7 +346,7 @@ public sealed class TargetTests
     [Fact]
     public void In_a_new_season_the_first_clean_lap_is_the_measure_even_when_it_is_slower()
     {
-        var shelf = new KeptKnowledge();
+        var shelf = new TrackShelf();
         var evening = new TargetStage(perSecond: 20, shelf);
         for (var lap = 0; lap < 3; lap++) evening.Drive(Coach);
         evening.Race.End();

@@ -1,6 +1,7 @@
 using System.Text;
 using Wsr.Core.History;
 using Wsr.Core.Model;
+using Wsr.Core.Race;
 using Wsr.Core.Settings;
 using Wsr.Core.Setup;
 using Wsr.Core.Util;

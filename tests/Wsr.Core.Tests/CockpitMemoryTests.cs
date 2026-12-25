@@ -1,4 +1,5 @@
 using Wsr.Core.Drawing;
+using Wsr.Core.Overlays;
 using Wsr.Tests;
 
 namespace Wsr.Core.Tests;

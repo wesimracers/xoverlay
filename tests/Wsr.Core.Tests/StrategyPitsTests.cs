@@ -1,7 +1,6 @@
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -109,7 +108,7 @@ public sealed class StrategyPitsTests
     [InlineData("", true)]
     public void What_the_own_crew_has_shown_beats_the_rules_of_the_series_and_is_remembered(string tag, bool together)
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
         stage.RunTo(2.5);
         Stop(stage, together);
@@ -127,7 +126,7 @@ public sealed class StrategyPitsTests
     [InlineData("", 2)]
     public void A_stop_with_hardly_any_fuel_does_not_tell_whether_both_go_together(string tag, double filling)
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
         stage.RunTo(2.5);
         Stop(stage, together: tag.Length > 0, filling: filling);
@@ -139,7 +138,7 @@ public sealed class StrategyPitsTests
     [Fact]
     public void The_seconds_that_he_loses_in_the_box_himself_belong_to_his_stop()
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var stage = Stage(Sim.IRacing, "IMSA", "porsche963gtp", 90, notes);
         for (var lap = 2; lap < 14; lap += 3)
         {
@@ -156,7 +155,7 @@ public sealed class StrategyPitsTests
     [InlineData("", false)]
     public void Who_waits_in_his_box_does_not_make_the_crew_slow(string tag, bool together)
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var stage = Stage(Sim.IRacing, tag, "porsche963gtp", 90, notes);
         stage.RunTo(2.5);
         Stop(stage, together, late: 14);
@@ -169,7 +168,7 @@ public sealed class StrategyPitsTests
     [Fact]
     public void In_LMU_the_time_for_the_energy_is_not_taken_for_that_of_the_tyres()
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var (stage, began) = (Stage(Sim.LeMansUltimate, "", "porsche_963", 90, notes), double.NaN);
         float Gone() => double.IsNaN(began) ? 0 : (float)(stage.Time - began);
         stage.Cars[0].Twist = sample =>
@@ -194,7 +193,7 @@ public sealed class StrategyPitsTests
     [Fact]
     public void The_lane_is_learned_from_everybody_and_remembered_for_the_track()
     {
-        var notes = new KeptKnowledge();
+        var notes = new Notebook();
         var stage = Stage(Sim.IRacing, "", "car", 90, notes);
         stage.RunTo(3.5);
         var before = stage.Race.Strategy.PitLoss;

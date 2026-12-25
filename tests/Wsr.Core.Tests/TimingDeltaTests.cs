@@ -3,7 +3,6 @@ using Wsr.Core.Demo;
 using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -158,10 +157,8 @@ public sealed class TimingDeltaTests
         if (forgotten) late.Info = late.Info with { Version = 3, PlayerCar = PlayerCarInfo.Unknown };
         late.Run(5);
         late.Race.End();
-        Assert.Equal(26, Kept("best-lap", DeltaJson.Default.BestLapDocument).Seconds[^1], 0.01);
-        Assert.Equal([11, 10], Kept("race-line", DeltaJson.Default.RaceLineDocument).Races.Select(race => race.Seconds.Length));
-
-        T Kept<T>(string topic, JsonTypeInfo<T> type) where T : KnowledgeDocument => kept.Load(Assert.Single(kept.Texts.Keys, key => key.Topic == topic), type)!;
+        Assert.Equal(26, kept.Documents.Values.OfType<BestLapDocument>().Single().Seconds[^1], 0.01);
+        Assert.Equal([11, 10], kept.Documents.Values.OfType<RaceLineDocument>().Single().Races.Select(race => race.Seconds.Length));
     }
 
     [Fact]
@@ -210,4 +207,16 @@ public sealed class TimingDeltaTests
         }
         stage.Race.End();
     }
+}
+
+/// <summary>Keeps documents in memory, as the real store does between two sessions.</summary>
+internal sealed class KeptKnowledge : IKnowledge
+{
+    public Dictionary<KnowledgeKey, KnowledgeDocument> Documents { get; } = [];
+
+    public T? Load<T>(KnowledgeKey key, JsonTypeInfo<T> type) where T : KnowledgeDocument => Documents.GetValueOrDefault(key) as T;
+
+    /// <summary>Through text and back, so that only what survives a file is kept.</summary>
+    public void Save<T>(KnowledgeKey key, T document, JsonTypeInfo<T> type) where T : KnowledgeDocument =>
+        Documents[key] = System.Text.Json.JsonSerializer.Deserialize(System.Text.Json.JsonSerializer.Serialize(document, type), type)!;
 }

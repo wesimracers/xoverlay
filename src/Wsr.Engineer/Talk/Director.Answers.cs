@@ -1,3 +1,4 @@
+using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
@@ -33,6 +34,8 @@ public sealed partial class Director
     /// <summary>His sentence that the driver has cut off with the button, and how many seconds of it he had heard; and the last one he has heard to its end.</summary>
     private (Notice? Notice, Remark? Remark, double At, float Heard) _cut;
     private (Notice? Notice, Remark? Remark, double At) _spokenOf;
+    private double _orderedAt = double.NegativeInfinity;
+    private static readonly Order Drink = new(OrderWhen.CanDrink);
     /// <summary>Something has happened to him and nobody has said what. A blue flag comes fifty times in a race: it is explained when he asks, and that is all.</summary>
     private RaceEvent _puzzle, _blue;
     /// <summary>He was away or busy: since when, with his class place then, and until when.</summary>
@@ -66,6 +69,7 @@ public sealed partial class Director
         _answers.Clear();
         (_quiet, _halfOrder, _point, _proofUntil, _noteAsked, Proof) = (false, null, -1, 0, double.NegativeInfinity, []);
         (_cut, _spokenOf, _puzzle, _blue, _away, _backAt, _placesNoted, _duelSince) = (default, default, default, default, default, double.NegativeInfinity, 0, double.NaN);
+        _orderedAt = double.NegativeInfinity;
         (_tap, _tapBefore, _tapSince, _notesFor, _garage.Note) = (TapMeaning.Mark, TapMeaning.Mark, _now, default, null);
     }
 
@@ -81,11 +85,15 @@ public sealed partial class Director
         switch (command.Kind)
         {
             case CommandKind.Talk when tapped: return HandleTap(race);
+            case CommandKind.QuickAsk when command.Argument == "drink": return race.Orders.Open.Contains(Drink) || Take(race, Drink);
             case CommandKind.QuickAsk: return Ask(race, command.Argument);
             case CommandKind.RepeatLast: SayAgain(race); return true;
             case CommandKind.QuietEngineer: BeQuiet(race, !_quiet); return true;
             case CommandKind.ProveIt: ProveIt(); return true;
-            case CommandKind.Mark: Answer(race, "radio.marked"); return true;
+            case CommandKind.Mark:
+                if (race.Me >= 0 && race.Frame.Player.Driving && race.Track.PlaceAt(race.Frame.PlayerCar.LapFraction) is { Kind: not PlaceKind.Unknown } place) _garage.Marked = (race.Frame.PlayerCar.Lap, place);
+                Answer(race, "radio.marked");
+                return true;
             case CommandKind.Confirm: return Agree() || AskDesk(command.Kind, race);
             case CommandKind.Dismiss: return (_pits.State != PitDeskState.Waiting && AskDesk(command.Kind, race)) || Refuse(race);
             default: return AskDesk(command.Kind, race);
@@ -249,7 +257,7 @@ public sealed partial class Director
         return true;
     }
 
-    /// <summary>A proposal, his own voice that is being played, or the order he gave last.</summary>
+    /// <summary>A proposal, his own voice that is being played, or an order.</summary>
     private bool Refuse(RaceState race)
     {
         if (_pits.State == PitDeskState.Waiting)
@@ -263,9 +271,9 @@ public sealed partial class Director
             Notes?.Delete(note);
             _garage.Note = null;
         }
-        else if (race.Orders.Open is [.., var newest])
+        else if (MeantBy(race) is { } order)
         {
-            race.Orders.Remove(newest);
+            race.Orders.Remove(order);
             Answer(race, "order.stopped");
         }
         else return false;
@@ -283,25 +291,34 @@ public sealed partial class Director
             (_halfOrder, _halfOrderAt) = (order, _now);
             Answer(race, "order.which-side");
         }
-        else if (race.Orders.Add(order)) Answer(race, "order.set", new CallSubject(-1, Order: order));
-        else if (race.Orders.Open.Count >= OrderBook.Most) Answer(race, "order.full");
+        else if (race.Orders.Add(order))
+        {
+            _orderedAt = _now;
+            Answer(race, "order.set", new CallSubject(-1, Order: order));
+        }
+        else if (race.Orders.IsFull) Answer(race, "order.full");
         else return false;
         return true;
     }
 
+    /// <summary>The order he has just heard of, else the one he gave last. What he wants to hear in every race is never meant before he has heard it.</summary>
+    private Order? MeantBy(RaceState race) => HeardLast is { Subject.Order: { } heard } && race.Orders.Open.Contains(heard) ? heard : race.Orders.Newest;
+
+    /// <summary>What was said to him after his newest order, null when nothing was.</summary>
+    private Remark? HeardLast => _spokenOf.At > _orderedAt ? _spokenOf.Remark : null;
+
     /// <summary>"Stop telling me that": the orders about it, or the kind of thing he has just spoken of.</summary>
     private void StopTelling(RaceState race, string topic)
     {
-        var stopped = false;
-        for (var i = race.Orders.Open.Count - 1; i >= 0; i--)
+        if (topic.Length == 0 && HeardLast is { Subject.Order: null } remark && CanForget(_spokenOf.Notice, remark))
         {
-            var order = race.Orders.Open[i];
-            if (order.Topic != topic && topic.Length > 0) continue;
-            stopped |= race.Orders.Remove(order);
-            if (topic.Length == 0) break;
+            SwitchOff(race, _spokenOf.Notice!, remark);
+            return;
         }
-        if (!stopped && topic.Length == 0 && _spokenOf is var (notice, remark, _) && CanForget(notice, remark)) SwitchOff(race, notice!, remark!);
-        else Answer(race, stopped ? "order.stopped" : "order.none");
+        // "Gap" is both gaps.
+        var meant = topic.Length > 0 ? race.Orders.Open.Where(order => order.Topic.StartsWith(topic, StringComparison.Ordinal)).ToList() : MeantBy(race) is { } order ? [order] : [];
+        foreach (var one in meant) race.Orders.Remove(one);
+        Answer(race, meant.Count > 0 ? "order.stopped" : "order.none");
     }
 
     // ---- one touch ----

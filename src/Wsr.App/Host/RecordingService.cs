@@ -3,7 +3,6 @@ using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
 using Wsr.Core.Settings;
-using Wsr.Core.Ui;
 using Wsr.Core.Util;
 
 namespace Wsr.App.Host;
@@ -39,10 +38,10 @@ internal sealed class RecordingService : IAppService
         get
         {
             var status = _memory.Recorder.Status;
-            return _failures >= MostFailures ? new ServiceState(Health.Broken, "Recording has stopped after repeated errors. Everything else goes on. The log says more.")
-                : status.Problem.Length > 0 ? new ServiceState(Health.Attention, status.Problem)
-                : status.File.Length > 0 ? new ServiceState(Health.Good, $"Recording, {status.Bytes / 1048576f:F0} MB so far.")
-                : _on ? new ServiceState(Health.Waiting, "Begins with the next session.") : ServiceState.Off;
+            return _failures >= MostFailures ? new ServiceState(ServiceHealth.Broken, "Recording has stopped after repeated errors. Everything else goes on. The log says more.")
+                : status.Problem.Length > 0 ? new ServiceState(ServiceHealth.Attention, status.Problem)
+                : status.File.Length > 0 ? new ServiceState(ServiceHealth.Good, $"Recording, {status.Bytes / 1048576f:F0} MB so far.")
+                : _on ? new ServiceState(ServiceHealth.Waiting, "Begins with the next session.") : ServiceState.Off;
         }
     }
 

@@ -35,7 +35,7 @@ internal sealed class SetupService(SetupLab lab, ShopDesk shops, string download
         get
         {
             var (health, text) = shops.State ?? lab.State;
-            return new ServiceState((Health)health, text);
+            return new ServiceState((ServiceHealth)health, text);
         }
     }
 

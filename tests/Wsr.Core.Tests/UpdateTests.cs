@@ -8,20 +8,27 @@ using Wsr.Tests;
 namespace Wsr.Core.Tests;
 
 /// <summary>Updates: only what we signed gets in, whatever else happens means that the running version stays.</summary>
-public sealed class UpdateTests : WithFolder
+public sealed class UpdateTests : IDisposable
 {
     private const string Download = UpdateNews.Downloads + "v1.4.0/wesimracers.exe", Elsewhere = "https://release-assets.example/";
     private static readonly DateTimeOffset Now = new(2027, 1, 12, 18, 0, 0, TimeSpan.Zero);
     private static readonly byte[] Fresh = Encoding.UTF8.GetBytes("the new program" + new string('x', 200_000));
+    private readonly string _folder = Directory.CreateTempSubdirectory("wsr-update").FullName;
     private readonly ECDsa _key = ECDsa.Create(ECCurve.NamedCurves.nistP256), _spare = ECDsa.Create(ECCurve.NamedCurves.nistP256), _stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     private readonly FakeWeb _web = new();
-    private readonly StandingClock _clock = new(Now);
+    private readonly Clock _clock = new();
     private readonly ProgramFile _program;
 
     public UpdateTests()
     {
         _program = new ProgramFile(Path.Combine(_folder, "wesimracers.exe"));
         File.WriteAllText(_program.Path, "the old program");
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Time { get; set; } = Now;
+        public override DateTimeOffset GetUtcNow() => Time;
     }
 
     private static string PublicOf(ECDsa key) => Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
@@ -155,7 +162,7 @@ public sealed class UpdateTests : WithFolder
         Assert.Equal((UpdateStep.Found, "New: something."), (again.State.Step, again.State.News?.Notes[0]));
         // As long as it is that: when the new version runs, there is nothing to offer.
         Assert.Equal("You have the newest version.", Make("1.4.0").State.Text);
-        _clock.Now = Now.AddDays(301);
+        _clock.Time = Now.AddDays(301);
         Assert.Null(Make().State.News);
     }
 
@@ -182,11 +189,11 @@ public sealed class UpdateTests : WithFolder
     public async Task A_list_from_the_wrong_time_proves_nothing(int days, UpdateStep expected)
     {
         Serve(News());
-        _clock.Now = Now.AddDays(days);
+        _clock.Time = Now.AddDays(days);
         Assert.Equal(expected, (await Look()).Step);
         if (expected == UpdateStep.Found) return;
         // It must not count as the newest one seen either, or a wrong clock would lock the user out for ever.
-        _clock.Now = Now;
+        _clock.Time = Now;
         Serve(News());
         Assert.Equal(UpdateStep.Found, (await Look()).Step);
     }
@@ -223,11 +230,11 @@ public sealed class UpdateTests : WithFolder
         Assert.True(updater.Due);
         await Look(updater);
         Assert.False(updater.Due);
-        _clock.Now = Now.AddHours(23);
+        _clock.Time = Now.AddHours(23);
         Assert.False(Make().Due);
-        _clock.Now = Now.AddHours(25);
+        _clock.Time = Now.AddHours(25);
         Assert.True(Make().Due);
-        _clock.Now = Now.AddDays(-2);
+        _clock.Time = Now.AddDays(-2);
         Assert.True(Make().Due);
     }
 
@@ -444,9 +451,9 @@ public sealed class UpdateTests : WithFolder
         }
     }
 
-    public override void Dispose()
+    public void Dispose()
     {
         foreach (var key in new[] { _key, _spare, _stranger }) key.Dispose();
-        base.Dispose();
+        Directory.Delete(_folder, recursive: true);
     }
 }

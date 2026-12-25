@@ -7,15 +7,21 @@ using static Wsr.Core.Tests.ManualsPdfMaker;
 
 namespace Wsr.Core.Tests;
 
-public sealed class ManualsTests : WithFolder
+public sealed class ManualsTests : IDisposable
 {
     private const string Page = "https://www.iracing.com/resources/user-manuals/", Files = "https://s100.iracing.com/wp-content/uploads/";
     private const string Ferrari = Files + "2024/06/Ferrari-296-GT3-V4.pdf", NewFerrari = Files + "2027/03/Ferrari-296-GT3-V5.pdf";
     private static readonly CarLibrary Cars = new();
     private static readonly PlayerCarInfo InFerrari = new() { Path = "ferrari296gt3", Name = "Ferrari 296 GT3" };
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "wsr-manuals-" + Guid.NewGuid().ToString("N"));
     private readonly FakeWeb _web = new();
     private DateTime _now = new(2027, 1, 4, 20, 0, 0, DateTimeKind.Utc);
     private bool _drives;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
 
     private ManualShelf Shelf() => new(_folder, Cars, _web, () => !_drives, (pdf, text) => Task.FromResult((PdfOutcome)PdfText.Run(pdf, text)), () => _now);
 

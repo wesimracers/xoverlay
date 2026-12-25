@@ -1,9 +1,6 @@
 namespace Wsr.App.Tests;
 
-/// <summary>
-/// For tests beside which no other may run: there is only one desktop, one keyboard and one clipboard, some measure memory or how
-/// quickly something comes, and whole races take megabytes and a processor.
-/// </summary>
+/// <summary>For tests that look at the whole desktop or at the whole process: others that run beside them would open windows or use memory.</summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class Alone
 {

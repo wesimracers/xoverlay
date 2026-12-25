@@ -146,6 +146,16 @@ internal sealed class MemoryKnowledge : IKnowledge
     }
 }
 
+/// <summary>A clock that a test moves.</summary>
+internal sealed class StageTime : TimeProvider
+{
+    public DateTimeOffset Now = new(2026, 12, 20, 20, 0, 0, TimeSpan.Zero);
+
+    public override DateTimeOffset GetUtcNow() => Now;
+    public override long GetTimestamp() => Now.Ticks;
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+}
+
 internal sealed class StageCars(params CarFacts[] cars) : ICarLibrary
 {
     public CarFacts? Find(string carPath) => cars.FirstOrDefault(car => car.Paths.Contains(carPath));

@@ -30,7 +30,11 @@ public sealed class TimingGamesTests
         /// <summary>One frame. The instruments of the player's car are always new, the timing table with all cars only five times a second.</summary>
         public void Step(double seconds, bool timing = true)
         {
-            _game.Follow(Simulator, seconds, _truth, timing);
+            Simulator.Step(seconds, _truth);
+            _game.Show(Simulator, _truth);
+            _game.Now += seconds;
+            if (timing) _game.WriteTiming();
+            _game.WriteInstruments();
             Assert.Equal(ReadResult.Fresh, _game.Reader.Read(_game.Frame));
             // The app's loop does it.
             _game.Frame.Clock = _game.Now;
