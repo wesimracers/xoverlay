@@ -37,6 +37,8 @@ internal sealed unsafe class Worker : IWorker, IDisposable
         }
     }
 
+    public bool IsBusyNow => Volatile.Read(ref _busy) < 0;
+
     public void Run(Action job)
     {
         if (_stop) return;
