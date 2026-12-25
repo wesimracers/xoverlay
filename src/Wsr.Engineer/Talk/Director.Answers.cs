@@ -23,6 +23,9 @@ public sealed partial class Director
     /// <summary>The sentences that ask for the button, the name for the same words once more, and what is always true.</summary>
     private const string AsksToConfirm = "pit.ask", AsksForNote = "note.ask", SayItAgain = "radio.say-again", Unknown = "radio.unknown";
 
+    /// <summary>Why he stops himself for a new answer.</summary>
+    private const string MakesRoom = "the driver has asked something";
+
     private static bool AsksForPress(string? call) => call is AsksToConfirm or PitCardNotice.TooLittle or ReadsBack or AsksAgain;
 
     private readonly Queue<(string Call, CallSubject Subject)> _answers = new(4);
@@ -279,7 +282,7 @@ public sealed partial class Director
         _answers.Clear();
         foreach (var answer in answers) _answers.Enqueue(answer);
         _askedAt = _now;
-        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop("the driver has asked something");
+        if (_remark is not { Urgency: 0 } && (_call is not null || _line.State == LineState.Speaking)) Stop(MakesRoom);
         if (_phrases is not null) SpeakAnswer(race, _settings());
     }
 

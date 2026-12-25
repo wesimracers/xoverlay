@@ -164,6 +164,18 @@ public sealed class StopVoiceTests
         Assert.Equal((0, "pit.dropped"), (stage.Game.Received.Count, stage.Said.Last()));
     }
 
+    /// <summary>The card shows what it is about, and that he may press while the voice still reads it. What has become of it he hears all the same.</summary>
+    [Fact]
+    public void Who_presses_in_the_middle_of_the_sentence_hears_that_it_is_set()
+    {
+        using var stage = new StopStage();
+        stage.Tell("Twenty litres, no tyres.");
+        Assert.True(stage.Until(() => stage.Line.Share is > 0.3f and < 1));
+        Assert.True(stage.Director.Handle(new AppCommand(CommandKind.Confirm), stage.Race));
+        Assert.True(stage.Until(() => stage.Said.LastOrDefault() == "pit.set"));
+        Assert.Equal((Fuel | Screen | Repair, 20f), (stage.Game.PitServices, stage.Game.PitFuel));
+    }
+
     [Fact]
     public void Say_again_brings_the_same_words_and_the_yes_after_it_counts()
     {
