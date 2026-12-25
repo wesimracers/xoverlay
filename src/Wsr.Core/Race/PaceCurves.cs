@@ -21,22 +21,15 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     private readonly Dictionary<string, Reference> _references = [];
 
     /// <summary>Seconds this car needs from one place to another, driving forwards (a lap fraction may wrap over the line).</summary>
-    public Reading Seconds(int car, float from, float to) => Along(car, from, LapPlace.Ahead(from, to));
+    public Reading Seconds(int car, float from, float to)
+    {
+        var distance = to - from;
+        distance -= MathF.Floor(distance);
+        return Along(car, from, distance);
+    }
 
     /// <summary>Seconds until the car behind reaches the place of the car ahead.</summary>
     public Reading Gap(int behind, int ahead) => Seconds(behind, Frame.Cars[behind].LapFraction, Frame.Cars[ahead].LapFraction);
-
-    /// <summary>A hair before the line a place is 1 as a float. For the curves 1 is the same as 0, and a lap that is not counted is not over.</summary>
-    internal const float JustBefore = 0.9999999f;
-
-    /// <summary>Share of its lap time that a car has behind it at a place of the lap: half way round is not half of the time. 0 at a place nobody knows.</summary>
-    internal float ShareOfLap(int car, float place)
-    {
-        if (float.IsNaN(place)) return 0;
-        place = Math.Min(place, JustBefore);
-        var share = Seconds(car, 0, place).Value / (Seconds(car, 0, 0.5f).Value + Seconds(car, 0.5f, 0).Value);
-        return share is >= 0 and < 1 ? share : place;
-    }
 
     /// <summary>
     /// The same for the game's own reference lap of the car's model, whoever drives it. iRacing makes it slower when the track
@@ -44,8 +37,10 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
     /// </summary>
     public Reading ByModel(int car, float from, float to)
     {
+        var distance = to - from;
+        distance -= MathF.Floor(distance);
         if (Info.Driver(car) is not { } driver || !_references.TryGetValue(driver.CarPath, out var reference)) return Reading.Unknown;
-        return reference.TryShare(from, LapPlace.Ahead(from, to), out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
+        return reference.TryShare(from, distance, out var share) ? Reading.Estimated(share * driver.ReferenceLap) : Reading.Unknown;
     }
 
     /// <summary>Somebody of its class has driven a whole clean lap before our eyes.</summary>
@@ -68,16 +63,6 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
 
     /// <summary>Time per cell of the fastest clean lap of a class in this session (one lap, not a median), empty when unknown.</summary>
     public ReadOnlySpan<float> BestLapCells(int classId) => _classes.TryGetValue(classId, out var set) && set.Ready ? set.BestCells : default;
-
-    /// <summary>Seconds per lap that the first one loses to the other in each twentieth of the lap, by the times of their cells. Empty when nobody knows one of them.</summary>
-    internal static float[] LostBySection(ReadOnlySpan<float> mine, ReadOnlySpan<float> theirs)
-    {
-        const int sections = 20;
-        if (mine.IsEmpty || theirs.IsEmpty) return [];
-        var lost = new float[sections];
-        for (var cell = 0; cell < Cells; cell++) lost[cell * sections / Cells] += mine[cell] - theirs[cell];
-        return lost;
-    }
 
     public override void Reset()
     {
@@ -212,7 +197,8 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             }
             var elapsed = time - _time;
             if (elapsed == 0) return false;
-            var moved = LapPlace.Way(_fraction, fraction);
+            var moved = fraction - _fraction;
+            moved -= MathF.Round(moved);
             if (!(elapsed is > 0 and <= 2) || moved is < -0.002f or > 0.05f)
             {
                 // The clock went back, data is missing, or the car was moved: never join both sides.
@@ -338,7 +324,7 @@ public sealed class PaceCurves(RaceState race) : RaceModule(race)
             if (_known < Cells * 9 / 10) return false;
             var a = At(from);
             var end = from + distance;
-            var b = At(LapPlace.Within(end)) + MathF.Floor(end);
+            var b = At(end - MathF.Floor(end)) + MathF.Floor(end);
             share = b - a;
             return !float.IsNaN(share) && share >= 0;
         }

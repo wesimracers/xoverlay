@@ -61,7 +61,7 @@ internal sealed partial class Blocks
     {
         var summary = race.Driving.Corners.FirstOrDefault(known => known.Corner == corner);
         Sheet.Block(block);
-        At("where", race.Track.PlaceOfCorner(corner));
+        At("where", PlaceOf(corner));
         if (summary is null) return;
         Put("lost", summary.TypicalLoss, FactKind.Seconds, 1);
         Number("passes", summary.Passes, FactKind.Count);

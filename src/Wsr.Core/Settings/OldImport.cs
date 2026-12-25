@@ -110,7 +110,7 @@ public static class OldImport
         }
         else if (files.Overlay.Length > 0) left.Add("The settings of Overlay Manager could not be read.");
         var marks = Marks(files, now, left);
-        if (marks.Count > 0) taken.Add(Format.Count(marks.Count, "marked driver"));
+        if (marks.Count > 0) taken.Add(marks.Count == 1 ? "1 marked driver" : $"{marks.Count} marked drivers");
         return new ImportReport(taken, left, marks);
     }
 

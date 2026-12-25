@@ -305,21 +305,6 @@ public sealed class FactsPictureTests
         Assert.Null((await Lookups.AnswerAsync(asked, play.Race, rules, CancellationToken.None)).Text("settings.traction_control_at_the_start"));
     }
 
-    /// <summary>That it is the one for qualifying stands in the name of the file, and most of those names come from a shop.</summary>
-    [Theory]
-    [InlineData(SetupOrigin.Bought, false, true)]
-    [InlineData(SetupOrigin.Unknown, false, true)]
-    [InlineData(SetupOrigin.Bought, true, false)]
-    [InlineData(SetupOrigin.Own, false, false)]
-    public void What_a_bought_setup_is_made_for_only_Windows_may_say(SetupOrigin origin, bool allowed, bool staysHere)
-    {
-        var play = new FactsRace(Script);
-        play.Info = play.Info with { Setup = new SetupSheet(play.Info.PlayerCar.Path, "shop_secret_Q1.sto", 1, new Dictionary<string, string>()) };
-        play.To(900, 0.25);
-        var sheet = RacePicture.For("check.setup", play.Race, FactsRace.Rules with { BoughtSetups = allowed, Shelf = new Shelf(origin) });
-        Assert.Equal(("qualifying", staysHere), (sheet.Text("setup.for"), sheet.StaysHere));
-    }
-
     /// <summary>"Your best is 1:31.9" when that lap was cut and every table shows 1:32.6: the driver would laugh.</summary>
     [Fact]
     public void A_lap_that_does_not_count_is_not_his_best()

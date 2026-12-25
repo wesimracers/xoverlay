@@ -50,7 +50,7 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
     public Reading Price(int myClass, int otherClass, float fraction)
     {
         if (float.IsNaN(fraction)) return Reading.Unknown;
-        var place = (int)(LapPlace.Within(fraction) * Places) % Places;
+        var place = (int)((fraction - MathF.Floor(fraction)) * Places) % Places;
         var price = TableOf(myClass, otherClass, Race.Field.IsWet).At(place);
         return Reading.Estimated(float.IsNaN(price) ? TableOf(myClass, otherClass, !Race.Field.IsWet).At(place) : price);
     }
@@ -76,18 +76,6 @@ public sealed class TrafficPrices(RaceState race) : RaceModule(race)
             if (around < lowest) (best, lowest) = ((place + 0.5f) / Places, around);
         }
         return best;
-    }
-
-    /// <summary>Where it costs the driver least to be passed: by the next faster class, it comes by most often. NaN while nobody knows.</summary>
-    public float CheapestToBePassed()
-    {
-        var faster = -1;
-        foreach (var table in Race.Standings.Classes)
-        {
-            if (Race.Standings.Mine is not { } mine || table.ClassId == mine.ClassId) break;
-            if (table.Count > 0) faster = table.ClassId;
-        }
-        return faster < 0 ? float.NaN : Cheapest(Race.Standings.Mine!.ClassId, faster);
     }
 
     /// <summary>

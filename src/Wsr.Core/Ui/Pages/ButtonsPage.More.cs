@@ -1,7 +1,6 @@
 using Wsr.Core.Buttons;
 using Wsr.Core.Drawing;
 using Wsr.Core.Setup.Cars;
-using Wsr.Core.Util;
 
 namespace Wsr.Core.Ui.Pages;
 
@@ -141,7 +140,7 @@ public sealed partial class ButtonsPage
         if (connected)
         {
             _ui.Pill(info, "Connected", UiTheme.Good);
-            _ui.List.Text(info, Format.Count(used, "job"), _ui.Small, UiTheme.Soft);
+            _ui.List.Text(info, used == 1 ? "1 job" : $"{used} jobs", _ui.Small, UiTheme.Soft);
             return;
         }
         var button = asked ? "Cancel" : "Find it";

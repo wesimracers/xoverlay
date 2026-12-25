@@ -435,10 +435,12 @@ public sealed partial class FieldScout(RaceState race) : RaceModule(race)
         /// <summary>Takes the new place. True when no car can have driven there: a bad connection held it back and now it jumps.</summary>
         public bool Move(float place, double at, float length)
         {
-            var jumped = LapPlace.Apart(_place, place) * length > (150 * (at - SeenAt)) + 5;
+            var (way, seconds) = (place - _place, at - SeenAt);
+            var jumped = MathF.Abs(way - MathF.Round(way)) * length > (150 * seconds) + 5;
             (_place, SeenAt) = (place, at);
             if (at - _markAt is >= 0 and < 0.5) return jumped;
-            Stands = at - _markAt < 2 && LapPlace.Apart(_markPlace, place) * length < 5 * (at - _markAt);
+            way = place - _markPlace;
+            Stands = at - _markAt < 2 && MathF.Abs(way - MathF.Round(way)) * length < 5 * (at - _markAt);
             (_markPlace, _markAt) = (place, at);
             return jumped;
         }

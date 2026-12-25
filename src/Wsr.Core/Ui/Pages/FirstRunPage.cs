@@ -94,10 +94,10 @@ public sealed class FirstRunPage : Page
     private void Prepare(IAppModel app)
     {
         var home = app.Service<IDataHome>();
+        // Asked for again, or somebody else has shared already: the answers start with what is true now.
         _joins = home.SharedBy.Count > 0;
         _others = _joins ? home.SharedBy : home.OtherUsers;
-        // Asked for again, the answers start with what is true now. Settings of somebody else are never the answer of whoever only goes on: a button in them can start a program.
-        (_share, _talks, _reads) = (home.Now.With.Count > 0, app.Settings.Engineer.On, app.Settings.Recording.OldTelemetry != false);
+        (_share, _talks, _reads) = (home.Now.With.Count > 0 || _joins, app.Settings.Engineer.On, app.Settings.Recording.OldTelemetry != false);
         foreach (var folder in app.Service<IOldApps>().Folders) Look(folder);
         if (_others.Count > 0) _steps.Add(Step.People);
         if (_overlayManager is not null || _inputForge is not null) _steps.Add(Step.Import);
@@ -236,7 +236,7 @@ public sealed class FirstRunPage : Page
     private void DrawPeople(Ui ui)
     {
         var names = Format.List([.. _others.Select(user => user.Name)]);
-        ui.PageTitle("Do you share your settings?", _joins ? $"You can use those of {names}, with everything the app has learned. A button can start a program, so only with somebody you trust." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
+        ui.PageTitle("Do you share your settings?", _joins ? $"You can use those of {names}, with everything the app has learned." : $"{names} {(_others.Count == 1 ? "has a Windows account" : "have Windows accounts")} on this PC too.");
         _share = !TakesFirst(ui, !_share, ("Only mine", "Everybody has their own overlays, buttons and laps.", Shapes.Car), ("Shared", "The same overlays, buttons and laps for all of you. Sign-ins stay your own.", Shapes.Trophy));
     }
 
@@ -251,7 +251,7 @@ public sealed class FirstRunPage : Page
 
     private void DrawTelemetry(Ui ui, (int Files, string Games) old)
     {
-        ui.PageTitle("Read your old telemetry?", $"{Format.Count(old.Files, "file")} of {old.Games}. Everything stays on this PC.");
+        ui.PageTitle("Read your old telemetry?", $"{old.Files} {(old.Files == 1 ? "file" : "files")} of {old.Games}. Everything stays on this PC.");
         _reads = TakesFirst(ui, _reads, ("Yes, read it", "Then the app knows your fuel use, the corners and the map before your first race. It reads bit by bit, only while no game runs.", Shapes.Check), ("No", "The app begins with nothing and learns while you drive.", Shapes.Flag));
     }
 
@@ -306,7 +306,7 @@ public sealed class FirstRunPage : Page
             else
             {
                 app.Settings.Buttons = buttons;
-                taken.Add($"{Format.Count(buttons.Profiles.Sum(profile => profile.Mappings.Count), "button")} in {Format.Count(buttons.Profiles.Count, "profile")}");
+                taken.Add($"{buttons.Profiles.Sum(profile => profile.Mappings.Count)} buttons in {buttons.Profiles.Count} {(buttons.Profiles.Count == 1 ? "profile" : "profiles")}");
             }
             left.AddRange(notes);
         }

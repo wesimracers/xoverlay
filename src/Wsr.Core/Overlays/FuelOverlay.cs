@@ -63,7 +63,7 @@ public sealed class FuelOverlay : Overlay
     {
         var race = context.Race;
         var y = 0;
-        var limiting = race.Scarcer;
+        var limiting = race.Energy.Limiting ? race.Energy : race.Fuel;
         Compare(race);
         if (style.Switch("headers"))
         {
@@ -255,7 +255,7 @@ public sealed class FuelOverlay : Overlay
         if (!float.IsNaN(plan.SaveTarget)) return plan.Margin + more >= 0 ? Sentence.ShortForOneMore : Sentence.Short;
         ref readonly var car = ref race.Frame.Cars[race.Me];
         // On the last lap nobody comes in any more.
-        if (race.Finish.EndsWithThisLap) return Sentence.Short;
+        if (race.Finish.LapsToGo <= 1.05f - car.LapFraction) return Sentence.Short;
         // While the crew fills up the last lap moves on by itself.
         return stopBy > car.Lap ? Sentence.StopBy : race.Pits[race.Me].InLane ? Sentence.Nothing : Sentence.StopThisLap;
     }
