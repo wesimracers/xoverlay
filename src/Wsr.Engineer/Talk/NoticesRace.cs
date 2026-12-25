@@ -279,8 +279,7 @@ internal sealed class DoorNotice() : Notice("last-chances")
 /// <summary>Whether saving fuel is worth it, and where it costs least.</summary>
 internal sealed class SavingNotice() : Notice("saving")
 {
-    private const int EnoughSaving = 5, FewNormal = 2;
-    private const float ClearBy = 5, InHisMirror = 1;
+    private const float InHisMirror = 1;
     private bool _asked, _tooDear, _where;
 
     public override TalkLevel From(int urgency) => TalkLevel.Normal;
@@ -294,8 +293,8 @@ internal sealed class SavingNotice() : Notice("saving")
             Drop();
             return;
         }
-        if (!_tooDear && bill.Trust == Trust.Measured && bill.PerLap * race.Finish.LapsToGo > bill.ExtraStop + ClearBy) Want(race, "saving.too-dear", AsLongAsTrue);
-        else if (!_asked && bill.SavingLaps >= EnoughSaving && bill.NormalLaps < FewNormal) Want(race, "saving.unknown", AsLongAsTrue);
+        if (!_tooDear && bill.Trust == Trust.Measured && bill.IsTooDear(race.Finish.LapsToGo)) Want(race, "saving.too-dear", AsLongAsTrue);
+        else if (!_asked && bill.NeedsNormalLaps) Want(race, "saving.unknown", AsLongAsTrue);
         else if (!_where && race.Strategy.Goal.Kind == GoalKind.Save && bill is { LiftMetres: > 0, LiftAt: [var first, ..] } && race.Track.PlaceOfCorner(first).HasName() && !(race.Relative.Behind is [{ Role: RelativeRole.Rival } rival, ..] && -rival.Interval < InHisMirror)) Want(race, "saving.where", AsLongAsTrue);
         else Drop();
     }
@@ -312,7 +311,6 @@ internal sealed class SavingNotice() : Notice("saving")
 internal sealed class PointsNotice() : Notice("points")
 {
     private const float Likely = 0.6f;
-    private const int Few = 4;
     private bool _likely, _few;
 
     public override void Reset() => _likely = _few = false;
@@ -321,7 +319,7 @@ internal sealed class PointsNotice() : Notice("points")
     {
         var points = race.Incidents;
         if (!IsRacing(race)) Drop();
-        else if (!_few && points.Left is >= 0 and <= Few) Want(race, "limits.count", AsLongAsTrue);
+        else if (!_few && points.Left is >= 0 and <= IncidentBook.OneContact) Want(race, "limits.count", AsLongAsTrue);
         else if (!_likely && !_few && points.PenaltyChance > Likely) Want(race, "points.budget", AsLongAsTrue);
         else Drop();
     }

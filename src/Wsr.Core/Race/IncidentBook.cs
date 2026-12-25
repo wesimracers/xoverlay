@@ -20,7 +20,7 @@ public sealed class IncidentBook : RaceModule
     /// <summary>Seconds and metres per second from which on another car is close and a wind is felt.</summary>
     private const float Close = 0.8f, FeltWind = 4;
     /// <summary>Points that a single contact costs in iRacing.</summary>
-    internal const int OneContact = 4;
+    public const int OneContact = 4;
     /// <summary>LMU counts track limits in quarters of a point.</summary>
     private const float Quarter = 0.25f;
     /// <summary>Normal incidents per hour and how many points they cost, and the same for track limits in quarters of a point.</summary>

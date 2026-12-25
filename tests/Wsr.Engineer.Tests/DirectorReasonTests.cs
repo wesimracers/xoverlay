@@ -41,7 +41,7 @@ public sealed class DirectorReasonTests
             case "far door": Open(DoorKind.SkipAStop, Lap + 12, 20); break;
             case "cheap door": Open(DoorKind.SkipAStop, Lap + 2, 3); break;
             case "too dear": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(2, 10, 30, 8, 6, float.NaN, [], Trust.Measured)); break;
-            case "not known": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 30, 6, 0, float.NaN, [], Trust.Unknown)); break;
+            case "not known": Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(float.NaN, float.NaN, 30, 6, 1, float.NaN, [], Trust.Unknown)); break;
             case "where":
                 Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(0.1f, 1, 30, 8, 6, 50, [1, 7], Trust.Measured));
                 race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, Lap);
