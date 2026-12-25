@@ -60,9 +60,14 @@ internal sealed class FightNotice() : Notice("fights")
     private const double PerCar = 1800, FightsFor = 20, NewsFor = 40;
     private const int PerHour = 3;
     private const float StillNear = 2.5f;
+    /// <summary>Chance to be in front of him at the flag from which on nobody has to fight.</summary>
+    private const float SureEnough = 0.75f;
     private readonly double[] _toldAt = new double[Frame.MaxCars], _newest = new double[PerHour];
     private int _rival, _oldest;
     private double _since;
+
+    /// <summary>What a rival will probably do next.</summary>
+    internal Func<RaceState, int, RivalPlan> PlanOf { get; init; } = static (race, car) => race.Strategy.PlanOf(car);
 
     public override bool IsAboutTraffic => true;
 
@@ -88,15 +93,22 @@ internal sealed class FightNotice() : Notice("fights")
         var about = new Facts.CallSubject(topic.Car, topic.Place);
         if (topic.Kind == NowKind.NotYourRace) Want(race, "race.not-yours", NewsFor, about, forecast: new(4 * 3600, Low: (float)(race.Frame.Cars[topic.Car].RaceDistance - race.Frame.PlayerCar.RaceDistance)));
         else if (race.Now - _since < FightsFor) return;
-        else if (OwesAStop(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
+        else if (LosesItInThePits(race, topic.Car)) Want(race, "race.he-stops", NewsFor, about, forecast: new(4 * 3600, Low: race.Pits[topic.Car].Stops.Length));
         // That he fights for a place he knows himself.
         else if (HasName(topic.Place)) Want(race, "race.yours", NewsFor, about);
     }
 
     private static bool IsNear(RaceState race, int car) => race.Relative.TryRow(car, out var row) && MathF.Abs(row.Interval) < StillNear;
 
-    /// <summary>He has to stop and the driver has not, and we have watched him from the start.</summary>
-    private static bool OwesAStop(RaceState race, int car) => race.Strategy.Plan is { Stops.Count: 0 } && race.Pits[car].Complete && race.Strategy.PlanOf(car).MustStopIn >= 0;
+    /// <summary>
+    /// He has to stop and the driver has not, and we have watched him from the start. In a recorded race that was no comfort: he won three seconds on
+    /// every lap, and was in front again after his stop.
+    /// </summary>
+    private bool LosesItInThePits(RaceState race, int car)
+    {
+        if (race.Strategy.Plan is not { Stops.Count: 0 } || !race.Pits[car].Complete || PlanOf(race, car) is not { MustStopIn: >= 0, Threat: var changes }) return false;
+        return race.Frame.Cars[car].RaceDistance > race.Frame.PlayerCar.RaceDistance ? changes > SureEnough : changes < 1 - SureEnough;
+    }
 
     protected override void Over(RaceState race, Remark remark)
     {

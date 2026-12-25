@@ -391,6 +391,28 @@ public sealed class DirectorReasonTests
         Assert.Equal(named, race.Director.Calls.All.Any(remark => remark.Call == "saving.where"));
     }
 
+    /// <summary>In a recorded race the car behind still had to stop, but it won three seconds on every lap and was in front again after that.</summary>
+    [Theory]
+    [InlineData(-0.007f, 0.1f, true)]
+    [InlineData(-0.007f, 0.4f, false)]
+    [InlineData(0.007f, 0.9f, true)]
+    [InlineData(0.007f, 0.4f, false)]
+    public void That_a_rival_still_has_to_stop_is_told_only_when_that_decides_it(float by, float changes, bool isTold)
+    {
+        var race = new DirectorRace { Plan = new StopOption() };
+        race.To(Lap, 0.02f);
+        var rival = race.Race.Standings.Mine!.Rows.ToArray().Select(row => row.Car).First(car => car != race.Race.Me);
+        var fights = ((Notice[])Planted.Inside(race.Director, "_notices")).Single(notice => notice.Kind == "fights");
+        typeof(FightNotice).GetProperty(nameof(FightNotice.PlanOf), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(fights, (Func<RaceState, int, RivalPlan>)((_, car) => RivalPlan.Unknown(car) with { MustStopIn = 6, Threat = changes }));
+        race.Game = frame => Follow(frame, rival, lapsAhead: 0, by: by);
+        race.Modules = Topic(NowKind.Fight, rival);
+        var wanted = false;
+        race.Then = _ => wanted |= fights.Waits is { Call: "race.he-stops" };
+        race.Run(40);
+        Assert.Equal(isTold, wanted);
+    }
+
     [Fact]
     public void A_car_that_has_gone_is_no_news_although_the_board_still_shows_it()
     {
