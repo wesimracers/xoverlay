@@ -39,7 +39,10 @@ internal sealed unsafe class MainWindow : IUiHost, IDisposable
     /// <summary>For its place. Null = nobody will ask for it again.</summary>
     private readonly string? _folder;
     private readonly WindowPlaces _places;
-    /// <summary>Its place without being maximised, what it covers, and whether it is maximised: now, and when it was opened. While he moves it this is only remembered here; the file is written when it closes.</summary>
+    /// <summary>
+    /// Its place without being maximised, what it covers, and whether it is maximised: now, and when it was opened. While he moves it that is only remembered
+    /// here; the file is written when it closes.
+    /// </summary>
     private (Box Place, Box Covers, bool Maximised) _stands, _opened;
 
     private MainWindow(Shell shell, IAppModel app, string? folder)
