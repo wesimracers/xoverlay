@@ -17,6 +17,8 @@ public enum HeardKind : byte
     Order,
     /// <summary>Stop telling me: whatever starts with <see cref="Heard.Topic"/>, "gap" is both gaps; the last thing said when it is empty.</summary>
     StopOrder,
+    /// <summary>"I'm coming in."</summary>
+    Coming,
 }
 
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
@@ -47,12 +49,16 @@ public static class Hearing
         Damage = 0x4000, Pit = 0x8000, Rejoin = 0x1_0000, Incidents = 0x2_0000, Again = 0x4_0000, Quiet = 0x8_0000, Talk = 0x10_0000, Check = 0x20_0000, Noted = 0x40_0000, Tell = 0x80_0000, When = 0x100_0000,
         Every = 0x200_0000, Stop = 0x400_0000, That = 0x800_0000, Me = 0x1000_0000, He = 0x2000_0000, Final = 0x4000_0000,
         Filler = 0x8000_0000, Happened = 0x1_0000_0000, Missed = 0x2_0000_0000, Drink = 0x4_0000_0000, Losing = 0x8_0000_0000, Target = 0x10_0000_0000, Takes = 0x20_0000_0000,
+        /// <summary>"No more", "I do not need": an order only with what he is to stop doing. "No more fuel" is none.</summary>
+        NoMore = 0x40_0000_0000,
+        /// <summary>"Box this lap", and "I'm boxing this lap".</summary>
+        Now = 0x80_0000_0000, Coming = 0x100_0000_0000,
     }
 
     private static readonly (Word Words, string Topic)[] Topics =
     [
         (Word.Gap | Word.Ahead, "gap-ahead"), (Word.Ahead, "gap-ahead"), (Word.Gap | Word.Behind, "gap-behind"), (Word.Behind, "gap-behind"),
-        (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
+        (Word.Gap | Word.Leader, "gap-leader"), (Word.Leader, "gap-leader"), (Word.Ahead | Word.Leader, "gap-leader"), (Word.Gap | Word.Ahead | Word.Leader, "gap-leader"),
         (Word.Who | Word.Ahead, "who-ahead"), (Word.Who | Word.Behind, "who-behind"), (Word.Fuel, "fuel"), (Word.Fuel | Word.Laps, "fuel"),
         (Word.Energy, "energy"), (Word.Energy | Word.Laps, "energy"), (Word.Laps, "laps"),
         (Word.Tyres, "tyres"), (Word.Position, "position"), (Word.Last, "last-lap"), (Word.Best, "best-lap"), (Word.Weather, "weather"),
@@ -65,7 +71,8 @@ public static class Hearing
     public static Heard Understand(string said, Language language)
     {
         var heard = Read(said, Lexicon.For(language));
-        return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English)) : heard;
+        // "Coger" is a Spanish word and no "roger" that somebody has misheard.
+        return heard.Kind == HeardKind.Unsure && language != Language.English ? Read(said, Lexicon.For(Language.English), repair: false) : heard;
     }
 
     /// <summary>
@@ -75,13 +82,14 @@ public static class Hearing
     /// </summary>
     public static string? Nearest(string said, Language language)
     {
-        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes, driving = Word.Losing | Word.Target;
+        const Word aside = Word.Filler | Word.Me | Word.That | Word.Tell | Word.When | Word.Every | Word.Noted | Word.Check | Word.Talk | Word.Takes | Word.NoMore, driving = Word.Losing | Word.Target;
         var lexicon = Lexicon.For(language);
         List<Item> items = [.. new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items)];
         var words = Meanings(items, lexicon, lenient: true) ?? Word.None;
         // A number asks for something particular: "what if I stop three laps later".
         if (items.Exists(item => item.Number is not null) || ((words & Word.He) != 0 && (words & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return null;
         words &= ~(aside | Word.He);
+        if ((words & Word.Now) != 0) words = (words & ~Word.Now) | Word.Pit;
         // "Am I losing time with this fuel?"
         var topic = TopicOf((words & ~driving) == Word.None ? words : words & ~driving);
         return topic is "fuel" or "energy" or "tyres" or "forecast" or "damage" or "incidents" or "pit" or "gap-ahead" or "gap-leader" or "losing-time" or "target" || (topic == "gap-behind" && (words & Word.Gap) != 0) ? topic : null;
@@ -90,19 +98,36 @@ public static class Hearing
     /// <summary>Racing words a recogniser should expect, besides the names, classes and corners of the race.</summary>
     public static IReadOnlyList<string> RacingWords(Language language) => [.. Lexicon.For(language)["racing-words"].Select(word => Lexicon.Variant(word, language))];
 
-    private static Heard Read(string said, Lexicon lexicon)
+    private static Heard Read(string said, Lexicon lexicon, bool repair = true)
     {
-        var items = new Sentence(Correct(said, lexicon), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items).ToList();
+        var items = new Sentence(Correct(said, lexicon, repair), lexicon, whole: true).Clauses.SelectMany(clause => clause.Items).ToList();
         if (Meanings(items, lexicon) is not { } words) return Heard.Unsure;
         var numbers = items.Where(item => item.Number is not null).Select(item => item.Number!).ToList();
         var core = words & ~(Word.Filler | Word.Me | Word.He | Word.That);
+        // "Okay, do we box this lap": recognisers may leave out the question mark.
+        var asks = said.AsSpan().TrimEnd() is [.., '?'] || items.SkipWhile(item => lexicon["hear.noted"].Contains(item.Word)).Take(1).Any(item => lexicon["hear.asks"].Contains(item.Word));
+        // "Is that okay?" waits for an answer, "okay" does not.
+        if (core == Word.Noted && asks) return Heard.Unsure;
+        if ((core & (Word.Now | Word.Coming)) != 0)
+        {
+            if ((core & ~(Word.Now | Word.Coming | Word.Noted | Word.Pit)) != 0 || (words & Word.He) != 0 || numbers.Count > 0) return Heard.Unsure;
+            // "Copy, box this lap" is our own call said back. Without a "copy" it may be a question that has lost its question mark: the plan answers both.
+            return asks ? new Heard(HeardKind.Question, "pit") : (core & Word.Noted) != 0 ? new Heard(HeardKind.Noted) : (core & Word.Coming) != 0 ? new Heard(HeardKind.Coming) : new Heard(HeardKind.Question, "pit");
+        }
         if (core != Word.Noted) core &= ~Word.Noted; // "Okay, how much fuel?"
+        if ((core & Word.NoMore) != 0)
+        {
+            if ((words & (Word.That | Word.Tell | Word.Gap)) == 0) return Heard.Unsure;
+            core = (core & ~Word.NoMore) | Word.Stop;
+        }
         // "Stop talking" is quiet, "stop talking about the gap" ends an order. Never the opposite: "don't tell me when it rains" is no order to tell.
         if ((core & Word.Stop) != 0 || ((core & Word.Quiet) != 0 && (core != Word.Quiet || (words & Word.That) != 0)))
         {
             var every = (core & Word.Every) != 0;
             var topic = (core & ~(Word.Stop | Word.Quiet | Word.Tell | Word.Every | (every ? Word.Laps : Word.None))) switch { Word.None => "", Word.Gap => "gap", var about => TopicOf(about) };
-            return topic is null || (numbers.Count > 0 && !every) ? Heard.Unsure : new Heard(HeardKind.StopOrder, topic);
+            // "Cancel the pit stop" is about the stop, "cancel the reminder to pit" about what he says.
+            var isStop = topic == "pit" && (words & (Word.That | Word.Tell | Word.Quiet)) == 0;
+            return topic is null || isStop || (numbers.Count > 0 && !every) ? Heard.Unsure : new Heard(HeardKind.StopOrder, topic);
         }
         // "When is the rain coming?" asks, "tell me when it rains" orders.
         if ((core & (Word.Every | Word.Tell)) == 0) core &= ~Word.When;
@@ -203,7 +228,7 @@ public static class Hearing
     }
 
     /// <summary>Repairs what recognisers get wrong: known slips first, then words one or two letters away from one we know.</summary>
-    private static string Correct(string said, Lexicon lexicon)
+    private static string Correct(string said, Lexicon lexicon, bool repair = true)
     {
         var words = Token.Split(said, lexicon).Where(token => token.Kind != TokenKind.Mark || token.Text is "%" or "#").Select(token => token.Text).ToList();
         var text = $" {string.Join(' ', words)} ";
@@ -214,7 +239,7 @@ public static class Hearing
         }
         return string.Join(' ', text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(word =>
         {
-            if (word.Length < 5 || !word.All(char.IsLetter) || lexicon.Knows(word)) return word;
+            if (!repair || word.Length < 5 || !word.All(char.IsLetter) || lexicon.Knows(word)) return word;
             var near = lexicon.HeardWords.Where(known => known.Length > 4).Select(known => (Word: known, Distance: Fuzzy.Distance(known, word))).MinBy(match => match.Distance);
             return near.Distance <= (word.Length > 7 ? 2 : 1) ? near.Word : word;
         }));
