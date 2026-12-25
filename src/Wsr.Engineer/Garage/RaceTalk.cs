@@ -11,8 +11,7 @@ namespace Wsr.Engineer.Garage;
 /// The talk after a race. In the garage he asks "how was it?" first, and tells what the numbers say when the driver has answered, or has asked
 /// himself: the place, where the time went, and the one thing for next time. For whoever has no microphone he tells it without being asked.
 /// </summary>
-/// <param name="hasToWait">Something else was asked and is not answered yet.</param>
-internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings, Func<bool> hasToWait) : DeskNotice("debrief")
+internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings) : DeskNotice("debrief")
 {
     /// <summary>Seconds: until he has got out of the car and the entry of the race is written; how long his question stays open; and how long there is something to tell.</summary>
     private const double Settled = 12, StaysOpen = 90, InPeace = 600;
@@ -59,7 +58,7 @@ internal sealed class RaceTalk(IRaceArchive? archive, Func<AppSettings> settings
             _hasToldWhere = true;
             Say(race, "summary.ready", Empty, InPeace, urgency: 4);
         }
-        if (_asked || hasToWait() || archive is null || race.Me < 0 || !race.Session.IsRace || race.Now - _outSince < Settled || race.Frame.Player.InReplay) return;
+        if (_asked || archive is null || race.Me < 0 || !race.Session.IsRace || race.Now - _outSince < Settled || race.Frame.Player.InReplay) return;
         if (!IsOver(race) || race.Laps[race.Me].All.Length < EnoughLaps || race.Now < _nextLook || _looks >= Looks) return;
         (_nextLook, _looks) = (race.Now + 10, _looks + 1);
         ReadStory(race, isAsked: false);

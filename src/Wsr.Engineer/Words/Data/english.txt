@@ -340,7 +340,7 @@ say = tyre dry=slicks | tyre wet=wets | tyre soft=softs | tyre medium=mediums | 
   | moderately wet=moderately wet | very wet=very wet | extremely wet=extremely wet | lf=front left | rf=front right | lr=rear left | rr=rear right | braking=under braking | middle=in the middle | exit=on the exit
   | drive through=drive-through | stop and go=stop and go | time=time penalty | pit speeding=for speeding in the pit lane | track limits=for track limits | contact=for contact | jump start=for a jump start
   | too much energy=for using too much energy | left=left | right=right | incident points=for incident points | black flag=black flag
-  | entry=on the way in | kerbs=on the kerbs | straight=on the straight | no grip=no grip, front and rear | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
+  | entry=on the way in | kerbs=on the kerbs | straight=on the straight | understeer=understeer | oversteer=oversteer | snappy=a nervous rear | slow to react=slow reactions | unstable braking=a restless car on the brakes | locks front=locking fronts
   | locks rear=locking rears | no traction=wheelspin | bottoms=touching the ground | bouncy=a car that jumps
 title = good=What was good | time=Where the time is | trouble=What went wrong | next=For next time | learned=Learned about car and track | race=Race | practice=Practice | testing=Testing | qualifying=Qualifying | warmup=Warm-up
 
@@ -377,12 +377,6 @@ is-one = one | half | less
 hear.slips = few all=fuel | few will=fuel | fuels=fuel | fuel is=fuel | tired=tyres | tyrus=tyres | tyres is=tyres | gab=gap | gaps=gap | the cap=the gap | cap ahead=gap ahead | cap behind=gap behind | gap a head=gap ahead | a head=ahead | be hind=behind | gap be=gap behind
   | peanut stop=pit stop | pin stop=pit stop | pits top=pit stop | books=box | boxes=box | damn age=damage | incidence=incidents | incident=incidents | lapse=laps | whether=weather | wether=weather | say a gain=say again | same again=say again | radio cheque=radio check
   | possession=position | whose=who is | who s=who is | hows=how is | whats=what is | wheres=where is | im=i am | lab=lap | labs=laps | ray in=rain | reign=rain
-# "Call this corner ...", with any name behind it. "Turn five is ..." gives one only when it is written like a name.
-corner.call = call this corner | call this turn | call this one | call that corner | call that turn | call that one | call turn #turn | call corner #turn | name this corner | name this turn | name that corner | name turn #turn | name corner #turn | rename turn #turn to | rename this corner to
-  | call this corner number | call that corner number | this corner is called | this turn is called | that corner is called | that turn is called | turn #turn is called | corner #turn is called | this corner is named | turn #turn is named | the name of this corner is | the name of that corner is | the name of turn #turn is
-corner.is = this corner is | this turn is | that corner is | that turn is | turn #turn is | corner #turn is
-corner.article = the | a | an
-corner.end = please | now | from now on | thanks | thank you | okay | ok | mate
 hear.gap = gap | how far | distance | difference | interval | how close | close | far
 hear.who = who | which car | what car | what number | which number | what is the number
 hear.ahead = ahead | has # on you | has got # on you | is got # on you | in front | car ahead | car in front | guy in front | guy ahead | next car | front | up front | one ahead | one in front | car up ahead | how far behind am i | how far back am i
@@ -441,7 +435,7 @@ hear.filler = turn | holding up | holding | in class | in my class | count |  co
 hear.other = what lap are | which lap are | what lap is | laps have i done | laps have we done | laps are on | box box | feel | full | few | fast | faster | catch | why | could | should | push | save | at #laps of
   | when it stops raining | if it stops raining | when the rain stops | if the rain stops | behind him | ahead of him | in front of him | is he in my class | is the car * in my class | is the guy * in my class
   | is the next car in my class | same class | left front | front left | right front | front right | left rear | rear left | right rear | rear right | how is the front | is the front | front wing | rear wing | front end | rear end
-  | rails | pointy | snapping | stop the car | do not like | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit
+  | stop the car | do not like | ^ in the pits $ | ^ in the box $ | i am in the pits | i am in the box | i need fuel | i need tyres | pits open | pit open | where is my box | where is the box | where are the pits | where is the pit
   | my pit box | what track | been out | is the lap | is my lap | is a lap | boring | forgot | quite | starting | started
 hear.asks = am | are | is | was | were | do | does | did | have | has | can
 
@@ -449,51 +443,42 @@ hear.asks = am | are | is | was | were | do | does | did | have | has | can
 # hold the same one: "before" is where it happens, or how the car was. Of the lists that fit at one place the longest words win.
 garage.yes = yes | yep | yup | sure | ok | go ahead | go for it | do it | let us do it | let is do it | let is do that | let us do that | sounds good | good idea | agreed | why not | fine | alright | all right | go on | let us go | let is go | correct
   | of course | please do | right
-garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | never mind | nevermind | another time | do not bother | rather not
+garage.no = no | nope | nah | not now | not today | ^ later $ | maybe later | no thanks | forget it | another time | do not bother | rather not
 garage.wait = wait | not yet | one moment | one second | just a second | hang on | hold on | give me | let me think
 garage.better = better | improved | improvement | nicer | much better | good change | i like it | i like that | like it better | easier to drive | liked | prefer
   | better than * before | better than * first | better than * old | better than * last
 garage.same = same | no difference | no change | can not feel * difference | did not feel * difference | do not feel * difference | did not change | identical | equal | exactly the same | not much difference | no better | no worse | same as * before | same as * first | same as * last | like before | as before
-garage.worse = worse | not as good | no good | not good | not great | i hate it | i do not like it | do not like it | do not like that | did not like it | did not like that | horrible | terrible | awful | horrendous | dreadful | atrocious | harder to drive
+garage.worse = worse | not as good | no good | not good | not great | i hate it | i do not like it | do not like it | do not like that | did not like it | did not like that | horrible | terrible | awful | harder to drive
   | worse than * before | worse than * first | worse than * old | worse than * last
-garage.unsure = not sure | dunno | bit of both | little of both | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | none of them | none of those | something else | friend | friends | somebody else | someone else
-garage.leave = does not matter | not important | not that important | leave it | tell you later | explain later | explain it later | explain that later | talk later | talk about it later | talk about that later | i am going out | i am heading out | i am going back out | let me drive | i want to drive
+garage.unsure = not sure | no idea | can not tell | can not say | do not know | hard to say | hard to tell | difficult to say | no clue | neither | both | i am not sure | does not matter | no preference | something else | friend | friends | somebody else | someone else
 garage.nothing = nothing | all good | it is fine | car is fine | feels fine | feels good | car is good | it is good | no complaint~ | happy with it | happy with the car | everything is fine | nothing really | nothing special | no problem~ | good balance
-  | well balanced | nicely balanced | balance is good | predictable | responsive | planted | on rails | hooked up | dialed in | dialled in
-# The first of each complaint, down to garage.grip, is also read in the place of one of his own words that means it.
-garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | refuse~ to turn | refuse~ to rotate | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | slid~ wide | no front | front slides
+  | well balanced | nicely balanced | balance is good
+garage.understeer = understeer~ | under steer~ | plow~ | plough~ | will not turn | does not turn | do not turn | not turning | does not want to turn | wash~ out | wash~ wide | run~ wide | go~ wide | no front | front slides
   | front goes | front is going | front gives up | front lets go | front washes | lacks front | lack of front | no bite | front will not bite | will not rotate | does not rotate | not enough rotation | front grip is missing
-  | front is sliding | front end slides | front is gone | no front end | not feel the front | not trust the front | no grip * front | front does not grip | front does not bite | front does not hold | it push | it pushing | car push~ | car is pushing | it is pushing | front push~ | front is pushing | she is pushing | still pushes | pushy
+  | front is sliding | front end slides | front is gone | no front end | no grip * front | it push | it pushing | car push~ | car is pushing | it is pushing | front push~ | front is pushing | she is pushing | still pushes
   | pushing on exit | pushing on entry | pushing on the way | pushing in the middle | pushing mid~ | pushing everywhere | of push | much push | more push | some push | corner push | exit push | entry push | car is tight
   | car feels tight | tight on exit | tight on entry | tight in the middle | tight off | tight in turn | it is tight in | it is tight on | too tight in | too tight on | pushes
-  | more the front than the rear | more the front than the back | front more than the rear | front more than the back | more at the front than at the rear
-garage.oversteer = oversteer~ | over steer~ | loose | rear steps out | rear slides | rear slide | rear is sliding | rear end slides | back steps out | tail happy | rear comes round | rear comes around | back comes round | back comes around
-  | slide | slides | sliding | slid~ away | rear goes | rear is going | rear lets go | rear gives up | rear breaks away | rear kicks out | kicks out | back end goes | swaps ends | spins round | spins around | rotates too much | too much rotation
-  | no rear grip | lack of rear grip | lacks rear grip | rear is gone | rear moves | rear is loose | not trust the rear | not trust the back | no grip * rear | no grip * back | rear does not grip | rear does not hold | rear will not hold | tail steps | tail slides | tail comes | tail goes | tail is out | tail wags | back end steps
-  | rear * overtake~ * front | back * overtake~ * front | back end slides | back end is loose | back end comes | car spins | it spins | spins on me | spinning on me
-  | more the rear than the front | more the back than the front | rear more than the front | back more than the front | more at the rear than at the front
-garage.front = front | fronts | front end | front axle | front wheel~ | front tyre~ | nose
-garage.rear = at the back | at the rear | rear | rears | rear end | rear axle | rear wheel~ | rear tyre~ | back | back end
-garage.snappy = snap~ | twitchy | edgy | knife edge | unpredictable | not predictable | car * nervous | it is nervous | rear * nervous | feels nervous | nervous rear | nervous car | too nervous | sudden snap~ | sudden slide~ | suddenly snaps
+garage.oversteer = oversteer~ | over steer~ | loose | rear steps out | rear slides | rear is sliding | rear end slides | back steps out | tail happy | rear comes round | rear comes around | back comes round | back comes around
+  | slides | sliding | rear goes | rear is going | rear lets go | rear gives up | rear breaks away | rear kicks out | kicks out | back end goes | swaps ends | spins round | spins around | rotates too much | too much rotation
+  | no rear grip | lack of rear grip | lacks rear grip | rear is gone | rear moves | rear is loose | no grip * rear | no grip * back | tail steps | tail slides | tail comes | tail goes | tail is out | tail wags | back end steps
+  | back end slides | back end is loose | back end comes | car spins | it spins | spins on me | spinning on me
+garage.front = front | front end | front axle | nose
+garage.rear = at the back | at the rear | rear | rear end | rear axle | back | back end
+garage.snappy = snap~ | twitchy | edgy | knife edge | unpredictable | car * nervous | it is nervous | rear * nervous | feels nervous | nervous rear | nervous car | too nervous | sudden snap~ | sudden slide~ | suddenly snaps
   | suddenly steps | suddenly slides | suddenly goes | it bites | bites me | without any warning | nervous on | nervous in | nervous under | nervous over
-garage.slow = lazy | lazier | sluggish | numb | slow to react | slow to respond | slow to turn | react~ * slow~ | react~ * late | respond~ * slow~ | respond~ * late | slow reaction~ | late reaction~ | take~ * to react | take~ * to respond | does not respond | does not react | unresponsive | not responsive
-garage.unstable = unstable | not stable | moves around * brak~ | moving around * brak~ | brak~ * moves around | wobbl~ * brak~ | brak~ * wobbl~ | restless * brak~ | instability
+garage.slow = lazy | sluggish | numb | slow to react | slow to respond | slow to turn | does not respond | does not react | unresponsive
+garage.unstable = unstable | not stable | moves around * brak~ | moving around * brak~ | brak~ * moves around | wobbl~ * brak~ | brak~ * wobbl~ | instability
 garage.locks-front = front locks | front is locking | fronts lock | fronts are locking | lock~ the front~ | lock~ up the front~ | lock~ * front~ | front lock~ | front wheel~ lock~
 garage.locks-rear = rear locks | rear is locking | rears lock | rears are locking | lock~ the rear~ | lock~ up the rear~ | lock~ * rear~ | rear lock~ | rear wheel~ lock~
 garage.traction = no traction | wheelspin | wheel spin | spin~ the rear~ | lights up the rear~ | can not put the power down | lacks traction | traction is bad | bad traction | poor traction | not enough traction | spins up
   | spinning up | no drive out | no drive off | no drive on | no drive $
 garage.bottoms = hits the ground | hitting the ground | touch~ the ground | hits the floor | grounding | bottoms | bottoming | bottomed | bottom out | scrape | scrapes | scraping
-garage.bouncy = bounc~ | porpois~ | skips over | hops | hopping | skipping | it jumps | car jumps | jumps over | jumping over | jumps on the | jumping on the | car is jumping | it is jumping | car that jumps
-garage.grip = no grip | no grip at all | no more grip | zero grip | not grip~ | not have * grip | not enough grip | not much grip | lack~ * grip | lost * grip | lose~ * grip | losing * grip | out-of grip | do not hold | does not hold | hardly * grip | barely * grip | little grip | low grip | bad grip | poor grip
-  | grip is gone | grip was gone | grip has gone | grip is bad | like ice | on ice | it is on ice | ice rink | slippery | slippy | ends slide | wheel~ slid~ | tyre~ slid~ | # wheel drift | all-four slid~ | slides everywhere | sliding everywhere | both slide | both are sliding | whole car slides | whole car is sliding | everything slides | everything is sliding
-# Front and rear alike. It is looked for in the whole sentence, across an "and".
-garage.both = ^ both $ | bit of both | little of both | bit of each | ^ both of them $ | ^ both things $ | both ends | both axles | all-four | # wheels | front and rear | front and the rear | front and back | front and the back | rear and front | rear and the front
-  | back and front | back and the front | front end and rear end | whole car | all of it | ^ everything $ | all over the place | all over the shop
+garage.bouncy = bounc~ | porpois~ | skips over | hops | hopping | skipping | it jumps | car jumps | jumps over | jumping over | jumps on the | jumping on the | car is jumping | it is jumping
 garage.braking = brak~ | on the brakes | under braking
 garage.entry = entry | turn in $ | on turn in | at turn in | during turn in | under turn in | when i turn in | turning in | corner entry | on the way in | trail~ | when i turn | lift off | lifting off | off the throttle | off throttle | off the gas
 garage.middle = middle | mid corner | mid | apex | apexes | centre | center | steady throttle
 garage.exit = exit | exits | corner exit | on the way out | on power | on throttle | on the throttle | on the gas | under power | out-of * corner~ | out-of corner~ | coming out | accelerat~ | back on the throttle | back on the gas
-garage.straight = straight | straights | front straight | back straight | front stretch | back stretch | straight line | open road | the road | road
+garage.straight = straight | straights | straight line | open road | the road | road
 garage.kerbs = kerb | kerbs | curb | curbs
 garage.everywhere = everywhere | all the time | every corner | all corners | in general | generally
 garage.before = before | the first one | first | first one | before it
@@ -528,67 +513,15 @@ garage.earlier = earlier | sooner
 garage.question = ^ why | ^ how | ^ what | ^ which | ^ who | ^ where | ^ should | ^ does | ^ do you | ^ is there | ^ can you | why is | why does | why do | what is | what should | what would | how do | how can | how much | what if | explain
 garage.not = not | no | never | less | without | anymore | any more | no more | no longer | gone
 # Whatever stands behind one of these means the opposite.
-garage.denies = not | never | neither | nor
-# Other cars, the road or himself: whoever speaks of them does not complain about his car.
-garage.others = i am * nervous | i was * nervous | i got * nervous | he | him | his | they | them | guy | guys | somebody | someone | everybody | everyone | who | leader | ahead | behind | car in front | one in front | in front of | other car | other cars | safety car | pace car | car next to me
-  | track is * slippery | track was * slippery | track gets * slippery | track has * grip | track had * grip | road is * slippery | slippery track | track slippery | is it * slippery | how slippery | slippery out there | no grip out there
-  | sliding back | slide back | sliding down | slide down
+garage.denies = not | never
+# Other cars: whoever speaks of them does not complain about his own.
+garage.others = he | him | his | they | them | guy | guys | somebody | someone | everybody | everyone | who | leader | ahead | behind | car in front | one in front | in front of
 garage.long = all evening | all night | all day | whole evening | whole night | as long as you need | as long as it takes | as long as you like | no limit | plenty of time | all the time in the world
 garage.little = bit | little | slightly | somewhat | kind of | sort of | a bit | a little
-garage.much = does not stop | will not stop | never stops | lot | much | very | really | massively | badly | heavily | horribly | completely | way too | too much | a lot | super
+garage.much = lot | much | very | really | massively | badly | heavily | horribly | completely | way too | too much | a lot | super
 garage.filler = car | the | it | is | in | on | to | of | and | i | am | me | my | we | you | that | this | there | feels | feel | feeling | corner | corners | turn | turns | set up | setup | still | just | when | then | now | have | has | got | get | gets | getting | at | for | with | too | from | but | so | well | think | guess
   | maybe | like | about | around | say | said | uh | um | er | eh | hey | mate | please | be | bit of | some | thing | time | minutes | minute | hour | would | will | let | us | are | was | were | do | did | as | if | or | an | off | up | out | over | into | through | all | fast | slow | medium | speed | long | tight | hairpin | chicane | especially | mostly
   | mainly | always | sometimes | often | most | more | than | wants | want | keeps | starts | goes | going | comes | makes | bothers | biggest | problem | issue | main | thing | complaint | laps | lap | only | also | yeah | actually | probably | roughly | left | right | side | end | those | these | they | them | its | thanks | thank | copy | good
-
-
-# ---- His own words for the car: "it feels sleepy". Which word is said of it, and which one is worth a question.
-
-# "With sleepy I mean ...", and "no, I mean ...".
-garage.mean = i mean | i meant | i mean that | it means | this means | that means | means | i wanted to say | that is wrong | ^ wrong $ | ^ no wrong $ | not what i | you got that wrong | misunderstood
-car.define = with | by | i say | saying | the word
-car.part = car | it | its | she | front | rear | back | nose | tail | end | ends | axle | steering | wheel | wheels | brakes | brake | pedal | suspension | balance | chassis | everything | setup | thing | part
-# With "is" alone these can be the race too: "it was brutal".
-car.it = it | she | everything | setup | thing
-# Said of the tyres it may be one of his words, but more often they are only worn: no question about that.
-car.tyres = tyre | tyres | rubber | slicks | wets
-car.feels = feel | feels | felt | feeling | find | found | sounds | is | are | was | were | be | been | being | get | gets | got | getting | goes | went | going | seem | seems | seemed | look | looks | looked | become | becomes | became | becoming | turns | turned | behaves | behaved | acts | drives | handles | handled | stays | make | makes | made
-# Somebody finds the car so: "I found it ...".
-car.find = find | found | make | makes | made
-car.him =
-car.is = is | are | was | were | be | been | being | get | gets | got | getting | goes | went | going | sounds | seem | seems | seemed | look | looks | looked
-car.aux = has | had | have | will | would | can | could | may | might | does | did | to | keeps
-car.so = a | an | so | very | really | quite | pretty | rather | kinda | kind | sort | of | sorta | bit | little | lot | too | totally | completely | super | extremely | incredibly | absolutely | somehow | somewhat | slightly | just | like | still | again | always | suddenly | often
-  | sometimes | mostly | usually | even | more | most | only | also | now | way | all | whole | such | much | fucking | fuckin | bloody | damn | damned | goddamn | freaking | fricking | here | today | yesterday | tonight | then | new | old | entire | our
-car.a = a | an
-car.like = like
-car.that = that
-car.or = or
-# He looks for the word: "it feels, I don't know, sleepy".
-car.aside = you know | i do not know | i do not know how to say it | how do i say | how do i say it | how to say | how to say it | how shall i put it | what is the word | let is say | let us say | i would say | i guess | i think | well | uh | um | er | hmm
-# He takes back what he has just said.
-car.slip = sorry | scratch that
-car.we = i | we
-# It is the rear, unless he names the front.
-car.loose = slide | slides | sliding | loose
-car.fine = fine | good | great | perfect | ok | okay | alright | all right | stable | solid | strong | planted
-car.place =
-# "A gruesome race" and "light rain" are not about the car.
-car.noun = race | races | qualifying | practice | lap | laps | time | day | evening | night | session | start | stint | corner | track | game | sim | weather | rain | traffic | fight | battle | hit | crash | contact | work | job | tyre | tyres | compound | spot
-# "The Porsche in front".
-car.of = in | of | at
-# We know them from elsewhere, but not what they mean of a car.
-car.vague = nervous | heavy | light | stiff | soft | hard | tight | lively | dead | flat | greasy | slick | restless | pointy
-# They say that it is good or bad and no more, or have nothing to do with it: nobody wants to be asked about them.
-car.plain = great | awesome | amazing | incredible | unbelievable | fantastic | brilliant | beautiful | gorgeous | lovely | nice | cool | perfect | excellent | wonderful | superb | magic | mega | sweet | dope | lit | solid | decent | okay | weird | strange | odd | funny
-  | special | interesting | bad | shit | shitty | crap | crappy | rubbish | garbage | trash | sucks | suck | disaster | nightmare | screwed | knackered | buggered | bollocks | arse | ass | hell | undriveable | undrivable | impossible | difficult | tricky | easy | crazy | insane | ridiculous | stupid | different | normal | usual | late | early
-  | cold | hot | warm | cool | dark | night | bright | loud | quiet | fun | boring | tiring | exciting | expensive | cheap | free | new | old | mine | yours | ours | ready | working | loading | loaded | finished | complete | true | important | sad | lucky | unlucky | busy
-  | empty | full | open | closed | locked | dead-end | anything | something | someone | tomorrow | morning | evening | race | races | qualifying | practice | lap | laps | time | day | session | start | stint | corner | track | game | sim | app
-  | grand | peachy | hmm | mmm | darker | hotter | colder | warmer | cooler | wetter | drier | brighter | brand | spun | painful | epic | private | underpowered
-  | flying | mint | sorted | sick | mad | connected | disconnected | legal | illegal | overheating | vibrating | shaking | clipping | lagging | laggy | pulling | pulls
-  | beast | rocket | dream | joke | mess | monster | weapon | wife | dinner | lunch | food | beer | coffee | home | bed | work | bugged | broken | wrecked | destroyed | damaged | stuck | parked | upside | expected | supposed | possible | sure | worth | called
-  | glued | alive | sharp | sharper | calm | calmer | smooth | smoother | neutral | comfortable | comfy | confident | grippy | sticky | composed | compliant | precise | forgiving | friendly | controllable | driveable | drivable | manageable | confusing | surprising | meh | fair | reasonable
-  | brutal | mental | intense | hectic | messy | sketchy | dodgy | tough | rough | scary | chaos | carnage | madness | annoying | frustrating | exhausting | stressful | embarrassing | disappointing | promising | impressive | hilarious | pointless | hopeless | useless | complicated | serious | dangerous | unfair | addictive | relaxing | satisfying
-  | ugly | pretty | filthy | dirty | clean | noisy | squeaky | itchy | stock | simple | sunny | cloudy | snowing | foggy | windy | drying | cunt | wank | dick | dickhead | whore | retarded | pissing | pain | idea | mistake | red | blue | white | yellow | green | holiday | rain | traffic | fight | battle | hit | crash | contact | fuel | saving | died | broke | stopped | stalled | crashed | flipped
 
 # Racing words a recogniser should expect.
 racing-words = box | pit window | stint | undercut | overcut | splash and dash | lift and coast | slicks | wets | inters | out lap | in lap | delta | gap | deg | graining | tyre wear | understeer | oversteer | brake bias | traction control | ABS | anti-roll bar | camber | toe | dampers | ride height

@@ -664,66 +664,6 @@ en    any  Noted.
 pt    any  Anotado.
 es    any  Anotado.
 
-# ---- His own words for the car
-
-# Once for each word that nobody knows, with the three answers that the buttons have too.
-[word.ask] 1 word.said
-en    any  What do you mean by {word.said}: the front slides, the rear, something else? | What do you mean by {word.said}: the front slides, the rear slides, or something else?
-pt-BR any  O que você quer dizer com {word.said}: sai de frente, sai de traseira ou outra coisa?
-pt-PT any  O que queres dizer com {word.said}: a frente escorrega, a traseira ou outra coisa? | O que queres dizer com {word.said}: a frente escorrega, a traseira escorrega ou outra coisa?
-es-ES any  ¿Qué quieres decir con {word.said}: se va de morro, se va de atrás u otra cosa?
-es-419 any  ¿Qué quieres decir con {word.said}: se va de trompa, se va de cola u otra cosa?
-
-[word.other] 1
-en    any  Then tell me in other words what the car does.
-pt-BR any  Então me diz com outras palavras o que o carro faz.
-pt-PT any  Então diz-me por outras palavras o que o carro faz.
-es-ES any  Entonces dime con otras palabras qué hace el coche.
-es-419 any  Entonces dime con otras palabras qué hace el auto.
-
-# A brain has made something of the word. Only his yes makes it true.
-[word.guess] 1
-? word.said feel.what feel.phase
-en    any  By {word.said}, do you mean {feel.what}, {feel.phase}?
-pt-BR any  Com {word.said} você quer dizer {feel.what}, {feel.phase}?
-pt-PT any  Com {word.said} queres dizer {feel.what}, {feel.phase}?
-es    any  ¿Con {word.said} quieres decir {feel.what}, {feel.phase}?
-? word.said feel.what
-en    any  By {word.said}, do you mean {feel.what}?
-pt-BR any  Com {word.said} você quer dizer {feel.what}?
-pt-PT any  Com {word.said} queres dizer {feel.what}?
-es    any  ¿Con {word.said} quieres decir {feel.what}?
-
-[word.learned] 1
-? word.said feel.what feel.phase
-en    any  Got it. {word.said} means {feel.what}, {feel.phase}.
-pt-BR any  Entendi. {word.said} quer dizer {feel.what}, {feel.phase}.
-pt-PT any  Percebido. {word.said} quer dizer {feel.what}, {feel.phase}.
-es    any  Entendido. {word.said} quiere decir {feel.what}, {feel.phase}.
-? word.said feel.what
-en    any  Got it. {word.said} means {feel.what}.
-pt-BR any  Entendi. {word.said} quer dizer {feel.what}.
-pt-PT any  Percebido. {word.said} quer dizer {feel.what}.
-es    any  Entendido. {word.said} quiere decir {feel.what}.
-
-# A test is running, and its changes are against what the word meant before. The words that end it are those of garage.stop.
-[word.test] 1 feel.what
-en    any  This test is still against {feel.what}. To end it, say stop the test.
-pt-BR any  Esse teste ainda é contra {feel.what}. Se não é mais isso, fala cancela o teste.
-pt-PT any  Este teste ainda é contra {feel.what}. Se já não é isso, diz cancela o teste.
-es    any  Esta prueba sigue siendo contra {feel.what}. Si ya no es eso, di cancela la prueba.
-
-# The first time that he says it again: a wrong meaning is noticed here.
-[word.used] 1
-? word.said feel.what feel.phase
-en    any  {word.said}, so {feel.what}, {feel.phase}.
-pt    any  {word.said}, ou seja, {feel.what}, {feel.phase}.
-es    any  {word.said}, o sea, {feel.what}, {feel.phase}.
-? word.said feel.what
-en    any  {word.said}, so {feel.what}.
-pt    any  {word.said}, ou seja, {feel.what}.
-es    any  {word.said}, o sea, {feel.what}.
-
 # In the garage he comes back to it.
 [feel.data] 3
 ? feel.what feel.agrees=yes

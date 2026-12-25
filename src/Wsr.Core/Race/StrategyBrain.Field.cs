@@ -157,7 +157,7 @@ internal sealed partial class StrategyBrain
         // What stands stays until its reason is clearly gone.
         const float likely = 0.1f, hardly = 0.06f, danger = 0.3f, saving = 0.01f, hardlySaving = 0.003f;
         const float muchLikelier = 2, wider = 1.2f, tooFast = 0.015f;
-        const int longest = 15, shortest = 2, known = 5;
+        const int longest = 15, shortest = 2, few = 4, known = 5;
         var before = _in.Goal;
         // How hard to fight nobody can say before the others have shown what they can do. What is missing in the tank he hears as soon as his own use is known.
         var isSaving = idea.Save >= (before.Kind == GoalKind.Save ? hardlySaving : saving) && _in.Lap > known && !_in.Yellow;
@@ -180,7 +180,7 @@ internal sealed partial class StrategyBrain
             if (pass > chance) (rival, chance, isBehind) = (car.Car, pass, !isAhead);
             if (car.Car == before.Car && isAhead == (before.Reason == GoalReason.CarAheadIsInReach)) still = pass;
         }
-        var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= IncidentBook.OneContact ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
+        var goal = new PaceGoal(GoalKind.Hold, _in.PointsLeft is >= 0 and <= few ? GoalReason.PointsNearlyGone : GoalReason.NobodyNear, -1, ahead, behind, float.NaN, _in.Lap);
         // A plan that counts on saving fails when he pushes: then a stop costs more than any car could take from him.
         if (isSaving) goal = goal with { Kind = GoalKind.Save, Reason = plan.Stops.Count == 0 ? GoalReason.SavingReachesTheFlag : GoalReason.SavingSkipsAStop, Amount = plan.Save };
         else if (chance >= (before.Kind == GoalKind.Push ? hardly : likely)) goal = goal with { Kind = GoalKind.Push, Reason = isBehind ? GoalReason.CarBehindIsAThreat : GoalReason.CarAheadIsInReach, Car = rival };
