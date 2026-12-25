@@ -70,40 +70,6 @@ public sealed class WindowPlaceTests : WithFolder
         Assert.Equal(outside, Place);
     });
 
-    /// <summary>A pixel each time would be a hand's breadth after some weeks.</summary>
-    [Theory]
-    [InlineData(User32.SW_RESTORE)]
-    [InlineData(User32.SW_SHOWMAXIMIZED)]
-    [InlineData(Minimise)]
-    public void However_often_it_is_closed_and_opened_it_does_not_wander(int closedAs) => OnWindowThread(() =>
-    {
-        for (var i = 0; i < 10; i++)
-        {
-            Open();
-            Move(Chosen(3));
-            Move(Chosen());
-            User32.ShowWindow(Window, closedAs);
-            Close();
-            Open();
-            Assert.Equal((closedAs == User32.SW_SHOWMAXIMIZED, false), (User32.IsZoomed(Window), User32.IsIconic(Window)));
-            User32.ShowWindow(Window, User32.SW_RESTORE);
-            Assert.Equal(Chosen(), Place);
-            Close();
-        }
-    });
-
-    /// <summary>A game switches the colours or the rate of the monitor. It is still the same one, so what he has chosen counts.</summary>
-    [Fact]
-    public void News_about_the_same_monitor_takes_nothing_away() => OnWindowThread(() =>
-    {
-        Open();
-        Move(Chosen());
-        User32.SendMessage(Window, User32.WM_DISPLAYCHANGE, 32, 0);
-        Close();
-        Open();
-        Assert.Equal(Chosen(), Place);
-    });
-
     [Fact]
     public void Maximised_it_opens_maximised_and_goes_back_to_its_old_place() => OnWindowThread(() =>
     {

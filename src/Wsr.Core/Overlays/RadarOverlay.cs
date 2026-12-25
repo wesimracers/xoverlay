@@ -127,7 +127,7 @@ public sealed class RadarOverlay : Overlay
         {
             var place = Place(style, list, left, 0);
             list.Fill(place, style.Theme.Panel);
-            list.Stroke(place.Inset(Math.Max(2, style.Unit / 2)), style.Theme.Caution, Math.Max(1, style.Unit / 3));
+            list.Stroke(place.Inset(Math.Max(2, style.Unit / 2)), style.Theme.Caution, style.Hair);
         }
     }
 }

@@ -33,10 +33,6 @@ public sealed class WindowPlaces
     private const long Catchable = 100 * 32;
 
     public List<WindowPlace> Places = [];
-    /// <summary>Its place without being maximised, what it covers, and whether it is maximised: now, and when he had last not touched it yet.</summary>
-    private (Box Place, Box Covers, bool Maximised) _stands, _untouched;
-    /// <summary>It is not his hand that moves it: it has only just been opened, or a monitor goes or comes.</summary>
-    private bool _isNotHim = true, _hasNews;
 
     public static WindowPlaces Load(string own)
     {
@@ -44,6 +40,8 @@ public sealed class WindowPlaces
         known.Places = [.. (known.Places ?? []).Where(place => place is { Screen: not null, Width: >= LeastWidth / 2, Height: >= LeastHeight / 2, Scale: >= 0.5f and <= 10 })];
         return known;
     }
+
+    public void Save(string own) => SafeFile.Write(PathIn(own), JsonSerializer.SerializeToUtf8Bytes(this, WindowPlacesJson.Default.WindowPlaces));
 
     private static string PathIn(string own) => Path.Combine(own, "window.json");
 
@@ -57,21 +55,16 @@ public sealed class WindowPlaces
             : (InTheMiddle(main, SizeOn(main, new WindowPlace { Width = StartWidth, Height = StartHeight })), false);
     }
 
+    /// <summary>
+    /// Exactly where it was, also half outside when he has left it there. When less of it would be seen than then, all of it comes into the picture: another
+    /// resolution or scale, the task bar at another edge, the monitor beside it gone.
+    /// </summary>
     private static Box On(Screen home, WindowPlace known, IReadOnlyList<Screen> screens)
     {
-        if (IsFree(home, known, screens, out var place)) return place;
+        var place = new Box(home.Area.X + known.X, home.Area.Y + known.Y, known.Width, known.Height);
+        if (known.Scale == home.Scale && Seen(place, screens) >= Math.Max(known.Seen, Catchable)) return place;
         var ((width, height), work) = (SizeOn(home, known), home.Work);
         return new Box(Math.Clamp(place.X, work.X, work.Right - width), Math.Clamp(place.Y, work.Y, work.Bottom - height), width, height);
-    }
-
-    /// <summary>
-    /// It can stand exactly where it was, also half outside when he has left it there. When less of it would be seen than then, or on another monitor than its own, all of it
-    /// has to come into the picture: another resolution or scale, the task bar at another edge, the monitor beside it gone.
-    /// </summary>
-    private static bool IsFree(Screen home, WindowPlace known, IReadOnlyList<Screen> screens, out Box place)
-    {
-        place = new Box(home.Area.X + known.X, home.Area.Y + known.Y, known.Width, known.Height);
-        return known.Scale == home.Scale && Under(place, screens) == home && Seen(place, screens) >= Math.Max(known.Seen, Catchable);
     }
 
     private static (int Width, int Height) SizeOn(Screen screen, WindowPlace known) =>
@@ -88,54 +81,12 @@ public sealed class WindowPlaces
 
     private static long Seen(Box place, IReadOnlyList<Screen> screens) => screens.Sum(screen => place.Intersect(screen.Work).Area);
 
-    /// <summary>The monitor that has most of it. What lies beside all of them belongs to the first one.</summary>
-    private static Screen Under(Box place, IReadOnlyList<Screen> screens) => screens.MaxBy(screen => (place.Intersect(screen.Area).Area, screen.Primary))!;
-
-    // ---- while it is open: nothing is written then ----
-
-    /// <summary>He has moved it, or Windows has. A minimised one is still where it was before.</summary>
-    /// <param name="covers">What it covers now, maximised or not.</param>
-    public void Follow(Box covers, bool maximised)
-    {
-        _stands = maximised ? _stands with { Covers = covers, Maximised = true } : (covers, covers, false);
-        if (_isNotHim) _untouched = _stands;
-    }
-
-    /// <summary>
-    /// Windows has other monitors now, or one with other pixels, and moves the window out of the way. What he had chosen counts for those that were there before. Where
-    /// Windows puts it is no choice of his: when he closes it there, it still goes back as soon as the monitor does.
-    /// </summary>
-    /// <param name="before">The monitors as they were.</param>
-    public void DeskChanges(IReadOnlyList<Screen> before)
-    {
-        Remember(before);
-        _isNotHim = true;
-    }
-
-    /// <summary>Windows is done with it. From now on it is he who moves it.</summary>
-    public void IsHis() => _isNotHim = false;
-
-    /// <summary>The window closes. Where he has not touched it nothing is new and nothing is written, so it also goes back to a monitor that was gone this time.</summary>
-    public void Close(string own, IReadOnlyList<Screen> screens)
-    {
-        // All is as it was before, and Windows has left the window where it had pushed it. So that is where he closes it.
-        if (Places is [var his, ..] && screens.FirstOrDefault(screen => screen.Id == his.Screen) is { } home && IsFree(home, his, screens, out var place) && place != _stands.Place) _untouched = default;
-        Remember(screens);
-        if (_hasNews) SafeFile.Write(PathIn(own), JsonSerializer.SerializeToUtf8Bytes(this, WindowPlacesJson.Default.WindowPlaces));
-    }
-
-    private void Remember(IReadOnlyList<Screen> screens)
-    {
-        if (_stands == _untouched || screens.Count == 0) return;
-        Keep(_stands.Place, _stands.Covers, _stands.Maximised, screens);
-        (_untouched, _hasNews) = (_stands, true);
-    }
-
+    /// <summary>The window is closed.</summary>
     /// <param name="place">Where it is when it is not maximised.</param>
-    /// <param name="covers">That is on another monitor when he has sent the maximised one there.</param>
-    private void Keep(Box place, Box covers, bool maximised, IReadOnlyList<Screen> screens)
+    /// <param name="covers">What it covers now. That is another monitor when he has sent the maximised one there.</param>
+    public void Keep(Box place, Box covers, bool maximised, IReadOnlyList<Screen> screens, Screen main)
     {
-        Screen from = Under(place, screens), home = Under(covers, screens);
+        Screen from = Under(place), home = Under(covers);
         var there = place.Offset(-from.Area.X, -from.Area.Y);
         var now = new WindowPlace
         {
@@ -146,6 +97,8 @@ public sealed class WindowPlaces
         List<WindowPlace> gone = [.. Places.TakeWhile(known => screens.All(screen => screen.Id != known.Screen)).TakeLast(Most - 1)];
         var others = Places.Where(known => known.Screen != home.Id && !gone.Contains(known));
         Places = [.. gone, now, .. others.Take(Most - 1 - gone.Count)];
+
+        Screen Under(Box box) => screens.MaxBy(screen => box.Intersect(screen.Area).Area) is { } best && best.Area.Overlaps(box) ? best : main;
     }
 }
 
