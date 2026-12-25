@@ -158,6 +158,16 @@ public sealed class CockpitStopTests
     [InlineData("DTM", 16)]     // tyres in seven seconds
     public void What_is_left_to_do_follows_the_rules_of_the_series(string series, double seconds) => Assert.Equal(seconds, WorkBegun(new Crew(series)).WorkLeft, 0.1);
 
+    /// <summary>No TCR car has the name of its class in that of its folder: the strategist knew its slow crew, and the countdown in the box did not.</summary>
+    [Fact]
+    public void A_touring_car_is_counted_down_with_the_crew_of_its_class()
+    {
+        var crew = new Crew("");
+        crew.Stage.Info = crew.Stage.Info with { Drivers = [crew.Stage.Info.Drivers[0]! with { ClassName = "TCR", CarPath = "audirs3lms" }] };
+        // 40 of 100 litres in 19 seconds, and then four tyres in 40.
+        Assert.Equal(59.2, WorkBegun(crew).WorkLeft, 0.1);
+    }
+
     /// <summary>40 litres take 16 of the 40 seconds for a whole tank, also where only half of it is allowed.</summary>
     [Fact]
     public void Where_half_a_tank_is_allowed_the_countdown_is_no_longer_than_elsewhere()

@@ -6,14 +6,21 @@ namespace Wsr.Engineer.Audio;
 /// <summary>Sound files: 16 bit, one channel. That is what Windows' voices give and what recognisers take.</summary>
 public static class Wav
 {
-    private const int HeaderLength = 44;
+    internal const int HeaderLength = 44;
 
     public static byte[] Write(ReadOnlySpan<short> sound, int sampleRate)
     {
         var file = new byte[HeaderLength + (sound.Length * 2)];
-        var header = file.AsSpan();
+        WriteHeader(file, sound.Length * 2, sampleRate);
+        MemoryMarshal.AsBytes(sound).CopyTo(file.AsSpan(HeaderLength));
+        return file;
+    }
+
+    /// <param name="bytes">Of the sound that follows.</param>
+    internal static void WriteHeader(Span<byte> header, int bytes, int sampleRate)
+    {
         "RIFF"u8.CopyTo(header);
-        BinaryPrimitives.WriteInt32LittleEndian(header[4..], file.Length - 8);
+        BinaryPrimitives.WriteInt32LittleEndian(header[4..], HeaderLength + bytes - 8);
         "WAVEfmt "u8.CopyTo(header[8..]);
         BinaryPrimitives.WriteInt32LittleEndian(header[16..], 16);
         BinaryPrimitives.WriteInt16LittleEndian(header[20..], 1);
@@ -23,9 +30,7 @@ public static class Wav
         BinaryPrimitives.WriteInt16LittleEndian(header[32..], 2);
         BinaryPrimitives.WriteInt16LittleEndian(header[34..], 16);
         "data"u8.CopyTo(header[36..]);
-        BinaryPrimitives.WriteInt32LittleEndian(header[40..], sound.Length * 2);
-        MemoryMarshal.AsBytes(sound).CopyTo(header[HeaderLength..]);
-        return file;
+        BinaryPrimitives.WriteInt32LittleEndian(header[40..], bytes);
     }
 
     /// <summary>Goes through the parts of the file until it finds the sound. Anything but 16 bit mono is an error.</summary>

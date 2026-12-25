@@ -72,6 +72,9 @@ public sealed class PaceBook : RaceModule
 
     public CarPace this[int car] => _cars[car];
 
+    /// <summary>What a lap takes this car now, and until it has shown a pace what the curves say.</summary>
+    internal float LapOf(int car) => _cars[car].Now is > 0 and var now ? now : Race.Curves.Lap(car);
+
     /// <summary>Median of <see cref="CarPace.Now"/> over a class, NaN when unknown.</summary>
     public float ClassNow(int classId) => MedianOfClass(classId, guess: false);
 
@@ -132,7 +135,7 @@ public sealed class PaceBook : RaceModule
     public override void Update()
     {
         if (!ReferenceEquals(_info, Info)) CompareDrivers();
-        _dry = Frame.Weather.Wetness <= 2;
+        _dry = !Frame.Weather.IsWet;
         for (var car = 0; car < _cars.Length; car++)
         {
             var laps = Race.Laps[car].All;

@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using Wsr.App.Native;
 using Wsr.App.Windows;
-using Wsr.Core.Buttons;
 using Wsr.Core.Doctor;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
