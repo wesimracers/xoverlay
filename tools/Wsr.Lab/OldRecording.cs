@@ -11,8 +11,6 @@ internal sealed partial class OldRecording(string path)
 {
     private RaceInfo _info = RaceInfo.Empty;
     private int _driversHash, _points = -1;
-    private readonly (int All, int InClass)[] _places = new (int, int)[Frame.MaxCars];
-    private long _placesOf;
 
     /// <summary>What the old app showed on the screen at the moment of the frame that was handed out last.</summary>
     public JsonElement Shown { get; private set; }
@@ -33,7 +31,6 @@ internal sealed partial class OldRecording(string path)
             {
                 Fill(frame, sample, ++tick);
                 ReportPoints(frame);
-                KeepPlaces(frame);
                 if (_info.SessionId != frame.SessionId) _info = _info with { SessionId = frame.SessionId };
                 // The oldest recordings leave out in the facts which car is the player's.
                 if (_info.PlayerCar.Path.Length == 0 && _info.Driver(frame.PlayerIndex) is { CarPath.Length: > 0 } mine) _info = _info with { PlayerCar = new PlayerCarInfo { Path = mine.CarPath, Name = mine.CarName } };
@@ -65,20 +62,6 @@ internal sealed partial class OldRecording(string path)
         var points = frame.Player.Incidents;
         if (_points >= 0 && points > _points) frame.Report(new GameReport(GameReportKind.Incident, frame.PlayerIndex, -1, points - _points));
         _points = points;
-    }
-
-    /// <summary>As in the real reader a known place never falls back to 0: some seconds after the driver has left his car iRacing has none for anybody, while others still drive home.</summary>
-    private void KeepPlaces(Frame frame)
-    {
-        if (frame.SessionId != _placesOf) Array.Clear(_places);
-        _placesOf = frame.SessionId;
-        for (var i = 0; i < frame.CarCount; i++)
-        {
-            ref var car = ref frame.Cars[i];
-            if (car.Position > 0) _places[i].All = car.Position;
-            if (car.ClassPosition > 0) _places[i].InClass = car.ClassPosition;
-            (car.Position, car.ClassPosition) = _places[i];
-        }
     }
 
     private static string KeyOf(JsonElement meta) => $"iracing-{(int)Loose(meta.GetProperty("WeekendInfo"), "TrackID")}";

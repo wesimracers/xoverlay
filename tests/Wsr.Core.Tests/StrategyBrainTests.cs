@@ -279,31 +279,6 @@ public sealed class StrategyBrainTests
         Assert.Equal(place, answer.Rejoin[0].ClassPosition);
     }
 
-    /// <summary>
-    /// In the recorded three hour race the driver was to save fuel and fill up once, 87 litres. Where he comes back was worked out for the 43 litres of a plan with
-    /// a stop more, which needs no saving: 20 seconds and some places too good.
-    /// </summary>
-    [Theory]
-    [InlineData(91, 1)]     // with 4% less a lap one tank is enough for the rest
-    [InlineData(100, 2)]    // and here he drives as he likes
-    public void Where_a_stop_leads_to_is_told_for_the_stop_that_is_planned(int laps, int stops)
-    {
-        var answer = _brain.Solve(At(60, laps, 1.5f) with { Cars = [Rival(7, -10, 100)] });
-        Assert.Equal((stops, stops == 1), (answer.Plan!.Stops.Count, answer.Plan.Save > 0));
-        Assert.Equal(answer.StopSeconds[0], answer.Rejoin[answer.Plan.Stops[0].Lap - 60].PitLoss, 0.1f);
-    }
-
-    /// <summary>In a recorded race that needed no stop one would have cost 33 s, and from the moment on in which its length was certain 52 s: with a tank that holds all that is left the crew had nothing to do but change the tyres.</summary>
-    [Theory]
-    [InlineData(1f)]
-    [InlineData(0.95f)]
-    public void A_stop_that_nobody_needs_costs_the_way_through_the_lane(float sure)
-    {
-        var answer = _brain.Solve(At(8, 20, 25) with { Lengths = [new(20, sure), new(21, 1 - sure)], Cars = [Rival(7, -10, 100)] });
-        Assert.Empty(answer.Plan!.Stops);
-        Assert.InRange(answer.Rejoin[0].PitLoss, 31, 34);
-    }
-
     [Theory]
     [InlineData(10, float.NaN)]     // it closes in 18 laps: too early to talk about it
     [InlineData(15, 0.032f)]

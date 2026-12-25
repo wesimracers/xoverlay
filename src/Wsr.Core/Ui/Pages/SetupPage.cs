@@ -18,6 +18,8 @@ public sealed partial class SetupPage : Page
     private readonly CarPanel _car = new();
     private readonly LapPanel _laps = new();
     private Tab _tab;
+    /// <summary>What the first part has shown last: the plan, a test in this phase, or one corner.</summary>
+    private (TestPhase? Test, bool Corner) _shown;
 
     public override string Title => "Setup";
     public override int Icon => Shapes.Wrench;
@@ -35,7 +37,7 @@ public sealed partial class SetupPage : Page
         {
             // Without a car there is nothing to test yet, and in the search only what somebody could look for.
             if (!isSearch) DrawTabs(ui, shops, [Tab.Test, Tab.Laps, Tab.Shops]);
-            if (!isSearch && _tab == Tab.Laps) _laps.Draw(ui, app);
+            if (!isSearch && _tab == Tab.Laps) DrawLaps(ui, app);
             if (isSearch || _tab == Tab.Shops) DrawShops(ui, app, shops);
             if (!isSearch && _tab is Tab.Laps or Tab.Shops) return;
             if (!isSearch) ui.Paragraph("Get into a car once, in practice or in a test session. Its setup appears here, and from then on every clean lap counts.");
@@ -54,14 +56,22 @@ public sealed partial class SetupPage : Page
             case Tab.Shops: DrawShops(ui, app, shops); break;
             case Tab.Setups: DrawSetups(ui, app, lab, view); break;
             case Tab.Results: DrawResults(ui, lab, view); break;
-            case Tab.Laps: _laps.Draw(ui, app); break;
+            case Tab.Laps: DrawLaps(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
+                // "Start" stands far below the plan, and what is to do then at the top.
+                var now = (view.Test?.Phase, view.Trial is not null);
+                if (now != _shown) (_shown, ui.ScrollTo) = (now, 0);
                 if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
                 else if (view.Trial is { } trial) DrawTrial(ui, lab, view, trial);
                 else DrawPlan(ui, app, lab, view);
                 break;
         }
+    }
+
+    private void DrawLaps(Ui ui, IAppModel app)
+    {
+        if (_laps.Draw(ui, app)) DrawKept(ui, app);
     }
 
     private static void DrawPlace(Ui ui, SetupLab lab, LabView view, LabPlace place)
@@ -131,7 +141,9 @@ public sealed partial class SetupPage : Page
             font = fitting;
             break;
         }
-        ui.List.Text(ui.Take((int)(font.Size * 1.45f)), text, font, UiTheme.Strong);
+        var line = ui.Take((int)(font.Size * 1.45f));
+        ui.List.Text(line, text, font, UiTheme.Strong);
+        ui.Describe(ui.Id(text), UiRole.Text, text, line, focusable: false);
     }
 
     private static string WordsOf(Verdict verdict) => verdict switch
