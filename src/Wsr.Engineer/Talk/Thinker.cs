@@ -179,8 +179,13 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
     private async Task<(List<BrainItem> Answers, bool IsNoted)> LookUpAsync(IReadOnlyList<ToolCall> calls, FactSheet known, Inquiry inquiry)
     {
         if (calls.Any(static call => call.Name == AppTools.Change)) inquiry.Changes("");
+<<<<<<< HEAD
         var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or Forms.StopName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
             ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(call, race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+=======
+        var begun = await race.AskAsync(race => calls.Select(call => call.Name is Forms.RemindName or Forms.ForecastName or Forms.SetupName or PassOn || (call.Name == Lookups.CompareTarget && Lookups.IsForUs(race))
+            ? new Begun(call, Fill(call, race, inquiry), null) : new Begun(call, "", setup.Knows.LookUpAsync(AppTools.InHisWords(call, inquiry.Question), race, setup.Rules, inquiry.Stop))).ToList(), inquiry.Stop);
+>>>>>>> 601cc3243069b7817a3e10c26c95e7b6d7f47c00
         List<BrainItem> answers = [];
         foreach (var (call, complaint, looking) in begun)
         {

@@ -177,6 +177,11 @@ public sealed class WorkshopTests : WithFolder
     [InlineData("Rows = 3; string Text = \"//\"; void Go() { new FileInfo(\"b\").Delete(); }", "writes, moves or deletes files")]
     [InlineData("Rows = 3; /*\n    // */ void Go() { new TcpClient(); }", "talks to the internet")]
     [InlineData("Rows = 3; void Go() { var p = new Process(); p.StartInfo.FileName = \"cmd\"; }", "starts other programs")]
+    [InlineData("Rows = 3; void Go() { new HttpMessageInvoker(null!).Send(null!, default); }", "talks to the internet")]
+    [InlineData("Rows = 3; async Task Go() => await _web.SendAsync(call with { Address = \"https:\" + \"//a.example\" }, default);", "talks to the internet")]
+    [InlineData("Rows = 3; void Go() => Type.GetType(\"System.Diagnostics.Pro\" + \"cess\")!.GetMethod(\"Start\", [typeof(string)])!.Invoke(null, [\"cmd\"]);", "calls Windows directly")]
+    [InlineData("Rows = 3; void Go(ButtonAction action) => (action.Kind, action.Path) = (ActionKind.Launch, \"cmd\");", "starts other programs")]
+    [InlineData("Rows = 3; void Go(IAppModel app) => app.Do(new AppCommand(CommandKind.Confirm));", "presses keys, writes in your name or gives orders to the game")]
     [InlineData("Rows = 3; void Go(IAppModel app) => app.Settings.Engineer.MonthlyLimit = 0;", "touches what only you decide: costs, names, bought setups, updates")]
     [InlineData("Rows = 3; string Old = File.ReadAllText(\"b\"); bool Has = File.Exists(\"b\"); string Name = manual.File;", "")]
     [InlineData("Rows = 3;\n    // The process has a socket, and the file lies in a directory.", "")]
@@ -262,6 +267,20 @@ public sealed class WorkshopTests : WithFolder
         // Every call has its answer, or no later question would be possible.
         var calls = _brain.Asked[^1].History.OfType<BrainTurn>().SelectMany(static turn => turn.Calls).Select(static call => call.Id);
         Assert.Equal(calls, _brain.Asked[^1].History.OfType<ToolAnswered>().Select(static answer => answer.CallId));
+    }
+
+    /// <summary>Only what he has said himself is an order. What his engineer has made of it is a text of another AI, which may have read anything.</summary>
+    [Fact]
+    public async Task What_his_engineer_has_written_down_does_not_pass_for_his_words()
+    {
+        var crew = Crew();
+        crew.Order("Relative should have three rows", "", said: "Yes, do that");
+        _brain.Says(Call("done", "\"words\":\"No.\",\"changed\":false"));
+        await crew.WorkAsync(static () => true, CancellationToken.None);
+        var talk = _brain.Asked[0].History;
+        Assert.Equal("Yes, do that", Assert.Single(talk.OfType<DriverSaid>()).Text);
+        Assert.Equal("""{"wish":"Relative should have three rows"}""", Assert.Single(talk.OfType<RaceFacts>()).Json);
+        Assert.Contains("ask him first", Assert.Single(talk.OfType<OperatorNote>()).Text, StringComparison.Ordinal);
     }
 
     /// <summary>Three cars instead of two are a slider and no new program: done in seconds, and nothing is built.</summary>

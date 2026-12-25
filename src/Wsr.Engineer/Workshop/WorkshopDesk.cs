@@ -78,7 +78,9 @@ internal sealed partial class WorkshopJson : JsonSerializerContext;
 /// <param name="commit">The source of the running program, <paramref name="number"/> which of our own programs it is, 0 = one that everybody has.</param>
 public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 {
-    private const string MemoryFile = "changes.json", Difference = "change.patch", Reads = "Reads your order.";
+    /// <summary>The folder with the files of every change, and the beginning of the name of their list.</summary>
+    public const string Kept = "changes";
+    private const string MemoryFile = Kept + ".json", Difference = "change.patch", Reads = "Reads your order.";
     /// <summary>Letters of the last change that go along with the next order, and how often the finished program may fail its check.</summary>
     private const int LongestDifference = 20_000, MostFailures = 2;
     private readonly WorkshopSurroundings _with;
@@ -135,7 +137,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 
     private WorkshopChange? Newest => _memory.Changes.Find(static change => change is { IsBack: false, IsGone: false });
 
-    private string FolderOf(int number) => Path.Combine(_folder, "changes", $"{number}");
+    private string FolderOf(int number) => Path.Combine(_folder, Kept, $"{number}");
     private string FilesOf(int number) => Path.Combine(FolderOf(number), "files");
 
     /// <summary>Once per second: a program that is ready starts as soon as he is out of the car.</summary>
@@ -144,15 +146,15 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         if (State is { Step: WorkshopStep.Ready, Powers: "" } && !_isHeld && !_with.Drives()) Take();
     }
 
-    public void Order(string wish, bool withReport)
+    public void Order(string wish, bool withReport, string said = "")
     {
         if (State.Step != WorkshopStep.Idle || _with.Brain() is not { Part: { } brain } chosen) return;
         Begin(wish, without: null, async stop =>
         {
             var report = withReport ? await _with.Report(wish).ConfigureAwait(false) : "";
             _crew = new WorkshopCrew(brain, chosen.Model, _source!, new Bench(this), await File.ReadAllTextAsync(Path.Combine(_source!.Folder, "docs", "ARCHITECTURE.md"), stop).ConfigureAwait(false), _with.Hands);
-            _crew.Does += what => Show(State with { Step = WorkshopStep.Works, Text = $"{what}.", Cost = Cost, Share = 0 });
-            _crew.Order(wish, report + LastChange());
+            _crew.Does += what => Show(new(WorkshopStep.Works, $"{what}.", Cost: Cost), stop);
+            _crew.Order(wish, report + LastChange(), said);
             await GoOnAsync(stop).ConfigureAwait(false);
         });
     }
@@ -176,15 +178,26 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         // Once the programs have changed places there is nothing to stop any more.
         if (State.Step == WorkshopStep.Idle || _memory.Expected > 0) return;
         _stop.Cancel();
-        Finish("Stopped. Nothing is changed.");
+        Finish("Stopped. The program stays as it is.");
+    }
+
+    public void Hand(string wish)
+    {
+        if (State.Step != WorkshopStep.Idle) return;
+        Begin(wish, without: null, stop =>
+        {
+            _words = "Another AI on this PC has made it.";
+            Show(new(WorkshopStep.Waits, "The source is ready. Copy the order and give it to your other AI. Choose Build it when it has finished, and leave this app open until then."), stop);
+            return Task.CompletedTask;
+        });
     }
 
     public void Take()
     {
-        if (State.Step != WorkshopStep.Ready) return;
-        if (State.Powers.Length > 0)
+        if (State.Step != WorkshopStep.Waits && State.Step != WorkshopStep.Ready) return;
+        if (State.Step == WorkshopStep.Waits || State.Powers.Length > 0)
         {
-            _allows = _source!.NewPowers();
+            if (State.Powers.Length > 0) _allows = _source!.NewPowers();
             Run(new(WorkshopStep.Works, "The program is built now.", Cost: Cost), stop => GoOnAsync(stop, isWritten: true));
         }
         else if (_ready is { } ready)
@@ -213,14 +226,13 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         _with.Changed();
     }
 
-    public string ForAnotherAi(string wish) => $"""
-        Change wesimracers, a program for sim racers that runs on this PC, for its driver. His order: "{wish}"
+    public string ForAnotherAi => $"""
+        Change wesimracers, a program for sim racers that runs on this PC, for its driver. His order: "{Wish}"
 
-        1. Get https://raw.githubusercontent.com/wesimracers/xoverlay/{_commit}/tools/build-here.ps1 into {_folder}\other and run it there: powershell -ExecutionPolicy Bypass -File build-here.ps1 -Commit {_commit} -Root "{_folder}\other" -BuildOnly
-           It brings Microsoft's free build tools and the source. The source is then in {_folder}\other\src\{(_commit.Length >= 8 ? _commit[..8] : _commit)}.
-        2. Read docs/ARCHITECTURE.md there, it is the contract of the source. Make the smallest change that does what he has asked for, with a test where a rule changes. Do not touch what builds the program.
-        3. Run the same line without -BuildOnly while he is out of the car. It builds, checks the new program, closes the one that runs and starts the new one. When that does not stay open, the old one comes back.
-        4. Tell him in one to three sentences what he will see now.
+        1. Its source lies in {_source?.Folder}, as it is in the program that runs. Read docs/ARCHITECTURE.md there first, it is the contract of the source.
+        2. Make the smallest change that does what he has asked for, with a test where a rule changes. Change files only in src, tests and docs, none that says how the program is built, and none of these, which protect him: {string.Join(", ", SourceFolder.Closed)}.
+        3. See whether it can be built, in that folder: {Path.Combine(_folder, "dotnet", "dotnet.exe")} build src/Wsr.App/Wsr.App.csproj -c Release -p:PublishAot=false, with DOTNET_CLI_HOME={Path.Combine(_folder, "home")} and NUGET_PACKAGES={Path.Combine(_folder, "packages")}. Do not start or close the app.
+        4. Then tell him in one to three sentences what will be different, and that he chooses "Build it" on the page Workshop. The app builds it itself, checks it and starts it when he is out of the car.
         """;
 
     public void Dispose() => _stop.Cancel();
@@ -282,47 +294,57 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         string[] changes = [.. _memory.Changes.Where(change => change is { IsBack: false, IsGone: false } && change != without).Select(change => FilesOf(change.Number)).Reverse()];
         Run(new(WorkshopStep.Fetches, "Looking what is there."), async stop =>
         {
-            _source = await _tools.PrepareAsync(changes, (what, share) => Show(new(WorkshopStep.Fetches, what, share)), stop).ConfigureAwait(false);
+            _source = await _tools.PrepareAsync(changes, (what, share) => Show(new(WorkshopStep.Fetches, what, share), stop), stop).ConfigureAwait(false);
             await work(stop).ConfigureAwait(false);
         });
     }
 
-    /// <param name="isWritten">The AI is done, and he has allowed what its code can do.</param>
+    /// <param name="isWritten">He has allowed what the new code can do, or it comes from another AI.</param>
     private async Task GoOnAsync(CancellationToken stop, bool isWritten = false)
     {
         for (var failures = 0; ; isWritten = false)
         {
             if (!isWritten)
             {
-                Show(new(WorkshopStep.Works, Reads, Cost: Cost));
+                Show(new(WorkshopStep.Works, Reads, Cost: Cost), stop);
                 var result = await _crew!.WorkAsync(MaySpend, stop).ConfigureAwait(false);
                 switch (result.Outcome)
                 {
                     case WorkOutcome.Asks:
-                        Show(new(WorkshopStep.Asks, result.Words, Cost: Cost));
+                        Show(new(WorkshopStep.Asks, result.Words, Cost: Cost), stop);
                         return;
                     case WorkOutcome.LimitReached:
-                        Show(new(WorkshopStep.Rests, _with.MaySpend() ? "The amount after which I ask you is reached." : "Your spending limit on the page Engineer is reached.", Cost: Cost));
+                        Show(new(WorkshopStep.Rests, _with.MaySpend() ? "The amount after which I ask you is reached." : "Your spending limit on the page Engineer is reached.", Cost: Cost), stop);
                         return;
                     case WorkOutcome.Declined:
                         Say(result.Words, stop);
                         return;
                 }
-                _words = result.Words;
+                _words = result.Words + Settings;
+            }
+            else if (_crew is null && _source!.Look() is { Length: > 0 } wrong)
+            {
+                Show(new(WorkshopStep.Waits, wrong), stop);
+                return;
             }
             // Nothing of the new code has run so far.
             if (_source!.NewPowers() is var powers && powers.Except(_allows).Any())
             {
-                Show(new(WorkshopStep.Ready, $"{_words} It is written and has not run yet.", Cost: Cost, Powers: string.Join(", ", powers)));
+                Show(new(WorkshopStep.Ready, $"{_words} It is written and has not run yet.", Cost: Cost, Powers: string.Join(", ", powers)), stop);
                 return;
             }
             if (await MakeAsync($"{_words} It is built and checked.", null, stop).ConfigureAwait(false) is not { Length: > 0 } fault) return;
-            if (++failures > MostFailures)
+            if (_crew is null)
             {
-                Say("The new program did not pass its own check, so nothing is changed. Please say it once more in other words.", stop);
+                Show(new(WorkshopStep.Waits, $"It does not work like this. Tell your other AI:\n{fault}"), stop);
                 return;
             }
-            _crew!.Note($"The finished program does not work:\n{fault}\nRepair that, then call done again.");
+            if (++failures > MostFailures)
+            {
+                Say("The new program did not pass its own check, so the one you have stays as it is. Please say it once more in other words.", stop);
+                return;
+            }
+            _crew.Note($"The finished program does not work:\n{fault}\nRepair that, then call done again.");
         }
     }
 
@@ -331,15 +353,15 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
     private async Task<string> MakeAsync(string words, WorkshopChange? undone, CancellationToken stop)
     {
         await OutOfTheCarAsync(stop).ConfigureAwait(false);
-        Show(new(WorkshopStep.Builds, "The program is built. This takes about a minute.", Cost: Cost));
+        Show(new(WorkshopStep.Builds, "The program is built. This takes about a minute.", Cost: Cost), stop);
         var number = Interlocked.Increment(ref _memory.Number);
         var made = await _tools.MakeAsync(number, stop).ConfigureAwait(false);
         if (!made.Works) return made.Text;
         await OutOfTheCarAsync(stop).ConfigureAwait(false);
-        Show(new(WorkshopStep.Builds, "The new program checks itself.", Cost: Cost));
+        Show(new(WorkshopStep.Builds, "The new program checks itself.", Cost: Cost), stop);
         if (await _tools.CheckAsync(made.Text, stop).ConfigureAwait(false) is { Works: false } wrong) return wrong.Text;
         _ready = new(made.Text, number, undone);
-        Show(new(WorkshopStep.Ready, $"{words} It starts when you are out of the car.", Cost: Cost, IsUndo: undone is not null));
+        Show(new(WorkshopStep.Ready, $"{words} It starts when you are out of the car.", Cost: Cost, IsUndo: undone is not null), stop);
         return "";
     }
 
@@ -347,7 +369,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
     {
         while (_with.Drives())
         {
-            Show(new(WorkshopStep.Works, "It goes on when you are out of the car.", Cost: Cost));
+            Show(new(WorkshopStep.Works, "It goes on when you are out of the car.", Cost: Cost), stop);
             await Task.Delay(TimeSpan.FromSeconds(1), _clock, stop).ConfigureAwait(false);
         }
     }
@@ -373,17 +395,20 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
             // The work so far is paid for. A line that is gone for a minute must not take it away.
             catch (AiException error) when (_crew is not null)
             {
-                Show(new(WorkshopStep.Rests, error.Message, Cost: Cost));
+                Show(new(WorkshopStep.Rests, error.Message, Cost: Cost), stop);
             }
             catch (Exception error)
             {
                 if (error is not (AiException or WorkshopException)) Log.Error("workshop", error);
-                Say(error is AiException or WorkshopException ? error.Message : "That did not work. The log says why. Nothing is changed.", stop);
+                Say(error is AiException or WorkshopException ? error.Message : "That did not work. The log says why. The program stays as it is.", stop);
             }
         }, CancellationToken.None);
     }
 
     private bool MaySpend() => _with.MaySpend() && (_allowed <= 0 || _with.Spent() - _spentBefore < _allowed);
+
+    /// <summary>What it has set counts at once and stays, whatever becomes of the order.</summary>
+    private string Settings => _crew?.Settings is { Length: > 0 } set ? $" Settings that are different now: {set}." : "";
 
     private string Cost => _with.Spent() - _spentBefore is >= 0.005m and var spent ? FormattableString.Invariant($"${spent:F2}") : "";
 
@@ -396,10 +421,10 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
         return $"\n\nThe last change that was made for the driver, before this order. He had said: {last.Wish}\nThe answer was: {last.Words}\n{(text.Length > LongestDifference ? text[..LongestDifference] : text)}";
     }
 
-    private void Show(WorkshopState state) => _with.Post(() =>
+    /// <param name="stop">Of the order that it belongs to: something may be on its way when he stops it and gives the next one.</param>
+    private void Show(WorkshopState state, CancellationToken stop) => _with.Post(() =>
     {
-        // Something that was on its way when he stopped it.
-        if (!_stop.IsCancellationRequested) Put(state);
+        if (!stop.IsCancellationRequested) Put(state);
     });
 
     private void Put(WorkshopState state)
@@ -415,7 +440,7 @@ public sealed class WorkshopDesk : IWorkshopDesk, IDisposable
 
     private void Finish(string said)
     {
-        (Said, State, Wish, _crew, _ready, _memory.Open) = (said, new(WorkshopStep.Idle), "", null, null, "");
+        (Said, State, Wish, _crew, _ready, _memory.Open) = (said + Settings, new(WorkshopStep.Idle), "", null, null, "");
         Save();
         _with.Changed();
     }

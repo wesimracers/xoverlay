@@ -96,7 +96,7 @@ public sealed class VoiceDesk(Func<IReadOnlyList<VoiceInfo>> voices, Action look
             if (Missing().Length == 0) Show(VoicesStep.Complete, $"He has voices for {names} now.");
             else if (code == IVoicePackages.AfterRestart) Show(VoicesStep.NeedsWindows, "The voices are put in. Restart Windows once, then he can use them.");
             else if (wanted.All(packages.Has)) Show(VoicesStep.NeedsApp, "");
-            else Show(VoicesStep.Failed, $"Windows could not put them in (0x{code:X8}). Restart the PC and try again.");
+            else Show(VoicesStep.Failed, $"Windows could not put them in (0x{code:X8}). They come over the internet from Windows Update. If both work, restart the PC and try again.");
         });
     }
 
