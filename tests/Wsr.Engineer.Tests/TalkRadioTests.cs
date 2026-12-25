@@ -13,7 +13,7 @@ namespace Wsr.Engineer.Tests;
 public sealed class TalkRadioTests
 {
     private const string Hard = "Can we make it to the end without another stop?", Fuel = "Fuel for eleven and a half laps.";
-    private static readonly string[] Moments = ["One moment.", "Let me look.", "Good question, let me see.", "Hang on, checking.", "Bear with me."];
+    private static readonly string[] Moments = ["One moment.", "Let me look.", "Give me a second.", "Hang on, checking.", "Good question, one second."];
 
     [Fact]
     public void A_question_is_heard_and_answered_and_then_the_line_is_closed()
@@ -77,6 +77,17 @@ public sealed class TalkRadioTests
         Assert.Equal(["You are P four."], stage.Speaker.Said);
         Assert.Equal((2, 2), (stage.Brain.Started, stage.Brain.Paid));
         Assert.Equal([Hard, "And where are we?"], stage.Brain.Requests[^1].History.OfType<DriverSaid>().Select(said => said.Text));
+    }
+
+    /// <summary>"How are my gunners": the PC cannot know that he meant his tyres, and a brain can when it sees both.</summary>
+    [Fact]
+    public void What_the_ears_were_not_sure_of_only_the_brain_gets_to_know()
+    {
+        var stage = new TalkStage();
+        (stage.Voice.Certainty, stage.Voice.Other) = (0.72f, "How are my tyres?");
+        stage.Ask("How are my gunners?").UntilSilent();
+        Assert.Contains("\"words_heard_sure_pct\":72,\"or_he_said\":\"How are my tyres?\"", stage.Brain.Requests[^1].History.OfType<RaceFacts>().Last().Json, StringComparison.Ordinal);
+        Assert.Equal("How are my gunners?", stage.Radio.Talk.Heard);
     }
 
     [Fact]
@@ -363,10 +374,10 @@ public sealed class TalkRadioTests
         stage.Brain.Answers = _ => ["Stay out. You keep P4."];
         stage.Ask(Hard).UntilSilent();
         // Once soon, and once more in other words when it takes very long.
+        Assert.Equal(3, stage.Speaker.Said.Count);
         Assert.All(stage.Speaker.Said[..2], said => Assert.Contains(said, Moments));
         Assert.NotEqual(stage.Speaker.Said[0], stage.Speaker.Said[1]);
-        // What he has to say comes as soon as its first sentence is complete, however short it is.
-        Assert.Equal(["Stay out.", "You keep P four."], stage.Speaker.Said[2..]);
+        Assert.Equal("Stay out. You keep P four.", stage.Speaker.Said[2]);
         // From letting go of the button to the first word.
         Assert.InRange(stage.Meter.Mean.Seconds, 20, 23);
     }

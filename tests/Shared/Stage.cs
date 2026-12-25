@@ -117,10 +117,12 @@ internal sealed class StandInApp : IAppModel, IDesktop, IDataHome, IOldApps, IEn
 internal sealed class StandInEars : IEarsDesk
 {
     public EarsState State { get; set; } = new(EarsStep.Missing);
+    public bool HasFormer { get; set; }
     public long Lacks { get; set; }
     public List<string> Asked { get; } = [];
     public void Get() => Asked.Add("get");
     public void Remove() => Asked.Add("remove");
+    public void RemoveFormer() => Asked.Add("remove the former ones");
 }
 
 internal sealed class StandInVoices : IVoiceDesk

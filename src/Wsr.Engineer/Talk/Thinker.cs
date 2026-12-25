@@ -27,11 +27,17 @@ internal sealed record Inquiry(Story Story, string Question, Action<Checked> Say
     /// <summary>What the recogniser has written down, before the app put it right. Empty = the same.</summary>
     public string AsHeard { get; init; } = "";
 
+    /// <summary>What it may have been instead, as the recogniser wrote it. Empty = it has no other guess.</summary>
+    public string Other { get; init; } = "";
+
     /// <summary>How sure the recogniser was, 0 to 1. NaN when it does not say.</summary>
     public float Certainty { get; init; } = float.NaN;
 
     /// <summary>Learns that a setting is about to change, with an empty text, and then what has changed, see <see cref="AppTools.Told"/>.</summary>
     public Action<string> Changes { get; init; } = static _ => { };
+
+    /// <summary>Learns of a sentence that was not let through, and why.</summary>
+    public Action<string, string> Refused { get; init; } = static (_, _) => { };
 }
 
 /// <summary>
@@ -85,6 +91,7 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
         var picture = new FactSheet(default, sendNames: false).Block("driver").Word("is", driving ? "driving" : "standing");
         if (inquiry.Certainty is >= 0 and <= 1) picture.Add("words_heard_sure", inquiry.Certainty, FactKind.Share);
         if (inquiry.AsHeard.Length > 0 && inquiry.AsHeard != inquiry.Question) picture.Read("app_reads_it_as", inquiry.Question, 400);
+        if (inquiry.Other.Length > 0) picture.Read("or_he_said", inquiry.Other, 400);
         foreach (var fact in known.Facts) picture.Take(fact);
         if (known.StaysHere) picture.KeepHere();
         var earlier = inquiry.Story.Items;
@@ -165,7 +172,11 @@ internal sealed class Thinker(RadioSetup setup, IRaceAccess race, Func<Heard, Ra
             {
                 if (sentence.Length == 0 || length > (driving ? MostDriving : MostStanding)) return;
                 var result = check.Check(sentence, brief: driving);
-                if (result.Problems.Count > 0) wrong.Add((sentence, result.Complaint));
+                if (result.Problems.Count > 0)
+                {
+                    wrong.Add((sentence, result.Complaint));
+                    inquiry.Refused(sentence, result.Complaint);
+                }
                 isAnswerWrong |= sentences++ == 0 && result is { Text.Length: 0, Problems.Count: > 0 };
                 if (!result.Text.Any(char.IsLetter)) return;
                 length += time.Seconds(result.Text);
