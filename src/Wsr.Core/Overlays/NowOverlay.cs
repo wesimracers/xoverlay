@@ -137,7 +137,7 @@ public sealed class NowOverlay : Overlay
                 var litres = float.IsNaN(topic.Value) ? "" : Format.Line(first, $"{Format.Number(number, MathF.Ceiling(style.Units.Volume(topic.Value)))} {style.Units.VolumeUnit}");
                 Instruct(style, list, line, theme.Caution, theme.Panel, Shapes.Fuel, "BOX THIS LAP", litres);
                 if (!float.IsNaN(topic.Before)) return Format.Line(detail, $"with {Format.Number(number, topic.Before)}% energy");
-                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : stop.Tyres == TyreMark.Unknown ? "keep these tyres" : "with new tyres";
+                return isSure || race.Strategy.Plan is not { Stops: [var stop, ..] } ? "the tank does not last another lap" : race.Strategy.TakesTyres(stop) ? "with new tyres" : "keep these tyres";
             case NowKind.FasterBehind or NowKind.SlowerAhead:
                 var driver = race.Info.Driver(topic.Car);
                 var plate = driver is null ? new ClassPlate("CAR", theme.Line, theme.Key, 1) : ClassPlates.For(driver, style.Plates, 1);
