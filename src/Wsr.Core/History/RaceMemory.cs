@@ -363,7 +363,9 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     public void KeepRaceText(SessionRecord session, RaceText text)
     {
-        if (FileOfRace(session) is { } file && RaceSummary.With(File.ReadAllBytes(file), text) is { } whole) SafeFile.Write(file, whole, keepOld: false);
+        if (FileOfRace(session) is not { } file || RaceSummary.With(File.ReadAllBytes(file), text) is not { } whole) return;
+        SafeFile.Write(file, whole, keepOld: false);
+        _texts[session.Id] = RaceSummary.Page(session, RaceSummary.TextIn(whole) ?? text);
     }
 
     /// <summary>Its file. Null when it was no race, was too short, or the driver has deleted it.</summary>
@@ -413,13 +415,14 @@ public sealed class RaceMemory : IPastRaces, IRaceArchive, IDisposable
 
     public string? SummaryOf(SessionRecord session)
     {
-        if (session.Numbers.Count == 0) return "";
+        if (session.Numbers.Count == 0 && session.Kind != SessionKind.Race) return "";
         if (_texts.TryAdd(session.Id, null)) _worker.Run(() =>
         {
             var text = "";
             try
             {
-                if (File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
+                if (FileOfRace(session) is { } race && RaceSummary.TextIn(File.ReadAllBytes(race)) is { } words) text = RaceSummary.Page(session, words);
+                else if (session.Numbers.Count > 0 && File.Exists(TextFileOf(session))) text = File.ReadAllText(TextFileOf(session));
             }
             finally
             {

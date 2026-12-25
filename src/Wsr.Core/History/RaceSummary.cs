@@ -171,15 +171,25 @@ internal static class RaceSummary
         {
             if (JsonNode.Parse(file) is not JsonObject all) return null;
             all[Summary] = Short(text.Summary);
-            all[NextTime] = new JsonArray([.. text.NextTime.Select(line => (JsonNode)line)]);
-            if (all[Setup] is JsonObject setup) setup[Notes] = text.Setup;
-            if (all[Weather] is JsonObject weather) weather[Notes] = text.Weather;
+            all[NextTime] = new JsonArray([.. text.NextTime.Select(Short).Where(line => line.Length > 0).Select(line => (JsonNode)line)]);
+            if (all[Setup] is JsonObject setup) setup[Notes] = Short(text.Setup);
+            if (all[Weather] is JsonObject weather) weather[Notes] = Short(text.Weather);
             return ReadableJson.From(System.Text.Encoding.UTF8.GetBytes(all.ToJsonString()));
         }
         catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return null;
         }
+    }
+
+    /// <summary>For the page about the race: what it was, an empty line, and then a heading and its words in turn.</summary>
+    public static string Page(SessionRecord session, RaceText text)
+    {
+        var page = new System.Text.StringBuilder($"{session.Track}, {session.Car}\n\nWhat it came down to\n{text.Summary}\n");
+        if (text.NextTime.Count > 0) page.Append("For next time\n").AppendJoin(' ', text.NextTime.Select(line => line[^1] is '.' or '!' or '?' ? line : line + ".")).Append('\n');
+        if (text.Setup.Length > 0) page.Append("Setup\n").Append(text.Setup).Append('\n');
+        if (text.Weather.Length > 0) page.Append("Weather\n").Append(text.Weather).Append('\n');
+        return page.ToString();
     }
 
     /// <summary>Not more words than he wants to read, and no half sentence at the end.</summary>
