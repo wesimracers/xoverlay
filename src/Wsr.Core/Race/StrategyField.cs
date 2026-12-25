@@ -15,6 +15,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     private const float UsualStand = 41, LongestStand = 90, ShortestStand = 10;
     /// <summary>A car whose own stints were shorter than this share of the usual one has stopped early for another reason. One that is so much longer is two, with a stop that nobody saw.</summary>
     private const float EarlyStop = 0.85f, TwoInOne = 1.25f;
+    /// <summary>Whoever comes in before he has used up this share of the player's own tank does not come for fuel.</summary>
+    private const float TankLeft = 0.5f;
     /// <summary>A stint that ended with other tyres was one for fuel, too, when it was as long as this share of what is to be expected.</summary>
     private const float FullTank = 0.8f, NearlyFull = 0.9f;
     private const float OneStint = 0.7f, TwoStints = 0.85f, NearlyLongest = 0.9f;
@@ -167,7 +169,8 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
     /// <summary>
     /// How many laps a full tank lasts in a class. Laps = the longest stint of every car, the running one included, and of these the middle one.
     /// Later = what it can last: nearly the longest of these, but not the very longest, that may be two with a stop that nobody saw. Both are
-    /// believed once half of the cars have come in for fuel: the first ones have damage. Before that the player's own tank stands for his class.
+    /// believed once half of the cars have come in for fuel: the first ones have damage. Before that the player's own tank stands for his class. In a
+    /// recorded race half of them had early stops, the others had only changed to slicks: for a quarter of an hour everybody was to stop at once.
     /// </summary>
     private (float Laps, float Later, bool Known) UsualOf(DriverEntry driver)
     {
@@ -180,6 +183,7 @@ internal sealed class StrategyField(RaceState race, StrategyPits pits)
         {
             if (race.Info.Driver(car)?.ClassId != driver.ClassId || race.Status[car] is CarStatus.Gone or CarStatus.Disqualified) continue;
             var (done, running) = (LongestStint(car, guess, out _), race.Pits[car].StintLaps);
+            if (done < mine * TankLeft) done = 0;
             if (Math.Max(done, running) > 0) stints[count++] = Math.Max(done, running);
             if (done > 0 && done >= running) emptied++;
         }

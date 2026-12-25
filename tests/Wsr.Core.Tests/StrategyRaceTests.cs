@@ -369,6 +369,27 @@ public sealed class StrategyRaceTests
         Assert.Equal(race.Frame.PlayerCar.ClassPosition, race.Strategy.NetPosition);
     }
 
+    /// <summary>Half of the class comes in long before the tanks are empty, for repairs or for other tyres. Their short stints say nothing about how far a tank goes.</summary>
+    [Fact]
+    public void When_half_the_class_has_come_in_early_the_others_still_drive_until_their_tanks_are_empty()
+    {
+        var (race, simulator) = (new RaceState(NoKnowledge.Instance), new RaceSimulator(DemoScript.Dry with { Field = [(DemoScript.Gtp, 10)], FuelSpread = 0, RaceSeconds = 9600 }));
+        for (var car = 1; car < simulator.CarCount; car += 2) simulator.Order(car, 8 + (car / 2), 20, TyreKind.Dry);
+        var (asked, wrong) = (0, new List<string>());
+        simulator.RunUntil(2000, 1, new Frame(), frame =>
+        {
+            race.Update(frame, simulator.Info);
+            for (var car = 0; car < simulator.CarCount; car += 2)
+            {
+                if (car == race.Me || frame.Cars[car].Lap < 13) continue;
+                asked++;
+                // A tank lasts 32 laps.
+                if (race.Strategy.PlanOf(car).LapsUntilStop + frame.Cars[car].LapFraction + frame.Cars[car].Lap is not (> 29 and < 34)) wrong.Add($"car {car} L{frame.Cars[car].Lap}: {race.Strategy.PlanOf(car).LapsUntilStop}");
+            }
+        });
+        Assert.True(simulator.PitVisits(1).Count == 1 && asked > 1000 && wrong.Count == 0, $"{asked} asked, {wrong.Count} wrong: {string.Join("; ", wrong.Take(5))}");
+    }
+
     /// <summary>In a real race he was told that a rival "must stop within two laps", who stayed out for four more, and of two others while they stood in the box.</summary>
     [Fact]
     public void A_rival_must_stop_when_his_tank_is_empty_and_not_when_he_is_already_there()
