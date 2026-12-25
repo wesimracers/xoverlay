@@ -1,4 +1,5 @@
 using Wsr.Core.Race;
+using Wsr.Core.Setup;
 using Wsr.Engineer.Facts;
 using Wsr.Engineer.Garage;
 
@@ -19,14 +20,22 @@ public enum HeardKind : byte
     StopOrder,
     /// <summary>"I'm coming in."</summary>
     Coming,
+    /// <summary>"Call this corner Karussell": the name is <see cref="Heard.Topic"/>.</summary>
+    NameCorner,
 }
 
 public sealed record Heard(HeardKind Kind, string Topic = "", Order? Order = null)
 {
     public static readonly Heard Unsure = new(HeardKind.Unsure);
 
-    /// <summary>Official number of the corner he asks about, 0 = none.</summary>
+    /// <summary>His own words.</summary>
+    public string Said { get; init; } = "";
+
+    /// <summary>Official number of the corner it is about, 0 = none.</summary>
     public int Corner { get; init; }
+
+    /// <summary>Where on the lap this corner is, when he has called it by a name. Else NaN.</summary>
+    public float At { get; init; } = float.NaN;
 
     /// <summary>No brain can be asked, so a plain answer is better than none.</summary>
     public bool IsLast { get; init; }
@@ -66,6 +75,17 @@ public static class Hearing
         (Word.Pit, "pit"), (Word.Rejoin, "rejoin"), (Word.Rejoin | Word.Pit, "rejoin"), (Word.Incidents, "incidents"), (Word.Happened, "what-was-that"), (Word.Missed, "what-did-i-miss"),
         (Word.Losing, "losing-time"), (Word.Losing | Word.Target, "losing-time"), (Word.Target, "target"), (Word.Target | Word.Gap, "target"),
     ];
+
+    /// <summary>All that can be understood without a brain and without the race: a name for a corner, a question or an order, and what he says about his car.</summary>
+    /// <param name="own">What his own words for the car mean.</param>
+    public static Heard Understand(string said, Language language, IReadOnlyList<OwnWord> own)
+    {
+        if (CornerWords.Naming(said, language) is var (turn, name)) return new Heard(HeardKind.NameCorner, name) { Corner = turn, Said = said };
+        var (heard, words) = (Understand(said, language), GarageWords.Read(said, language, own));
+        // "Copy" and "quiet" stand alone too, but nobody has to ask what they mean.
+        if (heard.Kind != HeardKind.Unsure && words is { Puzzle.Length: > 0 }) words = words.Has is Says.None or Says.Question ? null : words with { Puzzle = "" };
+        return heard with { Said = said, Car = words };
+    }
 
     /// <param name="language">The engineer's. English is tried too: many drivers mix it in.</param>
     public static Heard Understand(string said, Language language)
@@ -133,9 +153,9 @@ public static class Hearing
         if ((core & (Word.Every | Word.Tell)) == 0) core &= ~Word.When;
         if ((core & Word.Every) != 0 || ((core & Word.Tell) != 0 && ((core & Word.When) != 0 || numbers.Count > 0)))
             return OrderOf(words, core, numbers, items, lexicon) is { } order ? new Heard(HeardKind.Order, order.Topic, order) : Heard.Unsure;
-        // "How does he take turn five": the target lap, whoever he is. And "how do I take it" wants to know the same.
-        if (numbers is [var turn] && turn.Can(FactKind.Corner) && (core & (Word.Takes | Word.Losing)) != 0 && (core & ~(Word.Takes | Word.Losing | Word.Target)) == 0)
-            return new Heard(HeardKind.Question, "target-corner") { Corner = (int)ValueOf(turn, FactKind.Corner) };
+        // "How does he take turn five": the target lap, whoever he is. "How do I take it" wants to know the same, and "what about turn five?" too.
+        var isAbout = core == Word.None ? said.AsSpan().TrimEnd() is [.., '?'] : (core & (Word.Takes | Word.Losing)) != 0 && (core & ~(Word.Takes | Word.Losing | Word.Target)) == 0;
+        if (numbers is [var turn] && turn.Can(FactKind.Corner) && isAbout) return new Heard(HeardKind.Question, "target-corner") { Corner = (int)ValueOf(turn, FactKind.Corner) };
         // Nobody knows the fuel of another car: "how much fuel does he have" is no question about ours.
         if ((numbers.Count > 0 && core != Word.Check) || ((words & Word.He) != 0 && (core & (Word.Ahead | Word.Behind | Word.Leader)) == 0)) return Heard.Unsure;
         if ((core & Word.Final) != 0)
