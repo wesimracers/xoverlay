@@ -130,7 +130,7 @@ public sealed class DirectorReasonTests
         };
         race.To(Lap, 0.02f);
         race.Run(100);
-        Assert.Matches("^You lose (about )?three tenths a lap. A repair pays (up to|if it takes no more than) (about )?twelve seconds.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text);
+        Assert.Matches("^You lose about three tenths a lap. A repair pays (under|if it takes less than) about twelve seconds.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text);
     }
 
     [Theory]
