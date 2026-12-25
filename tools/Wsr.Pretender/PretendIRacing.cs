@@ -12,23 +12,22 @@ namespace Wsr.Pretender;
 internal sealed unsafe partial class PretendIRacing : IPretendGame
 {
     private const int TextStart = 112, TextRoom = 524_288, RowEntries = 48, RowEntry = 16;
-    private readonly FakeIRacing _game = new();
+    private readonly FakeIRacing _game;
     private readonly MemoryMappedFile _file;
     private readonly MemoryMappedViewAccessor _view;
     private readonly EventWaitHandle _news = new(false, EventResetMode.ManualReset, IRacingReader.EventName);
     private readonly TextWriter _log;
-    private readonly int _event;
     private readonly uint _message = RegisterWindowMessage(GameMessage.Name);
     private readonly byte* _shown;
     /// <summary>The crew has done everything, and he is not on the track again.</summary>
     private bool _isServed = true;
 
-    /// <param name="number">The race as iRacing counts them. Another number is another race.</param>
-    public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log, int number)
+    public PretendIRacing(RaceSimulator race, Frame frame, TextWriter log)
     {
-        (_log, _event) = (log, number);
-        _game.LapMetres = race.Info.Track.LengthMetres;
-        _file = MemoryMappedFile.CreateOrOpen(IRacingReader.MemoryName, _game.Block.Length);
+        _log = log;
+        const int paceCars = 8;
+        _game = new FakeIRacing(Math.Max(64, race.CarCount) + paceCars) { LapMetres = race.Info.Track.LengthMetres };
+        _file = MemoryMappedFile.CreateNew(IRacingReader.MemoryName, _game.Block.Length);
         _view = _file.CreateViewAccessor();
         _view.SafeMemoryMappedViewHandle.AcquirePointer(ref _shown);
         WriteText(race, frame);
@@ -77,7 +76,7 @@ internal sealed unsafe partial class PretendIRacing : IPretendGame
     /// <summary>The text first, its number afterwards.</summary>
     private void WriteText(RaceSimulator race, Frame frame)
     {
-        _game.WriteText(FakeIRacing.Describe(race.Info, frame, frame.PlayerIndex, _event));
+        _game.WriteText(FakeIRacing.Describe(race.Info, frame, frame.PlayerIndex));
         Copy(TextStart, TextRoom);
         Thread.MemoryBarrier();
         Copy(12, 4);

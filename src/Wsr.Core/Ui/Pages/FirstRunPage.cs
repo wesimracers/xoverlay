@@ -72,8 +72,6 @@ public sealed class FirstRunPage : Page
         var top = ui.Px(80) + (_steps[_at] == Step.Overlays ? 0 : Math.Clamp((ui.List.Height - ui.Px(620)) / 3, 0, ui.Px(90)));
         using (ui.Scroll($"step {_at}", Box.FromEdges(left, top, left + width + ui.Px(12), foot.Y)))
         {
-            // His settings were there and could not be read: else he would think that the app has forgotten him.
-            if (_at == 0 && app.Status.Problem is { Length: > 0 } problem) ui.Notice(problem, UiTheme.Warn, Shapes.Warning);
             switch (_steps[_at])
             {
                 case Step.People: DrawPeople(ui); break;

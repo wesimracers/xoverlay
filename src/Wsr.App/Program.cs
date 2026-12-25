@@ -17,8 +17,6 @@ internal static class Program
     public const string Background = "--background";
     private const string After = "--after", Hello = "--hello", Data = "--data", Only = "wesimracers.running";
     private const int HelloAnswer = 77;
-    /// <summary>Milliseconds. An app that ends still writes down what it has learned, and disks can be slow.</summary>
-    private const int LongestEnd = 20_000;
 
     public static Version Version { get; } = typeof(Program).Assembly.GetName().Version is { } full ? new Version(full.Major, full.Minor, full.Build) : new Version(0, 0, 0);
 
@@ -45,7 +43,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         Shell32.OleInitialize(0);
-        return args switch
+        var result = args switch
         {
             [Hello] => HelloAnswer,
             ["--check", var folder, .. var address] => SelfCheck.Run(folder, address.FirstOrDefault() ?? ""),
@@ -54,14 +52,11 @@ internal static class Program
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
-            _ => Leave(Start(args)),
+            _ => Start(args),
         };
-    }
-
-    /// <summary>All is saved. At an ordinary end Windows' voices would wait five seconds for a thread of theirs that is gone already, and so long would Windows wait that shuts down, or the new version after an update.</summary>
-    private static int Leave(int result)
-    {
-        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), result);
+        // Everything is saved. On the usual way out Windows' own voices often wait five seconds for a thread that is gone already, and after
+        // an update or a restart the next copy waits for this one.
+        Kernel32.TerminateProcess(Kernel32.GetCurrentProcess(), (uint)result);
         return result;
     }
 
@@ -70,7 +65,7 @@ internal static class Program
         // After a crash Windows may send a picture of our memory to Microsoft. The part with the keys stays out of it.
         const uint withoutOurMemory = 1;
         Kernel32.WerSetFlags(withoutOurMemory);
-        if (uint.TryParse(args.SkipWhile(arg => arg != After).ElementAtOrDefault(1), out var before)) Programs.WaitForEnd(before, LongestEnd);
+        if (uint.TryParse(args.SkipWhile(arg => arg != After).ElementAtOrDefault(1), out var before)) Programs.WaitForEnd(before, 15000);
         if (HandsOver(args)) return 0;
         using var only = Enter();
         if (only is null) return 0;
@@ -81,7 +76,6 @@ internal static class Program
         Crash = new CrashWatch(OwnFolder, Version.ToString());
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
         {
-            Input.KeySender.LastWords();
             var error = crash.ExceptionObject as Exception ?? new InvalidOperationException("unknown");
             Crash.Fell(error);
             Log.Error("crash", error);
@@ -124,15 +118,11 @@ internal static class Program
     {
         var only = new Mutex(true, Only, out var first);
         if (first) return only;
-        User32.GetWindowThreadProcessId(User32.FindWindow(AppHost.WindowClass, null), out var process);
+        var window = User32.FindWindow(AppHost.WindowClass, null);
+        User32.GetWindowThreadProcessId(window, out var process);
         if (VersionOf(Programs.PathOf(process)) is { } other && other < Version && !AnyGameRuns && Close(only)) return only;
         User32.AllowSetForegroundWindow(process);
-        // One that is just ending does not listen any more. Then this one takes its place, or he would sit there without any.
-        for (var began = Environment.TickCount64; Environment.TickCount64 - began < LongestEnd;)
-        {
-            if (User32.SendMessageTimeout(User32.FindWindow(AppHost.WindowClass, null), AppHost.OpenMessage, 0, 0, 0, 500, out var opens) != 0 && opens != 0) break;
-            if (HasEnded(only, 100)) return only;
-        }
+        User32.PostMessage(window, AppHost.OpenMessage, 0, 0);
         only.Dispose();
         return null;
     }
@@ -158,14 +148,9 @@ internal static class Program
     private static bool Close(Mutex only)
     {
         User32.PostMessage(User32.FindWindow(AppHost.WindowClass, null), AppHost.QuitMessage, 0, 0);
-        return HasEnded(only, LongestEnd);
-    }
-
-    private static bool HasEnded(Mutex only, int milliseconds)
-    {
         try
         {
-            return only.WaitOne(milliseconds);
+            return only.WaitOne(10000);
         }
         catch (AbandonedMutexException)
         {
