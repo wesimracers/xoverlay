@@ -217,7 +217,7 @@ public sealed class LapBook : RaceModule
     {
         var now = sample.SeenAt;
         if (!watch.Known) Meet(car, ref watch, sample);
-        else if (!(now - watch.SeenAt < Unseen)) (watch.Marks, watch.BackAt) = (watch.Marks | LapMarks.Incomplete, now);
+        else if (!(now - watch.SeenAt < Unseen)) watch.Marks |= LapMarks.Incomplete;
         watch.SeenAt = now;
         if (Race.Passed(car, 0, out var at)) Cross(car, ref watch, sample, at);
         else if (sample.LapsCompleted == 0 && !watch.Begun && sample.LapFraction < 0.5f) watch.Begun = true;
@@ -262,8 +262,7 @@ public sealed class LapBook : RaceModule
         if (double.IsNaN(watch.RoseAt)) return;
         if (Math.Abs(watch.RoseAt - watch.Line) < Patience) End(car, ref watch, watch.Line);
         // The place stands still at the line, so the counter is all there is. In iRacing it only does for a single picture.
-        // Whoever comes back into sight there has perhaps been past it long ago.
-        else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt, watch.RoseAt.Equals(watch.BackAt) ? LapMarks.Incomplete : LapMarks.None);
+        else if (sample.HeldAtLine ? now - watch.RoseAt > 1 : watch.Held) End(car, ref watch, watch.RoseAt);
         // Nobody saw the line: a tow, or the car was out of sight.
         else if (now - watch.RoseAt > Patience) End(car, ref watch, Math.Max(watch.From, watch.RoseAt - float.MaxNumber(0, watch.RisePlace * _cars[car].Best)), LapMarks.Incomplete);
     }
@@ -352,9 +351,9 @@ public sealed class LapBook : RaceModule
             if (waited > Patience) (watch.Waiting, watch.Done) = (false, watch.Done with { Number = laps.All is [.., var last] ? Math.Max(last.Number, watch.Count) : watch.Count });
             return;
         }
-        // A time from before the line must fit: it can still be that of the lap before. After a long silence it is that of a later lap.
+        // A time from before the line must fit. After a long silence it is that of a later lap.
         var since = watch.ShownAt - watch.Done.EndedAt;
-        var published = watch.Count == watch.Done.Number && (since >= 0 || (since > -EarlyTime && Frame.Sim != Sim.IRacing && MathF.Abs(watch.Shown - watch.Own) <= 0.5f));
+        var published = watch.Count == watch.Done.Number && (since >= 0 || (since > -EarlyTime && Frame.Sim != Sim.IRacing && !(MathF.Abs(watch.Shown - watch.Own) > 0.5f)));
         if (!published && waited < (float.IsNaN(watch.Own) ? Patience : WaitForTime)) return;
         if (Race.Pits[car].Unsure && waited < LongestWait) return;
         watch.Waiting = false;
@@ -422,8 +421,6 @@ public sealed class LapBook : RaceModule
 
         public bool Known, Held;
         public double SeenAt, FinishedAt, BetterFrom;
-        /// <summary>When it was in sight again after a hole.</summary>
-        public double BackAt;
         public int Count, Points;
         /// <summary>The newest lap time the game has shown.</summary>
         public float Shown;
