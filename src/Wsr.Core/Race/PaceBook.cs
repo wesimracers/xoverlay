@@ -106,17 +106,6 @@ public sealed class PaceBook : RaceModule
         return _learned[classId] = Race.Knowledge.Load(KeyOf(name), PaceJson.Default.PaceDocument)?.Lap ?? float.NaN;
     }
 
-    /// <summary>
-    /// What a lap will take here before anybody has shown it: as in earlier sessions, else the game's reference lap, which nobody drives in traffic
-    /// and with a full tank. Both are too short for a wet road: iRacing makes its lap slower then, but by less than cars really lose. NaN when there is neither.
-    /// </summary>
-    internal float Beforehand(DriverEntry driver, out bool isLearned)
-    {
-        var (learned, wet) = (Learned(driver.ClassId), Frame.Weather.IsWet);
-        isLearned = learned > 0;
-        return isLearned ? learned * (wet ? 1 + DryGain : 1) : driver.ReferenceLap * (wet ? 1.08f : 1.04f);
-    }
-
     public override void Store()
     {
         if (!_dry || Info.Track.Key.Length == 0) return;

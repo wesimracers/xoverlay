@@ -5,7 +5,6 @@ using Wsr.Core.Knowledge;
 using Wsr.Core.Model;
 using Wsr.Core.Overlays;
 using Wsr.Core.Race;
-using Wsr.Tests;
 
 namespace Wsr.Core.Tests;
 
@@ -191,20 +190,6 @@ public sealed class StrategyAdviceTests
         // Nobody is named in it.
         var text = JsonSerializer.Serialize(input, StrategyJson.Default.StrategyInput);
         Assert.All(race.Info.Drivers, driver => Assert.DoesNotContain(driver!.Name, text, StringComparison.Ordinal));
-    }
-
-    /// <summary>The fuel is known from another evening, and today nobody has shown a lap yet. The plan counts with laps as long as the forecast of the race does: 8% more than the reference lap.</summary>
-    [Fact]
-    public void On_a_wet_grid_the_plan_does_not_count_with_the_laps_of_a_dry_road()
-    {
-        var notes = new KeptKnowledge();
-        var dry = new ResourcesStage(80, knowledge: notes).Start();
-        dry.RunTo(8.5);
-        dry.Race.End();
-        var wet = new ResourcesStage(80, knowledge: notes) { RaceLaps = 40 };
-        wet.Stage.Weather.Wetness = 4;
-        wet.Stage.Run(10);
-        Assert.Equal(64.8, Unpack(wet.Race.Strategy.Reasons).Pace, 0.1);
     }
 
     internal static StrategyInput Unpack(byte[] reasons)
