@@ -514,3 +514,27 @@ en | damage.fast_repair=no | yes | No fast repair left.
 en | damage.fast_repair=yes | no | You've used your fast repair.
 pt-BR | me.place=9 | no | Você ainda tem um fast repair.
 es-ES | me.place=9 | no | Aún te queda un fast repair.
+
+# False comfort about the tank, and a fault of the car that nobody has seen: he would drive on, or stop for nothing.
+en | fuel.short_laps=5 stop.stops_left=1 | no | No need to pit.
+en | fuel.short_laps=5 stop.stops_left=1 | no | Stay out to the end.
+en | fuel.short_laps=5 stop.stops_left=1 | no | You can go to the end.
+en | fuel.short_laps=5 stop.stops_left=1 | no | Fuel looks good.
+en | fuel.short_laps=5 stop.stops_left=1 | no | We can skip the last stop.
+en | fuel.spare_laps=2 stop.stops_left=0 | yes | No need to pit, you can go to the end.
+en | fuel.short_laps=5 | yes | Lift a little to get to the end.
+en | me.place=4 | no | Your left front is flat.
+en | me.place=4 | no | I see smoke from the car.
+en | me.place=4 | no | You jumped the start.
+en | penalty.reason=jump_start | yes | You jumped the start.
+pt-BR | fuel.short_laps=5 stop.stops_left=1 | no | Dá pra ir até o fim.
+pt-BR | fuel.short_laps=5 stop.stops_left=1 | no | Não precisa entrar nos boxes.
+pt-BR | me.place=4 | no | O pneu está furado.
+pt-PT | fuel.short_laps=5 stop.stops_left=1 | no | O combustível chega.
+es-ES | fuel.short_laps=5 stop.stops_left=1 | no | No hace falta entrar.
+es-ES | me.place=4 | no | La rueda está pinchada.
+en | goal.call=save | no | No need to save.
+en | goal.call=push | yes | No need to save, push.
+pt-BR | goal.call=save | no | Não precisa economizar.
+pt-PT | goal.call=save | no | Não precisas de poupar.
+es-ES | goal.call=save | no | No hace falta ahorrar.
