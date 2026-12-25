@@ -93,13 +93,7 @@ public static class Lookups
         }
     }
 
-    /// <summary>Models write 5, 5.0 and "5".</summary>
-    private static int Number(JsonElement asked, string name, int otherwise) => asked.At(name) switch
-    {
-        { ValueKind: JsonValueKind.Number } value when value.TryGetDouble(out var number) => (int)Math.Clamp(number, -1000, 1000),
-        { ValueKind: JsonValueKind.String } value when double.TryParse(value.GetString(), out var number) => (int)Math.Clamp(number, -1000, 1000),
-        _ => otherwise,
-    };
+    private static int Number(JsonElement asked, string name, int otherwise) => asked.Amount(name) is var number && double.IsNaN(number) ? otherwise : (int)Math.Clamp(number, -1000, 1000);
 
     // The four services understand different parts of JSON schemas. These few words work for all: every input is required,
     // nothing is nullable, limits stand in the description and are kept by us.

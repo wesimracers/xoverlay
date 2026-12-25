@@ -41,7 +41,7 @@ public sealed class SettingsStore
             }
         }
         Master = read ?? new AppSettings();
-        _written = File.GetLastWriteTimeUtc(_path);
+        _written = SafeFile.WrittenAt(_path) ?? SafeFile.NoFile;
         _saved = Bytes(Master);
         _current = Master.Copy();
     }
@@ -102,9 +102,10 @@ public sealed class SettingsStore
     /// <summary>Takes over what another Windows user or an editor wrote into the same file. Call it before changing something.</summary>
     public void ReloadIfNewer()
     {
-        if (_unwritten || File.GetLastWriteTimeUtc(_path) <= _written) return;
+        // The others may have let him go while his app runs: then Windows refuses to tell.
+        if (_unwritten || SafeFile.WrittenAt(_path) is not { } written || written <= _written) return;
         if (SafeFile.Read(_path, bytes => JsonSerializer.Deserialize(bytes, SettingsJson.Default.AppSettings)) is not { } read) return;
-        _written = File.GetLastWriteTimeUtc(_path);
+        _written = written;
         Master = read;
         _saved = Bytes(Master);
         _undo.Clear();
