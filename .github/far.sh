@@ -1,8 +1,15 @@
 set -o pipefail
 mkdir -p out
-dotnet build tools/Wsr.Lab -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E "error|rror\(s\)" | sort -u
-L="dotnet tools/Wsr.Lab/bin/Release/net10.0/Wsr.Lab.dll"
-for s in busy lmu rf2 drying rain dry; do for t in 900 2300 3450; do echo "######## $s $t"; $L ask "how much fuel?" "how much energy do I have?" "when do we stop?" "what runs out first?" "where do I come out?" "how many incident points?" "how many laps to go?" "gap to the leader?" "gap ahead?" "gap behind?" "what's my position?" "how are my tyres?" "will it rain?" "what's the weather?" "last lap?" "best lap?" "any damage?" "where am I losing time?" "am I losing time to the target?" "what was that?" "what did I miss?" "who is ahead?" "who is behind?" "how does the target take turn five?" "how much is a stop?" "do I have to save fuel?" "can I skip a stop?" "is this the last lap?" "do we box this lap?" "remind me in three laps" "tell me when the car behind is within two seconds" scene=$s time=$t 2>&1 | grep -vE "without a brain|There is no brain here|^$" | sed 's/^ *[0-9.]* s  //'; done; done
-$L picture scene=lmu time=2300 show=picture,calls > out/lmu-2300.txt
-$L picture scene=busy time=2300 show=picture,calls > out/busy-2300.txt
-$L picture scene=rf2 time=2300 show=picture,calls > out/rf2-2300.txt
+
+dotnet publish src/Wsr.App -c Release -o out/app -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|warning' | sort -u | head
+dotnet build tools/Wsr.Pretender -c Release -v q -p:RunAnalyzers=false 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+dotnet publish tools/Meter -c Release -o meter -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+if echo 'iracing:64:all-gcoften-mouse-burn4,iracing:64:all-gcoften-mouse-burn8,iracing:64:all-gcoften-mouse' | grep -q pads; then
+  dotnet publish tools/Pad -c Release -o pad -v q 2>&1 | grep -E 'error|rror\(s\)' | sort -u | head -5
+  powershell -Command "Invoke-WebRequest 'https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe' -OutFile vigem.exe; (Start-Process ./vigem.exe -ArgumentList '/quiet','/norestart' -PassThru -Wait).ExitCode"
+fi
+ls -la out/app
+powershell -Command 'Set-DisplayResolution -Width 1920 -Height 1080 -Force' || true
+powershell -File tools/Meter/measure.ps1 -App out/app/wesimracers.exe -Game tools/Wsr.Pretender/bin/Release/net10.0-windows/win-x64 -Meter meter -Out out/run -Scenes 'iracing:64:all-gcoften-mouse-burn4,iracing:64:all-gcoften-mouse-burn8,iracing:64:all-gcoften-mouse' -Settle 40 -Seconds 60 -Lines 60 -Profile ''
+rm -rf out/app; find out -name '*.wsr' -delete; find out -name 'voice' -prune -exec rm -rf {} + 2>/dev/null; true
+
