@@ -248,7 +248,7 @@ Everything comes from your own PC, nothing goes to the internet.
 
 ## Chat and heart rate
 
-Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI. On your screen it comes and goes with the game, also with *Show in the garage*; the pit wall on a phone keeps it before and after a race too.
+Twitch, YouTube and Discord in one overlay. A message can be read aloud on a straight, and you answer by voice: hold, speak, look at it, send. Nothing is ever sent before you press send, and chat never goes to the engineer's AI. On your screen it comes and goes with the game, also with *Show in the garage*. The pit wall keeps it before and after a race too, on a phone or as a browser source in OBS.
 
 **Twitch wants to know which app asks.** As long as this version is not registered there, you use an id of your own: the page *Chat* shows the two steps, they cost nothing. Whoever used the race chat of Overlay Manager has one already, and it comes along at the first start; you only sign in once more.
 
