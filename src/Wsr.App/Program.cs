@@ -62,6 +62,7 @@ internal static class Program
             ["--install", ..] => Setup.Install(args.Contains("--silent")),
             ["--uninstall", ..] => Setup.Remove(OwnFolder, args.Contains("--silent"), args.Contains("--delete-data")),
             ["--try-shop", var folder, ..] => TryShop.Run(folder, OwnFolder),
+            ["--workshop", var folder, var wish] => WorkshopTry.Run(folder, OwnFolder, wish),
             ["--read-manual", var pdf, var text] => Core.Manuals.PdfText.Run(pdf, text),
             _ => Start(args),
         };

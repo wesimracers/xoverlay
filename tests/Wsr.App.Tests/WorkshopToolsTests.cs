@@ -1,0 +1,98 @@
+using System.Diagnostics;
+using Wsr.App.Host;
+using Wsr.App.Net;
+using Wsr.App.Workshop;
+using Wsr.Core.Update;
+using Wsr.Tests;
+using Xunit.Abstractions;
+
+namespace Wsr.App.Tests;
+
+/// <summary>What the workshop needs from Windows and from the world.</summary>
+public sealed class WorkshopToolsTests(ITestOutputHelper output) : WithFolder
+{
+    [Theory]
+    [InlineData("1.0.0+0123456789abcdef0123456789abcdef01234567", "0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("1.0.0+0123456789abcdef0123456789abcdef01234567.own3", "0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("1.0.0+0123456", "")]
+    [InlineData("1.0.0", "")]
+    [InlineData("", "")]
+    public void A_program_knows_the_source_it_was_made_from(string version, string commit) => Assert.Equal(commit, Program.CommitIn(version));
+
+    /// <summary>
+    /// The whole way with the real tools, the real source and the real program: some minutes and a gigabyte, so only where somebody asks for it. The variable
+    /// holds the commit that lies on GitHub.
+    /// </summary>
+    [Fact]
+    public async Task From_the_source_on_GitHub_to_the_next_program()
+    {
+        if (Environment.GetEnvironmentVariable("WSR_WORKSHOP") is not { Length: 40 } commit) return;
+        var clock = Stopwatch.StartNew();
+        using var web = new WinHttpWeb();
+        using var tools = new BuildTools(web, Path.Combine(_folder, "workshop"), commit, "1.0.0", static () => false);
+        Assert.Equal(289, tools.ToFetch);
+        var source = await tools.PrepareAsync(static (_, _) => { }, CancellationToken.None);
+        Assert.Equal(0, tools.ToFetch);
+        Tell("tools and source are there");
+
+        // What an AI would do: a change that builds, a test that no longer fits, and a mistake.
+        const string file = "src/Wsr.Core/Overlays/TableParts.cs";
+        source.Change(file, "\"±AVG\"", "\"MINE\"");
+        var built = await tools.BuildAsync(CancellationToken.None);
+        Tell($"built: {built}");
+        Assert.True(built.Works, built.Text);
+        var tested = await tools.TestAsync("core", "The_heading_of_the_averages|Three_letters_say", CancellationToken.None);
+        Tell($"tested: {tested}");
+        Assert.False(tested.Works);
+        Assert.Contains("MINE", tested.Text, StringComparison.Ordinal);
+        Assert.Contains("Passed: 6", tested.Text, StringComparison.Ordinal);
+        source.Change(file, "\"MINE\",", "\"MINE\"");
+        var broken = await tools.BuildAsync(CancellationToken.None);
+        Tell($"broken: {broken}");
+        Assert.False(broken.Works);
+        Assert.StartsWith(file + "(", broken.Text, StringComparison.Ordinal);
+        source.Change(file, "\"MINE\"", "\"MINE\",");
+
+        var (first, second) = (await tools.MakeAsync(1, CancellationToken.None), await tools.MakeAsync(2, CancellationToken.None));
+        Tell($"made: {first}, {second}, {new FileInfo(second.Text).Length >> 20} MB");
+        Assert.True(first.Works && second.Works, $"{first.Text}\n{second.Text}");
+        Assert.Equal((new Version(1, 0, 0, 1), new Version(1, 0, 0, 2)), (Program.VersionOf(first.Text), Program.VersionOf(second.Text)));
+        Assert.EndsWith($"{commit}.own2", FileVersionInfo.GetVersionInfo(second.Text).ProductVersion, StringComparison.Ordinal);
+
+        // The first one runs, and the second takes its place while it does.
+        var (place, data) = (new ProgramFile(Path.Combine(_folder, "app", "wesimracers.exe")), Path.Combine(_folder, "data"));
+        Directory.CreateDirectory(Path.GetDirectoryName(place.Path)!);
+        File.Copy(first.Text, place.Path);
+        using var old = Start();
+        var memory = UpdateMemory.Load(data);
+        Assert.Equal("", UpdateService.TakeOwn(place, memory, second.Text, _ => true));
+        Assert.Equal((new Version(1, 0, 0, 2), new Version(1, 0, 0, 1), new Version(1, 0, 0, 2)), (Program.VersionOf(place.Path), Program.VersionOf(place.Previous), memory.Trying));
+        await CloseAsync(old);
+        using var fresh = Start();
+        Assert.False(fresh.HasExited);
+        await CloseAsync(fresh);
+        Assert.Contains($"wesimracers 1.0.0+{commit[..7]}", await File.ReadAllTextAsync(Path.Combine(data, "logs", "wesimracers.log")), StringComparison.Ordinal);
+        Tell("exchanged");
+
+        // Windows lets the next one not start: everything is as before.
+        Assert.NotEqual("", UpdateService.TakeOwn(place, memory, first.Text, _ => false));
+        Assert.Equal(new Version(1, 0, 0, 2), Program.VersionOf(place.Path));
+
+        void Tell(string what) => output.WriteLine($"{clock.Elapsed.TotalSeconds:F0} s: {what}");
+
+        Process Start()
+        {
+            var process = Process.Start(new ProcessStartInfo(place.Path, ["--data", data, "--background", "--no-sound"]) { UseShellExecute = false })!;
+            Thread.Sleep(6000);
+            return process;
+        }
+
+        async Task CloseAsync(Process process)
+        {
+            using var asks = Process.Start(new ProcessStartInfo(place.Path, ["--close"]) { UseShellExecute = false })!;
+            await asks.WaitForExitAsync();
+            Assert.Equal(0, asks.ExitCode);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+        }
+    }
+}
