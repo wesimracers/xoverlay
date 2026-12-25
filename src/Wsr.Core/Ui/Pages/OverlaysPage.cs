@@ -140,20 +140,23 @@ public sealed class OverlaysPage : Page
         return _game != Sim.None ? _game : running != Sim.None ? running : app.Settings.FirstGame;
     }
 
+    private const string SamePlaces = "Same places in all games", OwnPlaces = "Own places in every game";
+
     /// <summary>In every game the driver has other windows on his screen, so each one keeps its own places. The rest is the same in all.</summary>
     private void DrawGames(Ui ui, IAppModel app, Sim game)
     {
-        const string same = "Same places in all games";
         var settings = app.Settings;
-        if (settings.Places.Count == 0) return;
-        List<(Sim, string)> names = settings.SamePlaces ? [(Sim.None, same), (settings.FirstGame, "Own places in every game")]
-            : [.. settings.Places.Keys.Prepend(settings.FirstGame).Select(known => (known, $"Places in {known.Name()}")), (Sim.None, same)];
+        // Before the first game there is nothing to tell apart.
+        if (settings.FirstGame == Sim.None) return;
+        List<(Sim, string)> names = settings.SamePlaces ? [(Sim.None, SamePlaces), (settings.FirstGame, OwnPlaces)]
+            : [.. new[] { Sim.IRacing, Sim.LeMansUltimate, Sim.RFactor2 }.Select(known => (known, $"Places in {known.Name()}")), (Sim.None, SamePlaces)];
         var chosen = settings.SamePlaces ? Sim.None : settings.HasOwnPlaces(game) ? game : settings.FirstGame;
         if (!ui.ChoiceAt(ui.Take(ui.Px(44)) with { Height = ui.Px(32) }, "The game whose places you see", ref chosen, names)) return;
         // What stands on the screen now belongs to the choice before.
         if (app.Status.Arranging) app.Do(new AppCommand(CommandKind.EditLayout));
         _game = chosen;
-        if (settings.SamePlaces == (chosen == Sim.None)) return;
+        // The places of a game can be prepared before he has ever played it.
+        if (settings.SamePlaces == (chosen == Sim.None) && !settings.Meet(chosen)) return;
         settings.SamePlaces = chosen == Sim.None;
         app.Save();
     }
@@ -180,7 +183,7 @@ public sealed class OverlaysPage : Page
         if (ui.ToggleAt(new Box(line.Right - ui.Px(52), line.Y, ui.Px(42), line.Height), $"{title} on", ref on)) it.Change(now => now.On = on);
     }
 
-    private const string OwnLayout = "Own layout for a game or car";
+    private const string OwnLayout = "Own layout for a car or session";
 
     private void AddLayout(IAppModel app)
     {
@@ -528,6 +531,7 @@ public sealed class OverlaysPage : Page
         }
         string NameOf(string car) => app.Service<CarLibrary>().Find(car)?.Name ?? car;
         var rule = when is { Game: Sim.None, Sessions.Count: 0, Cars.Count: 0 } ? "Now it never comes by itself. Choose when, or switch it with a wheel button (page Buttons)." : $"It comes by itself {WhenRows.InWords(when, NameOf)}.";
+        if (when is { Game: Sim.None, Cars.Count: 0 } && !settings.SamePlaces) rule += " What you move in it is at the same place in every game. Choose a game when it shall be for one only.";
         using (ui.Card("When it comes by itself", rule)) changed |= WhenRows.Draw(ui, when, "Any game", [(app.Status.CarPath, app.Status.Car)], NameOf);
         if (ui.Button("Remove this layout"))
         {
@@ -557,6 +561,12 @@ public sealed class OverlaysPage : Page
         using (ui.Card())
         {
             if (ui.Button(MoveText(app.Status))) Move(ui, app);
+            var same = app.Settings.SamePlaces;
+            if (ui.Choice("Places on the screen", ref same, [(false, OwnPlaces), (true, SamePlaces)], "In iRacing, Le Mans Ultimate and rFactor 2. Which ones you see and move is chosen at the top of the page Overlays."))
+            {
+                app.Settings.SamePlaces = same;
+                app.Save();
+            }
             if (ui.Button(OwnLayout))
             {
                 AddLayout(app);
