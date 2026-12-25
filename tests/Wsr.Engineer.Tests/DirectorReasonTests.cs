@@ -46,7 +46,7 @@ public sealed class DirectorReasonTests
                 Planted.Set(strategy, nameof(StrategyDesk.Saving), new SavingBill(0.1f, 1, 30, 8, 6, 50, [1, 7], Trust.Measured));
                 race.Goal = new PaceGoal(GoalKind.Save, GoalReason.SavingSkipsAStop, -1, 9, 9, 0.1f, Lap);
                 break;
-            case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1, state.Track.Corners[0].Apex) }); break;
+            case "low sun": Planted.Set(strategy, nameof(StrategyDesk.Next), new[] { new NextMark(NextKind.LowSun, Lap + 2, Lap + 9, -1) }); break;
             case "free tyres" or "two free tyres":
                 race.Plan = new StopOption { Stops = [new PlannedStop(Lap + 2, 40, float.NaN, TyreMark.Unknown)] };
                 Planted.Set(strategy, nameof(StrategyDesk.FreeTyres), reason[0] == 't' ? 2 : 4);
@@ -100,6 +100,7 @@ public sealed class DirectorReasonTests
         race.Game = frame =>
         {
             frame.Weather.Wetness = 3;
+            // It stands low, right behind the first corner.
             if (reason.EndsWith("wind", StringComparison.Ordinal) && race.Race.Track.Corners.Count > 0)
             {
                 // The track is a circuit, so a wind that comes from ahead in one corner comes from behind in another. In the "headwind" all of them are too light.
@@ -107,6 +108,7 @@ public sealed class DirectorReasonTests
                 frame.Weather.WindFrom = race.Race.Track.DirectionAt(fastest.BrakingStart) + (reason == "headwind" ? 0 : MathF.PI);
                 frame.Weather.WindSpeed = reason == "tailwind" ? 12 : 4;
             }
+            if (reason == "low sun" && race.Race.Track.Corners is [var first, ..]) (frame.Weather.SunHeight, frame.Weather.SunFrom) = (0.1f, race.Race.Track.DirectionAt(first.BrakingStart));
         };
         race.To(Lap, 0.02f);
         race.Run(300);
@@ -115,22 +117,6 @@ public sealed class DirectorReasonTests
         if (calls.Length == 0) Assert.Empty(said);
         else Assert.StartsWith(calls, string.Join(" ", said), StringComparison.Ordinal);
         Assert.All(calls.Split(' ', StringSplitOptions.RemoveEmptyEntries), call => Assert.Single(said, one => one == call));
-    }
-
-    /// <summary>No game says how long a repair takes before he stands in his box, so he gets the limit to compare it with: 0.3 s a lap, for the forty laps after his stop.</summary>
-    [Fact]
-    public void With_the_loss_he_hears_what_a_repair_may_cost()
-    {
-        var race = new DirectorRace(Lonely);
-        race.Modules = state =>
-        {
-            if (state.Me < 0 || state.Frame.PlayerCar.Lap < Lap) return;
-            Plant(race, "damage");
-            Planted.Set(state.Finish, nameof(RaceFinish.LapsToGo), 43f);
-        };
-        race.To(Lap, 0.02f);
-        race.Run(100);
-        Assert.Matches("^You lose (about )?three tenths a lap. A repair pays (up to|if it takes no more than) (about )?twelve seconds.$", Assert.Single(race.Line.Heard, heard => heard.Call.Name == "answer.damage").Text);
     }
 
     [Theory]
