@@ -130,6 +130,24 @@ public sealed class DayOneHoleTests
         Assert.True(lost.Count == 0, string.Join(", ", lost));
     }
 
+    /// <summary>iRacing: he presses Esc in the middle of a lap and sits in his box just when he could have driven there. That is no stop.</summary>
+    [Fact]
+    public void Who_was_put_into_his_box_has_not_driven_there()
+    {
+        var stage = new LapsStage(1, SessionKind.Practice, at: 0.9, phase: SessionPhase.Racing);
+        stage.RunTo(3.6);
+        var car = stage.Cars[0];
+        car.Away = true;
+        stage.Run(25);
+        (car.Away, car.Distance, car.Spot, car.OnPitRoad, car.Stands) = (false, 3.02, TrackSpot.PitStall, true, true);
+        stage.Run(10);
+        DriveOff(stage, 0);
+        stage.RunTo(3.05);
+        DriveOut(stage, 0);
+        stage.RunTo(3.3);
+        Assert.Empty(stage.Pits(0).Stops.ToArray());
+    }
+
     /// <summary>For some seconds the game counts nonsense. Whoever fills a list up to such a lap takes all the memory of the PC.</summary>
     [Fact]
     public void A_number_of_laps_that_makes_no_sense_fills_no_memory()

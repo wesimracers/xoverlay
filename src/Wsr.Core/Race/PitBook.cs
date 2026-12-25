@@ -221,7 +221,7 @@ public sealed partial class PitBook : RaceModule
         {
             // Too far, too fast or too long out of sight: nobody saw it drive in.
             var moved = LapPlace.Apart(sample.LapFraction, watch.Place) * length;
-            var drove = gap < Blink ? moved < (TrafficTrail.FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample);
+            var drove = gap < Blink ? moved < (TrafficTrail.FastestCar * gap) + 20 && !(sample.Spot == TrackSpot.PitStall && gap < 3) : KeptGoing(car, watch, sample, lane);
             if (!drove && gap >= Blink && _started && !(sample.PitStops >= 0 && sample.PitStops == pits.Count)) LoseTrack(pits, ref watch);
             Enter(car, ref watch, sample, between, drove);
             watch.Blind = !(gap < Hole) && !isNew;
@@ -247,21 +247,21 @@ public sealed partial class PitBook : RaceModule
         var another = sample.LapsCompleted > watch.Lap || (lane && Way(watch, sample) > 0.5);
         if (watch.Open && lane) return another;
         if (watch.IsIn && !another) return false;
-        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample);
+        return sample.PitStops >= 0 ? sample.PitStops != (watch.Open ? watch.Stops : pits.Count) : !(gap <= LongAway) && !KeptGoing(car, watch, sample, lane);
     }
 
     /// <summary>
     /// It has come as far as at its pace: there was no time for the pits. On a long straight a quarter of the road is no quarter of the lap time, so the
     /// piece of a lap goes by the curve. And whoever was away for long has lost a little on his best lap in every round.
     /// </summary>
-    private bool KeptGoing(int car, in Watch watch, in CarSample sample)
+    private bool KeptGoing(int car, in Watch watch, in CarSample sample, bool lane)
     {
         var (away, from, to, entry) = (sample.SeenAt - watch.SeenAt, watch.Place, sample.LapFraction, Race.Track.PitEntry);
-        // The first line of a race ends no lap, and every other one is counted a moment late.
-        var laps = Math.Max(0, Math.Round(Way(watch, sample) - LapPlace.Ahead(from, to)));
+        // The first line of a race ends no lap, and every other one is counted a moment late. Who sits in his box without a lap more was put there.
+        var laps = Math.Max(lane ? -1 : 0, Math.Round(Way(watch, sample) - LapPlace.Ahead(from, to)));
         var late = away - Race.Curves.Seconds(car, from, to).Value - (laps == 0 ? 0 : laps * BestPace(car, sample));
-        // Nearly everywhere the pits lie around the line. Whoever has only moved on in the same lap has not been there, unless he was towed.
-        if (sample.LapsCompleted == watch.Laps && from <= to && !(from < entry && entry < to)) return !(late > Towed);
+        // Nearly everywhere the pits lie around the line. Whoever is out on the track and has only moved on in the same lap has not been there, unless he was towed.
+        if (!lane && sample.LapsCompleted == watch.Laps && from <= to && !(from < entry && entry < to)) return !(late > Towed);
         return Math.Abs(late) < Math.Min(MostLost, LeastLost + (away * 0.02));
     }
 
