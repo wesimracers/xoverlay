@@ -215,6 +215,7 @@ internal static class PageSheet
         ("welcome", at => Help(at, desk => desk.AsksWhereToLive = true)),
         ("welcome-newer", at => Help(at, desk => (desk.AsksWhereToLive, desk.InstalledVersion) = (true, "1.3.2"))),
         ("first-people", at => First(at)),
+        ("first-invited", at => First(at, by: [new("1", "Maria")])),
         ("first-import", at => First(at).Click("Next")),
         ("first-imported", at => First(at).Click("Next").Click("Bring them along")),
         ("first-telemetry", at => First(at).Click("Next").Click("No, start fresh")),
@@ -232,7 +233,8 @@ internal static class PageSheet
     });
 
     /// <param name="old">Other people and old apps on this PC, so that every question is asked.</param>
-    private static Stage First((int Width, int Height, float Scale) at, bool old = true)
+    /// <param name="by">Those who share already and let him in.</param>
+    private static Stage First((int Width, int Height, float Scale) at, bool old = true, params WindowsUser[] by)
     {
         File.WriteAllText(Path.Combine(Old.FullName, "overlay.json"), """{"ui":{"font_size":12},"windows":{"relative":{"x":900,"y":700,"width":365,"height":166,"enabled":true},"rpm":{"x":700,"y":40,"width":570,"height":10},"fuel":{"x":9000,"y":40}},"fuel_settings":{"reserve_liters":1},"heart_settings":{"widget_url":"x"},"race_protection":{"enabled":true}}""");
         File.WriteAllText(Path.Combine(Old.FullName, "blacklist.json"), """{"ids":[11,12,13]}""");
@@ -241,6 +243,7 @@ internal static class PageSheet
         {
             app.Settings.General.FirstRunDone = false;
             app.Secrets.Clear();
+            app.SharedBy = by;
             if (old) (app.OtherUsers, app.Folders, app.Found) = ([new("1", "Maria"), new("2", "Tom")], [Old.FullName], (214, "iRacing and Le Mans Ultimate"));
         });
     }

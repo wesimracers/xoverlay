@@ -124,15 +124,20 @@ public sealed class UpdatePageTests
 
     // ---- sharing with other Windows users ----
 
+    /// <summary>Everybody with an account on this PC can let him in, and a button in those settings can start a program.</summary>
     [Fact]
-    public void Whoever_was_let_in_by_somebody_is_offered_those_settings_first()
+    public void Whoever_was_let_in_by_somebody_uses_those_settings_only_when_he_says_so()
     {
-        var app = new StandInApp { OtherUsers = [new("1", "Maria"), new("2", "Tom")], SharedBy = [new("1", "Maria")] };
-        var stage = new Stage(app, [new FirstRunPage()]);
-        Assert.True(stage.Shows("You can use those of Maria, with everything the app has learned."));
-        stage.Click("Next");
-        // Maria has not let Tom in, and that is not for this user to change.
-        Assert.Equal(["1"], app.Now.With);
+        foreach (var (answer, goesOn) in new[] { ("", "Next"), ("", "Skip the rest"), ("Shared", "Next"), ("Shared", "Skip the rest") })
+        {
+            var app = new StandInApp { OtherUsers = [new("1", "Maria"), new("2", "Tom")], SharedBy = [new("1", "Maria")] };
+            var stage = new Stage(app, [new FirstRunPage(), new GeneralPage()]);
+            Assert.True(stage.Shows("You can use those of Maria, with everything the app has learned. A button can start a program, so only with somebody you trust."));
+            if (answer.Length > 0) stage.Click(answer);
+            stage.Click(goesOn);
+            // Maria has not let Tom in, and that is not for this user to change.
+            Assert.Equal(answer.Length > 0 ? new[] { "1" } : [], app.Now.With);
+        }
     }
 
     [Fact]
