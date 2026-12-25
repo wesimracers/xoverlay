@@ -267,7 +267,7 @@ public sealed class TalkRadioTests
     {
         var stage = new TalkStage(prepare: stage => (stage.HasQuick, stage.HasDeep) = (false, false));
         stage.Ask("The flat gun is a hint.").UntilSilent();
-        Assert.Equal(["I don't know that."], stage.Speaker.Said);
+        Assert.Equal(["I didn't get that."], stage.Speaker.Said);
         Assert.Equal("He has heard: \"The flat gun is a hint.\" No key yet.", stage.Radio.Card.Text);
     }
 
