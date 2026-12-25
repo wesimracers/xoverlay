@@ -12,6 +12,8 @@ namespace Wsr.Engineer.Ears;
 internal static class NearSounds
 {
     private const int MostChanges = 3, MostPlaces = 9;
+    /// <summary>In the lists: a number has to follow, and it stays as it is.</summary>
+    private const string AnyNumber = "#";
 
     /// <summary>By the first two letters of the language: the words as they are heard, and what was said.</summary>
     private static readonly Lazy<Dictionary<string, List<(string[] Heard, string Said)>>> Lists = new(Load);
@@ -29,21 +31,24 @@ internal static class NearSounds
         if (IsClear(text, language)) return text;
         var words = WordsOf(text);
         var known = names.SelectMany(WordsOf).Select(word => word.Text).ToHashSet();
-        var changes = For(language).Where(pair => !pair.Heard.All(known.Contains)).SelectMany(pair => Places(words, pair.Heard).Select(at => new Change(at, at + pair.Heard.Length, pair.Said))).Take(MostPlaces).ToArray();
+        var changes = For(language).Where(pair => !pair.Heard.All(known.Contains)).SelectMany(pair => Places(words, pair.Heard, language).Select(at => new Change(at, at + pair.Heard.Count(word => word != AnyNumber), pair.Said))).Take(MostPlaces).ToArray();
         return Enumerable.Range(1, Math.Min(MostChanges, changes.Length)).SelectMany(count => Choose(changes, count)).Select(some => Apply(text, words, some)).FirstOrDefault(tried => IsClear(tried, language)) ?? text;
     }
 
     /// <summary>Every word of it means something to us.</summary>
     private static bool IsClear(string text, Language language) => Hearing.Understand(text, language).Kind != HeardKind.Unsure || GarageWords.Read(text, language) is { Unknown: 0 };
 
-    private static IEnumerable<int> Places(List<Word> words, string[] heard)
+    private static IEnumerable<int> Places(List<Word> words, string[] heard, Language language)
     {
+        var numbers = Lexicon.For(language).Numbers;
         for (var at = 0; at + heard.Length <= words.Count; at++)
         {
             var fits = 0;
-            while (fits < heard.Length && words[at + fits].Text == heard[fits]) fits++;
+            while (fits < heard.Length && Fits(words[at + fits].Text, heard[fits])) fits++;
             if (fits == heard.Length) yield return at;
         }
+
+        bool Fits(string word, string wanted) => wanted == AnyNumber ? char.IsDigit(word[0]) || numbers.Small.ContainsKey(word) || numbers.Tens.ContainsKey(word) : word == wanted;
     }
 
     /// <summary>Every way to take so many of them that do not touch each other, in the order of the text.</summary>

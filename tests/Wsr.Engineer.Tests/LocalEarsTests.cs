@@ -257,13 +257,26 @@ public sealed class LocalEarsTests : WithFolder
         Assert.Equal("Box this lap.", await AskAsync(_ears, MemoryMarshal.AsBytes(engine.AsSpan()).ToArray()));
     }
 
+    [Fact]
+    public async Task A_quiet_voice_is_heard_also_from_a_microphone_whose_silence_is_not_zero()
+    {
+        var sound = MemoryMarshal.Cast<byte, short>(Voice()).ToArray().Select(sample => (short)((sample / 40) + 700)).ToArray();
+        Assert.Equal("Box this lap.", await AskAsync(_ears, MemoryMarshal.AsBytes(sound.AsSpan()).ToArray()));
+    }
+
     [Theory]
     [InlineData("en", "Tell me when the fuel is below five flaps.", "Tell me when the fuel is below five laps.")]
     [InlineData("en", "What's my best lot?", "What's my best lap?")]
     [InlineData("en", "Thanks and the jack behind.", "Thanks and the gap behind.")]
     [InlineData("en", "What about third year in turn five?", "What about third gear in turn five?")]
+    [InlineData("en", "Remind me in 15 maps.", "Remind me in 15 laps.")]
+    // Only a number makes a lap of it.
+    [InlineData("en", "Remind me on that twenty.", "Remind me on lap twenty.")]
+    [InlineData("en", "Remind me on that corner.", "Remind me on that corner.")]
     [InlineData("pt-BR", "Me avisa na volta 10.", "Me avisa na volta 10.")]
     [InlineData("pt-BR", "Me avisa em 10 votos.", "Me avisa em 10 voltas.")]
+    [InlineData("pt-BR", "Me avisa quando faltarem 10 votos.", "Me avisa quando faltarem 10 voltas.")]
+    [InlineData("pt-BR", "Me lembro na rota 22.", "Me lembra na volta 22.")]
     [InlineData("pt-BR", "Paro nesta bota?", "Paro nesta volta?")]
     [InlineData("pt-PT", "Lembre-me da volta 30.", "Lembra-me da volta 30.")]
     [InlineData("es-ES", "¿Cuántas vueltas que dan?", "¿Cuántas vueltas quedan?")]

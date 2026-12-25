@@ -341,3 +341,56 @@ en | Should I fight him?
 en | Don't fight him.
 en | Fight on.
 en | I want to fight.
+en | Which fuel map should I use?
+en | Which engine map is the best one here?
+en | What does map three do?
+en | Switch to map 3.
+en | Should I go to fuel map 2 for the last laps?
+en | What's the track map telling you?
+en | Is there a track map?
+en | Keep me posted on that.
+en | What's your take on that?
+en | Any update on that?
+en | Tell me more on that.
+en | I need a bit more info on that one.
+en | I'm on my 3rd set of tyres.
+en | I'm on my own.
+en | Leave me on my own.
+en | Matt is behind me, right?
+en | Is Matt still in the race?
+en | How many months does the season have?
+en | Two months ago I was quicker here.
+en | Let's go.
+en | That's too early.
+en | Is that too much fuel?
+en | Too hot in here.
+en | Me too.
+en | The front is too soft.
+en | He laughs at me.
+en | Two bats on the track.
+en | That means no stop?
+en | It means nothing.
+pt-BR | Bati a roda no muro.
+pt-BR | Perdi uma roda.
+pt-BR | A roda dianteira direita tá torta.
+pt-BR | As rodas traseiras patinam na largada.
+pt-BR | Trava as quatro rodas.
+pt-BR | Tô na rota certa?
+pt-BR | Qual é a melhor linha na boca da curva?
+pt-BR | Tô com a boca seca.
+pt-BR | Tem duas motos na pista.
+pt-BR | Me avisaram que ia chover.
+pt-BR | Meu aviso não funcionou.
+pt-BR | Me lembro dessa curva.
+pt-BR | Me lembro da corrida passada.
+pt-BR | Não me lembro.
+pt-BR | Tá na moda esse carro?
+pt-PT | A roda da frente está a bloquear.
+pt-PT | Me lembro bem disto.
+es-ES | Haz las cuentas otra vez.
+es-ES | No me salen las cuentas.
+es-ES | ¿Salen las cuentas con el combustible?
+es-ES | Hay que tener huevos.
+es-ES | Las ruedas de atrás patinan.
+es-ES | Me quedan tres cuartos de depósito.
+es-419 | Las cuentas no dan.
