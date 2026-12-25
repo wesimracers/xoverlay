@@ -66,7 +66,7 @@ public sealed partial class Radio
         /// <summary>0 to 1, NaN when the ears do not say.</summary>
         public float Certainty { get; init; } = float.NaN;
         /// <summary>The ears were certain of it, or do not say how certain they are.</summary>
-        public bool IsSure => Noise.IsSure(Certainty);
+        public bool IsSure => Noise.IsSure(Text, AsHeard, Certainty);
         public CancellationTokenSource Stop { get; } = new();
         /// <summary>What a brain says to it.</summary>
         public Speech? Speech { get; set; }
