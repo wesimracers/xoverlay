@@ -154,9 +154,9 @@ public sealed class SetupPlannerTests
         {
             Settings =
             [
-                new("front-bar-size", "Size", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Choices = ["Disconnected", "Soft", "Medium", "Stiff"] },
-                new("front-torsion-bar", "Torsion bar", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Unit = "mm", Choices = ["13.90", "14.34", "14.76"] },
-                new("stability-control", "Stability", Direction.HigherIsMore, default, float.NaN, float.NaN, float.NaN, float.NaN, "", "") { Choices = ["Off", "On"] },
+                new("front-bar-size", "Size", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "") { Choices = ["Disconnected", "Soft", "Medium", "Stiff"] },
+                new("front-torsion-bar", "Torsion bar", Direction.HigherIsMore, new(Direction.HigherIsLess, Direction.HigherIsLess, Direction.HigherIsLess), float.NaN, float.NaN, float.NaN, float.NaN, "") { Unit = "mm", Choices = ["13.90", "14.34", "14.76"] },
+                new("stability-control", "Stability", Direction.HigherIsMore, default, float.NaN, float.NaN, float.NaN, float.NaN, "") { Choices = ["Off", "On"] },
             ],
         };
         var bar = Recipes.Make(Prototype(), "front-bar-size", 1, facts)!;
@@ -185,7 +185,7 @@ public sealed class SetupPlannerTests
     [Fact]
     public void Where_nobody_knows_what_a_higher_number_does_the_name_only_says_up_or_down()
     {
-        var facts = Facts with { Settings = [new("abs", "ABS", Direction.Unknown, default, 1, 1, 12, 0, "", "")] };
+        var facts = Facts with { Settings = [new("abs", "ABS", Direction.Unknown, default, 1, 1, 12, 0, "")] };
         Assert.Equal(["ABS: 1 step up", "ABS: 1 step down", "ABS: 1 step up", "ABS: 1 step down"], from car in (CarFacts?[])[null, facts] from up in (int[])[1, -1] select Recipes.Make(Gt3(), "abs", up, car)!.Name);
     }
 

@@ -6,8 +6,8 @@ namespace Wsr.Core.Setup;
 /// <summary>How often the driver's feeling and the numbers said the same, for one phase of the corner.</summary>
 public sealed record FeelingScore(FeelingPhase Phase, int Right, int Asked)
 {
-    /// <summary>Worth telling the driver, "your feeling on entry was right 8 of 10 times".</summary>
-    public bool IsKnown => Asked >= 10;
+    /// <summary>Answers until it is worth telling the driver, "your feeling on entry was right 8 of 10 times". 0 = it is known.</summary>
+    public int Missing => Math.Max(0, 10 - Asked);
 }
 
 /// <summary>What the numbers say about something the driver has said. It never says that he is wrong, only what was measured.</summary>

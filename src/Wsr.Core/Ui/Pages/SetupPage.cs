@@ -18,6 +18,8 @@ public sealed partial class SetupPage : Page
     private readonly CarPanel _car = new();
     private readonly LapPanel _laps = new();
     private Tab _tab;
+    /// <summary>What the first part has shown last: the plan, a test in this phase, or one corner.</summary>
+    private (TestPhase? Test, bool Corner) _shown;
 
     public override string Title => "Setup";
     public override int Icon => Shapes.Wrench;
@@ -57,6 +59,9 @@ public sealed partial class SetupPage : Page
             case Tab.Laps: DrawLaps(ui, app); break;
             case Tab.Car: _car.Draw(ui, app, place.Sim, place.Car, place.CarName); break;
             default:
+                // "Start" stands far below the plan, and what is to do then at the top.
+                var now = (view.Test?.Phase, view.Trial is not null);
+                if (now != _shown) (_shown, ui.ScrollTo) = (now, 0);
                 if (view.Test is { } test) DrawTest(ui, app, lab, view, test);
                 else if (view.Trial is { } trial) DrawTrial(ui, lab, view, trial);
                 else DrawPlan(ui, app, lab, view);
@@ -180,8 +185,6 @@ public sealed partial class SetupPage : Page
     };
 
     private static string Missing(Evidence found) => found.LapsMissing > 0 ? $"About {Format.Count(found.LapsMissing, "more lap")} to be sure." : "It is too small to be worth more laps.";
-
-    private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     // ---- pictures ----
 

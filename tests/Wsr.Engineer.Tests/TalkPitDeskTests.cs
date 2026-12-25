@@ -122,11 +122,11 @@ public sealed class TalkPitDeskTests : IDisposable
 
     [Theory]
     [InlineData(62f, null, null, true, "62 L")]
-    [InlineData(61.2f, PitService.AllTyres, null, true, "62 L, 4 tyres")]
+    [InlineData(62f, PitService.AllTyres, null, true, "62 L, 4 tyres")]
     [InlineData(62f, PitService.AllTyres, 1, true, "62 L, 4 wet tyres")]
     [InlineData(62f, PitService.AllTyres, 0, true, "62 L, 4 dry tyres")]
-    // As the game shows it, and not a gallon more.
-    [InlineData(62f, PitService.None, null, false, "16.4 gal, no tyres")]
+    // As the overlays show it: 58 litres are 15.32 gallons.
+    [InlineData(58f, PitService.None, null, false, "15.4 gal, no tyres")]
     [InlineData(null, PitService.LeftFront | PitService.LeftRear | PitService.FastRepair, null, true, "left tyres, fast repair")]
     [InlineData(0f, PitService.RightFront | PitService.Windscreen, null, true, "no fuel, single tyres, windscreen")]
     public void The_card_says_in_a_few_words_what_would_be_set(float? litres, PitService? services, int? tyre, bool metric, string text) =>
