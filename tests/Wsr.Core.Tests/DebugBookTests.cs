@@ -146,6 +146,38 @@ public sealed class DebugBookTests : WithFolder
         Assert.True(contacts > 5, $"{contacts} contacts");
     }
 
+    /// <summary>Every line stands in the memory for one update, a fifth of a second, and the book looks twice a second: of five lines it would have three never seen.</summary>
+    [Fact]
+    public void Every_contact_that_LMU_has_told_is_in_the_file()
+    {
+        var (book, game, race, truth) = (Book(), new FakeGame(Sim.LeMansUltimate) { Track = "Mills Metropark" }, new RaceSimulator(DemoScript.Dry with { Sim = Sim.LeMansUltimate, Field = [(DemoScript.Gt3, 6)], Player = 0 }), new Frame());
+        book.Set(true, 5000);
+        var (told, kept) = (new List<int>(), new List<int>());
+        for (var update = 0; update < 1000; update++)
+        {
+            // The file begins when the book has waited for the name of the session.
+            var car = update > 60 && update % 7 is 0 or 1 ? game.Cars[update % 6] : null;
+            game.Text = car is null ? "" : $"<Incident et=\"{update * 2}\">{car.Driver}({car.Slot}) reported contact (1250.40) with Immovable</Incident>\n";
+            for (var row = 0; row < 4; row++)
+            {
+                game.Follow(race, 1 / 20.0, truth, timing: row == 0);
+                _clock.Advance(1 / 20.0);
+                var result = game.Reader.Read(game.Frame);
+                if (result == ReadResult.Fresh) told.AddRange(Contacts(game.Frame));
+                book.Look(game.Reader, result == ReadResult.Fresh);
+            }
+        }
+        End(book);
+        using var played = new LookStage(Assert.Single(Looks(OnlyFolder)), NoCars.Instance);
+        var frame = new Frame();
+        while (played.Next())
+            if (played.Reader.Read(frame) == ReadResult.Fresh) kept.AddRange(Contacts(frame));
+        Assert.True(told.Count > 250, $"{told.Count} contacts");
+        Assert.Equal(told, kept);
+
+        static IEnumerable<int> Contacts(Frame frame) => frame.Reports.Take(frame.ReportCount).Select(report => report.Car).ToArray();
+    }
+
     [Theory]
     [InlineData("<Score a>x</Score>\n<ChatMessage et=\"1\">A: b</ChatMessage>\n<Sector>y</Sector>\n", "<Score a>x</Score>\n?\n<Sector>y</Sector>\n")]
     [InlineData("<Score a>x</Score>\n<Chat>A: 1 > 2</Chat>", "<Score a>x</Score>\n?")]
@@ -343,6 +375,17 @@ public sealed class DebugBookTests : WithFolder
         Drive(book, evening, 60, 0.1, shown: () => Screen("12"));
         book.Set(false, 5000);
         Assert.Single(File.ReadAllLines(Path.Combine(OnlyFolder, "overlays.txt")), line => line.Length == 8 && line[2] == ':');
+    }
+
+    /// <summary>The clock on one of them changes all the time, but in a list without it nobody could tell "they were gone" from "nothing has changed".</summary>
+    [Fact]
+    public void When_the_overlays_go_away_that_is_there_too()
+    {
+        var (book, evening, isThere) = (Book(), new IRacingEvening(), false);
+        book.Set(true, 5000);
+        for (var part = 0; part < 4; part++, isThere = !isThere) Drive(book, evening, 11, 0.1, shown: () => isThere ? Screen("12") : []);
+        book.Set(false, 5000);
+        Assert.Equal(["[relative]", "(no overlay was to be seen)", "[relative]"], File.ReadAllLines(Path.Combine(OnlyFolder, "overlays.txt")).Where(line => line.StartsWith("[rel", StringComparison.Ordinal) || line.StartsWith('(')));
     }
 
     /// <summary>The overlays follow the picture, and the game does not say which session it shows.</summary>

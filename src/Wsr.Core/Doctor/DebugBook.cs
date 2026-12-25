@@ -316,9 +316,10 @@ public sealed class DebugBook(string folder, IWorker worker, TimeProvider? time 
     {
         if (!_writes) return;
         var text = ReportText.Of(texts, static cell => cell);
-        if (text.Length > 0 && text != _shown)
+        if (text != _shown)
         {
-            Write(Shown, $"{at:HH:mm:ss}\n{text}\n");
+            // "They were gone all of a sudden" is a fault too.
+            Write(Shown, $"{at:HH:mm:ss}\n{(text.Length > 0 ? text : "(no overlay was to be seen)\n")}\n");
             _shown = text;
         }
         Try(TakeRecording);

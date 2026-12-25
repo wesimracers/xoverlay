@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using Wsr.Core.Games;
 using Wsr.Core.Games.IRacing;
+using Wsr.Core.Games.Lmu;
 using Wsr.Core.Model;
 
 namespace Wsr.Core.Doctor;
@@ -43,6 +44,9 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
     private byte[] _before = [];
     /// <summary>The memory as it is now, of a game whose texts have to be gone through first.</summary>
     private byte[] _now = [];
+    /// <summary>What LMU has told since the last look, and up to which of its tables.</summary>
+    private byte[] _told = [];
+    private int _toldLength, _table;
     private double _began, _blockBegan, _next;
     private int _blocks, _at, _row, _text;
     /// <summary>This look holds everything, whether it has changed or not. / A piece of it is missing, because the disk is too slow.</summary>
@@ -53,6 +57,7 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
     /// <param name="isLost">The file could not be written.</param>
     public void Take(IGameReader game, double now, bool isLost)
     {
+        if (game is LmuReader lmu) Listen(lmu);
         if (now < _next) return;
         var (blocks, size) = (game.Blocks, 0);
         for (var i = 0; i < blocks.Count; i++) size += blocks[i].Memory.Bytes.Length;
@@ -68,7 +73,12 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         else
         {
             _next = now + PagesEvery;
-            for (var (i, place) = (0, 0); i < blocks.Count; place += blocks[i++].Memory.Bytes.Length) TakePages(blocks[i].Memory.Bytes, place);
+            for (var (i, place) = (0, 0); i < blocks.Count; place += blocks[i++].Memory.Bytes.Length) blocks[i].Memory.Bytes.CopyTo(_now.AsSpan(place));
+            // When our reader does not know this memory nobody knows where a text would belong.
+            if (game is LmuReader && game.Problem is null) LmuReader.Tell(_now, _told.AsSpan(0, _toldLength));
+            _toldLength = 0;
+            LeaveOutChat(_now);
+            TakeChanged(_now, 0, _now.Length);
         }
         Put(End, []);
         // What is missing in the file comes with the next look, together with all the rest.
@@ -108,14 +118,14 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         var (entry, tick) = IRacingReader.Newest(memory);
         if (tick == _row) return false;
         _row = tick;
-        TakeChanged(memory, 0, Header.Int(memory, Header.VarStart), Header.Int(memory, Header.VarCount) * VarTable.EntrySize);
+        TakeChanged(memory, Header.Int(memory, Header.VarStart), Header.Int(memory, Header.VarCount) * VarTable.EntrySize);
         // The game raises the number when the text is complete. Behind its end stands what is left of an older one.
         var number = Header.Int(memory, Header.TextNumber);
         if (number != _text || _isWhole)
         {
             _text = number;
             var (from, room) = (Header.Int(memory, Header.TextStart), Header.Int(memory, Header.TextLength));
-            if (from >= Header.Size && room > 0 && from + (long)room <= memory.Length) TakeChanged(memory, 0, from, memory.Slice(from, room).IndexOf((byte)0) is >= 0 and var end ? end + 1 : room);
+            if (from >= Header.Size && room > 0 && from + (long)room <= memory.Length) TakeChanged(memory, from, memory.Slice(from, room).IndexOf((byte)0) is >= 0 and var end ? end + 1 : room);
         }
         var (start, length) = (Header.Int(memory, entry + Header.RowStart), Header.Int(memory, Header.RowLength));
         if (start >= Header.Size && length > 0 && start + (long)length <= memory.Length) Put(start, memory.Slice(start, length));
@@ -123,12 +133,18 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         return true;
     }
 
-    private void TakePages(ReadOnlySpan<byte> memory, int place)
+    /// <summary>LMU tells of contacts and penalties in lines that stand in its memory for a fifth of a second. What comes between two looks goes into the next one.</summary>
+    private void Listen(LmuReader lmu)
     {
-        var copy = _now.AsSpan(place, memory.Length);
-        memory.CopyTo(copy);
-        LeaveOutChat(copy);
-        TakeChanged(copy, place, 0, copy.Length);
+        if (lmu.Tables == _table) return;
+        _table = lmu.Tables;
+        if (_told.Length == 0) _told = new byte[LmuReader.TextBytes];
+        var lines = lmu.Told;
+        // As long as nothing new has come the last ones still stand there.
+        if (_told.AsSpan(0, _toldLength).EndsWith(lines) || lines.Length >= _told.Length - _toldLength) return;
+        lines.CopyTo(_told.AsSpan(_toldLength));
+        _toldLength += lines.Length;
+        if (lines[^1] != '\n') _told[_toldLength++] = (byte)'\n';
     }
 
     /// <summary>
@@ -149,18 +165,17 @@ internal sealed class GameLook(Action<Action> post, Action<LookBlock> store)
         }
     }
 
-    /// <param name="place">Where this block of memory begins in the file.</param>
-    private void TakeChanged(ReadOnlySpan<byte> memory, int place, int from, int length)
+    private void TakeChanged(ReadOnlySpan<byte> memory, int from, int length)
     {
         if (from < 0 || length < 0 || from + (long)length > memory.Length) return;
         for (var end = from + length; from < end; from += Page)
         {
             var now = memory[from..Math.Min(from + Page, end)];
-            var before = _before.AsSpan(place + from, now.Length);
+            var before = _before.AsSpan(from, now.Length);
             if (!_isWhole && now.SequenceEqual(before)) continue;
             now.CopyTo(before);
             // The copy: the game may have written meanwhile.
-            Put(place + from, before);
+            Put(from, before);
         }
     }
 
